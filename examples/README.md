@@ -1,3 +1,4 @@
-# Python examples
+# Python examples for 0.0.1-preview
 
-The [usage guide](../docs/README.md) contains synchronous and asynchronous Team pagination, target Sandbox creation, local file uploads and PEM certificate updates. [Sandbox data calls](../docs/data.md) covers commands, PTY, files and explicit trusted connections.
+- Read a page of teams, create a sandbox with an existing Team API Key, or upload a file from disk. [Usage guide (Chinese)](../docs/README.md)
+- Connect to an existing sandbox, run a command, and read or write binary data. [Sandbox data guide (Chinese)](../docs/data.md)
