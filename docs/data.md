@@ -20,7 +20,9 @@ print(sb.commands.run("printf ready").stdout)
 
 当前目标控制合同的创建和连接响应包含实例 ID、基础域名和实例令牌，缺少 envd 版本及完整路由。缺少数据连接信息时，管理句柄上的数据调用抛 `DataConnectionUnavailable`，其 `missing_fields` 列出所需信息。向平台取得同一实例的可信地址后再传给 SDK。外部文件传输地址需单独确认，并在绑定时传入 `envd_direct_url`。
 
-**使用现行 API 的 preview 版本**也支持直接使用已取得的极速版创建或连接响应。下面的 `current_response` 可以是响应 JSON 字典，或官方 E2B 生成的 `Sandbox`／`SandboxDetail` 响应模型。记录从响应中读取 `sandboxID`、`domain`、`envdVersion`、`envdAccessToken`，并保留存在的 `trafficAccessToken`。这一入口适合已有实例的数据操作，实例管理和清理仍由其创建方使用原有身份执行。
+**使用现行 API 的 preview 版本。** 调用 `client.Sandbox.create(template_id=..., team_id=...)` 或 `client.Sandbox.connect(sandbox_id, team_id=...)` 时，SDK 从成功响应取得实例 ID、令牌和 envd 版本。对于可确认实例路由的官方地域端点，可直接调用返回句柄上的 `commands`、`pty` 和 `files`。异步形式使用 `client.AsyncSandbox`。释放自己创建的实例可调用 `sb.kill()`；仅借用已有实例时按原归属管理。
+
+已从其他客户端取得极速版创建或连接响应时，下面的 `current_response` 可以是响应 JSON 字典，或官方 E2B 生成的 `Sandbox`／`SandboxDetail` 响应模型。记录从响应中读取 `sandboxID`、`domain`、`envdVersion`、`envdAccessToken`，并保留存在的 `trafficAccessToken`。这种绑定只提供已有实例的数据连接，管理和清理可通过持有该 Team 凭据的客户端显式指定资源。
 
 ```python
 from agent_sandbox_sdk import CurrentSandboxConnection
@@ -58,10 +60,10 @@ async_sb = client.AsyncSandbox(connection=current, envd_url=verified_envd_url)
 | `sb.files.write(path, data)` | 向实例内的 `path` 写入文本、字节或已打开的文件对象，返回 `WriteInfo`。普通字符串会原样写入文件。 |
 | `sb.files.write_files(files)` | 接受每项有 `path`、`data` 的列表，返回写入结果列表。多文件即时写入可能部分成功。 |
 | `sb.files.list(path, depth=1)`、`sb.files.get_info(path)` | 返回目录条目的 `EntryInfo` 列表，或指定路径的单个 `EntryInfo`。 |
-| `sb.files.exists(path)`、`sb.files.make_dir(path)` | 返回路径存在性，或是否创建了目录。 |
+| `sb.files.exists(path)`、`sb.files.make_dir(path)` | `exists` 查询路径是否存在。`make_dir` 递归创建目录。杭州极速版 envd 0.5.2 对已存在的目录也可返回 `True`，该布尔值在此版本上无法区分首次创建与重复调用。 |
 | `sb.files.rename(old_path, new_path)`、`sb.files.remove(path)` | 移动／重命名返回目的条目，删除成功返回 `None`。 |
 | `sb.files.watch_dir(path, ...)` | 同步句柄用 `get_new_events()` 拉取事件并可 `stop()`。异步调用需提供 `on_event` 回调，以 `await handle.stop()` 停止监听。 |
-| `sb.upload_url(path, ...)`、`sb.download_url(path, ...)` | 使用已确认的 `envd_direct_url` 在本地生成传输 URL。可设置 `user` 和签名期限 `use_signature_expiration`。签名 URL 应作为凭据处理。 |
+| `sb.upload_url(path, ...)`、`sb.download_url(path, ...)` | 使用已确认的 `envd_direct_url` 在本地生成传输 URL。可设置 `user` 和签名期限 `use_signature_expiration`。杭州极速版 envd 0.5.2 的受保护实例要求请求同时携带该实例的 `X-Access-Token`。仅持有 URL 的接收方可能收到 403。 |
 
 上传的传输方式由 E2B 根据真实版本和输入类型选择。envd 0.5.7 起可使用 octet-stream，旧版本走 multipart。文件元数据要求至少 0.6.2，目录监听的 `include_entry` 和 `allow_network_mounts` 分别要求至少 0.6.3 和 0.6.4。具体服务还需要提供这些能力。[阿里云极速版兼容说明](https://help.aliyun.com/zh/agent-sandbox/e2b-compatibility-explanation)
 

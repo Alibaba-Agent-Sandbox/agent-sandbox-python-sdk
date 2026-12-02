@@ -2,7 +2,7 @@
 
 Read [CONTRIBUTING.md](CONTRIBUTING.md), the [implementation decision](.agents/notes/implemented/feature/2026-12-02-python-sdk.md) and the [definition of done](.agents/definition-of-done.md). Check this repository's branch and diff before editing.
 
-- `main` builds the current-API preview. `0.0.1` builds the target Template/Sandbox release. Keep the public interface consistent. Scope the backend and verification claims to the branch.
+- `main` builds the current-API preview. `0.0.1` builds the target Template/Sandbox release. Keep POP business parameter names consistent. Verify branch-specific credentials and return types against the current service and the supplied target contract. Scope the backend and verification claims to the branch.
 - Public cloud methods follow E2B's resource style with POP parameter names in snake_case. Retain path/query/body locations, nested fields, permission scope, response semantics, omitted values and explicit null. Unsupported operations must fail before a remote write.
 - The two sandbox types are `client.Sandbox` and `client.AsyncSandbox`. Reuse the base E2B commands, filesystem and PTY objects and signatures. Bind a verified runtime route and version. Keep cloud credentials, envd tokens and business traffic tokens separate.
 - Use explicit local file conversions for input content and certificate PEM. A plain string passed to E2B file writing is content.

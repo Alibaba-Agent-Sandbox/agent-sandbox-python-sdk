@@ -1,0 +1,2492 @@
+{
+  "scope": "cn-hangzhou, e2b 2.51.0, existing current-service account and owned temporary resources",
+  "pop": {
+    "0.0.1": {
+      "async": {
+        "CreateTeam": {
+          "verdict": "LIVE_SUCCESS",
+          "calls": [
+            {
+              "direction": "async",
+              "http": 200,
+              "method": "Team.create",
+              "stage": "create-owned",
+              "verdict": "PASS",
+              "version": "0.0.1"
+            }
+          ]
+        },
+        "DeleteQuota": {
+          "verdict": "LIVE_SUCCESS",
+          "calls": [
+            {
+              "direction": "async",
+              "http": 200,
+              "method": "Quota.delete",
+              "stage": "delete-owned",
+              "verdict": "PASS",
+              "version": "0.0.1"
+            }
+          ]
+        },
+        "DeleteTeam": {
+          "verdict": "LIVE_SUCCESS",
+          "calls": [
+            {
+              "direction": "async",
+              "http": 200,
+              "method": "Team.delete",
+              "stage": "delete-owned",
+              "verdict": "PASS",
+              "version": "0.0.1"
+            }
+          ]
+        },
+        "DescribeApiKey": {
+          "verdict": "LIVE_SUCCESS",
+          "calls": [
+            {
+              "direction": "async",
+              "http": 200,
+              "method": "ApiKey.get_info",
+              "stage": "read",
+              "verdict": "PASS",
+              "version": "0.0.1"
+            }
+          ]
+        },
+        "DescribeQuota": {
+          "verdict": "LIVE_SUCCESS",
+          "calls": [
+            {
+              "code": "ResourceQuotaNotFound",
+              "direction": "async",
+              "http": 404,
+              "method": "Quota.get_info",
+              "stage": "preflight-owned-quota",
+              "verdict": "CONFIRMED_ABSENT",
+              "version": "0.0.1"
+            },
+            {
+              "direction": "async",
+              "http": 200,
+              "method": "Quota.get_info",
+              "stage": "read-updated",
+              "verdict": "PASS",
+              "version": "0.0.1"
+            },
+            {
+              "code": "ResourceQuotaNotFound",
+              "direction": "async",
+              "http": 404,
+              "method": "Quota.get_info",
+              "stage": "confirm-delete",
+              "verdict": "CONFIRMED_ABSENT",
+              "version": "0.0.1"
+            }
+          ]
+        },
+        "DescribeTemplateCache": {
+          "verdict": "LIVE_NEGATIVE_ONLY",
+          "calls": [
+            {
+              "code": "TemplateNotFound",
+              "direction": "async",
+              "http": 404,
+              "method": "TemplateCache.get_info",
+              "stage": "absent-fixture",
+              "verdict": "NEGATIVE_MISSING_TEMPLATE",
+              "version": "0.0.1"
+            },
+            {
+              "code": "TemplateCacheNotFound",
+              "direction": "async",
+              "http": 404,
+              "method": "TemplateCache.get_info",
+              "stage": "known-template-read",
+              "verdict": "CLOUD_ERROR",
+              "version": "0.0.1"
+            }
+          ]
+        },
+        "DescribeWarmPool": {
+          "verdict": "LIVE_NEGATIVE_ONLY",
+          "calls": [
+            {
+              "code": "WarmPoolNotFound",
+              "direction": "async",
+              "http": 404,
+              "method": "WarmPool.get_info",
+              "stage": "absent-fixture",
+              "verdict": "NEGATIVE_NOT_FOUND",
+              "version": "0.0.1"
+            },
+            {
+              "code": "WarmPoolNotFound",
+              "direction": "async",
+              "http": 404,
+              "method": "WarmPool.get_info",
+              "stage": "known-template-read",
+              "verdict": "CLOUD_ERROR",
+              "version": "0.0.1"
+            }
+          ]
+        },
+        "GetCustomDomain": {
+          "verdict": "LIVE_NEGATIVE_ONLY",
+          "calls": [
+            {
+              "code": "NotFound",
+              "direction": "async",
+              "http": 404,
+              "method": "CustomDomain.get_info",
+              "stage": "absent-fixture",
+              "verdict": "NEGATIVE_NOT_FOUND",
+              "version": "0.0.1"
+            }
+          ]
+        },
+        "GetMetricData": {
+          "verdict": "LIVE_SUCCESS",
+          "calls": [
+            {
+              "direction": "async",
+              "http": 200,
+              "method": "Metrics.get_info",
+              "stage": "read",
+              "verdict": "PASS",
+              "version": "0.0.1"
+            }
+          ]
+        },
+        "GetResourceUsage": {
+          "verdict": "LIVE_SUCCESS",
+          "calls": [
+            {
+              "direction": "async",
+              "http": 200,
+              "method": "ResourceUsage.get_info",
+              "stage": "read",
+              "verdict": "PASS",
+              "version": "0.0.1"
+            }
+          ]
+        },
+        "GetSnapshot": {
+          "verdict": "LIVE_NEGATIVE_ONLY",
+          "calls": [
+            {
+              "code": "SnapshotNotFound",
+              "direction": "async",
+              "http": 404,
+              "method": "Snapshot.get_info",
+              "stage": "absent-fixture",
+              "verdict": "NEGATIVE_NOT_FOUND",
+              "version": "0.0.1"
+            }
+          ]
+        },
+        "GetTeam": {
+          "verdict": "LIVE_SUCCESS",
+          "calls": [
+            {
+              "direction": "async",
+              "http": 200,
+              "method": "Team.get_info",
+              "stage": "read",
+              "verdict": "PASS",
+              "version": "0.0.1"
+            },
+            {
+              "direction": "async",
+              "http": 200,
+              "method": "Team.get_info",
+              "stage": "read-created",
+              "verdict": "PASS",
+              "version": "0.0.1"
+            },
+            {
+              "direction": "async",
+              "http": 200,
+              "method": "Team.get_info",
+              "stage": "read-updated",
+              "verdict": "PASS",
+              "version": "0.0.1"
+            },
+            {
+              "direction": "async",
+              "http": 200,
+              "method": "Team.get_info",
+              "stage": "confirm-delete",
+              "verdict": "STILL_PRESENT",
+              "version": "0.0.1"
+            },
+            {
+              "direction": "async",
+              "http": 200,
+              "method": "Team.get_info",
+              "stage": "confirm-delete",
+              "verdict": "STILL_PRESENT",
+              "version": "0.0.1"
+            },
+            {
+              "direction": "async",
+              "http": 200,
+              "method": "Team.get_info",
+              "stage": "confirm-delete",
+              "verdict": "STILL_PRESENT",
+              "version": "0.0.1"
+            },
+            {
+              "direction": "async",
+              "http": 200,
+              "method": "Team.get_info",
+              "stage": "confirm-delete",
+              "verdict": "STILL_PRESENT",
+              "version": "0.0.1"
+            },
+            {
+              "code": "TeamNotFound",
+              "direction": "async",
+              "http": 404,
+              "method": "Team.get_info",
+              "stage": "confirm-delete",
+              "verdict": "CONFIRMED_ABSENT",
+              "version": "0.0.1"
+            }
+          ]
+        },
+        "GetVolume": {
+          "verdict": "LIVE_NEGATIVE_ONLY",
+          "calls": [
+            {
+              "code": "VolumeNotFound",
+              "direction": "async",
+              "http": 404,
+              "method": "Volume.get_info",
+              "stage": "absent-fixture",
+              "verdict": "NEGATIVE_NOT_FOUND",
+              "version": "0.0.1"
+            }
+          ]
+        },
+        "ListApiKeys": {
+          "verdict": "LIVE_SUCCESS",
+          "calls": [
+            {
+              "direction": "async",
+              "http": 200,
+              "method": "ApiKey.list",
+              "stage": "read",
+              "verdict": "PASS",
+              "version": "0.0.1"
+            }
+          ]
+        },
+        "ListCustomDomains": {
+          "verdict": "LIVE_EMPTY_PAGE",
+          "calls": [
+            {
+              "direction": "async",
+              "http": 200,
+              "method": "CustomDomain.list",
+              "stage": "read",
+              "verdict": "EMPTY_PAGE",
+              "version": "0.0.1"
+            }
+          ]
+        },
+        "ListQuota": {
+          "verdict": "LIVE_EMPTY_PAGE",
+          "calls": [
+            {
+              "direction": "async",
+              "http": 200,
+              "method": "Quota.list",
+              "stage": "read",
+              "verdict": "EMPTY_PAGE",
+              "version": "0.0.1"
+            }
+          ]
+        },
+        "ListSnapshots": {
+          "verdict": "LIVE_EMPTY_PAGE",
+          "calls": [
+            {
+              "direction": "async",
+              "http": 200,
+              "method": "Snapshot.list",
+              "stage": "read",
+              "verdict": "EMPTY_PAGE",
+              "version": "0.0.1"
+            }
+          ]
+        },
+        "ListTeams": {
+          "verdict": "LIVE_SUCCESS",
+          "calls": [
+            {
+              "direction": "async",
+              "http": 200,
+              "method": "Team.list",
+              "stage": "read",
+              "verdict": "PASS",
+              "version": "0.0.1"
+            },
+            {
+              "direction": "async",
+              "http": 200,
+              "method": "Team.list",
+              "stage": "before-create",
+              "verdict": "EMPTY_PAGE",
+              "version": "0.0.1"
+            }
+          ]
+        },
+        "ListTemplateCache": {
+          "verdict": "LIVE_EMPTY_PAGE",
+          "calls": [
+            {
+              "direction": "async",
+              "http": 200,
+              "method": "TemplateCache.list",
+              "stage": "read",
+              "verdict": "EMPTY_PAGE",
+              "version": "0.0.1"
+            }
+          ]
+        },
+        "ListVolumes": {
+          "verdict": "LIVE_EMPTY_PAGE",
+          "calls": [
+            {
+              "direction": "async",
+              "http": 200,
+              "method": "Volume.list",
+              "stage": "read",
+              "verdict": "EMPTY_PAGE",
+              "version": "0.0.1"
+            }
+          ]
+        },
+        "ListWarmPools": {
+          "verdict": "LIVE_EMPTY_PAGE",
+          "calls": [
+            {
+              "direction": "async",
+              "http": 200,
+              "method": "WarmPool.list",
+              "stage": "read",
+              "verdict": "EMPTY_PAGE",
+              "version": "0.0.1"
+            }
+          ]
+        },
+        "UpdateQuota": {
+          "verdict": "LIVE_SUCCESS",
+          "calls": [
+            {
+              "direction": "async",
+              "http": 200,
+              "method": "Quota.update",
+              "stage": "update-owned",
+              "verdict": "PASS",
+              "version": "0.0.1"
+            }
+          ]
+        },
+        "UpdateTeam": {
+          "verdict": "LIVE_SUCCESS",
+          "calls": [
+            {
+              "direction": "async",
+              "http": 200,
+              "method": "Team.update",
+              "stage": "update-owned",
+              "verdict": "PASS",
+              "version": "0.0.1"
+            }
+          ]
+        }
+      },
+      "sync": {
+        "CreateTeam": {
+          "verdict": "LIVE_SUCCESS",
+          "calls": [
+            {
+              "direction": "sync",
+              "http": 200,
+              "method": "Team.create",
+              "stage": "create-owned",
+              "verdict": "PASS",
+              "version": "0.0.1"
+            }
+          ]
+        },
+        "DeleteQuota": {
+          "verdict": "LIVE_SUCCESS",
+          "calls": [
+            {
+              "direction": "sync",
+              "http": 200,
+              "method": "Quota.delete",
+              "stage": "delete-owned",
+              "verdict": "PASS",
+              "version": "0.0.1"
+            }
+          ]
+        },
+        "DeleteTeam": {
+          "verdict": "LIVE_SUCCESS",
+          "calls": [
+            {
+              "direction": "sync",
+              "http": 200,
+              "method": "Team.delete",
+              "stage": "delete-owned",
+              "verdict": "PASS",
+              "version": "0.0.1"
+            }
+          ]
+        },
+        "DescribeApiKey": {
+          "verdict": "LIVE_SUCCESS",
+          "calls": [
+            {
+              "direction": "sync",
+              "http": 200,
+              "method": "ApiKey.get_info",
+              "stage": "read",
+              "verdict": "PASS",
+              "version": "0.0.1"
+            }
+          ]
+        },
+        "DescribeQuota": {
+          "verdict": "LIVE_SUCCESS",
+          "calls": [
+            {
+              "code": "ResourceQuotaNotFound",
+              "direction": "sync",
+              "http": 404,
+              "method": "Quota.get_info",
+              "stage": "preflight-owned-quota",
+              "verdict": "CONFIRMED_ABSENT",
+              "version": "0.0.1"
+            },
+            {
+              "direction": "sync",
+              "http": 200,
+              "method": "Quota.get_info",
+              "stage": "read-updated",
+              "verdict": "PASS",
+              "version": "0.0.1"
+            },
+            {
+              "code": "ResourceQuotaNotFound",
+              "direction": "sync",
+              "http": 404,
+              "method": "Quota.get_info",
+              "stage": "confirm-delete",
+              "verdict": "CONFIRMED_ABSENT",
+              "version": "0.0.1"
+            }
+          ]
+        },
+        "DescribeTemplateCache": {
+          "verdict": "LIVE_NEGATIVE_ONLY",
+          "calls": [
+            {
+              "code": "TemplateNotFound",
+              "direction": "sync",
+              "http": 404,
+              "method": "TemplateCache.get_info",
+              "stage": "absent-fixture",
+              "verdict": "NEGATIVE_MISSING_TEMPLATE",
+              "version": "0.0.1"
+            },
+            {
+              "code": "TemplateCacheNotFound",
+              "direction": "sync",
+              "http": 404,
+              "method": "TemplateCache.get_info",
+              "stage": "known-template-read",
+              "verdict": "CLOUD_ERROR",
+              "version": "0.0.1"
+            }
+          ]
+        },
+        "DescribeWarmPool": {
+          "verdict": "LIVE_NEGATIVE_ONLY",
+          "calls": [
+            {
+              "code": "WarmPoolNotFound",
+              "direction": "sync",
+              "http": 404,
+              "method": "WarmPool.get_info",
+              "stage": "absent-fixture",
+              "verdict": "NEGATIVE_NOT_FOUND",
+              "version": "0.0.1"
+            },
+            {
+              "code": "WarmPoolNotFound",
+              "direction": "sync",
+              "http": 404,
+              "method": "WarmPool.get_info",
+              "stage": "known-template-read",
+              "verdict": "CLOUD_ERROR",
+              "version": "0.0.1"
+            }
+          ]
+        },
+        "GetCustomDomain": {
+          "verdict": "LIVE_NEGATIVE_ONLY",
+          "calls": [
+            {
+              "code": "NotFound",
+              "direction": "sync",
+              "http": 404,
+              "method": "CustomDomain.get_info",
+              "stage": "absent-fixture",
+              "verdict": "NEGATIVE_NOT_FOUND",
+              "version": "0.0.1"
+            }
+          ]
+        },
+        "GetMetricData": {
+          "verdict": "LIVE_SUCCESS",
+          "calls": [
+            {
+              "direction": "sync",
+              "http": 200,
+              "method": "Metrics.get_info",
+              "stage": "read",
+              "verdict": "PASS",
+              "version": "0.0.1"
+            }
+          ]
+        },
+        "GetResourceUsage": {
+          "verdict": "LIVE_SUCCESS",
+          "calls": [
+            {
+              "direction": "sync",
+              "http": 200,
+              "method": "ResourceUsage.get_info",
+              "stage": "read",
+              "verdict": "PASS",
+              "version": "0.0.1"
+            }
+          ]
+        },
+        "GetSnapshot": {
+          "verdict": "LIVE_NEGATIVE_ONLY",
+          "calls": [
+            {
+              "code": "SnapshotNotFound",
+              "direction": "sync",
+              "http": 404,
+              "method": "Snapshot.get_info",
+              "stage": "absent-fixture",
+              "verdict": "NEGATIVE_NOT_FOUND",
+              "version": "0.0.1"
+            }
+          ]
+        },
+        "GetTeam": {
+          "verdict": "LIVE_SUCCESS",
+          "calls": [
+            {
+              "direction": "sync",
+              "http": 200,
+              "method": "Team.get_info",
+              "stage": "read",
+              "verdict": "PASS",
+              "version": "0.0.1"
+            },
+            {
+              "direction": "sync",
+              "http": 200,
+              "method": "Team.get_info",
+              "stage": "read-created",
+              "verdict": "PASS",
+              "version": "0.0.1"
+            },
+            {
+              "direction": "sync",
+              "http": 200,
+              "method": "Team.get_info",
+              "stage": "read-updated",
+              "verdict": "PASS",
+              "version": "0.0.1"
+            },
+            {
+              "direction": "sync",
+              "http": 200,
+              "method": "Team.get_info",
+              "stage": "confirm-delete",
+              "verdict": "STILL_PRESENT",
+              "version": "0.0.1"
+            },
+            {
+              "direction": "sync",
+              "http": 200,
+              "method": "Team.get_info",
+              "stage": "confirm-delete",
+              "verdict": "STILL_PRESENT",
+              "version": "0.0.1"
+            },
+            {
+              "direction": "sync",
+              "http": 200,
+              "method": "Team.get_info",
+              "stage": "confirm-delete",
+              "verdict": "STILL_PRESENT",
+              "version": "0.0.1"
+            },
+            {
+              "direction": "sync",
+              "http": 200,
+              "method": "Team.get_info",
+              "stage": "confirm-delete",
+              "verdict": "STILL_PRESENT",
+              "version": "0.0.1"
+            },
+            {
+              "code": "TeamNotFound",
+              "direction": "sync",
+              "http": 404,
+              "method": "Team.get_info",
+              "stage": "confirm-delete",
+              "verdict": "CONFIRMED_ABSENT",
+              "version": "0.0.1"
+            }
+          ]
+        },
+        "GetVolume": {
+          "verdict": "LIVE_NEGATIVE_ONLY",
+          "calls": [
+            {
+              "code": "VolumeNotFound",
+              "direction": "sync",
+              "http": 404,
+              "method": "Volume.get_info",
+              "stage": "absent-fixture",
+              "verdict": "NEGATIVE_NOT_FOUND",
+              "version": "0.0.1"
+            }
+          ]
+        },
+        "ListApiKeys": {
+          "verdict": "LIVE_SUCCESS",
+          "calls": [
+            {
+              "direction": "sync",
+              "http": 200,
+              "method": "ApiKey.list",
+              "stage": "read",
+              "verdict": "PASS",
+              "version": "0.0.1"
+            }
+          ]
+        },
+        "ListCustomDomains": {
+          "verdict": "LIVE_EMPTY_PAGE",
+          "calls": [
+            {
+              "direction": "sync",
+              "http": 200,
+              "method": "CustomDomain.list",
+              "stage": "read",
+              "verdict": "EMPTY_PAGE",
+              "version": "0.0.1"
+            }
+          ]
+        },
+        "ListQuota": {
+          "verdict": "LIVE_EMPTY_PAGE",
+          "calls": [
+            {
+              "direction": "sync",
+              "http": 200,
+              "method": "Quota.list",
+              "stage": "read",
+              "verdict": "EMPTY_PAGE",
+              "version": "0.0.1"
+            }
+          ]
+        },
+        "ListSnapshots": {
+          "verdict": "LIVE_EMPTY_PAGE",
+          "calls": [
+            {
+              "direction": "sync",
+              "http": 200,
+              "method": "Snapshot.list",
+              "stage": "read",
+              "verdict": "EMPTY_PAGE",
+              "version": "0.0.1"
+            }
+          ]
+        },
+        "ListTeams": {
+          "verdict": "LIVE_SUCCESS",
+          "calls": [
+            {
+              "direction": "sync",
+              "http": 200,
+              "method": "Team.list",
+              "stage": "read",
+              "verdict": "PASS",
+              "version": "0.0.1"
+            },
+            {
+              "direction": "sync",
+              "http": 200,
+              "method": "Team.list",
+              "stage": "before-create",
+              "verdict": "EMPTY_PAGE",
+              "version": "0.0.1"
+            }
+          ]
+        },
+        "ListTemplateCache": {
+          "verdict": "LIVE_EMPTY_PAGE",
+          "calls": [
+            {
+              "direction": "sync",
+              "http": 200,
+              "method": "TemplateCache.list",
+              "stage": "read",
+              "verdict": "EMPTY_PAGE",
+              "version": "0.0.1"
+            }
+          ]
+        },
+        "ListVolumes": {
+          "verdict": "LIVE_EMPTY_PAGE",
+          "calls": [
+            {
+              "direction": "sync",
+              "http": 200,
+              "method": "Volume.list",
+              "stage": "read",
+              "verdict": "EMPTY_PAGE",
+              "version": "0.0.1"
+            }
+          ]
+        },
+        "ListWarmPools": {
+          "verdict": "LIVE_EMPTY_PAGE",
+          "calls": [
+            {
+              "direction": "sync",
+              "http": 200,
+              "method": "WarmPool.list",
+              "stage": "read",
+              "verdict": "EMPTY_PAGE",
+              "version": "0.0.1"
+            }
+          ]
+        },
+        "UpdateQuota": {
+          "verdict": "LIVE_SUCCESS",
+          "calls": [
+            {
+              "direction": "sync",
+              "http": 200,
+              "method": "Quota.update",
+              "stage": "update-owned",
+              "verdict": "PASS",
+              "version": "0.0.1"
+            }
+          ]
+        },
+        "UpdateTeam": {
+          "verdict": "LIVE_SUCCESS",
+          "calls": [
+            {
+              "direction": "sync",
+              "http": 200,
+              "method": "Team.update",
+              "stage": "update-owned",
+              "verdict": "PASS",
+              "version": "0.0.1"
+            }
+          ]
+        }
+      }
+    },
+    "0.0.1rc0": {
+      "async": {
+        "CreateTeam": {
+          "verdict": "LIVE_SUCCESS",
+          "calls": [
+            {
+              "direction": "async",
+              "http": 200,
+              "method": "Team.create",
+              "stage": "create-owned",
+              "verdict": "PASS",
+              "version": "0.0.1rc0"
+            }
+          ]
+        },
+        "DeleteQuota": {
+          "verdict": "LIVE_SUCCESS",
+          "calls": [
+            {
+              "direction": "async",
+              "http": 200,
+              "method": "Quota.delete",
+              "stage": "delete-owned",
+              "verdict": "PASS",
+              "version": "0.0.1rc0"
+            }
+          ]
+        },
+        "DeleteTeam": {
+          "verdict": "LIVE_SUCCESS",
+          "calls": [
+            {
+              "direction": "async",
+              "http": 200,
+              "method": "Team.delete",
+              "stage": "delete-owned",
+              "verdict": "PASS",
+              "version": "0.0.1rc0"
+            }
+          ]
+        },
+        "DescribeApiKey": {
+          "verdict": "LIVE_SUCCESS",
+          "calls": [
+            {
+              "direction": "async",
+              "http": 200,
+              "method": "ApiKey.get_info",
+              "stage": "read",
+              "verdict": "PASS",
+              "version": "0.0.1rc0"
+            }
+          ]
+        },
+        "DescribeQuota": {
+          "verdict": "LIVE_SUCCESS",
+          "calls": [
+            {
+              "code": "ResourceQuotaNotFound",
+              "direction": "async",
+              "http": 404,
+              "method": "Quota.get_info",
+              "stage": "preflight-owned-quota",
+              "verdict": "CONFIRMED_ABSENT",
+              "version": "0.0.1rc0"
+            },
+            {
+              "direction": "async",
+              "http": 200,
+              "method": "Quota.get_info",
+              "stage": "read-updated",
+              "verdict": "PASS",
+              "version": "0.0.1rc0"
+            },
+            {
+              "code": "ResourceQuotaNotFound",
+              "direction": "async",
+              "http": 404,
+              "method": "Quota.get_info",
+              "stage": "confirm-delete",
+              "verdict": "CONFIRMED_ABSENT",
+              "version": "0.0.1rc0"
+            }
+          ]
+        },
+        "DescribeTemplateCache": {
+          "verdict": "LIVE_NEGATIVE_ONLY",
+          "calls": [
+            {
+              "code": "TemplateNotFound",
+              "direction": "async",
+              "http": 404,
+              "method": "TemplateCache.get_info",
+              "stage": "absent-fixture",
+              "verdict": "NEGATIVE_MISSING_TEMPLATE",
+              "version": "0.0.1rc0"
+            },
+            {
+              "code": "TemplateCacheNotFound",
+              "direction": "async",
+              "http": 404,
+              "method": "TemplateCache.get_info",
+              "stage": "known-template-read",
+              "verdict": "CLOUD_ERROR",
+              "version": "0.0.1rc0"
+            }
+          ]
+        },
+        "DescribeWarmPool": {
+          "verdict": "LIVE_NEGATIVE_ONLY",
+          "calls": [
+            {
+              "code": "WarmPoolNotFound",
+              "direction": "async",
+              "http": 404,
+              "method": "WarmPool.get_info",
+              "stage": "absent-fixture",
+              "verdict": "NEGATIVE_NOT_FOUND",
+              "version": "0.0.1rc0"
+            },
+            {
+              "code": "WarmPoolNotFound",
+              "direction": "async",
+              "http": 404,
+              "method": "WarmPool.get_info",
+              "stage": "known-template-read",
+              "verdict": "CLOUD_ERROR",
+              "version": "0.0.1rc0"
+            }
+          ]
+        },
+        "GetCustomDomain": {
+          "verdict": "LIVE_NEGATIVE_ONLY",
+          "calls": [
+            {
+              "code": "NotFound",
+              "direction": "async",
+              "http": 404,
+              "method": "CustomDomain.get_info",
+              "stage": "absent-fixture",
+              "verdict": "NEGATIVE_NOT_FOUND",
+              "version": "0.0.1rc0"
+            }
+          ]
+        },
+        "GetMetricData": {
+          "verdict": "LIVE_SUCCESS",
+          "calls": [
+            {
+              "direction": "async",
+              "http": 200,
+              "method": "Metrics.get_info",
+              "stage": "read",
+              "verdict": "PASS",
+              "version": "0.0.1rc0"
+            }
+          ]
+        },
+        "GetResourceUsage": {
+          "verdict": "LIVE_SUCCESS",
+          "calls": [
+            {
+              "direction": "async",
+              "http": 200,
+              "method": "ResourceUsage.get_info",
+              "stage": "read",
+              "verdict": "PASS",
+              "version": "0.0.1rc0"
+            }
+          ]
+        },
+        "GetSnapshot": {
+          "verdict": "LIVE_NEGATIVE_ONLY",
+          "calls": [
+            {
+              "code": "SnapshotNotFound",
+              "direction": "async",
+              "http": 404,
+              "method": "Snapshot.get_info",
+              "stage": "absent-fixture",
+              "verdict": "NEGATIVE_NOT_FOUND",
+              "version": "0.0.1rc0"
+            }
+          ]
+        },
+        "GetTeam": {
+          "verdict": "LIVE_SUCCESS",
+          "calls": [
+            {
+              "direction": "async",
+              "http": 200,
+              "method": "Team.get_info",
+              "stage": "read",
+              "verdict": "PASS",
+              "version": "0.0.1rc0"
+            },
+            {
+              "direction": "async",
+              "http": 200,
+              "method": "Team.get_info",
+              "stage": "read-created",
+              "verdict": "PASS",
+              "version": "0.0.1rc0"
+            },
+            {
+              "direction": "async",
+              "http": 200,
+              "method": "Team.get_info",
+              "stage": "read-updated",
+              "verdict": "PASS",
+              "version": "0.0.1rc0"
+            },
+            {
+              "direction": "async",
+              "http": 200,
+              "method": "Team.get_info",
+              "stage": "confirm-delete",
+              "verdict": "STILL_PRESENT",
+              "version": "0.0.1rc0"
+            },
+            {
+              "direction": "async",
+              "http": 200,
+              "method": "Team.get_info",
+              "stage": "confirm-delete",
+              "verdict": "STILL_PRESENT",
+              "version": "0.0.1rc0"
+            },
+            {
+              "direction": "async",
+              "http": 200,
+              "method": "Team.get_info",
+              "stage": "confirm-delete",
+              "verdict": "STILL_PRESENT",
+              "version": "0.0.1rc0"
+            },
+            {
+              "direction": "async",
+              "http": 200,
+              "method": "Team.get_info",
+              "stage": "confirm-delete",
+              "verdict": "STILL_PRESENT",
+              "version": "0.0.1rc0"
+            },
+            {
+              "code": "TeamNotFound",
+              "direction": "async",
+              "http": 404,
+              "method": "Team.get_info",
+              "stage": "confirm-delete",
+              "verdict": "CONFIRMED_ABSENT",
+              "version": "0.0.1rc0"
+            }
+          ]
+        },
+        "GetVolume": {
+          "verdict": "LIVE_NEGATIVE_ONLY",
+          "calls": [
+            {
+              "code": "VolumeNotFound",
+              "direction": "async",
+              "http": 404,
+              "method": "Volume.get_info",
+              "stage": "absent-fixture",
+              "verdict": "NEGATIVE_NOT_FOUND",
+              "version": "0.0.1rc0"
+            }
+          ]
+        },
+        "ListApiKeys": {
+          "verdict": "LIVE_SUCCESS",
+          "calls": [
+            {
+              "direction": "async",
+              "http": 200,
+              "method": "ApiKey.list",
+              "stage": "read",
+              "verdict": "PASS",
+              "version": "0.0.1rc0"
+            }
+          ]
+        },
+        "ListCustomDomains": {
+          "verdict": "LIVE_EMPTY_PAGE",
+          "calls": [
+            {
+              "direction": "async",
+              "http": 200,
+              "method": "CustomDomain.list",
+              "stage": "read",
+              "verdict": "EMPTY_PAGE",
+              "version": "0.0.1rc0"
+            }
+          ]
+        },
+        "ListQuota": {
+          "verdict": "LIVE_EMPTY_PAGE",
+          "calls": [
+            {
+              "direction": "async",
+              "http": 200,
+              "method": "Quota.list",
+              "stage": "read",
+              "verdict": "EMPTY_PAGE",
+              "version": "0.0.1rc0"
+            }
+          ]
+        },
+        "ListSnapshots": {
+          "verdict": "LIVE_EMPTY_PAGE",
+          "calls": [
+            {
+              "direction": "async",
+              "http": 200,
+              "method": "Snapshot.list",
+              "stage": "read",
+              "verdict": "EMPTY_PAGE",
+              "version": "0.0.1rc0"
+            }
+          ]
+        },
+        "ListTeams": {
+          "verdict": "LIVE_SUCCESS",
+          "calls": [
+            {
+              "direction": "async",
+              "http": 200,
+              "method": "Team.list",
+              "stage": "read",
+              "verdict": "PASS",
+              "version": "0.0.1rc0"
+            },
+            {
+              "direction": "async",
+              "http": 200,
+              "method": "Team.list",
+              "stage": "before-create",
+              "verdict": "EMPTY_PAGE",
+              "version": "0.0.1rc0"
+            }
+          ]
+        },
+        "ListTemplateCache": {
+          "verdict": "LIVE_EMPTY_PAGE",
+          "calls": [
+            {
+              "direction": "async",
+              "http": 200,
+              "method": "TemplateCache.list",
+              "stage": "read",
+              "verdict": "EMPTY_PAGE",
+              "version": "0.0.1rc0"
+            }
+          ]
+        },
+        "ListVolumes": {
+          "verdict": "LIVE_EMPTY_PAGE",
+          "calls": [
+            {
+              "direction": "async",
+              "http": 200,
+              "method": "Volume.list",
+              "stage": "read",
+              "verdict": "EMPTY_PAGE",
+              "version": "0.0.1rc0"
+            }
+          ]
+        },
+        "ListWarmPools": {
+          "verdict": "LIVE_EMPTY_PAGE",
+          "calls": [
+            {
+              "direction": "async",
+              "http": 200,
+              "method": "WarmPool.list",
+              "stage": "read",
+              "verdict": "EMPTY_PAGE",
+              "version": "0.0.1rc0"
+            }
+          ]
+        },
+        "UpdateQuota": {
+          "verdict": "LIVE_SUCCESS",
+          "calls": [
+            {
+              "direction": "async",
+              "http": 200,
+              "method": "Quota.update",
+              "stage": "update-owned",
+              "verdict": "PASS",
+              "version": "0.0.1rc0"
+            }
+          ]
+        },
+        "UpdateTeam": {
+          "verdict": "LIVE_SUCCESS",
+          "calls": [
+            {
+              "direction": "async",
+              "http": 200,
+              "method": "Team.update",
+              "stage": "update-owned",
+              "verdict": "PASS",
+              "version": "0.0.1rc0"
+            }
+          ]
+        }
+      },
+      "sync": {
+        "CreateSnapshot": {
+          "verdict": "LIVE_SERVICE_ERROR",
+          "calls": [
+            {
+              "code": "InvalidParameter",
+              "direction": "sync",
+              "http": 400,
+              "method": "Snapshot.create",
+              "stage": "create-owned-snapshot",
+              "verdict": "CLOUD_ERROR",
+              "version": "0.0.1rc0"
+            }
+          ]
+        },
+        "CreateTeam": {
+          "verdict": "LIVE_SUCCESS",
+          "calls": [
+            {
+              "direction": "sync",
+              "http": 200,
+              "method": "Team.create",
+              "stage": "create-owned",
+              "verdict": "PASS",
+              "version": "0.0.1rc0"
+            }
+          ]
+        },
+        "DeleteQuota": {
+          "verdict": "LIVE_SUCCESS",
+          "calls": [
+            {
+              "direction": "sync",
+              "http": 200,
+              "method": "Quota.delete",
+              "stage": "delete-owned",
+              "verdict": "PASS",
+              "version": "0.0.1rc0"
+            }
+          ]
+        },
+        "DeleteTeam": {
+          "verdict": "LIVE_SUCCESS",
+          "calls": [
+            {
+              "direction": "sync",
+              "http": 200,
+              "method": "Team.delete",
+              "stage": "delete-owned",
+              "verdict": "PASS",
+              "version": "0.0.1rc0"
+            }
+          ]
+        },
+        "DescribeApiKey": {
+          "verdict": "LIVE_SUCCESS",
+          "calls": [
+            {
+              "direction": "sync",
+              "http": 200,
+              "method": "ApiKey.get_info",
+              "stage": "read",
+              "verdict": "PASS",
+              "version": "0.0.1rc0"
+            }
+          ]
+        },
+        "DescribeQuota": {
+          "verdict": "LIVE_SUCCESS",
+          "calls": [
+            {
+              "code": "ResourceQuotaNotFound",
+              "direction": "sync",
+              "http": 404,
+              "method": "Quota.get_info",
+              "stage": "preflight-owned-quota",
+              "verdict": "CONFIRMED_ABSENT",
+              "version": "0.0.1rc0"
+            },
+            {
+              "direction": "sync",
+              "http": 200,
+              "method": "Quota.get_info",
+              "stage": "read-updated",
+              "verdict": "PASS",
+              "version": "0.0.1rc0"
+            },
+            {
+              "code": "ResourceQuotaNotFound",
+              "direction": "sync",
+              "http": 404,
+              "method": "Quota.get_info",
+              "stage": "confirm-delete",
+              "verdict": "CONFIRMED_ABSENT",
+              "version": "0.0.1rc0"
+            }
+          ]
+        },
+        "DescribeTemplateCache": {
+          "verdict": "LIVE_NEGATIVE_ONLY",
+          "calls": [
+            {
+              "code": "TemplateNotFound",
+              "direction": "sync",
+              "http": 404,
+              "method": "TemplateCache.get_info",
+              "stage": "absent-fixture",
+              "verdict": "NEGATIVE_MISSING_TEMPLATE",
+              "version": "0.0.1rc0"
+            },
+            {
+              "code": "TemplateCacheNotFound",
+              "direction": "sync",
+              "http": 404,
+              "method": "TemplateCache.get_info",
+              "stage": "known-template-read",
+              "verdict": "CLOUD_ERROR",
+              "version": "0.0.1rc0"
+            }
+          ]
+        },
+        "DescribeWarmPool": {
+          "verdict": "LIVE_NEGATIVE_ONLY",
+          "calls": [
+            {
+              "code": "WarmPoolNotFound",
+              "direction": "sync",
+              "http": 404,
+              "method": "WarmPool.get_info",
+              "stage": "absent-fixture",
+              "verdict": "NEGATIVE_NOT_FOUND",
+              "version": "0.0.1rc0"
+            },
+            {
+              "code": "WarmPoolNotFound",
+              "direction": "sync",
+              "http": 404,
+              "method": "WarmPool.get_info",
+              "stage": "known-template-read",
+              "verdict": "CLOUD_ERROR",
+              "version": "0.0.1rc0"
+            }
+          ]
+        },
+        "GetCustomDomain": {
+          "verdict": "LIVE_NEGATIVE_ONLY",
+          "calls": [
+            {
+              "code": "NotFound",
+              "direction": "sync",
+              "http": 404,
+              "method": "CustomDomain.get_info",
+              "stage": "absent-fixture",
+              "verdict": "NEGATIVE_NOT_FOUND",
+              "version": "0.0.1rc0"
+            }
+          ]
+        },
+        "GetMetricData": {
+          "verdict": "LIVE_SUCCESS",
+          "calls": [
+            {
+              "direction": "sync",
+              "http": 200,
+              "method": "Metrics.get_info",
+              "stage": "read",
+              "verdict": "PASS",
+              "version": "0.0.1rc0"
+            }
+          ]
+        },
+        "GetResourceUsage": {
+          "verdict": "LIVE_SUCCESS",
+          "calls": [
+            {
+              "direction": "sync",
+              "http": 200,
+              "method": "ResourceUsage.get_info",
+              "stage": "read",
+              "verdict": "PASS",
+              "version": "0.0.1rc0"
+            }
+          ]
+        },
+        "GetSnapshot": {
+          "verdict": "LIVE_NEGATIVE_ONLY",
+          "calls": [
+            {
+              "code": "SnapshotNotFound",
+              "direction": "sync",
+              "http": 404,
+              "method": "Snapshot.get_info",
+              "stage": "absent-fixture",
+              "verdict": "NEGATIVE_NOT_FOUND",
+              "version": "0.0.1rc0"
+            }
+          ]
+        },
+        "GetTeam": {
+          "verdict": "LIVE_SUCCESS",
+          "calls": [
+            {
+              "direction": "sync",
+              "http": 200,
+              "method": "Team.get_info",
+              "stage": "read",
+              "verdict": "PASS",
+              "version": "0.0.1rc0"
+            },
+            {
+              "direction": "sync",
+              "http": 200,
+              "method": "Team.get_info",
+              "stage": "read-created",
+              "verdict": "PASS",
+              "version": "0.0.1rc0"
+            },
+            {
+              "direction": "sync",
+              "http": 200,
+              "method": "Team.get_info",
+              "stage": "read-updated",
+              "verdict": "PASS",
+              "version": "0.0.1rc0"
+            },
+            {
+              "direction": "sync",
+              "http": 200,
+              "method": "Team.get_info",
+              "stage": "confirm-delete",
+              "verdict": "STILL_PRESENT",
+              "version": "0.0.1rc0"
+            },
+            {
+              "direction": "sync",
+              "http": 200,
+              "method": "Team.get_info",
+              "stage": "confirm-delete",
+              "verdict": "STILL_PRESENT",
+              "version": "0.0.1rc0"
+            },
+            {
+              "direction": "sync",
+              "http": 200,
+              "method": "Team.get_info",
+              "stage": "confirm-delete",
+              "verdict": "STILL_PRESENT",
+              "version": "0.0.1rc0"
+            },
+            {
+              "direction": "sync",
+              "http": 200,
+              "method": "Team.get_info",
+              "stage": "confirm-delete",
+              "verdict": "STILL_PRESENT",
+              "version": "0.0.1rc0"
+            }
+          ]
+        },
+        "GetVolume": {
+          "verdict": "LIVE_NEGATIVE_ONLY",
+          "calls": [
+            {
+              "code": "VolumeNotFound",
+              "direction": "sync",
+              "http": 404,
+              "method": "Volume.get_info",
+              "stage": "absent-fixture",
+              "verdict": "NEGATIVE_NOT_FOUND",
+              "version": "0.0.1rc0"
+            }
+          ]
+        },
+        "ListApiKeys": {
+          "verdict": "LIVE_SUCCESS",
+          "calls": [
+            {
+              "direction": "sync",
+              "http": 200,
+              "method": "ApiKey.list",
+              "stage": "read",
+              "verdict": "PASS",
+              "version": "0.0.1rc0"
+            }
+          ]
+        },
+        "ListCustomDomains": {
+          "verdict": "LIVE_EMPTY_PAGE",
+          "calls": [
+            {
+              "direction": "sync",
+              "http": 200,
+              "method": "CustomDomain.list",
+              "stage": "read",
+              "verdict": "EMPTY_PAGE",
+              "version": "0.0.1rc0"
+            }
+          ]
+        },
+        "ListQuota": {
+          "verdict": "LIVE_EMPTY_PAGE",
+          "calls": [
+            {
+              "direction": "sync",
+              "http": 200,
+              "method": "Quota.list",
+              "stage": "read",
+              "verdict": "EMPTY_PAGE",
+              "version": "0.0.1rc0"
+            }
+          ]
+        },
+        "ListSnapshots": {
+          "verdict": "LIVE_EMPTY_PAGE",
+          "calls": [
+            {
+              "direction": "sync",
+              "http": 200,
+              "method": "Snapshot.list",
+              "stage": "read",
+              "verdict": "EMPTY_PAGE",
+              "version": "0.0.1rc0"
+            },
+            {
+              "direction": "sync",
+              "http": 200,
+              "method": "Snapshot.list",
+              "stage": "preflight-owned-snapshot",
+              "verdict": "EMPTY_PAGE",
+              "version": "0.0.1rc0"
+            },
+            {
+              "direction": "sync",
+              "http": 200,
+              "method": "Snapshot.list",
+              "stage": "reconcile-owned-snapshot",
+              "verdict": "EMPTY_PAGE",
+              "version": "0.0.1rc0"
+            },
+            {
+              "direction": "sync",
+              "http": 200,
+              "method": "Snapshot.list",
+              "stage": "reconcile-owned-snapshot",
+              "verdict": "EMPTY_PAGE",
+              "version": "0.0.1rc0"
+            },
+            {
+              "direction": "sync",
+              "http": 200,
+              "method": "Snapshot.list",
+              "stage": "reconcile-owned-snapshot",
+              "verdict": "EMPTY_PAGE",
+              "version": "0.0.1rc0"
+            },
+            {
+              "direction": "sync",
+              "http": 200,
+              "method": "Snapshot.list",
+              "stage": "reconcile-owned-snapshot",
+              "verdict": "EMPTY_PAGE",
+              "version": "0.0.1rc0"
+            }
+          ]
+        },
+        "ListTeams": {
+          "verdict": "LIVE_SUCCESS",
+          "calls": [
+            {
+              "direction": "sync",
+              "http": 200,
+              "method": "Team.list",
+              "stage": "read",
+              "verdict": "PASS",
+              "version": "0.0.1rc0"
+            },
+            {
+              "direction": "sync",
+              "http": 200,
+              "method": "Team.list",
+              "stage": "before-create",
+              "verdict": "EMPTY_PAGE",
+              "version": "0.0.1rc0"
+            },
+            {
+              "direction": "sync",
+              "http": 200,
+              "method": "Team.list",
+              "stage": "confirm-delete-list",
+              "verdict": "ASSERTION_OR_CLIENT_ERROR",
+              "version": "0.0.1rc0"
+            }
+          ]
+        },
+        "ListTemplateCache": {
+          "verdict": "LIVE_EMPTY_PAGE",
+          "calls": [
+            {
+              "direction": "sync",
+              "http": 200,
+              "method": "TemplateCache.list",
+              "stage": "read",
+              "verdict": "EMPTY_PAGE",
+              "version": "0.0.1rc0"
+            }
+          ]
+        },
+        "ListVolumes": {
+          "verdict": "LIVE_EMPTY_PAGE",
+          "calls": [
+            {
+              "direction": "sync",
+              "http": 200,
+              "method": "Volume.list",
+              "stage": "read",
+              "verdict": "EMPTY_PAGE",
+              "version": "0.0.1rc0"
+            }
+          ]
+        },
+        "ListWarmPools": {
+          "verdict": "LIVE_EMPTY_PAGE",
+          "calls": [
+            {
+              "direction": "sync",
+              "http": 200,
+              "method": "WarmPool.list",
+              "stage": "read",
+              "verdict": "EMPTY_PAGE",
+              "version": "0.0.1rc0"
+            }
+          ]
+        },
+        "UpdateQuota": {
+          "verdict": "LIVE_SUCCESS",
+          "calls": [
+            {
+              "direction": "sync",
+              "http": 200,
+              "method": "Quota.update",
+              "stage": "update-owned",
+              "verdict": "PASS",
+              "version": "0.0.1rc0"
+            }
+          ]
+        },
+        "UpdateTeam": {
+          "verdict": "LIVE_SUCCESS",
+          "calls": [
+            {
+              "direction": "sync",
+              "http": 200,
+              "method": "Team.update",
+              "stage": "update-owned",
+              "verdict": "PASS",
+              "version": "0.0.1rc0"
+            }
+          ]
+        }
+      }
+    }
+  },
+  "target_route_probes": [
+    "signed listSandboxesV2 and listTemplatesV2 returned 404 InvalidAction.NotFound against current POP endpoint"
+  ],
+  "preview_existing_keys": {
+    "version": "0.0.1rc0",
+    "endpoint": "Hangzhou POP",
+    "sync": {
+      "actions": [
+        "ListApiKeys",
+        "DescribeApiKey"
+      ],
+      "matched_reference": true,
+      "mutations": 0
+    },
+    "async": {
+      "actions": [
+        "ListApiKeys",
+        "DescribeApiKey"
+      ],
+      "matched_reference": true,
+      "mutations": 0
+    }
+  },
+  "preview_sandbox": {
+    "modes": {
+      "auto-async": {
+        "commands_after_connect": {
+          "error": "ConnectError",
+          "status": "FAIL"
+        },
+        "commands_run": {
+          "status": "PASS"
+        },
+        "connect": {
+          "after_pause_accepted": false,
+          "status": "PASS"
+        },
+        "create": {
+          "envd_version": "0.5.2",
+          "independently_confirmed": 200,
+          "status": "PASS"
+        },
+        "egress_after": {
+          "error": "TimeoutException",
+          "status": "FAIL"
+        },
+        "egress_before": {
+          "observed": "http_200",
+          "status": "PASS"
+        },
+        "egress_restored": {
+          "error": "ConnectError",
+          "status": "FAIL"
+        },
+        "envd_health": {
+          "health": "ready",
+          "status": "PASS"
+        },
+        "envd_health_after_connect": {
+          "error": "RemoteProtocolError",
+          "status": "FAIL"
+        },
+        "get_after_connect": {
+          "http": 200,
+          "state": "running",
+          "status": "PASS"
+        },
+        "get_after_kill": {
+          "http": 404,
+          "status": "PASS"
+        },
+        "get_info": {
+          "http": 200,
+          "state": "running",
+          "status": "PASS"
+        },
+        "independent_final_get": {
+          "http": 404,
+          "status": "PASS"
+        },
+        "kill": {
+          "http": 204,
+          "status": "PASS"
+        },
+        "list_running": {
+          "http": 200,
+          "state": "running",
+          "status": "PASS"
+        },
+        "list_terminated": {
+          "http": 200,
+          "state": "terminated",
+          "status": "PASS"
+        },
+        "pause": {
+          "code": 400,
+          "error": "CloudApiError",
+          "http": 400,
+          "status": "FAIL"
+        },
+        "restore_network": {
+          "http": 204,
+          "status": "PASS"
+        },
+        "update_network": {
+          "http": 204,
+          "status": "PASS"
+        },
+        "update_timeout": {
+          "http": 204,
+          "status": "PASS"
+        },
+        "update_timeout_readback": {
+          "status": "PASS"
+        }
+      },
+      "explicit-sync": {
+        "commands_after_connect": {
+          "error": "ConnectError",
+          "status": "FAIL"
+        },
+        "commands_run": {
+          "status": "PASS"
+        },
+        "connect": {
+          "after_pause_accepted": false,
+          "status": "PASS"
+        },
+        "create": {
+          "envd_version": "0.5.2",
+          "independently_confirmed": 200,
+          "status": "PASS"
+        },
+        "egress_after": {
+          "error": "TimeoutException",
+          "status": "FAIL"
+        },
+        "egress_before": {
+          "observed": "http_200",
+          "status": "PASS"
+        },
+        "egress_restored": {
+          "error": "ConnectError",
+          "status": "FAIL"
+        },
+        "envd_health": {
+          "health": "ready",
+          "status": "PASS"
+        },
+        "envd_health_after_connect": {
+          "error": "RemoteProtocolError",
+          "status": "FAIL"
+        },
+        "get_after_connect": {
+          "http": 200,
+          "state": "running",
+          "status": "PASS"
+        },
+        "get_after_kill": {
+          "http": 404,
+          "status": "PASS"
+        },
+        "get_info": {
+          "http": 200,
+          "state": "running",
+          "status": "PASS"
+        },
+        "independent_final_get": {
+          "http": 404,
+          "status": "PASS"
+        },
+        "kill": {
+          "http": 204,
+          "status": "PASS"
+        },
+        "list_running": {
+          "check": "list search exhausted",
+          "error": "AssertionError",
+          "status": "FAIL"
+        },
+        "list_terminated": {
+          "http": 200,
+          "state": "terminated",
+          "status": "PASS"
+        },
+        "pause": {
+          "code": 400,
+          "error": "CloudApiError",
+          "http": 400,
+          "status": "FAIL"
+        },
+        "restore_network": {
+          "http": 204,
+          "status": "PASS"
+        },
+        "update_network": {
+          "http": 204,
+          "status": "PASS"
+        },
+        "update_timeout": {
+          "http": 204,
+          "status": "PASS"
+        },
+        "update_timeout_readback": {
+          "status": "PASS"
+        }
+      }
+    },
+    "preflight": {
+      "configured_team_and_key_matched_via_pop": true,
+      "status": "PASS"
+    },
+    "region": "cn-hangzhou",
+    "version": "0.0.1rc0"
+  },
+  "short_lived_harness_instances": {
+    "distinct": 2,
+    "final_detail": [
+      404,
+      404
+    ],
+    "observed_count": 2,
+    "scope": "observe only; exact IDs held in memory from the two newly listed marked test runs; no deletion by inference",
+    "terminal_listing": [
+      true,
+      true
+    ]
+  },
+  "unsupported_template_filter": {
+    "baseline": {
+      "all_template_id_present": true,
+      "http": 200,
+      "nonmatching_templates": 5,
+      "number": 5
+    },
+    "nonexistent_template": {
+      "all_template_id_present": true,
+      "http": 200,
+      "nonmatching_templates": 5,
+      "number": 5
+    }
+  },
+  "envd_methods": {
+    "preview-sync": {
+      "binding": "current-response",
+      "envd_version": "0.5.2",
+      "methods": {
+        "D01": {
+          "status": "PASS"
+        },
+        "D02": {
+          "status": "PASS"
+        },
+        "D03": {
+          "status": "PASS"
+        },
+        "D04": {
+          "status": "PASS"
+        },
+        "D05": {
+          "status": "PASS"
+        },
+        "D06": {
+          "status": "PASS"
+        },
+        "D07": {
+          "status": "PASS"
+        },
+        "D08": {
+          "status": "PASS"
+        },
+        "D09": {
+          "status": "PASS"
+        },
+        "D10": {
+          "status": "PASS"
+        },
+        "D11": {
+          "status": "PASS"
+        },
+        "D12": {
+          "status": "PASS"
+        },
+        "D13": {
+          "status": "PASS"
+        },
+        "D14": {
+          "status": "PASS"
+        },
+        "D15": {
+          "status": "PASS"
+        },
+        "D16": {
+          "status": "PASS"
+        },
+        "D17": {
+          "status": "PASS"
+        },
+        "D18": {
+          "status": "PASS"
+        },
+        "D19": {
+          "status": "PASS"
+        },
+        "D20": {
+          "status": "PASS"
+        },
+        "D21": {
+          "status": "PASS"
+        },
+        "D22": {
+          "status": "PASS"
+        },
+        "D23": {
+          "status": "PASS"
+        },
+        "D24": {
+          "assertion": "existing directory",
+          "error": "AssertionError",
+          "status": "FAIL"
+        },
+        "D25": {
+          "status": "PASS"
+        },
+        "H01": {
+          "status": "PASS"
+        },
+        "H02": {
+          "status": "PASS"
+        },
+        "H03": {
+          "status": "PASS"
+        },
+        "H04": {
+          "status": "PASS"
+        },
+        "H05": {
+          "status": "PASS"
+        },
+        "H06": {
+          "status": "PASS"
+        },
+        "H07": {
+          "status": "PASS"
+        },
+        "H08": {
+          "status": "PASS"
+        },
+        "H09": {
+          "status": "N/A"
+        },
+        "H10": {
+          "status": "PASS"
+        }
+      },
+      "mode": "sync",
+      "observations": {
+        "D02_authorized_http": 200,
+        "D02_url_only_http": 403,
+        "D03_authorized_http": 201,
+        "D03_stage": "url-with-instance-header",
+        "D03_url_only_http": 403
+      },
+      "version": "0.0.1rc0"
+    },
+    "preview-async": {
+      "binding": "current-response",
+      "envd_version": "0.5.2",
+      "methods": {
+        "D01": {
+          "status": "PASS"
+        },
+        "D02": {
+          "status": "PASS"
+        },
+        "D03": {
+          "status": "PASS"
+        },
+        "D04": {
+          "status": "PASS"
+        },
+        "D05": {
+          "status": "PASS"
+        },
+        "D06": {
+          "status": "PASS"
+        },
+        "D07": {
+          "status": "PASS"
+        },
+        "D08": {
+          "status": "PASS"
+        },
+        "D09": {
+          "status": "PASS"
+        },
+        "D10": {
+          "status": "PASS"
+        },
+        "D11": {
+          "status": "PASS"
+        },
+        "D12": {
+          "status": "PASS"
+        },
+        "D13": {
+          "status": "PASS"
+        },
+        "D14": {
+          "status": "PASS"
+        },
+        "D15": {
+          "status": "PASS"
+        },
+        "D16": {
+          "status": "PASS"
+        },
+        "D17": {
+          "status": "PASS"
+        },
+        "D18": {
+          "status": "PASS"
+        },
+        "D19": {
+          "status": "PASS"
+        },
+        "D20": {
+          "status": "PASS"
+        },
+        "D21": {
+          "status": "PASS"
+        },
+        "D22": {
+          "status": "PASS"
+        },
+        "D23": {
+          "status": "PASS"
+        },
+        "D24": {
+          "assertion": "existing directory",
+          "error": "AssertionError",
+          "status": "FAIL"
+        },
+        "D25": {
+          "status": "PASS"
+        },
+        "H01": {
+          "status": "PASS"
+        },
+        "H02": {
+          "status": "PASS"
+        },
+        "H03": {
+          "status": "PASS"
+        },
+        "H04": {
+          "status": "PASS"
+        },
+        "H05": {
+          "status": "PASS"
+        },
+        "H06": {
+          "status": "PASS"
+        },
+        "H07": {
+          "status": "N/A"
+        },
+        "H08": {
+          "status": "N/A"
+        },
+        "H09": {
+          "status": "PASS"
+        },
+        "H10": {
+          "status": "PASS"
+        }
+      },
+      "mode": "async",
+      "observations": {
+        "D02_authorized_http": 200,
+        "D02_url_only_http": 403,
+        "D03_authorized_http": 201,
+        "D03_stage": "url-with-instance-header",
+        "D03_url_only_http": 403
+      },
+      "version": "0.0.1rc0"
+    },
+    "target-sync": {
+      "binding": "fixture-target-envelope-real-current-envd",
+      "envd_version": "0.5.2",
+      "methods": {
+        "D01": {
+          "status": "PASS"
+        },
+        "D02": {
+          "status": "PASS"
+        },
+        "D03": {
+          "status": "PASS"
+        },
+        "D04": {
+          "status": "PASS"
+        },
+        "D05": {
+          "status": "PASS"
+        },
+        "D06": {
+          "status": "PASS"
+        },
+        "D07": {
+          "status": "PASS"
+        },
+        "D08": {
+          "status": "PASS"
+        },
+        "D09": {
+          "status": "PASS"
+        },
+        "D10": {
+          "status": "PASS"
+        },
+        "D11": {
+          "status": "PASS"
+        },
+        "D12": {
+          "status": "PASS"
+        },
+        "D13": {
+          "status": "PASS"
+        },
+        "D14": {
+          "status": "PASS"
+        },
+        "D15": {
+          "status": "PASS"
+        },
+        "D16": {
+          "status": "PASS"
+        },
+        "D17": {
+          "status": "PASS"
+        },
+        "D18": {
+          "status": "PASS"
+        },
+        "D19": {
+          "status": "PASS"
+        },
+        "D20": {
+          "status": "PASS"
+        },
+        "D21": {
+          "status": "PASS"
+        },
+        "D22": {
+          "status": "PASS"
+        },
+        "D23": {
+          "status": "PASS"
+        },
+        "D24": {
+          "assertion": "existing directory",
+          "error": "AssertionError",
+          "status": "FAIL"
+        },
+        "D25": {
+          "status": "PASS"
+        },
+        "H01": {
+          "status": "PASS"
+        },
+        "H02": {
+          "status": "PASS"
+        },
+        "H03": {
+          "status": "PASS"
+        },
+        "H04": {
+          "status": "PASS"
+        },
+        "H05": {
+          "status": "PASS"
+        },
+        "H06": {
+          "status": "PASS"
+        },
+        "H07": {
+          "status": "PASS"
+        },
+        "H08": {
+          "status": "PASS"
+        },
+        "H09": {
+          "status": "N/A"
+        },
+        "H10": {
+          "status": "PASS"
+        }
+      },
+      "mode": "sync",
+      "observations": {
+        "D02_authorized_http": 200,
+        "D02_url_only_http": 403,
+        "D03_authorized_http": 201,
+        "D03_stage": "url-with-instance-header",
+        "D03_url_only_http": 403
+      },
+      "version": "0.0.1"
+    },
+    "target-async": {
+      "binding": "fixture-target-envelope-real-current-envd",
+      "envd_version": "0.5.2",
+      "methods": {
+        "D01": {
+          "status": "PASS"
+        },
+        "D02": {
+          "status": "PASS"
+        },
+        "D03": {
+          "status": "PASS"
+        },
+        "D04": {
+          "status": "PASS"
+        },
+        "D05": {
+          "status": "PASS"
+        },
+        "D06": {
+          "status": "PASS"
+        },
+        "D07": {
+          "status": "PASS"
+        },
+        "D08": {
+          "status": "PASS"
+        },
+        "D09": {
+          "status": "PASS"
+        },
+        "D10": {
+          "status": "PASS"
+        },
+        "D11": {
+          "status": "PASS"
+        },
+        "D12": {
+          "status": "PASS"
+        },
+        "D13": {
+          "status": "PASS"
+        },
+        "D14": {
+          "status": "PASS"
+        },
+        "D15": {
+          "status": "PASS"
+        },
+        "D16": {
+          "status": "PASS"
+        },
+        "D17": {
+          "status": "PASS"
+        },
+        "D18": {
+          "status": "PASS"
+        },
+        "D19": {
+          "status": "PASS"
+        },
+        "D20": {
+          "status": "PASS"
+        },
+        "D21": {
+          "status": "PASS"
+        },
+        "D22": {
+          "status": "PASS"
+        },
+        "D23": {
+          "status": "PASS"
+        },
+        "D24": {
+          "assertion": "existing directory",
+          "error": "AssertionError",
+          "status": "FAIL"
+        },
+        "D25": {
+          "status": "PASS"
+        },
+        "H01": {
+          "status": "PASS"
+        },
+        "H02": {
+          "status": "PASS"
+        },
+        "H03": {
+          "status": "PASS"
+        },
+        "H04": {
+          "status": "PASS"
+        },
+        "H05": {
+          "status": "PASS"
+        },
+        "H06": {
+          "status": "PASS"
+        },
+        "H07": {
+          "status": "N/A"
+        },
+        "H08": {
+          "status": "N/A"
+        },
+        "H09": {
+          "status": "PASS"
+        },
+        "H10": {
+          "status": "PASS"
+        }
+      },
+      "mode": "async",
+      "observations": {
+        "D02_authorized_http": 200,
+        "D02_url_only_http": 403,
+        "D03_authorized_http": 201,
+        "D03_stage": "url-with-instance-header",
+        "D03_url_only_http": 403
+      },
+      "version": "0.0.1"
+    }
+  },
+  "envd_controls": {
+    "business-host": {
+      "no_token": 403,
+      "authorized": 200,
+      "matches_payload": true
+    },
+    "owned-state": {
+      "after": {
+        "get_status": 404,
+        "running": {
+          "first_page_only": true,
+          "http": 200,
+          "matching_states": [],
+          "present": false
+        },
+        "terminated": {
+          "first_page_only": true,
+          "http": 200,
+          "matching_states": [
+            "terminated"
+          ],
+          "present": true
+        }
+      },
+      "before": {
+        "get_state": "running",
+        "get_status": 200,
+        "running": {
+          "first_page_only": true,
+          "http": 200,
+          "matching_states": [
+            "running"
+          ],
+          "present": true
+        },
+        "terminated": {
+          "first_page_only": true,
+          "http": 200,
+          "matching_states": [],
+          "present": false
+        }
+      },
+      "endpoint_family": "existing Express API Key"
+    },
+    "control": {
+      "create": 201,
+      "delete": 204,
+      "envd_version": "0.5.2",
+      "independent_final_get": 404,
+      "independent_get": 200,
+      "region": "cn-hangzhou"
+    },
+    "mkdir": {
+      "raw_make_dir_in_order": [
+        {
+          "http": 200,
+          "returned": [
+            "entry"
+          ]
+        },
+        {
+          "http": 200,
+          "returned": [
+            "entry"
+          ]
+        }
+      ],
+      "directory_present": true
+    }
+  }
+}

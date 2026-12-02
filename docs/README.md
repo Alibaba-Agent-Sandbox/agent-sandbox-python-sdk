@@ -4,10 +4,12 @@ Python 3.10+。在所需分支的源码目录运行 `python -m pip install .`，
 
 | 分支 | Python 包版本 | 服务要求 |
 | --- | --- | --- |
-| `main` | `0.0.1rc0`（产品标识 `0.0.1-preview`） | 支持现行原生 API 的区域端点；40 个原生操作按各自 RAM 权限调用。 |
+| `main` | `0.0.1rc0`（产品标识 `0.0.1-preview`） | 支持现行原生 API 的区域端点；40 个原生操作按各自 RAM 权限调用。7 个 Sandbox 操作使用当前 Team 的 Sandbox API Key。 |
 | `0.0.1` | `0.0.1` | 部署了目标合同的端点受理 8 个 Sandbox 控制操作和 5 个 Template 操作；其余 40 个操作使用原生 API。向服务提供方取得正确端点。 |
 
 控制调用使用阿里云官方凭据链。可向 `AgentSandbox(credential=...)` 传入已有的 `alibabacloud_credentials.client.Client`，或设置官方支持的角色／STS／访问密钥来源。地域端点决定操作的地域。实例数据调用使用该实例的 envd token，独立受保护的业务端口使用自己的流量凭据。[官方凭据配置](https://help.aliyun.com/zh/sdk/developer-reference/v2-manage-python-access-credentials)
+
+[两个版本的差异与迁移](versions.md) · [Sandbox 状态与 envd 健康](sandbox-states.md)
 
 ## 云资源
 
@@ -29,6 +31,8 @@ async def read_first_page():
 
 公开资源包括 Sandbox、Template、Team、Quota、ApiKey、Volume、Snapshot、CustomDomain、TemplateCache、WarmPool、Metrics 和 ResourceUsage。异步资源带 `Async` 前缀。`help(client.Team.create)` 等入口可查看完整参数和类型。云错误可读取 `CloudApiError.status_code`、`code`、`request_id`。请按实际响应中的资源 ID 管理自建资源。
 
+查询现行杭州服务的模板缓存时，请显式传入 `client.TemplateCache.list(team_id=team_id)`。该服务在省略 Team 时返回 `400 InvalidParameter`。预热池列表可按 `while page.has_next` 取页。服务在末页返回的 `nextToken: null` 对应 `page.last_result.next_token is None`。
+
 ## 创建与连接
 
 `0.0.1` 的目标服务支持以下调用。实例可由模板 ID、模板名、快照 ID、快照名四选一创建。创建成功后，`sb.result` 保留服务返回的完整连接信息。
@@ -47,7 +51,18 @@ def run_on_target(client, team_id, template_id, verified_envd_route):
 
 缺少已确认的数据连接时，控制句柄可查询或删除已创建的实例，访问数据子对象会抛出 `DataConnectionUnavailable`。提供 `envd_direct_url` 可使用已确认的外部文件直达地址。实例 `connect` 可能恢复或续期，连接失败会保留本地原有句柄。使用者只应删除自己拥有的资源。
 
-preview 的现行 Sandbox 创建／连接基于 Team 的 E2B Key，现行 Template 与目标接口的 RAM 范围、PATCH 或返回字段也有差异。当前 preview 对无法按目标语义办理的 13 个 Sandbox／Template 方法在发送前抛出 `PreviewUnsupportedError`。已有现行实例可使用真实连接响应直接绑定，见[数据接口](data.md)。
+preview 的创建、查询、列表、更新、暂停、连接和删除通过当前 Team 的 API Key 提交。杭州 `base` 的默认暂停可能返回 400。配置 `api_key` 和它所属的 `api_key_team_id` 即可直接调用。仅配置 RAM 凭据时，客户端在调用指定的 Team 下查询可用 Key。目标四层端点和五个目标 Template 方法在 preview 抛出 `PreviewUnsupportedError`。
+
+```python
+client = AgentSandbox(endpoint="sandbox.cn-hangzhou.aliyuncs.com",
+                      api_key=sandbox_api_key, api_key_team_id=team_id)
+sb = client.Sandbox.create(template_id="base", team_id=team_id, timeout=120)
+try:
+    print(sb.get_info().state)
+    print(sb.commands.run("printf ready").stdout)
+finally:
+    sb.kill()
+```
 
 ## 文件与证书
 

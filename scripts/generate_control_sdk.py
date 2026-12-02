@@ -189,7 +189,13 @@ def compile_public(document, target, native):
             if not match:
                 raise ValueError(f"{public} lacks an output mapping for {status}")
             schema = response.get("schema", response.get("content", {}).get("application/json", {}).get("schema"))
-            successes[int(status)] = (match.group(1), normalize(schema) if schema else None)
+            response_shape = normalize(schema) if schema else None
+            if action == "ListWarmPools" and status == "200":
+                # The service uses an explicit JSON null for the last page.
+                # Preserve omitted fields and keep the request cursor string-only.
+                fields_out = response_shape["properties"]
+                fields_out["nextToken"] = {"anyOf": [fields_out["nextToken"], {"type": "null"}]}
+            successes[int(status)] = (match.group(1), response_shape)
         ops[action] = {"namespace": ns, "method": verb, "path": path, "parameters": params,
                        "body": body, "required_body": required_body, "responses": successes}
         if action in PAGES:
