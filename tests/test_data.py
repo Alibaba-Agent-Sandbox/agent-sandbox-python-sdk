@@ -3,22 +3,27 @@
 import asyncio
 import base64
 import binascii
+import hashlib
 import inspect
 import json
 import struct
 import threading
+from collections import deque
 from email import policy
 from email.parser import BytesParser
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from urllib.parse import parse_qs, urlsplit
 
+import httpx
 import pytest
 from e2b import AsyncSandbox as UpstreamAsync
-from e2b import PtySize
+from e2b import CommandExitException, FileType, PtySize, SandboxException
 from e2b import Sandbox as Upstream
 from e2b.api.client.models.sandbox import Sandbox as CurrentCreateResponse
 from e2b.exceptions import AuthenticationException, TemplateException
+from e2b.sandbox.filesystem.filesystem import WriteInfo
+from e2b.sandbox.filesystem.watch_handle import FilesystemEventType
 from e2b.sandbox_sync.commands.command import Commands
 from e2b.sandbox_sync.commands.pty import Pty
 from e2b.sandbox_sync.filesystem.filesystem import Filesystem
@@ -108,7 +113,20 @@ class _EnvdFixture(BaseHTTPRequestHandler):
             return
         body = self._read_body()
         url = urlsplit(self.path)
-        if url.path == "/process.Process/Start":
+        if self.server.expected:
+            streaming = self.headers.get_content_type() == "application/connect+json"
+            if streaming:
+                flags, length = struct.unpack(">BI", body[:5])
+                self.server.framing.append((flags, length, len(body) - 5))
+                body = body[5:]
+            self.server.received.append((url.path, json.loads(body), streaming))
+            if not self.server.responses:
+                self._reply({"code": "invalid_argument", "message": "unexpected control message"}, status=400)
+                return
+            response, status = self.server.responses.popleft()
+            media = "application/connect+json" if isinstance(response, bytes) else "application/json"
+            self._reply(response, media, status=status)
+        elif url.path == "/process.Process/Start":
             # Connect streaming JSON uses a five-byte header per message.
             request = json.loads(body[5:])
             assert request["process"]["cmd"] == "/bin/bash"
@@ -146,11 +164,20 @@ def envd():
     server.health_status = 200
     server.files = {}
     server.calls = []
+    server.responses = deque()
+    server.expected = []
+    server.received = []
+    server.framing = []
     server.url = f"http://127.0.0.1:{server.server_port}"
     thread = threading.Thread(target=server.serve_forever, kwargs={"poll_interval": 0.01})
     thread.start()
     try:
         yield server
+        assert not server.responses, "a planned Connect operation was never sent"
+        assert server.received == server.expected
+        if server.expected:
+            assert [path for path, _ in server.calls] == [path for path, _, _ in server.expected]
+        assert all(flag == 0 and length == actual for flag, length, actual in server.framing)
     finally:
         server.shutdown()
         server.server_close()
@@ -330,3 +357,248 @@ def test_e2b_port_route_must_match_the_bound_instance_and_envd_service():
         _handle(Sandbox, "https://49983-sibling.sandbox.example")
     with pytest.raises(ValueError, match="instance-specific"):
         _handle(Sandbox, "https://sandbox.sandbox.example", direct="https://sandbox.sandbox.example")
+
+
+# Connect examples exercise the genuine pinned E2B client and its public handles.
+# Each request is compared with an explicit wire contract at fixture teardown.
+def _rpc(envd, method, body, reply, status=200):
+    envd.expected.append(("/" + method, body, isinstance(reply, bytes)))
+    envd.responses.append((reply, status))
+
+
+def _stream(*messages):
+    return b"".join(_frame(0, message) for message in messages) + _frame(2, {})
+
+
+def _process_stream(pid, *events):
+    return _stream({"event": {"start": {"pid": pid}}}, *({"event": event} for event in events))
+
+
+async def _call(method, *args, **kwargs):
+    value = method(*args, **kwargs)
+    return await value if inspect.isawaitable(value) else value
+
+
+@pytest.mark.parametrize("cls", [Sandbox, AsyncSandbox], ids=["sync", "async"])
+def test_native_health_host_and_signed_urls(envd, cls):
+    direct = "https://49983-test-instance.sandbox.example"
+    sb = _handle(cls, envd.url, direct=direct)
+    assert asyncio.run(_call(sb.is_running, request_timeout=3)) is True
+    assert envd.calls[0][0] == "/health"
+    assert sb.get_host(7070) == "7070-test-instance.sandbox.example"
+
+    path = "/client/a +雪.txt"
+    for operation, build_url in (("read", sb.download_url), ("write", sb.upload_url)):
+        url = urlsplit(build_url(path, user="reader"))
+        signature_input = f"{path}:{operation}:reader:instance-token".encode()
+        digest = base64.b64encode(hashlib.sha256(signature_input).digest()).decode().rstrip("=")
+        assert (url.scheme, url.netloc, url.path) == ("https", urlsplit(direct).netloc, "/files")
+        assert parse_qs(url.query) == {"path": [path], "username": ["reader"], "signature": ["v1_" + digest]}
+    assert len(envd.calls) == 1
+
+
+@pytest.mark.parametrize("cls", [Sandbox, AsyncSandbox], ids=["sync", "async"])
+def test_native_commands_protocol(envd, cls):
+    async def run():
+        sb = _handle(cls, envd.url, version="0.5.2")
+        pid = 481
+        selected = {"process": {"pid": pid}}
+        config = {"cmd": "/bin/bash", "args": ["-l", "-c", "cat"], "envs": {"FLAG": "one"}, "cwd": "/work"}
+        _rpc(envd, "process.Process/List", {}, {"processes": [{"pid": pid, "config": config, "tag": "active"}]})
+        info, = await _call(sb.commands.list, request_timeout=2)
+        assert (info.pid, info.tag, info.cmd, info.args, info.envs, info.cwd) == (
+            pid, "active", "/bin/bash", ["-l", "-c", "cat"], {"FLAG": "one"}, "/work"
+        )
+
+        stdout, stderr = [], []
+        outputs = {"on_stdout": stdout.append, "on_stderr": stderr.append}
+        _rpc(envd, "process.Process/Start", {"process": config, "stdin": True},
+             _process_stream(pid, {"data": {"stdout": "b3V0"}}, {"data": {"stderr": "ZXJy"}}, {"end": {"exitCode": 0}}))
+        handle = await _call(sb.commands.run, "cat", cwd="/work", envs={"FLAG": "one"}, stdin=True,
+                             background=True, **(outputs if cls is AsyncSandbox else {}))
+        assert handle.pid == pid
+        _rpc(envd, "process.Process/SendInput", {**selected, "input": {"stdin": "bGluZQ=="}}, {})
+        assert await _call(sb.commands.send_stdin, pid, "line") is None
+        _rpc(envd, "process.Process/SendInput", {**selected, "input": {"stdin": "AP8="}}, {})
+        assert await _call(handle.send_stdin, b"\x00\xff") is None
+        _rpc(envd, "process.Process/CloseStdin", selected, {})
+        assert await _call(sb.commands.close_stdin, pid) is None
+        _rpc(envd, "process.Process/CloseStdin", selected, {})
+        assert await _call(handle.close_stdin) is None
+        result = await _call(handle.wait, **(outputs if cls is Sandbox else {}))
+        assert (result.exit_code, result.stdout, result.stderr, stdout, stderr) == (0, "out", "err", ["out"], ["err"])
+
+        # Disconnect closes the original stream. Reconnect must address the same PID.
+        _rpc(envd, "process.Process/Connect", selected, _process_stream(pid))
+        detached = await _call(sb.commands.connect, pid)
+        calls = len(envd.calls)
+        assert await _call(detached.disconnect) is None and len(envd.calls) == calls
+        _rpc(envd, "process.Process/Connect", selected, _process_stream(pid, {"end": {"exitCode": 7, "error": "bad exit"}}))
+        attached = await _call(sb.commands.connect, pid)
+        assert attached.pid == pid
+        with pytest.raises(CommandExitException) as failure:
+            await _call(attached.wait)
+        assert failure.value.exit_code == 7 and failure.value.error == "bad exit"
+
+        signal = {**selected, "signal": "SIGNAL_SIGKILL"}
+        _rpc(envd, "process.Process/SendSignal", signal, {})
+        assert await _call(handle.kill) is True
+        _rpc(envd, "process.Process/SendSignal", signal, {})
+        assert await _call(sb.commands.kill, pid) is True
+        _rpc(envd, "process.Process/SendSignal", signal, {"code": "not_found", "message": "no process"}, 404)
+        assert await _call(sb.commands.kill, pid) is False
+        before = len(envd.calls)
+        older = _handle(cls, envd.url, version="0.5.1")
+        with pytest.raises(SandboxException, match="closing stdin"):
+            await _call(older.commands.close_stdin, pid)
+        assert len(envd.calls) == before
+
+    asyncio.run(run())
+
+
+@pytest.mark.parametrize("cls", [Sandbox, AsyncSandbox], ids=["sync", "async"])
+def test_native_pty_protocol(envd, cls):
+    async def run():
+        sb = _handle(cls, envd.url, version="0.5.2")
+        pid = 482
+        selected = {"process": {"pid": pid}}
+        output = []
+        callbacks = {"on_data": output.append} if cls is AsyncSandbox else {}
+        wait_options = {"on_pty": output.append} if cls is Sandbox else {}
+        _rpc(envd, "process.Process/Start", {
+            "process": {"cmd": "/bin/bash", "args": ["-i", "-l"], "cwd": "/term",
+                        "envs": {"LANG": "C", "LC_ALL": "C.UTF-8", "TERM": "xterm-256color"}},
+            "pty": {"size": {"rows": 28, "cols": 90}},
+        }, _process_stream(pid, {"data": {"pty": "AP8="}}, {"end": {"exitCode": 0}}))
+        handle = await _call(sb.pty.create, PtySize(cols=90, rows=28), cwd="/term", envs={"LANG": "C"}, **callbacks)
+        assert handle.pid == pid
+        calls = len(envd.calls)
+        with pytest.raises(SandboxException, match="not supported"):
+            await _call(handle.send_stdin, b"abc")
+        with pytest.raises(SandboxException, match="not supported"):
+            await _call(handle.close_stdin)
+        assert len(envd.calls) == calls
+        _rpc(envd, "process.Process/SendInput", {**selected, "input": {"pty": "AGM="}}, {})
+        assert await _call(sb.pty.send_stdin, pid, b"\x00c") is None
+        _rpc(envd, "process.Process/Update", {**selected, "pty": {"size": {"rows": 36, "cols": 88}}}, {})
+        assert await _call(sb.pty.resize, pid, PtySize(rows=36, cols=88)) is None
+        assert (await _call(handle.wait, **wait_options)).exit_code == 0
+        assert output == [b"\x00\xff"]
+
+        _rpc(envd, "process.Process/Connect", selected,
+             _process_stream(pid, {"data": {"pty": "cmVjb25uZWN0"}}, {"end": {"exitCode": 0}}))
+        reconnected = await _call(sb.pty.connect, pid, **callbacks)
+        assert reconnected.pid == pid
+        assert (await _call(reconnected.wait, **wait_options)).exit_code == 0
+        assert output[-1] == b"reconnect"
+        signal = {**selected, "signal": "SIGNAL_SIGKILL"}
+        _rpc(envd, "process.Process/SendSignal", signal, {})
+        assert await _call(sb.pty.kill, pid) is True
+        _rpc(envd, "process.Process/SendSignal", signal, {"code": "not_found", "message": "no PTY"}, 404)
+        assert await _call(sb.pty.kill, pid) is False
+
+    asyncio.run(run())
+
+
+@pytest.mark.parametrize("cls", [Sandbox, AsyncSandbox], ids=["sync", "async"])
+def test_native_filesystem_rpc(envd, cls):
+    async def run():
+        files = _handle(cls, envd.url, version="0.5.2").files
+        path = "/typed/entry.txt"
+        entry = {"path": path, "name": "entry.txt", "type": "FILE_TYPE_FILE", "size": "11", "mode": 420}
+        row = {"entry": entry}
+        _rpc(envd, "filesystem.Filesystem/ListDir", {"path": "/typed", "depth": 2}, {"entries": [entry]})
+        found, = await _call(files.list, "/typed", depth=2)
+        assert (found.path, found.name, found.type, found.size, found.mode) == (path, "entry.txt", FileType.FILE, 11, 420)
+        _rpc(envd, "filesystem.Filesystem/Stat", {"path": path}, row)
+        assert await _call(files.exists, path) is True
+        _rpc(envd, "filesystem.Filesystem/Stat", {"path": "/absent"}, {"code": "not_found", "message": "absent"}, 404)
+        assert await _call(files.exists, "/absent") is False
+        _rpc(envd, "filesystem.Filesystem/Stat", {"path": path}, row)
+        assert await _call(files.get_info, path) == found
+        _rpc(envd, "filesystem.Filesystem/Move", {"source": path, "destination": "/typed/new"},
+             {"entry": dict(entry, path="/typed/new", name="new")})
+        moved = await _call(files.rename, path, "/typed/new")
+        assert (moved.path, moved.name, moved.size, moved.type) == ("/typed/new", "new", 11, FileType.FILE)
+        _rpc(envd, "filesystem.Filesystem/Remove", {"path": "/typed/new"}, {})
+        assert await _call(files.remove, "/typed/new") is None
+        _rpc(envd, "filesystem.Filesystem/MakeDir", {"path": "/typed/dir"}, {})
+        assert await _call(files.make_dir, "/typed/dir") is True
+        _rpc(envd, "filesystem.Filesystem/MakeDir", {"path": "/typed/dir"},
+             {"code": "already_exists", "message": "exists"}, 409)
+        assert await _call(files.make_dir, "/typed/dir") is False
+
+    asyncio.run(run())
+
+
+@pytest.mark.parametrize("cls", [Sandbox, AsyncSandbox], ids=["sync", "async"])
+def test_native_watcher_protocol(envd, cls):
+    async def run():
+        files = _handle(cls, envd.url, version="0.5.2").files
+        options = {"path": "/observed", "recursive": True}
+        event = {"name": "changed.txt", "type": "EVENT_TYPE_CREATE"}
+        if cls is Sandbox:
+            _rpc(envd, "filesystem.Filesystem/CreateWatcher", options, {"watcherId": "watch-314"})
+            handle = files.watch_dir("/observed", recursive=True, request_timeout=2)
+            _rpc(envd, "filesystem.Filesystem/GetWatcherEvents", {"watcherId": "watch-314"}, {"events": [event]})
+            observed, = handle.get_new_events(request_timeout=2)
+            _rpc(envd, "filesystem.Filesystem/RemoveWatcher", {"watcherId": "watch-314"}, {})
+            assert handle.stop() is None
+            with pytest.raises(SandboxException, match="already stopped"):
+                handle.get_new_events()
+        else:
+            entered = asyncio.Event()
+            exits, seen = [], []
+
+            async def on_event(value):
+                seen.append(value)
+                entered.set()
+                await asyncio.Event().wait()  # stop cancels the running callback
+
+            _rpc(envd, "filesystem.Filesystem/WatchDir", options, _stream({"start": {}}, {"filesystem": event}))
+            handle = await files.watch_dir("/observed", on_event, on_exit=exits.append, recursive=True, request_timeout=2)
+            await asyncio.wait_for(entered.wait(), 3)
+            assert await handle.stop() is None
+            observed, = seen
+            assert exits == [None] and not hasattr(handle, "get_new_events")
+        assert (observed.name, observed.type, observed.entry) == ("changed.txt", FilesystemEventType.CREATE, None)
+        calls = len(envd.calls)
+        with pytest.raises(TemplateException, match="entry info"):
+            await _call(files.watch_dir, "/observed", include_entry=True, **({"on_event": lambda _: None} if cls is AsyncSandbox else {}))
+        assert len(envd.calls) == calls
+    asyncio.run(run())
+
+
+@pytest.mark.parametrize("cls", [Sandbox, AsyncSandbox], ids=["sync", "async"])
+def test_native_file_transfer_and_explicit_close(envd, cls):
+    async def run():
+        files = _handle(cls, envd.url, version="0.5.2").files
+        path = "/work/opaque.bin"
+        original = b"\x00\xffpayload"
+        info = await _call(files.write, path, original)
+        assert (info.path, info.name, info.type) == (path, "opaque.bin", FileType.FILE)
+        assert envd.files == {path: original}
+        entries = await _call(files.write_files, [{"path": "/one", "data": "literal"}, {"path": "/two", "data": b"batch\x00"}])
+        assert [(entry.path, entry.name) for entry in entries] == [("/one", "one"), ("/two", "two")]
+        assert envd.files == {path: original, "/one": b"literal", "/two": b"batch\x00"}
+        assert await _call(files.read, "/one") == "literal"
+        payload = await _call(files.read, path, format="bytes")
+        assert isinstance(payload, bytearray) and payload == original
+        stream = await _call(files.read, path, format="stream")
+        if cls is Sandbox:
+            assert stream.close() is None and stream.close() is None
+            with pytest.raises(httpx.StreamClosed):
+                next(stream)
+        else:
+            assert await stream.aclose() is None and await stream.aclose() is None
+            with pytest.raises(httpx.StreamClosed):
+                await anext(stream)
+        assert await _call(files.read, path, format="bytes") == original
+
+        model = type(info).from_dict({"path": "/response/a", "name": "a", "type": "file", "metadata": {"format": "text"}})
+        assert type(info) is WriteInfo and (model.path, model.name, model.type, model.metadata) == (
+            "/response/a", "a", FileType.FILE, {"format": "text"}
+        )
+        with pytest.raises(KeyError, match="path"):
+            type(info).from_dict({"name": "orphan"})
+    asyncio.run(run())
