@@ -8,5 +8,8 @@ from ._pagination import PaginationContractError as PaginationContractError
 from ._transport import PreviewUnsupportedError as PreviewUnsupportedError
 from ._version import __version__ as __version__
 from .client import AgentSandbox as AgentSandbox
+from ._preview_control import CurrentSandboxInfo as CurrentSandboxInfo
+from ._preview_control import CurrentSandboxPage as CurrentSandboxPage
+from ._preview_keys import PreviewTeamKeyError as PreviewTeamKeyError
 from .files import FileContent as FileContent
 from ._data import CurrentSandboxConnection as CurrentSandboxConnection

@@ -21,4 +21,6 @@ for team in page.next_items():
 
 `main` 提供对接现行服务的 `0.0.1-preview`（Python 软件包版本为 `0.0.1rc0`）。`0.0.1` 分支使用目标 Template／Sandbox 控制接口，需要已部署对应合同的服务端点。可用操作和实例连接前提见[使用指南](docs/README.md)，命令、文件和终端的行为见[数据接口](docs/data.md)。
 
+[两个版本的差异与迁移](docs/versions.md) · [查询状态与 envd 健康](docs/sandbox-states.md)
+
 [贡献说明](CONTRIBUTING.md) · [工程记录](.agents/README.md)

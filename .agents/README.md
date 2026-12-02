@@ -6,6 +6,8 @@
 | Code, installation, contract and end-to-end results | [Version verification](evidence/verify/2026-12-02-python-sdk.md) |
 | Base E2B methods, local protocol exercise and live envd test | [Data verification](evidence/verify/2026-12-02-envd.md) |
 | Release branches and post-merge CI | [Delivery record](evidence/verify/2026-12-02-release-branches.md) |
+| 当前兼容服务的 Team 凭据与版本迁移 | [设计决定](notes/implemented/feature/2026-12-02-preview-team-credentials.md) |
+| 逐方法验证与剩余生产验收 | [方法与结果](evidence/verify/2026-12-02-method-acceptance.md)、[脱敏观测](evidence/verify/2026-12-02-method-observations.json) |
 | Development workflow and checks | [Definition of done](definition-of-done.md), [contribution guide](../CONTRIBUTING.md) |
 | Layout and contract inputs | [Repository map](repository-layout.md), [specification sources](../specs/README.md) |
 

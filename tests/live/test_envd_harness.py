@@ -1,0 +1,103 @@
+"""Offline failure and ownership checks for the opt-in envd acceptance programs."""
+import importlib.util
+import subprocess
+import sys
+from pathlib import Path
+
+import httpx
+import pytest
+
+
+PROGRAM_DIR = Path(__file__).resolve().parent
+
+
+@pytest.mark.parametrize("choice", ["TYPO", "H09"])
+def test_invalid_or_inapplicable_selection_fails_before_reading_credentials(tmp_path, choice):
+    output = tmp_path / "results.json"
+    result = subprocess.run([sys.executable, "-I", str(PROGRAM_DIR / "envd_methods.py"),
+                             "--mode", "sync", "--output", str(output), "--only", choice],
+                            stdin=subprocess.DEVNULL, capture_output=True)
+    assert result.returncode == 2 and not output.exists()
+
+
+def test_malformed_successful_create_is_reconciled_by_unique_marker(monkeypatch):
+    spec = importlib.util.spec_from_file_location("envd_current", PROGRAM_DIR / "envd_current.py")
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    monkeypatch.setenv("E2B_API_KEY", "synthetic-key")
+    monkeypatch.setenv("E2B_DOMAIN", "cn-hangzhou.e2b.fc.aliyuncs.com")
+    monkeypatch.setenv("E2B_API_URL", "https://api.cn-hangzhou.e2b.fc.aliyuncs.com")
+    client_type = httpx.Client
+    seen = []
+    allocated = []
+
+    def service(request):
+        import json
+        seen.append((request.method, request.url.path))
+        if request.method == "POST":
+            # An accepted write loses its instance ID from the response.
+            allocated.append({"sandboxID": "owned", "metadata": json.loads(request.content)["metadata"]})
+            return httpx.Response(201, json={})
+        if request.url.path == "/sandboxes":
+            return httpx.Response(200, json=[{"sandboxID": "borrowed", "metadata": {}}, *allocated])
+        assert request.url.path == "/sandboxes/owned"
+        return httpx.Response(204 if request.method == "DELETE" else 404)
+
+    def client(**kwargs):
+        return client_type(transport=httpx.MockTransport(service), base_url=kwargs["base_url"])
+
+    monkeypatch.setattr(module.httpx, "Client", client)
+    report = {}
+    with pytest.raises(KeyError, match="sandboxID"), module.owned_instance(report):
+        pytest.fail("malformed create was presented as a usable connection")
+    assert seen == [("GET", "/sandboxes"), ("POST", "/sandboxes"), ("GET", "/sandboxes"),
+                    ("DELETE", "/sandboxes/owned"), ("GET", "/sandboxes/owned")]
+    assert report["uncertain_create_matches"] == 1 and report["independent_final_get"] == 404
+
+
+def test_no_cloud_credentials_records_method_run_as_not_executed(tmp_path):
+    import json
+    import os
+    env = {k: v for k, v in os.environ.items() if k not in {"E2B_API_KEY", "E2B_DOMAIN", "E2B_API_URL"}}
+    output = tmp_path / "envd"
+    run = subprocess.run([sys.executable, "-I", str(PROGRAM_DIR / "envd_current.py"),
+                          "--output-dir", str(output)], env=env, capture_output=True)
+    assert run.returncode == 2
+    assert json.loads((output / "control.json").read_text())["status"] == "NOT_RUN"
+
+
+def test_create_with_unrelated_response_identity_cleans_only_the_marked_allocation(monkeypatch):
+    spec = importlib.util.spec_from_file_location("envd_current", PROGRAM_DIR / "envd_current.py")
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    for key, value in {"E2B_DOMAIN": "cn-hangzhou.e2b.fc.aliyuncs.com",
+                       "E2B_API_URL": "https://api.cn-hangzhou.e2b.fc.aliyuncs.com",
+                       "E2B_API_KEY": "local-fixture"}.items():
+        monkeypatch.setenv(key, value)
+    allocated = []
+    deleted = []
+    unrelated = {"sandboxID": "not-ours", "metadata": {"owner": "another"}}
+
+    def service(request):
+        import json
+        if request.method == "POST":
+            metadata = json.loads(request.content)["metadata"]
+            allocated.append({"sandboxID": "ours", "metadata": {**metadata, "service": "extra"}})
+            return httpx.Response(201, json=unrelated)
+        if request.url.path == "/sandboxes":
+            return httpx.Response(200, json=[unrelated, *allocated])
+        if request.method == "DELETE":
+            deleted.append(request.url.path)
+            assert deleted == ["/sandboxes/ours"]
+            return httpx.Response(204)
+        if request.url.path == "/sandboxes/not-ours":
+            return httpx.Response(200, json=unrelated)
+        assert request.url.path == "/sandboxes/ours"
+        return httpx.Response(404)
+
+    client_type = httpx.Client
+    monkeypatch.setattr(module.httpx, "Client", lambda **kwargs: client_type(
+        base_url=kwargs["base_url"], transport=httpx.MockTransport(service)))
+    with pytest.raises(AssertionError), module.owned_instance({}):
+        pytest.fail("unrelated identity accepted")
+    assert deleted == ["/sandboxes/ours"]

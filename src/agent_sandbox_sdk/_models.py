@@ -1249,7 +1249,7 @@ class WarmPoolPage(CloudInfo):
     message: 'Union[str, UnsetType]' = UNSET
     warm_pools: 'Union[List[WarmPoolConfigInfo], UnsetType]' = UNSET
     max_results: 'Union[int, UnsetType]' = UNSET
-    next_token: 'Union[str, UnsetType]' = UNSET
+    next_token: 'Union[Optional[str], UnsetType]' = UNSET
 
 
 @dataclass(frozen=True, kw_only=True, repr=False)

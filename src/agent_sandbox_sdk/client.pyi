@@ -25,6 +25,7 @@ from ._models import (
 from ._pagination import AsyncCloudPaginator, CloudPaginator
 from ._recipe import TemplateBuilder
 from ._data import CurrentSandboxConnection
+from ._preview_control import CurrentSandboxInfo, CurrentSandboxPage
 
 _R = TypeVar('_R', covariant=True)
 _ResourceCall = TypeVar('_ResourceCall', covariant=True)
@@ -78,11 +79,11 @@ class Sandbox(_Handle, SandboxData):
     @classmethod
     def create(cls, template_id: Union[str, UnsetType]=..., *, team_id: str, template_name: Union[str, UnsetType]=..., snapshot_id: Union[str, UnsetType]=..., snapshot_name: Union[str, UnsetType]=..., timeout: Union[int, UnsetType]=..., on_timeout: Union[Literal['kill', 'pause', 'pause_filesystem'], UnsetType]=..., auto_resume: Union[bool, UnsetType]=..., idle_timeout: Union[int, UnsetType]=..., paused_retention: Union[int, UnsetType]=..., metadata: Union[Dict[str, str], UnsetType]=..., env_vars: Union[Dict[str, str], UnsetType]=..., resource_tags: Union[List[ResourceTagOptions], UnsetType]=..., network: Union[SandboxNetworkCreateConfig, UnsetType]=..., iam: Union[SandboxIdentityConfig, UnsetType]=..., ingress_vpc_config: Union[SandboxIngressVpcConfig, UnsetType]=..., egress_vpc_config: Union[SandboxEgressVpcConfig, UnsetType]=..., volume_mounts: Union[SandboxVolumeMountsOptions, UnsetType]=..., sandbox_id: Union[str, UnsetType]=..., layer_template_mounts: Union[List[LayerTemplateMountOptions], UnsetType]=..., request_timeout: Optional[float]=..., api_headers: Optional[Dict[str, str]]=...) -> Self: ...
     @classmethod
-    def list(cls, *, team_id: str, next_token: Union[str, UnsetType]=..., template_id: Union[str, UnsetType]=..., max_results: Union[int, UnsetType]=..., state: Union[List[SandboxStateOptions], UnsetType]=..., resource_tags: Union[List[ResourceTagOptions], UnsetType]=..., request_timeout: Optional[float]=..., api_headers: Optional[Dict[str, str]]=...) -> CloudPaginator[SandboxInfo, SandboxPage]: ...
-    get_info: _BoundOperation[_ResourceGetInfo[SandboxInfo], _HandleGetInfo[SandboxInfo]]
+    def list(cls, *, team_id: str, next_token: Union[str, UnsetType]=..., template_id: Union[str, UnsetType]=..., max_results: Union[int, UnsetType]=..., state: Union[List[SandboxStateOptions], UnsetType]=..., resource_tags: Union[List[ResourceTagOptions], UnsetType]=..., request_timeout: Optional[float]=..., api_headers: Optional[Dict[str, str]]=...) -> CloudPaginator[CurrentSandboxInfo, CurrentSandboxPage]: ...
+    get_info: _BoundOperation[_ResourceGetInfo[CurrentSandboxInfo], _HandleGetInfo[CurrentSandboxInfo]]
     kill: _BoundOperation[_ResourceGetInfo[EmptyOperationResult], _HandleGetInfo[EmptyOperationResult]]
-    update: _BoundOperation[_ResourceUpdate[SandboxInfo], _HandleUpdate[SandboxInfo]]
-    pause: _BoundOperation[_ResourcePause[OperationSuccessResult], _HandlePause[OperationSuccessResult]]
+    update: _BoundOperation[_ResourceUpdate[EmptyOperationResult], _HandleUpdate[EmptyOperationResult]]
+    pause: _BoundOperation[_ResourcePause[EmptyOperationResult], _HandlePause[EmptyOperationResult]]
     connect: _BoundOperation[_ResourceConnect[Self], _HandleConnect[Self]]
     allocate_l4_endpoint: _BoundOperation[_ResourceAllocateL4Endpoint[L4EndpointInfo], _HandleAllocateL4Endpoint[L4EndpointInfo]]
 
@@ -90,11 +91,11 @@ class AsyncSandbox(_Handle, AsyncSandboxData):
     @classmethod
     async def create(cls, template_id: Union[str, UnsetType]=..., *, team_id: str, template_name: Union[str, UnsetType]=..., snapshot_id: Union[str, UnsetType]=..., snapshot_name: Union[str, UnsetType]=..., timeout: Union[int, UnsetType]=..., on_timeout: Union[Literal['kill', 'pause', 'pause_filesystem'], UnsetType]=..., auto_resume: Union[bool, UnsetType]=..., idle_timeout: Union[int, UnsetType]=..., paused_retention: Union[int, UnsetType]=..., metadata: Union[Dict[str, str], UnsetType]=..., env_vars: Union[Dict[str, str], UnsetType]=..., resource_tags: Union[List[ResourceTagOptions], UnsetType]=..., network: Union[SandboxNetworkCreateConfig, UnsetType]=..., iam: Union[SandboxIdentityConfig, UnsetType]=..., ingress_vpc_config: Union[SandboxIngressVpcConfig, UnsetType]=..., egress_vpc_config: Union[SandboxEgressVpcConfig, UnsetType]=..., volume_mounts: Union[SandboxVolumeMountsOptions, UnsetType]=..., sandbox_id: Union[str, UnsetType]=..., layer_template_mounts: Union[List[LayerTemplateMountOptions], UnsetType]=..., request_timeout: Optional[float]=..., api_headers: Optional[Dict[str, str]]=...) -> Self: ...
     @classmethod
-    def list(cls, *, team_id: str, next_token: Union[str, UnsetType]=..., template_id: Union[str, UnsetType]=..., max_results: Union[int, UnsetType]=..., state: Union[List[SandboxStateOptions], UnsetType]=..., resource_tags: Union[List[ResourceTagOptions], UnsetType]=..., request_timeout: Optional[float]=..., api_headers: Optional[Dict[str, str]]=...) -> AsyncCloudPaginator[SandboxInfo, SandboxPage]: ...
-    get_info: _BoundOperation[_ResourceGetInfo[Coroutine[Any, Any, SandboxInfo]], _HandleGetInfo[Coroutine[Any, Any, SandboxInfo]]]
+    def list(cls, *, team_id: str, next_token: Union[str, UnsetType]=..., template_id: Union[str, UnsetType]=..., max_results: Union[int, UnsetType]=..., state: Union[List[SandboxStateOptions], UnsetType]=..., resource_tags: Union[List[ResourceTagOptions], UnsetType]=..., request_timeout: Optional[float]=..., api_headers: Optional[Dict[str, str]]=...) -> AsyncCloudPaginator[CurrentSandboxInfo, CurrentSandboxPage]: ...
+    get_info: _BoundOperation[_ResourceGetInfo[Coroutine[Any, Any, CurrentSandboxInfo]], _HandleGetInfo[Coroutine[Any, Any, CurrentSandboxInfo]]]
     kill: _BoundOperation[_ResourceGetInfo[Coroutine[Any, Any, EmptyOperationResult]], _HandleGetInfo[Coroutine[Any, Any, EmptyOperationResult]]]
-    update: _BoundOperation[_ResourceUpdate[Coroutine[Any, Any, SandboxInfo]], _HandleUpdate[Coroutine[Any, Any, SandboxInfo]]]
-    pause: _BoundOperation[_ResourcePause[Coroutine[Any, Any, OperationSuccessResult]], _HandlePause[Coroutine[Any, Any, OperationSuccessResult]]]
+    update: _BoundOperation[_ResourceUpdate[Coroutine[Any, Any, EmptyOperationResult]], _HandleUpdate[Coroutine[Any, Any, EmptyOperationResult]]]
+    pause: _BoundOperation[_ResourcePause[Coroutine[Any, Any, EmptyOperationResult]], _HandlePause[Coroutine[Any, Any, EmptyOperationResult]]]
     connect: _BoundOperation[_ResourceConnect[Coroutine[Any, Any, Self]], _HandleConnect[Coroutine[Any, Any, Self]]]
     allocate_l4_endpoint: _BoundOperation[_ResourceAllocateL4Endpoint[Coroutine[Any, Any, L4EndpointInfo]], _HandleAllocateL4Endpoint[Coroutine[Any, Any, L4EndpointInfo]]]
 
@@ -126,4 +127,4 @@ class AgentSandbox:
     AsyncMetrics: type[resources.AsyncMetrics]
     ResourceUsage: type[resources.ResourceUsage]
     AsyncResourceUsage: type[resources.AsyncResourceUsage]
-    def __init__(self, *, endpoint: str, credential: Optional[CredentialClient]=..., request_timeout: Optional[float]=..., api_headers: Optional[dict[str, str]]=...) -> None: ...
+    def __init__(self, *, endpoint: str, credential: Optional[CredentialClient]=..., request_timeout: Optional[float]=..., api_headers: Optional[dict[str, str]]=..., api_key: Optional[str]=..., api_key_team_id: Optional[str]=..., sandbox_endpoint: Optional[str]=..., create_api_key_if_missing: bool=...) -> None: ...
