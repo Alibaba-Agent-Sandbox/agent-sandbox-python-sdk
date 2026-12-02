@@ -6,6 +6,18 @@ import ast
 from copy import deepcopy
 
 
+def sandbox_return_type(action, annotation, *, preview):
+    result = ast.unparse(annotation)
+    if preview:
+        if action == "getSandboxV2":
+            return "CurrentSandboxInfo"
+        if action == "listSandboxesV2":
+            return result.replace("SandboxInfo, SandboxPage", "CurrentSandboxInfo, CurrentSandboxPage")
+        if action in {"pauseSandbox", "updateSandbox"}:
+            return "EmptyOperationResult"
+    return result
+
+
 def _args(function, removed=()):
     """Retain argument kinds, names and annotations; exclude runtime-bound IDs."""
     args = deepcopy(function.args)
@@ -51,7 +63,8 @@ def client_stub(classes, runtime_source, *, preview):
         "from ._recipe import TemplateBuilder",
     ]
     if preview:
-        lines.append("from ._data import CurrentSandboxConnection")
+        lines.extend(["from ._data import CurrentSandboxConnection",
+                      "from ._preview_control import CurrentSandboxInfo, CurrentSandboxPage"])
     lines += [
         "", "_R = TypeVar('_R', covariant=True)",
         "_ResourceCall = TypeVar('_ResourceCall', covariant=True)",
@@ -91,7 +104,7 @@ def client_stub(classes, runtime_source, *, preview):
         if not preview:
             lines.extend(["    @property", "    def result(self) -> SandboxConnectionResult: ..."])
         for action, method in classes[public]:
-            result = ast.unparse(method.returns)
+            result = sandbox_return_type(action, method.returns, preview=preview)
             async_call = isinstance(method, ast.AsyncFunctionDef)
             if method.name in descriptors:
                 rname, hname = descriptors[method.name]

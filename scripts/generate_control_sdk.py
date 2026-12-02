@@ -15,7 +15,7 @@ import pprint
 import re
 
 from render_request_parameters import resolve
-from generate_client_typing import client_stub, init_stub
+from generate_client_typing import client_stub, init_stub, sandbox_return_type
 
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -189,7 +189,13 @@ def compile_public(document, target, native):
             if not match:
                 raise ValueError(f"{public} lacks an output mapping for {status}")
             schema = response.get("schema", response.get("content", {}).get("application/json", {}).get("schema"))
-            successes[int(status)] = (match.group(1), normalize(schema) if schema else None)
+            response_shape = normalize(schema) if schema else None
+            if action == "ListWarmPools" and status == "200":
+                # The service uses an explicit JSON null for the last page.
+                # Preserve omitted fields and keep the request cursor string-only.
+                fields_out = response_shape["properties"]
+                fields_out["nextToken"] = {"anyOf": [fields_out["nextToken"], {"type": "null"}]}
+            successes[int(status)] = (match.group(1), response_shape)
         ops[action] = {"namespace": ns, "method": verb, "path": path, "parameters": params,
                        "body": body, "required_body": required_body, "responses": successes}
         if action in PAGES:
@@ -229,7 +235,7 @@ def compile_public(document, target, native):
     return ops, normalized, classes, input_overrides, output_overrides
 
 
-def resource_module(classes):
+def resource_module(classes, *, preview):
     type_names = set()
     lines = []
     for name, calls in classes.items():
@@ -238,7 +244,7 @@ def resource_module(classes):
             if index:
                 lines.append("")
             func = "async def" if isinstance(fn, ast.AsyncFunctionDef) else "def"
-            return_type = ast.unparse(fn.returns)
+            return_type = sandbox_return_type(action, fn.returns, preview=preview)
             args = [*fn.args.args, *fn.args.kwonlyargs]
             annotations = [fn.returns, *(arg.annotation for arg in args if arg.annotation)]
             type_names.update(n.id for a in annotations for n in ast.walk(a) if isinstance(n, ast.Name))
@@ -268,7 +274,8 @@ def resource_module(classes):
     )
     imports = "".join(f"    {name},\n" for name in sorted(type_names - base_types))
     mapping = "\n".join(f'    "{name}": {name},' for name in classes)
-    return GENERATED + header + imports + ")\n" + "\n".join(lines) + "\n\n\nRESOURCE_CLASSES = {\n" + mapping + "\n}\n"
+    current_import = "from ._preview_control import CurrentSandboxInfo, CurrentSandboxPage\n" if preview else ""
+    return GENERATED + header + imports + ")\n" + current_import + "\n".join(lines) + "\n\n\nRESOURCE_CLASSES = {\n" + mapping + "\n}\n"
 
 
 def main():
@@ -284,7 +291,7 @@ def main():
     generated = {"_schema_data.py": catalog + "OPERATIONS = " + fmt(operations) + "\n\nSCHEMAS = " + fmt(schemas)
                  + "\n\nNATIVE_INPUT_OVERRIDES = " + fmt(input_overrides) + "\n\nNATIVE_OUTPUT_OVERRIDES = "
                  + fmt(output_overrides) + "\n",
-                 "_models.py": model_module(design), "_resources.py": resource_module(classes),
+                 "_models.py": model_module(design), "_resources.py": resource_module(classes, preview=preview),
                  "client.pyi": GENERATED + client_stub(classes, (SOURCE / "client.py").read_text(), preview=preview),
                  "__init__.pyi": GENERATED + init_stub((SOURCE / "__init__.py").read_text(), preview=preview)}
     for name, content in generated.items():

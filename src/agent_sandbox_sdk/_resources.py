@@ -95,6 +95,7 @@ from ._models import (
     WarmPoolPage,
     WarmPoolUpdateResult,
 )
+from ._preview_control import CurrentSandboxInfo, CurrentSandboxPage
 
 
 class Sandbox:
@@ -139,7 +140,7 @@ class Sandbox:
         resource_tags: Union[List[ResourceTagOptions], UnsetType] = UNSET,
         request_timeout: Optional[float] = None,
         api_headers: Optional[Dict[str, str]] = None,
-    ) -> CloudPaginator[SandboxInfo, SandboxPage]:
+    ) -> CloudPaginator[CurrentSandboxInfo, CurrentSandboxPage]:
         return paginator(cls, "listSandboxesV2", locals(), asynchronous=False)
 
     @classmethod
@@ -150,7 +151,7 @@ class Sandbox:
         team_id: str,
         request_timeout: Optional[float] = None,
         api_headers: Optional[Dict[str, str]] = None,
-    ) -> SandboxInfo:
+    ) -> CurrentSandboxInfo:
         return invoke(cls, "getSandboxV2", locals())
 
     @classmethod
@@ -176,7 +177,7 @@ class Sandbox:
         volume_mounts: Union[SandboxVolumeMountsOptions, UnsetType] = UNSET,
         request_timeout: Optional[float] = None,
         api_headers: Optional[Dict[str, str]] = None,
-    ) -> SandboxInfo:
+    ) -> EmptyOperationResult:
         return invoke(cls, "updateSandbox", locals())
 
     @classmethod
@@ -188,7 +189,7 @@ class Sandbox:
         memory: Union[bool, UnsetType] = UNSET,
         request_timeout: Optional[float] = None,
         api_headers: Optional[Dict[str, str]] = None,
-    ) -> OperationSuccessResult:
+    ) -> EmptyOperationResult:
         return invoke(cls, "pauseSandbox", locals())
 
     @classmethod
@@ -260,7 +261,7 @@ class AsyncSandbox:
         resource_tags: Union[List[ResourceTagOptions], UnsetType] = UNSET,
         request_timeout: Optional[float] = None,
         api_headers: Optional[Dict[str, str]] = None,
-    ) -> AsyncCloudPaginator[SandboxInfo, SandboxPage]:
+    ) -> AsyncCloudPaginator[CurrentSandboxInfo, CurrentSandboxPage]:
         return paginator(cls, "listSandboxesV2", locals(), asynchronous=True)
 
     @classmethod
@@ -271,7 +272,7 @@ class AsyncSandbox:
         team_id: str,
         request_timeout: Optional[float] = None,
         api_headers: Optional[Dict[str, str]] = None,
-    ) -> SandboxInfo:
+    ) -> CurrentSandboxInfo:
         return await invoke_async(cls, "getSandboxV2", locals())
 
     @classmethod
@@ -297,7 +298,7 @@ class AsyncSandbox:
         volume_mounts: Union[SandboxVolumeMountsOptions, UnsetType] = UNSET,
         request_timeout: Optional[float] = None,
         api_headers: Optional[Dict[str, str]] = None,
-    ) -> SandboxInfo:
+    ) -> EmptyOperationResult:
         return await invoke_async(cls, "updateSandbox", locals())
 
     @classmethod
@@ -309,7 +310,7 @@ class AsyncSandbox:
         memory: Union[bool, UnsetType] = UNSET,
         request_timeout: Optional[float] = None,
         api_headers: Optional[Dict[str, str]] = None,
-    ) -> OperationSuccessResult:
+    ) -> EmptyOperationResult:
         return await invoke_async(cls, "pauseSandbox", locals())
 
     @classmethod

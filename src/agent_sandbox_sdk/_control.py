@@ -284,6 +284,9 @@ def invoke(cls, action, arguments):
     client = cls._client
     options = _arguments(client, action, arguments)
     try:
+        current = getattr(client, "_current_sandboxes", None)
+        if current is not None and current.handles(action):
+            return current.call(cls, action, options)
         response = client._transport.request(action, **options)
     except httpx.TransportError as error:
         raise CloudApiError(message="Cloud request transport failed", cause=error) from None
@@ -294,6 +297,9 @@ async def invoke_async(cls, action, arguments):
     client = cls._client
     options = _arguments(client, action, arguments)
     try:
+        current = getattr(client, "_current_sandboxes", None)
+        if current is not None and current.handles(action):
+            return await current.call_async(cls, action, options)
         response = await client._transport.request_async(action, **options)
     except httpx.TransportError as error:
         raise CloudApiError(message="Cloud request transport failed", cause=error) from None

@@ -1,0 +1,373 @@
+"""Exercise preview's public Sandbox lifecycle against the current Express gateway.
+
+Requires the official POP credential chain, SDK_ACCEPTANCE_READ_TEAM_ID for an
+authorized Team and E2B_API_KEY from that Team. The latter also provides an
+independent cleanup path. Only uniquely marked Sandboxes created here are owned.
+Run with --output followed by a new report filename. Each mode creates one
+short-lived, private base Sandbox. No API keys are created or changed.
+"""
+import argparse
+import asyncio
+from hmac import compare_digest
+import inspect
+import json
+import os
+from pathlib import Path
+import re
+import secrets
+import shlex
+import ssl
+import sys
+import time
+from urllib.parse import quote
+
+import httpx
+from packaging.version import Version
+
+from agent_sandbox_sdk import AgentSandbox, CloudApiError, __version__, models
+
+
+def require(value, condition):
+    if not value:
+        raise AssertionError(condition)
+
+
+async def resolve(value):
+    return await value if inspect.isawaitable(value) else value
+
+
+def safe_error(error):
+    fields = {"error": type(error).__name__}
+    status = getattr(error, "status_code", None)
+    if isinstance(status, int):
+        fields["http"] = status
+    code = getattr(error, "code", None)
+    if isinstance(code, int) or isinstance(code, str) and re.fullmatch(r"[A-Za-z0-9._-]{1,64}", code):
+        fields["code"] = code
+    # Whitelist reason categories. Service text can echo the real instance,
+    # Team, or other request inputs and must never be copied into the report.
+    message = getattr(error, "message", "")
+    if isinstance(message, str):
+        for phrase, category in (("whitelist", "allowlist"), ("allowlist", "allowlist"),
+                                 ("memory=false", "memory_false"), ("microvm", "microvm"),
+                                 ("micro-sandbox", "micro_sandbox"), ("not support", "unsupported")):
+            if phrase in message.lower():
+                fields["reason_category"] = category
+                break
+    path = getattr(error, "field_path", None)
+    if isinstance(path, str) and re.fullmatch(r"[\w.$\[\]]{1,80}", path):
+        fields["field_path"] = path
+    if isinstance(error, AssertionError) and error.args and error.args[0] in ASSERTIONS:
+        fields["check"] = error.args[0]
+    return fields
+
+
+ASSERTIONS = {"Team key match", "current bound handle", "owned identity and metadata", "running detail",
+              "list state and ownership", "list search exhausted", "envd ready", "command output",
+              "current empty mutation result", "egress policy effect", "egress baseline", "timeout reflected",
+              "expected 404", "paused detail", "reconnected handle", "own resource cleanup"}
+
+
+def validate_team(client, team, reference):
+    pages = client.ApiKey.list(team_id=team, status="active", page_size=100)
+    while pages.has_next:
+        for item in pages.next_items():
+            require(item.team_id == team, "Team key match")
+            detail = client.ApiKey.get_info(item.api_key_id).api_key
+            require(detail.team_id == team and detail.api_key_id == item.api_key_id, "Team key match")
+            if detail.status == "active" and isinstance(detail.api_key_value, str) and compare_digest(detail.api_key_value, reference):
+                return
+    raise AssertionError("Team key match")
+
+
+class Checks:
+    def __init__(self, results, persist):
+        self.results = results
+        self.persist = persist
+
+    def record(self, name, status, **evidence):
+        self.results[name] = {"status": status, **evidence}
+        self.persist()
+
+    async def run(self, name, call, check=None):
+        try:
+            value = await resolve(call())
+            evidence = check(value) if check else None
+            self.record(name, "PASS", **(evidence or {}))
+            return value
+        except Exception as exc:
+            self.record(name, "FAIL", **safe_error(exc))
+            return None
+
+
+def empty(value):
+    require(isinstance(value, models.EmptyOperationResult) and value.api_metadata.status_code == 204,
+            "current empty mutation result")
+    return {"http": 204}
+
+
+def find_marker(control, marker):
+    candidates = set()
+    for state in ("running", "paused", "snapshotting", "snapshot_failed", "terminated"):
+        params = {"state": state, "limit": "100"}
+        seen = set()
+        while True:
+            page = control.get("/v2/sandboxes", params=params)
+            page.raise_for_status()
+            for item in page.json():
+                if (item.get("metadata") or {}).get("sdkAcceptance") == marker["sdkAcceptance"]:
+                    sid = item.get("sandboxID")
+                    if isinstance(sid, str) and re.fullmatch(r"[A-Za-z0-9-]+", sid):
+                        candidates.add(sid)
+            cursor = page.headers.get("x-next-token")
+            if not cursor:
+                break
+            if cursor in seen:
+                raise RuntimeError("repeated cleanup list cursor")
+            seen.add(cursor)
+            params["nextToken"] = cursor
+    return candidates
+
+
+# The remote process makes a credential-free HTTPS read and prints only its
+# outcome. Identical pre/post endpoints make a 204 and actual egress observable
+# independently. The SDK command itself must succeed for either observation.
+EGRESS = """import ssl, sys, urllib.error, urllib.request
+try:
+    with urllib.request.urlopen(sys.argv[1], timeout=4, context=ssl.create_default_context()) as response:
+        assert response.read(1)
+        print('http_' + str(response.status))
+except urllib.error.HTTPError as exc:
+    print('http_' + str(exc.code))
+except (OSError, urllib.error.URLError) as exc:
+    reason = getattr(exc, 'reason', exc)
+    print('network_' + type(reason).__name__)
+"""
+
+
+async def egress_observation(sb):
+    command = shlex.join(["python3", "-c", EGRESS, "https://www.aliyun.com/robots.txt"])
+    probe = await resolve(sb.commands.run(command, timeout=12, request_timeout=15))
+    result = probe.stdout.strip()
+    require(probe.exit_code == 0 and re.fullmatch(r"(?:http_[0-9]{3}|network_[A-Za-z0-9_]+)", result),
+            "command output")
+    return result
+
+
+async def scenario(mode, pop, team, ref_key, raw, steps, current_info):
+    family = "explicit" if mode == "explicit-sync" else "auto"
+    client = AgentSandbox(endpoint=pop, request_timeout=25, **(
+        {"api_key": ref_key, "api_key_team_id": team} if family == "explicit" else {}
+    ))
+    cls = client.Sandbox if family == "explicit" else client.AsyncSandbox
+    marker = {"sdkAcceptance": secrets.token_hex(16)}
+    sid = None
+    owned = False
+    definitely_rejected = False
+
+    def matches(metadata):
+        return isinstance(metadata, dict) and metadata.get("sdkAcceptance") == marker["sdkAcceptance"]
+
+    async def list_state(state):
+        deadline = time.monotonic() + 24
+        attempts = 0
+        while True:
+            attempts += 1
+            pager = cls.list(team_id=team, state=[state], max_results=100)
+            while pager.has_next:
+                for row in await resolve(pager.next_items()):
+                    if row.sandbox_id == sid:
+                        require(isinstance(row, current_info) and row.state == state and matches(row.metadata),
+                                "list state and ownership")
+                        return {"http": pager.last_metadata.status_code, "state": row.state, "attempts": attempts}
+            if time.monotonic() >= deadline:
+                raise AssertionError("list search exhausted")
+            await asyncio.sleep(2)
+
+    def detail(info, state):
+        require(isinstance(info, current_info) and info.sandbox_id == sid and matches(info.metadata),
+                "owned identity and metadata")
+        require(info.state == state, "running detail" if state == "running" else "paused detail")
+        return {"http": info.api_metadata.status_code, "state": info.state}
+
+    async def await_detail(state, seconds):
+        deadline = time.monotonic() + seconds
+        while True:
+            info = await resolve(sb.get_info())
+            if info.state == state or time.monotonic() >= deadline:
+                return detail(info, state)
+            await asyncio.sleep(2)
+
+    async def readiness():
+        deadline = time.monotonic() + 30
+        while not await resolve(sb.is_running(request_timeout=6)):
+            require(time.monotonic() < deadline, "envd ready")
+            await asyncio.sleep(2)
+        return {"health": "ready"}
+
+    async def missing():
+        try:
+            await resolve(cls.get_info(sid, team_id=team))
+        except CloudApiError as exc:
+            require(exc.status_code == 404, "expected 404")
+            return {"http": exc.status_code}
+        raise AssertionError("expected 404")
+
+    def raw_detail():
+        response = raw.get("/sandboxes/" + quote(sid, safe=""))
+        response.raise_for_status()
+        data = response.json()
+        require(data.get("sandboxID") == sid and matches(data.get("metadata")), "owned identity and metadata")
+        return data
+
+    try:
+        try:
+            sb = await resolve(cls.create(
+                team_id=team, template_id="base", timeout=355, metadata=marker,
+                network={"allow_public_traffic": False},
+            ))
+            sid = sb.sandbox_id
+        except Exception as exc:
+            definitely_rejected = isinstance(exc, CloudApiError) and isinstance(exc.status_code, int) and 400 <= exc.status_code < 500
+            candidate = getattr(exc, "sandbox_id", None)
+            if isinstance(candidate, str) and re.fullmatch(r"[A-Za-z0-9-]+", candidate):
+                sid = candidate
+            steps.record("create", "FAIL", **safe_error(exc))
+            return
+        steps.record("create", "SUBMITTED")
+        require(isinstance(sid, str) and re.fullmatch(r"[A-Za-z0-9-]+", sid), "current bound handle")
+        remote = raw_detail()
+        owned = True
+        require(isinstance(sb, cls) and sb.team_id == team and sb.sandbox_domain == raw.base_url.host[4:]
+                and sb.result.envd_version == remote.get("envdVersion") and sb.result.envd_access_token,
+                "current bound handle")
+        steps.record("create", "PASS", independently_confirmed=200, envd_version=sb.result.envd_version)
+        await steps.run("get_info", sb.get_info, lambda obj: detail(obj, "running"))
+        await steps.run("list_running", lambda: list_state("running"), lambda facts: facts)
+        await steps.run("envd_health", readiness, lambda facts: facts)
+
+        def output_ok(result):
+            require(result.exit_code == 0 and result.stdout == "preview-sdk-ok", "command output")
+
+        await steps.run("commands_run", lambda: sb.commands.run("printf preview-sdk-ok", timeout=12), output_ok)
+        updated = await steps.run("update_timeout", lambda: sb.update(timeout=285), empty)
+        if updated is not None:
+            def check_timeout():
+                from datetime import datetime, timezone
+                info = raw_detail()
+                expiry = datetime.fromisoformat(info["endAt"].replace("Z", "+00:00"))
+                remaining = (expiry - datetime.now(timezone.utc)).total_seconds()
+                require(250 <= remaining <= 300, "timeout reflected")
+            await steps.run("update_timeout_readback", check_timeout)
+        paused = await steps.run("pause", lambda: sb.pause(request_timeout=70), empty)
+        if paused is not None:
+            await steps.run("get_after_pause", lambda: await_detail("paused", 45), lambda facts: facts)
+            await steps.run("list_paused", lambda: list_state("paused"), lambda facts: facts)
+        def connected(value):
+            require(value is sb and value.sandbox_id == sid and value.team_id == team, "reconnected handle")
+            return {"after_pause_accepted": paused is not None}
+        connected_sb = await steps.run("connect", lambda: sb.connect(timeout=180, request_timeout=100), connected)
+        if connected_sb is not None:
+            await steps.run("get_after_connect", lambda: await_detail("running", 45), lambda facts: facts)
+            await steps.run("envd_health_after_connect", readiness, lambda facts: facts)
+            await steps.run("commands_after_connect", lambda: sb.commands.run("printf preview-sdk-ok", timeout=12), output_ok)
+        # Ask for file-system-only pause independently, once, after reconnect.
+        # A known current-service refusal is a negative-path observation.
+        if connected_sb is not None:
+            try:
+                alternate = await resolve(sb.pause(memory=False, request_timeout=40))
+                facts = empty(alternate)
+                steps.record("pause_filesystem_only", "OBSERVED_ACCEPTANCE", **facts)
+                await steps.run("connect_after_filesystem_pause", lambda: sb.connect(timeout=180), connected)
+            except Exception as exc:
+                observed = isinstance(exc, CloudApiError) and exc.status_code == 400
+                steps.record("pause_filesystem_only", "OBSERVED_REFUSAL" if observed else "FAIL", **safe_error(exc))
+        before = await steps.run("egress_before", lambda: egress_observation(sb), lambda value: {"observed": value})
+        await steps.run("update_network", lambda: sb.update(network={"allow_internet_access": False}), empty)
+        after = await steps.run("egress_after", lambda: egress_observation(sb), lambda value: {"observed": value})
+        if before and after:
+            def verify_denial():
+                require(before.startswith("http_2"), "egress baseline")
+                require(after in {"network_TimeoutError", "network_ConnectionRefusedError", "network_gaierror",
+                                  "network_OSError", "network_ConnectionResetError"},
+                        "egress policy effect")
+            await steps.run("egress_restriction_observed", verify_denial)
+        await steps.run("restore_network", lambda: sb.update(network={"allow_internet_access": True}), empty)
+        restored = await steps.run("egress_restored", lambda: egress_observation(sb), lambda value: {"observed": value})
+        if before and restored:
+            await steps.run("egress_restoration_observed", lambda: require(before.startswith("http_2") and before == restored,
+                                                                         "egress baseline"))
+        await steps.run("kill", sb.kill, empty)
+        await steps.run("get_after_kill", missing, lambda facts: facts)
+        await steps.run("list_terminated", lambda: list_state("terminated"), lambda facts: facts)
+    except Exception as exc:
+        if steps.results.get("create", {}).get("status") == "SUBMITTED":
+            steps.record("create", "FAIL", **safe_error(exc))
+        else:
+            steps.record("scenario", "FAIL", **safe_error(exc))
+    finally:
+        try:
+            if not owned and sid is None and not definitely_rejected:
+                deadline = time.monotonic() + 24
+                candidates = find_marker(raw, marker)
+                while not candidates and time.monotonic() < deadline:
+                    await asyncio.sleep(2)
+                    candidates = find_marker(raw, marker)
+                steps.record("uncertain_create_lookup", "OBSERVED", matching_ids=len(candidates))
+                require(len(candidates) == 1, "own resource cleanup")
+                sid = candidates.pop()
+            if sid:
+                path = "/sandboxes/" + quote(sid, safe="")
+                before = raw.get(path)
+                if before.status_code != 404:
+                    require(before.status_code == 200 and matches(before.json().get("metadata")),
+                            "own resource cleanup")
+                    deleted = raw.delete(path)
+                    steps.record("independent_cleanup_delete", "OBSERVED", http=deleted.status_code)
+                final = raw.get(path)
+                require(final.status_code == 404, "own resource cleanup")
+                steps.record("independent_final_get", "PASS", http=404)
+        except Exception as exc:
+            steps.record("independent_cleanup", "FAIL", **safe_error(exc))
+            raise RuntimeError("owned Sandbox cleanup unconfirmed") from None
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--output", required=True, type=Path)
+    parser.add_argument("--mode", choices=("both", "explicit-sync", "auto-async"), default="both")
+    parser.add_argument("--region", default="cn-hangzhou")
+    args = parser.parse_args()
+    if Version(__version__) != Version("0.0.1-preview") or not re.fullmatch(r"[a-z0-9-]+", args.region):
+        parser.error("this test requires the preview wheel and an official region")
+    report = {"version": __version__, "region": args.region, "modes": {}}
+    args.output.touch(exist_ok=False)
+    def persist():
+        args.output.write_text(json.dumps(report, indent=2, sort_keys=True) + "\n", encoding="utf-8")
+    ref_key = os.environ.get("E2B_API_KEY")
+    team = os.environ.get("SDK_ACCEPTANCE_READ_TEAM_ID")
+    if not team or not ref_key:
+        report["preflight"] = {"status": "NOT_RUN", "reason": "missing authorized Team or reference key"}
+        persist()
+        return 2
+    pop = f"sandbox.{args.region}.aliyuncs.com"
+    from agent_sandbox_sdk import CurrentSandboxInfo
+    try:
+        validate_team(AgentSandbox(endpoint=pop, request_timeout=15), team, ref_key)
+        report["preflight"] = {"status": "PASS", "configured_team_and_key_matched_via_pop": True}
+        persist()
+        with httpx.Client(base_url=f"https://api.{args.region}.e2b.fc.aliyuncs.com",
+                          headers={"X-API-Key": ref_key}, verify=ssl.create_default_context(),
+                          trust_env=False, timeout=20, follow_redirects=False) as raw:
+            for mode in (("explicit-sync", "auto-async") if args.mode == "both" else (args.mode,)):
+                steps = Checks(report["modes"].setdefault(mode, {}), persist)
+                asyncio.run(scenario(mode, pop, team, ref_key, raw, steps, CurrentSandboxInfo))
+    except Exception as exc:
+        report["error"] = safe_error(exc)
+        persist()
+        return 1
+    return int(any(step["status"] == "FAIL" for mode in report["modes"].values() for step in mode.values()))
+
+
+if __name__ == "__main__":
+    sys.exit(main())

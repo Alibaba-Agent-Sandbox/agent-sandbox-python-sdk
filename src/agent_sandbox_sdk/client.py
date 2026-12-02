@@ -12,6 +12,7 @@ from . import _resources as resources
 from ._control import CloudResponseContractError
 from ._data import AsyncSandboxData, CurrentSandboxConnection, SandboxData
 from ._models import SandboxConnectionResult
+from ._preview_control import CurrentSandboxApi
 from ._recipe import TemplateBuilder
 from ._transport import Transport
 from ._version import TARGET_API
@@ -144,10 +145,14 @@ class AgentSandbox:
         self, *, endpoint: str, credential: Optional[CredentialClient] = None,
         request_timeout: Optional[float] = None,
         api_headers: Optional[dict[str, str]] = None,
+        api_key: Optional[str] = None, api_key_team_id: Optional[str] = None,
+        sandbox_endpoint: Optional[str] = None, create_api_key_if_missing: bool = False,
     ) -> None:
         self._transport = Transport(endpoint, credential)
         self._request_timeout = request_timeout
         self._api_headers = dict(api_headers or {})
+        self._current_sandboxes = CurrentSandboxApi(self, endpoint, sandbox_endpoint, api_key,
+                                                  api_key_team_id, create_api_key_if_missing)
         resource_classes = {**resources.RESOURCE_CLASSES, "Sandbox": Sandbox, "AsyncSandbox": AsyncSandbox,
                             "Template": _Template, "AsyncTemplate": _AsyncTemplate}
         for name, base in resource_classes.items():

@@ -31,13 +31,9 @@ _RESERVED_HEADERS = {
     "x-acs-credentials-provider", "x-acs-zero-trust-idtoken", "x-acs-ram-auth-context",
 }
 _PREVIEW_LIMITS = {
-    "createSandbox": "the current E2B create API uses an API key and records an E2B creation source",
-    "listSandboxesV2": "the current list API has a different Team authorization, filtering and cursor contract",
-    "getSandboxV2": "the current E2B lookup does not authorize the requested POP Team/resource",
-    "deleteSandbox": "the current E2B delete API cannot enforce the POP Team/resource permission",
-    "updateSandbox": "the current endpoints cannot enforce POP ownership and perform this update atomically",
-    "pauseSandbox": "the current E2B pause API does not enforce the POP creation-source condition",
-    "connectSandbox": "the current E2B connect API cannot enforce the POP source and renewal contract",
+    **dict.fromkeys(("createSandbox", "listSandboxesV2", "getSandboxV2", "deleteSandbox",
+                     "updateSandbox", "pauseSandbox", "connectSandbox"),
+                    "set sandbox_endpoint for the current Team-key service when using a custom POP origin"),
     "allocateSandboxL4Endpoint": "the current public contract has no equivalent POP L4 allocation operation",
     "createTemplateV2": "the current create API cannot return the required complete template and plan",
     "getTemplateV2": "the current get API lacks the target resource-level RAM scope and required plan",
@@ -50,9 +46,9 @@ _PREVIEW_LIMITS = {
 class PreviewUnsupportedError(ValueError):
     """The current service cannot perform this public operation with its required semantics."""
 
-    def __init__(self, operation_id: str):
+    def __init__(self, operation_id: str, reason: str | None = None):
         self.operation_id = operation_id
-        self.reason = _PREVIEW_LIMITS[operation_id]
+        self.reason = reason or _PREVIEW_LIMITS[operation_id]
         super().__init__(f"{operation_id} is unavailable in preview: {self.reason}.")
 
 

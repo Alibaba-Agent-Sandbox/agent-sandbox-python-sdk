@@ -240,6 +240,8 @@ class _DataMethods(Generic[_Native]):
     def team_id(self) -> str:
         sandbox = self._binding.sandbox
         if isinstance(sandbox, CurrentSandboxConnection):
+            if hasattr(self, "_control_team_id"):
+                return self._control_team_id
             raise DataConnectionUnavailable(sandbox.sandbox_id, ("team_id",))
         return sandbox.team_id
 
