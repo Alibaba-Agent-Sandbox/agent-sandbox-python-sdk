@@ -1,0 +1,309 @@
+"""Convert named business arguments to wire data and decode typed control results."""
+
+from __future__ import annotations
+
+from collections.abc import Mapping
+from copy import deepcopy
+from dataclasses import fields, replace
+from functools import lru_cache
+import re
+from types import MappingProxyType
+from typing import Union, get_args, get_origin, get_type_hints
+
+import httpx
+from e2b import InvalidArgumentException
+from jsonschema import Draft7Validator
+
+from . import _models as models
+from ._common import UNSET
+from ._model_base import ApiMetadata, CloudInfo, EmptyOperationResult
+from ._pagination import AsyncCloudPaginator, CloudPaginator
+from ._recipe import FinalTemplateRecipe, TemplateRecipe
+from ._schema_data import NATIVE_INPUT_OVERRIDES, NATIVE_OUTPUT_OVERRIDES, OPERATIONS, SCHEMAS
+
+
+class CloudApiError(Exception):
+    """A failed cloud operation. Service detail is available on explicit attributes."""
+
+    def __init__(self, *, status_code=UNSET, code=UNSET, message="", request_id=UNSET,
+                 headers=None, details=UNSET, access_denied_detail=UNSET, cause=None):
+        self.status_code = status_code
+        self.code = code
+        self.message = message
+        self.request_id = request_id
+        self.headers = _public_headers(headers or {})
+        self.details = details
+        self.access_denied_detail = access_denied_detail
+        self.cause = cause
+        # A service message or validation detail can echo a secret from the request.
+        super().__init__("Cloud API request failed" + (f" (HTTP {status_code})" if status_code is not UNSET else ""))
+
+
+class CloudResponseContractError(CloudApiError):
+    def __init__(self, field_path, metadata):
+        self.field_path = field_path
+        super().__init__(status_code=metadata.status_code, headers=metadata.headers, request_id=metadata.request_id)
+        self.message = f"The response does not match the API contract at {field_path}"
+        self.args = (self.message,)
+
+
+def _public_headers(headers):
+    sensitive = ("auth", "token", "cookie", "signature", "credential", "secret", "api-key", "access-key")
+    return {k: v for k, v in headers.items() if not any(word in k.lower() for word in sensitive)}
+
+
+def _metadata(status, headers, payload):
+    lower = {key.lower(): value for key, value in headers.items()}
+    request_id = lower.get("x-acs-request-id", lower.get("x-request-id", UNSET))
+    if isinstance(payload, Mapping):
+        request_id = payload.get("requestId", payload.get("RequestId", request_id))
+    return ApiMetadata(status_code=status, headers=_public_headers(headers), request_id=request_id)
+
+
+@lru_cache(maxsize=1024)
+def _snake(name):
+    if name in models._PYTHON_NAMES:
+        return models._PYTHON_NAMES[name]
+    split = re.sub(r"(.)([A-Z][a-z]+)", r"\1_\2", name)
+    return re.sub(r"([a-z0-9])([A-Z])", r"\1_\2", split).lower()
+
+
+def _definitions(namespace, output):
+    definitions = SCHEMAS[namespace]
+    if namespace == "Native":
+        return {**definitions, **(NATIVE_OUTPUT_OVERRIDES if output else NATIVE_INPUT_OVERRIDES)}
+    if output and namespace == "Target":
+        # The service explicitly requires consumers to tolerate future output states.
+        return {**definitions, "SandboxState": {"type": "string"}}
+    return definitions
+
+
+def _expanded(shape, namespace):
+    if "$ref" in shape:
+        return _expanded(SCHEMAS[namespace][shape["$ref"].rsplit("/", 1)[-1]], namespace)
+    if "allOf" in shape:
+        # An input field can be an allOf wrapper around a VPC object. Use its
+        # inherited property names when encoding; validation still uses the
+        # original, unmodified branches.
+        merged = {}
+        properties = {}
+        for part in [*shape["allOf"], {k: v for k, v in shape.items() if k != "allOf"}]:
+            parent = _expanded(part, namespace)
+            merged.update(parent)
+            properties.update(parent.get("properties", {}))
+        if properties:
+            merged["properties"] = properties
+        return merged
+    if "anyOf" in shape and len(shape) == 1:
+        branches = [s for s in shape["anyOf"] if s != {"type": "null"}]
+        if len(branches) == 1:
+            return _expanded(branches[0], namespace)
+    return shape
+
+
+def _input(value, shape, namespace, path):
+    """Map only declared business properties. Dictionary keys such as env vars stay literal."""
+    shape = _expanded(shape, namespace)
+    if shape.get("readOnly"):
+        raise ValueError(f"{path} is read-only")
+    if isinstance(value, (list, tuple)):
+        return [_input(item, shape.get("items", {}), namespace, f"{path}[]") for item in value]
+    if not isinstance(value, Mapping):
+        return value
+    props = shape.get("properties", {})
+    names = {_snake(wire): wire for wire in props}
+    extra = shape.get("additionalProperties")
+    result = {}
+    for name, item in value.items():
+        if not isinstance(name, str):
+            raise TypeError(f"{path} requires string keys")
+        if item is UNSET:
+            continue
+        if name in props and name not in names:
+            raise TypeError(f"{path} uses Python field names; expected {_snake(name)}")
+        wire = names.get(name, name)
+        child = props.get(wire, extra if isinstance(extra, dict) else {})
+        result[wire] = _input(item, child, namespace, f"{path}.{wire}" if wire in props else f"{path}.*")
+    return result
+
+
+@lru_cache(maxsize=350)
+def _validator(action, position):
+    op = OPERATIONS[action]
+    output = isinstance(position, int)
+    if output:
+        shape = op["responses"][position][1]
+    elif position == "body":
+        shape = op["body"]
+    else:
+        props = {wire: field for loc, wire, field, _ in op["parameters"].values() if loc == position}
+        required = [wire for loc, wire, _, req in op["parameters"].values() if loc == position and req]
+        shape = {"type": "object", "properties": props, "required": required, "additionalProperties": False}
+    return Draft7Validator({**shape, "components": {"schemas": _definitions(op["namespace"], output)}})
+
+
+def _violation(action, position, data):
+    error = next(_validator(action, position).iter_errors(data), None)
+    if error is None:
+        return None
+    # Report a field and rule, never interpolate the validation library's raw input message.
+    path = list(error.absolute_path)
+    if error.validator == "required" and isinstance(error.instance, dict):
+        missing = [name for name in error.validator_value if name not in error.instance]
+        path.extend(missing[:1])
+    return "$" + "".join(f"[{part}]" if isinstance(part, int) else f".{part}" for part in path), error.validator
+
+
+def _prepare(action, arguments):
+    op = OPERATIONS[action]
+    locations = {"path": {}, "query": {}, "body": {}}
+    for python, (location, wire, shape, _) in op["parameters"].items():
+        value = arguments[python]
+        if value is UNSET:
+            continue
+        if action == "createTemplateV2" and python == "build_config" and isinstance(value, (TemplateRecipe, FinalTemplateRecipe)):
+            if arguments.get("template_type") == "layer":
+                raise InvalidArgumentException("A template recipe is supported only for a regular template")
+            value = value._to_config()
+        locations[location][wire] = _input(value, shape, op["namespace"], python)
+    body = locations["body"]
+    if "empty_body" in arguments:
+        if not isinstance(arguments["empty_body"], bool):
+            raise TypeError("empty_body must be bool")
+        if arguments["empty_body"] and body:
+            raise ValueError("empty_body=True cannot be combined with body fields")
+    if not body and not (op["required_body"] or arguments.get("empty_body", False)):
+        locations["body"] = UNSET
+    for position, value in locations.items():
+        if value is UNSET:
+            continue
+        failure = _violation(action, position, value)
+        if failure:
+            path, constraint = failure
+            raise ValueError(f"{action}: {position} {path} violates {constraint}")
+    return locations
+
+
+def _readonly(value):
+    if isinstance(value, dict):
+        return MappingProxyType({key: _readonly(child) for key, child in value.items()})
+    if isinstance(value, list):
+        return tuple(_readonly(child) for child in value)
+    return value
+
+
+@lru_cache
+def _annotations(cls):
+    annotations = get_type_hints(cls)
+    return {f.name: annotations[f.name] for f in fields(cls) if f.name not in {"api_metadata", "extra_fields"}}
+
+
+def _typed(typ, value, metadata):
+    if value is None:
+        return None
+    origin = get_origin(typ)
+    if origin is Union:
+        # Model fields use unions for presence/null. Wire schema validation has already run.
+        children = [t for t in get_args(typ) if t not in (type(UNSET), type(None))]
+        if len(children) == 1:
+            return _typed(children[0], value, metadata)
+    if origin is list:
+        (item_type,) = get_args(typ)
+        return [_typed(item_type, item, metadata) for item in value]
+    if origin is dict:
+        _, item_type = get_args(typ)
+        return {key: _typed(item_type, item, metadata) for key, item in value.items()}
+    if not isinstance(typ, type) or not issubclass(typ, CloudInfo):
+        return value
+    known = _annotations(typ)
+    wire_fields = models._WIRE_FIELDS[typ.__name__]
+    attrs, extra = {}, {}
+    for wire, item in value.items():
+        name = wire_fields.get(wire)
+        if name is not None:
+            attrs[name] = _typed(known[name], item, metadata)
+        else:
+            extra[wire] = deepcopy(item)
+    return typ(api_metadata=metadata, extra_fields=extra, **attrs)
+
+
+def _result(action, response):
+    status, headers, payload = response
+    op = OPERATIONS[action]
+    metadata = _metadata(status, headers, payload)
+    obj = payload if isinstance(payload, Mapping) else {}
+    code = obj.get("code", obj.get("Code", UNSET))
+    success_code = op.get("success_code")
+    _, success_shape = op["responses"].get(status, (None, None))
+    envelope_fields = _expanded(success_shape or {}, op["namespace"]).get("properties", {})
+    embedded_status = obj.get("httpStatusCode")
+    refused = ("success" in envelope_fields and obj.get("success") is False) or (
+        "httpStatusCode" in envelope_fields and type(embedded_status) is int and 400 <= embedded_status <= 599
+    )
+    if not 200 <= status < 300 or refused or (
+        success_code and code is not UNSET and code != success_code
+    ):
+        raise CloudApiError(status_code=status, code=code, message=obj.get("message", obj.get("Message", "")),
+                            request_id=metadata.request_id, headers=headers, details=obj.get("details", UNSET),
+                            access_denied_detail=obj.get("accessDeniedDetail", obj.get("AccessDeniedDetail", UNSET)))
+    if status not in op["responses"]:
+        raise CloudResponseContractError("$.status", metadata)
+    type_name, shape = op["responses"][status]
+    if shape is None:
+        if payload is not UNSET:
+            raise CloudResponseContractError("$", metadata)
+        return EmptyOperationResult(api_metadata=metadata)
+    failure = _violation(action, status, payload)
+    if failure:
+        raise CloudResponseContractError(failure[0], metadata)
+    model = getattr(models, type_name)
+    result = _typed(model, payload, metadata)
+    if "project" in op:
+        member = op["project"]
+        outer = {wire: value for wire, value in payload.items() if wire != member}
+        metadata = replace(metadata, envelope_fields=_readonly(outer))
+        return replace(getattr(result, _snake(member)), api_metadata=metadata)
+    return result
+
+
+def _arguments(client, action, arguments):
+    timeout, headers = client._options(arguments["request_timeout"], arguments["api_headers"])
+    return {**_prepare(action, arguments), "request_timeout": timeout, "headers": headers}
+
+
+def _finish(cls, action, arguments, response):
+    result = _result(action, response)
+    if action in {"createSandbox", "connectSandbox"}:
+        sandbox_id = arguments.get("sandbox_id", UNSET)
+        return cls._from_control_result(result, team_id=arguments["team_id"],
+                                        sandbox_id=None if sandbox_id is UNSET else sandbox_id)
+    return result
+
+
+def invoke(cls, action, arguments):
+    client = cls._client
+    options = _arguments(client, action, arguments)
+    try:
+        response = client._transport.request(action, **options)
+    except httpx.TransportError as error:
+        raise CloudApiError(message="Cloud request transport failed", cause=error) from None
+    return _finish(cls, action, arguments, response)
+
+
+async def invoke_async(cls, action, arguments):
+    client = cls._client
+    options = _arguments(client, action, arguments)
+    try:
+        response = await client._transport.request_async(action, **options)
+    except httpx.TransportError as error:
+        raise CloudApiError(message="Cloud request transport failed", cause=error) from None
+    return _finish(cls, action, arguments, response)
+
+
+def paginator(cls, action, arguments, *, asynchronous):
+    # Take an independent copy of the filters; mutating the original list/dict must not retarget a cursor.
+    filters = {key: deepcopy(value) if value is not UNSET else UNSET
+               for key, value in arguments.items() if key != "cls"}
+    _prepare(action, filters)
+    page_type, call = (AsyncCloudPaginator, invoke_async) if asynchronous else (CloudPaginator, invoke)
+    return page_type(OPERATIONS[action]["items"], lambda values: call(cls, action, values), filters)
