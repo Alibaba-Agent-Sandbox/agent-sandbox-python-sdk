@@ -141,7 +141,7 @@ def test_public_operation_reaches_its_signed_route(case, use_async, gateway, mon
             return result.result.api_metadata
         return result.api_metadata
 
-    if Version(__version__).is_prerelease and case["service"] == "target":
+    if Version(__version__) == Version("0.0.1-preview") and case["service"] == "target":
         with pytest.raises(PreviewUnsupportedError) as error:
             asyncio.run(call())
         assert error.value.operation_id == case["action"] and len(captures) == before
