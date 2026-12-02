@@ -1,6 +1,6 @@
 # Agent Sandbox Python SDK
 
-Read [CONTRIBUTING.md](CONTRIBUTING.md), the [current implementation plan](.agents/notes/proposed/feature/2026-12-02-python-sdk.md) and the [definition of done](.agents/definition-of-done.md). Check this repository's branch and diff before editing.
+Read [CONTRIBUTING.md](CONTRIBUTING.md), the [implementation decision](.agents/notes/implemented/feature/2026-12-02-python-sdk.md) and the [definition of done](.agents/definition-of-done.md). Check this repository's branch and diff before editing.
 
 - `main` builds the current-API preview. `0.0.1` builds the target Template/Sandbox release. Keep the public interface consistent. Scope the backend and verification claims to the branch.
 - Public cloud methods follow E2B's resource style with POP parameter names in snake_case. Retain path/query/body locations, nested fields, permission scope, response semantics, omitted values and explicit null. Unsupported operations must fail before a remote write.
