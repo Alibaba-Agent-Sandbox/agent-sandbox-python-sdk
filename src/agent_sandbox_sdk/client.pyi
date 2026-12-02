@@ -24,19 +24,14 @@ from ._models import (
 )
 from ._pagination import AsyncCloudPaginator, CloudPaginator
 from ._recipe import TemplateBuilder
-from ._data import CurrentSandboxConnection
 
 _R = TypeVar('_R', covariant=True)
 _ResourceCall = TypeVar('_ResourceCall', covariant=True)
 _HandleCall = TypeVar('_HandleCall', covariant=True)
 
 class _Handle:
-    @overload
     def __init__(self, *, connection: SandboxConnectionResult, envd_version: str, envd_url: str,
                  envd_direct_url: Optional[str] = ...) -> None: ...
-    @overload
-    def __init__(self, *, connection: CurrentSandboxConnection, envd_url: str,
-                 envd_version: Optional[str] = ..., envd_direct_url: Optional[str] = ...) -> None: ...
 
 class _BoundOperation(Generic[_ResourceCall, _HandleCall]):
     @overload
@@ -75,6 +70,8 @@ class _HandleAllocateL4Endpoint(Protocol[_R]):
     def __call__(self, *, internal_port: int, protocol: Union[str, UnsetType]=..., request_timeout: Optional[float]=..., api_headers: Optional[Dict[str, str]]=...) -> _R: ...
 
 class Sandbox(_Handle, SandboxData):
+    @property
+    def result(self) -> SandboxConnectionResult: ...
     @classmethod
     def create(cls, template_id: Union[str, UnsetType]=..., *, team_id: str, template_name: Union[str, UnsetType]=..., snapshot_id: Union[str, UnsetType]=..., snapshot_name: Union[str, UnsetType]=..., timeout: Union[int, UnsetType]=..., on_timeout: Union[Literal['kill', 'pause', 'pause_filesystem'], UnsetType]=..., auto_resume: Union[bool, UnsetType]=..., idle_timeout: Union[int, UnsetType]=..., paused_retention: Union[int, UnsetType]=..., metadata: Union[Dict[str, str], UnsetType]=..., env_vars: Union[Dict[str, str], UnsetType]=..., resource_tags: Union[List[ResourceTagOptions], UnsetType]=..., network: Union[SandboxNetworkCreateConfig, UnsetType]=..., iam: Union[SandboxIdentityConfig, UnsetType]=..., ingress_vpc_config: Union[SandboxIngressVpcConfig, UnsetType]=..., egress_vpc_config: Union[SandboxEgressVpcConfig, UnsetType]=..., volume_mounts: Union[SandboxVolumeMountsOptions, UnsetType]=..., sandbox_id: Union[str, UnsetType]=..., layer_template_mounts: Union[List[LayerTemplateMountOptions], UnsetType]=..., request_timeout: Optional[float]=..., api_headers: Optional[Dict[str, str]]=...) -> Self: ...
     @classmethod
@@ -87,6 +84,8 @@ class Sandbox(_Handle, SandboxData):
     allocate_l4_endpoint: _BoundOperation[_ResourceAllocateL4Endpoint[L4EndpointInfo], _HandleAllocateL4Endpoint[L4EndpointInfo]]
 
 class AsyncSandbox(_Handle, AsyncSandboxData):
+    @property
+    def result(self) -> SandboxConnectionResult: ...
     @classmethod
     async def create(cls, template_id: Union[str, UnsetType]=..., *, team_id: str, template_name: Union[str, UnsetType]=..., snapshot_id: Union[str, UnsetType]=..., snapshot_name: Union[str, UnsetType]=..., timeout: Union[int, UnsetType]=..., on_timeout: Union[Literal['kill', 'pause', 'pause_filesystem'], UnsetType]=..., auto_resume: Union[bool, UnsetType]=..., idle_timeout: Union[int, UnsetType]=..., paused_retention: Union[int, UnsetType]=..., metadata: Union[Dict[str, str], UnsetType]=..., env_vars: Union[Dict[str, str], UnsetType]=..., resource_tags: Union[List[ResourceTagOptions], UnsetType]=..., network: Union[SandboxNetworkCreateConfig, UnsetType]=..., iam: Union[SandboxIdentityConfig, UnsetType]=..., ingress_vpc_config: Union[SandboxIngressVpcConfig, UnsetType]=..., egress_vpc_config: Union[SandboxEgressVpcConfig, UnsetType]=..., volume_mounts: Union[SandboxVolumeMountsOptions, UnsetType]=..., sandbox_id: Union[str, UnsetType]=..., layer_template_mounts: Union[List[LayerTemplateMountOptions], UnsetType]=..., request_timeout: Optional[float]=..., api_headers: Optional[Dict[str, str]]=...) -> Self: ...
     @classmethod

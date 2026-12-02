@@ -9,4 +9,3 @@ from ._transport import PreviewUnsupportedError as PreviewUnsupportedError
 from ._version import __version__ as __version__
 from .client import AgentSandbox as AgentSandbox
 from .files import FileContent as FileContent
-from ._data import CurrentSandboxConnection as CurrentSandboxConnection
