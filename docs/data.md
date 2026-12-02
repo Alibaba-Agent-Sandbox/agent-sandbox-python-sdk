@@ -4,37 +4,29 @@
 
 ## 绑定已有连接
 
-已取得目标 API 的成功创建或连接结果时，把结果、该实例的真实 envd 版本和服务地址交给同一客户端。下面的 `connection` 是 `SandboxConnectionResult`，可从已有管理句柄的 `result` 取得。绑定本身在本地完成。
+在 `main` 的 `0.0.1-preview` 中，`client.Sandbox.create` 和 `client.Sandbox.connect` 均使用所选 Team 的 Sandbox API Key。在官方地域端点，SDK 根据成功响应中的实例 ID、令牌、envd 版本和同地域域名绑定数据接口。下面的函数在已有实例中读取工作目录，`client` 采用使用指南中的凭据配置。连接已有实例可能恢复实例或延长其寿命。[配置凭据与创建实例](README.md)
 
 ```python
-from agent_sandbox_sdk import AgentSandbox
-
-client = AgentSandbox(endpoint=pop_endpoint)
-sb = client.Sandbox(
-    connection=connection,
-    envd_version=verified_envd_version,
-    envd_url=verified_envd_url,
-)
-print(sb.commands.run("printf ready").stdout)
+def read_workdir(client, sandbox_id, team_id):
+    sb = client.Sandbox.connect(sandbox_id, team_id=team_id)
+    return sb.commands.run("pwd").stdout
 ```
 
-当前目标控制合同的创建和连接响应包含实例 ID、基础域名和实例令牌，缺少 envd 版本及完整路由。缺少数据连接信息时，管理句柄上的数据调用抛 `DataConnectionUnavailable`，其 `missing_fields` 列出所需信息。向平台取得同一实例的可信地址后再传给 SDK。外部文件传输地址需单独确认，并在绑定时传入 `envd_direct_url`。
-
-**使用现行 API 的 preview 版本。** 调用 `client.Sandbox.create(template_id=..., team_id=...)` 或 `client.Sandbox.connect(sandbox_id, team_id=...)` 时，SDK 从成功响应取得实例 ID、令牌和 envd 版本。对于可确认实例路由的官方地域端点，可直接调用返回句柄上的 `commands`、`pty` 和 `files`。异步形式使用 `client.AsyncSandbox`。释放自己创建的实例可调用 `sb.kill()`；仅借用已有实例时按原归属管理。
-
-已从其他客户端取得极速版创建或连接响应时，下面的 `current_response` 可以是响应 JSON 字典，或官方 E2B 生成的 `Sandbox`／`SandboxDetail` 响应模型。记录从响应中读取 `sandboxID`、`domain`、`envdVersion`、`envdAccessToken`，并保留存在的 `trafficAccessToken`。这种绑定只提供已有实例的数据连接，管理和清理可通过持有该 Team 凭据的客户端显式指定资源。
+异步使用 `await client.AsyncSandbox.connect(sandbox_id, team_id=team_id)` 和 `await sb.commands.run("pwd")`。如果 SDK 无法从当前端点和响应域名确认路由，请向平台取得该实例可信的 envd 地址。也可在已取得创建或连接响应时直接绑定，整个绑定过程在本地完成。
 
 ```python
 from agent_sandbox_sdk import CurrentSandboxConnection
 
-current = CurrentSandboxConnection.from_response(current_response)
-sb = client.Sandbox(connection=current, envd_url=verified_envd_url)
-async_sb = client.AsyncSandbox(connection=current, envd_url=verified_envd_url)
+def bind_existing(client, current_response, envd_url):
+    current = CurrentSandboxConnection.from_response(current_response)
+    return client.Sandbox(connection=current, envd_url=envd_url)
 ```
+
+`current_response` 可以是现行服务的响应 JSON 字典，或 E2B 的 `Sandbox`／`SandboxDetail` 响应模型。它需包含 `sandboxID`、`domain`、`envdVersion` 和 `envdAccessToken`。手动绑定时，使用签名文件 URL 还需传入已确认的实例专属 `envd_direct_url`。现行响应本身不含管理所需的 Team 身份，如需清理自己创建的实例，可通过有该 Team 权限的客户端调用 `client.Sandbox.kill(sandbox_id, team_id=team_id)`。
 
 ## 命令与终端
 
-下表使用 `sb` 表示已绑定的实例。命令、终端和文件方法均保留原生 `request_timeout` 参数。异步实例的方法用 `await` 调用，本地计算的 `get_host`、`upload_url` 和 `download_url` 在两类实例上都同步返回。
+下表使用 `sb` 表示已绑定的实例。各方法保留 E2B 的参数和默认值。异步实例的远端操作用 `await` 调用，本地计算的 `get_host`、`upload_url` 和 `download_url` 在两类实例上都同步返回。
 
 | Python 调用 | 用途和结果 |
 | --- | --- |
@@ -45,7 +37,7 @@ async_sb = client.AsyncSandbox(connection=current, envd_url=verified_envd_url)
 | `sb.commands.connect(pid)` | 连接已有进程的输出并返回命令句柄。异步形式可在连接时传 `on_stdout` 和 `on_stderr`。 |
 | `sb.commands.send_stdin(pid, data)`、`sb.commands.close_stdin(pid)` | 写入文本或字节，随后可关闭标准输入发送 EOF。关闭标准输入要求 envd 至少为 0.5.2。 |
 | `sb.commands.kill(pid)` | 终止指定进程。原生方法在进程未找到时返回 `False`。 |
-| `sb.pty.create(size)`、`sb.pty.connect(pid)` | 创建或连接交互终端并返回句柄。尺寸使用 `e2b.PtySize(rows=24, cols=80)`。异步形式还需传 `on_data` 回调接收终端字节。 |
+| `sb.pty.create(size)`、`sb.pty.connect(pid)` | 创建或连接交互终端并返回句柄。尺寸使用 `e2b.PtySize(rows=24, cols=80)`。同步句柄用 `handle.wait(on_pty=callback)` 接收终端字节，异步创建或连接时须传 `on_data=callback`。 |
 | `sb.pty.resize(pid, size)`、`sb.pty.send_stdin(pid, data)`、`sb.pty.kill(pid)` | 调整终端尺寸、向终端发送字节或关闭进程。 |
 
 命令句柄提供 `wait()`、`disconnect()` 和 `kill()`。运行中断开输出后进程可以继续执行。普通命令句柄另可使用 `send_stdin()`、`close_stdin()`，终端输入通过 `sb.pty.send_stdin()`。同步后台命令将输出回调传给 `wait(on_stdout=..., on_stderr=...)`，异步后台命令将回调传给 `run` 或 `connect` 后再 `await handle.wait()`。
@@ -65,16 +57,18 @@ async_sb = client.AsyncSandbox(connection=current, envd_url=verified_envd_url)
 | `sb.files.watch_dir(path, ...)` | 同步句柄用 `get_new_events()` 拉取事件并可 `stop()`。异步调用需提供 `on_event` 回调，以 `await handle.stop()` 停止监听。 |
 | `sb.upload_url(path, ...)`、`sb.download_url(path, ...)` | 使用已确认的 `envd_direct_url` 在本地生成传输 URL。可设置 `user` 和签名期限 `use_signature_expiration`。杭州极速版 envd 0.5.2 的受保护实例要求请求同时携带该实例的 `X-Access-Token`。仅持有 URL 的接收方可能收到 403。 |
 
-上传的传输方式由 E2B 根据真实版本和输入类型选择。envd 0.5.7 起可使用 octet-stream，旧版本走 multipart。文件元数据要求至少 0.6.2，目录监听的 `include_entry` 和 `allow_network_mounts` 分别要求至少 0.6.3 和 0.6.4。具体服务还需要提供这些能力。[阿里云极速版兼容说明](https://help.aliyun.com/zh/agent-sandbox/e2b-compatibility-explanation)
+上传的传输方式由 E2B 根据真实版本和输入类型选择。envd 0.5.7 起可使用 octet-stream，旧版本走 multipart。上传时附带文件元数据要求 envd 至少为 0.6.2。目录监听打开 `recursive`、`include_entry`、`allow_network_mounts` 时，所需最低版本分别为 0.1.4、0.6.3、0.6.4。具体服务还需要提供这些能力。[阿里云极速版兼容说明](https://help.aliyun.com/zh/agent-sandbox/e2b-compatibility-explanation)
+
+下面的示例从本机读取 `report.pdf`，在自己实例的可写 `/tmp` 目录中创建或覆盖两个文件，再将 PDF 下载到本机的 `downloaded.pdf`。
 
 ```python
 from agent_sandbox_sdk import FileContent
 
 with FileContent.open("report.pdf") as source:
-    info = sb.files.write("/work/report.pdf", source)
+    info = sb.files.write("/tmp/sdk-report.pdf", source)
 
 payload = FileContent.from_base64("QQA=")
-sb.files.write("/work/example.bin", payload)
+sb.files.write("/tmp/sdk-example.bin", payload)
 
 with sb.files.read(info.path, format="stream") as chunks:
     with open("downloaded.pdf", "wb") as output:
@@ -84,15 +78,7 @@ with sb.files.read(info.path, format="stream") as chunks:
 
 `FileContent.from_path(path)` 和 `from_base64(content)` 默认返回 `bytes`。指定 `encoding="ascii"` 或 `"utf-8"` 可取得文本，并保留换行。证书的同名 API 字段可以直接接收准备好的 PEM 文本。大文件用 `open` 管理单个本地流，异步上传时让该流保持打开直至 `await` 结束。
 
-```python
-client.CustomDomain.update(
-    domain_name=domain_name,
-    cert_config={
-        "certificate": FileContent.from_path("fullchain.pem", encoding="ascii"),
-        "private_key": FileContent.from_path("privkey.pem", encoding="ascii"),
-    },
-)
-```
+为已有自定义域名更换证书时，`cert_config` 会整体替换。完整示例包含证书名称、证书链和匹配的私钥。[使用本地 PEM 文件更新证书](README.md#从本地文件上传或更新证书)
 
 ## envd 协议与 SDK 入口
 
