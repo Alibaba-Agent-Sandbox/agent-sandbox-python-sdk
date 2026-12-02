@@ -1,0 +1,13 @@
+# Engineering records
+
+| Task | Current entry |
+| --- | --- |
+| Scope, version branches, public sandbox types and field ownership | [Implementation plan](notes/proposed/feature/2026-12-02-python-sdk.md) |
+| Code, installation, contract and end-to-end results | [Version verification](evidence/verify/2026-12-02-python-sdk.md) |
+| Base E2B methods, local protocol exercise and live envd test | [Data verification](evidence/verify/2026-12-02-envd.md) |
+| Development workflow and checks | [Definition of done](definition-of-done.md), [contribution guide](../CONTRIBUTING.md) |
+| Layout and contract inputs | [Repository map](repository-layout.md), [specification sources](../specs/README.md) |
+
+Record scoped decisions under `notes/` and actual checks under `evidence/verify/`. A later result gets a new record. Keep credentials, private account identifiers and raw service logs out of both.
+
+The design workspace retains the existing `research/README.md` index, immutable source snapshots and historical decisions. Previous records describe the named revisions only. Load a relevant original when changing an API mapping. The SDK wheel contains the reviewed runtime contracts and uses no research files at runtime.
