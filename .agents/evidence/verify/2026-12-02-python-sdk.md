@@ -14,6 +14,17 @@ The preview wheel is version 0.0.1rc0 under Python's version normalization; the 
 
 The initial target workflow fixture treated E2B's multipart upload as raw bytes, so two readback assertions failed. The receiver now decodes the multipart part; both original sync/async byte assertions passed. Endpoint binding, typed control IDs, failed reconnect preserving the old snapshot, successful reconnect invalidating stale credentials, explicit null and verified instance cleanup remain separate assertions.
 
+### Final installed-wheel matrix
+
+The reviewed product revisions were `8583fbd` (preview) and `ef6e23f` (target). For each branch and each interpreter, a wheel was built from its committed code; a new external environment installed the hashed lock export and then that wheel with `--no-deps`. The checks ran under `python -I -m pytest` from outside the checkout. The import location was inside the new environment. Each package contained its public type stubs and py.typed marker; package contents excluded the research directory, tests and credentials.
+
+| Branch / wheel | Python 3.10.20 | Python 3.12.15 | SHA-256, identical on the two builds |
+| --- | --- | --- | --- |
+| main / 0.0.1rc0 | 162 passed | 162 passed | `5a8b807e52ed5fec6784097554cc3682504d519b7f16baf2500539b072a002a6` |
+| 0.0.1 / 0.0.1 | 162 passed | 162 passed | `07c7b010544d06efe35aa0169e960c2dfc410904787718b269ad0cbf27fe1f7e` |
+
+Within the 106 route cases, the preview sent 80 signed loopback requests and explicitly declined 26 unusable calls before I/O. The target sent 106 signed loopback requests. CPython 3.12 emitted upstream deprecation warnings from the pinned POP signing library. The documentation checker passed both with the full design workspace and in the standalone SDK tree.
+
 ## Real services
 
 - Current native Hangzhou POP read: installed preview wheel, official credential chain, Team.list(page_size=1).next_items(), HTTP 200 with typed page and actual request ID. No resource changes.
