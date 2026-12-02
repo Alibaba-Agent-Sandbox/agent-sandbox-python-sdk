@@ -19,6 +19,11 @@ dependencies = [
     "typing-extensions>=4.10",
 ]
 
+[project.urls]
+Repository = "https://github.com/Alibaba-Agent-Sandbox/agent-sandbox-python-sdk"
+Documentation = "https://github.com/Alibaba-Agent-Sandbox/agent-sandbox-python-sdk/blob/0.0.1/docs/README.md"
+Issues = "https://github.com/Alibaba-Agent-Sandbox/agent-sandbox-python-sdk/issues"
+
 [tool.hatch.version]
 path = "VERSION"
 pattern = '^(?P<version>[^\s]+)$'
