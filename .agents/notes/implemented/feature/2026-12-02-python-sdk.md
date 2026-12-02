@@ -1,6 +1,6 @@
 # Python SDK delivery on two branches
 
-Status: proposed
+Status: implemented
 
 ## Problem
 

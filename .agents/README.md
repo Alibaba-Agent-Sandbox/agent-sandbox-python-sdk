@@ -2,9 +2,10 @@
 
 | Task | Current entry |
 | --- | --- |
-| Scope, version branches, public sandbox types and field ownership | [Implementation plan](notes/proposed/feature/2026-12-02-python-sdk.md) |
+| Scope, version branches, public sandbox types and field ownership | [Implementation decision](notes/implemented/feature/2026-12-02-python-sdk.md) |
 | Code, installation, contract and end-to-end results | [Version verification](evidence/verify/2026-12-02-python-sdk.md) |
 | Base E2B methods, local protocol exercise and live envd test | [Data verification](evidence/verify/2026-12-02-envd.md) |
+| Release branches and post-merge CI | [Delivery record](evidence/verify/2026-12-02-release-branches.md) |
 | Development workflow and checks | [Definition of done](definition-of-done.md), [contribution guide](../CONTRIBUTING.md) |
 | Layout and contract inputs | [Repository map](repository-layout.md), [specification sources](../specs/README.md) |
 
