@@ -46,7 +46,7 @@ def bind_existing(client, current_response, envd_url):
 
 命令句柄提供 `wait()`、`disconnect()` 和 `kill()`。运行中断开输出后进程可以继续执行。命令来源的句柄支持 `send_stdin()` 和 `close_stdin()`。PTY 来源的句柄调用这两个方法会在本地抛出 `SandboxException`。终端输入通过 `sb.pty.send_stdin(pid, data)` 发送。同步后台命令将文本输出回调传给 `handle.wait(on_stdout=..., on_stderr=...)`。异步后台命令将回调传给 `run` 或 `connect` 后再 `await handle.wait()`。异步 PTY 的 `on_data` 回调接收字节。
 
-命令流和终端流的 `timeout` 以秒为单位，通常默认 60 秒。固定版本的同步流式调用保留 `request_timeout` 形参，流生命周期由 `timeout` 控制。异步调用还用 `request_timeout` 限制等待首个事件的时间。12 月 3 日在开发工作台运行终端示例，`pty.create()` 在取得首个事件前超时。同一业务函数在杭州实例内经公网 TLS 访问 envd，收到了目录事件，终端输出和写入文件都包含预期的 `order-0042`。控制客户端独立读回了包含末尾换行的完整文件。流中断后，可先按已知进程 ID 查询状态，再决定是否重新连接。
+命令流和终端流的 `timeout` 以秒为单位，通常默认 60 秒。同步流式调用保留 `request_timeout` 形参，流的期限由 `timeout` 控制。异步调用还用 `request_timeout` 限制等待首个事件的时间。从工作台访问杭州 envd 0.5.2 时，前台命令可以返回，启动终端却曾在取得句柄前超时。同地域通过公网 TLS 已能使用终端完成文件写入。流中断时，如果已有 PID，可以先用 `commands.list()` 查询进程，再决定是否重连。
 
 ## 文件与目录
 
@@ -61,11 +61,11 @@ def bind_existing(client, current_response, envd_url):
 | `sb.files.watch_dir(path, ...)` | 同步句柄用 `get_new_events()` 拉取事件并可 `stop()`。异步调用需提供 `on_event` 回调，以 `await handle.stop()` 停止监听。 |
 | `sb.upload_url(path, ...)`、`sb.download_url(path, ...)` | 使用已确认的 `envd_direct_url` 在本地生成传输 URL。可设置 `user` 和签名期限 `use_signature_expiration`。杭州极速版 envd 0.5.2 的受保护实例要求请求同时携带该实例的 `X-Access-Token`。仅持有 URL 的接收方可能收到 403。 |
 
-在杭州 envd 0.5.2 上，同步轮询和异步回调都曾收到目标文件的事件。另一次异步监听中，直接写文件后，在约 7 秒的观察窗口里未收到该文件的创建或写入事件。用相同窗口复测首次写入和覆盖写入，均收到匹配事件，文件内容也均回读一致。等待任务产物时，先注册监听并设置等待期限，到期后按目标路径读取文件，核对内容再判断任务结果。
+等待文件时，先注册监听再触发写入，并为等待设置期限。杭州 envd 0.5.2 的异步监听可以收到首写和覆盖事件，也曾在文件已写入后未及时收到事件。到期后按目标路径读取文件，可核对业务产物是否已就绪。
 
 对 `format="stream"` 的下载，显式的 `request_timeout` 限制整次传输。异步接口还可用 `stream_idle_timeout` 限制等待响应头或下一块数据的时间，每收到一块重新计时，传 `0` 关闭此空闲超时。同步接口由传输层管理空闲读取超时，忽略单次调用传入的 `stream_idle_timeout`。
 
-上传时，envd 从 0.5.7 起支持 octet-stream 和 gzip。默认情况下，打开的文件对象在可用时使用 octet-stream，旧版本使用未压缩 multipart。杭州二代 Linux 模板的 envd 0.6.1 已验证同步、异步的单文件和批量压缩上传，另一客户端读回的字节与原件一致。下载时 `gzip=True` 允许服务选择压缩，在该实例上服务返回未压缩的内容。
+上传时，envd 从 0.5.7 起支持 octet-stream 和 gzip。默认情况下，打开的文件对象在可用时使用 octet-stream，旧版本使用未压缩 multipart。杭州二代 Linux 模板的 envd 0.6.1 可同步或异步上传单个或批量文件，并保留原始字节。下载时 `gzip=True` 表示接受压缩，该环境也会返回未压缩内容。
 
 E2B 对非空文件 `metadata` 要求 envd 至少 0.6.2，阿里云极速版的兼容说明将自定义文件元数据列为未支持。目录监听打开 `recursive`、`include_entry`、`allow_network_mounts` 所需的最低版本分别为 0.1.4、0.6.3、0.6.4。在 0.6.1，写入非空文件元数据或要求监听条目信息、网络挂载事件都触发客户端的版本检查。[阿里云极速版兼容说明](https://help.aliyun.com/zh/agent-sandbox/e2b-compatibility-explanation)
 

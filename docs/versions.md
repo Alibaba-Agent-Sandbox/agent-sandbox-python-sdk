@@ -2,7 +2,7 @@
 
 连接现行阿里云极速版服务，选择 `0.0.1-preview`，Python 包版本为 `0.0.1rc0`。端点已经部署目标 Team 路径下的 Template 和 Sandbox 控制 API 时，选择 `0.0.1`。两个版本均要求 Python 3.10+，导入名均为 `agent_sandbox_sdk`。可在相应分支源码目录运行 `python -m pip install .`，也可给 pip 传入该版本的 wheel 路径。
 
-下表中的目标参数来自给定的 Sandbox／Template OpenAPI 草案。接入 `0.0.1` 前，先向部署方确认这些操作和依赖字段的上线范围。两个安装包可具有同名参数；实际能发送哪些值取决于所连的服务。列表在 `next_items()` 或 `await next_items()` 时取页。
+下表比较两个分支的 SDK 入口和调用行为，其中目标 Sandbox／Template 参数来自给定的 OpenAPI 草案。接入 `0.0.1` 前，请向部署方确认该地域已上线的操作、字段及所需权限。列表在 `next_items()` 或 `await next_items()` 时取页。
 
 | 调用 | `0.0.1-preview` 现行端点 | `0.0.1` 目标端点 |
 | --- | --- | --- |
@@ -20,8 +20,10 @@
 | `Template.create` | 仅可在本地写镜像和步骤配方。提交创建请求在本地抛出 `PreviewUnsupportedError`。 | `name`、`team_id`、`build_config` 必填，另可传 `runtime_config`、`resource_tags`、`template_type`。创建无 `plan` 参数。 |
 | `Template.list/get_info/update/delete` | 均在发送前拒绝。`list` 在取页时报告。 | 列表用 `team_id` 及可选的 `max_results`、`next_token`、`resource_tags`。详情、更新和删除须指定 `team_id`、`template_id`。更新可传 `runtime_config`、`build_config`、`plan`，相应字段允许显式空值。 |
 | 实例数据连接 | 由 `Sandbox.create/connect` 返回的句柄持有 `CurrentSandboxConnection`。使用现行连接结果重新构造数据句柄时传 `connection`、`envd_url`，版本来自响应。 `CurrentSandboxConnection.from_response` 仅 preview 提供。 | 句柄持有 `SandboxConnectionResult`。重新绑定时需传 `connection`、`envd_version`、`envd_url`，实际实例版本和可信路由取自部署方。两版手工绑定均可另传 `envd_direct_url` 以使用文件 URL。 |
+| 自定义域名、指标和资源用量 | 直接使用下文列出的原生 POP API。 | 当前分支仍提供 `CustomDomain.create/get_info/list/update/delete`、`Metrics.get_info`、`ResourceUsage.get_info` 及其异步入口。 |
+| `Volume.create`、`Snapshot.create` | 支持 HTTP 200 和 201。201 响应须包含有效的卷 ID 或快照 ID。 | 当前分支只接受 HTTP 200 作为成功响应。若服务以 HTTP 201 返回已创建的资源，客户端会抛出 `CloudResponseContractError`。 |
 
-preview 当前源码可解析 `Volume.create` 和 `Snapshot.create` 的 HTTP 200，以及杭州服务返回的 HTTP 201。处理 201 时，SDK 要求响应包含相应资源的有效 ID。早期同为 `0.0.1rc0` 的安装包可能在资源创建后抛出 `CloudResponseContractError`。遇到这种情况，请在对应 Team 按唯一卷名，或按快照名和源实例查询资源，再决定是否重试。
+杭州现行服务创建卷或快照时已实际返回过 HTTP 201。早期同为 `0.0.1rc0` 的安装包也可能在资源创建后抛出 `CloudResponseContractError`。遇到这种情况，请在对应 Team 按唯一卷名，或按快照名和源实例查询资源，再决定是否重试。
 
 杭州现行 `base` 实例在默认 `pause()` 时可能返回 HTTP 400。依赖暂停保留工作区的应用，应先用所选模板确认暂停和恢复。运行中实例的 `connect()` 可以成功返回，随后仍可能出现 envd 健康检查或命令失败。杭州 `base` 实例的 `allow_internet_access` 已观察到关闭时业务 HTTPS 请求超时、还原后同一地址恢复可达。使用域名规则等其他配置时，应按应用实际访问的目标核对效果。
 
@@ -37,7 +39,7 @@ preview 当前源码可解析 `Volume.create` 和 `Snapshot.create` 的 HTTP 200
 | 指标查询 | `Metrics.get_info` | [GetMetricData](https://api.aliyun.com/api/Sandbox/2026-08-20/GetMetricData) |
 | 按时间统计资源用量 | `ResourceUsage.get_info` | [GetResourceUsage](https://api.aliyun.com/api/Sandbox/2026-08-20/GetResourceUsage) |
 
-独立管理资源组或资源标签时，请在对应产品的 POP API 中确认资源类型、可用操作和所需权限。在 SDK 中，`Team.list(resource_group_id=...)` 按资源组筛选团队，`Snapshot.create(..., resource_tags=...)` 可在创建快照时附带标签，`Quota.get_info(tag_value=...)` 返回该团队的配额和服务提供的当前用量。[资源管理 API](https://api.aliyun.com/product/ResourceManager) · [标签 API](https://api.aliyun.com/product/Tag)
+如需独立管理资源组或资源标签，两个版本的用户都须直接调用相应产品的 POP API。两个 SDK 仍提供资源本身的字段。`Team.list(resource_group_id=...)` 按资源组筛选团队，`Snapshot.create(..., resource_tags=...)` 可在创建快照时附带标签，`Quota.get_info(tag_value=...)` 返回该团队的配额和服务提供的当前用量。[资源管理 API](https://api.aliyun.com/product/ResourceManager) · [标签 API](https://api.aliyun.com/product/Tag)
 
 ## 配置凭据
 
