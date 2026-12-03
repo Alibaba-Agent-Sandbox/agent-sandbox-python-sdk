@@ -44,6 +44,31 @@ def ok(body):
     return 200, {"x-acs-request-id": "request-1"}, body
 
 
+@pytest.mark.parametrize("resource,member,identity,arguments", [
+    ("Volume", "volume", "volumeID", {"volume_name": "work", "team_id": "team"}),
+    ("Snapshot", "snapshot", "snapshotID", {"team_id": "team", "sandbox_id": "s"}),
+])
+@pytest.mark.parametrize("asynchronous", [False, True], ids=["sync", "async"])
+def test_created_resource_requires_a_usable_identity(resource, member, identity, arguments, asynchronous):
+    def call(payload):
+        client, _ = client_with((201, {}, payload))
+        group = getattr(client, ("Async" if asynchronous else "") + resource)
+        pending = group.create(**arguments)
+        return asyncio.run(pending) if asynchronous else pending
+
+    envelope = {"code": "200", "httpStatusCode": 201, "success": True, member: {identity: "new-id"}}
+    result = call(envelope)
+    assert result.api_metadata.status_code == 201
+    assert getattr(getattr(result, member), member + "_id") == "new-id"
+    for invalid in ({}, {member: {}}, {member: {identity: "   "}}, {member: {identity: 1}}):
+        with pytest.raises(CloudResponseContractError):
+            call(invalid)
+    for refusal in ({"success": False}, {"code": "InvalidParameter"}, {"httpStatusCode": 403}):
+        with pytest.raises(CloudApiError) as error:
+            call({**envelope, **refusal})
+        assert type(error.value) is CloudApiError
+
+
 def test_team_and_template_use_service_field_names_and_nesting():
     client, transport = client_with(ok({"code": "200", "team": {"teamName": "sales", "teamID": "id"}}))
     result = client.Team.create(team_name="sales", plan="eco")

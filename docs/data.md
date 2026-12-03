@@ -24,6 +24,10 @@ def bind_existing(client, current_response, envd_url):
 
 `current_response` 可以是现行服务的响应 JSON 字典，或 E2B 的 `Sandbox`／`SandboxDetail` 响应模型。它需包含 `sandboxID`、`domain`、`envdVersion` 和 `envdAccessToken`。手动绑定时，使用签名文件 URL 还需传入已确认的实例专属 `envd_direct_url`。现行响应本身不含管理所需的 Team 身份，如需清理自己创建的实例，可通过有该 Team 权限的客户端调用 `client.Sandbox.kill(sandbox_id, team_id=team_id)`。
 
+两个独立的 Python 进程可以协作使用同一实例。创建方先用 `sb.files.write(path, data)` 写入文件，将 Team ID、实例 ID 和实例内路径交给协作者。协作者用自己的已授权客户端调用 `client.Sandbox.connect(sandbox_id, team_id=team_id)`，随后读取文件、处理数据并写回结果。创建方可用原句柄回读结果，并在所有协作者结束后调用 `sb.kill()`。每个进程分别取得该实例的数据连接。
+
+文件上传、批量写入和目录监听都有完整的 Python 示例。逐方法参考列出了参数、回调差异、版本条件和实际调用结果。[可运行示例](../examples/README.md) · [数据方法参考](preview-methods.md#sandbox-数据方法)
+
 ## 命令与终端
 
 下表使用 `sb` 表示已绑定的实例。各方法保留 E2B 的参数和默认值。异步实例的远端操作用 `await` 调用，本地计算的 `get_host`、`upload_url` 和 `download_url` 在两类实例上都同步返回。
@@ -40,9 +44,9 @@ def bind_existing(client, current_response, envd_url):
 | `sb.pty.create(size)`、`sb.pty.connect(pid)` | 创建或连接交互终端并返回句柄。尺寸使用 `e2b.PtySize(rows=24, cols=80)`。同步句柄用 `handle.wait(on_pty=callback)` 接收终端字节，异步创建或连接时须传 `on_data=callback`。 |
 | `sb.pty.resize(pid, size)`、`sb.pty.send_stdin(pid, data)`、`sb.pty.kill(pid)` | 调整终端尺寸、向终端发送字节或关闭进程。 |
 
-命令句柄提供 `wait()`、`disconnect()` 和 `kill()`。运行中断开输出后进程可以继续执行。普通命令句柄另可使用 `send_stdin()`、`close_stdin()`，终端输入通过 `sb.pty.send_stdin()`。同步后台命令将输出回调传给 `wait(on_stdout=..., on_stderr=...)`，异步后台命令将回调传给 `run` 或 `connect` 后再 `await handle.wait()`。
+命令句柄提供 `wait()`、`disconnect()` 和 `kill()`。运行中断开输出后进程可以继续执行。命令来源的句柄支持 `send_stdin()` 和 `close_stdin()`。PTY 来源的句柄调用这两个方法会在本地抛出 `SandboxException`。终端输入通过 `sb.pty.send_stdin(pid, data)` 发送。同步后台命令将文本输出回调传给 `handle.wait(on_stdout=..., on_stderr=...)`。异步后台命令将回调传给 `run` 或 `connect` 后再 `await handle.wait()`。异步 PTY 的 `on_data` 回调接收字节。
 
-命令流和终端流的 `timeout` 以秒为单位，通常默认 60 秒。固定版本的同步流式调用保留 `request_timeout` 形参，流生命周期由 `timeout` 控制。异步调用还用 `request_timeout` 限制等待首个事件的时间。
+命令流和终端流的 `timeout` 以秒为单位，通常默认 60 秒。固定版本的同步流式调用保留 `request_timeout` 形参，流生命周期由 `timeout` 控制。异步调用还用 `request_timeout` 限制等待首个事件的时间。12 月 3 日在开发工作台运行终端示例，`pty.create()` 在取得首个事件前超时。同一业务函数在杭州实例内经公网 TLS 访问 envd，收到了目录事件，终端输出和写入文件都包含预期的 `order-0042`。控制客户端独立读回了包含末尾换行的完整文件。流中断后，可先按已知进程 ID 查询状态，再决定是否重新连接。
 
 ## 文件与目录
 
@@ -50,14 +54,20 @@ def bind_existing(client, current_response, envd_url):
 | --- | --- |
 | `sb.files.read(path, format="text")` | `text` 返回 `str`，`bytes` 返回 `bytearray`，`stream` 返回读取流。同步用 `with` 或 `close()`，异步先 `await read(...)`，再用 `async with` 或 `aclose()` 释放。 |
 | `sb.files.write(path, data)` | 向实例内的 `path` 写入文本、字节或已打开的文件对象，返回 `WriteInfo`。普通字符串会原样写入文件。 |
-| `sb.files.write_files(files)` | 接受每项有 `path`、`data` 的列表，返回写入结果列表。多文件即时写入可能部分成功。 |
+| `sb.files.write_files(files)` | 接受每项有 `path`、`data` 的列表，返回写入结果列表。批量上传中途失败时，请分别核对各目标路径。异步 octet-stream 模式下，其余上传可能仍在运行。 |
 | `sb.files.list(path, depth=1)`、`sb.files.get_info(path)` | 返回目录条目的 `EntryInfo` 列表，或指定路径的单个 `EntryInfo`。 |
 | `sb.files.exists(path)`、`sb.files.make_dir(path)` | `exists` 查询路径是否存在。`make_dir` 递归创建目录。杭州极速版 envd 0.5.2 对已存在的目录也可返回 `True`，该布尔值在此版本上无法区分首次创建与重复调用。 |
 | `sb.files.rename(old_path, new_path)`、`sb.files.remove(path)` | 移动／重命名返回目的条目，删除成功返回 `None`。 |
 | `sb.files.watch_dir(path, ...)` | 同步句柄用 `get_new_events()` 拉取事件并可 `stop()`。异步调用需提供 `on_event` 回调，以 `await handle.stop()` 停止监听。 |
 | `sb.upload_url(path, ...)`、`sb.download_url(path, ...)` | 使用已确认的 `envd_direct_url` 在本地生成传输 URL。可设置 `user` 和签名期限 `use_signature_expiration`。杭州极速版 envd 0.5.2 的受保护实例要求请求同时携带该实例的 `X-Access-Token`。仅持有 URL 的接收方可能收到 403。 |
 
-上传的传输方式由 E2B 根据真实版本和输入类型选择。envd 0.5.7 起可使用 octet-stream，旧版本走 multipart。上传时附带文件元数据要求 envd 至少为 0.6.2。目录监听打开 `recursive`、`include_entry`、`allow_network_mounts` 时，所需最低版本分别为 0.1.4、0.6.3、0.6.4。具体服务还需要提供这些能力。[阿里云极速版兼容说明](https://help.aliyun.com/zh/agent-sandbox/e2b-compatibility-explanation)
+在杭州 envd 0.5.2 上，同步轮询和异步回调都曾收到目标文件的事件。另一次异步监听中，直接写文件后，在约 7 秒的观察窗口里未收到该文件的创建或写入事件。用相同窗口复测首次写入和覆盖写入，均收到匹配事件，文件内容也均回读一致。等待任务产物时，先注册监听并设置等待期限，到期后按目标路径读取文件，核对内容再判断任务结果。
+
+对 `format="stream"` 的下载，显式的 `request_timeout` 限制整次传输。异步接口还可用 `stream_idle_timeout` 限制等待响应头或下一块数据的时间，每收到一块重新计时，传 `0` 关闭此空闲超时。同步接口由传输层管理空闲读取超时，忽略单次调用传入的 `stream_idle_timeout`。
+
+上传时，envd 从 0.5.7 起支持 octet-stream 和 gzip。默认情况下，打开的文件对象在可用时使用 octet-stream，旧版本使用未压缩 multipart。杭州二代 Linux 模板的 envd 0.6.1 已验证同步、异步的单文件和批量压缩上传，另一客户端读回的字节与原件一致。下载时 `gzip=True` 允许服务选择压缩，在该实例上服务返回未压缩的内容。
+
+E2B 对非空文件 `metadata` 要求 envd 至少 0.6.2，阿里云极速版的兼容说明将自定义文件元数据列为未支持。目录监听打开 `recursive`、`include_entry`、`allow_network_mounts` 所需的最低版本分别为 0.1.4、0.6.3、0.6.4。在 0.6.1，写入非空文件元数据或要求监听条目信息、网络挂载事件都触发客户端的版本检查。[阿里云极速版兼容说明](https://help.aliyun.com/zh/agent-sandbox/e2b-compatibility-explanation)
 
 下面的示例从本机读取 `report.pdf`，在自己实例的可写 `/tmp` 目录中创建或覆盖两个文件，再将 PDF 下载到本机的 `downloaded.pdf`。
 

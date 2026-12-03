@@ -8,6 +8,7 @@
 | Release branches and post-merge CI | [Delivery record](evidence/verify/2026-12-02-release-branches.md) |
 | 当前兼容服务的 Team 凭据与版本迁移 | [设计决定](notes/implemented/feature/2026-12-02-preview-team-credentials.md) |
 | 逐方法验证与剩余生产验收 | [方法与结果](evidence/verify/2026-12-02-method-acceptance.md)、[脱敏观测](evidence/verify/2026-12-02-method-observations.json) |
+| Preview 逐项云测与遗留条件 | [当前结果与未完成项](evidence/verify/2026-12-03-preview-delivery.md)、[201 响应处理](notes/implemented/feature/2026-12-03-preview-created-resources.md)、[12 月 2 日候选原始观测](evidence/verify/2026-12-02-preview-public-methods.json) |
 | Development workflow and checks | [Definition of done](definition-of-done.md), [contribution guide](../CONTRIBUTING.md) |
 | Public documentation, source installation and first read-only cloud call | [Decision](notes/implemented/process/2026-12-02-public-documentation.md), [verification](evidence/verify/2026-12-02-public-documentation.md) |
 | Layout and contract inputs | [Repository map](repository-layout.md), [specification sources](../specs/README.md) |

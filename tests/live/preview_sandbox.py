@@ -24,7 +24,7 @@ from urllib.parse import quote
 import httpx
 from packaging.version import Version
 
-from agent_sandbox_sdk import AgentSandbox, CloudApiError, __version__, models
+from agent_sandbox_sdk import AgentSandbox, CloudApiError, PreviewUnsupportedError, __version__, models
 
 
 def require(value, condition):
@@ -129,29 +129,98 @@ def find_marker(control, marker):
     return candidates
 
 
-# The remote process makes a credential-free HTTPS read and prints only its
-# outcome. Identical pre/post endpoints make a 204 and actual egress observable
-# independently. The SDK command itself must succeed for either observation.
-EGRESS = """import ssl, sys, urllib.error, urllib.request
-try:
-    with urllib.request.urlopen(sys.argv[1], timeout=4, context=ssl.create_default_context()) as response:
-        assert response.read(1)
-        print('http_' + str(response.status))
-except urllib.error.HTTPError as exc:
-    print('http_' + str(exc.code))
-except (OSError, urllib.error.URLError) as exc:
-    reason = getattr(exc, 'reason', exc)
-    print('network_' + type(reason).__name__)
+# Sample from inside the owned guest throughout the network change. The test
+# retrieves the file after restoring egress, so a lost envd stream cannot be
+# counted as an application-level denial. Each sample uses a fresh IPv4 TLS
+# connection to the same public URL and carries no credentials.
+EGRESS_RECORDER = """import json, subprocess, sys, time
+with open(sys.argv[1], 'x', buffering=1) as log:
+    deadline = time.monotonic() + 85
+    while time.monotonic() < deadline:
+        started = time.monotonic()
+        try:
+            probe = subprocess.run(
+                ['curl', '-4', '--silent', '--max-time', '4', '--output', '/dev/null',
+                 '--write-out', '%{http_code}', 'https://www.aliyun.com/robots.txt'],
+                capture_output=True, text=True, timeout=6,
+            )
+            result = ('curl_' + str(probe.returncode)) if probe.returncode else ('http_' + probe.stdout)
+        except subprocess.TimeoutExpired:
+            result = 'client_deadline'
+        print(json.dumps([started, time.monotonic(), result]), file=log)
+        time.sleep(1)
 """
 
 
-async def egress_observation(sb):
-    command = shlex.join(["python3", "-c", EGRESS, "https://www.aliyun.com/robots.txt"])
-    probe = await resolve(sb.commands.run(command, timeout=12, request_timeout=15))
-    result = probe.stdout.strip()
-    require(probe.exit_code == 0 and re.fullmatch(r"(?:http_[0-9]{3}|network_[A-Za-z0-9_]+)", result),
-            "command output")
-    return result
+def samples_in_window(samples, calibration, begin, end):
+    # The guest clock was read sometime between the local send and receipt.
+    # Accept a sample only when its entire request lies inside the phase for
+    # every possible clock offset in that range.
+    sent, guest, received = calibration
+    return [result for start, finish, result in samples
+            if start + (sent - guest) >= begin and finish + (received - guest) <= end]
+
+
+async def verify_egress(sb, steps):
+    directory = "/tmp/preview-egress-" + secrets.token_hex(8)
+    await resolve(sb.files.make_dir(directory))
+    script, log = directory + "/probe.py", directory + "/samples.jsonl"
+    await resolve(sb.files.write(script, EGRESS_RECORDER))
+    launch = "nohup " + shlex.join(["python3", script, log]) + " </dev/null >/dev/null 2>&1 &"
+    clock = shlex.join(["python3", "-c", "import time; print(time.monotonic())"])
+    sent = time.monotonic()
+    response = await resolve(sb.commands.run(launch + "\n" + clock, timeout=12, request_timeout=15))
+    calibration = (sent, float(response.stdout.strip()), time.monotonic())
+
+    async def read_samples():
+        text = await resolve(sb.files.read(log, request_timeout=7))
+        return [json.loads(line) for line in text.splitlines(keepends=True) if line.endswith("\n")]
+
+    def successful(outcomes):
+        return any(item.startswith("http_2") for item in outcomes)
+
+    # A local command timeout, an absent curl binary, or an inaccessible URL
+    # fails this baseline before we apply a network policy.
+    for _ in range(10):
+        await asyncio.sleep(1)
+        samples = await read_samples()
+        baseline = samples_in_window(samples, calibration, sent, time.monotonic())
+        if successful(baseline):
+            break
+    steps.record("egress_before", "PASS" if successful(baseline) else "FAIL", observations=baseline)
+    require(successful(baseline), "egress baseline")
+    try:
+        disabled = await steps.run("update_network", lambda: sb.update(network={"allow_internet_access": False}), empty)
+        deny_start = time.monotonic()
+        if disabled is not None:
+            await asyncio.sleep(18)
+    finally:
+        deny_end = time.monotonic()
+        restored = await steps.run("restore_network", lambda: sb.update(network={"allow_internet_access": True}), empty)
+        restore_start = time.monotonic()
+    require(disabled is not None and restored is not None, "current empty mutation result")
+
+    # After restore, allow the same path to settle and read the guest's own
+    # log. A transient failure to retrieve it does not change its observations.
+    restored_outcomes = []
+    for _ in range(12):
+        await asyncio.sleep(1)
+        try:
+            samples = await read_samples()
+        except Exception as error:
+            steps.record("egress_observer_read", "ERROR", **safe_error(error))
+            continue
+        restored_outcomes = samples_in_window(samples, calibration, restore_start, time.monotonic())
+        if successful(restored_outcomes):
+            break
+    denied = samples_in_window(samples, calibration, deny_start, deny_end)
+    # curl 6 = cannot resolve, 7 = cannot connect, 28 = request timeout.
+    blocked = len(denied) >= 2 and all(result in {"curl_6", "curl_7", "curl_28"} for result in denied[-2:])
+    steps.record("egress_restriction_observed", "PASS" if blocked else "FAIL", observations=denied)
+    steps.record("egress_restoration_observed", "PASS" if successful(restored_outcomes) else "FAIL",
+                 observations=restored_outcomes)
+    require(blocked, "egress policy effect")
+    require(successful(restored_outcomes), "egress baseline")
 
 
 async def scenario(mode, pop, team, ref_key, raw, steps, current_info):
@@ -277,26 +346,14 @@ async def scenario(mode, pop, team, ref_key, raw, steps, current_info):
             try:
                 alternate = await resolve(sb.pause(memory=False, request_timeout=40))
                 facts = empty(alternate)
-                steps.record("pause_filesystem_only", "OBSERVED_ACCEPTANCE", **facts)
+                steps.record("pause_filesystem_only", "FAIL", unexpected="remote_acceptance", **facts)
                 await steps.run("connect_after_filesystem_pause", lambda: sb.connect(timeout=180), connected)
+            except PreviewUnsupportedError as exc:
+                verdict = "LOCAL_REFUSAL" if exc.operation_id == "pauseSandbox" else "FAIL"
+                steps.record("pause_filesystem_only", verdict, **safe_error(exc))
             except Exception as exc:
-                observed = isinstance(exc, CloudApiError) and exc.status_code == 400
-                steps.record("pause_filesystem_only", "OBSERVED_REFUSAL" if observed else "FAIL", **safe_error(exc))
-        before = await steps.run("egress_before", lambda: egress_observation(sb), lambda value: {"observed": value})
-        await steps.run("update_network", lambda: sb.update(network={"allow_internet_access": False}), empty)
-        after = await steps.run("egress_after", lambda: egress_observation(sb), lambda value: {"observed": value})
-        if before and after:
-            def verify_denial():
-                require(before.startswith("http_2"), "egress baseline")
-                require(after in {"network_TimeoutError", "network_ConnectionRefusedError", "network_gaierror",
-                                  "network_OSError", "network_ConnectionResetError"},
-                        "egress policy effect")
-            await steps.run("egress_restriction_observed", verify_denial)
-        await steps.run("restore_network", lambda: sb.update(network={"allow_internet_access": True}), empty)
-        restored = await steps.run("egress_restored", lambda: egress_observation(sb), lambda value: {"observed": value})
-        if before and restored:
-            await steps.run("egress_restoration_observed", lambda: require(before.startswith("http_2") and before == restored,
-                                                                         "egress baseline"))
+                steps.record("pause_filesystem_only", "FAIL", **safe_error(exc))
+        await steps.run("network_effect", lambda: verify_egress(sb, steps))
         await steps.run("kill", sb.kill, empty)
         await steps.run("get_after_kill", missing, lambda facts: facts)
         await steps.run("list_terminated", lambda: list_state("terminated"), lambda facts: facts)

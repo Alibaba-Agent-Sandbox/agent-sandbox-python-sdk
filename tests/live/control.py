@@ -14,6 +14,7 @@ import asyncio
 import csv
 import inspect
 import json
+import math
 import os
 import re
 import uuid
@@ -84,6 +85,23 @@ class Calls:
             if want_missing:
                 verdict = "STILL_PRESENT"
             extra = {}
+            if method == "ResourceUsage.get_info":
+                usage = result.resource_usage
+                bucket_count = 0
+                start = utc_time(params["start_time"])
+                end = utc_time(params["end_time"])
+                for group in usage.groups:
+                    for item in group.items:
+                        require(item.usage_name in params["usage_names"] and present(item.unit))
+                        if item.buckets is UNSET:
+                            continue
+                        for bucket in item.buckets:
+                            require(start <= utc_time(bucket.start_time) < utc_time(bucket.end_time) <= end)
+                            require(math.isfinite(bucket.quantity) and bucket.quantity >= 0)
+                            bucket_count += 1
+                extra["buckets"] = bucket_count
+                if not bucket_count:
+                    verdict = "EMPTY_BUCKETS"
             if name == "get_info" and want_missing and method == "Team.get_info":
                 state = result.team.status
                 if state in {"active", "deleting", "delete_failed"}:
@@ -125,6 +143,10 @@ class Calls:
 # A successful list can be empty. Nonempty pages must carry usable identities.
 def valid_items(key):
     return lambda rows: require(all(present(getattr(item, key)) for item in rows))
+
+
+def utc_time(value):
+    return datetime.fromisoformat(value.replace("Z", "+00:00"))
 
 
 async def reads(calls):
@@ -183,7 +205,7 @@ async def reads(calls):
                      check=lambda r: require(r.metric_data.period == 60
                                              and any(m.metric_name == "sandboxCount" for m in r.metric_data.results)))
     end = datetime.now(timezone.utc).replace(minute=0, second=0, microsecond=0)
-    start = end - timedelta(hours=1)
+    start = end - timedelta(days=7)
     fmt = "%Y-%m-%dT%H:%M:%SZ"
     await calls.call("ResourceUsage.get_info", usage_names=["activeVCPU"], granularity="Hour",
                      start_time=start.strftime(fmt), end_time=end.strftime(fmt),
@@ -213,6 +235,20 @@ async def verify_absent(calls, method, **arguments):
         if result is None:
             return False
     return False
+
+
+async def find_owned_quota(client, direction, team_id):
+    quota = client.AsyncQuota if direction == "async" else client.Quota
+    for delay in (0, 1, 2, 4, 8):
+        if delay:
+            await asyncio.sleep(delay)
+        page = quota.list(max_results=100)
+        while page.has_next:
+            for item in await resolve(page.next_items()):
+                if item.tag_value == team_id:
+                    require(item.cpu_cores == 0 and item.memory_gb == 0 and item.instance_count == 0)
+                    return page.last_metadata.status_code
+    raise AssertionError("the owned Team's quota was not listed")
 
 
 async def owned_team(calls):
@@ -251,6 +287,8 @@ async def owned_team(calls):
                                  r.quota.tag_value == team_id and r.quota.instance_count == 0))
             await calls.call("Quota.get_info", tag_value=team_id, stage="read-updated", check=lambda r: require(
                 r.quota.tag_value == team_id and r.quota.instance_count == 0))
+            status = await find_owned_quota(calls.client, calls.direction, team_id)
+            calls.record("Quota.list", "PASS", "owned-zero-quota-listed", http=status)
     finally:
         if team_id is not None:
             try:
@@ -298,9 +336,27 @@ async def owned_snapshot(calls):
                 break
         else:
             raise RuntimeError("could not independently list the named test snapshot")
-        await calls.call("Snapshot.get_info", team_id=team, snapshot_id=snapshot_id,
-                         stage="owned-snapshot-read", check=lambda resp: require(
-                             is_ours(resp.snapshot) and resp.snapshot.snapshot_id == snapshot_id))
+        # The create receipt alone does not establish an available snapshot.
+        for delay in (0, 1, 2, 4, 8, 15, 30, 30):
+            if delay:
+                await asyncio.sleep(delay)
+            detail = await calls.call("Snapshot.get_info", team_id=team, snapshot_id=snapshot_id,
+                                      stage="owned-snapshot-read", check=lambda resp: require(
+                                          is_ours(resp.snapshot) and resp.snapshot.snapshot_id == snapshot_id))
+            if detail is None:
+                raise RuntimeError("could not read the owned snapshot")
+            state = detail.snapshot.status
+            if isinstance(state, str) and state.lower() == "available":
+                listed = await calls.call("Snapshot.list", stage="confirm-available-snapshot", **named)
+                if any(is_ours(item) and item.snapshot_id == snapshot_id and item.status == state
+                       for item in listed or []):
+                    calls.record("Snapshot.get_info", "PASS", "available-in-detail-and-list",
+                                 http=detail.api_metadata.status_code, state=state)
+                    break
+            if isinstance(state, str) and state.lower() in {"error", "failed"}:
+                raise RuntimeError("owned snapshot reached a failed state")
+        else:
+            raise RuntimeError("owned snapshot was not available in detail and list within the polling window")
     finally:
         if snapshot_id is not None:
             await calls.call("Snapshot.delete", team_id=team, snapshot_id=snapshot_id,
