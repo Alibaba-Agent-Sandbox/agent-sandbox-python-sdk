@@ -14,11 +14,9 @@ import asyncio
 import csv
 import inspect
 import json
-import math
 import os
 import re
 import uuid
-from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
 from agent_sandbox_sdk import (
@@ -85,23 +83,6 @@ class Calls:
             if want_missing:
                 verdict = "STILL_PRESENT"
             extra = {}
-            if method == "ResourceUsage.get_info":
-                usage = result.resource_usage
-                bucket_count = 0
-                start = utc_time(params["start_time"])
-                end = utc_time(params["end_time"])
-                for group in usage.groups:
-                    for item in group.items:
-                        require(item.usage_name in params["usage_names"] and present(item.unit))
-                        if item.buckets is UNSET:
-                            continue
-                        for bucket in item.buckets:
-                            require(start <= utc_time(bucket.start_time) < utc_time(bucket.end_time) <= end)
-                            require(math.isfinite(bucket.quantity) and bucket.quantity >= 0)
-                            bucket_count += 1
-                extra["buckets"] = bucket_count
-                if not bucket_count:
-                    verdict = "EMPTY_BUCKETS"
             if name == "get_info" and want_missing and method == "Team.get_info":
                 state = result.team.status
                 if state in {"active", "deleting", "delete_failed"}:
@@ -124,7 +105,6 @@ class Calls:
                 "Volume.get_info": {"VolumeNotFound"},
                 "WarmPool.get_info": {"WarmPoolNotFound"},
                 "TemplateCache.get_info": {"TemplateCacheNotFound"},
-                "CustomDomain.get_info": {"CustomDomainNotFound", "NotFound"},
             }
             missing = code in not_found.get(method, set())
             self.absent = missing and status == 404
@@ -145,10 +125,6 @@ def valid_items(key):
     return lambda rows: require(all(present(getattr(item, key)) for item in rows))
 
 
-def utc_time(value):
-    return datetime.fromisoformat(value.replace("Z", "+00:00"))
-
-
 async def reads(calls):
     read_team = os.environ.get("SDK_ACCEPTANCE_READ_TEAM_ID")
     read_template = os.environ.get("SDK_ACCEPTANCE_READ_TEMPLATE_ID")
@@ -162,7 +138,6 @@ async def reads(calls):
     for group, list_args, result_field, key in (
         ("ApiKey", {"team_id": team_id, "page_size": 1}, "api_key", "api_key_id"),
         ("Volume", {"max_results": 1}, "volume", "volume_id"),
-        ("CustomDomain", {"max_results": 1}, None, "domain_name"),
         ("Snapshot", {"max_results": 1}, "snapshot", "snapshot_id"),
         ("TemplateCache", {"team_id": team_id, "max_results": 1}, "template_cache", "template_id"),
         ("Quota", {"max_results": 1}, "quota", "tag_value"),
@@ -171,16 +146,11 @@ async def reads(calls):
         if group in {"ApiKey", "WarmPool", "TemplateCache"} and not team_id:
             continue
         items = await calls.call(f"{group}.list", check=valid_items(key), **list_args)
-        if items == [] and team_id and group in {"Volume", "Snapshot", "TemplateCache", "WarmPool", "CustomDomain"}:
-            # These are read-only lookups of an unallocated identity at the configured POP
-            # endpoint. The .invalid value is a lookup key, never an HTTP destination.
+        if items == [] and team_id and group in {"Volume", "Snapshot", "TemplateCache", "WarmPool"}:
             missing_id = uuid.uuid4().hex
             if group in {"WarmPool", "TemplateCache"}:
                 missing_id = missing_id[:20]
-            sentinel = missing_id + ".invalid" if group == "CustomDomain" else missing_id
-            negative_args = {key: sentinel}
-            if group != "CustomDomain":
-                negative_args["team_id"] = team_id
+            negative_args = {key: missing_id, "team_id": team_id}
             await calls.call(f"{group}.get_info", stage="absent-fixture", want_missing=True, **negative_args)
         if items:
             item = items[0]
@@ -195,23 +165,12 @@ async def reads(calls):
                 arguments["team_id"] = owner
 
             def same_identity(response):
-                obj = getattr(response, result_field) if result_field else response
+                obj = getattr(response, result_field)
                 require(getattr(obj, key) == expected)
                 if group == "ApiKey":
                     require(obj.team_id == team_id)
 
             await calls.call(f"{group}.get_info", check=same_identity, **arguments)
-    await calls.call("Metrics.get_info", metric_names=["sandboxCount"], period=60,
-                     check=lambda r: require(r.metric_data.period == 60
-                                             and any(m.metric_name == "sandboxCount" for m in r.metric_data.results)))
-    end = datetime.now(timezone.utc).replace(minute=0, second=0, microsecond=0)
-    start = end - timedelta(days=7)
-    fmt = "%Y-%m-%dT%H:%M:%SZ"
-    await calls.call("ResourceUsage.get_info", usage_names=["activeVCPU"], granularity="Hour",
-                     start_time=start.strftime(fmt), end_time=end.strftime(fmt),
-                     check=lambda r: require(r.resource_usage.granularity == "Hour"
-                                             and r.resource_usage.start_time == start.strftime(fmt)
-                                             and r.resource_usage.end_time == end.strftime(fmt)))
     if read_team and read_template:
         for group, field in (("TemplateCache", "template_cache"), ("WarmPool", "warm_pool")):
             def check_identity(response):

@@ -3,6 +3,7 @@
 | Task | Current entry |
 | --- | --- |
 | Scope, version branches, public sandbox types and field ownership | [Implementation decision](notes/implemented/feature/2026-12-02-python-sdk.md) |
+| Current preview control scope and migration to native POP | [Resource ownership](notes/implemented/feature/2026-12-03-preview-pop-only.md), [installed package and cloud checks](evidence/verify/2026-12-03-preview-pop-only.md) |
 | Code, installation, contract and end-to-end results | [Version verification](evidence/verify/2026-12-02-python-sdk.md) |
 | Base E2B methods, local protocol exercise and live envd test | [Data verification](evidence/verify/2026-12-02-envd.md) |
 | Release branches and post-merge CI | [Delivery record](evidence/verify/2026-12-02-release-branches.md) |

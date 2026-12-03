@@ -73,8 +73,6 @@ class Service(BaseHTTPRequestHandler):
         if action == "createTemplateV2":
             return self.reply(200, {"templateID": "tpl", "teamID": "team", "name": "demo",
                                     "resourceTags": [], "status": {"state": "ready"}, "plan": "eco"})
-        if action == "UpdateCustomDomain":
-            return self.reply(200, {"domainName": "example.test", "certConfig": {"certName": "new"}})
         if action == "ListWarmPools":
             return self.reply(200, self.server.warm_pool_page)
         if action == "ListSnapshots":
@@ -213,23 +211,13 @@ def test_recipe_submission_and_terminal_branches(service, async_resource):
         ]
 
 
-def test_file_content_reaches_certificate_fields_and_closes_on_error(service, tmp_path):
-    server, _, client = service
-    path = tmp_path / "chain.pem"
-    cert = b"-----BEGIN CERTIFICATE-----\r\nfixture\r\n-----END CERTIFICATE-----\r\n"
-    key = b"-----BEGIN PRIVATE KEY-----\nfixture\n-----END PRIVATE KEY-----\n"
-    path.write_bytes(cert)
-    config = {"cert_name": "new", "certificate": FileContent.from_path(path, encoding="ascii"),
-              "private_key": FileContent.from_base64(base64.b64encode(key), encoding="ascii")}
-    result = client.CustomDomain.update(domain_name="example.test", cert_config=config)
-    assert result.cert_config.cert_name == "new"
-    assert server.calls == [("UpdateCustomDomain", "/pop/2026-08-20/custom-domains/example.test", {
-        "certConfig": {"certName": "new", "certificate": cert.decode("ascii"),
-                       "privateKey": key.decode("ascii")},
-    })]
+def test_file_content_closes_stream_on_error(tmp_path):
+    path = tmp_path / "data.bin"
+    content = b"\x00\xff"
+    path.write_bytes(content)
     with pytest.raises(RuntimeError, match="caller stopped"):
         with FileContent.open(path) as stream:
-            assert stream.read() == cert
+            assert stream.read() == content
             raise RuntimeError("caller stopped")
     assert stream.closed
 

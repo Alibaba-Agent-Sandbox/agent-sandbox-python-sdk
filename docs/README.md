@@ -51,7 +51,7 @@ finally:
 
 ## 控制参数与错误
 
-资源入口按业务对象分组。`Team`、`Quota`、`ApiKey` 分别管理团队、配额和团队凭据，`Volume`、`Snapshot`、`TemplateCache`、`WarmPool` 管理存储和计算资源，`CustomDomain`、`Metrics`、`ResourceUsage` 分别提供域名、指标与用量接口。异步入口使用 `Async` 前缀，如 `client.AsyncSandbox`。
+资源入口按业务对象分组。`Team`、`Quota`、`ApiKey` 分别管理团队、配额和团队凭据，`Volume`、`Snapshot`、`TemplateCache`、`WarmPool` 管理存储和计算资源。异步入口使用 `Async` 前缀，如 `client.AsyncSandbox`。自定义域名、资源组、资源标签、指标和资源用量通过相应的阿里云 POP API 管理或查询。[原生 API 与旧版调用迁移](versions.md#preview-中的原生-pop-操作)
 
 控制参数使用 Python 的蛇形拼写。`teamName` 对应 `team_name`，`templateID` 对应 `template_id`，`volumeName` 对应 `volume_name`。原字段叫 `name` 时保留 `name`。嵌套配置也遵循此规则。分页按具体 API 使用 `page_size` 或 `max_results`。可用 `help(client.Team.create)` 查看方法签名。
 
@@ -61,7 +61,7 @@ finally:
 
 创建卷或快照时，杭州服务可通过 HTTP 201 返回新资源。分别从 `result.volume.volume_id` 和 `result.snapshot.snapshot_id` 取 ID，`result.api_metadata.status_code` 保留服务的状态码。若创建请求超时或响应中缺少有效 ID，请先在相应 Team 中按唯一卷名，或按源实例和快照名查询，确认服务是否已创建资源。
 
-## 从本地文件上传或更新证书
+## 上传本地文件
 
 下面的 `sb` 是已连接到 envd 的实例。`local_path` 指向本机文件，`remote_path` 指向实例内有写权限的位置。`FileContent.open` 在上传期间保持文件打开，退出 `with` 后关闭。
 
@@ -75,22 +75,3 @@ def upload_file(sb, local_path, remote_path):
 ```
 
 `sb.files.write(remote_path, "report.pdf")` 会写入文本 `report.pdf`。需要在内存中读取一个小文件时，可用 `FileContent.from_path(local_path)` 取得字节。已有标准 Base64 内容时，可用 `FileContent.from_base64(encoded)` 解码。
-
-给已有自定义域名换证书需要该域名的更新权限，以及覆盖该域名的完整 PEM 证书链和匹配的 PEM 私钥。`cert_config` 会整体替换原证书配置。下面的函数从本机文件读取 PEM 文本，提交要生效的名称、证书链和私钥。
-
-```python
-from agent_sandbox_sdk import FileContent
-
-
-def update_certificate(client, domain_name, cert_name, chain_path, key_path):
-    return client.CustomDomain.update(
-        domain_name=domain_name,
-        cert_config={
-            "cert_name": cert_name,
-            "certificate": FileContent.from_path(chain_path, encoding="ascii"),
-            "private_key": FileContent.from_path(key_path, encoding="ascii"),
-        },
-    )
-```
-
-以 Base64 保存 PEM 时，用 `FileContent.from_base64(encoded, encoding="ascii")` 取得相同的文本输入。域名的实际 HTTPS 访问还需要 DNS 正确指向服务入口。

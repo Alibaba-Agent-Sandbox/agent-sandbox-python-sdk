@@ -10,7 +10,7 @@
 | 异步批量处理两个文件 | `python examples/sandbox_batch.py` | 在新实例写入文本和从 Base64 解码的二进制数据，列出文件、重命名、读回字节，最后打印 `4 bytes received`。 |
 | 异步终端与目录监听 | `python examples/sandbox_terminal.py` | 终端写出订单号，程序等待文件事件并核对终端输出与文件内容。此流程要求客户端到 envd 的长连接可以及时收到事件；等待首事件可能超时。 |
 
-资源查询脚本还接受 `domains`、`keys`、`volumes`、`snapshots`、`caches`、`warm-pools`、`metrics`、`usage` 和 `sandboxes`。实际返回的记录取决于地域、资源和权限。
+资源查询脚本还接受 `keys`、`volumes`、`snapshots`、`caches`、`warm-pools` 和 `sandboxes`。实际返回的记录取决于地域、资源和权限。
 
 查询 POP 资源需要已配置的阿里云 RAM 凭据。已有该 Team 的有效 Key 时，可以直接运行 Sandbox 查询和三个实例脚本。`sandboxes` 查询与三个创建实例的脚本读取 `SANDBOX_TEAM_ID`，并可读取用户已有的 `SANDBOX_API_KEY`。前者来自服务中的 Team ID，后者是该 Team 下有权访问 Sandbox 的明文 Key。只配置 RAM 时，SDK 尝试复用 Team 中唯一有效且可读取明文的既有 Key。例如在已配置 RAM 凭据的终端中执行下列命令。Team ID 使用上面 Team 列表返回的真实值。[凭据与版本](../docs/versions.md)
 
