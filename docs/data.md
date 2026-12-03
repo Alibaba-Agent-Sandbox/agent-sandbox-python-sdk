@@ -86,9 +86,7 @@ with sb.files.read(info.path, format="stream") as chunks:
             output.write(chunk)
 ```
 
-`FileContent.from_path(path)` 和 `from_base64(content)` 默认返回 `bytes`。指定 `encoding="ascii"` 或 `"utf-8"` 可取得文本，并保留换行。证书的同名 API 字段可以直接接收准备好的 PEM 文本。大文件用 `open` 管理单个本地流，异步上传时让该流保持打开直至 `await` 结束。
-
-为已有自定义域名更换证书时，`cert_config` 会整体替换。完整示例包含证书名称、证书链和匹配的私钥。[使用本地 PEM 文件更新证书](README.md#从本地文件上传或更新证书)
+`FileContent.from_path(path)` 和 `from_base64(content)` 默认返回 `bytes`。指定 `encoding="ascii"` 或 `"utf-8"` 可取得文本，并保留换行。大文件可用 `FileContent.open` 打开本地二进制流，异步上传时让该流保持打开直至 `await` 结束。
 
 ## envd 协议与 SDK 入口
 

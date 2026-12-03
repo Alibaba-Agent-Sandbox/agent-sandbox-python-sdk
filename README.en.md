@@ -41,6 +41,8 @@ Sandbox control operations such as creating or connecting to an instance use a T
 
 To create an instance with this preview, supply the ID of an existing template available to the team. The five `Template` cloud operations and `Sandbox.allocate_l4_endpoint` raise `PreviewUnsupportedError` before sending a request. For `Template.list`, the error occurs when fetching the first page.
 
+Use the corresponding Alibaba Cloud POP APIs directly to manage custom domains, resource groups and resource tags, or to query metrics and resource usage. [Native APIs and migration from earlier preview builds (Chinese)](https://github.com/Alibaba-Agent-Sandbox/agent-sandbox-python-sdk/blob/main/docs/versions.md#preview-中的原生-pop-操作)
+
 ## Documentation and contributing
 
 - [SDK user guide (Chinese)](https://github.com/Alibaba-Agent-Sandbox/agent-sandbox-python-sdk/blob/main/docs/README.md)

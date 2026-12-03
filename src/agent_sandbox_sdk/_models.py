@@ -774,19 +774,6 @@ class ApiKeyInfo(CloudInfo):
     vpc_bindings: 'Union[List[str], UnsetType]' = UNSET
 
 
-class CustomDomainCertConfig(TypedDict, total=False):
-    cert_name: 'str'
-    certificate: 'str'
-    private_key: 'str'
-
-
-@dataclass(frozen=True, kw_only=True, repr=False)
-class CustomDomainCertConfigInfo(CloudInfo):
-    cert_name: 'Union[str, UnsetType]' = UNSET
-    certificate: 'Union[str, UnsetType]' = UNSET
-    private_key: 'Union[str, UnsetType]' = UNSET
-
-
 @dataclass(frozen=True, kw_only=True, repr=False)
 class ApiKeyCreateResult(CloudInfo):
     api_key: 'Union[ApiKeyInfo, UnsetType]' = UNSET
@@ -804,13 +791,6 @@ class ApiKeyCreateOptions(TypedDict, total=False):
     ip_whitelist: 'List[ApiKeyIpRuleOptions]'
     ip_blacklist: 'List[ApiKeyIpRuleOptions]'
     vpc_bindings: 'Optional[List[str]]'
-
-
-class CustomDomainCreateOptions(TypedDict, total=False):
-    domain_name: 'str'
-    description: 'str'
-    cert_config: 'CustomDomainCertConfig'
-    tls_config: 'CustomDomainTlsConfig'
 
 
 @dataclass(frozen=True, kw_only=True, repr=False)
@@ -934,24 +914,7 @@ class WarmPoolCreateOptions(TypedDict, total=False):
 
 
 @dataclass(frozen=True, kw_only=True, repr=False)
-class CustomDomainInfo(CloudInfo):
-    domain_name: 'Union[str, UnsetType]' = UNSET
-    description: 'Union[str, UnsetType]' = UNSET
-    created_at: 'Union[int, UnsetType]' = UNSET
-    updated_at: 'Union[int, UnsetType]' = UNSET
-    cert_config: 'Union[CustomDomainCertConfigInfo, UnsetType]' = UNSET
-    tls_config: 'Union[CustomDomainTlsConfigInfo, UnsetType]' = UNSET
-
-
-@dataclass(frozen=True, kw_only=True, repr=False)
 class ApiKeyDeleteResult(CloudInfo):
-    message: 'Union[str, UnsetType]' = UNSET
-    code: 'Union[str, UnsetType]' = UNSET
-    request_id: 'Union[str, UnsetType]' = UNSET
-
-
-@dataclass(frozen=True, kw_only=True, repr=False)
-class CustomDomainDeleteResult(CloudInfo):
     message: 'Union[str, UnsetType]' = UNSET
     code: 'Union[str, UnsetType]' = UNSET
     request_id: 'Union[str, UnsetType]' = UNSET
@@ -1092,22 +1055,6 @@ class VolumeInfo(CloudInfo):
 
 
 @dataclass(frozen=True, kw_only=True, repr=False)
-class MetricDataQueryResult(CloudInfo):
-    request_id: 'Union[str, UnsetType]' = UNSET
-    code: 'Union[str, UnsetType]' = UNSET
-    message: 'Union[str, UnsetType]' = UNSET
-    metric_data: 'Union[MetricDataInfo, UnsetType]' = UNSET
-
-
-@dataclass(frozen=True, kw_only=True, repr=False)
-class ResourceUsageQueryResult(CloudInfo):
-    request_id: 'Union[str, UnsetType]' = UNSET
-    code: 'Union[str, UnsetType]' = UNSET
-    message: 'Union[str, UnsetType]' = UNSET
-    resource_usage: 'Union[ResourceUsageInfo, UnsetType]' = UNSET
-
-
-@dataclass(frozen=True, kw_only=True, repr=False)
 class SnapshotGetResult(CloudInfo):
     request_id: 'Union[str, UnsetType]' = UNSET
     success: 'Union[bool, UnsetType]' = UNSET
@@ -1170,19 +1117,6 @@ class ApiKeyPage(CloudInfo):
     page_number: 'Union[int, UnsetType]' = UNSET
     page_size: 'Union[int, UnsetType]' = UNSET
     total: 'Union[int, UnsetType]' = UNSET
-
-
-@dataclass(frozen=True, kw_only=True, repr=False)
-class CustomDomainPage(CloudInfo):
-    custom_domains: 'Union[List[CustomDomainInfo], UnsetType]' = UNSET
-    total: 'Union[int, UnsetType]' = UNSET
-    has_more: 'Union[bool, UnsetType]' = UNSET
-    next_offset: 'Union[int, UnsetType]' = UNSET
-    request_id: 'Union[str, UnsetType]' = UNSET
-    code: 'Union[str, UnsetType]' = UNSET
-    message: 'Union[str, UnsetType]' = UNSET
-    max_results: 'Union[int, UnsetType]' = UNSET
-    next_token: 'Union[str, UnsetType]' = UNSET
 
 
 @dataclass(frozen=True, kw_only=True, repr=False)
@@ -1250,35 +1184,6 @@ class WarmPoolPage(CloudInfo):
     warm_pools: 'Union[List[WarmPoolConfigInfo], UnsetType]' = UNSET
     max_results: 'Union[int, UnsetType]' = UNSET
     next_token: 'Union[Optional[str], UnsetType]' = UNSET
-
-
-@dataclass(frozen=True, kw_only=True, repr=False)
-class MetricDataInfo(CloudInfo):
-    period: 'int'
-    time: 'Union[str, UnsetType]' = UNSET
-    start_time: 'Union[str, UnsetType]' = UNSET
-    end_time: 'Union[str, UnsetType]' = UNSET
-    group_by: 'List[str]'
-    results: 'List[MetricQueryResult]'
-
-
-@dataclass(frozen=True, kw_only=True, repr=False)
-class MetricQueryResult(CloudInfo):
-    metric_name: 'str'
-    unit: 'str'
-    series: 'List[MetricSeriesInfo]'
-
-
-@dataclass(frozen=True, kw_only=True, repr=False)
-class MetricSeriesInfo(CloudInfo):
-    dimensions: 'Dict[str, str]'
-    points: 'List[MetricPointInfo]'
-
-
-@dataclass(frozen=True, kw_only=True, repr=False)
-class MetricPointInfo(CloudInfo):
-    timestamp: 'str'
-    value: 'float'
 
 
 class OSSVolumeConfig(TypedDict, total=False):
@@ -1380,49 +1285,6 @@ class ApiKeyResetResult(CloudInfo):
 
 
 @dataclass(frozen=True, kw_only=True, repr=False)
-class ResourceUsageInfo(CloudInfo):
-    start_time: 'str'
-    end_time: 'str'
-    granularity: 'str'
-    group_by: 'List[str]'
-    groups: 'List[ResourceUsageGroupInfo]'
-
-
-@dataclass(frozen=True, kw_only=True, repr=False)
-class ResourceUsageGroupInfo(CloudInfo):
-    dimensions: 'Dict[str, str]'
-    items: 'List[ResourceUsageItemInfo]'
-
-
-@dataclass(frozen=True, kw_only=True, repr=False)
-class ResourceUsageItemInfo(CloudInfo):
-    usage_name: 'str'
-    unit: 'str'
-    total: 'Union[float, UnsetType]' = UNSET
-    buckets: 'Union[List[ResourceUsageBucketInfo], UnsetType]' = UNSET
-
-
-@dataclass(frozen=True, kw_only=True, repr=False)
-class ResourceUsageBucketInfo(CloudInfo):
-    start_time: 'str'
-    end_time: 'str'
-    quantity: 'float'
-
-
-class CustomDomainTlsConfig(TypedDict, total=False):
-    max_version: 'str'
-    min_version: 'str'
-    cipher_suites: 'List[str]'
-
-
-@dataclass(frozen=True, kw_only=True, repr=False)
-class CustomDomainTlsConfigInfo(CloudInfo):
-    max_version: 'Union[str, UnsetType]' = UNSET
-    min_version: 'Union[str, UnsetType]' = UNSET
-    cipher_suites: 'Union[List[str], UnsetType]' = UNSET
-
-
-@dataclass(frozen=True, kw_only=True, repr=False)
 class ApiKeyUpdateResult(CloudInfo):
     message: 'Union[str, UnsetType]' = UNSET
     code: 'Union[str, UnsetType]' = UNSET
@@ -1439,12 +1301,6 @@ class ApiKeyUpdateOptions(TypedDict, total=False):
     ip_whitelist: 'Optional[List[ApiKeyIpRuleOptions]]'
     ip_blacklist: 'Optional[List[ApiKeyIpRuleOptions]]'
     vpc_bindings: 'Optional[List[str]]'
-
-
-class CustomDomainUpdateOptions(TypedDict, total=False):
-    description: 'str'
-    cert_config: 'CustomDomainCertConfig'
-    tls_config: 'CustomDomainTlsConfig'
 
 
 @dataclass(frozen=True, kw_only=True, repr=False)
@@ -1806,9 +1662,6 @@ _WIRE_FIELDS = {'L4EndpointInfo': {'host': 'host',
                 'ipWhitelist': 'ip_whitelist',
                 'ipBlacklist': 'ip_blacklist',
                 'vpcBindings': 'vpc_bindings'},
- 'CustomDomainCertConfigInfo': {'certName': 'cert_name',
-                                'certificate': 'certificate',
-                                'privateKey': 'private_key'},
  'ApiKeyCreateResult': {'apiKey': 'api_key',
                         'requestId': 'request_id',
                         'code': 'code',
@@ -1834,14 +1687,7 @@ _WIRE_FIELDS = {'L4EndpointInfo': {'host': 'host',
                           'code': 'code',
                           'message': 'message',
                           'warmPool': 'warm_pool'},
- 'CustomDomainInfo': {'domainName': 'domain_name',
-                      'description': 'description',
-                      'createdAt': 'created_at',
-                      'updatedAt': 'updated_at',
-                      'certConfig': 'cert_config',
-                      'tlsConfig': 'tls_config'},
  'ApiKeyDeleteResult': {'message': 'message', 'code': 'code', 'requestId': 'request_id'},
- 'CustomDomainDeleteResult': {'message': 'message', 'code': 'code', 'requestId': 'request_id'},
  'QuotaDeleteResult': {'requestId': 'request_id', 'code': 'code', 'message': 'message'},
  'SnapshotDeleteResult': {'requestId': 'request_id', 'code': 'code', 'message': 'message'},
  'TeamDeleteResult': {'requestId': 'request_id', 'code': 'code', 'message': 'message'},
@@ -1907,14 +1753,6 @@ _WIRE_FIELDS = {'L4EndpointInfo': {'host': 'host',
                 'userID': 'user_id',
                 'volumeID': 'volume_id',
                 'volumeName': 'volume_name'},
- 'MetricDataQueryResult': {'requestId': 'request_id',
-                           'code': 'code',
-                           'message': 'message',
-                           'metricData': 'metric_data'},
- 'ResourceUsageQueryResult': {'requestId': 'request_id',
-                              'code': 'code',
-                              'message': 'message',
-                              'resourceUsage': 'resource_usage'},
  'SnapshotGetResult': {'requestId': 'request_id',
                        'success': 'success',
                        'code': 'code',
@@ -1936,15 +1774,6 @@ _WIRE_FIELDS = {'L4EndpointInfo': {'host': 'host',
                 'pageNumber': 'page_number',
                 'pageSize': 'page_size',
                 'total': 'total'},
- 'CustomDomainPage': {'customDomains': 'custom_domains',
-                      'total': 'total',
-                      'hasMore': 'has_more',
-                      'nextOffset': 'next_offset',
-                      'requestId': 'request_id',
-                      'code': 'code',
-                      'message': 'message',
-                      'maxResults': 'max_results',
-                      'nextToken': 'next_token'},
  'QuotaPage': {'quotas': 'quotas',
                'nextToken': 'next_token',
                'requestId': 'request_id',
@@ -1983,15 +1812,6 @@ _WIRE_FIELDS = {'L4EndpointInfo': {'host': 'host',
                   'warmPools': 'warm_pools',
                   'maxResults': 'max_results',
                   'nextToken': 'next_token'},
- 'MetricDataInfo': {'period': 'period',
-                    'time': 'time',
-                    'startTime': 'start_time',
-                    'endTime': 'end_time',
-                    'groupBy': 'group_by',
-                    'results': 'results'},
- 'MetricQueryResult': {'metricName': 'metric_name', 'unit': 'unit', 'series': 'series'},
- 'MetricSeriesInfo': {'dimensions': 'dimensions', 'points': 'points'},
- 'MetricPointInfo': {'timestamp': 'timestamp', 'value': 'value'},
  'OSSVolumeConfigInfo': {'bucketName': 'bucket_name',
                          'bucketPath': 'bucket_path',
                          'endpoint': 'endpoint',
@@ -2043,20 +1863,6 @@ _WIRE_FIELDS = {'L4EndpointInfo': {'host': 'host',
                        'apiKey': 'api_key',
                        'ipWhitelist': 'ip_whitelist',
                        'ipBlacklist': 'ip_blacklist'},
- 'ResourceUsageInfo': {'startTime': 'start_time',
-                       'endTime': 'end_time',
-                       'granularity': 'granularity',
-                       'groupBy': 'group_by',
-                       'groups': 'groups'},
- 'ResourceUsageGroupInfo': {'dimensions': 'dimensions', 'items': 'items'},
- 'ResourceUsageItemInfo': {'usageName': 'usage_name',
-                           'unit': 'unit',
-                           'total': 'total',
-                           'buckets': 'buckets'},
- 'ResourceUsageBucketInfo': {'startTime': 'start_time', 'endTime': 'end_time', 'quantity': 'quantity'},
- 'CustomDomainTlsConfigInfo': {'maxVersion': 'max_version',
-                               'minVersion': 'min_version',
-                               'cipherSuites': 'cipher_suites'},
  'ApiKeyUpdateResult': {'message': 'message',
                         'code': 'code',
                         'requestId': 'request_id',
@@ -2114,15 +1920,11 @@ _PYTHON_NAMES = {'Code': 'code',
  'baseURL': 'base_url',
  'bucketName': 'bucket_name',
  'bucketPath': 'bucket_path',
- 'buckets': 'buckets',
  'buildConfig': 'build_config',
  'callbackURL': 'callback_url',
  'capacityObservedTime': 'capacity_observed_time',
  'capacityPolicy': 'capacity_policy',
  'certConfig': 'cert_config',
- 'certName': 'cert_name',
- 'certificate': 'certificate',
- 'cipherSuites': 'cipher_suites',
  'code': 'code',
  'cpu': 'cpu',
  'cpuCores': 'cpu_cores',
@@ -2133,16 +1935,13 @@ _PYTHON_NAMES = {'Code': 'code',
  'createdTime': 'created_time',
  'credentialRef': 'credential_ref',
  'currentError': 'current_error',
- 'customDomains': 'custom_domains',
  'customParameters': 'custom_parameters',
  'deleting': 'deleting',
  'denyOut': 'deny_out',
  'description': 'description',
  'details': 'details',
- 'dimensions': 'dimensions',
  'diskSize': 'disk_size',
  'domain': 'domain',
- 'domainName': 'domain_name',
  'egressVpcConfig': 'egress_vpc_config',
  'endAt': 'end_at',
  'endTime': 'end_time',
@@ -2155,11 +1954,7 @@ _PYTHON_NAMES = {'Code': 'code',
  'fileSystemID': 'file_system_id',
  'finishedAt': 'finished_at',
  'force': 'force',
- 'granularity': 'granularity',
- 'groupBy': 'group_by',
  'groupID': 'group_id',
- 'groups': 'groups',
- 'hasMore': 'has_more',
  'headerValueReplacements': 'header_value_replacements',
  'headers': 'headers',
  'host': 'host',
@@ -2178,7 +1973,6 @@ _PYTHON_NAMES = {'Code': 'code',
  'ipAddress': 'ip_address',
  'ipBlacklist': 'ip_blacklist',
  'ipWhitelist': 'ip_whitelist',
- 'items': 'items',
  'juiceFSVolumeConfig': 'juice_fs_volume_config',
  'key': 'key',
  'lastUsedTime': 'last_used_time',
@@ -2191,23 +1985,18 @@ _PYTHON_NAMES = {'Code': 'code',
  'managedIdentity': 'managed_identity',
  'maskRequestHost': 'mask_request_host',
  'maxResults': 'max_results',
- 'maxVersion': 'max_version',
  'memory': 'memory',
  'memoryGB': 'memory_gb',
  'memoryMB': 'memory_mb',
  'memorySize': 'memory_size',
  'message': 'message',
  'metadata': 'metadata',
- 'metricData': 'metric_data',
- 'metricName': 'metric_name',
  'minReadySandboxes': 'min_ready_sandboxes',
- 'minVersion': 'min_version',
  'mountConfig': 'mount_config',
  'mountDir': 'mount_dir',
  'name': 'name',
  'network': 'network',
  'networkConfig': 'network_config',
- 'nextOffset': 'next_offset',
  'nextToken': 'next_token',
  'oauth': 'oauth',
  'onTimeout': 'on_timeout',
@@ -2220,18 +2009,14 @@ _PYTHON_NAMES = {'Code': 'code',
  'pauseConcurrency': 'pause_concurrency',
  'pauseMode': 'pause_mode',
  'pausedRetention': 'paused_retention',
- 'period': 'period',
  'placeholder': 'placeholder',
  'plan': 'plan',
- 'points': 'points',
  'port': 'port',
  'preparing': 'preparing',
- 'privateKey': 'private_key',
  'progress': 'progress',
  'project': 'project',
  'protocol': 'protocol',
  'provider': 'provider',
- 'quantity': 'quantity',
  'quota': 'quota',
  'quotas': 'quotas',
  'readOnly': 'read_only',
@@ -2245,8 +2030,6 @@ _PYTHON_NAMES = {'Code': 'code',
  'requestId': 'request_id',
  'resourceGroupID': 'resource_group_id',
  'resourceTags': 'resource_tags',
- 'resourceUsage': 'resource_usage',
- 'results': 'results',
  'resumeConcurrency': 'resume_concurrency',
  'role': 'role',
  'roleDomains': 'role_domains',
@@ -2261,7 +2044,6 @@ _PYTHON_NAMES = {'Code': 'code',
  'scopes': 'scopes',
  'securityGroupID': 'security_group_id',
  'securityGroupId': 'security_group_id',
- 'series': 'series',
  'serverAddr': 'server_addr',
  'sessionPolicy': 'session_policy',
  'snapshot': 'snapshot',
@@ -2297,11 +2079,8 @@ _PYTHON_NAMES = {'Code': 'code',
  'templateName': 'template_name',
  'templateType': 'template_type',
  'templates': 'templates',
- 'time': 'time',
  'timeZone': 'time_zone',
  'timeout': 'timeout',
- 'timestamp': 'timestamp',
- 'tlsConfig': 'tls_config',
  'tlsSkipVerify': 'tls_skip_verify',
  'token': 'token',
  'total': 'total',
@@ -2309,10 +2088,8 @@ _PYTHON_NAMES = {'Code': 'code',
  'trafficAccessToken': 'traffic_access_token',
  'transform': 'transform',
  'type': 'type',
- 'unit': 'unit',
  'updatedAt': 'updated_at',
  'usage': 'usage',
- 'usageName': 'usage_name',
  'userAssertionRef': 'user_assertion_ref',
  'userFederation': 'user_federation',
  'userID': 'user_id',
@@ -2351,15 +2128,6 @@ __all__ = ['AgenticBucketVolumeConfig',
  'ApiMetadata',
  'CloudInfo',
  'ControlErrorInfo',
- 'CustomDomainCertConfig',
- 'CustomDomainCertConfigInfo',
- 'CustomDomainCreateOptions',
- 'CustomDomainDeleteResult',
- 'CustomDomainInfo',
- 'CustomDomainPage',
- 'CustomDomainTlsConfig',
- 'CustomDomainTlsConfigInfo',
- 'CustomDomainUpdateOptions',
  'EmptyOperationResult',
  'GatewayErrorInfo',
  'HeaderValueReplacementOptions',
@@ -2381,11 +2149,6 @@ __all__ = ['AgenticBucketVolumeConfig',
  'LifecycleTimeoutActionInfo',
  'LifecycleTimeoutActionOptions',
  'ManagedIdentityConfig',
- 'MetricDataInfo',
- 'MetricDataQueryResult',
- 'MetricPointInfo',
- 'MetricQueryResult',
- 'MetricSeriesInfo',
  'NetworkRulesOptions',
  'OAuthConfig',
  'OAuthProviderOptions',
@@ -2401,11 +2164,6 @@ __all__ = ['AgenticBucketVolumeConfig',
  'QuotaUsageInfo',
  'ResourceTagInfo',
  'ResourceTagOptions',
- 'ResourceUsageBucketInfo',
- 'ResourceUsageGroupInfo',
- 'ResourceUsageInfo',
- 'ResourceUsageItemInfo',
- 'ResourceUsageQueryResult',
  'SandboxBusinessErrorInfo',
  'SandboxConnectOptions',
  'SandboxConnectionInfo',

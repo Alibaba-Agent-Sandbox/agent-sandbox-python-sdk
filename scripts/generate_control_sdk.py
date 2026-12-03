@@ -31,8 +31,9 @@ OPTIONS = {"CreateApiKeyInput": {"vpcBindings"},
                      "createSandboxWithSnapshotConcurrency", "resumeConcurrency"},
            "PublicWarmPool": {"currentError"}}
 SKIP_NATIVE = {"CreateTemplate", "GetTemplate", "ListTemplates", "UpdateTemplate", "DeleteTemplate"}
+POP_ONLY_RESOURCES = {"CustomDomain", "ResourceGroup", "ResourceTag", "Metrics", "ResourceUsage"}
 PAGES = {"listSandboxesV2": "sandboxes", "listTemplatesV2": "templates", "ListTeams": "teams",
-         "ListApiKeys": "api_keys", "ListCustomDomains": "custom_domains", "ListQuota": "quotas",
+         "ListApiKeys": "api_keys", "ListQuota": "quotas",
          "ListSnapshots": "snapshots", "ListTemplateCache": "template_caches",
          "ListVolumes": "volumes", "ListWarmPools": "warm_pools"}
 PROJECTIONS = {"getSandboxV2": "sandbox", "updateSandbox": "sandbox", "allocateSandboxL4Endpoint": "endpoint"}
@@ -89,13 +90,22 @@ def api_operations(target, native):
     return actions
 
 
-def model_module(document):
+def model_module(document, native_owners, selected_native):
     section = document.split("## 5. 全部控制参数", 1)[1].split("\n## 6.", 1)[0]
     declarations = []
+    aliases = []
     wire_fields = {}
     python_names = {}
     exports = ["ApiMetadata", "CloudInfo", "EmptyOperationResult"]
-    for group in re.split(r"^#### 来源 schema：", section, flags=re.M)[1:]:
+    for source, group in re.findall(r"^#### 来源 schema：`(\w+)`(.*?)(?=^#### 来源 schema：|\Z)", section, re.M | re.S):
+        if source.startswith("Native"):
+            # Inline models are named after the owning operation or named schema
+            # plus a field/status suffix. Prefer a named schema over a shorter prefix.
+            name = source.removeprefix("Native")
+            owner = next(owner for owner in native_owners if name.startswith(owner))
+            if owner not in selected_native:
+                continue
+        aliases.extend(re.findall(r"`(\w+) = ([^`]+)`；", group))
         columns = dict(re.findall(r"^\| `(\w+)` \| `(\w+)` \|", group, re.M))
         for wire, python_name in columns.items():
             if python_names.setdefault(wire, python_name) != python_name:
@@ -119,7 +129,6 @@ def model_module(document):
                     else:
                         member.annotation = ast.Constant(ast.unparse(anno))
             declarations.append(ast.unparse(statement))
-    aliases = re.findall(r"`(\w+) = ([^`]+)`；", section)
     exports.extend(name for name, _ in aliases)
     header = (
         '"""Python business inputs (TypedDict) and outputs for the control APIs."""\n'
@@ -168,6 +177,9 @@ def compile_public(document, target, native):
     classes, ops = defaultdict(list), {}
     for public, action, body_text in zip(blocks[1::3], blocks[2::3], blocks[3::3]):
         resource, method_name = public.split(".")
+        if resource in POP_ONLY_RESOURCES:
+            del actions[action]
+            continue
         ns, verb, path, item, fields = actions[action]
         params, body, required_body = parameters_and_body(fields, item, definitions[ns], action)
         block = re.search(r"^```python\n(.*?)^```", body_text, re.M | re.S).group(1)
@@ -285,6 +297,8 @@ def main():
     design = DESIGN.read_text()
     target, native = [json.loads(path.read_text()) for path in (TARGET, NATIVE)]
     operations, schemas, classes, input_overrides, output_overrides = compile_public(design, target, native)
+    native_owners = sorted(native["apis"].keys() | native["components"]["schemas"].keys(), key=len, reverse=True)
+    selected_native = schemas["Native"].keys() | {action for action, op in operations.items() if op["namespace"] == "Native"}
     fmt = lambda obj: pprint.pformat(obj, width=110, sort_dicts=False)
     preview = (ROOT / "VERSION").read_text().strip() != "0.0.1"
     if preview:
@@ -311,7 +325,8 @@ def main():
     generated = {"_schema_data.py": catalog + "OPERATIONS = " + fmt(operations) + "\n\nSCHEMAS = " + fmt(schemas)
                  + "\n\nNATIVE_INPUT_OVERRIDES = " + fmt(input_overrides) + "\n\nNATIVE_OUTPUT_OVERRIDES = "
                  + fmt(output_overrides) + "\n",
-                 "_models.py": model_module(design), "_resources.py": resource_module(classes, preview=preview),
+                 "_models.py": model_module(design, native_owners, selected_native),
+                 "_resources.py": resource_module(classes, preview=preview),
                  "client.pyi": GENERATED + client_stub(classes, (SOURCE / "client.py").read_text(), preview=preview),
                  "__init__.pyi": GENERATED + init_stub((SOURCE / "__init__.py").read_text(), preview=preview)}
     for name, content in generated.items():

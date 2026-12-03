@@ -41,6 +41,8 @@ preview 创建或连接实例等 Sandbox 控制操作使用该 Team 的 API Key�
 
 在 preview 中创建实例时，请传入该 Team 可用的现有模板 ID。五个 `Template` 云操作和 `Sandbox.allocate_l4_endpoint` 会在发出请求前抛出 `PreviewUnsupportedError`。`Template.list` 在读取第一页时报告这个限制。
 
+管理自定义域名、资源组和资源标签，或查询指标与资源用量，请直接调用相应的阿里云 POP API。[原生 API 与旧版调用迁移](https://github.com/Alibaba-Agent-Sandbox/agent-sandbox-python-sdk/blob/main/docs/versions.md#preview-中的原生-pop-操作)
+
 ## 文档与贡献
 
 - [SDK 使用指南](https://github.com/Alibaba-Agent-Sandbox/agent-sandbox-python-sdk/blob/main/docs/README.md)

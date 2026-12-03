@@ -25,6 +25,20 @@ preview 当前源码可解析 `Volume.create` 和 `Snapshot.create` 的 HTTP 200
 
 杭州现行 `base` 实例在默认 `pause()` 时可能返回 HTTP 400。依赖暂停保留工作区的应用，应先用所选模板确认暂停和恢复。运行中实例的 `connect()` 可以成功返回，随后仍可能出现 envd 健康检查或命令失败。杭州 `base` 实例的 `allow_internet_access` 已观察到关闭时业务 HTTPS 请求超时、还原后同一地址恢复可达。使用域名规则等其他配置时，应按应用实际访问的目标核对效果。
 
+## Preview 中的原生 POP 操作
+
+`main` 分支的 `0.0.1-preview` 将以下管理和查询操作交给相应的阿里云 POP API。使用早期 preview 源码或 wheel 的应用，可按下表迁移同步和异步调用。
+
+这次调整沿用 Python 包版本 `0.0.1rc0`。升级已有安装时，请取得新的 `main` 源码，再在其根目录执行 `python -m pip install .`。部署记录可使用 Git 提交号或 wheel 的 SHA-256 区分同版本制品。
+
+| 用途 | 早期 preview 入口 | 原生 POP 入口 |
+| --- | --- | --- |
+| 自定义域名和证书 | `CustomDomain.create/get_info/list/update/delete` | Sandbox 的 `CreateCustomDomain`、`GetCustomDomain`、`ListCustomDomains`、`UpdateCustomDomain`、`DeleteCustomDomain`。[Sandbox API](https://api.aliyun.com/product/Sandbox) |
+| 指标查询 | `Metrics.get_info` | [GetMetricData](https://api.aliyun.com/api/Sandbox/2026-08-20/GetMetricData) |
+| 按时间统计资源用量 | `ResourceUsage.get_info` | [GetResourceUsage](https://api.aliyun.com/api/Sandbox/2026-08-20/GetResourceUsage) |
+
+独立管理资源组或资源标签时，请在对应产品的 POP API 中确认资源类型、可用操作和所需权限。在 SDK 中，`Team.list(resource_group_id=...)` 按资源组筛选团队，`Snapshot.create(..., resource_tags=...)` 可在创建快照时附带标签，`Quota.get_info(tag_value=...)` 返回该团队的配额和服务提供的当前用量。[资源管理 API](https://api.aliyun.com/product/ResourceManager) · [标签 API](https://api.aliyun.com/product/Tag)
+
 ## 配置凭据
 
 使用 POP 的云操作需要 RAM 权限。可把已有的 `alibabacloud_credentials.client.Client` 传入 `AgentSandbox(credential=...)`，或让阿里云官方默认凭据链读取运行环境的角色、STS 或访问密钥。使用环境变量提供 AK 或 STS 时，请在启动 Python 前设置阿里云凭据变量。若应用自己加载 dotenv，请在导入 SDK 前完成。所固定的阿里云凭据库会在模块导入时读取这些变量。杭州原生 POP 端点示例为 `sandbox.cn-hangzhou.aliyuncs.com`。

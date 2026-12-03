@@ -5,9 +5,8 @@
 | 找到需要的方法 | 适用范围 |
 | --- | --- |
 | [Sandbox](#sandbox)、[Template](#template) | 实例生命周期、模板控制入口及 preview 限制 |
-| [Team](#team)、[ApiKey](#apikey)、[Quota](#quota)、[CustomDomain](#customdomain) | 组织、凭据、配额、自定义域名和证书 |
+| [Team](#team)、[ApiKey](#apikey)、[Quota](#quota) | 组织、凭据和配额 |
 | [Volume](#volume)、[Snapshot](#snapshot)、[TemplateCache](#templatecache)、[WarmPool](#warmpool) | 存储卷、快照、模板缓存、预热池 |
-| [Metrics](#metrics)、[ResourceUsage](#resourceusage) | 指标及按时间窗口查询用量 |
 | [Sandbox 数据方法](#sandbox-数据方法)、[数据对象与本地辅助方法](#数据对象分页与本地辅助方法) | 命令、文件、PTY、返回的原生句柄及本地转换 |
 | [嵌套输入字段](#嵌套输入字段) | 配置字典、枚举和业务字段的类型 |
 
@@ -23,7 +22,7 @@ client = AgentSandbox(endpoint="sandbox.cn-hangzhou.aliyuncs.com")
 
 所选地域的原生 POP 操作使用 RAM 凭据链。preview 的七个 Sandbox 控制方法使用指定 Team 的 API Key，可配置 `api_key` 与 `api_key_team_id`，或通过 RAM 查找该 Team 下唯一可复用的现有 Key。示例中的 `team_id`、`template_id` 等变量取自你有权使用的真实资源，`owned_*` 指允许本次修改或删除的对象。列表方法可以在 `while pages.has_next` 中继续取页，分页器在 `last_result` 中保留最近一次响应。
 
-12 月 3 日在杭州运行了资源清单示例的全部查询，包括 Team、Key、域名、配额、卷、快照、模板缓存、预热池、指标、用量和实例。结果反映所选身份可见的资源。对没有配额配置的 Team，示例把服务返回的 `404 ResourceQuotaNotFound` 显示为“没有配额配置”，其他错误继续抛出。[资源清单示例](../examples/README.md)
+资源清单示例可列出 Team、Key、卷、快照、模板缓存、预热池和实例，也可查询指定 Team 的配额。结果取决于所选身份的权限。对没有配额配置的 Team，示例把服务返回的 `404 ResourceQuotaNotFound` 显示为“没有配额配置”，其他错误继续抛出。[资源清单示例](../examples/README.md)
 
 各表的“必填”指 Python 签名要求。可用表中的参数名传入全部业务字段，示例另展示可按位置传入的资源标识。可选业务字段默认 `UNSET`，表示省略，只有类型含 `None` 的输入接受显式空值。`ApiKey.update` 的辅助参数 `empty_body` 默认为 `False`。服务可按运行时、Team 和参数组合要求提供更多字段。每个控制方法还接受两个仅限关键字的参数。
 
@@ -33,18 +32,6 @@ client = AgentSandbox(endpoint="sandbox.cn-hangzhou.aliyuncs.com")
 | `api_headers: dict[str, str] \| None = None` | 为本次控制请求提供额外请求头。`None` 继承客户端配置，传入字典会替换客户端配置的额外请求头。SDK 按所用服务生成鉴权和路由头。 |
 
 “服务输入”标明 HTTP 字段所在位置。SDK 将 Python 参数序列化为相应的 path、query 或 JSON 根字段。原生 POP 列表／字典查询按各接口编码。子对象的 Python 字段见嵌套输入字段表。下文的“用途”描述方法的预期业务语义，“实测”记录实际结果。
-
-证书输入可按下例构造。已有标准 Base64 编码的 PEM 时用 `FileContent.from_base64(encoded, encoding="ascii")`。普通字符串传给证书字段时保留其文本内容。
-
-```python
-from agent_sandbox_sdk import FileContent
-
-pem = {
-    "cert_name": cert_name,
-    "certificate": FileContent.from_path(chain_path, encoding="ascii"),
-    "private_key": FileContent.from_path(key_path, encoding="ascii"),
-}
-```
 
 ## Sandbox
 
@@ -595,95 +582,6 @@ result = client.Quota.delete(tag_value=owned_team_id)
 
 **实测**　两种调用分别删除临时 Team 的测试配额，响应 200，之后按该 tag_value 查询返回 404 ResourceQuotaNotFound。
 
-## CustomDomain
-
-### `CustomDomain.create`
-
-```python
-info = client.CustomDomain.create(domain_name=domain_name, cert_config=pem)
-```
-
-为可管理的域名配置 HTTPS，info.domain_name 标识域名。`pem` 包含证书名称、完整 PEM 证书链及匹配的 PEM 私钥。可另传 TLS 配置。业务访问还需要匹配的证书与 DNS。
-
-服务调用 `POST /pop/2026-08-20/custom-domains`。返回类型为 `CustomDomainInfo`。
-
-| Python 参数 | 输入类型 | 传参 | 服务输入 | 用途 |
-| --- | --- | --- | --- | --- |
-| `domain_name` | `str` | 可省略 | JSON `domainName` | 拥有或获授权的自定义域名 |
-| `description` | `str` | 可省略 | JSON `description` | 资源描述 |
-| `cert_config` | `CustomDomainCertConfig` | 可省略 | JSON `certConfig` | 域名证书与私钥的 PEM 配置 |
-| `tls_config` | `CustomDomainTlsConfig` | 可省略 | JSON `tlsConfig` | 访问自定义域名的 TLS 配置 |
-
-**实测**　未执行正向云写入。新建绑定并通过该域名实际访问需要获准绑定的测试域名、DNS 和匹配证书。本地 PEM 和 Base64 转换另见文件辅助方法。
-
-### `CustomDomain.get_info`
-
-```python
-info = client.CustomDomain.get_info(domain_name)
-```
-
-返回该域名的配置，可读取 description、cert_config、tls_config 中实际提供的字段。
-
-服务调用 `GET /pop/2026-08-20/custom-domains/{domainName}`。返回类型为 `CustomDomainInfo`。
-
-| Python 参数 | 输入类型 | 传参 | 服务输入 | 用途 |
-| --- | --- | --- | --- | --- |
-| `domain_name` | `str` | 必填 | path `domainName` | 拥有或获授权的自定义域名 |
-
-**实测**　查询不存在的域名，同步和异步都收到云端 404。现有测试账号未提供可核对的域名正向对象。
-
-### `CustomDomain.list`
-
-```python
-rows = client.CustomDomain.list(max_results=20).next_items()
-```
-
-读取当前账号的自定义域名列表，每项是 CustomDomainInfo。不要记录包含凭据的证书配置。
-
-服务调用 `GET /pop/2026-08-20/custom-domains`。返回类型为 `CloudPaginator[CustomDomainInfo, CustomDomainPage]`。
-
-| Python 参数 | 输入类型 | 传参 | 服务输入 | 用途 |
-| --- | --- | --- | --- | --- |
-| `max_results` | `int` | 可省略 | query `maxResults` | 每页最多返回的记录数 |
-| `next_token` | `str` | 可省略 | query `nextToken` | 从上一页取得的游标 |
-
-**实测**　同步及异步都取得 200 的空页。未验证非空页中证书、域名和 TLS 配置的投影。
-
-### `CustomDomain.update`
-
-```python
-info = client.CustomDomain.update(domain_name, cert_config=pem)
-```
-
-替换该域名的证书配置。传入要生效的证书名称、完整证书链和私钥。`description` 可单独更新，`tls_config` 提交时也会整体替换。更新注册信息与真实 TLS 访问应分别检查。
-
-服务调用 `PUT /pop/2026-08-20/custom-domains/{domainName}`。返回类型为 `CustomDomainInfo`。
-
-| Python 参数 | 输入类型 | 传参 | 服务输入 | 用途 |
-| --- | --- | --- | --- | --- |
-| `domain_name` | `str` | 必填 | path `domainName` | 拥有或获授权的自定义域名 |
-| `description` | `str` | 可省略 | JSON `description` | 资源描述 |
-| `cert_config` | `CustomDomainCertConfig` | 可省略 | JSON `certConfig` | 域名证书与私钥的 PEM 配置 |
-| `tls_config` | `CustomDomainTlsConfig` | 可省略 | JSON `tlsConfig` | 访问自定义域名的 TLS 配置 |
-
-**实测**　未执行正向云写入。更新证书或 TLS 配置并核对服务响应需要获准绑定的测试域名、DNS 和匹配证书。本地 PEM 和 Base64 转换另见文件辅助方法。
-
-### `CustomDomain.delete`
-
-```python
-result = client.CustomDomain.delete(owned_domain)
-```
-
-删除 SDK 服务中的域名绑定。外部 DNS 记录按实际归属另行管理。
-
-服务调用 `DELETE /pop/2026-08-20/custom-domains/{domainName}`。返回类型为 `CustomDomainDeleteResult`。
-
-| Python 参数 | 输入类型 | 传参 | 服务输入 | 用途 |
-| --- | --- | --- | --- | --- |
-| `domain_name` | `str` | 必填 | path `domainName` | 拥有或获授权的自定义域名 |
-
-**实测**　未执行正向云写入。解绑并独立确认移除需要获准绑定的测试域名、DNS 和匹配证书。本地 PEM 和 Base64 转换另见文件辅助方法。
-
 ## Volume
 
 ### `Volume.create`
@@ -1027,59 +925,6 @@ result = client.WarmPool.delete(owned_template_id, team_id=team_id)
 
 **实测**　对本轮已确认不存在池的测试模板，同步和异步删除均收到 404 WarmPoolNotFound。可用池的删除及其异步收敛尚待开通账号验证。
 
-## Metrics
-
-### `Metrics.get_info`
-
-```python
-result = client.Metrics.get_info(team_id=team_id, metric_names=["sandboxCount"], period=60)
-```
-
-读 result.metric_data.results 中的序列、时间戳和值。period 以秒计，可选 60、300、900、1800、3600、86400。未给时间查当前时点。区间需同时传入 UTC 的 start_time、end_time，最多 7 天。
-
-服务调用 `GET /pop/2026-08-20/metrics`。返回类型为 `MetricDataQueryResult`。
-
-| Python 参数 | 输入类型 | 传参 | 服务输入 | 用途 |
-| --- | --- | --- | --- | --- |
-| `team_id` | `str` | 可省略 | query `teamID` | Team ID |
-| `template_id` | `str` | 可省略 | query `templateID` | 模板 ID |
-| `sandbox_plan` | `str` | 可省略 | query `sandboxPlan` | 按实例套餐筛选 |
-| `group_by` | `list[str]` | 可省略 | query `groupBy` | 统计分组字段，使用服务定义的维度名称 |
-| `metric_names` | `list[str]` | 必填 | query `metricNames` | 指标列表，1 至 16 个不同名称 |
-| `sandbox_id` | `str` | 可省略 | query `sandboxID` | 查询单实例指标时同时传 team_id 和 template_id |
-| `period` | `int` | 必填 | query `period` | 指标采样间隔，秒 |
-| `time` | `str` | 可省略 | query `time` | 单一查询时刻，使用 UTC |
-| `start_time` | `str` | 可省略 | query `startTime` | 查询窗口开始时间，含此时刻 |
-| `end_time` | `str` | 可省略 | query `endTime` | 查询窗口结束时间，不含此时刻 |
-
-**实测**　12 月 3 日在杭州查询指定 Team 最近 7 天的 `sandboxCount`，以 `group_by=["teamID"]` 分组，`period=60` 秒。同步、异步均读到与该 Team 匹配的时间序列，单位为 `Count`，包含非零采样值。返回的时间戳按序排列，位于请求的 UTC 时间窗内且对齐到分钟。可从 `result.metric_data.results` 遍历每个指标的 `series`，再读取 `points` 中的 `timestamp` 和 `value`。
-
-## ResourceUsage
-
-### `ResourceUsage.get_info`
-
-```python
-result = client.ResourceUsage.get_info(team_id=team_id, usage_names=["activeVCPU"], start_time=start_utc, end_time=end_utc, granularity="Hour")
-```
-
-返回 result.resource_usage.groups 等用量数据。开始与结束用 UTC 整点字符串，起点含、终点不含，最长 7 天。granularity 可为 All、Hour 或 Day。
-
-服务调用 `GET /pop/2026-08-20/resource-usage`。返回类型为 `ResourceUsageQueryResult`。
-
-| Python 参数 | 输入类型 | 传参 | 服务输入 | 用途 |
-| --- | --- | --- | --- | --- |
-| `team_id` | `str` | 可省略 | query `teamID` | Team ID |
-| `template_id` | `str` | 可省略 | query `templateID` | 模板 ID |
-| `snapshot_id` | `str` | 可省略 | query `snapshotID` | 快照 ID |
-| `sandbox_plan` | `str` | 可省略 | query `sandboxPlan` | 按实例套餐筛选 |
-| `group_by` | `list[str]` | 可省略 | query `groupBy` | 统计分组字段，使用服务定义的维度名称 |
-| `usage_names` | `list[str]` | 必填 | query `usageNames` | 要查询的用量项，1 至 8 个不同名称 |
-| `start_time` | `str` | 必填 | query `startTime` | UTC 整点，例如 2026-12-01T00:00:00Z，含起点 |
-| `end_time` | `str` | 必填 | query `endTime` | UTC 整点字符串，终点不含，不晚于当前整点 |
-| `granularity` | `str` | 必填 | query `granularity` | 用量汇总粒度 All、Hour、Day |
-
-**实测**　12 月 3 日按 `Hour` 粒度查询连续 7 天的 `activeVCPU`，同步和异步各读到 7 个用量非零的时间分桶。遍历 `result.resource_usage.groups` 和每组的 `items` 可取到 `item.unit`。各时段的用量在 `item.buckets` 中，可读取 `start_time`、`end_time` 和 `quantity`。资源清单示例只查询最近一个完整小时，该时段可能没有用量。
-
 ## Sandbox 数据方法
 
 例中的 `sb` 表示已连接的实例。异步实例调用数据方法时使用 `await`。其中 `get_host`、`upload_url`、`download_url` 在本地计算，在两类实例上都直接返回字符串。
@@ -1106,7 +951,7 @@ result = client.ResourceUsage.get_info(team_id=team_id, usage_names=["activeVCPU
 
 文件读写主要查看 `WriteInfo.path/name/type` 或 `EntryInfo.size/type/path`。命令前台或 `handle.wait()` 返回的 `CommandResult` 提供 `stdout`、`stderr`、`exit_code`。命令列表返回 `list[ProcessInfo]`，可取进程的 `pid`、`cmd`、`args`。创建和连接终端返回进程句柄，终端产生的字节从对应回调取得。
 
-配方的 `image`、`username`、`password`、`start_cmd` 为字符串。`run_cmd` 的 `command` 接受字符串或字符串列表，`ready_cmd` 接受字符串或 E2B 的 `ReadyCmd`，`workdir` 接受字符串或 `pathlib.Path`。本地文件的 `file_path` 接受字符串或 `Path`，`base64_data` 接受字符串或字节。`encoding` 省略时返回字节，传编码名时返回文本。证书的 `certificate`、`private_key` 接受 PEM 文本，读取相应本地文件或 Base64 时可显式传 `encoding="ascii"`。分页器的 `api_headers` 是可选的字符串键值字典，异步取页用 `await pages.next_items()`。
+配方的 `image`、`username`、`password`、`start_cmd` 为字符串。`run_cmd` 的 `command` 接受字符串或字符串列表，`ready_cmd` 接受字符串或 E2B 的 `ReadyCmd`，`workdir` 接受字符串或 `pathlib.Path`。本地文件的 `file_path` 接受字符串或 `Path`，`base64_data` 接受字符串或字节。`encoding` 省略时返回字节，传编码名时返回文本。分页器的 `api_headers` 是可选的字符串键值字典，异步取页用 `await pages.next_items()`。
 
 | 方法及参数 | 调用示例 | 已观察的行为 | 开发工作台访问杭州 | 杭州同地域公网访问 |
 | --- | --- | --- | --- | --- |
@@ -1166,7 +1011,7 @@ result = client.ResourceUsage.get_info(team_id=team_id, usage_names=["activeVCPU
 | `TemplateRecipe.set_envs`<br>`(envs)` | `recipe.set_envs({"A":"1","B":"2"})` | 本地 ENV 步骤保留键值和次序，空映射不增加步骤。 | 本地调用通过 | 不适用 |
 | `TemplateRecipe.set_start_cmd`<br>`(start_cmd, ready_cmd)` | `recipe.set_start_cmd("serve", "check")` | 本地冻结配方及启动、就绪命令并返回 FinalTemplateRecipe。 | 本地调用通过 | 不适用 |
 | `TemplateRecipe.set_ready_cmd`<br>`(ready_cmd)` | `recipe.set_ready_cmd("check")` | 本地冻结就绪命令。后续改原配方不会改变已取得的结果。 | 本地调用通过 | 不适用 |
-| `FileContent.from_path`<br>`(file_path, *, encoding=None)` | `FileContent.from_path(path, encoding="ascii")` | 本地文件默认读为 bytes。显式编码返回 str，保留 PEM 原始换行。云端证书修改需单独核对。 | 本地调用通过 | 不适用 |
+| `FileContent.from_path`<br>`(file_path, *, encoding=None)` | `FileContent.from_path(path, encoding="ascii")` | 本地文件默认读为 bytes。显式编码返回 str，保留文件原始换行。 | 本地调用通过 | 不适用 |
 | `FileContent.from_base64`<br>`(base64_data, *, encoding=None)` | `FileContent.from_base64("QQA=")` | 本地解码为原始字节。encoding 可再解码成文本。非法输入由 Base64 或编码转换报告。 | 本地调用通过 | 不适用 |
 | `FileContent.open`<br>`(file_path)` | `with FileContent.open(path) as source: ...` | 进入上下文取得二进制文件对象，退出时关闭。另有真实文件上传后字节回读。 | 本地调用通过 | 不适用 |
 | `CurrentSandboxConnection.from_response`<br>`(response)` | `CurrentSandboxConnection.from_response(current_response)` | 只读现行成功 JSON 或官方响应模型，取实例 ID、域名、真实 envd 版本、令牌。历史云测实际响应绑定后调用了数据接口。 | SDK 真实 create 和 connect 返回现行连接对象。 | 不适用 |
@@ -1179,8 +1024,6 @@ result = client.ResourceUsage.get_info(team_id=team_id, usage_names=["activeVCPU
 | --- | --- |
 | `AgenticBucketVolumeConfig` | `agentic_bucket: str`，`bucket_name: str`，`bucket_path: str`，`endpoint: str`，`read_only: bool` |
 | `ApiKeyIpRuleOptions` | `ip_address: str`，`description: str` |
-| `CustomDomainCertConfig` | `cert_name: str`，`certificate: str`，`private_key: str` |
-| `CustomDomainTlsConfig` | `max_version: str`，`min_version: str`，`cipher_suites: list[str]` |
 | `HeaderValueReplacementOptions` | `placeholder*: str`，`value*: str` |
 | `HttpHeaderRuleOptions` | `transform*: HttpHeaderTransformConfig` |
 | `HttpHeaderTransformConfig` | `tls_skip_verify: bool`，`headers: dict[str, str]`，`header_value_replacements: list[HeaderValueReplacementOptions]` |
