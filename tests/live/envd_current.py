@@ -1,4 +1,4 @@
-"""Opt-in method acceptance on one owned current Express base Sandbox.
+"""Opt-in method acceptance on one disposable Express sandbox.
 
 Set E2B_API_URL, E2B_DOMAIN and E2B_API_KEY in the launching process. Run with
 an installed preview Python; optionally pass --target-python pointing to an
@@ -22,7 +22,7 @@ import httpx
 
 
 @contextmanager
-def owned_instance(report):
+def owned_instance(report, template_id="base"):
     base = os.environ["E2B_API_URL"].rstrip("/")
     domain = os.environ["E2B_DOMAIN"]
     match = re.fullmatch(r"([a-z0-9-]+)\.e2b\.fc\.aliyuncs\.com", domain)
@@ -36,7 +36,7 @@ def owned_instance(report):
         owned = None
         try:
             response = control.post("/sandboxes", json={
-                "templateID": "base", "timeout": 600, "secure": True,
+                "templateID": template_id, "timeout": 600, "secure": True,
                 "network": {"allowPublicTraffic": False}, "metadata": marker,
             })
             report["create"] = response.status_code
@@ -120,8 +120,12 @@ def exercise(source, workers, output, only=()):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--output-dir", type=Path, required=True)
+    parser.add_argument("--template-id", default="base",
+                        help="Existing template available to the selected Team (default: base)")
     parser.add_argument("--target-python", type=Path)
     args = parser.parse_args()
+    if not args.template_id.strip():
+        parser.error("--template-id requires a nonempty template ID")
     if not __debug__:
         parser.error("run without Python optimization so assertions are enabled")
     args.output_dir.mkdir(parents=True, exist_ok=False)
@@ -135,7 +139,7 @@ def main():
     if args.target_python is not None:
         workers["target"] = args.target_python
     try:
-        with owned_instance(report) as source:
+        with owned_instance(report, args.template_id) as source:
             report["workers"] = exercise(source, workers, args.output_dir)
     except Exception as error:
         report["error"] = type(error).__name__

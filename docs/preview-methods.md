@@ -1,6 +1,6 @@
 # 0.0.1-preview 方法手册与杭州实测结果
 
-本手册适用于 Python 包 `0.0.1rc0`。每项列出参数、用法、结果和已知限制。云端观察来自 2026 年 12 月 2 日和 3 日的杭州极速版，数据客户端为 E2B 2.51.0。具体输入、模板、身份和访问位置见各方法。部分操作仅取得错误响应或尚缺正向用例。
+本手册适用于 Python 包 `0.0.1rc0`。每项列出参数、用法、结果和已知限制。杭州云测使用 E2B 2.51.0。各方法给出相应模板、调用位置和可复查的业务效果；显式标注早期观测及尚未实测的操作。安装包、同步／异步和各次调用结果可按方法查阅。[本轮逐方法验证记录](../.agents/evidence/verify/2026-12-03-preview-method-retest.md)
 
 | 找到需要的方法 | 适用范围 |
 | --- | --- |
@@ -89,7 +89,7 @@ rows = client.Sandbox.list(team_id=team_id, state=["running"], max_results=20).n
 | `state` | `list[SandboxStateOptions]` | 可省略 | query `state` | 使用非空 Python 列表。可选 running、paused、snapshotting、snapshot_failed、terminated |
 | `resource_tags` | `list[ResourceTagOptions]` | 可省略 | preview 不支持 | 治理标签或用于过滤的标签键值对 |
 
-**实测**　同步、异步都在 `running` 筛选页找到了新实例。12 月 3 日删除各自的 `base` 实例后，两种调用都在首次分页查询 `state=["terminated"]` 时找到了对应记录，独立详情查询均为 404。此前一次同步列表在查询窗口内未见该记录。列表可见时间与详情不同。`template_id` 筛选在 preview 本地拒绝。
+**实测**　显式筛选 `terminated` 时，同步和异步都读到了带实例 ID 的终态记录。针对本次新建的两个 `base` 实例，运行列表分别在第 2 次和第 1 次分页查询命中；删除后，两个实例的详情均返回 404，在本次终态查询窗口内都没有找到对应 ID。早先同地域也有在首次终态查询即找到的记录。查询具体实例时请考虑列表的可见性延迟。
 
 ### `Sandbox.get_info`
 
@@ -144,7 +144,7 @@ result = client.Sandbox.update(sandbox_id, team_id=team_id, timeout=180)
 | `network` | `SandboxNetworkUpdateOptions` | 可省略 | 网络更新请求的 JSON 根 | 单独提交整组 allow_internet_access、allow_out、deny_out 或兼容 rules 的期望配置 |
 | `volume_mounts` | `SandboxVolumeMountsOptions` | 可省略 | preview 不支持 | 要挂载的卷及实例内路径 |
 
-**实测**　同步、异步单独修改 `timeout` 后均返回 204，详情回读确认新期限。12 月 3 日在杭州 `base` 实例内访问同一 HTTPS 地址，同步和异步两组都观察到开启出网时返回 200，关闭 `allow_internet_access` 后连续两次请求超时，还原后再次返回 200。该结果覆盖此模板访问该地址时的出网总开关。域名列表和 HTTP 变换规则仍需用相应业务请求验证。
+**实测**　在杭州 `base` 上，同步、异步更新寿命后均从详情读到了新期限。关闭出网前，同一实例请求同一 HTTPS 地址返回 200；关闭期间连续超时，还原后恢复 200。同步调用另验证了允许和拒绝的域名：指定域名受限时，另一个允许的域名仍能访问。为本次测试服务设置 `rules` 后，它在 HTTP 请求中连续三次收到指定的测试头，移除规则后该头消失。同一配置下，HTTPS 客户端校验证书失败；还原后 HTTPS 恢复 200。
 
 ### `Sandbox.pause`
 
@@ -412,7 +412,7 @@ result = client.ApiKey.create(team_id=team_id, api_key_name="reports-reader")
 | `ip_blacklist` | `list[ApiKeyIpRuleOptions]` | 可省略 | JSON `ipBlacklist` | 禁止使用此 Key 的来源地址 |
 | `vpc_bindings` | `list[str] \| None` | 可省略 | JSON `vpcBindings` | 此 Key 允许的来源 VPC ID |
 
-**实测**　杭州验证使用了既有 Team Key。创建新 Key、回读其 Team 归属并用新凭据发起 Sandbox 调用的流程尚缺真实云验收。
+**实测**　已有凭据的正常用法和无 Key 时的默认行为均已验证。对一个确实没有 Key 的 Team，同步、异步默认调用都抛出 `PreviewTeamKeyError`，前后查询均为空。用户主动设置 `create_api_key_if_missing=True` 的自动创建，以及此处的显式创建，仍缺授权后的真实写入和使用验证。
 
 ### `ApiKey.list`
 
@@ -450,7 +450,7 @@ result = client.ApiKey.get_info(api_key_id)
 | --- | --- | --- | --- | --- |
 | `api_key_id` | `str` | 必填 | path `apiKeyID` | API Key 的资源 ID |
 
-**实测**　两种调用按列表返回的 Key ID 查询，核对了 Key ID 和 Team。此杭州账号可从详情取得已有 Key 的明文，SDK 使用它完成了 Sandbox 调用。其他服务部署可能仅返掩码。
+**实测**　两种调用按列表返回的 Key ID 查询，核对了 Key ID 和 Team。对不存在的 ID，两种调用均收到 404 `ApiKeyNotFound`。此杭州账号可从详情取得已有 Key 的明文，SDK 使用它完成了 Sandbox 调用。其他服务部署可能仅返掩码。
 
 ### `ApiKey.update`
 
@@ -816,7 +816,7 @@ result = client.TemplateCache.get_info(template_id, team_id=team_id)
 | `template_id` | `str` | 必填 | path `templateID` | 模板 ID |
 | `team_id` | `str` | 可省略 | query `teamID` | 模板所属 Team，按当前地域的要求提供 |
 
-**实测**　在一代专用模板上两种调用均按 Team 和模板 ID 读到本次缓存，初次查询显示 creating，后续轮询显示 ready。
+**实测**　在专用一代模板上，同步、异步均核对 Team 和模板 ID，详情轮询达到 `ready`，列表也显示 `ready`。早先还观察到构建期间的 `creating`。
 
 ### `TemplateCache.delete`
 
@@ -853,7 +853,7 @@ result = client.WarmPool.create(template_id, team_id=team_id, capacity_policy={"
 | `team_id` | `str` | 必填 | path `teamID` | Team ID |
 | `capacity_policy` | `WarmPoolCapacityPolicyOptions` | 必填 | JSON `capacityPolicy` | 基础就绪容量及可选定时规则 |
 
-**实测**　一代专用模板返回 400 InvalidParameter。二代专用模板容量设为 0 时，同步和异步均返回 403 WarmPoolNotEnabled。此账号未能创建实际池。
+**实测**　杭州专用二代 Linux 模板在同步和异步均返回 HTTP 200，响应中的 Team 与模板匹配。以 `min_ready_sandboxes=0` 创建后，通过详情独立读到初始配置。早期一代模板返回过 400，另一次二代调用返回过 `403 WarmPoolNotEnabled`。
 
 ### `WarmPool.list`
 
@@ -871,7 +871,7 @@ rows = client.WarmPool.list(team_id=team_id, max_results=20).next_items()
 | `max_results` | `int` | 可省略 | query `maxResults` | 每页最多返回的记录数 |
 | `next_token` | `str` | 可省略 | query `nextToken` | 从上一页取得的游标 |
 
-**实测**　两种调用都读到 HTTP 200 空页。账号未开通预热池，仍缺含真实池条目和容量的列表。
+**实测**　同步、异步均从实际分页结果找到刚创建的池，条目的 Team、模板 ID 和初始保底容量 0 一致。池删除后，遍历该 Team 的分页结果均没有对应模板。
 
 ### `WarmPool.get_info`
 
@@ -888,7 +888,7 @@ result = client.WarmPool.get_info(template_id, team_id=team_id)
 | `template_id` | `str` | 必填 | path `templateID` | 模板 ID |
 | `team_id` | `str` | 必填 | path `teamID` | Team ID |
 
-**实测**　在没有本次池的模板上两种调用均收到 404 WarmPoolNotFound。仍缺一个已开通账号中真实存在的池来核对容量及状态。
+**实测**　从二代模板的池详情分别读到了创建时的容量 0 和更新后的容量 1。同步和异步均观察到 `target_capacity == 1` 与 `ready == 1`。删除后，同一详情查询为 `404 WarmPoolNotFound`。
 
 ### `WarmPool.update`
 
@@ -906,7 +906,7 @@ result = client.WarmPool.update(owned_template_id, team_id=team_id, capacity_pol
 | `team_id` | `str` | 必填 | path `teamID` | Team ID |
 | `capacity_policy` | `WarmPoolCapacityPolicyOptions` | 必填 | JSON `capacityPolicy` | 基础就绪容量及可选定时规则 |
 
-**实测**　对本轮已确认不存在池的测试模板，同步和异步更新均收到 404 WarmPoolNotFound。需要开通预热池并创建专用池后才能验证容量调整的实际效果。
+**实测**　同步和异步均把专用池的 `min_ready_sandboxes` 从 0 改为 1，更新返回 HTTP 200。轮询详情先核对配置值，再确认目标容量和实际就绪数都为 1。
 
 ### `WarmPool.delete`
 
@@ -923,13 +923,13 @@ result = client.WarmPool.delete(owned_template_id, team_id=team_id)
 | `template_id` | `str` | 必填 | path `templateID` | 模板 ID |
 | `team_id` | `str` | 必填 | path `teamID` | Team ID |
 
-**实测**　对本轮已确认不存在池的测试模板，同步和异步删除均收到 404 WarmPoolNotFound。可用池的删除及其异步收敛尚待开通账号验证。
+**实测**　同步和异步均收到 HTTP 202。对同一 Team、同一模板轮询后，详情返回 `404 WarmPoolNotFound`，完整分页列表也不再包含这个池。
 
 ## Sandbox 数据方法
 
 下表中的 `sb` 是已连接的 `Sandbox` 或 `AsyncSandbox`。异步实例在调用远端方法时使用 `await`。`get_host`、`download_url`、`upload_url` 在两种实例上都直接返回字符串。使用签名 URL 时，请求还需满足目标实例的访问策略。
 
-从开发工作台访问杭州 `base` 模板的 envd 0.5.2 时，前台命令和文件传输均取得了结果，后台进程和 PTY 的流连接曾超时或断开。终端示例在工作台等待首个事件时超时，未取得可继续输入或重连的句柄。同一业务函数从杭州实例通过公网 TLS 访问 envd 时，终端写出了 `order-0042` 并触发目录事件，工作台随后读到了完整文件。下表的后台命令和终端操作结果均来自这个地域的公网访问。
+从开发工作台访问杭州 `base` 模板的 envd 0.5.2 时，前台命令和文件传输均取得了结果，后台进程和 PTY 的流连接曾超时或断开。终端示例在工作台等待首个事件时超时，未取得可继续输入或重连的句柄。同一业务函数从杭州实例通过公网 TLS 访问 envd 时，终端写出了 `order-0042` 并触发目录事件，工作台随后读到了完整文件。下表给出随各自测试条件观察到的效果。同一方法的工作站与杭州同地域调用分别列入逐方法记录。
 
 ### 参数和返回对象
 
@@ -949,31 +949,31 @@ result = client.WarmPool.delete(owned_template_id, team_id=team_id)
 
 | 方法及参数 | 调用示例 | 返回值与使用条件 |
 | --- | --- | --- |
-| `sb.is_running`<br>`(request_timeout=None)` | `sb.is_running()` | 访问 envd 的 `/health`。带实例令牌请求健康实例时返回 `True`。控制服务已接受 `connect` 或网络更新后，健康检查仍可能遇到连接错误。 |
-| `sb.download_url`<br>`(path, user=None, use_signature_expiration=None)` | `sb.download_url(path, use_signature_expiration=60)` | 在本地生成下载 URL。杭州 envd 0.5.2 的受保护实例对仅带签名的 GET 返回 403，同时提交同一实例的 `X-Access-Token` 后返回 200，下载字节与原件一致。 |
-| `sb.upload_url`<br>`(path, user=None, use_signature_expiration=None)` | `sb.upload_url(path, use_signature_expiration=60)` | 在本地生成上传 URL。受保护实例对仅带签名的 multipart POST 返回 403，目标文件未创建。同时提交实例的 `X-Access-Token` 后返回 201，可以读回原字节。 |
-| `sb.get_host`<br>`(port)` | `sb.get_host(49983)` | 返回主机名。以 HTTPS 和实例令牌请求示例主机的 envd `/health` 可得到 200。受保护的业务端口使用独立的流量令牌，缺少令牌时返回 403，携带有效令牌后业务请求返回 200。 |
-| `sb.commands.list`<br>`(request_timeout=None)` | `sb.commands.list()` | 返回包含所启动进程的 `ProcessInfo` 列表，可从条目取得 PID、命令和参数。 |
-| `sb.commands.kill`<br>`(pid, request_timeout=None)` | `sb.commands.kill(pid)` | 终止指定 PID 的进程。终止成功时返回 `True`，之后在进程列表中已查不到该 PID。 |
-| `sb.commands.send_stdin`<br>`(pid, data, request_timeout=None)` | `sb.commands.send_stdin(pid, "method-7\n")` | 向以 `stdin=True` 启动的后台进程写入内容。示例接收进程为输入添加 `pid-` 前缀，输出 `pid-method-7` 并以 0 退出。 |
-| `sb.commands.close_stdin`<br>`(pid, request_timeout=None)` | `sb.commands.close_stdin(pid)` | 关闭指定进程的标准输入。远端 `cat` 收到 EOF 后退出，后续命令输出的 `received-eof` 可从句柄读取。 |
-| `sb.commands.run`<br>`(cmd, background=None, envs=None, user=None, cwd=None, on_stdout=None, on_stderr=None, stdin=None, timeout=60, request_timeout=None)` | `sb.commands.run("printf ready")` | 前台调用返回 `CommandResult`。示例输出 `ready`，退出码为 0。标准输出和错误输出进入各自的回调，非零退出抛出保留输出和退出码的 `CommandExitException`。后台调用返回进程句柄。 |
-| `sb.commands.connect`<br>同步 `(pid, timeout=60, request_timeout=None)`<br>异步 `(pid, timeout=60, request_timeout=None, on_stdout=None, on_stderr=None)` | `sb.commands.connect(pid)` | 重新连接还在运行的命令，返回的句柄沿用原 PID。重连后的进程收到输入 `10`，输出 `reattached-10`。 |
-| `sb.pty.kill`<br>`(pid, request_timeout=None)` | `sb.pty.kill(pid)` | 终止指定终端进程。成功时返回 `True`，随后可用 `commands.list()` 确认该 PID 已消失。 |
-| `sb.pty.send_stdin`<br>`(pid, data, request_timeout=None)` | `sb.pty.send_stdin(pid, command_bytes)` | 将命令字节发送给终端。例如发送打印命令后，输出回调收到了 `reply-012`，命令退出码为 0。 |
-| `sb.pty.create`<br>同步 `(size, user=None, cwd=None, envs=None, timeout=60, request_timeout=None)`<br>异步 `(size, on_data, user=None, cwd=None, envs=None, timeout=60, request_timeout=None)` | `sb.pty.create(PtySize(rows=28, cols=82))` | 返回带 PID 的终端句柄。在杭州同地域公网连接上，示例创建的终端执行 `stty size` 输出 `28 82`。从工作台访问时也出现过等待首事件超时。 |
-| `sb.pty.connect`<br>同步 `(pid, timeout=60, request_timeout=None)`<br>异步 `(pid, on_data, timeout=60, request_timeout=None)` | `sb.pty.connect(pid)` | 连接运行中的终端，保留原 PID，还可接收后续输出及退出状态。重连后执行的命令曾输出 `connection-014`。异步形式须提供 `on_data`。 |
-| `sb.pty.resize`<br>`(pid, size, request_timeout=None)` | `sb.pty.resize(pid, PtySize(rows=37, cols=97))` | 调整正在运行的终端。示例调用后，终端内 `stty size` 输出 `37 97`。 |
-| `sb.files.read`<br>`(path, format='text', user=None, request_timeout=None, gzip=False, stream_idle_timeout=None)` | `sb.files.read(path, format="bytes")` | 示例返回 `bytearray`，包括原文件中的 NUL 和 `0xff`。envd 0.6.1 接受 `gzip=True`，实际下载响应也可以使用 `identity` 编码并返回原始字节。 |
-| `sb.files.write`<br>`(path, data, user=None, request_timeout=None, gzip=False, use_octet_stream=None, metadata=None)` | `sb.files.write(path, payload)` | 返回带文件名和实例内路径的 `WriteInfo`。杭州二代 Linux 的 envd 0.6.1 支持同步和异步的 octet-stream、gzip 上传，另一个客户端能读回相同字节。普通 `str` 会按文本写入，传入的文件对象应保持打开直至调用完成。 |
-| `sb.files.write_files`<br>`(files, user=None, request_timeout=None, gzip=False, use_octet_stream=None, metadata=None)` | `sb.files.write_files([{"path": p, "data": b"x"}])` | 返回各文件的 `WriteInfo`。杭州 envd 0.5.2 的 multipart 和 0.6.1 的 octet-stream、gzip 均有批量写入并回读的结果。一个文件收到 500 时，调用会抛出 `SandboxException`，同批已返回 200 的文件仍可读回。 |
-| `sb.files.list`<br>`(path, depth=1, user=None, request_timeout=None)` | `sb.files.list(path, depth=2)` | 返回目录条目。`depth=2` 时，可同时读到子目录及其下文件，条目类型分别为 `DIR` 和 `FILE`。 |
-| `sb.files.exists`<br>`(path, user=None, request_timeout=None)` | `sb.files.exists(path)` | 返回布尔值。对尚未写入的路径返回 `False`，该文件写入后返回 `True`。 |
-| `sb.files.get_info`<br>`(path, user=None, request_timeout=None)` | `sb.files.get_info(path)` | 返回指定路径的 `EntryInfo`，可读其名称、路径、类型和字节数。例如写入 `b"7 bytes"` 后得到 `size=7` 和 `FileType.FILE`。 |
-| `sb.files.remove`<br>`(path, user=None, request_timeout=None)` | `sb.files.remove(path)` | 成功返回 `None`，随后查询原路径会发现文件已消失。 |
-| `sb.files.rename`<br>`(old_path, new_path, user=None, request_timeout=None)` | `sb.files.rename(old_path, new_path)` | 返回目的条目。移动后可从新路径读回相同内容，原路径消失。 |
-| `sb.files.make_dir`<br>`(path, user=None, request_timeout=None)` | `sb.files.make_dir(path)` | 创建目录并返回布尔值。杭州 envd 0.5.2 首次及重复创建同一目录均返回 `True`，此返回值无法区分本次新建和目录原已存在。 |
-| `sb.files.watch_dir`<br>同步 `(path, user=None, request_timeout=None, recursive=False, include_entry=False, allow_network_mounts=False)`<br>异步 `(path, on_event, on_exit=None, user=None, request_timeout=None, timeout=60, recursive=False, include_entry=False, allow_network_mounts=False)` | 同步 `sb.files.watch_dir(path)`。异步 `await sb.files.watch_dir(path, on_event=callback)` | 同步通过句柄轮询，异步通过 `on_event` 接收事件。杭州 envd 0.5.2 上两种模式都收到过目标事件。工作台的异步监听曾超时，同地域也曾在写入后约 7 秒内未收到匹配事件。在同样的等待窗口内，其他首写和覆盖写入都收到事件并读回了对应内容。等待产物超时时，可按目标路径核对文件。 |
+| `sb.is_running`<br>`(request_timeout=None)` | `sb.is_running()` | 访问 envd 的 `/health`。带实例令牌请求健康实例时返回 `True`。控制服务已接受 `connect` 或网络更新后，健康检查仍可能遇到连接错误。 <a id="sb-is_running"></a> |
+| `sb.download_url`<br>`(path, user=None, use_signature_expiration=None)` | `sb.download_url(path, use_signature_expiration=60)` | 在本地生成下载 URL。杭州 envd 0.5.2、0.6.1 的受保护实例仅带签名时返回 403，同时提交同一实例的 `X-Access-Token` 后下载返回 200，字节与原件一致。 <a id="sb-download_url"></a> |
+| `sb.upload_url`<br>`(path, user=None, use_signature_expiration=None)` | `sb.upload_url(path, use_signature_expiration=60)` | 在本地生成上传 URL。受保护实例对仅带签名的 multipart POST 返回 403，目标文件未创建。同时提交实例的 `X-Access-Token` 后，0.5.2 曾返回 201，0.6.1 返回 200，均可读回原字节。 <a id="sb-upload_url"></a> |
+| `sb.get_host`<br>`(port)` | `sb.get_host(49983)` | 返回主机名。以 HTTPS 和实例令牌请求该主机的 envd `/health`，杭州 0.5.2 返回 200，二代 0.6.1 返回 204。两者的 `is_running()` 均能返回 `True`。受保护且已就绪的 8080 测试服务匿名访问返回 403，携带该实例独立的业务流量令牌后返回 200 及预期内容。另一次对临时端口的请求带有效令牌仍返回 502。 <a id="sb-get_host"></a> |
+| `sb.commands.list`<br>`(request_timeout=None)` | `sb.commands.list()` | 返回包含所启动进程的 `ProcessInfo` 列表，可从条目取得 PID、命令和参数。 <a id="sb-commands-list"></a> |
+| `sb.commands.kill`<br>`(pid, request_timeout=None)` | `sb.commands.kill(pid)` | 终止指定 PID 的进程。终止成功时返回 `True`，之后在进程列表中已查不到该 PID。 <a id="sb-commands-kill"></a> |
+| `sb.commands.send_stdin`<br>`(pid, data, request_timeout=None)` | `sb.commands.send_stdin(pid, "method-7\n")` | 向以 `stdin=True` 启动的后台进程写入内容。示例接收进程为输入添加 `pid-` 前缀，输出 `pid-method-7` 并以 0 退出。 <a id="sb-commands-send_stdin"></a> |
+| `sb.commands.close_stdin`<br>`(pid, request_timeout=None)` | `sb.commands.close_stdin(pid)` | 关闭指定进程的标准输入。远端 `cat` 收到 EOF 后退出，后续命令输出的 `received-eof` 可从句柄读取。 <a id="sb-commands-close_stdin"></a> |
+| `sb.commands.run`<br>`(cmd, background=None, envs=None, user=None, cwd=None, on_stdout=None, on_stderr=None, stdin=None, timeout=60, request_timeout=None)` | `sb.commands.run("printf ready")` | 前台调用返回 `CommandResult`。示例输出 `ready`，退出码为 0。标准输出和错误输出进入各自的回调，非零退出抛出保留输出和退出码的 `CommandExitException`。后台调用返回进程句柄。 <a id="sb-commands-run"></a> |
+| `sb.commands.connect`<br>同步 `(pid, timeout=60, request_timeout=None)`<br>异步 `(pid, timeout=60, request_timeout=None, on_stdout=None, on_stderr=None)` | `sb.commands.connect(pid)` | 重新连接还在运行的命令，返回的句柄沿用原 PID。重连后的进程收到输入 `10`，输出 `reattached-10`。 <a id="sb-commands-connect"></a> |
+| `sb.pty.kill`<br>`(pid, request_timeout=None)` | `sb.pty.kill(pid)` | 终止指定终端进程。成功时返回 `True`，随后可用 `commands.list()` 确认该 PID 已消失。 <a id="sb-pty-kill"></a> |
+| `sb.pty.send_stdin`<br>`(pid, data, request_timeout=None)` | `sb.pty.send_stdin(pid, command_bytes)` | 将命令字节发送给终端。例如发送打印命令后，输出回调收到了 `reply-012`，命令退出码为 0。 <a id="sb-pty-send_stdin"></a> |
+| `sb.pty.create`<br>同步 `(size, user=None, cwd=None, envs=None, timeout=60, request_timeout=None)`<br>异步 `(size, on_data, user=None, cwd=None, envs=None, timeout=60, request_timeout=None)` | `sb.pty.create(PtySize(rows=28, cols=82))` | 返回带 PID 的终端句柄。在杭州同地域公网连接上，示例创建的终端执行 `stty size` 输出 `28 82`。从工作台访问时也出现过等待首事件超时。 <a id="sb-pty-create"></a> |
+| `sb.pty.connect`<br>同步 `(pid, timeout=60, request_timeout=None)`<br>异步 `(pid, on_data, timeout=60, request_timeout=None)` | `sb.pty.connect(pid)` | 连接运行中的终端，保留原 PID，还可接收后续输出及退出状态。重连后执行的命令曾输出 `connection-014`。异步形式须提供 `on_data`。 <a id="sb-pty-connect"></a> |
+| `sb.pty.resize`<br>`(pid, size, request_timeout=None)` | `sb.pty.resize(pid, PtySize(rows=37, cols=97))` | 调整正在运行的终端。示例调用后，终端内 `stty size` 输出 `37 97`。 <a id="sb-pty-resize"></a> |
+| `sb.files.read`<br>`(path, format='text', user=None, request_timeout=None, gzip=False, stream_idle_timeout=None)` | `sb.files.read(path, format="bytes")` | 示例返回 `bytearray`，包括原文件中的 NUL 和 `0xff`。envd 0.6.1 接受 `gzip=True`，实际下载响应也可以使用 `identity` 编码并返回原始字节。 <a id="sb-files-read"></a> |
+| `sb.files.write`<br>`(path, data, user=None, request_timeout=None, gzip=False, use_octet_stream=None, metadata=None)` | `sb.files.write(path, payload)` | 返回带文件名和实例内路径的 `WriteInfo`。杭州二代 Linux 的 envd 0.6.1 支持同步和异步的 octet-stream、gzip 上传，另一个客户端能读回相同字节。普通 `str` 会按文本写入，传入的文件对象应保持打开直至调用完成。 <a id="sb-files-write"></a> |
+| `sb.files.write_files`<br>`(files, user=None, request_timeout=None, gzip=False, use_octet_stream=None, metadata=None)` | `sb.files.write_files([{"path": p, "data": b"x"}])` | 返回各文件的 `WriteInfo`。杭州 envd 0.5.2 的 multipart 和 0.6.1 的 octet-stream、gzip 均有批量写入并回读的结果。一个文件收到 500 时，调用会抛出 `SandboxException`，同批已返回 200 的文件仍可读回。 <a id="sb-files-write_files"></a> |
+| `sb.files.list`<br>`(path, depth=1, user=None, request_timeout=None)` | `sb.files.list(path, depth=2)` | 返回目录条目。`depth=2` 时，可同时读到子目录及其下文件，条目类型分别为 `DIR` 和 `FILE`。 <a id="sb-files-list"></a> |
+| `sb.files.exists`<br>`(path, user=None, request_timeout=None)` | `sb.files.exists(path)` | 返回布尔值。对尚未写入的路径返回 `False`，该文件写入后返回 `True`。 <a id="sb-files-exists"></a> |
+| `sb.files.get_info`<br>`(path, user=None, request_timeout=None)` | `sb.files.get_info(path)` | 返回指定路径的 `EntryInfo`，可读其名称、路径、类型和字节数。例如写入 `b"7 bytes"` 后得到 `size=7` 和 `FileType.FILE`。 <a id="sb-files-get_info"></a> |
+| `sb.files.remove`<br>`(path, user=None, request_timeout=None)` | `sb.files.remove(path)` | 成功返回 `None`，随后查询原路径会发现文件已消失。 <a id="sb-files-remove"></a> |
+| `sb.files.rename`<br>`(old_path, new_path, user=None, request_timeout=None)` | `sb.files.rename(old_path, new_path)` | 返回目的条目。移动后可从新路径读回相同内容，原路径消失。 <a id="sb-files-rename"></a> |
+| `sb.files.make_dir`<br>`(path, user=None, request_timeout=None)` | `sb.files.make_dir(path)` | 创建目录并返回布尔值。杭州 envd 0.5.2 首次和重复创建同一目录均返回 `True`。0.6.1 的同步和异步调用首次均返回 `True`、再次均返回 `False`。需要确认目录已存在时可用 `files.get_info(path)` 查看条目类型。 <a id="sb-files-make_dir"></a> |
+| `sb.files.watch_dir`<br>同步 `(path, user=None, request_timeout=None, recursive=False, include_entry=False, allow_network_mounts=False)`<br>异步 `(path, on_event, on_exit=None, user=None, request_timeout=None, timeout=60, recursive=False, include_entry=False, allow_network_mounts=False)` | 同步 `sb.files.watch_dir(path)`。异步 `await sb.files.watch_dir(path, on_event=callback)` | 同步通过句柄轮询，异步通过 `on_event` 接收事件。杭州同地域的 0.5.2 和 0.6.1 上，两种模式都收到了这次写入对应文件名的 CREATE 或 WRITE 事件。工作台的异步监听曾超时，同地域也曾在写入后约 7 秒内未收到匹配事件。在同样的等待窗口内，其他首写和覆盖写入都收到事件并读回了对应内容。等待产物超时时，可按目标路径核对文件。 <a id="sb-files-watch_dir"></a> |
 
 `files.read` 的 `format` 可为 `"text"`、`"bytes"`、`"stream"`，分别返回 `str`、`bytearray` 或读取流。`stream_idle_timeout` 只在异步流式读取中生效，同步流使用传输层的空闲超时。envd 0.5.2 的文件上传使用未压缩的 multipart。从 0.5.7 起，上传可选 gzip 或 octet-stream。异步批量 octet-stream 上传并发写入，某一项报错后其余上传可能仍在进行，可按各目标路径核对结果。
 
@@ -989,28 +989,28 @@ result = client.WarmPool.delete(owned_template_id, team_id=team_id)
 
 | 方法及参数 | 调用示例 | 返回值与使用条件 |
 | --- | --- | --- |
-| `CommandHandle.disconnect`<br>`()` | `handle.disconnect()` | 停止接收当前输出流。断开连接后，运行中的命令仍可在远端进程列表中查到。 |
-| `CommandHandle.wait`<br>同步 `(on_pty=None, on_stdout=None, on_stderr=None)`<br>异步 `()` | `handle.wait()` | 等待进程结束并返回 `CommandResult`。后台命令 `printf waiter` 的 `stdout` 和输出回调均收到 `waiter`，`exit_code` 为 0。 |
-| `CommandHandle.kill`<br>`()` | `handle.kill()` | 终止句柄对应的进程。成功时返回 `True`，该 PID 随后从进程列表消失。 |
-| `CommandHandle.send_stdin`<br>`(data, request_timeout=None)` | `handle.send_stdin(b"04\n")` | 向命令句柄发送字节，成功返回 `None`。示例接收进程为输入添加 `handle-` 前缀，输出 `handle-04`。 |
-| `CommandHandle.close_stdin`<br>`(request_timeout=None)` | `handle.close_stdin()` | 向命令进程发送 EOF，成功返回 `None`。当远端程序在 EOF 后打印 `handle-eof`，仍能从 `handle.wait()` 取回这段输出。envd 至少须为 0.5.2。 |
-| `WatchHandle.stop`<br>同步 `(request_timeout=None)`<br>异步 `()` | `watcher.stop()` | 停止目录监听。同步句柄停止后再轮询会抛 `SandboxException`，正常停止异步监听时 `on_exit` 接收 `None`。 |
-| `WatchHandle.get_new_events`<br>`(request_timeout=None)` | `watcher.get_new_events()` | 同步句柄返回监听到的文件系统事件。异步句柄通过创建监听时传入的 `on_event` 回调交付事件。 |
-| `FileStreamReader.close`<br>`()` | `stream.close()` | 关闭同步读取流，释放 HTTP 响应。可重复调用。关闭后无法读取剩余字节。 |
-| `AsyncFileStreamReader.aclose`<br>`()` | `await stream.aclose()` | 异步关闭读取流并释放 HTTP 响应。可重复调用。关闭后无法读取剩余字节。 |
-| `WriteInfo.from_dict`<br>`(payload)` | `WriteInfo.from_dict({"name":"a", "path":"/a", "type":"file"})` | 在本地将字典转换成 `WriteInfo`。示例返回路径 `/a`、名称 `a` 和文件类型，缺少 `path` 时抛 `KeyError`。 |
-| `CloudPaginator.next_items`<br>`(*, request_timeout=None, api_headers=None)` | `pages.next_items()` | 向服务请求下一页并返回条目列表。例如 Team 分页返回调用方有权查看的团队。用 `has_next` 判断是否还有下一页，最近一次结果在 `last_result`。 |
-| `Template.from_image`<br>`(image, username=None, password=None)` | `client.Template().from_image("repo/image")` | 本地生成镜像配方。访问私有镜像时 `username` 与 `password` 应成对提供。preview 调用 `Template.create` 提交配方会在发请求前抛 `PreviewUnsupportedError`。 |
-| `TemplateRecipe.run_cmd`<br>`(command, user=None)` | `recipe.run_cmd(["one", "two"], user="worker")` | 按顺序加入 `RUN` 步骤。示例将命令合为 `one && two`，执行用户为 `worker`。 |
-| `TemplateRecipe.set_user`<br>`(user)` | `recipe.set_user("app")` | 加入 `USER` 步骤，示例将用户设为 `app`。 |
-| `TemplateRecipe.set_workdir`<br>`(workdir)` | `recipe.set_workdir("/opt/app")` | 加入 `WORKDIR` 步骤，示例的工作目录为 `/opt/app`。 |
-| `TemplateRecipe.set_envs`<br>`(envs)` | `recipe.set_envs({"A":"1","B":"2"})` | 加入 `ENV` 步骤，保留输入键值及顺序。空字典不会增加步骤。 |
-| `TemplateRecipe.set_start_cmd`<br>`(start_cmd, ready_cmd)` | `recipe.set_start_cmd("serve", "check")` | 设置启动命令和就绪命令，返回保留当前配方内容的 `FinalTemplateRecipe`。 |
-| `TemplateRecipe.set_ready_cmd`<br>`(ready_cmd)` | `recipe.set_ready_cmd("check")` | 设置就绪命令并返回 `FinalTemplateRecipe`。后续修改原配方时，此前取得的结果仍保留原值。 |
-| `FileContent.from_path`<br>`(file_path, *, encoding=None)` | `FileContent.from_path(path, encoding="ascii")` | 从本机文件读取 `bytes`。指定 `encoding` 时按该编码返回 `str`，保留原换行。 |
-| `FileContent.from_base64`<br>`(base64_data, *, encoding=None)` | `FileContent.from_base64("QQA=")` | 示例将标准 Base64 解码为 `b"A\x00"`，传 `encoding` 可继续解码成文本。Base64 无效或字节不符合指定编码时，在本地抛出异常。 |
-| `FileContent.open`<br>`(file_path)` | `with FileContent.open(path) as source: ...` | 在上下文内打开本地二进制文件，可将文件对象直接传给 `files.write`，待上传结束后退出上下文关闭文件。 |
-| `CurrentSandboxConnection.from_response`<br>`(response)` | `CurrentSandboxConnection.from_response(current_response)` | 从现行 `create` 或 `connect` 的成功响应 JSON 或 E2B 响应模型读取实例 ID、域名、envd 版本及实例令牌。该转换在本地完成，可用所得对象绑定相应实例。 |
+| `CommandHandle.disconnect`<br>`()` | `handle.disconnect()` | 停止接收当前输出流。断开连接后，运行中的命令仍可在远端进程列表中查到。 <a id="commandhandle-disconnect"></a> |
+| `CommandHandle.wait`<br>同步 `(on_pty=None, on_stdout=None, on_stderr=None)`<br>异步 `()` | `handle.wait()` | 等待进程结束并返回 `CommandResult`。后台命令 `printf waiter` 的 `stdout` 和输出回调均收到 `waiter`，`exit_code` 为 0。 <a id="commandhandle-wait"></a> |
+| `CommandHandle.kill`<br>`()` | `handle.kill()` | 终止句柄对应的进程。成功时返回 `True`，该 PID 随后从进程列表消失。 <a id="commandhandle-kill"></a> |
+| `CommandHandle.send_stdin`<br>`(data, request_timeout=None)` | `handle.send_stdin(b"04\n")` | 向命令句柄发送字节，成功返回 `None`。示例接收进程为输入添加 `handle-` 前缀，输出 `handle-04`。 <a id="commandhandle-send_stdin"></a> |
+| `CommandHandle.close_stdin`<br>`(request_timeout=None)` | `handle.close_stdin()` | 向命令进程发送 EOF，成功返回 `None`。当远端程序在 EOF 后打印 `handle-eof`，仍能从 `handle.wait()` 取回这段输出。envd 至少须为 0.5.2。 <a id="commandhandle-close_stdin"></a> |
+| `WatchHandle.stop`<br>同步 `(request_timeout=None)`<br>异步 `()` | `watcher.stop()` | 停止目录监听。同步句柄停止后再轮询会抛 `SandboxException`，正常停止异步监听时 `on_exit` 接收 `None`。 <a id="watchhandle-stop"></a> |
+| `WatchHandle.get_new_events`<br>`(request_timeout=None)` | `watcher.get_new_events()` | 同步句柄返回监听到的文件系统事件。异步句柄通过创建监听时传入的 `on_event` 回调交付事件。 <a id="watchhandle-get_new_events"></a> |
+| `FileStreamReader.close`<br>`()` | `stream.close()` | 关闭同步读取流，释放 HTTP 响应。可重复调用。关闭后无法读取剩余字节。 <a id="filestreamreader-close"></a> |
+| `AsyncFileStreamReader.aclose`<br>`()` | `await stream.aclose()` | 异步关闭读取流并释放 HTTP 响应。可重复调用。关闭后无法读取剩余字节。 <a id="asyncfilestreamreader-aclose"></a> |
+| `WriteInfo.from_dict`<br>`(payload)` | `WriteInfo.from_dict({"name":"a", "path":"/a", "type":"file"})` | 在本地将字典转换成 `WriteInfo`。示例返回路径 `/a`、名称 `a` 和文件类型，缺少 `path` 时抛 `KeyError`。 <a id="writeinfo-from_dict"></a> |
+| `CloudPaginator.next_items`<br>`(*, request_timeout=None, api_headers=None)` | `pages.next_items()` | 向服务请求下一页并返回条目列表。本次按名称查询新建 Team 时，两种模式都从页中取得了相同条件下各自创建的团队；按模板遍历预热池列表也找到了匹配条目。用 `has_next` 判断是否还有下一页，最近一次结果在 `last_result`。 <a id="cloudpaginator-next_items"></a> |
+| `Template.from_image`<br>`(image, username=None, password=None)` | `client.Template().from_image("repo/image")` | 本地生成镜像配方。访问私有镜像时 `username` 与 `password` 应成对提供。preview 调用 `Template.create` 提交配方会在发请求前抛 `PreviewUnsupportedError`。 <a id="template-from_image"></a> |
+| `TemplateRecipe.run_cmd`<br>`(command, user=None)` | `recipe.run_cmd(["one", "two"], user="worker")` | 按顺序加入 `RUN` 步骤。示例将命令合为 `one && two`，执行用户为 `worker`。 <a id="templaterecipe-run_cmd"></a> |
+| `TemplateRecipe.set_user`<br>`(user)` | `recipe.set_user("app")` | 加入 `USER` 步骤，示例将用户设为 `app`。 <a id="templaterecipe-set_user"></a> |
+| `TemplateRecipe.set_workdir`<br>`(workdir)` | `recipe.set_workdir("/opt/app")` | 加入 `WORKDIR` 步骤，示例的工作目录为 `/opt/app`。 <a id="templaterecipe-set_workdir"></a> |
+| `TemplateRecipe.set_envs`<br>`(envs)` | `recipe.set_envs({"A":"1","B":"2"})` | 加入 `ENV` 步骤，保留输入键值及顺序。空字典不会增加步骤。 <a id="templaterecipe-set_envs"></a> |
+| `TemplateRecipe.set_start_cmd`<br>`(start_cmd, ready_cmd)` | `recipe.set_start_cmd("serve", "check")` | 设置启动命令和就绪命令，返回保留当前配方内容的 `FinalTemplateRecipe`。 <a id="templaterecipe-set_start_cmd"></a> |
+| `TemplateRecipe.set_ready_cmd`<br>`(ready_cmd)` | `recipe.set_ready_cmd("check")` | 设置就绪命令并返回 `FinalTemplateRecipe`。后续修改原配方时，此前取得的结果仍保留原值。 <a id="templaterecipe-set_ready_cmd"></a> |
+| `FileContent.from_path`<br>`(file_path, *, encoding=None)` | `FileContent.from_path(path, encoding="ascii")` | 从本机文件读取 `bytes`。指定 `encoding` 时按该编码返回 `str`，保留原换行。 <a id="filecontent-from_path"></a> |
+| `FileContent.from_base64`<br>`(base64_data, *, encoding=None)` | `FileContent.from_base64("QQA=")` | 示例将标准 Base64 解码为 `b"A\x00"`，传 `encoding` 可继续解码成文本。Base64 无效或字节不符合指定编码时，在本地抛出异常。 <a id="filecontent-from_base64"></a> |
+| `FileContent.open`<br>`(file_path)` | `with FileContent.open(path) as source: ...` | 在上下文内打开本地二进制文件，可将文件对象直接传给 `files.write`，待上传结束后退出上下文关闭文件。 <a id="filecontent-open"></a> |
+| `CurrentSandboxConnection.from_response`<br>`(response)` | `CurrentSandboxConnection.from_response(current_response)` | 从现行创建、连接或包含完整字段的详情响应读取实例 ID、域名、envd 版本及实例令牌，输入可为响应 JSON 或相应的 E2B 响应模型。该转换在本地完成，可用所得对象绑定相应实例。 <a id="currentsandboxconnection-from_response"></a> |
 
 ## 嵌套输入字段
 

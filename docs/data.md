@@ -35,7 +35,7 @@ def bind_existing(client, current_response, envd_url):
 | Python 调用 | 用途和结果 |
 | --- | --- |
 | `sb.is_running()` | 访问 envd 的健康接口。原生实现在 HTTP 502 时返回 `False`，其余错误按相应异常处理。 |
-| `sb.get_host(port)` | 按已确认的实例端口路由计算主机名。访问业务服务前需取得相应访问权限。 |
+| `sb.get_host(port)` | 按已确认的实例端口路由计算主机名。使用实例令牌访问 49983 的 `/health` 时，杭州 0.5.2 返回过 200，0.6.1 返回过 204。业务端口使用该实例的业务访问策略。 |
 | `sb.commands.run(cmd, ...)` | 前台返回 `CommandResult`，可读取 `stdout`、`stderr`、`exit_code`。非零退出抛 `CommandExitException`。`background=True` 返回进程句柄，`stdin=True` 开启输入。支持 `envs`、`cwd`、`user` 和输出回调。 |
 | `sb.commands.list()` | 返回 `ProcessInfo` 列表，包含进程 ID、命令、参数和可用的工作目录等。 |
 | `sb.commands.connect(pid)` | 连接已有进程的输出并返回命令句柄。异步形式可在连接时传 `on_stdout` 和 `on_stderr`。 |
@@ -56,10 +56,10 @@ def bind_existing(client, current_response, envd_url):
 | `sb.files.write(path, data)` | 向实例内的 `path` 写入文本、字节或已打开的文件对象，返回 `WriteInfo`。普通字符串会原样写入文件。 |
 | `sb.files.write_files(files)` | 接受每项有 `path`、`data` 的列表，返回写入结果列表。批量上传中途失败时，请分别核对各目标路径。异步 octet-stream 模式下，其余上传可能仍在运行。 |
 | `sb.files.list(path, depth=1)`、`sb.files.get_info(path)` | 返回目录条目的 `EntryInfo` 列表，或指定路径的单个 `EntryInfo`。 |
-| `sb.files.exists(path)`、`sb.files.make_dir(path)` | `exists` 查询路径是否存在。`make_dir` 递归创建目录。杭州极速版 envd 0.5.2 对已存在的目录也可返回 `True`，该布尔值在此版本上无法区分首次创建与重复调用。 |
+| `sb.files.exists(path)`、`sb.files.make_dir(path)` | `exists` 查询路径是否存在。`make_dir` 递归创建目录。杭州极速版 envd 0.5.2 对已存在的目录也可返回 `True`，0.6.1 同步和异步均在首次创建时返回 `True`、重复创建时返回 `False`。 |
 | `sb.files.rename(old_path, new_path)`、`sb.files.remove(path)` | 移动／重命名返回目的条目，删除成功返回 `None`。 |
 | `sb.files.watch_dir(path, ...)` | 同步句柄用 `get_new_events()` 拉取事件并可 `stop()`。异步调用需提供 `on_event` 回调，以 `await handle.stop()` 停止监听。 |
-| `sb.upload_url(path, ...)`、`sb.download_url(path, ...)` | 使用已确认的 `envd_direct_url` 在本地生成传输 URL。可设置 `user` 和签名期限 `use_signature_expiration`。杭州极速版 envd 0.5.2 的受保护实例要求请求同时携带该实例的 `X-Access-Token`。仅持有 URL 的接收方可能收到 403。 |
+| `sb.upload_url(path, ...)`、`sb.download_url(path, ...)` | 使用已确认的 `envd_direct_url` 在本地生成传输 URL。可设置 `user` 和签名期限 `use_signature_expiration`。杭州 envd 0.5.2 和 0.6.1 的受保护实例仅凭 URL 返回 403。携带同一实例的 `X-Access-Token` 后，下载均返回 200，上传分别返回 201 和 200，均可读回原字节。 |
 
 等待文件时，先注册监听再触发写入，并为等待设置期限。杭州 envd 0.5.2 的异步监听可以收到首写和覆盖事件，也曾在文件已写入后未及时收到事件。到期后按目标路径读取文件，可核对业务产物是否已就绪。
 
