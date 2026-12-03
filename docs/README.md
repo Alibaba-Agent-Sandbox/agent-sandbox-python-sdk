@@ -2,7 +2,7 @@
 
 `main` 分支的 `0.0.1-preview` 对接现行阿里云 Agent Sandbox 极速版服务。Python 包版本为 `0.0.1rc0`，导入名为 `agent_sandbox_sdk`。使用 Python 3.10 或更高版本，在该分支的源码根目录执行 `python -m pip install .`。如已取得对应 wheel，也可把本地 wheel 文件路径交给 `python -m pip install`。[两个版本的差异与迁移](versions.md)
 
-逐方法手册列出各操作的参数、同步和异步用法、返回类型及实际观察。需要运行完整程序时，可从资源查询、单文件上传、异步批量文件处理和终端监听四个示例中选择。[逐方法手册](preview-methods.md) · [可运行的 Python 示例](../examples/README.md)
+逐方法手册列出各操作的参数、同步和异步用法、返回类型、读取字段的代码和实际输出。需要运行完整程序时，可从资源查询、单文件上传、异步批量文件处理和终端监听四个示例中选择。[逐方法手册](preview-methods.md) · [可运行的 Python 示例](../examples/README.md)
 
 ## 查询云资源
 
