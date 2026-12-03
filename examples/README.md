@@ -1,4 +1,22 @@
-# Python examples for 0.0.1-preview
+# 运行 preview 示例
 
-- Read a page of teams, create a sandbox with an existing Team API Key, or upload a file from disk. [Usage guide (Chinese)](../docs/README.md)
-- Connect to an existing sandbox, run a command, and read or write binary data. [Sandbox data guide (Chinese)](../docs/data.md)
+在安装了 `agent_sandbox_sdk` 的 Python 3.10+ 环境中，从本仓库根目录运行以下命令。脚本使用 `main` 分支的 `0.0.1-preview`（Python 包版本 `0.0.1rc0`）。
+
+| 任务 | 命令 | 可观察的结果 |
+| --- | --- | --- |
+| 列出 Team | `python examples/control_inventory.py teams --endpoint sandbox.cn-hangzhou.aliyuncs.com` | 逐页输出当前 RAM 身份可见的团队 ID、名称、套餐，以及返回的记录数。 |
+| 查看 Team 配额 | `python examples/control_inventory.py quota --endpoint sandbox.cn-hangzhou.aliyuncs.com --team-id "$SANDBOX_TEAM_ID"` | 分别输出服务提供的配额和已用量。如果服务返回 404 ResourceQuotaNotFound，脚本打印当前 Team 没有配额配置。 |
+| 上传并校验一个本地文件 | `python examples/sandbox_files.py ./report.pdf` | 上传到新实例，在实例中计算 SHA-256，流式下载后与本地摘要比较，匹配时打印文件名及摘要。 |
+| 异步批量处理两个文件 | `python examples/sandbox_batch.py` | 在新实例写入文本和从 Base64 解码的二进制数据，列出文件、重命名、读回字节，最后打印 `4 bytes received`。 |
+| 异步终端与目录监听 | `python examples/sandbox_terminal.py` | 终端写出订单号，程序等待文件事件并核对终端输出与文件内容。此流程要求客户端到 envd 的长连接可以及时收到事件；等待首事件可能超时。 |
+
+资源查询脚本还接受 `domains`、`keys`、`volumes`、`snapshots`、`caches`、`warm-pools`、`metrics`、`usage` 和 `sandboxes`。实际返回的记录取决于地域、资源和权限。
+
+查询 POP 资源需要已配置的阿里云 RAM 凭据。已有该 Team 的有效 Key 时，可以直接运行 Sandbox 查询和三个实例脚本。`sandboxes` 查询与三个创建实例的脚本读取 `SANDBOX_TEAM_ID`，并可读取用户已有的 `SANDBOX_API_KEY`。前者来自服务中的 Team ID，后者是该 Team 下有权访问 Sandbox 的明文 Key。只配置 RAM 时，SDK 尝试复用 Team 中唯一有效且可读取明文的既有 Key。例如在已配置 RAM 凭据的终端中执行下列命令。Team ID 使用上面 Team 列表返回的真实值。[凭据与版本](../docs/versions.md)
+
+```bash
+export SANDBOX_TEAM_ID="你的TeamID"
+python examples/sandbox_batch.py
+```
+
+三个实例示例可用 `SANDBOX_POP_ENDPOINT` 选择 POP 端点（默认杭州），用 `SANDBOX_ENDPOINT` 指定同地域的兼容入口，用 `SANDBOX_TEMPLATE_ID` 指定模板（默认 `base`）。它们各自创建一个最长 180 秒的实例，结束时在 `finally` 中删除。如需手动检查，在所选 Team 中按脚本输出的实例 ID 调用 `client.Sandbox.get_info(id, team_id=team_id)`。现行服务中，删除后的详情查询返回 404。[命令、终端与文件接口](../docs/data.md)

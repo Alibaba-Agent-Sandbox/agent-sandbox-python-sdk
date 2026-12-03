@@ -39,9 +39,12 @@ for team in teams:
 
 Sandbox control operations such as creating or connecting to an instance use a Team API key in this preview. Supply an existing key as `api_key` with its `api_key_team_id`. With RAM credentials alone, the SDK looks for a single active key whose value the service allows it to read in the selected team. Commands and file operations use the instance’s envd token. [Credentials and version differences (Chinese)](https://github.com/Alibaba-Agent-Sandbox/agent-sandbox-python-sdk/blob/main/docs/versions.md)
 
+To create an instance with this preview, supply the ID of an existing template available to the team. The five `Template` cloud operations and `Sandbox.allocate_l4_endpoint` raise `PreviewUnsupportedError` before sending a request. For `Template.list`, the error occurs when fetching the first page.
+
 ## Documentation and contributing
 
 - [SDK user guide (Chinese)](https://github.com/Alibaba-Agent-Sandbox/agent-sandbox-python-sdk/blob/main/docs/README.md)
+- [Preview methods, parameters, and observed behavior (Chinese)](https://github.com/Alibaba-Agent-Sandbox/agent-sandbox-python-sdk/blob/main/docs/preview-methods.md) · [Runnable examples](https://github.com/Alibaba-Agent-Sandbox/agent-sandbox-python-sdk/blob/main/examples/README.md)
 - [Commands, files, and terminals (Chinese)](https://github.com/Alibaba-Agent-Sandbox/agent-sandbox-python-sdk/blob/main/docs/data.md)
 - [Sandbox state and envd health (Chinese)](https://github.com/Alibaba-Agent-Sandbox/agent-sandbox-python-sdk/blob/main/docs/sandbox-states.md)
 - [Report an issue](https://github.com/Alibaba-Agent-Sandbox/agent-sandbox-python-sdk/issues) · [Contributing guide](https://github.com/Alibaba-Agent-Sandbox/agent-sandbox-python-sdk/blob/main/CONTRIBUTING.md)

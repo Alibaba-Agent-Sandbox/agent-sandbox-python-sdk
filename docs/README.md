@@ -2,6 +2,8 @@
 
 `main` 分支的 `0.0.1-preview` 对接现行阿里云 Agent Sandbox 极速版服务。Python 包版本为 `0.0.1rc0`，导入名为 `agent_sandbox_sdk`。使用 Python 3.10 或更高版本，在该分支的源码根目录执行 `python -m pip install .`。如已取得对应 wheel，也可把本地 wheel 文件路径交给 `python -m pip install`。[两个版本的差异与迁移](versions.md)
 
+逐方法手册列出各操作的参数、同步和异步用法、返回类型及实际观察。需要运行完整程序时，可从资源查询、单文件上传、异步批量文件处理和终端监听四个示例中选择。[逐方法手册](preview-methods.md) · [可运行的 Python 示例](../examples/README.md)
+
 ## 查询云资源
 
 下面的只读示例需要所选地域的 `sandbox:ListTeams` RAM 权限。客户端使用阿里云官方凭据链，可以复用已配置的角色、STS 临时凭据或访问密钥，也可用 `credential=` 传入已有的 `alibabacloud_credentials.client.Client`。示例使用杭州 POP 端点。其他地域请使用对应的服务端点。[官方凭据配置](https://help.aliyun.com/zh/sdk/developer-reference/v2-manage-python-access-credentials)
@@ -45,7 +47,7 @@ finally:
 
 这段代码使用 Team 可访问的 `base` 模板创建一个短期实例，输出实例 ID 和 `ready`，最后删除本次创建的实例。官方地域端点返回可信路由、envd 版本和实例令牌时，就可以使用 `commands`、`files` 和 `pty`。实例数据使用 envd 令牌，受保护的业务端口使用独立的流量令牌。[数据接口与连接条件](data.md)
 
-`base` 的默认 `pause()` 在杭州可能返回 HTTP 400。`is_running()` 检查 envd 健康，生命周期通过 `get_info().state` 查询。preview 的五个目标 `Template` 控制方法和 `Sandbox.allocate_l4_endpoint` 会在本地抛出 `PreviewUnsupportedError`。[Sandbox 状态说明](sandbox-states.md)
+需要保留任务现场时，请选择支持完整暂停的模板。杭州的 `base` 模板在 `pause()` 时曾返回 HTTP 400，二代 Linux 模板已观察到暂停后重新连接并读回原文件。`is_running()` 检查 envd 健康，生命周期通过 `get_info().state` 查询。preview 的五个目标 `Template` 控制方法和 `Sandbox.allocate_l4_endpoint` 会在本地抛出 `PreviewUnsupportedError`。[Sandbox 状态说明](sandbox-states.md)
 
 ## 控制参数与错误
 
@@ -55,7 +57,9 @@ finally:
 
 省略可选参数时 SDK 不发送该字段，只有允许空值的字段接受显式 `None`。可在单次控制调用上覆盖 `request_timeout`（秒）与 `api_headers`。`CloudApiError` 提供 `status_code`、`code` 和 `request_id`。写操作超时后云资源可能已经变更，再次提交前请按资源身份查询当前状态。
 
-当前杭州的 `TemplateCache.list` 需要显式传入 `team_id`。预热池列表可按 `pages.has_next` 取页。当前分支的 `Volume.create` 和 `Snapshot.create` 遇到 HTTP 201 时可能抛出 `CloudResponseContractError`，即使服务已经创建了资源。遇到该错误时，在对应 Team 列表中按名称、源实例等信息核实资源，并按确认的 ID 管理或清理。
+在杭州查询模板缓存时，请显式传入 `team_id`。管理预热池需要为账号开通该能力，空列表只说明此次查询没有找到匹配项。
+
+创建卷或快照时，杭州服务可通过 HTTP 201 返回新资源。分别从 `result.volume.volume_id` 和 `result.snapshot.snapshot_id` 取 ID，`result.api_metadata.status_code` 保留服务的状态码。若创建请求超时或响应中缺少有效 ID，请先在相应 Team 中按唯一卷名，或按源实例和快照名查询，确认服务是否已创建资源。
 
 ## 从本地文件上传或更新证书
 

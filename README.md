@@ -39,9 +39,12 @@ for team in teams:
 
 preview 创建或连接实例等 Sandbox 控制操作使用该 Team 的 API Key。已有 Key 时，向客户端传入 `api_key` 和 `api_key_team_id`。仅配置 RAM 凭据时，SDK 会在指定 Team 下查找唯一有效、可读取明文的既有 Key。实例内的命令和文件操作使用实例返回的 envd 令牌。[凭据设置与版本差异](https://github.com/Alibaba-Agent-Sandbox/agent-sandbox-python-sdk/blob/main/docs/versions.md)
 
+在 preview 中创建实例时，请传入该 Team 可用的现有模板 ID。五个 `Template` 云操作和 `Sandbox.allocate_l4_endpoint` 会在发出请求前抛出 `PreviewUnsupportedError`。`Template.list` 在读取第一页时报告这个限制。
+
 ## 文档与贡献
 
 - [SDK 使用指南](https://github.com/Alibaba-Agent-Sandbox/agent-sandbox-python-sdk/blob/main/docs/README.md)
+- [Preview 方法、参数与实际返回](https://github.com/Alibaba-Agent-Sandbox/agent-sandbox-python-sdk/blob/main/docs/preview-methods.md) · [可运行示例](https://github.com/Alibaba-Agent-Sandbox/agent-sandbox-python-sdk/blob/main/examples/README.md)
 - [命令、文件与终端](https://github.com/Alibaba-Agent-Sandbox/agent-sandbox-python-sdk/blob/main/docs/data.md)
 - [Sandbox 状态与 envd 健康检查](https://github.com/Alibaba-Agent-Sandbox/agent-sandbox-python-sdk/blob/main/docs/sandbox-states.md)
 - [提交问题](https://github.com/Alibaba-Agent-Sandbox/agent-sandbox-python-sdk/issues) · [贡献指南](https://github.com/Alibaba-Agent-Sandbox/agent-sandbox-python-sdk/blob/main/CONTRIBUTING.md)

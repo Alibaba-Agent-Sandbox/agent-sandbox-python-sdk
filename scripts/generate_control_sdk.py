@@ -287,6 +287,26 @@ def main():
     operations, schemas, classes, input_overrides, output_overrides = compile_public(design, target, native)
     fmt = lambda obj: pprint.pformat(obj, width=110, sort_dicts=False)
     preview = (ROOT / "VERSION").read_text().strip() != "0.0.1"
+    if preview:
+        # The current service also returns Created with the new resource identity.
+        # Keep its real HTTP status and decode the documented business model.
+        for action, member, identity in (
+            ("CreateVolume", "volume", "volumeID"),
+            ("CreateSnapshot", "snapshot", "snapshotID"),
+        ):
+            responses = operations[action]["responses"]
+            model, documented = responses[200]
+            properties = {
+                **documented["properties"],
+                "success": {"type": "boolean"},
+                "httpStatusCode": {"type": "integer", "minimum": 200, "maximum": 299},
+            }
+            properties[member] = {"allOf": [
+                properties[member],
+                {"type": "object", "required": [identity],
+                 "properties": {identity: {"type": "string", "pattern": r"\S"}}},
+            ]}
+            responses[201] = (model, {**documented, "properties": properties, "required": [member]})
     catalog = GENERATED + '"""Wire contracts for the selected public resource operations."""\n\n'
     generated = {"_schema_data.py": catalog + "OPERATIONS = " + fmt(operations) + "\n\nSCHEMAS = " + fmt(schemas)
                  + "\n\nNATIVE_INPUT_OVERRIDES = " + fmt(input_overrides) + "\n\nNATIVE_OUTPUT_OVERRIDES = "

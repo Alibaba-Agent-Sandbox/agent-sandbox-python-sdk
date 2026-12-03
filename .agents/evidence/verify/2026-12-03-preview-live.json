@@ -1,0 +1,2474 @@
+{
+  "scope": {
+    "version": "0.0.1rc0",
+    "region": "cn-hangzhou",
+    "date_utc": "2026-12-03",
+    "target_branch": "main",
+    "e2b": "2.51.0",
+    "public_methods": {
+      "controls": 53,
+      "envd_and_data": 25,
+      "helpers": 22
+    },
+    "controls_by_positive_coverage": {
+      "positive_scenario": 33,
+      "unsupported_locally": 6,
+      "positive_write_not_run": 7,
+      "empty_or_negative_only": 7
+    }
+  },
+  "artifact_comparison": {
+    "verified_sha256": {
+      "dec02-rebuild": "58d8b00e821cdcab051e3c4d009b9a9652a52f657534b5e56aa834c1adda7f8d",
+      "dist": "abbd18e3f47857282ea3b85e5acce00a8143fa8c336de0efaad94b22d6d5ee1f",
+      "release": "02438cea4bcb1006b8fb0528ecf846bbef02e14295a56bfc6626bf47bbbf7ff1"
+    },
+    "identical_installed_package_file_count": 20,
+    "members_that_differ": [
+      "agent_sandbox_python_sdk-0.0.1rc0.dist-info/METADATA",
+      "agent_sandbox_python_sdk-0.0.1rc0.dist-info/RECORD"
+    ],
+    "requires_dist_equal": true
+  },
+  "current_sandbox_controls": {
+    "date_utc": "2026-12-03",
+    "region": "cn-hangzhou",
+    "wheel_sha256": "abbd18e3f47857282ea3b85e5acce00a8143fa8c336de0efaad94b22d6d5ee1f",
+    "installed_outside_checkout": true,
+    "sandbox_probe_sha256": "fad5efbef9e0817ea1969dd60026b13827a51250700c725340147ae47a58bb0c",
+    "sandbox": {
+      "explicit-sync": {
+        "test_template": "base",
+        "envd_version": "0.5.2",
+        "probe_url": "https://www.aliyun.com/robots.txt",
+        "transport": "credential-free IPv4 TLS from the same guest",
+        "real_control_and_egress": {
+          "update_network": {
+            "http": 204,
+            "status": "PASS"
+          },
+          "restore_network": {
+            "http": 204,
+            "status": "PASS"
+          },
+          "egress_before": {
+            "observations": [
+              "http_200"
+            ],
+            "status": "PASS"
+          },
+          "egress_restriction_observed": {
+            "observations": [
+              "curl_28",
+              "curl_28"
+            ],
+            "status": "PASS"
+          },
+          "egress_restoration_observed": {
+            "observations": [
+              "http_200"
+            ],
+            "status": "PASS"
+          },
+          "network_effect": {
+            "status": "PASS"
+          }
+        },
+        "state_and_cleanup": {
+          "list_running": {
+            "attempts": 1,
+            "http": 200,
+            "state": "running",
+            "status": "PASS"
+          },
+          "list_terminated": {
+            "attempts": 1,
+            "http": 200,
+            "state": "terminated",
+            "status": "PASS"
+          },
+          "kill": {
+            "http": 204,
+            "status": "PASS"
+          },
+          "get_after_kill": {
+            "http": 404,
+            "status": "PASS"
+          },
+          "independent_final_get": {
+            "http": 404,
+            "status": "PASS"
+          }
+        },
+        "runner_exit": 1,
+        "failed_scenarios": {
+          "pause": {
+            "code": 400,
+            "error": "CloudApiError",
+            "http": 400,
+            "status": "FAIL"
+          }
+        },
+        "local_refusal": {
+          "error": "PreviewUnsupportedError",
+          "status": "LOCAL_REFUSAL"
+        }
+      },
+      "auto-async": {
+        "test_template": "base",
+        "envd_version": "0.5.2",
+        "probe_url": "https://www.aliyun.com/robots.txt",
+        "transport": "credential-free IPv4 TLS from the same guest",
+        "real_control_and_egress": {
+          "update_network": {
+            "http": 204,
+            "status": "PASS"
+          },
+          "restore_network": {
+            "http": 204,
+            "status": "PASS"
+          },
+          "egress_before": {
+            "observations": [
+              "http_200"
+            ],
+            "status": "PASS"
+          },
+          "egress_restriction_observed": {
+            "observations": [
+              "curl_28",
+              "curl_28"
+            ],
+            "status": "PASS"
+          },
+          "egress_restoration_observed": {
+            "observations": [
+              "http_200"
+            ],
+            "status": "PASS"
+          },
+          "network_effect": {
+            "status": "PASS"
+          }
+        },
+        "state_and_cleanup": {
+          "list_running": {
+            "attempts": 1,
+            "http": 200,
+            "state": "running",
+            "status": "PASS"
+          },
+          "list_terminated": {
+            "attempts": 1,
+            "http": 200,
+            "state": "terminated",
+            "status": "PASS"
+          },
+          "kill": {
+            "http": 204,
+            "status": "PASS"
+          },
+          "get_after_kill": {
+            "http": 404,
+            "status": "PASS"
+          },
+          "independent_final_get": {
+            "http": 404,
+            "status": "PASS"
+          }
+        },
+        "runner_exit": 1,
+        "failed_scenarios": {
+          "pause": {
+            "code": 400,
+            "error": "CloudApiError",
+            "http": 400,
+            "status": "FAIL"
+          }
+        },
+        "local_refusal": {
+          "error": "PreviewUnsupportedError",
+          "status": "LOCAL_REFUSAL"
+        }
+      }
+    },
+    "nonempty_resource_usage": {
+      "query": {
+        "usage_names": [
+          "activeVCPU"
+        ],
+        "granularity": "Hour",
+        "hours": 168,
+        "scope": "matched Team",
+        "start_time": "2026-11-26T04:00:00Z",
+        "end_time": "2026-12-03T04:00:00Z"
+      },
+      "results": {
+        "sync": {
+          "http": 200,
+          "groups": 1,
+          "buckets": 7,
+          "strictly_positive_buckets": 7,
+          "status": "PASS_BUSINESS_BUCKETS"
+        },
+        "async": {
+          "http": 200,
+          "groups": 1,
+          "buckets": 7,
+          "strictly_positive_buckets": 7,
+          "status": "PASS_BUSINESS_BUCKETS"
+        }
+      }
+    },
+    "preview_refusals": [
+      {
+        "method": "Sandbox.allocate_l4_endpoint",
+        "direction": "sync",
+        "outcome": "PreviewUnsupportedError",
+        "operation": "allocateSandboxL4Endpoint",
+        "network_attempts": 0
+      },
+      {
+        "method": "Template.create",
+        "direction": "sync",
+        "outcome": "PreviewUnsupportedError",
+        "operation": "createTemplateV2",
+        "network_attempts": 0
+      },
+      {
+        "method": "Template.list",
+        "direction": "sync",
+        "outcome": "PreviewUnsupportedError",
+        "operation": "listTemplatesV2",
+        "network_attempts": 0
+      },
+      {
+        "method": "Template.get_info",
+        "direction": "sync",
+        "outcome": "PreviewUnsupportedError",
+        "operation": "getTemplateV2",
+        "network_attempts": 0
+      },
+      {
+        "method": "Template.update",
+        "direction": "sync",
+        "outcome": "PreviewUnsupportedError",
+        "operation": "updateTemplateV2",
+        "network_attempts": 0
+      },
+      {
+        "method": "Template.delete",
+        "direction": "sync",
+        "outcome": "PreviewUnsupportedError",
+        "operation": "deleteTemplateV2",
+        "network_attempts": 0
+      },
+      {
+        "method": "Sandbox.allocate_l4_endpoint",
+        "direction": "async",
+        "outcome": "PreviewUnsupportedError",
+        "operation": "allocateSandboxL4Endpoint",
+        "network_attempts": 0
+      },
+      {
+        "method": "Template.create",
+        "direction": "async",
+        "outcome": "PreviewUnsupportedError",
+        "operation": "createTemplateV2",
+        "network_attempts": 0
+      },
+      {
+        "method": "Template.list",
+        "direction": "async",
+        "outcome": "PreviewUnsupportedError",
+        "operation": "listTemplatesV2",
+        "network_attempts": 0
+      },
+      {
+        "method": "Template.get_info",
+        "direction": "async",
+        "outcome": "PreviewUnsupportedError",
+        "operation": "getTemplateV2",
+        "network_attempts": 0
+      },
+      {
+        "method": "Template.update",
+        "direction": "async",
+        "outcome": "PreviewUnsupportedError",
+        "operation": "updateTemplateV2",
+        "network_attempts": 0
+      },
+      {
+        "method": "Template.delete",
+        "direction": "async",
+        "outcome": "PreviewUnsupportedError",
+        "operation": "deleteTemplateV2",
+        "network_attempts": 0
+      }
+    ]
+  },
+  "nonempty_metrics": {
+    "region": "cn-hangzhou",
+    "date_utc": "2026-12-03T04:55:53Z",
+    "wheel_sha256": "02438cea4bcb1006b8fb0528ecf846bbef02e14295a56bfc6626bf47bbbf7ff1",
+    "period": 60,
+    "metric_names": [
+      "sandboxCount"
+    ],
+    "scope": "credential-matched Team, grouped by teamID",
+    "start_time": "2026-11-26T04:00:00Z",
+    "end_time": "2026-12-03T04:00:00Z",
+    "direction": {
+      "sync": {
+        "http": 200,
+        "series": 1,
+        "points": 1040,
+        "strictly_positive_points": 1031,
+        "unit": "Count",
+        "timestamps_utc_ordered_aligned_in_window": true,
+        "values_finite_nonnegative": true,
+        "group_identity_match": true,
+        "status": "PASS_POINTS"
+      },
+      "async": {
+        "http": 200,
+        "series": 1,
+        "points": 1040,
+        "strictly_positive_points": 1031,
+        "unit": "Count",
+        "timestamps_utc_ordered_aligned_in_window": true,
+        "values_finite_nonnegative": true,
+        "group_identity_match": true,
+        "status": "PASS_POINTS"
+      }
+    }
+  },
+  "nonempty_usage": {
+    "artifact": {
+      "distribution": "0.0.1rc0",
+      "wheel_sha256": "02438cea4bcb1006b8fb0528ecf846bbef02e14295a56bfc6626bf47bbbf7ff1",
+      "installed_outside_checkout": true,
+      "region": "cn-hangzhou",
+      "utc": "2026-12-03T04:55:52+00:00"
+    },
+    "signed_read": {
+      "http": 200,
+      "nonempty": true,
+      "status": "PASS"
+    },
+    "team_binding": {
+      "status": "VERIFIED",
+      "method": "parent preflight independently compared configured key with POP detail, verified Team membership; live sandbox harness rechecks it before use"
+    },
+    "usage": {
+      "query": {
+        "usage_names": [
+          "activeVCPU"
+        ],
+        "granularity": "Hour",
+        "hours": 168,
+        "scope": "matched Team"
+      },
+      "results": {
+        "sync": {
+          "http": 200,
+          "groups": 1,
+          "buckets": 7,
+          "strictly_positive_buckets": 7,
+          "status": "PASS_BUSINESS_BUCKETS"
+        },
+        "async": {
+          "http": 200,
+          "groups": 1,
+          "buckets": 7,
+          "strictly_positive_buckets": 7,
+          "status": "PASS_BUSINESS_BUCKETS"
+        }
+      }
+    }
+  },
+  "volume_lifecycle": {
+    "fixture": "new private empty OSS bucket",
+    "template_or_user_bucket_mutations": false,
+    "wheel_sha256": "02438cea4bcb1006b8fb0528ecf846bbef02e14295a56bfc6626bf47bbbf7ff1",
+    "events": [
+      {
+        "op": "preflight",
+        "exact_name_absent": true
+      },
+      {
+        "op": "create_fixture",
+        "http": 200
+      },
+      {
+        "direction": "sync",
+        "process_exit": 0,
+        "observations": [
+          {
+            "direction": "sync",
+            "method": "Volume.create",
+            "effect": "created_with_identity_and_configuration",
+            "http": 201
+          },
+          {
+            "direction": "sync",
+            "method": "Volume.list",
+            "effect": "filtered_page_contains_owned_id",
+            "http": 200
+          },
+          {
+            "direction": "sync",
+            "method": "Volume.get_info",
+            "effect": "identity_and_initial_configuration_match",
+            "http": 200
+          },
+          {
+            "direction": "sync",
+            "method": "Volume.update",
+            "effect": "changed_path_independently_read_back",
+            "http": 200
+          },
+          {
+            "direction": "sync",
+            "method": "Volume.delete",
+            "effect": "detail_is_VolumeNotFound_and_filtered_list_is_empty",
+            "http": 200
+          }
+        ]
+      },
+      {
+        "direction": "async",
+        "process_exit": 0,
+        "observations": [
+          {
+            "direction": "async",
+            "method": "Volume.create",
+            "effect": "created_with_identity_and_configuration",
+            "http": 201
+          },
+          {
+            "direction": "async",
+            "method": "Volume.list",
+            "effect": "filtered_page_contains_owned_id",
+            "http": 200
+          },
+          {
+            "direction": "async",
+            "method": "Volume.get_info",
+            "effect": "identity_and_initial_configuration_match",
+            "http": 200
+          },
+          {
+            "direction": "async",
+            "method": "Volume.update",
+            "effect": "changed_path_independently_read_back",
+            "http": 200
+          },
+          {
+            "direction": "async",
+            "method": "Volume.delete",
+            "effect": "detail_is_VolumeNotFound_and_filtered_list_is_empty",
+            "http": 200
+          }
+        ]
+      },
+      {
+        "op": "delete_fixture",
+        "http": 204
+      },
+      {
+        "op": "independent_list",
+        "exact_name_absent": true
+      }
+    ]
+  },
+  "snapshot_lifecycle": {
+    "wheel_sha256": "02438cea4bcb1006b8fb0528ecf846bbef02e14295a56bfc6626bf47bbbf7ff1",
+    "fixture": "new private Sandbox from a Team-scoped ready generation 2 Linux template; source template read only",
+    "events": [
+      {
+        "op": "create_source",
+        "returned_id_and_get_metadata": true
+      },
+      {
+        "op": "snapshot_lifecycle",
+        "exit": 0
+      },
+      {
+        "op": "delete_source",
+        "http": 204
+      },
+      {
+        "op": "independent_source_lookup",
+        "http": 404
+      }
+    ],
+    "api": [
+      {
+        "action": "ListSnapshots",
+        "direction": "sync",
+        "http": 200,
+        "method": "Snapshot.list",
+        "stage": "preflight-owned-snapshot",
+        "verdict": "EMPTY_PAGE",
+        "version": "0.0.1rc0"
+      },
+      {
+        "action": "CreateSnapshot",
+        "direction": "sync",
+        "http": 201,
+        "method": "Snapshot.create",
+        "stage": "create-owned-snapshot",
+        "verdict": "PASS",
+        "version": "0.0.1rc0"
+      },
+      {
+        "action": "ListSnapshots",
+        "direction": "sync",
+        "http": 200,
+        "method": "Snapshot.list",
+        "stage": "reconcile-owned-snapshot",
+        "verdict": "EMPTY_PAGE",
+        "version": "0.0.1rc0"
+      },
+      {
+        "action": "ListSnapshots",
+        "direction": "sync",
+        "http": 200,
+        "method": "Snapshot.list",
+        "stage": "reconcile-owned-snapshot",
+        "verdict": "PASS",
+        "version": "0.0.1rc0"
+      },
+      {
+        "action": "GetSnapshot",
+        "direction": "sync",
+        "http": 200,
+        "method": "Snapshot.get_info",
+        "stage": "owned-snapshot-read",
+        "verdict": "PASS",
+        "version": "0.0.1rc0"
+      },
+      {
+        "action": "ListSnapshots",
+        "direction": "sync",
+        "http": 200,
+        "method": "Snapshot.list",
+        "stage": "confirm-available-snapshot",
+        "verdict": "PASS",
+        "version": "0.0.1rc0"
+      },
+      {
+        "action": "GetSnapshot",
+        "direction": "sync",
+        "http": 200,
+        "method": "Snapshot.get_info",
+        "stage": "available-in-detail-and-list",
+        "state": "Available",
+        "verdict": "PASS",
+        "version": "0.0.1rc0"
+      },
+      {
+        "action": "DeleteSnapshot",
+        "direction": "sync",
+        "http": 200,
+        "method": "Snapshot.delete",
+        "stage": "delete-owned-snapshot",
+        "verdict": "PASS",
+        "version": "0.0.1rc0"
+      },
+      {
+        "action": "GetSnapshot",
+        "code": "SnapshotNotFound",
+        "direction": "sync",
+        "http": 404,
+        "method": "Snapshot.get_info",
+        "stage": "confirm-delete",
+        "verdict": "CONFIRMED_ABSENT",
+        "version": "0.0.1rc0"
+      },
+      {
+        "action": "ListSnapshots",
+        "direction": "sync",
+        "http": 200,
+        "method": "Snapshot.list",
+        "stage": "confirm-snapshot-delete-list",
+        "verdict": "EMPTY_PAGE",
+        "version": "0.0.1rc0"
+      }
+    ]
+  },
+  "inventory_examples": {
+    "distribution": "0.0.1rc0",
+    "e2b": "2.51.0",
+    "example_config_sha256": "83747cdcd2c01e52c627dd9fa0fa9bb4a0e79459703a5d903daf9f1a0cfb9da8",
+    "examples": [],
+    "installed_outside_checkout": true,
+    "inventory": [
+      {
+        "actual_process_exit": 0,
+        "page": "nonempty",
+        "resource": "teams",
+        "verified_output": true
+      },
+      {
+        "actual_process_exit": 0,
+        "page": "empty",
+        "resource": "domains",
+        "verified_output": true
+      },
+      {
+        "actual_process_exit": 0,
+        "page": "nonempty",
+        "resource": "keys",
+        "verified_output": true
+      },
+      {
+        "actual_process_exit": 0,
+        "page": "empty",
+        "resource": "volumes",
+        "verified_output": true
+      },
+      {
+        "actual_process_exit": 0,
+        "page": "empty",
+        "resource": "snapshots",
+        "verified_output": true
+      },
+      {
+        "actual_process_exit": 0,
+        "page": "empty",
+        "resource": "caches",
+        "verified_output": true
+      },
+      {
+        "actual_process_exit": 0,
+        "page": "empty",
+        "resource": "warm-pools",
+        "verified_output": true
+      },
+      {
+        "actual_process_exit": 0,
+        "resource": "quota",
+        "shape": "confirmed_missing_configuration",
+        "verified_output": true
+      },
+      {
+        "actual_process_exit": 0,
+        "lines": 2,
+        "resource": "metrics",
+        "verified_output": true
+      },
+      {
+        "actual_process_exit": 0,
+        "resource": "usage",
+        "usage_bucket_lines": 0,
+        "verified_output": true
+      },
+      {
+        "actual_process_exit": 0,
+        "page": "nonempty",
+        "resource": "sandboxes",
+        "verified_output": true
+      }
+    ],
+    "inventory_sha256": "ac692f00c962e0f9f43fbec253a87966cb12ba6e03363a0da7f1e488ed120e51",
+    "location": "current workbench",
+    "region": "cn-hangzhou",
+    "team_preflight": "shared validated Team",
+    "wheel_sha256": "abbd18e3f47857282ea3b85e5acce00a8143fa8c336de0efaad94b22d6d5ee1f"
+  },
+  "file_examples": {
+    "control_key_preflight": {
+      "http": 200,
+      "parsed_list": true
+    },
+    "distribution": "0.0.1rc0",
+    "e2b": "2.51.0",
+    "example_config_sha256": "83747cdcd2c01e52c627dd9fa0fa9bb4a0e79459703a5d903daf9f1a0cfb9da8",
+    "examples": [
+      {
+        "actual_process_exit": 0,
+        "business_output_matches": true,
+        "creation_returned_id": true,
+        "example": "sandbox_batch",
+        "independent_final_get": 404,
+        "script_sha256": "fad6d08f08503943e3b6692fa51ed6f1659e8c45a67848398ad55c529d602d23"
+      },
+      {
+        "actual_process_exit": 0,
+        "business_output_matches": true,
+        "creation_returned_id": true,
+        "example": "sandbox_files",
+        "independent_final_get": 404,
+        "script_sha256": "b1c89cb277939145f4c7d43aaa83e243d6c475858cc7ceb8fe2719ecf74bd703"
+      }
+    ],
+    "installed_outside_checkout": true,
+    "inventory": [],
+    "inventory_sha256": "ac692f00c962e0f9f43fbec253a87966cb12ba6e03363a0da7f1e488ed120e51",
+    "location": "current workbench",
+    "region": "cn-hangzhou",
+    "team_preflight": "shared validated Team",
+    "wheel_sha256": "abbd18e3f47857282ea3b85e5acce00a8143fa8c336de0efaad94b22d6d5ee1f"
+  },
+  "original_workstation_pty": {
+    "control_key_preflight": {
+      "http": 200,
+      "parsed_list": true
+    },
+    "distribution": "0.0.1rc0",
+    "e2b": "2.51.0",
+    "example_config_sha256": "83747cdcd2c01e52c627dd9fa0fa9bb4a0e79459703a5d903daf9f1a0cfb9da8",
+    "examples": [
+      {
+        "actual_process_exit": 1,
+        "business_output_matches": false,
+        "creation_returned_id": true,
+        "error": "TimeoutException",
+        "example": "sandbox_terminal",
+        "independent_final_get": 404,
+        "last_example_line": 34,
+        "script_sha256": "8628d3e3a1d213432ff841d6a37f5a211f9e014b0568a0a45ccc9c0f641c1cb9"
+      }
+    ],
+    "installed_outside_checkout": true,
+    "inventory": [],
+    "inventory_sha256": "ac692f00c962e0f9f43fbec253a87966cb12ba6e03363a0da7f1e488ed120e51",
+    "location": "current workbench",
+    "region": "cn-hangzhou",
+    "team_preflight": "shared validated Team",
+    "wheel_sha256": "abbd18e3f47857282ea3b85e5acce00a8143fa8c336de0efaad94b22d6d5ee1f"
+  },
+  "original_workstation_pty_direct_tls": {
+    "control_key_preflight": {
+      "http": 200,
+      "parsed_list": true
+    },
+    "distribution": "0.0.1rc0",
+    "e2b": "2.51.0",
+    "example_config_sha256": "83747cdcd2c01e52c627dd9fa0fa9bb4a0e79459703a5d903daf9f1a0cfb9da8",
+    "examples": [
+      {
+        "actual_process_exit": 1,
+        "business_output_matches": false,
+        "creation_returned_id": true,
+        "error": "TimeoutException",
+        "example": "sandbox_terminal",
+        "independent_final_get": 404,
+        "last_example_line": 34,
+        "script_sha256": "8628d3e3a1d213432ff841d6a37f5a211f9e014b0568a0a45ccc9c0f641c1cb9"
+      }
+    ],
+    "installed_outside_checkout": true,
+    "inventory": [],
+    "inventory_sha256": "ac692f00c962e0f9f43fbec253a87966cb12ba6e03363a0da7f1e488ed120e51",
+    "location": "current workbench with the official Express/POP endpoints excluded from the optional HTTP proxy, TLS verification enabled",
+    "region": "cn-hangzhou",
+    "team_preflight": "shared validated Team",
+    "wheel_sha256": "abbd18e3f47857282ea3b85e5acce00a8143fa8c336de0efaad94b22d6d5ee1f"
+  },
+  "current_workstation_pty": {
+    "control_key_preflight": {
+      "http": 200,
+      "parsed_list": true
+    },
+    "distribution": "0.0.1rc0",
+    "e2b": "2.51.0",
+    "example_config_sha256": "83747cdcd2c01e52c627dd9fa0fa9bb4a0e79459703a5d903daf9f1a0cfb9da8",
+    "examples": [
+      {
+        "actual_process_exit": 1,
+        "business_output_matches": false,
+        "creation_returned_id": true,
+        "error": "TimeoutException",
+        "example": "sandbox_terminal",
+        "independent_final_get": 404,
+        "last_example_line": 25,
+        "script_sha256": "e77550de74dbcfec0c2c97db0999da6aaad1282171c4f6c16345d264b17f32d3"
+      }
+    ],
+    "installed_outside_checkout": true,
+    "inventory": [],
+    "inventory_sha256": "ac692f00c962e0f9f43fbec253a87966cb12ba6e03363a0da7f1e488ed120e51",
+    "location": "current workbench",
+    "region": "cn-hangzhou",
+    "team_preflight": "shared validated Team",
+    "wheel_sha256": "02438cea4bcb1006b8fb0528ecf846bbef02e14295a56bfc6626bf47bbbf7ff1"
+  },
+  "regional_orders_and_data": {
+    "all_artifact_hashes_verified": true,
+    "archive_integrity": true,
+    "archive_sha256": "53b36d1f721c0aa43537cc911f1fa6406f59cc863af1168b5e5d5e8a4b346f9c",
+    "archive_transfer_bytes": 21032960,
+    "envd_token_only": true,
+    "envd_version": "0.5.2",
+    "example_sha256": "e77550de74dbcfec0c2c97db0999da6aaad1282171c4f6c16345d264b17f32d3",
+    "guest_arch": "x86_64",
+    "guest_glibc": "2.41",
+    "guest_python": "3.13.13",
+    "independent_final_get": 404,
+    "independent_ownership_read": 200,
+    "installed_sdk_wheel_sha256": "02438cea4bcb1006b8fb0528ecf846bbef02e14295a56bfc6626bf47bbbf7ff1",
+    "locked_e2b": "2.51.0",
+    "matrix": {
+      "async": {
+        "binding": "current-response",
+        "envd_version": "0.5.2",
+        "exit": 1,
+        "methods": {
+          "D01": {
+            "status": "PASS"
+          },
+          "D02": {
+            "authorized_http": 200,
+            "status": "PASS",
+            "url_only_http": 403
+          },
+          "D03": {
+            "authorized_http": 201,
+            "status": "PASS",
+            "url_only_http": 403
+          },
+          "D04": {
+            "status": "PASS"
+          },
+          "D05": {
+            "status": "PASS"
+          },
+          "D06": {
+            "status": "PASS"
+          },
+          "D07": {
+            "status": "PASS"
+          },
+          "D08": {
+            "status": "PASS"
+          },
+          "D09": {
+            "status": "PASS"
+          },
+          "D10": {
+            "status": "PASS"
+          },
+          "D11": {
+            "status": "PASS"
+          },
+          "D12": {
+            "status": "PASS"
+          },
+          "D13": {
+            "status": "PASS"
+          },
+          "D14": {
+            "status": "PASS"
+          },
+          "D15": {
+            "status": "PASS"
+          },
+          "D16": {
+            "status": "PASS"
+          },
+          "D17": {
+            "status": "PASS"
+          },
+          "D18": {
+            "status": "PASS"
+          },
+          "D19": {
+            "status": "PASS"
+          },
+          "D20": {
+            "status": "PASS"
+          },
+          "D21": {
+            "status": "PASS"
+          },
+          "D22": {
+            "status": "PASS"
+          },
+          "D23": {
+            "status": "PASS"
+          },
+          "D24": {
+            "assertion": "existing directory",
+            "error": "AssertionError",
+            "status": "FAIL"
+          },
+          "D25": {
+            "assertion": "missing event for the written file",
+            "error": "AssertionError",
+            "status": "FAIL"
+          },
+          "H01": {
+            "status": "PASS"
+          },
+          "H02": {
+            "status": "PASS"
+          },
+          "H03": {
+            "status": "PASS"
+          },
+          "H04": {
+            "status": "PASS"
+          },
+          "H05": {
+            "status": "PASS"
+          },
+          "H06": {
+            "status": "PASS"
+          },
+          "H07": {
+            "status": "N/A"
+          },
+          "H08": {
+            "status": "N/A"
+          },
+          "H09": {
+            "status": "PASS"
+          },
+          "H10": {
+            "scope": "local-output-model",
+            "status": "PASS"
+          }
+        },
+        "mode": "async",
+        "observations": {
+          "D02_authorized_http": 200,
+          "D02_url_only_http": 403,
+          "D03_authorized_http": 201,
+          "D03_stage": "url-with-instance-header",
+          "D03_url_only_http": 403
+        },
+        "version": "0.0.1rc0"
+      },
+      "sync": {
+        "binding": "current-response",
+        "envd_version": "0.5.2",
+        "exit": 1,
+        "methods": {
+          "D01": {
+            "status": "PASS"
+          },
+          "D02": {
+            "authorized_http": 200,
+            "status": "PASS",
+            "url_only_http": 403
+          },
+          "D03": {
+            "authorized_http": 201,
+            "status": "PASS",
+            "url_only_http": 403
+          },
+          "D04": {
+            "status": "PASS"
+          },
+          "D05": {
+            "status": "PASS"
+          },
+          "D06": {
+            "status": "PASS"
+          },
+          "D07": {
+            "status": "PASS"
+          },
+          "D08": {
+            "status": "PASS"
+          },
+          "D09": {
+            "status": "PASS"
+          },
+          "D10": {
+            "status": "PASS"
+          },
+          "D11": {
+            "status": "PASS"
+          },
+          "D12": {
+            "status": "PASS"
+          },
+          "D13": {
+            "status": "PASS"
+          },
+          "D14": {
+            "status": "PASS"
+          },
+          "D15": {
+            "status": "PASS"
+          },
+          "D16": {
+            "status": "PASS"
+          },
+          "D17": {
+            "status": "PASS"
+          },
+          "D18": {
+            "status": "PASS"
+          },
+          "D19": {
+            "status": "PASS"
+          },
+          "D20": {
+            "status": "PASS"
+          },
+          "D21": {
+            "status": "PASS"
+          },
+          "D22": {
+            "status": "PASS"
+          },
+          "D23": {
+            "status": "PASS"
+          },
+          "D24": {
+            "assertion": "existing directory",
+            "error": "AssertionError",
+            "status": "FAIL"
+          },
+          "D25": {
+            "status": "PASS"
+          },
+          "H01": {
+            "status": "PASS"
+          },
+          "H02": {
+            "status": "PASS"
+          },
+          "H03": {
+            "status": "PASS"
+          },
+          "H04": {
+            "status": "PASS"
+          },
+          "H05": {
+            "status": "PASS"
+          },
+          "H06": {
+            "status": "PASS"
+          },
+          "H07": {
+            "status": "PASS"
+          },
+          "H08": {
+            "status": "PASS"
+          },
+          "H09": {
+            "status": "N/A"
+          },
+          "H10": {
+            "scope": "local-output-model",
+            "status": "PASS"
+          }
+        },
+        "mode": "sync",
+        "observations": {
+          "D02_authorized_http": 200,
+          "D02_url_only_http": 403,
+          "D03_authorized_http": 201,
+          "D03_stage": "url-with-instance-header",
+          "D03_url_only_http": 403
+        },
+        "version": "0.0.1rc0"
+      }
+    },
+    "offline_install_exit": 0,
+    "package_dependency_check": true,
+    "public_envd_host_matches_connection": true,
+    "public_kill_completed": true,
+    "public_tls_verification": true,
+    "region": "cn-hangzhou",
+    "regional_business_output": true,
+    "regional_completion": true,
+    "regional_task_exit": 0,
+    "scope": "Workstation owns Sandbox control. Inside this same private Sandbox the exact checked-in async task runs via its public TLS hostname with its own envd token. The workstation independently checks result.txt and deletion.",
+    "stage": "complete",
+    "unique_marker_matches": true,
+    "wheel_sha256": "02438cea4bcb1006b8fb0528ecf846bbef02e14295a56bfc6626bf47bbbf7ff1",
+    "workstation_verified_exact_bytes": true
+  },
+  "regional_data_summary": {
+    "async": {
+      "D": {
+        "PASS": 23,
+        "FAIL": 2
+      },
+      "H": {
+        "PASS": 8,
+        "N/A": 2
+      }
+    },
+    "sync": {
+      "D": {
+        "PASS": 24,
+        "FAIL": 1
+      },
+      "H": {
+        "PASS": 9,
+        "N/A": 1
+      }
+    }
+  },
+  "watch_followup": {
+    "all_artifact_hashes_verified": true,
+    "archive_integrity": true,
+    "archive_sha256": "590abb2de07242aa2ac97f16f9b03eeada669114329346fb71251c32c5a83c15",
+    "archive_transfer_bytes": 21012480,
+    "diagnostic_sha256": "df9d8f07a5cb2bb5a393bfdfd15a5c4572177d8a5dfe3b6356e9a297e7e83254",
+    "envd_token_only": true,
+    "envd_version": "0.5.2",
+    "guest_arch": "x86_64",
+    "guest_glibc": "2.41",
+    "guest_python": "3.13.13",
+    "independent_final_get": 404,
+    "independent_ownership_read": 200,
+    "installed_sdk_wheel_sha256": "02438cea4bcb1006b8fb0528ecf846bbef02e14295a56bfc6626bf47bbbf7ff1",
+    "matrix": {},
+    "offline_install_exit": 0,
+    "package_dependency_check": true,
+    "public_envd_host_matches_connection": true,
+    "public_kill_completed": true,
+    "public_tls_verification": true,
+    "region": "cn-hangzhou",
+    "regional_diagnostic_exit": 1,
+    "scope": "One owned base Sandbox, same-region TLS, pinned E2B async watch_dir, real SDK first write and overwrite, callbacks measured through original observation window and stream deadline; original matrix result is preserved.",
+    "stage": "native watch first-write/overwrite",
+    "unique_marker_matches": true,
+    "watch_diagnostic": {
+      "exceptions": [],
+      "stages": []
+    },
+    "wheel_sha256": "02438cea4bcb1006b8fb0528ecf846bbef02e14295a56bfc6626bf47bbbf7ff1"
+  },
+  "generation2_files": {
+    "checks": {
+      "async_batch_gzip": {
+        "all_write_paths_checked": true,
+        "bytes_per_file": 5123,
+        "file_count": 2,
+        "http": [
+          {
+            "encoding": "gzip",
+            "http": 200,
+            "method": "POST",
+            "type": "application/octet-stream"
+          },
+          {
+            "encoding": "gzip",
+            "http": 200,
+            "method": "POST",
+            "type": "application/octet-stream"
+          },
+          {
+            "accept_encoding": "gzip",
+            "http": 200,
+            "method": "GET",
+            "response_encoding": "identity"
+          },
+          {
+            "accept_encoding": "gzip",
+            "http": 200,
+            "method": "GET",
+            "response_encoding": "identity"
+          }
+        ],
+        "public_sdk_readback": "exact bytes in both sync and async clients",
+        "status": "PASS"
+      },
+      "async_batch_metadata": {
+        "error": "TemplateException",
+        "file_absent_after_refusal": true,
+        "observed_uploads": 0,
+        "requires_envd": "0.6.2",
+        "status": "EXPECTED_CLIENT_REFUSAL"
+      },
+      "async_batch_octet": {
+        "all_write_paths_checked": true,
+        "bytes_per_file": 5123,
+        "file_count": 2,
+        "http": [
+          {
+            "encoding": "identity",
+            "http": 200,
+            "method": "POST",
+            "type": "application/octet-stream"
+          },
+          {
+            "encoding": "identity",
+            "http": 200,
+            "method": "POST",
+            "type": "application/octet-stream"
+          },
+          {
+            "accept_encoding": "gzip",
+            "http": 200,
+            "method": "GET",
+            "response_encoding": "identity"
+          },
+          {
+            "accept_encoding": "gzip",
+            "http": 200,
+            "method": "GET",
+            "response_encoding": "identity"
+          }
+        ],
+        "public_sdk_readback": "exact bytes in both sync and async clients",
+        "status": "PASS"
+      },
+      "async_mixed_result_batch": {
+        "error": "SandboxException",
+        "existing_parent_contents_preserved": true,
+        "post_http": [
+          200,
+          500
+        ],
+        "status": "OBSERVED_PARTIAL_WRITE",
+        "valid_sibling_committed_and_exact": true
+      },
+      "async_single_gzip": {
+        "all_write_paths_checked": true,
+        "bytes_per_file": 5123,
+        "file_count": 1,
+        "http": [
+          {
+            "encoding": "gzip",
+            "http": 200,
+            "method": "POST",
+            "type": "application/octet-stream"
+          },
+          {
+            "accept_encoding": "gzip",
+            "http": 200,
+            "method": "GET",
+            "response_encoding": "identity"
+          }
+        ],
+        "public_sdk_readback": "exact bytes in both sync and async clients",
+        "status": "PASS"
+      },
+      "async_single_octet": {
+        "all_write_paths_checked": true,
+        "bytes_per_file": 5123,
+        "file_count": 1,
+        "http": [
+          {
+            "encoding": "identity",
+            "http": 200,
+            "method": "POST",
+            "type": "application/octet-stream"
+          },
+          {
+            "accept_encoding": "gzip",
+            "http": 200,
+            "method": "GET",
+            "response_encoding": "identity"
+          }
+        ],
+        "public_sdk_readback": "exact bytes in both sync and async clients",
+        "status": "PASS"
+      },
+      "async_watch_include_entry": {
+        "error": "TemplateException",
+        "requires_envd": "0.6.3",
+        "status": "EXPECTED_CLIENT_REFUSAL"
+      },
+      "async_watch_network_mounts": {
+        "error": "TemplateException",
+        "requires_envd": "0.6.4",
+        "status": "EXPECTED_CLIENT_REFUSAL"
+      },
+      "async_write_metadata": {
+        "error": "TemplateException",
+        "file_absent_after_refusal": true,
+        "observed_uploads": 0,
+        "requires_envd": "0.6.2",
+        "status": "EXPECTED_CLIENT_REFUSAL"
+      },
+      "sync_batch_gzip": {
+        "all_write_paths_checked": true,
+        "bytes_per_file": 5123,
+        "file_count": 2,
+        "http": [
+          {
+            "encoding": "gzip",
+            "http": 200,
+            "method": "POST",
+            "type": "application/octet-stream"
+          },
+          {
+            "encoding": "gzip",
+            "http": 200,
+            "method": "POST",
+            "type": "application/octet-stream"
+          },
+          {
+            "accept_encoding": "gzip",
+            "http": 200,
+            "method": "GET",
+            "response_encoding": "identity"
+          },
+          {
+            "accept_encoding": "gzip",
+            "http": 200,
+            "method": "GET",
+            "response_encoding": "identity"
+          }
+        ],
+        "public_sdk_readback": "exact bytes in both sync and async clients",
+        "status": "PASS"
+      },
+      "sync_batch_metadata": {
+        "error": "TemplateException",
+        "file_absent_after_refusal": true,
+        "observed_uploads": 0,
+        "requires_envd": "0.6.2",
+        "status": "EXPECTED_CLIENT_REFUSAL"
+      },
+      "sync_batch_octet": {
+        "all_write_paths_checked": true,
+        "bytes_per_file": 5123,
+        "file_count": 2,
+        "http": [
+          {
+            "encoding": "identity",
+            "http": 200,
+            "method": "POST",
+            "type": "application/octet-stream"
+          },
+          {
+            "encoding": "identity",
+            "http": 200,
+            "method": "POST",
+            "type": "application/octet-stream"
+          },
+          {
+            "accept_encoding": "gzip",
+            "http": 200,
+            "method": "GET",
+            "response_encoding": "identity"
+          },
+          {
+            "accept_encoding": "gzip",
+            "http": 200,
+            "method": "GET",
+            "response_encoding": "identity"
+          }
+        ],
+        "public_sdk_readback": "exact bytes in both sync and async clients",
+        "status": "PASS"
+      },
+      "sync_mixed_result_batch": {
+        "error": "SandboxException",
+        "existing_parent_contents_preserved": true,
+        "post_http": [
+          200,
+          500
+        ],
+        "status": "OBSERVED_PARTIAL_WRITE",
+        "valid_sibling_committed_and_exact": true
+      },
+      "sync_single_gzip": {
+        "all_write_paths_checked": true,
+        "bytes_per_file": 5123,
+        "file_count": 1,
+        "http": [
+          {
+            "encoding": "gzip",
+            "http": 200,
+            "method": "POST",
+            "type": "application/octet-stream"
+          },
+          {
+            "accept_encoding": "gzip",
+            "http": 200,
+            "method": "GET",
+            "response_encoding": "identity"
+          }
+        ],
+        "public_sdk_readback": "exact bytes in both sync and async clients",
+        "status": "PASS"
+      },
+      "sync_single_octet": {
+        "all_write_paths_checked": true,
+        "bytes_per_file": 5123,
+        "file_count": 1,
+        "http": [
+          {
+            "encoding": "identity",
+            "http": 200,
+            "method": "POST",
+            "type": "application/octet-stream"
+          },
+          {
+            "accept_encoding": "gzip",
+            "http": 200,
+            "method": "GET",
+            "response_encoding": "identity"
+          }
+        ],
+        "public_sdk_readback": "exact bytes in both sync and async clients",
+        "status": "PASS"
+      },
+      "sync_watch_include_entry": {
+        "error": "TemplateException",
+        "requires_envd": "0.6.3",
+        "status": "EXPECTED_CLIENT_REFUSAL"
+      },
+      "sync_watch_network_mounts": {
+        "error": "TemplateException",
+        "requires_envd": "0.6.4",
+        "status": "EXPECTED_CLIENT_REFUSAL"
+      },
+      "sync_write_metadata": {
+        "error": "TemplateException",
+        "file_absent_after_refusal": true,
+        "observed_uploads": 0,
+        "requires_envd": "0.6.2",
+        "status": "EXPECTED_CLIENT_REFUSAL"
+      }
+    },
+    "create_returned_id": true,
+    "date_utc": "2026-12-03T04:56:52+00:00",
+    "delete_http": 204,
+    "e2b": "2.51.0",
+    "envd_version": "0.6.1",
+    "fixture": "single private instance from a borrowed Team-authorized second-generation Linux template",
+    "independent_after_delete_http": 404,
+    "independent_list_before_create_http": 200,
+    "independent_owner_get": 200,
+    "public_envd_route_verified": true,
+    "region": "cn-hangzhou",
+    "wheel_sha256": "02438cea4bcb1006b8fb0528ecf846bbef02e14295a56bfc6626bf47bbbf7ff1"
+  },
+  "readme_query": {
+    "wheel_sha256": "02438cea4bcb1006b8fb0528ecf846bbef02e14295a56bfc6626bf47bbbf7ff1",
+    "region": "cn-hangzhou",
+    "version": "0.0.1rc0",
+    "same_code_in_both_languages": true,
+    "actual_result": "nonempty",
+    "checked_count_and_all_displayed_team_names": true,
+    "source_block_sha256": "973e1d4a6b567af79ce06da48991cc704f0eea08a6ab5c517ade1c5fab78a146"
+  },
+  "generation2_first_probe": {
+    "checks": {},
+    "date_utc": "2026-12-03T04:51:13+00:00",
+    "e2b": "2.51.0",
+    "error": {
+      "error": "ConnectError"
+    },
+    "fixture": "single private instance from a borrowed Team-authorized second-generation Linux template",
+    "region": "cn-hangzhou",
+    "wheel_sha256": "02438cea4bcb1006b8fb0528ecf846bbef02e14295a56bfc6626bf47bbbf7ff1"
+  },
+  "generation2_first_probe_expiry": {
+    "lookup_only": true,
+    "explicit_mutations_after_ambiguous_ownership": 0,
+    "initial_observation": {
+      "start_utc": "2026-12-03T04:51:13+00:00",
+      "end_utc": "2026-12-03T04:51:14.788024+00:00",
+      "method": "read only",
+      "candidate_counts": {
+        "running": 1
+      },
+      "independent_tls_repaired_status": 200,
+      "present_candidate_detail": 200
+    },
+    "http_sequence": [
+      200,
+      200,
+      200,
+      200,
+      200,
+      200,
+      200,
+      200,
+      200,
+      200,
+      404
+    ],
+    "final_detail_http": 404,
+    "observed_utc": "2026-12-03T04:56:32+00:00"
+  },
+  "generation2_tls_control": {
+    "operation": "read-only unauthenticated GET on official regional Sandbox list, trust_env false both times",
+    "observations": {
+      "library_default": {
+        "error_chain": [
+          "ConnectError",
+          "ConnectError",
+          "SSLCertVerificationError"
+        ],
+        "certificate_verification_failure": true
+      },
+      "system_trust": {
+        "http": 401
+      }
+    }
+  },
+  "watch_diagnostic_repeat": {
+    "all_artifact_hashes_verified": true,
+    "archive_integrity": true,
+    "archive_sha256": "590abb2de07242aa2ac97f16f9b03eeada669114329346fb71251c32c5a83c15",
+    "archive_transfer_bytes": 21012480,
+    "attempts": [
+      {
+        "attempt": 1,
+        "code_sha256": {
+          "watch_probe_entry.py": "881679bf9c725d88d8a9863539a5fd76378d4d8857fcd565b2cef94a93580057",
+          "watch_probe_progress.py": "c101de14c80418881b1beb7127add742f2521e219b8aad7f93d651e94b11d2d2",
+          "watch_probe_worker.py": "22e9d109e705deef5630ebbb23fe7b653063e55237254d7108609eda3a03a333"
+        },
+        "observation": {
+          "e2b": "2.51.0",
+          "first_write": {
+            "at_6_75s_after_write_return": {
+              "all": {
+                "CREATE": 1,
+                "WRITE": 1,
+                "other": 1
+              },
+              "matches_original_assertion": true,
+              "same_filename": {
+                "CREATE": 1,
+                "WRITE": 1,
+                "other": 1
+              }
+            },
+            "error": {
+              "class": "CancelledError",
+              "frames": [
+                [
+                  "watch_probe_worker.py",
+                  73
+                ],
+                [
+                  "tasks.py",
+                  718
+                ]
+              ]
+            },
+            "error_at": "observe",
+            "events": [
+              {
+                "kind": "CREATE",
+                "ms_from_watch_request": 71,
+                "same_filename": true
+              },
+              {
+                "kind": "WRITE",
+                "ms_from_watch_request": 71,
+                "same_filename": true
+              },
+              {
+                "kind": "CHMOD",
+                "ms_from_watch_request": 72,
+                "same_filename": true
+              }
+            ],
+            "expected_content": "first-sdk-write",
+            "on_exit": [
+              {
+                "exception": "TimeoutException",
+                "ms_from_watch_request": 18013
+              }
+            ],
+            "readback_equals_written": true,
+            "readback_length": 15,
+            "readback_sha256": "be8bdd2840a81e915dbbfa24ca79f50a1a6559d69726ebf838b9a2420016dbc0",
+            "watch_ack_after_ms": 16,
+            "write_response_path_matches": true,
+            "write_return_ms_from_watch": 72,
+            "write_start_ms_from_watch": 16
+          },
+          "initial_window_after_write_seconds": 6.75,
+          "overwrite": {
+            "at_6_75s_after_write_return": {
+              "all": {
+                "CREATE": 0,
+                "WRITE": 2,
+                "other": 1
+              },
+              "matches_original_assertion": true,
+              "same_filename": {
+                "CREATE": 0,
+                "WRITE": 2,
+                "other": 1
+              }
+            },
+            "error": {
+              "class": "CancelledError",
+              "frames": [
+                [
+                  "watch_probe_worker.py",
+                  73
+                ],
+                [
+                  "tasks.py",
+                  718
+                ]
+              ]
+            },
+            "error_at": "observe",
+            "events": [
+              {
+                "kind": "WRITE",
+                "ms_from_watch_request": 59,
+                "same_filename": true
+              },
+              {
+                "kind": "WRITE",
+                "ms_from_watch_request": 59,
+                "same_filename": true
+              },
+              {
+                "kind": "CHMOD",
+                "ms_from_watch_request": 59,
+                "same_filename": true
+              }
+            ],
+            "expected_content": "second-sdk-write",
+            "on_exit": [
+              {
+                "exception": "TimeoutException",
+                "ms_from_watch_request": 18013
+              }
+            ],
+            "readback_equals_written": true,
+            "readback_length": 16,
+            "readback_sha256": "95db7cd98b1d06aaf2a761d0cdd9d78f7805137dbb7ce0ffb0ce820ec941d927",
+            "watch_ack_after_ms": 15,
+            "write_response_path_matches": true,
+            "write_return_ms_from_watch": 61,
+            "write_start_ms_from_watch": 15
+          },
+          "sdk": "0.0.1rc0",
+          "stream_deadline_seconds": 18,
+          "worker_complete": true
+        },
+        "process_exit": 0,
+        "trace": [
+          {
+            "ms_since_launch": 0,
+            "step": "launcher.entry"
+          },
+          {
+            "ms_since_launch": 8,
+            "step": "worker.imports.start"
+          },
+          {
+            "ms_since_launch": 1819,
+            "step": "worker.imports.complete"
+          },
+          {
+            "ms_since_launch": 1820,
+            "step": "worker.connection.read"
+          },
+          {
+            "ms_since_launch": 1922,
+            "step": "worker.health.start"
+          },
+          {
+            "ms_since_launch": 2053,
+            "step": "worker.health.ok"
+          },
+          {
+            "ms_since_launch": 2053,
+            "step": "worker.directory.exists.start"
+          },
+          {
+            "exists": false,
+            "ms_since_launch": 2067,
+            "step": "worker.directory.exists.return"
+          },
+          {
+            "ms_since_launch": 2067,
+            "step": "worker.mkdir.start"
+          },
+          {
+            "ms_since_launch": 2082,
+            "step": "worker.mkdir.return",
+            "value": true
+          },
+          {
+            "ms_since_launch": 2082,
+            "step": "worker.file.exists.start"
+          },
+          {
+            "exists": false,
+            "ms_since_launch": 2096,
+            "step": "worker.file.exists.return"
+          },
+          {
+            "ms_since_launch": 2096,
+            "step": "first_write.start"
+          },
+          {
+            "ms_since_launch": 2096,
+            "step": "first_write.watch.start"
+          },
+          {
+            "ms_from_watch_request": 16,
+            "ms_since_launch": 2113,
+            "step": "first_write.watch.ack"
+          },
+          {
+            "ms_since_launch": 2113,
+            "step": "first_write.write.start"
+          },
+          {
+            "event_type": "CREATE",
+            "ms_since_launch": 2167,
+            "same_filename": true,
+            "step": "first_write.event"
+          },
+          {
+            "event_type": "WRITE",
+            "ms_since_launch": 2168,
+            "same_filename": true,
+            "step": "first_write.event"
+          },
+          {
+            "event_type": "CHMOD",
+            "ms_since_launch": 2168,
+            "same_filename": true,
+            "step": "first_write.event"
+          },
+          {
+            "ms_since_launch": 2169,
+            "path_matches": true,
+            "step": "first_write.write.return"
+          },
+          {
+            "counts": {
+              "all": {
+                "CREATE": 1,
+                "WRITE": 1,
+                "other": 1
+              },
+              "matches_original_assertion": true,
+              "same_filename": {
+                "CREATE": 1,
+                "WRITE": 1,
+                "other": 1
+              }
+            },
+            "ms_since_launch": 8926,
+            "step": "first_write.at_6_75s_after_write_return"
+          },
+          {
+            "error": {
+              "class": "CancelledError",
+              "frames": [
+                [
+                  "watch_probe_worker.py",
+                  73
+                ],
+                [
+                  "tasks.py",
+                  718
+                ]
+              ]
+            },
+            "ms_since_launch": 20109,
+            "phase": "observe",
+            "step": "first_write.exception"
+          },
+          {
+            "ms_since_launch": 20109,
+            "obtained_watch_handle": true,
+            "step": "first_write.finally.start"
+          },
+          {
+            "error": {
+              "class": "TimeoutException",
+              "frames": [
+                [
+                  "watch_handle.py",
+                  83
+                ],
+                [
+                  "watch_handle.py",
+                  64
+                ]
+              ]
+            },
+            "ms_since_launch": 20110,
+            "step": "first_write.on_exit"
+          },
+          {
+            "ms_since_launch": 20110,
+            "step": "first_write.stop.return"
+          },
+          {
+            "ms_since_launch": 20110,
+            "step": "first_write.readback.start"
+          },
+          {
+            "length": 15,
+            "matches": true,
+            "ms_since_launch": 20140,
+            "step": "first_write.readback.return"
+          },
+          {
+            "ms_since_launch": 20140,
+            "step": "first_write.finally.complete"
+          },
+          {
+            "ms_since_launch": 20141,
+            "step": "overwrite.start"
+          },
+          {
+            "ms_since_launch": 20141,
+            "step": "overwrite.watch.start"
+          },
+          {
+            "ms_from_watch_request": 15,
+            "ms_since_launch": 20156,
+            "step": "overwrite.watch.ack"
+          },
+          {
+            "ms_since_launch": 20156,
+            "step": "overwrite.write.start"
+          },
+          {
+            "event_type": "WRITE",
+            "ms_since_launch": 20200,
+            "same_filename": true,
+            "step": "overwrite.event"
+          },
+          {
+            "event_type": "WRITE",
+            "ms_since_launch": 20200,
+            "same_filename": true,
+            "step": "overwrite.event"
+          },
+          {
+            "event_type": "CHMOD",
+            "ms_since_launch": 20200,
+            "same_filename": true,
+            "step": "overwrite.event"
+          },
+          {
+            "ms_since_launch": 20202,
+            "path_matches": true,
+            "step": "overwrite.write.return"
+          },
+          {
+            "counts": {
+              "all": {
+                "CREATE": 0,
+                "WRITE": 2,
+                "other": 1
+              },
+              "matches_original_assertion": true,
+              "same_filename": {
+                "CREATE": 0,
+                "WRITE": 2,
+                "other": 1
+              }
+            },
+            "ms_since_launch": 26959,
+            "step": "overwrite.at_6_75s_after_write_return"
+          },
+          {
+            "error": {
+              "class": "CancelledError",
+              "frames": [
+                [
+                  "watch_probe_worker.py",
+                  73
+                ],
+                [
+                  "tasks.py",
+                  718
+                ]
+              ]
+            },
+            "ms_since_launch": 38153,
+            "phase": "observe",
+            "step": "overwrite.exception"
+          },
+          {
+            "ms_since_launch": 38153,
+            "obtained_watch_handle": true,
+            "step": "overwrite.finally.start"
+          },
+          {
+            "error": {
+              "class": "TimeoutException",
+              "frames": [
+                [
+                  "watch_handle.py",
+                  83
+                ],
+                [
+                  "watch_handle.py",
+                  64
+                ]
+              ]
+            },
+            "ms_since_launch": 38154,
+            "step": "overwrite.on_exit"
+          },
+          {
+            "ms_since_launch": 38154,
+            "step": "overwrite.stop.return"
+          },
+          {
+            "ms_since_launch": 38154,
+            "step": "overwrite.readback.start"
+          },
+          {
+            "length": 16,
+            "matches": true,
+            "ms_since_launch": 38180,
+            "step": "overwrite.readback.return"
+          },
+          {
+            "ms_since_launch": 38180,
+            "step": "overwrite.finally.complete"
+          },
+          {
+            "ms_since_launch": 38180,
+            "step": "worker.completed"
+          },
+          {
+            "ms_since_launch": 38181,
+            "step": "worker.finally"
+          },
+          {
+            "ms_since_launch": 38182,
+            "step": "launcher.finally"
+          }
+        ]
+      },
+      {
+        "attempt": 2,
+        "code_sha256": {
+          "watch_probe_entry.py": "881679bf9c725d88d8a9863539a5fd76378d4d8857fcd565b2cef94a93580057",
+          "watch_probe_progress.py": "c101de14c80418881b1beb7127add742f2521e219b8aad7f93d651e94b11d2d2",
+          "watch_probe_worker.py": "ec67f145b599fcf719e3690bf7b35c8cfc1e9051ac15803ecc279df4f6e9279f"
+        },
+        "observation": {
+          "e2b": "2.51.0",
+          "first_write": {
+            "at_18s_from_watch_request": {
+              "all": {
+                "CREATE": 1,
+                "WRITE": 1,
+                "other": 1
+              },
+              "matches_original_assertion": true,
+              "same_filename": {
+                "CREATE": 1,
+                "WRITE": 1,
+                "other": 1
+              }
+            },
+            "at_6_75s_after_write_return": {
+              "all": {
+                "CREATE": 1,
+                "WRITE": 1,
+                "other": 1
+              },
+              "matches_original_assertion": true,
+              "same_filename": {
+                "CREATE": 1,
+                "WRITE": 1,
+                "other": 1
+              }
+            },
+            "completed_observation": true,
+            "events": [
+              {
+                "kind": "CREATE",
+                "ms_from_watch_request": 70,
+                "same_filename": true
+              },
+              {
+                "kind": "WRITE",
+                "ms_from_watch_request": 70,
+                "same_filename": true
+              },
+              {
+                "kind": "CHMOD",
+                "ms_from_watch_request": 71,
+                "same_filename": true
+              }
+            ],
+            "exited_before_stop": true,
+            "expected_content": "first-sdk-write",
+            "first_matching_event_ms_relative_to_write_return": -2,
+            "first_matching_event_ms_relative_to_write_start": 57,
+            "measurement_wait_cancellations": [
+              {
+                "error": {
+                  "class": "CancelledError",
+                  "frames": [
+                    [
+                      "watch_probe_worker.py",
+                      80
+                    ],
+                    [
+                      "tasks.py",
+                      718
+                    ]
+                  ]
+                },
+                "ms_from_watch_request": 18001
+              }
+            ],
+            "on_exit": [
+              {
+                "exception": "TimeoutException",
+                "ms_from_watch_request": 18014
+              }
+            ],
+            "readback_equals_written": true,
+            "readback_length": 15,
+            "readback_sha256": "be8bdd2840a81e915dbbfa24ca79f50a1a6559d69726ebf838b9a2420016dbc0",
+            "watch_ack_after_ms": 13,
+            "write_response_path_matches": true,
+            "write_return_ms_from_watch": 72,
+            "write_start_ms_from_watch": 13
+          },
+          "initial_window_after_write_seconds": 6.75,
+          "overwrite": {
+            "at_18s_from_watch_request": {
+              "all": {
+                "CREATE": 0,
+                "WRITE": 2,
+                "other": 1
+              },
+              "matches_original_assertion": true,
+              "same_filename": {
+                "CREATE": 0,
+                "WRITE": 2,
+                "other": 1
+              }
+            },
+            "at_6_75s_after_write_return": {
+              "all": {
+                "CREATE": 0,
+                "WRITE": 2,
+                "other": 1
+              },
+              "matches_original_assertion": true,
+              "same_filename": {
+                "CREATE": 0,
+                "WRITE": 2,
+                "other": 1
+              }
+            },
+            "completed_observation": true,
+            "events": [
+              {
+                "kind": "WRITE",
+                "ms_from_watch_request": 78,
+                "same_filename": true
+              },
+              {
+                "kind": "WRITE",
+                "ms_from_watch_request": 78,
+                "same_filename": true
+              },
+              {
+                "kind": "CHMOD",
+                "ms_from_watch_request": 78,
+                "same_filename": true
+              }
+            ],
+            "exited_before_stop": true,
+            "expected_content": "second-sdk-write",
+            "first_matching_event_ms_relative_to_write_return": -1,
+            "first_matching_event_ms_relative_to_write_start": 61,
+            "measurement_wait_cancellations": [
+              {
+                "error": {
+                  "class": "CancelledError",
+                  "frames": [
+                    [
+                      "watch_probe_worker.py",
+                      80
+                    ],
+                    [
+                      "tasks.py",
+                      718
+                    ]
+                  ]
+                },
+                "ms_from_watch_request": 18001
+              }
+            ],
+            "on_exit": [
+              {
+                "exception": "TimeoutException",
+                "ms_from_watch_request": 18018
+              }
+            ],
+            "readback_equals_written": true,
+            "readback_length": 16,
+            "readback_sha256": "95db7cd98b1d06aaf2a761d0cdd9d78f7805137dbb7ce0ffb0ce820ec941d927",
+            "watch_ack_after_ms": 17,
+            "write_response_path_matches": true,
+            "write_return_ms_from_watch": 79,
+            "write_start_ms_from_watch": 17
+          },
+          "sdk": "0.0.1rc0",
+          "stream_deadline_seconds": 18,
+          "worker_complete": true
+        },
+        "process_exit": 0,
+        "trace": [
+          {
+            "ms_since_launch": 0,
+            "step": "launcher.entry"
+          },
+          {
+            "ms_since_launch": 8,
+            "step": "worker.imports.start"
+          },
+          {
+            "ms_since_launch": 780,
+            "step": "worker.imports.complete"
+          },
+          {
+            "ms_since_launch": 781,
+            "step": "worker.connection.read"
+          },
+          {
+            "ms_since_launch": 803,
+            "step": "worker.health.start"
+          },
+          {
+            "ms_since_launch": 912,
+            "step": "worker.health.ok"
+          },
+          {
+            "ms_since_launch": 912,
+            "step": "worker.directory.exists.start"
+          },
+          {
+            "exists": false,
+            "ms_since_launch": 925,
+            "step": "worker.directory.exists.return"
+          },
+          {
+            "ms_since_launch": 925,
+            "step": "worker.mkdir.start"
+          },
+          {
+            "ms_since_launch": 938,
+            "step": "worker.mkdir.return",
+            "value": true
+          },
+          {
+            "ms_since_launch": 938,
+            "step": "worker.file.exists.start"
+          },
+          {
+            "exists": false,
+            "ms_since_launch": 951,
+            "step": "worker.file.exists.return"
+          },
+          {
+            "ms_since_launch": 951,
+            "step": "first_write.start"
+          },
+          {
+            "ms_since_launch": 951,
+            "step": "first_write.watch.start"
+          },
+          {
+            "ms_from_watch_request": 13,
+            "ms_since_launch": 964,
+            "step": "first_write.watch.ack"
+          },
+          {
+            "ms_since_launch": 964,
+            "step": "first_write.write.start"
+          },
+          {
+            "event_type": "CREATE",
+            "ms_since_launch": 1021,
+            "same_filename": true,
+            "step": "first_write.event"
+          },
+          {
+            "event_type": "WRITE",
+            "ms_since_launch": 1021,
+            "same_filename": true,
+            "step": "first_write.event"
+          },
+          {
+            "event_type": "CHMOD",
+            "ms_since_launch": 1022,
+            "same_filename": true,
+            "step": "first_write.event"
+          },
+          {
+            "ms_since_launch": 1023,
+            "path_matches": true,
+            "step": "first_write.write.return"
+          },
+          {
+            "counts": {
+              "all": {
+                "CREATE": 1,
+                "WRITE": 1,
+                "other": 1
+              },
+              "matches_original_assertion": true,
+              "same_filename": {
+                "CREATE": 1,
+                "WRITE": 1,
+                "other": 1
+              }
+            },
+            "ms_since_launch": 7780,
+            "step": "first_write.at_6_75s_after_write_return"
+          },
+          {
+            "error": {
+              "class": "CancelledError",
+              "frames": [
+                [
+                  "watch_probe_worker.py",
+                  80
+                ],
+                [
+                  "tasks.py",
+                  718
+                ]
+              ]
+            },
+            "ms_from_watch_request": 18001,
+            "ms_since_launch": 18953,
+            "step": "first_write.measurement_wait.cancelled"
+          },
+          {
+            "error": {
+              "class": "TimeoutException",
+              "frames": [
+                [
+                  "watch_handle.py",
+                  83
+                ],
+                [
+                  "watch_handle.py",
+                  64
+                ]
+              ]
+            },
+            "ms_since_launch": 18965,
+            "step": "first_write.on_exit"
+          },
+          {
+            "counts": {
+              "all": {
+                "CREATE": 1,
+                "WRITE": 1,
+                "other": 1
+              },
+              "matches_original_assertion": true,
+              "same_filename": {
+                "CREATE": 1,
+                "WRITE": 1,
+                "other": 1
+              }
+            },
+            "ms_since_launch": 19054,
+            "step": "first_write.at_18s_from_watch_request"
+          },
+          {
+            "ms_since_launch": 19055,
+            "obtained_watch_handle": true,
+            "step": "first_write.finally.start"
+          },
+          {
+            "ms_since_launch": 19055,
+            "step": "first_write.stop.return"
+          },
+          {
+            "ms_since_launch": 19055,
+            "step": "first_write.readback.start"
+          },
+          {
+            "length": 15,
+            "matches": true,
+            "ms_since_launch": 19075,
+            "step": "first_write.readback.return"
+          },
+          {
+            "ms_since_launch": 19075,
+            "step": "first_write.finally.complete"
+          },
+          {
+            "ms_since_launch": 19082,
+            "step": "overwrite.start"
+          },
+          {
+            "ms_since_launch": 19082,
+            "step": "overwrite.watch.start"
+          },
+          {
+            "ms_from_watch_request": 17,
+            "ms_since_launch": 19100,
+            "step": "overwrite.watch.ack"
+          },
+          {
+            "ms_since_launch": 19100,
+            "step": "overwrite.write.start"
+          },
+          {
+            "event_type": "WRITE",
+            "ms_since_launch": 19160,
+            "same_filename": true,
+            "step": "overwrite.event"
+          },
+          {
+            "event_type": "WRITE",
+            "ms_since_launch": 19161,
+            "same_filename": true,
+            "step": "overwrite.event"
+          },
+          {
+            "event_type": "CHMOD",
+            "ms_since_launch": 19161,
+            "same_filename": true,
+            "step": "overwrite.event"
+          },
+          {
+            "ms_since_launch": 19161,
+            "path_matches": true,
+            "step": "overwrite.write.return"
+          },
+          {
+            "counts": {
+              "all": {
+                "CREATE": 0,
+                "WRITE": 2,
+                "other": 1
+              },
+              "matches_original_assertion": true,
+              "same_filename": {
+                "CREATE": 0,
+                "WRITE": 2,
+                "other": 1
+              }
+            },
+            "ms_since_launch": 25918,
+            "step": "overwrite.at_6_75s_after_write_return"
+          },
+          {
+            "error": {
+              "class": "CancelledError",
+              "frames": [
+                [
+                  "watch_probe_worker.py",
+                  80
+                ],
+                [
+                  "tasks.py",
+                  718
+                ]
+              ]
+            },
+            "ms_from_watch_request": 18001,
+            "ms_since_launch": 37084,
+            "step": "overwrite.measurement_wait.cancelled"
+          },
+          {
+            "error": {
+              "class": "TimeoutException",
+              "frames": [
+                [
+                  "watch_handle.py",
+                  83
+                ],
+                [
+                  "watch_handle.py",
+                  64
+                ]
+              ]
+            },
+            "ms_since_launch": 37101,
+            "step": "overwrite.on_exit"
+          },
+          {
+            "counts": {
+              "all": {
+                "CREATE": 0,
+                "WRITE": 2,
+                "other": 1
+              },
+              "matches_original_assertion": true,
+              "same_filename": {
+                "CREATE": 0,
+                "WRITE": 2,
+                "other": 1
+              }
+            },
+            "ms_since_launch": 37185,
+            "step": "overwrite.at_18s_from_watch_request"
+          },
+          {
+            "ms_since_launch": 37186,
+            "obtained_watch_handle": true,
+            "step": "overwrite.finally.start"
+          },
+          {
+            "ms_since_launch": 37186,
+            "step": "overwrite.stop.return"
+          },
+          {
+            "ms_since_launch": 37186,
+            "step": "overwrite.readback.start"
+          },
+          {
+            "length": 16,
+            "matches": true,
+            "ms_since_launch": 37218,
+            "step": "overwrite.readback.return"
+          },
+          {
+            "ms_since_launch": 37218,
+            "step": "overwrite.finally.complete"
+          },
+          {
+            "ms_since_launch": 37218,
+            "step": "worker.completed"
+          },
+          {
+            "ms_since_launch": 37218,
+            "step": "worker.finally"
+          },
+          {
+            "ms_since_launch": 37219,
+            "step": "launcher.finally"
+          }
+        ]
+      }
+    ],
+    "envd_token_only": true,
+    "envd_version": "0.5.2",
+    "guest_arch": "x86_64",
+    "guest_glibc": "2.41",
+    "guest_python": "3.13.13",
+    "independent_final_get": 404,
+    "independent_ownership_read": 200,
+    "installed_sdk_wheel_sha256": "02438cea4bcb1006b8fb0528ecf846bbef02e14295a56bfc6626bf47bbbf7ff1",
+    "matrix": {},
+    "offline_install_exit": 0,
+    "package_dependency_check": true,
+    "prior_diagnostic_sha256": "df9d8f07a5cb2bb5a393bfdfd15a5c4572177d8a5dfe3b6356e9a297e7e83254",
+    "public_envd_host_matches_connection": true,
+    "public_kill_completed": true,
+    "public_tls_verification": true,
+    "region": "cn-hangzhou",
+    "same_instance_decision": "retry",
+    "scope": "One owned base Sandbox, same-region TLS, pinned E2B async watch_dir, real SDK first write and overwrite, callbacks measured through original observation window and stream deadline; original matrix result is preserved.",
+    "stage": "complete",
+    "unique_marker_matches": true,
+    "wheel_sha256": "02438cea4bcb1006b8fb0528ecf846bbef02e14295a56bfc6626bf47bbbf7ff1"
+  }
+}
