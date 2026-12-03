@@ -55,7 +55,11 @@ finally:
 
 控制参数使用 Python 的蛇形拼写。`teamName` 对应 `team_name`，`templateID` 对应 `template_id`，`volumeName` 对应 `volume_name`。原字段叫 `name` 时保留 `name`。嵌套配置也遵循此规则。分页按具体 API 使用 `page_size` 或 `max_results`。可用 `help(client.Team.create)` 查看方法签名。
 
-省略可选参数时 SDK 不发送该字段，只有允许空值的字段接受显式 `None`。可在单次控制调用上覆盖 `request_timeout`（秒）与 `api_headers`。`CloudApiError` 提供 `status_code`、`code` 和 `request_id`。写操作超时后云资源可能已经变更，再次提交前请按资源身份查询当前状态。
+可选业务参数按各方法的约定处理。只有允许空值的字段接受显式 `None`。例如，preview 的 `Sandbox.connect()` 省略 `timeout` 时，客户端会发送 `300`，用于设置连接后的实例时限（秒）。
+
+`request_timeout` 控制 HTTP 请求的连接、读写等阶段，单位为秒。单次控制调用可覆盖客户端的 `request_timeout` 和 `api_headers`。通过 RAM 查找 Team Key 时可能涉及多个请求，每个请求分别计时。
+
+`CloudApiError` 提供 `status_code`、`code`、`request_id` 和响应头。服务返回 `Retry-After` 时，可据此安排下一次查询。控制方法没有通用的写入幂等键，也不会自动重发写请求。写入超时后请先查询资源，确认是否已生效。
 
 在杭州查询模板缓存时，请显式传入 `team_id`。管理预热池需要为账号开通该能力，空列表只说明此次查询没有找到匹配项。
 
