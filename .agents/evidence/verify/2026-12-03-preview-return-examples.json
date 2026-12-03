@@ -1,0 +1,1309 @@
+{
+  "artifact": {
+    "distribution": "agent-sandbox-python-sdk",
+    "version": "0.0.1rc0",
+    "python": "3.12.15",
+    "e2b": "2.51.0",
+    "wheel_sha256": "17710c2ee086680861d2ec40fefa52990441870dcb78f1e229e41f78b2d606ce",
+    "base_commit": "ee219a9f056c89a78e2a14a46faad8770ce66c00",
+    "region": "cn-hangzhou"
+  },
+  "reading": "Values are allowlisted Python projections. Angle brackets replace private strings, and {\"python\":\"UNSET\"} represents the SDK sentinel. JSON null represents Python None. Only selected object fields are recorded. The process failure is a separate call on a separate instance.",
+  "reads": {
+    "terminated_page": {
+      "paginator": "CloudPaginator",
+      "items_type": "list",
+      "last_result_type": "CurrentSandboxPage",
+      "same_rows": true,
+      "returned_count": 1,
+      "has_next": true,
+      "next_token": "<next-token>",
+      "last_result_next_token": "<next-token>",
+      "page_meta": {
+        "type": "ApiMetadata",
+        "status_code": 200,
+        "request_id": "<request-id>",
+        "headers_count": 4,
+        "envelope_fields_count": 0
+      },
+      "first_item": {
+        "type": "CurrentSandboxInfo",
+        "fields": {
+          "api_metadata": {
+            "type": "ApiMetadata",
+            "status_code": 200,
+            "request_id": "<request-id>",
+            "headers_count": 4,
+            "envelope_fields_count": 0
+          },
+          "extra_fields": {
+            "alias": "<alias>",
+            "clientID": "<clientID>",
+            "<field-3>": "<accountID>",
+            "<field-4>": "<userID>",
+            "cpuCount": 2,
+            "memoryMB": 2048,
+            "diskSizeMB": 10240,
+            "<field-8>": {
+              "redacted_type": "int"
+            }
+          },
+          "sandbox_id": "<sandbox-id>",
+          "state": "terminated",
+          "template_id": "base",
+          "started_at": "2026-12-03T10:46:10.013576Z",
+          "end_at": "2026-12-03T10:49:10.013555Z",
+          "envd_version": "0.5.2",
+          "metadata": {
+            "<metadata-key-1>": "<metadata-value>",
+            "<metadata-key-2>": "<metadata-value>",
+            "<metadata-key-3>": "<metadata-value>",
+            "<metadata-key-4>": "<metadata-value>",
+            "<metadata-key-5>": "<metadata-value>"
+          }
+        }
+      }
+    },
+    "existing_key": {
+      "list": {
+        "paginator": "CloudPaginator",
+        "page": "ApiKeyPage",
+        "item": "ApiKeyInfo",
+        "status": "active",
+        "api_key_id": "<key-id>",
+        "team_id": "<team-id>"
+      },
+      "detail": {
+        "type": "ApiKeyGetResult",
+        "item": "ApiKeyInfo",
+        "status": "active",
+        "team_id": "<team-id>"
+      }
+    },
+    "paginator": {
+      "sync": {
+        "paginator_type": "CloudPaginator",
+        "items_type": "list",
+        "result_type": "TeamPage",
+        "length": 1,
+        "has_next": true,
+        "page_number": 1,
+        "page_size": 1,
+        "http_status": 200,
+        "item_type": "TeamInfo",
+        "nonempty_id": true,
+        "nonempty_name": true
+      },
+      "async": {
+        "paginator_type": "AsyncCloudPaginator",
+        "items_type": "list",
+        "result_type": "TeamPage",
+        "length": 1,
+        "has_next": true,
+        "page_number": 1,
+        "page_size": 1,
+        "http_status": 200,
+        "item_type": "TeamInfo",
+        "nonempty_id": true,
+        "nonempty_name": true
+      }
+    }
+  },
+  "owned_team_quota": {
+    "region": "cn-hangzhou",
+    "mode": "sync",
+    "version": "0.0.1rc0",
+    "observations": {
+      "Team.create": {
+        "type": "TeamCreateResult",
+        "fields": {
+          "api_metadata": {
+            "type": "ApiMetadata",
+            "fields": {
+              "status_code": 200,
+              "request_id": "<request-id>"
+            }
+          },
+          "request_id": "<request-id>",
+          "code": "200",
+          "message": "success",
+          "team": {
+            "type": "TeamInfo",
+            "fields": {
+              "api_metadata": {
+                "type": "ApiMetadata",
+                "fields": {
+                  "status_code": 200,
+                  "request_id": "<request-id>"
+                }
+              },
+              "allow_update_team_name": true,
+              "created_time": "2026-12-03T16:34:11Z",
+              "description": "SDK return example",
+              "plan": "pro",
+              "read_only": false,
+              "resource_group_id": "<resource-group-id>",
+              "status": "active",
+              "team_id": "<team-id>",
+              "team_name": "<generated-team-name>",
+              "user_id": "<user-id>"
+            }
+          }
+        }
+      },
+      "Team.list": {
+        "paginator_type": "CloudPaginator",
+        "page_type": "TeamPage",
+        "http": 200,
+        "matches": [
+          {
+            "type": "TeamInfo",
+            "fields": {
+              "api_metadata": {
+                "type": "ApiMetadata",
+                "fields": {
+                  "status_code": 200,
+                  "request_id": "<request-id>"
+                }
+              },
+              "allow_update_team_name": true,
+              "created_time": "2026-12-03T16:34:11Z",
+              "description": "SDK return example",
+              "plan": "pro",
+              "read_only": false,
+              "resource_group_id": "<resource-group-id>",
+              "status": "active",
+              "team_id": "<team-id>",
+              "team_name": "<generated-team-name>",
+              "user_id": "<user-id>"
+            }
+          }
+        ],
+        "page_number": 1,
+        "page_size": 10,
+        "has_next": false
+      },
+      "Team.get_info": {
+        "type": "TeamGetResult",
+        "fields": {
+          "api_metadata": {
+            "type": "ApiMetadata",
+            "fields": {
+              "status_code": 200,
+              "request_id": "<request-id>"
+            }
+          },
+          "request_id": "<request-id>",
+          "code": "200",
+          "message": "success",
+          "team": {
+            "type": "TeamInfo",
+            "fields": {
+              "api_metadata": {
+                "type": "ApiMetadata",
+                "fields": {
+                  "status_code": 200,
+                  "request_id": "<request-id>"
+                }
+              },
+              "allow_update_team_name": true,
+              "created_time": "2026-12-03T16:34:11Z",
+              "description": "SDK return example",
+              "plan": "pro",
+              "read_only": false,
+              "resource_group_id": "<resource-group-id>",
+              "status": "active",
+              "team_id": "<team-id>",
+              "team_name": "<generated-team-name>",
+              "user_id": "<user-id>"
+            }
+          }
+        }
+      },
+      "Team.update": {
+        "type": "TeamUpdateResult",
+        "fields": {
+          "api_metadata": {
+            "type": "ApiMetadata",
+            "fields": {
+              "status_code": 200,
+              "request_id": "<request-id>"
+            }
+          },
+          "request_id": "<request-id>",
+          "code": "200",
+          "message": "success",
+          "team": {
+            "type": "TeamInfo",
+            "fields": {
+              "api_metadata": {
+                "type": "ApiMetadata",
+                "fields": {
+                  "status_code": 200,
+                  "request_id": "<request-id>"
+                }
+              },
+              "allow_update_team_name": true,
+              "created_time": "2026-12-03T16:34:11Z",
+              "description": "Updated SDK return example",
+              "plan": "pro",
+              "read_only": false,
+              "resource_group_id": "<resource-group-id>",
+              "status": "active",
+              "team_id": "<team-id>",
+              "team_name": "<generated-team-name>",
+              "user_id": "<user-id>"
+            }
+          }
+        }
+      },
+      "Quota.update": {
+        "type": "QuotaUpdateResult",
+        "fields": {
+          "api_metadata": {
+            "type": "ApiMetadata",
+            "fields": {
+              "status_code": 200,
+              "request_id": "<request-id>"
+            }
+          },
+          "quota": {
+            "type": "QuotaInfo",
+            "fields": {
+              "api_metadata": {
+                "type": "ApiMetadata",
+                "fields": {
+                  "status_code": 200,
+                  "request_id": "<request-id>"
+                }
+              },
+              "tag_value": "<team-id>",
+              "cpu_cores": 0,
+              "memory_gb": 0,
+              "instance_count": 0,
+              "scaling_cpu_cores_per_minute": {
+                "python": "UNSET"
+              },
+              "create_snapshot_concurrency": {
+                "python": "UNSET"
+              },
+              "pause_concurrency": {
+                "python": "UNSET"
+              },
+              "create_sandbox_with_snapshot_concurrency": {
+                "python": "UNSET"
+              },
+              "resume_concurrency": {
+                "python": "UNSET"
+              }
+            }
+          },
+          "request_id": "<request-id>",
+          "code": "200",
+          "message": "success"
+        }
+      },
+      "Quota.get_info": {
+        "type": "QuotaGetResult",
+        "fields": {
+          "api_metadata": {
+            "type": "ApiMetadata",
+            "fields": {
+              "status_code": 200,
+              "request_id": "<request-id>"
+            }
+          },
+          "quota": {
+            "type": "QuotaInfo",
+            "fields": {
+              "api_metadata": {
+                "type": "ApiMetadata",
+                "fields": {
+                  "status_code": 200,
+                  "request_id": "<request-id>"
+                }
+              },
+              "tag_value": "<team-id>",
+              "cpu_cores": 0,
+              "memory_gb": 0,
+              "instance_count": 0,
+              "scaling_cpu_cores_per_minute": {
+                "python": "UNSET"
+              },
+              "create_snapshot_concurrency": {
+                "python": "UNSET"
+              },
+              "pause_concurrency": {
+                "python": "UNSET"
+              },
+              "create_sandbox_with_snapshot_concurrency": {
+                "python": "UNSET"
+              },
+              "resume_concurrency": {
+                "python": "UNSET"
+              }
+            }
+          },
+          "usage": {
+            "type": "QuotaUsageInfo",
+            "fields": {
+              "api_metadata": {
+                "type": "ApiMetadata",
+                "fields": {
+                  "status_code": 200,
+                  "request_id": "<request-id>"
+                }
+              },
+              "cpu_cores": 0,
+              "memory_gb": 0,
+              "instance_count": 0,
+              "scaling_cpu_cores_per_minute": {
+                "python": "UNSET"
+              },
+              "create_snapshot_concurrency": 0,
+              "pause_concurrency": 0,
+              "create_sandbox_with_snapshot_concurrency": 0,
+              "resume_concurrency": 0
+            }
+          },
+          "request_id": "<request-id>",
+          "code": "200",
+          "message": "success"
+        }
+      },
+      "Quota.list": {
+        "paginator_type": "CloudPaginator",
+        "page_type": "QuotaPage",
+        "http": 200,
+        "matches": [
+          {
+            "type": "QuotaInfo",
+            "fields": {
+              "api_metadata": {
+                "type": "ApiMetadata",
+                "fields": {
+                  "status_code": 200,
+                  "request_id": "<request-id>"
+                }
+              },
+              "tag_value": "<team-id>",
+              "cpu_cores": 0,
+              "memory_gb": 0,
+              "instance_count": 0,
+              "scaling_cpu_cores_per_minute": {
+                "python": "UNSET"
+              },
+              "create_snapshot_concurrency": {
+                "python": "UNSET"
+              },
+              "pause_concurrency": {
+                "python": "UNSET"
+              },
+              "create_sandbox_with_snapshot_concurrency": {
+                "python": "UNSET"
+              },
+              "resume_concurrency": {
+                "python": "UNSET"
+              }
+            }
+          }
+        ]
+      },
+      "Quota.delete": {
+        "type": "QuotaDeleteResult",
+        "fields": {
+          "api_metadata": {
+            "type": "ApiMetadata",
+            "fields": {
+              "status_code": 200,
+              "request_id": "<request-id>"
+            }
+          },
+          "request_id": "<request-id>",
+          "code": "200",
+          "message": "success"
+        }
+      },
+      "Team.delete": {
+        "type": "TeamDeleteResult",
+        "fields": {
+          "api_metadata": {
+            "type": "ApiMetadata",
+            "fields": {
+              "status_code": 200,
+              "request_id": "<request-id>"
+            }
+          },
+          "request_id": "<request-id>",
+          "code": "200",
+          "message": "success"
+        }
+      }
+    },
+    "cleanup": {
+      "Quota.get_info": [
+        {
+          "http": 404,
+          "code": "ResourceQuotaNotFound",
+          "verdict": "CONFIRMED_ABSENT"
+        }
+      ],
+      "Team.get_info": [
+        {
+          "http": 200,
+          "state": "deleting",
+          "verdict": "STILL_PRESENT"
+        },
+        {
+          "http": 200,
+          "state": "deleting",
+          "verdict": "STILL_PRESENT"
+        },
+        {
+          "http": 200,
+          "state": "deleting",
+          "verdict": "STILL_PRESENT"
+        },
+        {
+          "http": 200,
+          "state": "deleting",
+          "verdict": "STILL_PRESENT"
+        },
+        {
+          "http": 404,
+          "code": "TeamNotFound",
+          "verdict": "CONFIRMED_ABSENT"
+        }
+      ]
+    },
+    "status": "complete"
+  },
+  "owned_base": {
+    "region": "cn-hangzhou",
+    "artifact": "0.0.1rc0",
+    "mode": "sync",
+    "calls": {
+      "create": {
+        "type": "Sandbox",
+        "result_type": "CurrentSandboxConnection",
+        "sandbox_id": "<sandbox-id>",
+        "envd_version": "0.5.2"
+      },
+      "get_info": {
+        "type": "CurrentSandboxInfo",
+        "http": 200,
+        "sandbox_id": "<sandbox-id>",
+        "state": "running",
+        "template_id": "base",
+        "started_at": "2026-12-03T16:28:21.031805Z",
+        "end_at": "2026-12-03T16:30:24Z",
+        "envd_version": "0.5.2",
+        "metadata_projection": {
+          "example": "return-values",
+          "sdkAcceptance": "<test-marker>"
+        }
+      },
+      "is_running": {
+        "type": "bool",
+        "value": true
+      },
+      "write": {
+        "type": "WriteInfo",
+        "name": "preview-result.bin",
+        "path": "/tmp/preview-result.bin",
+        "file_type": null
+      },
+      "read": {
+        "type": "bytearray",
+        "value": "bytearray(b'A\\x00\\xff\\n')"
+      },
+      "get_file_info": {
+        "type": "EntryInfo",
+        "name": "preview-result.bin",
+        "path": "/tmp/preview-result.bin",
+        "file_type": "file",
+        "size": 4,
+        "permission": 420
+      },
+      "rename": {
+        "type": "EntryInfo",
+        "name": "preview-renamed.bin",
+        "path": "/tmp/preview-renamed.bin",
+        "file_type": "file",
+        "size": 4,
+        "permission": 420
+      },
+      "exists": {
+        "type": "bool",
+        "value": true
+      },
+      "get_host": {
+        "type": "str",
+        "value": "49983-<sandbox-id>.cn-hangzhou.e2b.fc.aliyuncs.com"
+      },
+      "download_url": {
+        "type": "str",
+        "scheme": "https",
+        "path": "/files",
+        "query_keys": [
+          "path",
+          "signature",
+          "signature_expiration"
+        ],
+        "query_path": [
+          "/tmp/preview-renamed.bin"
+        ]
+      },
+      "upload_url": {
+        "type": "str",
+        "scheme": "https",
+        "path": "/files",
+        "query_keys": [
+          "path",
+          "signature",
+          "signature_expiration"
+        ],
+        "query_path": [
+          "/tmp/preview-renamed.bin"
+        ]
+      },
+      "make_dir_first": {
+        "type": "bool",
+        "value": true
+      },
+      "make_dir_again": {
+        "type": "bool",
+        "value": true
+      },
+      "watch_dir": {
+        "type": "WatchHandle"
+      },
+      "get_new_events": {
+        "type": "list",
+        "matched": [
+          {
+            "type": "FilesystemEvent",
+            "name": "event.txt",
+            "event": "create",
+            "entry_is_none": true
+          },
+          {
+            "type": "FilesystemEvent",
+            "name": "event.txt",
+            "event": "write",
+            "entry_is_none": true
+          },
+          {
+            "type": "FilesystemEvent",
+            "name": "event.txt",
+            "event": "chmod",
+            "entry_is_none": true
+          }
+        ]
+      },
+      "watch_stop": {
+        "type": "NoneType",
+        "value": null
+      },
+      "files_list": {
+        "type": "list",
+        "rows": [
+          {
+            "type": "EntryInfo",
+            "name": "event.txt",
+            "path": "/tmp/preview-return-watch/event.txt",
+            "file_type": "file",
+            "size": 8,
+            "permission": 420
+          }
+        ]
+      },
+      "files_remove": {
+        "type": "NoneType",
+        "value": null
+      },
+      "run": {
+        "type": "CommandResult",
+        "stdout": "ready",
+        "stderr": "",
+        "exit_code": 0
+      },
+      "update": {
+        "type": "EmptyOperationResult",
+        "http": 204
+      },
+      "kill": {
+        "type": "EmptyOperationResult",
+        "http": 204
+      }
+    },
+    "matched_existing_key": true,
+    "cleanup": {
+      "detail_http": 404,
+      "active_delete_sent_in_reconciliation": true
+    },
+    "initial_assertion": {
+      "type": "AssertionError",
+      "cause": "metadata contained platform fields in addition to both matching test fields",
+      "point": "After update, exact metadata dictionary equality rejected the returned platform keys. A separate read matched both user fields, the unique tag and the creation window before deletion."
+    }
+  },
+  "extra_process_sample": {
+    "host": "workstation",
+    "region": "cn-hangzhou",
+    "sdk": "0.0.1rc0",
+    "envd_version": "0.5.2",
+    "run_background": {
+      "type": "CommandHandle",
+      "pid": 1
+    },
+    "commands_list": {
+      "exception": "TimeoutException"
+    },
+    "disconnect": {
+      "type": "NoneType",
+      "value": null
+    },
+    "connect": {
+      "exception": "ConnectError"
+    },
+    "kill_process": {
+      "exception": "ConnectError"
+    },
+    "signed_download_query_names": [
+      "path",
+      "signature",
+      "signature_expiration"
+    ],
+    "signed_upload_query_names": [
+      "path",
+      "signature",
+      "signature_expiration"
+    ],
+    "wait_setup": {
+      "exception": "ConnectError"
+    },
+    "delete_http": 204,
+    "final_detail_http": 404
+  },
+  "local": {
+    "python": "3.12.15",
+    "sdk": "0.0.1rc0",
+    "e2b": "2.51.0",
+    "results": {
+      "Template.from_image": [
+        "TemplateRecipe",
+        {
+          "image": "repo/image"
+        }
+      ],
+      "TemplateRecipe.run_cmd": [
+        "TemplateRecipe",
+        true,
+        {
+          "image": "repo/image",
+          "steps": [
+            {
+              "type": "RUN",
+              "args": [
+                "one && two",
+                "worker"
+              ]
+            }
+          ]
+        }
+      ],
+      "TemplateRecipe.set_user": [
+        "TemplateRecipe",
+        true,
+        {
+          "image": "repo/image",
+          "steps": [
+            {
+              "type": "USER",
+              "args": [
+                "app"
+              ]
+            }
+          ]
+        }
+      ],
+      "TemplateRecipe.set_workdir": [
+        "TemplateRecipe",
+        true,
+        {
+          "image": "repo/image",
+          "steps": [
+            {
+              "type": "WORKDIR",
+              "args": [
+                "/opt/app"
+              ]
+            }
+          ]
+        }
+      ],
+      "TemplateRecipe.set_envs": [
+        "TemplateRecipe",
+        true,
+        {
+          "image": "repo/image",
+          "steps": [
+            {
+              "type": "ENV",
+              "args": [
+                "A",
+                "1",
+                "B",
+                "2"
+              ]
+            }
+          ]
+        }
+      ],
+      "TemplateRecipe.set_start_cmd": [
+        "FinalTemplateRecipe",
+        false,
+        {
+          "image": "repo/image",
+          "start_command": "serve",
+          "ready_command": "check"
+        }
+      ],
+      "TemplateRecipe.set_ready_cmd": [
+        "FinalTemplateRecipe",
+        false,
+        {
+          "image": "repo/image",
+          "ready_command": "check"
+        }
+      ],
+      "FileContent.from_path": [
+        "b'A\\r\\n'",
+        "'A\\r\\n'"
+      ],
+      "FileContent.open": [
+        "_GeneratorContextManager",
+        "BufferedReader",
+        "b'A\\r\\n'",
+        false,
+        true
+      ],
+      "FileContent.from_base64": [
+        "b'A\\x00'",
+        "'Hi'"
+      ],
+      "WriteInfo.from_dict": [
+        "WriteInfo",
+        "WriteInfo(name='payload', type=<FileType.FILE: 'file'>, path='/work/payload', metadata=None)",
+        "payload",
+        "/work/payload",
+        "file",
+        null
+      ],
+      "CurrentSandboxConnection.from_response": [
+        "CurrentSandboxConnection",
+        "local-example",
+        "example.invalid",
+        "0.6.1",
+        true,
+        true,
+        "missing or invalid current Sandbox response field: sandboxID"
+      ]
+    }
+  },
+  "refusals": {
+    "Sandbox.allocate_l4_endpoint": {
+      "sync": {
+        "exception": "PreviewUnsupportedError",
+        "operation_id": "allocateSandboxL4Endpoint",
+        "message": "allocateSandboxL4Endpoint is unavailable in preview: the current public contract has no equivalent POP L4 allocation operation.",
+        "trigger": "call"
+      },
+      "async": {
+        "exception": "PreviewUnsupportedError",
+        "operation_id": "allocateSandboxL4Endpoint",
+        "message": "allocateSandboxL4Endpoint is unavailable in preview: the current public contract has no equivalent POP L4 allocation operation.",
+        "trigger": "call"
+      }
+    },
+    "Template.create": {
+      "sync": {
+        "exception": "PreviewUnsupportedError",
+        "operation_id": "createTemplateV2",
+        "message": "createTemplateV2 is unavailable in preview: the current create API cannot return the required complete template and plan.",
+        "trigger": "call"
+      },
+      "async": {
+        "exception": "PreviewUnsupportedError",
+        "operation_id": "createTemplateV2",
+        "message": "createTemplateV2 is unavailable in preview: the current create API cannot return the required complete template and plan.",
+        "trigger": "call"
+      }
+    },
+    "Template.list": {
+      "sync": {
+        "exception": "PreviewUnsupportedError",
+        "operation_id": "listTemplatesV2",
+        "message": "listTemplatesV2 is unavailable in preview: the current list API lacks the target resource-level RAM scope and plan projection.",
+        "trigger": "next_items"
+      },
+      "async": {
+        "exception": "PreviewUnsupportedError",
+        "operation_id": "listTemplatesV2",
+        "message": "listTemplatesV2 is unavailable in preview: the current list API lacks the target resource-level RAM scope and plan projection.",
+        "trigger": "next_items"
+      }
+    },
+    "Template.delete": {
+      "sync": {
+        "exception": "PreviewUnsupportedError",
+        "operation_id": "deleteTemplateV2",
+        "message": "deleteTemplateV2 is unavailable in preview: the current delete contract does not establish the required scoped RAM and reference checks.",
+        "trigger": "call"
+      },
+      "async": {
+        "exception": "PreviewUnsupportedError",
+        "operation_id": "deleteTemplateV2",
+        "message": "deleteTemplateV2 is unavailable in preview: the current delete contract does not establish the required scoped RAM and reference checks.",
+        "trigger": "call"
+      }
+    },
+    "Template.get_info": {
+      "sync": {
+        "exception": "PreviewUnsupportedError",
+        "operation_id": "getTemplateV2",
+        "message": "getTemplateV2 is unavailable in preview: the current get API lacks the target resource-level RAM scope and required plan.",
+        "trigger": "call"
+      },
+      "async": {
+        "exception": "PreviewUnsupportedError",
+        "operation_id": "getTemplateV2",
+        "message": "getTemplateV2 is unavailable in preview: the current get API lacks the target resource-level RAM scope and required plan.",
+        "trigger": "call"
+      }
+    },
+    "Template.update": {
+      "sync": {
+        "exception": "PreviewUnsupportedError",
+        "operation_id": "updateTemplateV2",
+        "message": "updateTemplateV2 is unavailable in preview: the current PUT cannot reproduce the scoped PATCH, null clearing and changed-field response.",
+        "trigger": "call"
+      },
+      "async": {
+        "exception": "PreviewUnsupportedError",
+        "operation_id": "updateTemplateV2",
+        "message": "updateTemplateV2 is unavailable in preview: the current PUT cannot reproduce the scoped PATCH, null clearing and changed-field response.",
+        "trigger": "call"
+      }
+    }
+  },
+  "method_sources": {
+    "Sandbox.create": [
+      "owned_base.calls.create",
+      "2026-12-03-preview-method-retest.json#base_lifecycle.modes.{explicit-sync,auto-async}.create",
+      "tests/live/preview_sandbox.py"
+    ],
+    "Sandbox.list": [
+      "reads.terminated_page",
+      "2026-12-03-preview-method-retest.json#team_quota_key_volume_snapshot_and_gen2_lifecycle.results[method=Sandbox.list]",
+      "src/agent_sandbox_sdk/_pagination.py"
+    ],
+    "Sandbox.get_info": [
+      "owned_base.calls.get_info",
+      "2026-12-03-preview-method-retest.json#base_lifecycle.modes.{explicit-sync,auto-async}.get_info",
+      "tests/live/preview_sandbox.py#scenario.detail"
+    ],
+    "Sandbox.kill": [
+      "2026-12-03-preview-method-retest.json#base_lifecycle.modes.{explicit-sync,auto-async}.kill",
+      "tests/live/preview_sandbox.py#empty"
+    ],
+    "Sandbox.update": [
+      "2026-12-03-preview-method-retest.json#base_lifecycle.modes.{explicit-sync,auto-async}.update_timeout",
+      "2026-12-03-preview-method-retest.json#base_lifecycle.modes.{explicit-sync,auto-async}.update_network",
+      "tests/live/preview_sandbox.py#empty"
+    ],
+    "Sandbox.pause": [
+      "2026-12-03-preview-method-retest.json#team_quota_key_volume_snapshot_and_gen2_lifecycle.results[method=Sandbox.pause]",
+      "2026-12-03-preview-method-retest.json#base_lifecycle.modes.{explicit-sync,auto-async}.pause"
+    ],
+    "Sandbox.connect": [
+      "2026-12-03-preview-method-retest.json#base_lifecycle.modes.{explicit-sync,auto-async}.connect",
+      "tests/live/preview_sandbox.py#scenario.connected"
+    ],
+    "Sandbox.allocate_l4_endpoint": [
+      "refusals.Sandbox.allocate_l4_endpoint",
+      "2026-12-03-preview-method-retest.json#local_methods.observations"
+    ],
+    "Template.create": [
+      "refusals.Template.create",
+      "2026-12-03-preview-method-retest.json#local_methods.observations"
+    ],
+    "Template.list": [
+      "refusals.Template.list",
+      "2026-12-03-preview-method-retest.json#local_methods.observations"
+    ],
+    "Template.get_info": [
+      "refusals.Template.get_info",
+      "2026-12-03-preview-method-retest.json#local_methods.observations"
+    ],
+    "Template.update": [
+      "refusals.Template.update",
+      "2026-12-03-preview-method-retest.json#local_methods.observations"
+    ],
+    "Template.delete": [
+      "refusals.Template.delete",
+      "2026-12-03-preview-method-retest.json#local_methods.observations"
+    ],
+    "Team.create": [
+      "owned_team_quota.observations.Team.create",
+      "2026-12-03-preview-method-retest.json#team_quota_key_volume_snapshot_and_gen2_lifecycle.results[method=Team.create]",
+      "2026-12-02-preview-public-methods.json#owned_teams",
+      "tests/live/control.py#owned_team"
+    ],
+    "Team.list": [
+      "owned_team_quota.observations.Team.list",
+      "reads.paginator.sync",
+      "2026-12-03-preview-method-retest.json#team_quota_key_volume_snapshot_and_gen2_lifecycle.results[method=Team.list]"
+    ],
+    "Team.get_info": [
+      "owned_team_quota.observations.Team.get_info",
+      "reads.team_read"
+    ],
+    "Team.update": [
+      "owned_team_quota.observations.Team.update",
+      "2026-12-03-preview-method-retest.json#team_quota_key_volume_snapshot_and_gen2_lifecycle.results[method=Team.update]",
+      "tests/live/control.py#owned_team",
+      "2026-12-02-preview-public-methods.json#owned_teams"
+    ],
+    "Team.delete": [
+      "owned_team_quota.observations.Team.delete",
+      "2026-12-03-preview-method-retest.json#team_quota_key_volume_snapshot_and_gen2_lifecycle.results[method=Team.delete]"
+    ],
+    "ApiKey.create": [
+      "2026-12-03-preview-method-retest.json#control_summary.callable_without_positive_both",
+      "2026-12-03-preview-method-retest.json#long_lived_key_probe",
+      "src/agent_sandbox_sdk/_models.py#ApiKeyCreateResult"
+    ],
+    "ApiKey.list": [
+      "reads.existing_key.list",
+      "2026-12-03-preview-method-retest.json#team_quota_key_volume_snapshot_and_gen2_lifecycle.results[method=ApiKey.list]"
+    ],
+    "ApiKey.get_info": [
+      "reads.existing_key.detail",
+      "2026-12-03-preview-method-retest.json#team_quota_key_volume_snapshot_and_gen2_lifecycle.results[method=ApiKey.get_info]"
+    ],
+    "ApiKey.update": [
+      "2026-12-03-preview-method-retest.json#control_summary.callable_without_positive_both",
+      "2026-12-03-preview-method-retest.json#long_lived_key_probe",
+      "src/agent_sandbox_sdk/_models.py#ApiKeyUpdateResult"
+    ],
+    "ApiKey.reset": [
+      "2026-12-03-preview-method-retest.json#control_summary.callable_without_positive_both",
+      "2026-12-03-preview-method-retest.json#long_lived_key_probe",
+      "src/agent_sandbox_sdk/_models.py#ApiKeyResetResult"
+    ],
+    "ApiKey.delete": [
+      "2026-12-03-preview-method-retest.json#control_summary.callable_without_positive_both",
+      "2026-12-03-preview-method-retest.json#long_lived_key_probe",
+      "src/agent_sandbox_sdk/_models.py#ApiKeyDeleteResult"
+    ],
+    "Quota.get_info": [
+      "owned_team_quota.observations.Quota.get_info",
+      "2026-12-03-preview-method-retest.json#team_quota_key_volume_snapshot_and_gen2_lifecycle.results[method=Quota.get_info]"
+    ],
+    "Quota.list": [
+      "owned_team_quota.observations.Quota.list",
+      "2026-12-03-preview-method-retest.json#team_quota_key_volume_snapshot_and_gen2_lifecycle.results[method=Quota.list]",
+      "tests/live/control.py#find_owned_quota"
+    ],
+    "Quota.update": [
+      "owned_team_quota.observations.Quota.update",
+      "2026-12-03-preview-method-retest.json#team_quota_key_volume_snapshot_and_gen2_lifecycle.results[method=Quota.update]",
+      "2026-12-02-preview-public-methods.json#owned_teams",
+      "tests/live/control.py#owned_team"
+    ],
+    "Quota.delete": [
+      "owned_team_quota.observations.Quota.delete",
+      "2026-12-03-preview-method-retest.json#team_quota_key_volume_snapshot_and_gen2_lifecycle.results[method=Quota.delete]"
+    ],
+    "Volume.create": [
+      "2026-12-03-preview-method-retest.json#team_quota_key_volume_snapshot_and_gen2_lifecycle.results[method=Volume.create]",
+      "2026-12-03-preview-live.json#volume_lifecycle.events",
+      "tests/live/volume.py#check"
+    ],
+    "Volume.list": [
+      "2026-12-03-preview-method-retest.json#team_quota_key_volume_snapshot_and_gen2_lifecycle.results[method=Volume.list]",
+      "2026-12-03-preview-live.json#volume_lifecycle.events",
+      "tests/live/volume.py#check"
+    ],
+    "Volume.get_info": [
+      "2026-12-03-preview-method-retest.json#team_quota_key_volume_snapshot_and_gen2_lifecycle.results[method=Volume.get_info]",
+      "2026-12-03-preview-live.json#volume_lifecycle.events",
+      "tests/live/volume.py#check"
+    ],
+    "Volume.update": [
+      "2026-12-03-preview-method-retest.json#team_quota_key_volume_snapshot_and_gen2_lifecycle.results[method=Volume.update]",
+      "2026-12-03-preview-live.json#volume_lifecycle.events",
+      "tests/live/volume.py#check"
+    ],
+    "Volume.delete": [
+      "2026-12-03-preview-method-retest.json#team_quota_key_volume_snapshot_and_gen2_lifecycle.results[method=Volume.delete]"
+    ],
+    "Snapshot.create": [
+      "2026-12-03-preview-method-retest.json#team_quota_key_volume_snapshot_and_gen2_lifecycle.results[method=Snapshot.create]",
+      "tests/live/control.py#owned_snapshot"
+    ],
+    "Snapshot.list": [
+      "2026-12-03-preview-method-retest.json#team_quota_key_volume_snapshot_and_gen2_lifecycle.results[method=Snapshot.list]",
+      "tests/live/control.py#owned_snapshot"
+    ],
+    "Snapshot.get_info": [
+      "2026-12-03-preview-method-retest.json#team_quota_key_volume_snapshot_and_gen2_lifecycle.results[method=Snapshot.get_info]",
+      "tests/live/control.py#owned_snapshot"
+    ],
+    "Snapshot.delete": [
+      "2026-12-03-preview-method-retest.json#team_quota_key_volume_snapshot_and_gen2_lifecycle.results[method=Snapshot.delete]"
+    ],
+    "TemplateCache.create": [
+      "2026-12-03-preview-method-retest.json#template_resource_probes.cache-{sync,async}",
+      "tests/live/template_resources.py"
+    ],
+    "TemplateCache.list": [
+      "2026-12-03-preview-method-retest.json#template_resource_probes.cache-{sync,async}",
+      "tests/live/template_resources.py"
+    ],
+    "TemplateCache.get_info": [
+      "2026-12-03-preview-method-retest.json#template_resource_probes.cache-{sync,async}",
+      "tests/live/template_resources.py"
+    ],
+    "TemplateCache.delete": [
+      "2026-12-03-preview-method-retest.json#template_resource_probes.cache-{sync,async}",
+      "tests/live/template_resources.py"
+    ],
+    "WarmPool.create": [
+      "2026-12-03-preview-method-retest.json#template_resource_probes.warm_pool-{sync,async}",
+      "tests/live/template_resources.py"
+    ],
+    "WarmPool.list": [
+      "2026-12-03-preview-method-retest.json#template_resource_probes.warm_pool-{sync,async}",
+      "tests/live/template_resources.py"
+    ],
+    "WarmPool.get_info": [
+      "2026-12-03-preview-method-retest.json#template_resource_probes.warm_pool-{sync,async}",
+      "tests/live/template_resources.py"
+    ],
+    "WarmPool.update": [
+      "2026-12-03-preview-method-retest.json#template_resource_probes.warm_pool-{sync,async}",
+      "tests/live/template_resources.py"
+    ],
+    "WarmPool.delete": [
+      "2026-12-03-preview-method-retest.json#template_resource_probes.warm_pool-{sync,async}",
+      "tests/live/template_resources.py"
+    ],
+    "sb.is_running": [
+      "owned_base.calls.is_running",
+      "2026-12-03-preview-method-retest.json#data_and_handles.matrix (regional, sync/async), method D01",
+      "tests/live/envd_methods.py#D01"
+    ],
+    "sb.download_url": [
+      "owned_base.calls.download_url",
+      "extra_process_sample.signed_download_query_names",
+      "2026-12-03-preview-method-retest.json#data_and_handles.matrix (regional, sync/async), method D02",
+      "tests/live/envd_methods.py#D02"
+    ],
+    "sb.upload_url": [
+      "owned_base.calls.upload_url",
+      "extra_process_sample.signed_upload_query_names",
+      "2026-12-03-preview-method-retest.json#data_and_handles.matrix (regional, sync/async), method D03",
+      "tests/live/envd_methods.py#D03"
+    ],
+    "sb.get_host": [
+      "owned_base.calls.get_host",
+      "2026-12-03-preview-method-retest.json#data_and_handles.matrix (regional, sync/async), method D04",
+      "tests/live/envd_methods.py#D04"
+    ],
+    "sb.commands.list": [
+      "extra_process_sample.commands_list (failed workstation repeat)",
+      "2026-12-03-preview-method-retest.json#data_and_handles.matrix (regional, sync/async), method D05",
+      "tests/live/envd_methods.py#D05"
+    ],
+    "sb.commands.kill": [
+      "2026-12-03-preview-method-retest.json#data_and_handles.matrix (regional, sync/async), method D06",
+      "tests/live/envd_methods.py#D06"
+    ],
+    "sb.commands.send_stdin": [
+      "2026-12-03-preview-method-retest.json#data_and_handles.matrix (regional, sync/async), method D07",
+      "tests/live/envd_methods.py#D07"
+    ],
+    "sb.commands.close_stdin": [
+      "2026-12-03-preview-method-retest.json#data_and_handles.matrix (regional, sync/async), method D08",
+      "tests/live/envd_methods.py#D08"
+    ],
+    "sb.commands.run": [
+      "owned_base.calls.run",
+      "2026-12-03-preview-method-retest.json#data_and_handles.matrix (regional, sync/async), method D09",
+      "tests/live/envd_methods.py#D09",
+      "2026-12-03-preview-method-retest.json#base_lifecycle.modes.*.commands_run"
+    ],
+    "sb.commands.connect": [
+      "2026-12-03-preview-method-retest.json#data_and_handles.matrix (regional, sync/async), method D10",
+      "tests/live/envd_methods.py#D10"
+    ],
+    "sb.pty.kill": [
+      "2026-12-03-preview-method-retest.json#data_and_handles.matrix (regional, sync/async), method D11",
+      "tests/live/envd_methods.py#D11"
+    ],
+    "sb.pty.send_stdin": [
+      "2026-12-03-preview-method-retest.json#data_and_handles.matrix (regional, sync/async), method D12",
+      "tests/live/envd_methods.py#D12"
+    ],
+    "sb.pty.create": [
+      "2026-12-03-preview-method-retest.json#data_and_handles.matrix (regional, sync/async), method D13",
+      "tests/live/envd_methods.py#D13"
+    ],
+    "sb.pty.connect": [
+      "2026-12-03-preview-method-retest.json#data_and_handles.matrix (regional, sync/async), method D14",
+      "tests/live/envd_methods.py#D14"
+    ],
+    "sb.pty.resize": [
+      "2026-12-03-preview-method-retest.json#data_and_handles.matrix (regional, sync/async), method D15",
+      "tests/live/envd_methods.py#D15"
+    ],
+    "sb.files.read": [
+      "owned_base.calls.read",
+      "2026-12-03-preview-method-retest.json#data_and_handles.matrix (regional, sync/async), method D16",
+      "tests/live/envd_methods.py#D16"
+    ],
+    "sb.files.write": [
+      "owned_base.calls.write",
+      "2026-12-03-preview-method-retest.json#data_and_handles.matrix (regional, sync/async), method D17",
+      "tests/live/envd_methods.py#D17"
+    ],
+    "sb.files.write_files": [
+      "2026-12-03-preview-method-retest.json#data_and_handles.matrix (regional, sync/async), method D18",
+      "tests/live/envd_methods.py#D18",
+      "2026-12-03-preview-live.json (older batch transfer HTTP observations)"
+    ],
+    "sb.files.list": [
+      "owned_base.calls.files_list",
+      "2026-12-03-preview-method-retest.json#data_and_handles.matrix (regional, sync/async), method D19",
+      "tests/live/envd_methods.py#D19"
+    ],
+    "sb.files.exists": [
+      "owned_base.calls.exists",
+      "2026-12-03-preview-method-retest.json#data_and_handles.matrix (regional, sync/async), method D20",
+      "tests/live/envd_methods.py#D20"
+    ],
+    "sb.files.get_info": [
+      "owned_base.calls.get_file_info",
+      "2026-12-03-preview-method-retest.json#data_and_handles.matrix (regional, sync/async), method D21",
+      "tests/live/envd_methods.py#D21"
+    ],
+    "sb.files.remove": [
+      "owned_base.calls.files_remove",
+      "2026-12-03-preview-method-retest.json#data_and_handles.matrix (regional, sync/async), method D22",
+      "tests/live/envd_methods.py#D22"
+    ],
+    "sb.files.rename": [
+      "owned_base.calls.rename",
+      "2026-12-03-preview-method-retest.json#data_and_handles.matrix (regional, sync/async), method D23",
+      "tests/live/envd_methods.py#D23"
+    ],
+    "sb.files.make_dir": [
+      "owned_base.calls.make_dir_first",
+      "owned_base.calls.make_dir_again",
+      "2026-12-03-preview-method-retest.json#data_and_handles.matrix (regional, sync/async), method D24",
+      "tests/live/envd_methods.py#D24"
+    ],
+    "sb.files.watch_dir": [
+      "owned_base.calls.watch_dir",
+      "owned_base.calls.get_new_events",
+      "2026-12-03-preview-method-retest.json#data_and_handles.matrix (regional, sync/async), method D25",
+      "tests/live/envd_methods.py#D25"
+    ],
+    "CommandHandle.disconnect": [
+      "extra_process_sample.disconnect",
+      "2026-12-03-preview-method-retest.json#data_and_handles.matrix (regional, applicable direction), method H01",
+      "tests/live/envd_methods.py#H01"
+    ],
+    "CommandHandle.wait": [
+      "2026-12-03-preview-method-retest.json#data_and_handles.matrix (regional, applicable direction), method H02",
+      "tests/live/envd_methods.py#H02"
+    ],
+    "CommandHandle.kill": [
+      "2026-12-03-preview-method-retest.json#data_and_handles.matrix (regional, applicable direction), method H03",
+      "tests/live/envd_methods.py#H03"
+    ],
+    "CommandHandle.send_stdin": [
+      "2026-12-03-preview-method-retest.json#data_and_handles.matrix (regional, applicable direction), method H04",
+      "tests/live/envd_methods.py#H04"
+    ],
+    "CommandHandle.close_stdin": [
+      "2026-12-03-preview-method-retest.json#data_and_handles.matrix (regional, applicable direction), method H05",
+      "tests/live/envd_methods.py#H05"
+    ],
+    "WatchHandle.stop": [
+      "owned_base.calls.watch_stop",
+      "2026-12-03-preview-method-retest.json#data_and_handles.matrix (regional, applicable direction), method H06",
+      "tests/live/envd_methods.py#H06"
+    ],
+    "WatchHandle.get_new_events": [
+      "owned_base.calls.get_new_events",
+      "2026-12-03-preview-method-retest.json#data_and_handles.matrix (regional, applicable direction), method H07",
+      "tests/live/envd_methods.py#H07"
+    ],
+    "FileStreamReader.close": [
+      "2026-12-03-preview-method-retest.json#data_and_handles.matrix (regional, applicable direction), method H08",
+      "tests/live/envd_methods.py#H08"
+    ],
+    "AsyncFileStreamReader.aclose": [
+      "2026-12-03-preview-method-retest.json#data_and_handles.matrix (regional, applicable direction), method H09",
+      "tests/live/envd_methods.py#H09"
+    ],
+    "WriteInfo.from_dict": [
+      "local.results.WriteInfo.from_dict",
+      "2026-12-03-preview-method-retest.json#data_and_handles.matrix (regional, applicable direction), method H10",
+      "tests/live/envd_methods.py#H10"
+    ],
+    "CloudPaginator.next_items": [
+      "reads.paginator"
+    ],
+    "Template.from_image": [
+      "local.results.Template.from_image"
+    ],
+    "TemplateRecipe.run_cmd": [
+      "local.results.TemplateRecipe.run_cmd"
+    ],
+    "TemplateRecipe.set_user": [
+      "local.results.TemplateRecipe.set_user"
+    ],
+    "TemplateRecipe.set_workdir": [
+      "local.results.TemplateRecipe.set_workdir"
+    ],
+    "TemplateRecipe.set_envs": [
+      "local.results.TemplateRecipe.set_envs"
+    ],
+    "TemplateRecipe.set_start_cmd": [
+      "local.results.TemplateRecipe.set_start_cmd"
+    ],
+    "TemplateRecipe.set_ready_cmd": [
+      "local.results.TemplateRecipe.set_ready_cmd"
+    ],
+    "FileContent.from_path": [
+      "local.results.FileContent.from_path"
+    ],
+    "FileContent.from_base64": [
+      "local.results.FileContent.from_base64"
+    ],
+    "FileContent.open": [
+      "local.results.FileContent.open"
+    ],
+    "CurrentSandboxConnection.from_response": [
+      "local.results.CurrentSandboxConnection.from_response",
+      "2026-12-03-preview-method-retest.json#data_and_handles.binding",
+      "src/agent_sandbox_sdk/_data.py#CurrentSandboxConnection.from_response",
+      "tests/live/envd_methods.py"
+    ]
+  }
+}
