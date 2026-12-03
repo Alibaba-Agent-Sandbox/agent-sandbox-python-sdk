@@ -1,5 +1,6 @@
 """Offline failure and ownership checks for the opt-in envd acceptance programs."""
 import importlib.util
+import json
 import subprocess
 import sys
 from pathlib import Path
@@ -20,7 +21,13 @@ def test_invalid_or_inapplicable_selection_fails_before_reading_credentials(tmp_
     assert result.returncode == 2 and not output.exists()
 
 
-def test_malformed_successful_create_is_reconciled_by_unique_marker(monkeypatch):
+@pytest.mark.parametrize(("options", "expected_template"), [
+    ([], "base"),
+    (["--template-id", "team-approved-generation-two"], "team-approved-generation-two"),
+])
+def test_malformed_successful_create_is_reconciled_by_unique_marker(
+    monkeypatch, tmp_path, options, expected_template
+):
     spec = importlib.util.spec_from_file_location("envd_current", PROGRAM_DIR / "envd_current.py")
     module = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(module)
@@ -32,11 +39,12 @@ def test_malformed_successful_create_is_reconciled_by_unique_marker(monkeypatch)
     allocated = []
 
     def service(request):
-        import json
         seen.append((request.method, request.url.path))
         if request.method == "POST":
             # An accepted write loses its instance ID from the response.
-            allocated.append({"sandboxID": "owned", "metadata": json.loads(request.content)["metadata"]})
+            payload = json.loads(request.content)
+            assert payload["templateID"] == expected_template
+            allocated.append({"sandboxID": "owned", "metadata": payload["metadata"]})
             return httpx.Response(201, json={})
         if request.url.path == "/sandboxes":
             return httpx.Response(200, json=[{"sandboxID": "borrowed", "metadata": {}}, *allocated])
@@ -47,16 +55,17 @@ def test_malformed_successful_create_is_reconciled_by_unique_marker(monkeypatch)
         return client_type(transport=httpx.MockTransport(service), base_url=kwargs["base_url"])
 
     monkeypatch.setattr(module.httpx, "Client", client)
-    report = {}
-    with pytest.raises(KeyError, match="sandboxID"), module.owned_instance(report):
-        pytest.fail("malformed create was presented as a usable connection")
+    output = tmp_path / "results"
+    monkeypatch.setattr(sys, "argv", ["envd_current.py", "--output-dir", str(output), *options])
+    assert module.main() == 1
+    report = json.loads((output / "control.json").read_text())
+    assert report["error"] == "KeyError" and "workers" not in report
     assert seen == [("GET", "/sandboxes"), ("POST", "/sandboxes"), ("GET", "/sandboxes"),
                     ("DELETE", "/sandboxes/owned"), ("GET", "/sandboxes/owned")]
     assert report["uncertain_create_matches"] == 1 and report["independent_final_get"] == 404
 
 
 def test_no_cloud_credentials_records_method_run_as_not_executed(tmp_path):
-    import json
     import os
     env = {k: v for k, v in os.environ.items() if k not in {"E2B_API_KEY", "E2B_DOMAIN", "E2B_API_URL"}}
     output = tmp_path / "envd"
@@ -79,7 +88,6 @@ def test_create_with_unrelated_response_identity_cleans_only_the_marked_allocati
     unrelated = {"sandboxID": "not-ours", "metadata": {"owner": "another"}}
 
     def service(request):
-        import json
         if request.method == "POST":
             metadata = json.loads(request.content)["metadata"]
             allocated.append({"sandboxID": "ours", "metadata": {**metadata, "service": "extra"}})
