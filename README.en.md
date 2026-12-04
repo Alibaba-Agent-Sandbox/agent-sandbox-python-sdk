@@ -2,7 +2,7 @@
 
 [简体中文](https://github.com/Alibaba-Agent-Sandbox/agent-sandbox-python-sdk/blob/main/README.md)
 
-Use Python to manage resources in the Alibaba Cloud Agent Sandbox Express service. Connect with `client.Sandbox` or `client.AsyncSandbox` to run commands, read and write files, and open a terminal through `commands`, `files`, and `pty`.
+Create an Alibaba Cloud Agent Sandbox Express instance from a template, then run commands, work with files, or open a terminal inside it. Use `client.Sandbox` for synchronous calls or `client.AsyncSandbox` for asynchronous calls.
 
 ## Install from source
 
@@ -19,27 +19,43 @@ python -c "import agent_sandbox_sdk; print(agent_sandbox_sdk.__version__)"
 
 The last command imports the SDK locally and prints the installed package version, `0.0.1rc0`. It runs without cloud credentials.
 
-## List teams
+## Create a sandbox from a template and run Python
 
-This read-only example uses the team list endpoint in Hangzhou. Before starting Python, configure an Alibaba Cloud RAM identity permitted to call `sandbox:ListTeams`. The Alibaba Cloud credential chain supports roles and temporary STS credentials. [Python credential configuration (Chinese)](https://help.aliyun.com/zh/sdk/developer-reference/v2-manage-python-access-credentials)
+For a first run, use the `base` template. To create your own, select your team in the Hangzhou region of the Express console and open **Sandbox Templates → Create Template**. Enter a template name, select the runtime and resource configuration, choose the **Base Runtime** public image, and submit. When the build status is **Ready**, copy the template ID from **Basic Information** on its details page and set it as `SANDBOX_TEMPLATE_ID`. [Create a template in the console](https://help.aliyun.com/en/agent-sandbox/console-management-custom-templates)
+
+Ask the administrator of your team in Hangzhou for the team ID and an API key for that team. Set them as `SANDBOX_TEAM_ID` and `SANDBOX_API_KEY`, respectively. Save the code below as `hello_sandbox.py` and run `python hello_sandbox.py` in your activated virtual environment. [Credential setup (Chinese)](https://github.com/Alibaba-Agent-Sandbox/agent-sandbox-python-sdk/blob/main/docs/configuration.md#配置-team-api-key)
 
 ```python
+import os
+
 from agent_sandbox_sdk import AgentSandbox
 
-client = AgentSandbox(endpoint="sandbox.cn-hangzhou.aliyuncs.com")
-teams = client.Team.list(page_size=10).next_items()
-print(f"{len(teams)} team(s)")
-for team in teams:
-    print(team.team_name)
+team_id = os.environ["SANDBOX_TEAM_ID"]
+client = AgentSandbox(
+    endpoint="sandbox.cn-hangzhou.aliyuncs.com",
+    api_key=os.environ["SANDBOX_API_KEY"],
+    api_key_team_id=team_id,
+)
+sandbox = client.Sandbox.create(
+    team_id=team_id,
+    template_id=os.environ.get("SANDBOX_TEMPLATE_ID", "base"),
+    timeout=120,
+)
+try:
+    sandbox.files.write("/tmp/hello.py", 'print("Hello from the sandbox!")\n')
+    result = sandbox.commands.run("python3 /tmp/hello.py")
+    print(result.stdout, end="")
+finally:
+    sandbox.kill()
 ```
 
-`next_items()` fetches the first page. The example prints the number of teams on that page and their names. An identity with no visible teams may receive an empty page.
+Output
 
-Sandbox control operations such as creating or connecting to an instance use a Team API key in this preview. Supply an existing key as `api_key` with its `api_key_team_id`. With RAM credentials alone, the SDK looks for a single active key whose value the service allows it to read in the selected team. Commands and file operations use the instance’s envd token. [Configure RAM credentials and Team API keys (Chinese)](https://github.com/Alibaba-Agent-Sandbox/agent-sandbox-python-sdk/blob/main/docs/configuration.md)
+```text
+Hello from the sandbox!
+```
 
-To create an instance with this preview, supply the ID of an existing template available to the team. The five `Template` cloud operations and `Sandbox.allocate_l4_endpoint` raise `PreviewUnsupportedError` before sending a request. For `Template.list`, the error occurs when fetching the first page.
-
-Use the corresponding Alibaba Cloud POP APIs directly to manage custom domains, resource groups and resource tags, or to query metrics and resource usage. [Native POP operations (Chinese)](https://github.com/Alibaba-Agent-Sandbox/agent-sandbox-python-sdk/blob/main/docs/configuration.md#原生-pop-操作)
+`sandbox.kill()` releases the instance created by the example. You can reuse a custom template or delete it from the console when you are done.
 
 ## Documentation and contributing
 
