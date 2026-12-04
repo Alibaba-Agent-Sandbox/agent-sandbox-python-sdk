@@ -277,6 +277,8 @@ client = AgentSandbox(endpoint=os.environ["SANDBOX_POP_ENDPOINT"])
 
 同步入口从 `client.资源` 取用。异步入口用 `client.Async资源`，如 `await client.AsyncTeam.get_info(team_id=team_id)`。`list` 在同步和异步两种模式下立即返回分页器；访问下一页分别用 `pages.next_items()`、`await pages.next_items()`。当前页是 `pages.last_result`，HTTP 元数据是 `pages.last_metadata`。所有控制方法均支持仅限关键字的 `request_timeout: float | None`（单次 HTTP 请求超时秒数）及 `api_headers: dict[str, str] | None`（额外请求头）。省略时继承客户端配置。
 
+服务错误抛出 `CloudApiError`。从 `exc.headers.get("retry-after")` 读取服务提供的等待时间，HTTP 头以小写键和字符串值返回。预热池删除返回 202 时，从 `result.api_metadata.headers` 获取 `retry-after` 和进度路径 `location`。可用原 Team 和模板 ID 调用 `WarmPool.get_info` 查询。三个创建操作的 `client_token` 由调用方在首次请求时提供，重试同一业务请求时保持原值。SDK 不自动重放不确定的写入。
+
 参数表中 JSON 表示请求体根字段，嵌套输入使用 Python 蛇形键，SDK 将其编码成列出的 wire 名。业务字典如 `metadata`、`env_vars` 的自定义键保持原样。模型名在本页末尾的字段字典展开。服务可省略的输出字段由 `UNSET` 表示。不要记录 `api_key_value`、`access_token`、`traffic_access_token` 或私钥。"""]
     used = set()
     groups = ["Team", "ApiKey", "Quota", "Sandbox", "Template", "Snapshot", "Volume", "TemplateCache", "WarmPool", "CustomDomain"]
@@ -311,6 +313,15 @@ client = AgentSandbox(endpoint=os.environ["SANDBOX_POP_ENDPOINT"])
                 data = resolved(schema, definitions)
                 ret = ", ".join(f"{wire}: {shape_type(value)}" for wire, value in data.get("properties", {}).items())
                 lines.append(f"**HTTP JSON 根字段**　`{ret}`。" if ret else "**HTTP 响应体**　合同未定义 JSON 字段。")
+            header_status = {}
+            for status, response in op["responses"].items():
+                if "$ref" in response:
+                    response = components["responses"][ref_name(response)]
+                for name in response.get("headers", {}):
+                    header_status.setdefault(name, []).append(status)
+            if header_status:
+                detail = "，".join(f"`{name}`（HTTP {' / '.join(codes)}）" for name, codes in header_status.items())
+                lines.append(f"**声明的响应头**　{detail}。")
             lines.extend(["", "| Python 参数 | wire 字段 | 位置 | 类型或子结构 | 传参 | 约束或编码 |", "| --- | --- | --- | --- | --- | --- |"])
             for name, wire, location, typ, required, limits in root_parameters(path_item, op, components):
                 if wire in NULL_INPUTS.get(action, set()) and "None" not in typ:

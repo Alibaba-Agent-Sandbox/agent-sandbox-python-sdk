@@ -87,6 +87,26 @@ print(new.team.name)
 # 创建持久 Team 会产生真实资源。用 result.team.team_id 识别、管理自己创建的 Team。
 ```
 
+### 嵌套字段、读写方向与单位
+
+表中的 Python 字段是对应父对象下的相对路径。preview 的 Template 云操作、Sandbox 的 IAM 和挂载等会在提交前拒绝；这类旧字段是已声明的参数，已有本地配置可以迁移，并无相应的 preview 云结果可复制。
+
+| 对象 / 操作 | preview 中实际可读或可写的值 | 迁移到 0.0.1 |
+| --- | --- | --- |
+| Sandbox 详情、列表的规格 | `CurrentSandboxInfo` 公开 `sandbox_id/state/template_id/started_at/end_at/envd_version/metadata`，其余响应字段保留原始 wire 键在 `extra_fields`。没有标准化的 CPU、内存、磁盘属性。 | `SandboxInfo.cpu` 是实例实际 vCPU 数，可为小数。`memory_size`、`disk_size` 都是 **MB 整数**。历史实例缺失时为 `UNSET`。`team_id/state/on_timeout/auto_resume` 随实例身份返回；详情和列表均没有 `envd_version`。`metadata` 省略时为 `UNSET`；在旧版详情它还可能是显式 `None`。不要由模板默认规格或实例健康状态代填。 |
+| Sandbox 连接与分页 | `sb.result` 为 `CurrentSandboxConnection`，直接读 `.sandbox_id/.domain/.envd_version/.envd_access_token`；列表实体是数组，续页取响应头 `x-next-token`。 | `sb.result.sandbox.sandbox_id/domain/access_token` 位于连接信封内，同时带可选 `traffic_access_token`。`sb.sandbox_id` 仍可直接读。列表取 JSON `sandboxes/maxResults/nextToken`，SDK 分页器负责续页。 |
+| Sandbox 出站网络 | `network.rules[host][0].transform.headers` 可传整组 Header。创建的 `network.allow_internet_access` 转为旧请求的顶层开关；更新仅能选网络一组。preview 会拒绝 `tls_skip_verify`、`header_value_replacements`。 | 创建和更新均可提交 `rules[host][0].transform`，额外支持 `tls_skip_verify`、`header_value_replacements=[{"placeholder": ..., "value": ...}]`。使用跳过 TLS 校验的选项要按合同指明 HTTPS 目标端口。读取的 `sandbox.network` 只列 `allow_public_traffic/mask_request_host/allow_internet_access/allow_out/deny_out`；写入的替换内容、秘密及完整规则无对应读属性。 |
+| Sandbox IAM / VPC / 挂载 | preview 不能以 `metadata` 保留键或 `@fc.sandbox.identity` 网络规则携带平台身份，亦不提交 `iam`、端口转发 VPC、卷或 Layer 挂载。 | `iam.managed_identity.name` 必填，可配置 `session_policy/role_domains/fail_strategy/oauth`；OAuth 的 `m2m/user_federation` 分支包含对应 provider 配置。此身份在创建时设置。`ingress_vpc_config` 用于端口转发、`egress_vpc_config` 用于出口，使用 `vpc_id/security_group_id/v_switch_ids`。`volume_mounts=[{"name": ..., "path": ...}]` 使用卷名和实例内路径；`layer_template_mounts=[{"mount_dir": ..., "layer_templates": [{"layer_template_id": ...}]}]` 使用 Layer 模板 ID。这些写入结构没有逐项出现在 Sandbox 详情中。 |
+| 治理标签与用户 metadata | preview 的 Snapshot 创建/列表筛选接收 `resource_tags=[{"key": ..., "value": ...}]`，返回的 Snapshot 标签已是 `tag_key/tag_value`。模板的旧预留输入也使用 `key/value`；Sandbox preview 不能按治理标签创建/过滤。 | 写入或筛选 Snapshot、Template、Sandbox 均使用 `[{"tag_key": "app", "tag_value": "reports"}]`，wire 为 `tagKey/tagValue`。收到的条目也读 `.tag_key/.tag_value`。`metadata`、`env_vars` 仍是用户自定义的字符串字典，里面的键保持原样。 |
+| 普通 Template 构建 / 镜像仓库 | 旧预留构建配置有 `acr_instance_id` 和 `registry_config.network_config`，旧步骤类型曾列出 `force`。本地配方可组成 `type/args`。 | 服务根据 `build_config.image` 解析 ACR，移除 `acr_instance_id`。创建时将构建网络放到 `build_config.vpc_config`；更新/读回则为 `build_config.network_config`。这处网络使用单个 `v_switch_id`。普通模板写入的 `registry_config` 可含 `auth_config.user_name/password`、`cert_config.insecure`；读对象没有 `registry_config`。步骤只接收 `type/args`，`os_type` 仅在创建时设定。 |
+| Template 运行时 / Layer | 普通模板旧预留 `runtime_config.ingress_vpc_bindings`；Layer 曾有同名的运行时输入，以及 `build_config.acr_instance_id`。 | 普通模板改用 `runtime_config.allowed_vpcs`，出口 VPC 仍在 `egress_vpc_config`。创建的 `cpu` 业务约束为正整数核数，`memory_size/disk_size` 单位均为 MB。Layer 只提供 `image`、`registry_config.auth_config`、`vpc_config` 三类构建输入，不能把旧 Layer 运行时入站绑定原样提交。 |
+| Volume 挂载身份 / 存储类型 | `mount_config.role/vpc_config` 位于嵌套对象中。OSS、Agentic Bucket、AgenticFS 模型虽列字段，是否必填部分依服务。 | `role` 和 `vpc_config` 提到卷根，`vpc_config.v_switch_ids` 是列表。OSS 供应配置须有 `bucket_name/endpoint`；Agentic Bucket 还须有 `agentic_bucket`。两种的 `bucket_path`、`read_only` 保留。AgenticFS 的写入对象含必需 `server_addr` 及可选 `user_id/group_id`；详情另可读 `agentic_space_id/access_point_id/file_system_id`，这些原有读侧字段依旧不是写参数。 |
+| Volume 的 JuiceFS 凭证 | `juice_fs_volume_config.volume_name` 标识 JuiceFS 卷，预览版的输入和输出模型都声明 `token`。字段声明不保证服务会返回凭据。 | 改为 `juice_fs_volume_config.name`。提交这个配置时 `name/base_url/token` 必填，`remote_dir/args` 可省。`token` 只写，返回对象只可读取 `name/base_url/remote_dir/args`。更新存储对象时从调用方凭据来源准备 token，不能把查询返回值直接序列化后写回。 |
+| Quota 已占用量与限制 | 配置的 `quota.cpu_cores/memory_gb` 是整数；用量的 `usage.cpu_cores/memory_gb` 可含小数，内存单位为 GB；preview 更新的并发参数可以显式传 `None` 保留。 | 上限 `quota.cpu` 按整核配置，已占用的 `usage.cpu` 允许小数；两处 `memory_size` 均为 MB。`usage.scaling_cpu_per_minute` 是独占额度中已消耗尚未回补的核数，可为 0、小数或缺失。新字段 `usage.create_sandbox_concurrency` 仍指**基于快照创建实例**已占用的并发。四项并发调整传整数；想保留某维度就省略它。仅 `scaling_cpu_per_minute` 的新输入结构显式允许 `None`。 |
+| ApiKey 明文 / 来源 | `api_key_value` 为服务实际返回的明文，`api_key_mask` 为展示值。杭州 preview 签发/轮换返回过可用明文，列表返回掩码；一次详情能读到当前 Key，不构成其他部署的保证。 | 从 `result.api_key` 分别读取 `api_key_id/api_key_value/api_key_mask`；服务省略明文时该字段为 `UNSET`。名单成员 `ip_address/description` 的结构保留。`allowed_vpcs` 作用于 Key 的管控流量；重置保留该集合。不要把掩码作为实例访问凭据，也不要把该集合当作模板的入站 VPC 绑定。 |
+| Snapshot 规格与来源 | 读取 `result.snapshot.cpu_count/memory_mb/source_sandbox_id`、`created_time/expired_time` 和 `resource_tags`。 | 这些 Snapshot 字段在新版保持，其中 `cpu_count` 是数值、`memory_mb` 是 MB 整数；与新 Sandbox 规格的 `cpu/memory_size` 拼写不同。创建输入 `snapshot_retention` 是秒数，读取返回到期时间 `expired_time`，不能从未提供的时间戳反推用户输入。 |
+| 缓存、预热池 | 缓存详情读取 `progress/image_digest/image_size_mb/ready_time`；池配置使用 `capacity_policy.min_ready_sandboxes` 与 `scheduled_policies`。 | 这些嵌套字段保持。计划项继续使用 `name/schedule_expression/start_time/end_time/time_zone/target`。详情的 `target_capacity/ready/preparing/releasing/current_error` 与池列表的配置摘要分别读取。 |
+
 ### 分页与编码
 
 - preview 的 Team/ApiKey 采用 `page_number`、`page_size`；0.0.1 全部列表用 `max_results`、`next_token`。`total` 在目标 Team 列表可选，ApiKey 列表没有它。跨版本或变更 Team、筛选条件时从首页重新查询，所有页使用相同查询条件。
@@ -115,7 +135,7 @@ preview 在杭州创建卷/快照时收到过 HTTP 201，现行 SDK 接受有资
 - preview 只能用 `template_id` 创建。目标创建要求 `template_id`、`template_name`、`snapshot_id`、`snapshot_name` 四选一。新增可传 `on_timeout`（`kill`、`pause`、`pause_filesystem`）、`auto_resume`、`idle_timeout`、`paused_retention`、`iam`、`ingress_vpc_config`、`egress_vpc_config`、`volume_mounts`、`layer_template_mounts`、`resource_tags`、可选自定义 `sandbox_id` 和 `client_token`。`metadata` 只容纳用户键值；挂载/身份/入站和出站配置按类型化字段填写。挂载按 Team 内的卷名 `name` 和实例内目录 `path`。创建时固定安全访问。
 - preview 的网络/时长分两种调用，一次只传一个组；目标用单个 `Sandbox.update` PATCH 同时传 `timeout`、`idle_timeout`、`network`、`volume_mounts` 中至少一项。省略某组时保留；网络全量替换，组内省略会清空原配置；挂载须提交完整目标列表，保留原绑定和顺序，仅末尾追加。计时器可单独更改，`idle_timeout=None` 清除显式空闲计时。服务承诺一次校验、一次运行时更新，持久化投影最终一致。网络 GET 的创建投影不能单独证明运行时网络已经切换。
 - 创建的 `timeout` 为秒，0 或省略沿用服务默认值，正数不足 60 按 60 处理，上限 604800。更新/显式连接范围是 1–604740 秒；连接时省略为 300 秒，只能延长当前剩余寿命。显式空闲时长须小于归一化后的总时长；保留期、空闲时间与网络效果依赖网关落地。暂停、快照和快照资源自身的状态分别处理。
-- 只有 `Sandbox.create`、`Template.create`、`Snapshot.create` 声明 `client_token`。同一账号、Team、创建操作内，24 小时内重试须复用首次的 token 和相同参数，重试仍需鉴权。不同 token 或窗口已过可再次创建。合同将后端去重标为待实现；遇到写入结果未知，先按资源 ID/唯一名称及配置核对。SDK 不为普通写操作生成统一的幂等头或主动重放。`Retry-After` 等响应头从 `api_metadata.headers` 获取；配额/限流信息由各操作的实际响应提供。
+- 只有 `Sandbox.create`、`Template.create`、`Snapshot.create` 声明 `client_token`。同一账号、Team、创建操作内，24 小时内重试须复用首次的 token 和相同参数，重试仍需鉴权。不同 token 或窗口已过可再次创建。合同将后端去重标为待实现；遇到写入结果未知，先按资源 ID/唯一名称及配置核对。SDK 不为普通写操作生成统一的幂等头或主动重放。八个 Sandbox 操作的 429、503 和五个 WarmPool 操作的 503 声明了 `Retry-After`。失败会抛出 `CloudApiError`，可用 `exc.headers.get("retry-after")` 读取秒数。预热池删除成功 HTTP 202 的 `result.api_metadata.headers` 可取 `retry-after` 和 `location`；随后用同一 Team 调用 `WarmPool.get_info` 查询清理进度。两种入口返回的 HTTP 头值均为字符串。合同未给所有操作定义通用的 `Should-Retry` 或 `Rate-limit-*` 响应头。
 
 ### Template 创建与更新
 
@@ -159,6 +179,8 @@ data = after.Sandbox(
 command = data.commands.run("printf ready")
 print(command.stdout)
 ```
+
+从现行杭州服务取得真实实例身份、版本和令牌后，0.0.1 安装包用它们绑定了真实 envd。二代 0.6.1 在同地域客户端上可同步、异步执行实例数据方法；受保护实例的文件 URL 单独请求返回 403，携带正确实例令牌的下载和上传返回 200。0.5.2 上写入后读取了相同字节。目标 POP 创建与环境发现仍依赖地域部署。
 
 针对新连接的实例令牌重新绑定并从新句柄取 `commands/files/pty`。文件内容继续用 `str`、`bytes` 或打开的 IO；`sb.files.write("/tmp/a", "a.txt")` 写入字符串 `a.txt`。发送本机文件用 `with FileContent.open(local_path) as f: sb.files.write(remote_path, f)`，发送 Base64 二进制用 `FileContent.from_base64(encoded)`。更新域名证书时把转换后的 PEM 文本传入 `cert_config.certificate/private_key`。公网文件 URL 和业务路由分别遵循实例的保护策略。`is_running()` 查询 envd 健康；生命周期 `running` 本身不能回答命令流、文件或业务端口是否已就绪。
 

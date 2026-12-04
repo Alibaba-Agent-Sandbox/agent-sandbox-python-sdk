@@ -1,12 +1,12 @@
 # 实例方法和本地工具的输入与返回
 
-实例示例注明各次运行的来源。下列成组的历史样本取自 `0.0.1-preview` 的实际运行；0.0.1 安装包在同地域真实 envd 的字节往返另见[文件输入和实际返回](data.md#文件输入和实际返回)。两版使用同一基础 E2B Python `2.51.0`。文件、命令和终端的输出保留当次真实取值，实例标识、主机、令牌和内存地址用尖括号脱敏。文中 `Template().from_image`、六个配方步骤、三个 `FileContent` 方法和 `WriteInfo.from_dict` 的输入也已在目标版安装包运行，打印结果保持一致，地址仍按相同规则脱敏。在 `0.0.1` 重跑远端方法前，先取得目标 POP 创建或连接结果，再绑定同一实例经确认的 envd 版本和地址。[实例绑定与版本条件](data.md)
+以下示例给出传入的 Python 代码和同一次运行打印的结果。实例操作及进程、终端、文件流句柄样例使用 0.0.1 安装包、E2B Python 2.51.0 和杭州二代实例的 envd 0.6.1。实例由现行服务创建，安装包使用该实例的真实访问令牌、实际版本和已核实的 HTTPS 路由绑定。实例、域名、签名、签名到期值和内存地址用尖括号脱敏。代码里明确选择了字段的示例，只打印这些字段。模板配方、`FileContent` 和 `WriteInfo.from_dict` 的输出另在已安装的目标 wheel 上运行核对。[绑定自己的实例](data.md)
 
 ## Sandbox 数据方法
 
 下列示例中的 `sb` 是已连接的 `Sandbox` 或 `AsyncSandbox`。异步实例在调用远端方法时使用 `await`。`get_host`、`download_url`、`upload_url` 在两种实例上都直接返回字符串。使用签名 URL 时，请求还需满足目标实例的访问策略。
 
-本节示例由杭州同地域客户端访问私有 `base` 实例的公网 envd `0.5.2`。从工作站访问时，列进程和建立 PTY 均出现过超时。文件示例共用实例内目录 `/tmp/preview-sdk-docs`。用 `files.make_dir` 创建该目录，用 `files.write` 写入 `doc.bin`，用 `files.write_files` 写入 `first.txt` 和 `second.txt`，即可运行后续查询、重命名、删除和读取流的示例。监听示例展示了首次写入 `event.txt` 时的同一组事件，单独复现可以使用空目录。终端使用 `from e2b import PtySize`。异步读取流示例中的 `async_sb` 是连接同一实例的 `AsyncSandbox`。
+文件示例共用实例内目录 `/tmp/target-sdk-docs`。先运行 `files.make_dir`、`files.write` 和 `files.write_files` 的示例，再执行读取、列目录、重命名和删除。监听示例在自己的等待期限内采集 `event.txt` 的实际事件，次数和先后可随运行变化。终端示例使用 `from e2b import PtySize`。异步读取流示例中的 `async_sb` 连接同一实例。
 
 ### 参数和返回对象
 
@@ -53,16 +53,16 @@ True
 **输入**
 
 ```python
-print(repr(sb.download_url("/tmp/preview-sdk-docs/doc.bin", use_signature_expiration=60)))
+print(repr(sb.download_url("/tmp/target-sdk-docs/doc.bin", use_signature_expiration=60)))
 ```
 
 **运行输出**
 
 ```text
-'https://49983-<sandbox-id>.cn-hangzhou.e2b.fc.aliyuncs.com/files?path=%2Ftmp%2Fpreview-sdk-docs%2Fdoc.bin&signature=<signature>&signature_expiration=1796357310'
+'https://49983-<sandbox-id>.<sandbox-domain>/files?path=%2Ftmp%2Ftarget-sdk-docs%2Fdoc.bin&signature=<signature>&signature_expiration=<signature-expiration>'
 ```
 
-返回值是包含签名的 URL 字符串。示例隐藏了实例 ID 和签名。受保护实例上，单独用签名 URL 执行 GET 曾返回 403；加上同一实例的 `X-Access-Token` 后，下载返回 200。
+返回值是包含签名的 URL 字符串。示例隐藏了实例 ID、域名、签名和签名到期值。受保护实例上，单独用签名 URL 执行 GET 曾返回 403；加上同一实例的 `X-Access-Token` 后，下载返回 200。
 
 <a id="sb-upload_url"></a>
 
@@ -73,16 +73,16 @@ print(repr(sb.download_url("/tmp/preview-sdk-docs/doc.bin", use_signature_expira
 **输入**
 
 ```python
-print(repr(sb.upload_url("/tmp/preview-sdk-docs/doc.bin", use_signature_expiration=60)))
+print(repr(sb.upload_url("/tmp/target-sdk-docs/doc.bin", use_signature_expiration=60)))
 ```
 
 **运行输出**
 
 ```text
-'https://49983-<sandbox-id>.cn-hangzhou.e2b.fc.aliyuncs.com/files?path=%2Ftmp%2Fpreview-sdk-docs%2Fdoc.bin&signature=<signature>&signature_expiration=1796357310'
+'https://49983-<sandbox-id>.<sandbox-domain>/files?path=%2Ftmp%2Ftarget-sdk-docs%2Fdoc.bin&signature=<signature>&signature_expiration=<signature-expiration>'
 ```
 
-返回值是包含签名的 URL 字符串。示例隐藏了实例 ID 和签名。上传使用 multipart POST。在受保护实例上，单用签名 URL 曾返回 403。加上同一实例的 `X-Access-Token` 后，0.5.2 返回 201，0.6.1 返回 200，两次均已读回上传的字节。
+返回值是包含签名的 URL 字符串。示例隐藏了实例 ID、域名、签名和签名到期值。上传使用 multipart POST。在受保护实例上，单用签名 URL 曾返回 403。加上同一实例的 `X-Access-Token` 后，0.5.2 返回 201，0.6.1 返回 200，两次均已读回上传的字节。
 
 <a id="sb-get_host"></a>
 
@@ -99,7 +99,7 @@ print(repr(sb.get_host(49983)))
 **运行输出**
 
 ```text
-'49983-<sandbox-id>.cn-hangzhou.e2b.fc.aliyuncs.com'
+'49983-<sandbox-id>.<sandbox-domain>'
 ```
 
 可以把返回的主机名与 `https://` 拼接以访问该端口。这里传入的是 envd 端口；业务端口遵循自己的访问策略。
@@ -121,7 +121,7 @@ print(repr([{"pid": p.pid, "cmd": p.cmd, "args": p.args} for p in rows if p.pid 
 **运行输出**
 
 ```text
-[{'pid': 3, 'cmd': '/bin/bash', 'args': ['-l', '-c', 'exec sleep 30']}]
+[{'pid': 578, 'cmd': '/bin/bash', 'args': ['-l', '-c', 'exec sleep 30']}]
 ```
 
 `rows` 是 `list[ProcessInfo]`。示例只打印本次启动的进程，并选取其 PID、命令和参数。Python 属性可通过 `p.pid`、`p.cmd`、`p.args` 读取。
@@ -235,7 +235,7 @@ print(repr(resumed.wait()))
 **运行输出**
 
 ```text
-{'type': 'CommandHandle', 'pid': 10}
+{'type': 'CommandHandle', 'pid': 589}
 CommandResult(stderr='', stdout='received:reconnected', exit_code=0, error=None)
 ```
 
@@ -305,7 +305,7 @@ print(repr({"type": type(term).__name__, "pid": term.pid}))
 **运行输出**
 
 ```text
-{'type': 'CommandHandle', 'pid': 11}
+{'type': 'CommandHandle', 'pid': 629}
 ```
 
 同步接口返回 `CommandHandle`，示例打印类型和 PID。异步接口在创建时传 `on_data`，返回 `AsyncCommandHandle`。
@@ -332,7 +332,7 @@ print(repr(t.wait().exit_code))
 **运行输出**
 
 ```text
-{'type': 'CommandHandle', 'pid': 13}
+{'type': 'CommandHandle', 'pid': 647}
 0
 ```
 
@@ -373,7 +373,7 @@ None
 **输入**
 
 ```python
-print(repr(sb.files.read("/tmp/preview-sdk-docs/doc.bin", format="bytes", request_timeout=8)))
+print(repr(sb.files.read("/tmp/target-sdk-docs/doc.bin", format="bytes", request_timeout=8)))
 ```
 
 **运行输出**
@@ -393,16 +393,16 @@ bytearray(b'A\x00\xff\n')
 **输入**
 
 ```python
-print(repr(sb.files.write("/tmp/preview-sdk-docs/doc.bin", b"A\x00\xff\n", request_timeout=8)))
+print(repr(sb.files.write("/tmp/target-sdk-docs/doc.bin", b"A\x00\xff\n", request_timeout=8)))
 ```
 
 **运行输出**
 
 ```text
-WriteInfo(name='doc.bin', type=None, path='/tmp/preview-sdk-docs/doc.bin', metadata=None)
+WriteInfo(name='doc.bin', type=<FileType.FILE: 'file'>, path='/tmp/target-sdk-docs/doc.bin', metadata=None)
 ```
 
-返回 `WriteInfo`。本次写响应的 `type` 和 `metadata` 均为 `None`。可用 `result.path` 取实例内路径。
+返回的 `WriteInfo` 给出实例内的文件名和路径。本次 `type` 为 `FileType.FILE`，`metadata` 为 `None`。
 
 <a id="sb-files-write_files"></a>
 
@@ -413,13 +413,13 @@ WriteInfo(name='doc.bin', type=None, path='/tmp/preview-sdk-docs/doc.bin', metad
 **输入**
 
 ```python
-print(repr(sb.files.write_files([{"path": "/tmp/preview-sdk-docs/first.txt", "data": "first"}, {"path": "/tmp/preview-sdk-docs/second.txt", "data": "second"}], request_timeout=8)))
+print(repr(sb.files.write_files([{"path": "/tmp/target-sdk-docs/first.txt", "data": "first"}, {"path": "/tmp/target-sdk-docs/second.txt", "data": "second"}], request_timeout=8)))
 ```
 
 **运行输出**
 
 ```text
-[WriteInfo(name='first.txt', type=None, path='/tmp/preview-sdk-docs/first.txt', metadata=None), WriteInfo(name='second.txt', type=None, path='/tmp/preview-sdk-docs/second.txt', metadata=None)]
+[WriteInfo(name='first.txt', type=<FileType.FILE: 'file'>, path='/tmp/target-sdk-docs/first.txt', metadata=None), WriteInfo(name='second.txt', type=<FileType.FILE: 'file'>, path='/tmp/target-sdk-docs/second.txt', metadata=None)]
 ```
 
 返回 `list[WriteInfo]`。例如用 `rows[0].path` 取得一个目标路径。批次单项失败时，其他项可能已经写入，可按各路径回读。
@@ -433,13 +433,13 @@ print(repr(sb.files.write_files([{"path": "/tmp/preview-sdk-docs/first.txt", "da
 **输入**
 
 ```python
-print(repr(sb.files.list("/tmp/preview-sdk-docs", request_timeout=8)))
+print(repr(sb.files.list("/tmp/target-sdk-docs", request_timeout=8)))
 ```
 
 **运行输出**
 
 ```text
-[EntryInfo(name='doc.bin', type=<FileType.FILE: 'file'>, path='/tmp/preview-sdk-docs/doc.bin', metadata=None, size=4, mode=420, permissions='-rw-r--r--', owner='1000', group='1000', modified_time=datetime.datetime(2026, 12, 4, 4, 7, 30, tzinfo=datetime.timezone.utc), symlink_target=None), EntryInfo(name='first.txt', type=<FileType.FILE: 'file'>, path='/tmp/preview-sdk-docs/first.txt', metadata=None, size=5, mode=420, permissions='-rw-r--r--', owner='1000', group='1000', modified_time=datetime.datetime(2026, 12, 4, 4, 7, 31, tzinfo=datetime.timezone.utc), symlink_target=None), EntryInfo(name='second.txt', type=<FileType.FILE: 'file'>, path='/tmp/preview-sdk-docs/second.txt', metadata=None, size=6, mode=420, permissions='-rw-r--r--', owner='1000', group='1000', modified_time=datetime.datetime(2026, 12, 4, 4, 7, 31, tzinfo=datetime.timezone.utc), symlink_target=None)]
+[EntryInfo(name='doc.bin', type=<FileType.FILE: 'file'>, path='/tmp/target-sdk-docs/doc.bin', metadata=None, size=4, mode=420, permissions='-rw-r--r--', owner='user', group='user', modified_time=datetime.datetime(2026, 12, 4, 6, 56, 13, 325826, tzinfo=datetime.timezone.utc), symlink_target=None), EntryInfo(name='first.txt', type=<FileType.FILE: 'file'>, path='/tmp/target-sdk-docs/first.txt', metadata=None, size=5, mode=420, permissions='-rw-r--r--', owner='user', group='user', modified_time=datetime.datetime(2026, 12, 4, 6, 56, 13, 341825, tzinfo=datetime.timezone.utc), symlink_target=None), EntryInfo(name='second.txt', type=<FileType.FILE: 'file'>, path='/tmp/target-sdk-docs/second.txt', metadata=None, size=6, mode=420, permissions='-rw-r--r--', owner='user', group='user', modified_time=datetime.datetime(2026, 12, 4, 6, 56, 13, 341825, tzinfo=datetime.timezone.utc), symlink_target=None)]
 ```
 
 返回 `list[EntryInfo]`。例如用 `row.path`、`row.size` 和 `row.type.value` 读取路径、字节数和文件类型。
@@ -453,7 +453,7 @@ print(repr(sb.files.list("/tmp/preview-sdk-docs", request_timeout=8)))
 **输入**
 
 ```python
-print(repr(sb.files.exists("/tmp/preview-sdk-docs/doc.bin", request_timeout=8)))
+print(repr(sb.files.exists("/tmp/target-sdk-docs/doc.bin", request_timeout=8)))
 ```
 
 **运行输出**
@@ -473,13 +473,13 @@ True
 **输入**
 
 ```python
-print(repr(sb.files.get_info("/tmp/preview-sdk-docs/doc.bin", request_timeout=8)))
+print(repr(sb.files.get_info("/tmp/target-sdk-docs/doc.bin", request_timeout=8)))
 ```
 
 **运行输出**
 
 ```text
-EntryInfo(name='doc.bin', type=<FileType.FILE: 'file'>, path='/tmp/preview-sdk-docs/doc.bin', metadata=None, size=4, mode=420, permissions='-rw-r--r--', owner='1000', group='1000', modified_time=datetime.datetime(2026, 12, 4, 4, 7, 30, tzinfo=datetime.timezone.utc), symlink_target=None)
+EntryInfo(name='doc.bin', type=<FileType.FILE: 'file'>, path='/tmp/target-sdk-docs/doc.bin', metadata=None, size=4, mode=420, permissions='-rw-r--r--', owner='user', group='user', modified_time=datetime.datetime(2026, 12, 4, 6, 56, 13, 325826, tzinfo=datetime.timezone.utc), symlink_target=None)
 ```
 
 文件详情是 `EntryInfo`。`size` 的单位是字节，`modified_time` 是带时区的 `datetime`。
@@ -493,8 +493,8 @@ EntryInfo(name='doc.bin', type=<FileType.FILE: 'file'>, path='/tmp/preview-sdk-d
 **输入**
 
 ```python
-print(repr(sb.files.remove("/tmp/preview-sdk-docs/renamed.txt", request_timeout=8)))
-print(repr(sb.files.exists("/tmp/preview-sdk-docs/renamed.txt", request_timeout=8)))
+print(repr(sb.files.remove("/tmp/target-sdk-docs/renamed.txt", request_timeout=8)))
+print(repr(sb.files.exists("/tmp/target-sdk-docs/renamed.txt", request_timeout=8)))
 ```
 
 **运行输出**
@@ -515,13 +515,13 @@ False
 **输入**
 
 ```python
-print(repr(sb.files.rename("/tmp/preview-sdk-docs/first.txt", "/tmp/preview-sdk-docs/renamed.txt", request_timeout=8)))
+print(repr(sb.files.rename("/tmp/target-sdk-docs/first.txt", "/tmp/target-sdk-docs/renamed.txt", request_timeout=8)))
 ```
 
 **运行输出**
 
 ```text
-EntryInfo(name='renamed.txt', type=<FileType.FILE: 'file'>, path='/tmp/preview-sdk-docs/renamed.txt', metadata=None, size=5, mode=420, permissions='-rw-r--r--', owner='1000', group='1000', modified_time=datetime.datetime(2026, 12, 4, 4, 7, 31, tzinfo=datetime.timezone.utc), symlink_target=None)
+EntryInfo(name='renamed.txt', type=<FileType.FILE: 'file'>, path='/tmp/target-sdk-docs/renamed.txt', metadata=None, size=5, mode=420, permissions='-rw-r--r--', owner='user', group='user', modified_time=datetime.datetime(2026, 12, 4, 6, 56, 13, 341825, tzinfo=datetime.timezone.utc), symlink_target=None)
 ```
 
 返回 `EntryInfo`，其中 `name`、`path` 指向目标文件。
@@ -535,18 +535,18 @@ EntryInfo(name='renamed.txt', type=<FileType.FILE: 'file'>, path='/tmp/preview-s
 **输入**
 
 ```python
-print(repr(sb.files.make_dir("/tmp/preview-sdk-docs", request_timeout=8)))
-print(repr(sb.files.make_dir("/tmp/preview-sdk-docs", request_timeout=8)))
+print(repr(sb.files.make_dir("/tmp/target-sdk-docs", request_timeout=8)))
+print(repr(sb.files.make_dir("/tmp/target-sdk-docs", request_timeout=8)))
 ```
 
 **运行输出**
 
 ```text
 True
-True
+False
 ```
 
-首次创建与再次创建在这个 envd 0.5.2 上都返回 `True`。已有 envd 0.6.1 实例上，第二次调用返回 `False`。
+同一目录在本次 envd 0.6.1 上首次返回 `True`，再次创建返回 `False`。在已测的 0.5.2 实例上，两次均返回过 `True`。
 
 <a id="sb-files-watch_dir"></a>
 
@@ -559,10 +559,10 @@ True
 **输入**
 
 ```python
-watch = sb.files.watch_dir("/tmp/preview-sdk-docs", request_timeout=6)
+watch = sb.files.watch_dir("/tmp/target-sdk-docs", request_timeout=6)
 print(repr(type(watch).__name__))
 import time
-_ = sb.files.write("/tmp/preview-sdk-docs/event.txt", "watch me", request_timeout=8)
+_ = sb.files.write("/tmp/target-sdk-docs/event.txt", "watch me", request_timeout=8)
 events = []
 for _ in range(12):
     events.extend(watch.get_new_events(request_timeout=6))
@@ -576,7 +576,7 @@ print(repr([e for e in events if e.name == "event.txt"]))
 
 ```text
 'WatchHandle'
-[FilesystemEvent(name='event.txt', type=<FilesystemEventType.CREATE: 'create'>, entry=None), FilesystemEvent(name='event.txt', type=<FilesystemEventType.WRITE: 'write'>, entry=None), FilesystemEvent(name='event.txt', type=<FilesystemEventType.CHMOD: 'chmod'>, entry=None)]
+[FilesystemEvent(name='event.txt', type=<FilesystemEventType.CREATE: 'create'>, entry=None), FilesystemEvent(name='event.txt', type=<FilesystemEventType.CHMOD: 'chmod'>, entry=None), FilesystemEvent(name='event.txt', type=<FilesystemEventType.WRITE: 'write'>, entry=None)]
 ```
 
 同步调用返回 `WatchHandle`，事件需单独从句柄取出。签名中的高级选项有版本条件。异步调用需传 `on_event`，每次回调收到一个 `FilesystemEvent`。
@@ -724,7 +724,7 @@ CommandResult(stderr='', stdout='done', exit_code=0, error=None)
 **输入**
 
 ```python
-watch = sb.files.watch_dir("/tmp/preview-sdk-docs", request_timeout=6)
+watch = sb.files.watch_dir("/tmp/target-sdk-docs", request_timeout=6)
 print(repr(watch.stop(request_timeout=6)))
 ```
 
@@ -746,8 +746,8 @@ None
 
 ```python
 import time
-watch = sb.files.watch_dir("/tmp/preview-sdk-docs", request_timeout=6)
-_ = sb.files.write("/tmp/preview-sdk-docs/event.txt", "watch me", request_timeout=8)
+watch = sb.files.watch_dir("/tmp/target-sdk-docs", request_timeout=6)
+_ = sb.files.write("/tmp/target-sdk-docs/event.txt", "watch me", request_timeout=8)
 events = []
 for _ in range(12):
     events.extend(watch.get_new_events(request_timeout=6))
@@ -760,7 +760,7 @@ print(repr([e for e in events if e.name == "event.txt"]))
 **运行输出**
 
 ```text
-[FilesystemEvent(name='event.txt', type=<FilesystemEventType.CREATE: 'create'>, entry=None), FilesystemEvent(name='event.txt', type=<FilesystemEventType.WRITE: 'write'>, entry=None), FilesystemEvent(name='event.txt', type=<FilesystemEventType.CHMOD: 'chmod'>, entry=None)]
+[FilesystemEvent(name='event.txt', type=<FilesystemEventType.CHMOD: 'chmod'>, entry=None), FilesystemEvent(name='event.txt', type=<FilesystemEventType.WRITE: 'write'>, entry=None), FilesystemEvent(name='event.txt', type=<FilesystemEventType.WRITE: 'write'>, entry=None)]
 ```
 
 列表的元素是 `FilesystemEvent`；可用 `event.name`、`event.type.value` 处理。一次轮询也可能返回空列表，本例在自己的等待期限内轮询。
@@ -774,7 +774,7 @@ print(repr([e for e in events if e.name == "event.txt"]))
 **输入**
 
 ```python
-stream = sb.files.read("/tmp/preview-sdk-docs/doc.bin", format="stream", request_timeout=8)
+stream = sb.files.read("/tmp/target-sdk-docs/doc.bin", format="stream", request_timeout=8)
 print(repr(type(stream).__name__))
 print(repr(stream.close()))
 ```
@@ -797,7 +797,7 @@ None
 **输入**
 
 ```python
-stream = await async_sb.files.read("/tmp/preview-sdk-docs/doc.bin", format="stream", request_timeout=8)
+stream = await async_sb.files.read("/tmp/target-sdk-docs/doc.bin", format="stream", request_timeout=8)
 print(repr(type(stream).__name__))
 print(repr(await stream.aclose()))
 ```

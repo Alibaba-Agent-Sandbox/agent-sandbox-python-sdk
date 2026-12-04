@@ -50,6 +50,26 @@ def json_content(container):
     return {kind: {"schema": schema(media["schema"])} for kind, media in container.get("content", {}).items()}
 
 
+def response_header(header):
+    if "$ref" in header:
+        return {"$ref": header["$ref"]}
+    result = {key: header[key] for key in ("required", "deprecated", "style", "explode") if key in header}
+    if "schema" in header:
+        result["schema"] = schema(header["schema"])
+    if "content" in header:
+        result["content"] = json_content(header)
+    return result
+
+
+def public_response(response, description):
+    if "$ref" in response:
+        return {"$ref": response["$ref"]}
+    result = {"description": description, "content": json_content(response)}
+    if "headers" in response:
+        result["headers"] = {name: response_header(header) for name, header in response["headers"].items()}
+    return result
+
+
 def project(source):
     doc = json.loads(source)
     paths = {}
@@ -69,12 +89,8 @@ def project(source):
                 item["requestBody"] = {"content": json_content(body)}
                 if "required" in body:
                     item["requestBody"]["required"] = body["required"]
-            item["responses"] = {}
-            for status, response in operation["responses"].items():
-                if "$ref" in response:
-                    item["responses"][status] = {"$ref": response["$ref"]}
-                else:
-                    item["responses"][status] = {"description": "Response", "content": json_content(response)}
+            item["responses"] = {status: public_response(response, "Response")
+                                 for status, response in operation["responses"].items()}
             projected[method] = item
         paths[path] = projected
     components = doc["components"]
@@ -85,8 +101,9 @@ def project(source):
         "paths": paths,
         "components": {
             "parameters": {k: parameter(v) for k, v in components["parameters"].items()},
-            "responses": {k: {"description": "Error", "content": json_content(v)}
-                          for k, v in components["responses"].items()},
+            "responses": {k: public_response(v, "Error") for k, v in components["responses"].items()},
+            **({"headers": {k: response_header(v) for k, v in components["headers"].items()}}
+               if "headers" in components else {}),
             "securitySchemes": {k: {field: v[field] for field in ("type", "name", "in")}
                                 for k, v in components["securitySchemes"].items()},
             "schemas": {k: schema(v) for k, v in components["schemas"].items()},

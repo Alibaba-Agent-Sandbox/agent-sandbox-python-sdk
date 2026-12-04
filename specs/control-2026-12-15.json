@@ -1571,6 +1571,15 @@
                   "$ref": "#/components/schemas/SandboxError"
                 }
               }
+            },
+            "headers": {
+              "Retry-After": {
+                "schema": {
+                  "type": "integer",
+                  "format": "int32",
+                  "minimum": 1
+                }
+              }
             }
           },
           "500": {
@@ -1589,6 +1598,15 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/SandboxError"
+                }
+              }
+            },
+            "headers": {
+              "Retry-After": {
+                "schema": {
+                  "type": "integer",
+                  "format": "int32",
+                  "minimum": 1
                 }
               }
             }
@@ -1720,6 +1738,15 @@
                   "$ref": "#/components/schemas/SandboxError"
                 }
               }
+            },
+            "headers": {
+              "Retry-After": {
+                "schema": {
+                  "type": "integer",
+                  "format": "int32",
+                  "minimum": 1
+                }
+              }
             }
           },
           "500": {
@@ -1738,6 +1765,15 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/SandboxError"
+                }
+              }
+            },
+            "headers": {
+              "Retry-After": {
+                "schema": {
+                  "type": "integer",
+                  "format": "int32",
+                  "minimum": 1
                 }
               }
             }
@@ -1825,6 +1861,15 @@
                   "$ref": "#/components/schemas/SandboxError"
                 }
               }
+            },
+            "headers": {
+              "Retry-After": {
+                "schema": {
+                  "type": "integer",
+                  "format": "int32",
+                  "minimum": 1
+                }
+              }
             }
           },
           "500": {
@@ -1843,6 +1888,15 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/SandboxError"
+                }
+              }
+            },
+            "headers": {
+              "Retry-After": {
+                "schema": {
+                  "type": "integer",
+                  "format": "int32",
+                  "minimum": 1
                 }
               }
             }
@@ -1933,6 +1987,15 @@
                   "$ref": "#/components/schemas/SandboxError"
                 }
               }
+            },
+            "headers": {
+              "Retry-After": {
+                "schema": {
+                  "type": "integer",
+                  "format": "int32",
+                  "minimum": 1
+                }
+              }
             }
           },
           "500": {
@@ -1951,6 +2014,15 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/SandboxError"
+                }
+              }
+            },
+            "headers": {
+              "Retry-After": {
+                "schema": {
+                  "type": "integer",
+                  "format": "int32",
+                  "minimum": 1
                 }
               }
             }
@@ -2051,6 +2123,15 @@
                   "$ref": "#/components/schemas/SandboxError"
                 }
               }
+            },
+            "headers": {
+              "Retry-After": {
+                "schema": {
+                  "type": "integer",
+                  "format": "int32",
+                  "minimum": 1
+                }
+              }
             }
           },
           "500": {
@@ -2069,6 +2150,15 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/SandboxError"
+                }
+              }
+            },
+            "headers": {
+              "Retry-After": {
+                "schema": {
+                  "type": "integer",
+                  "format": "int32",
+                  "minimum": 1
                 }
               }
             }
@@ -2176,6 +2266,15 @@
                   "$ref": "#/components/schemas/SandboxError"
                 }
               }
+            },
+            "headers": {
+              "Retry-After": {
+                "schema": {
+                  "type": "integer",
+                  "format": "int32",
+                  "minimum": 1
+                }
+              }
             }
           },
           "500": {
@@ -2194,6 +2293,15 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/SandboxError"
+                }
+              }
+            },
+            "headers": {
+              "Retry-After": {
+                "schema": {
+                  "type": "integer",
+                  "format": "int32",
+                  "minimum": 1
                 }
               }
             }
@@ -2301,6 +2409,15 @@
                   "$ref": "#/components/schemas/SandboxError"
                 }
               }
+            },
+            "headers": {
+              "Retry-After": {
+                "schema": {
+                  "type": "integer",
+                  "format": "int32",
+                  "minimum": 1
+                }
+              }
             }
           },
           "500": {
@@ -2319,6 +2436,15 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/SandboxError"
+                }
+              }
+            },
+            "headers": {
+              "Retry-After": {
+                "schema": {
+                  "type": "integer",
+                  "format": "int32",
+                  "minimum": 1
                 }
               }
             }
@@ -2426,6 +2552,15 @@
                   "$ref": "#/components/schemas/SandboxError"
                 }
               }
+            },
+            "headers": {
+              "Retry-After": {
+                "schema": {
+                  "type": "integer",
+                  "format": "int32",
+                  "minimum": 1
+                }
+              }
             }
           },
           "500": {
@@ -2444,6 +2579,15 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/SandboxError"
+                }
+              }
+            },
+            "headers": {
+              "Retry-After": {
+                "schema": {
+                  "type": "integer",
+                  "format": "int32",
+                  "minimum": 1
                 }
               }
             }
@@ -3305,6 +3449,13 @@
                   "$ref": "#/components/schemas/SandboxError"
                 }
               }
+            },
+            "headers": {
+              "Retry-After": {
+                "schema": {
+                  "type": "string"
+                }
+              }
             }
           }
         }
@@ -3424,6 +3575,13 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/SandboxError"
+                }
+              }
+            },
+            "headers": {
+              "Retry-After": {
+                "schema": {
+                  "type": "string"
                 }
               }
             }
@@ -3643,6 +3801,18 @@
                   "$ref": "#/components/schemas/POPSuccess"
                 }
               }
+            },
+            "headers": {
+              "Retry-After": {
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "Location": {
+                "schema": {
+                  "type": "string"
+                }
+              }
             }
           },
           "400": {
@@ -3691,6 +3861,13 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/SandboxError"
+                }
+              }
+            },
+            "headers": {
+              "Retry-After": {
+                "schema": {
+                  "type": "string"
                 }
               }
             }
@@ -3782,6 +3959,13 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/SandboxError"
+                }
+              }
+            },
+            "headers": {
+              "Retry-After": {
+                "schema": {
+                  "type": "string"
                 }
               }
             }
@@ -3903,6 +4087,13 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/SandboxError"
+                }
+              }
+            },
+            "headers": {
+              "Retry-After": {
+                "schema": {
+                  "type": "string"
                 }
               }
             }

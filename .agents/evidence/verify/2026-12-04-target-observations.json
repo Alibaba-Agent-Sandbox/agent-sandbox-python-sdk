@@ -1076,5 +1076,523 @@
     "delete": 204,
     "independent_final_get": 404,
     "error": "RemoteProtocolError"
+  },
+  "regional_data_only": {
+    "setup_tls_failure": {
+      "wheel_sha256": "50d82c18f364c410dce07bf325933c029130f57560bfd45264bbef0b56c317af",
+      "create": 201,
+      "independent_get": 200,
+      "envd_version": "0.6.1",
+      "region": "cn-hangzhou",
+      "stage": "finished",
+      "delete": 204,
+      "independent_final_get": 404,
+      "error": "ConnectError",
+      "failure_stage": "created"
+    },
+    "wheel_run": {
+      "wheel_sha256": "50d82c18f364c410dce07bf325933c029130f57560bfd45264bbef0b56c317af",
+      "create": 201,
+      "independent_get": 200,
+      "envd_version": "0.6.1",
+      "region": "cn-hangzhou",
+      "stage": "finished",
+      "authorized_health": 204,
+      "launch_status": [
+        200
+      ],
+      "launcher_exit": 0,
+      "launch_events": [
+        "start",
+        "end"
+      ],
+      "guest_python": "3.10.12",
+      "locked_dependency_bundle_bytes": 20825387,
+      "regional": {
+        "python": "3.10.12",
+        "libc": [
+          "glibc",
+          "2.35"
+        ],
+        "machine": "x86_64",
+        "stage": "completed",
+        "wheel_sha256": "50d82c18f364c410dce07bf325933c029130f57560bfd45264bbef0b56c317af",
+        "workers": {
+          "sync": 0,
+          "async": 0
+        }
+      },
+      "sync": [
+        25,
+        25
+      ],
+      "async": [
+        25,
+        25
+      ],
+      "delete": 204,
+      "independent_final_get": 404
+    },
+    "sync": {
+      "binding": "fixture-target-envelope-real-current-envd",
+      "envd_version": "0.6.1",
+      "methods": {
+        "D01": {
+          "status": "PASS"
+        },
+        "D02": {
+          "authorized_http": 200,
+          "status": "PASS",
+          "url_only_http": 403
+        },
+        "D03": {
+          "authorized_http": 200,
+          "status": "PASS",
+          "url_only_http": 403
+        },
+        "D04": {
+          "status": "PASS"
+        },
+        "D05": {
+          "status": "PASS"
+        },
+        "D06": {
+          "status": "PASS"
+        },
+        "D07": {
+          "status": "PASS"
+        },
+        "D08": {
+          "status": "PASS"
+        },
+        "D09": {
+          "status": "PASS"
+        },
+        "D10": {
+          "status": "PASS"
+        },
+        "D11": {
+          "status": "PASS"
+        },
+        "D12": {
+          "status": "PASS"
+        },
+        "D13": {
+          "status": "PASS"
+        },
+        "D14": {
+          "status": "PASS"
+        },
+        "D15": {
+          "status": "PASS"
+        },
+        "D16": {
+          "status": "PASS"
+        },
+        "D17": {
+          "status": "PASS"
+        },
+        "D18": {
+          "status": "PASS"
+        },
+        "D19": {
+          "status": "PASS"
+        },
+        "D20": {
+          "status": "PASS"
+        },
+        "D21": {
+          "status": "PASS"
+        },
+        "D22": {
+          "status": "PASS"
+        },
+        "D23": {
+          "status": "PASS"
+        },
+        "D24": {
+          "status": "PASS"
+        },
+        "D25": {
+          "status": "PASS"
+        },
+        "H01": {
+          "status": "PASS"
+        },
+        "H02": {
+          "status": "PASS"
+        },
+        "H03": {
+          "status": "PASS"
+        },
+        "H04": {
+          "status": "PASS"
+        },
+        "H05": {
+          "status": "PASS"
+        },
+        "H06": {
+          "status": "PASS"
+        },
+        "H07": {
+          "status": "PASS"
+        },
+        "H08": {
+          "status": "PASS"
+        },
+        "H09": {
+          "status": "N/A"
+        },
+        "H10": {
+          "scope": "local-output-model",
+          "status": "PASS"
+        }
+      },
+      "mode": "sync",
+      "observations": {
+        "D02_authorized_http": 200,
+        "D02_url_only_http": 403,
+        "D03_authorized_http": 200,
+        "D03_stage": "url-with-instance-header",
+        "D03_url_only_http": 403,
+        "D04_health_http": 204
+      },
+      "version": "0.0.1"
+    },
+    "async": {
+      "binding": "fixture-target-envelope-real-current-envd",
+      "envd_version": "0.6.1",
+      "methods": {
+        "D01": {
+          "status": "PASS"
+        },
+        "D02": {
+          "authorized_http": 200,
+          "status": "PASS",
+          "url_only_http": 403
+        },
+        "D03": {
+          "authorized_http": 200,
+          "status": "PASS",
+          "url_only_http": 403
+        },
+        "D04": {
+          "status": "PASS"
+        },
+        "D05": {
+          "status": "PASS"
+        },
+        "D06": {
+          "status": "PASS"
+        },
+        "D07": {
+          "status": "PASS"
+        },
+        "D08": {
+          "status": "PASS"
+        },
+        "D09": {
+          "status": "PASS"
+        },
+        "D10": {
+          "status": "PASS"
+        },
+        "D11": {
+          "status": "PASS"
+        },
+        "D12": {
+          "status": "PASS"
+        },
+        "D13": {
+          "status": "PASS"
+        },
+        "D14": {
+          "status": "PASS"
+        },
+        "D15": {
+          "status": "PASS"
+        },
+        "D16": {
+          "status": "PASS"
+        },
+        "D17": {
+          "status": "PASS"
+        },
+        "D18": {
+          "status": "PASS"
+        },
+        "D19": {
+          "status": "PASS"
+        },
+        "D20": {
+          "status": "PASS"
+        },
+        "D21": {
+          "status": "PASS"
+        },
+        "D22": {
+          "status": "PASS"
+        },
+        "D23": {
+          "status": "PASS"
+        },
+        "D24": {
+          "status": "PASS"
+        },
+        "D25": {
+          "status": "PASS"
+        },
+        "H01": {
+          "status": "PASS"
+        },
+        "H02": {
+          "status": "PASS"
+        },
+        "H03": {
+          "status": "PASS"
+        },
+        "H04": {
+          "status": "PASS"
+        },
+        "H05": {
+          "status": "PASS"
+        },
+        "H06": {
+          "status": "PASS"
+        },
+        "H07": {
+          "status": "N/A"
+        },
+        "H08": {
+          "status": "N/A"
+        },
+        "H09": {
+          "status": "PASS"
+        },
+        "H10": {
+          "scope": "local-output-model",
+          "status": "PASS"
+        }
+      },
+      "mode": "async",
+      "observations": {
+        "D02_authorized_http": 200,
+        "D02_url_only_http": 403,
+        "D03_authorized_http": 200,
+        "D03_stage": "url-with-instance-header",
+        "D03_url_only_http": 403,
+        "D04_health_http": 204
+      },
+      "version": "0.0.1"
+    }
+  },
+  "published_data_examples": {
+    "runtime": {
+      "wheel_sha256": "50d82c18f364c410dce07bf325933c029130f57560bfd45264bbef0b56c317af",
+      "create": 201,
+      "independent_get": 200,
+      "envd_version": "0.6.1",
+      "region": "cn-hangzhou",
+      "stage": "finished",
+      "authorized_health": 204,
+      "launch_status": [
+        200
+      ],
+      "launcher_exit": 0,
+      "launch_events": [
+        "start",
+        "end"
+      ],
+      "guest_python": "3.10.12",
+      "locked_dependency_bundle_bytes": 20825387,
+      "regional": {
+        "python": "3.10.12",
+        "libc": [
+          "glibc",
+          "2.35"
+        ],
+        "machine": "x86_64",
+        "stage": "completed",
+        "wheel_sha256": "50d82c18f364c410dce07bf325933c029130f57560bfd45264bbef0b56c317af",
+        "worker_exit": 0
+      },
+      "data_records": 25,
+      "handle_records": 9,
+      "method_errors": {},
+      "delete": 204,
+      "independent_final_get": 404
+    },
+    "rows": [
+      {
+        "method": "sb.is_running",
+        "code": "print(repr(sb.is_running(request_timeout=7)))",
+        "stdout": "True\n"
+      },
+      {
+        "method": "sb.download_url",
+        "code": "print(repr(sb.download_url(\"/tmp/target-sdk-docs/doc.bin\", use_signature_expiration=60)))",
+        "stdout": "'https://49983-<sandbox-id>.<sandbox-domain>/files?path=%2Ftmp%2Ftarget-sdk-docs%2Fdoc.bin&signature=<signature>&signature_expiration=<signature-expiration>'\n"
+      },
+      {
+        "method": "sb.upload_url",
+        "code": "print(repr(sb.upload_url(\"/tmp/target-sdk-docs/doc.bin\", use_signature_expiration=60)))",
+        "stdout": "'https://49983-<sandbox-id>.<sandbox-domain>/files?path=%2Ftmp%2Ftarget-sdk-docs%2Fdoc.bin&signature=<signature>&signature_expiration=<signature-expiration>'\n"
+      },
+      {
+        "method": "sb.get_host",
+        "code": "print(repr(sb.get_host(49983)))",
+        "stdout": "'49983-<sandbox-id>.<sandbox-domain>'\n"
+      },
+      {
+        "method": "sb.commands.list",
+        "code": "h = sb.commands.run(\"exec sleep 30\", background=True, timeout=28, request_timeout=7)\nrows = sb.commands.list(request_timeout=7)\nprint(repr([{\"pid\": p.pid, \"cmd\": p.cmd, \"args\": p.args} for p in rows if p.pid == h.pid]))",
+        "stdout": "[{'pid': 578, 'cmd': '/bin/bash', 'args': ['-l', '-c', 'exec sleep 30']}]\n"
+      },
+      {
+        "method": "sb.commands.kill",
+        "code": "h = sb.commands.run(\"exec sleep 30\", background=True, timeout=28, request_timeout=7)\nprint(repr(sb.commands.kill(h.pid, request_timeout=7)))",
+        "stdout": "True\n"
+      },
+      {
+        "method": "sb.commands.send_stdin",
+        "code": "h = sb.commands.run('read -r value; printf \"received:%s\" \"$value\"', background=True, stdin=True, timeout=18, request_timeout=7)\nprint(repr(sb.commands.send_stdin(h.pid, \"café\\n\", request_timeout=7)))\nprint(repr(h.wait()))",
+        "stdout": "None\nCommandResult(stderr='', stdout='received:café', exit_code=0, error=None)\n"
+      },
+      {
+        "method": "sb.commands.close_stdin",
+        "code": "h = sb.commands.run('cat; printf \"done\"', background=True, stdin=True, timeout=18, request_timeout=7)\nprint(repr(sb.commands.close_stdin(h.pid, request_timeout=7)))\nprint(repr(h.wait()))",
+        "stdout": "None\nCommandResult(stderr='', stdout='done', exit_code=0, error=None)\n"
+      },
+      {
+        "method": "sb.commands.run",
+        "code": "print(repr(sb.commands.run(\"printf ready\", timeout=7, request_timeout=6)))",
+        "stdout": "CommandResult(stderr='', stdout='ready', exit_code=0, error=None)\n"
+      },
+      {
+        "method": "sb.commands.connect",
+        "code": "h = sb.commands.run('read -r value; printf \"received:%s\" \"$value\"', background=True, stdin=True, timeout=18, request_timeout=7)\n_ = h.disconnect()\nresumed = sb.commands.connect(h.pid, timeout=18, request_timeout=7)\nprint(repr({\"type\": type(resumed).__name__, \"pid\": resumed.pid}))\n_ = sb.commands.send_stdin(resumed.pid, \"reconnected\\n\", request_timeout=7)\nprint(repr(resumed.wait()))",
+        "stdout": "{'type': 'CommandHandle', 'pid': 589}\nCommandResult(stderr='', stdout='received:reconnected', exit_code=0, error=None)\n"
+      },
+      {
+        "method": "sb.pty.kill",
+        "code": "term = sb.pty.create(PtySize(rows=28, cols=82), timeout=18, request_timeout=7)\nprint(repr(sb.pty.kill(term.pid, request_timeout=7)))",
+        "stdout": "True\n"
+      },
+      {
+        "method": "sb.pty.send_stdin",
+        "code": "term = sb.pty.create(PtySize(rows=28, cols=82), timeout=18, request_timeout=7)\nprint(repr(sb.pty.send_stdin(term.pid, b\"printf 'reply=%03d\\\\n' 12; exit\\n\", request_timeout=7)))\nchunks = []\n_ = term.wait(on_pty=chunks.append)\nprint(repr([line for line in b\"\".join(chunks).splitlines() if line == b\"reply=012\"]))",
+        "stdout": "None\n[b'reply=012']\n"
+      },
+      {
+        "method": "sb.pty.create",
+        "code": "term = sb.pty.create(PtySize(rows=28, cols=82), timeout=18, request_timeout=7)\nprint(repr({\"type\": type(term).__name__, \"pid\": term.pid}))",
+        "stdout": "{'type': 'CommandHandle', 'pid': 629}\n"
+      },
+      {
+        "method": "sb.pty.connect",
+        "code": "term = sb.pty.create(PtySize(rows=28, cols=82), timeout=18, request_timeout=7)\n_ = term.disconnect()\nt = sb.pty.connect(term.pid, timeout=18, request_timeout=7)\nprint(repr({\"type\": type(t).__name__, \"pid\": t.pid}))\n_ = sb.pty.send_stdin(t.pid, b\"exit\\n\", request_timeout=7)\nprint(repr(t.wait().exit_code))",
+        "stdout": "{'type': 'CommandHandle', 'pid': 647}\n0\n"
+      },
+      {
+        "method": "sb.pty.resize",
+        "code": "term = sb.pty.create(PtySize(rows=28, cols=82), timeout=18, request_timeout=7)\nprint(repr(sb.pty.resize(term.pid, PtySize(rows=37, cols=97), request_timeout=7)))\n_ = sb.pty.send_stdin(term.pid, b\"stty size; exit\\n\")\nchunks = []\n_ = term.wait(on_pty=chunks.append)\nprint(repr([line for line in b\"\".join(chunks).splitlines() if line == b\"37 97\"]))",
+        "stdout": "None\n[b'37 97']\n"
+      },
+      {
+        "method": "sb.files.make_dir",
+        "code": "print(repr(sb.files.make_dir(\"/tmp/target-sdk-docs\", request_timeout=8)))\nprint(repr(sb.files.make_dir(\"/tmp/target-sdk-docs\", request_timeout=8)))",
+        "stdout": "True\nFalse\n"
+      },
+      {
+        "method": "sb.files.write",
+        "code": "print(repr(sb.files.write(\"/tmp/target-sdk-docs/doc.bin\", b\"A\\x00\\xff\\n\", request_timeout=8)))",
+        "stdout": "WriteInfo(name='doc.bin', type=<FileType.FILE: 'file'>, path='/tmp/target-sdk-docs/doc.bin', metadata=None)\n"
+      },
+      {
+        "method": "sb.files.write_files",
+        "code": "print(repr(sb.files.write_files([{\"path\": \"/tmp/target-sdk-docs/first.txt\", \"data\": \"first\"}, {\"path\": \"/tmp/target-sdk-docs/second.txt\", \"data\": \"second\"}], request_timeout=8)))",
+        "stdout": "[WriteInfo(name='first.txt', type=<FileType.FILE: 'file'>, path='/tmp/target-sdk-docs/first.txt', metadata=None), WriteInfo(name='second.txt', type=<FileType.FILE: 'file'>, path='/tmp/target-sdk-docs/second.txt', metadata=None)]\n"
+      },
+      {
+        "method": "sb.files.read",
+        "code": "print(repr(sb.files.read(\"/tmp/target-sdk-docs/doc.bin\", format=\"bytes\", request_timeout=8)))",
+        "stdout": "bytearray(b'A\\x00\\xff\\n')\n"
+      },
+      {
+        "method": "sb.files.list",
+        "code": "print(repr(sb.files.list(\"/tmp/target-sdk-docs\", request_timeout=8)))",
+        "stdout": "[EntryInfo(name='doc.bin', type=<FileType.FILE: 'file'>, path='/tmp/target-sdk-docs/doc.bin', metadata=None, size=4, mode=420, permissions='-rw-r--r--', owner='user', group='user', modified_time=datetime.datetime(2026, 12, 4, 6, 56, 13, 325826, tzinfo=datetime.timezone.utc), symlink_target=None), EntryInfo(name='first.txt', type=<FileType.FILE: 'file'>, path='/tmp/target-sdk-docs/first.txt', metadata=None, size=5, mode=420, permissions='-rw-r--r--', owner='user', group='user', modified_time=datetime.datetime(2026, 12, 4, 6, 56, 13, 341825, tzinfo=datetime.timezone.utc), symlink_target=None), EntryInfo(name='second.txt', type=<FileType.FILE: 'file'>, path='/tmp/target-sdk-docs/second.txt', metadata=None, size=6, mode=420, permissions='-rw-r--r--', owner='user', group='user', modified_time=datetime.datetime(2026, 12, 4, 6, 56, 13, 341825, tzinfo=datetime.timezone.utc), symlink_target=None)]\n"
+      },
+      {
+        "method": "sb.files.exists",
+        "code": "print(repr(sb.files.exists(\"/tmp/target-sdk-docs/doc.bin\", request_timeout=8)))",
+        "stdout": "True\n"
+      },
+      {
+        "method": "sb.files.get_info",
+        "code": "print(repr(sb.files.get_info(\"/tmp/target-sdk-docs/doc.bin\", request_timeout=8)))",
+        "stdout": "EntryInfo(name='doc.bin', type=<FileType.FILE: 'file'>, path='/tmp/target-sdk-docs/doc.bin', metadata=None, size=4, mode=420, permissions='-rw-r--r--', owner='user', group='user', modified_time=datetime.datetime(2026, 12, 4, 6, 56, 13, 325826, tzinfo=datetime.timezone.utc), symlink_target=None)\n"
+      },
+      {
+        "method": "sb.files.rename",
+        "code": "print(repr(sb.files.rename(\"/tmp/target-sdk-docs/first.txt\", \"/tmp/target-sdk-docs/renamed.txt\", request_timeout=8)))",
+        "stdout": "EntryInfo(name='renamed.txt', type=<FileType.FILE: 'file'>, path='/tmp/target-sdk-docs/renamed.txt', metadata=None, size=5, mode=420, permissions='-rw-r--r--', owner='user', group='user', modified_time=datetime.datetime(2026, 12, 4, 6, 56, 13, 341825, tzinfo=datetime.timezone.utc), symlink_target=None)\n"
+      },
+      {
+        "method": "sb.files.remove",
+        "code": "print(repr(sb.files.remove(\"/tmp/target-sdk-docs/renamed.txt\", request_timeout=8)))\nprint(repr(sb.files.exists(\"/tmp/target-sdk-docs/renamed.txt\", request_timeout=8)))",
+        "stdout": "None\nFalse\n"
+      },
+      {
+        "method": "sb.files.watch_dir",
+        "code": "watch = sb.files.watch_dir(\"/tmp/target-sdk-docs\", request_timeout=6)\nprint(repr(type(watch).__name__))\nimport time\n_ = sb.files.write(\"/tmp/target-sdk-docs/event.txt\", \"watch me\", request_timeout=8)\nevents = []\nfor _ in range(12):\n    events.extend(watch.get_new_events(request_timeout=6))\n    if any(e.name == \"event.txt\" for e in events):\n        break\n    time.sleep(0.2)\nprint(repr([e for e in events if e.name == \"event.txt\"]))",
+        "stdout": "'WatchHandle'\n[FilesystemEvent(name='event.txt', type=<FilesystemEventType.CREATE: 'create'>, entry=None), FilesystemEvent(name='event.txt', type=<FilesystemEventType.CHMOD: 'chmod'>, entry=None), FilesystemEvent(name='event.txt', type=<FilesystemEventType.WRITE: 'write'>, entry=None)]\n"
+      },
+      {
+        "method": "CommandHandle.disconnect",
+        "code": "h = sb.commands.run('read -r value; printf \"received:%s\" \"$value\"', background=True, stdin=True, timeout=18, request_timeout=7)\nprint(repr(h.disconnect()))",
+        "stdout": "None\n"
+      },
+      {
+        "method": "CommandHandle.wait",
+        "code": "h = sb.commands.run(\"printf waiter\", background=True, timeout=7, request_timeout=6)\nprint(repr(h.wait()))",
+        "stdout": "CommandResult(stderr='', stdout='waiter', exit_code=0, error=None)\n"
+      },
+      {
+        "method": "CommandHandle.kill",
+        "code": "h = sb.commands.run(\"exec sleep 30\", background=True, timeout=28, request_timeout=7)\nprint(repr(h.kill()))",
+        "stdout": "True\n"
+      },
+      {
+        "method": "CommandHandle.send_stdin",
+        "code": "h = sb.commands.run('read -r value; printf \"received:%s\" \"$value\"', background=True, stdin=True, timeout=18, request_timeout=7)\nprint(repr(h.send_stdin(b\"hello\\n\", request_timeout=7)))\nprint(repr(h.wait()))",
+        "stdout": "None\nCommandResult(stderr='', stdout='received:hello', exit_code=0, error=None)\n"
+      },
+      {
+        "method": "CommandHandle.close_stdin",
+        "code": "h = sb.commands.run('cat; printf \"done\"', background=True, stdin=True, timeout=18, request_timeout=7)\nprint(repr(h.close_stdin(request_timeout=7)))\nprint(repr(h.wait()))",
+        "stdout": "None\nCommandResult(stderr='', stdout='done', exit_code=0, error=None)\n"
+      },
+      {
+        "method": "WatchHandle.stop",
+        "code": "watch = sb.files.watch_dir(\"/tmp/target-sdk-docs\", request_timeout=6)\nprint(repr(watch.stop(request_timeout=6)))",
+        "stdout": "None\n"
+      },
+      {
+        "method": "WatchHandle.get_new_events",
+        "code": "import time\nwatch = sb.files.watch_dir(\"/tmp/target-sdk-docs\", request_timeout=6)\n_ = sb.files.write(\"/tmp/target-sdk-docs/event.txt\", \"watch me\", request_timeout=8)\nevents = []\nfor _ in range(12):\n    events.extend(watch.get_new_events(request_timeout=6))\n    if any(e.name == \"event.txt\" for e in events):\n        break\n    time.sleep(0.2)\nprint(repr([e for e in events if e.name == \"event.txt\"]))",
+        "stdout": "[FilesystemEvent(name='event.txt', type=<FilesystemEventType.CHMOD: 'chmod'>, entry=None), FilesystemEvent(name='event.txt', type=<FilesystemEventType.WRITE: 'write'>, entry=None), FilesystemEvent(name='event.txt', type=<FilesystemEventType.WRITE: 'write'>, entry=None)]\n"
+      },
+      {
+        "method": "FileStreamReader.close",
+        "code": "stream = sb.files.read(\"/tmp/target-sdk-docs/doc.bin\", format=\"stream\", request_timeout=8)\nprint(repr(type(stream).__name__))\nprint(repr(stream.close()))",
+        "stdout": "'FileStreamReader'\nNone\n"
+      },
+      {
+        "method": "AsyncFileStreamReader.aclose",
+        "code": "stream = await async_sb.files.read(\"/tmp/target-sdk-docs/doc.bin\", format=\"stream\", request_timeout=8)\nprint(repr(type(stream).__name__))\nprint(repr(await stream.aclose()))",
+        "stdout": "'AsyncFileStreamReader'\nNone\n"
+      }
+    ]
   }
 }

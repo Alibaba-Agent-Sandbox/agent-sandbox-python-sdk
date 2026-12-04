@@ -1,15 +1,20 @@
 """Independently compare public Python signatures against the supplied release protocol."""
 
+import asyncio
 import csv
 import inspect
 import json
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 import re
+from threading import Thread
 from typing import get_type_hints
 
 import pytest
+from alibabacloud_credentials.client import Client as CredentialClient
+from alibabacloud_credentials.models import Config
 
-from agent_sandbox_sdk import AgentSandbox, CloudResponseContractError, UNSET
+from agent_sandbox_sdk import AgentSandbox, CloudApiError, CloudResponseContractError, UNSET
 from agent_sandbox_sdk import models
 from agent_sandbox_sdk._control import _result
 from agent_sandbox_sdk._schema_data import OPERATIONS
@@ -129,3 +134,80 @@ def test_juicefs_volume_token_is_required_only_when_writing():
     config["token"] = "private"
     with pytest.raises(CloudResponseContractError):
         _result("GetVolume", (200, {}, body))
+
+
+@pytest.mark.parametrize("use_async", [False, True], ids=["sync", "async"])
+def test_accepted_and_failed_requests_expose_declared_headers_without_replay(use_async):
+    operations = {op["operationId"]: op for _, _, op, _ in controls()}
+    for op in operations.values():
+        if op["tags"] == ["Sandbox"]:
+            assert "Retry-After" in op["responses"]["429"]["headers"]
+        if op["tags"] in (["Sandbox"], ["WarmPool"]):
+            assert "Retry-After" in op["responses"]["503"]["headers"]
+    accepted = operations["DeleteWarmPool"]["responses"]["202"]["headers"]
+    assert {name: field["schema"] for name, field in accepted.items()} == {
+        "Retry-After": {"type": "string"}, "Location": {"type": "string"},
+    }
+
+    location = "/pop/2026-12-15/teams/t/warmPools/template"
+    replies = {
+        "DeleteWarmPool": (202, {"Retry-After": "2", "Location": location}, "200"),
+        "GetSandbox": (429, {"Retry-After": "7"}, "Throttling"),
+        "DescribeWarmPool": (503, {"Retry-After": "9"}, "ServiceUnavailable"),
+    }
+    received = []
+
+    class Handler(BaseHTTPRequestHandler):
+        def respond(self):
+            action = self.headers["x-acs-action"]
+            received.append(action)
+            status, headers, code = replies[action]
+            data = json.dumps({"code": code, "message": "test", "requestId": "test"}).encode()
+            self.send_response(status)
+            for name, value in headers.items():
+                self.send_header(name, value)
+            self.send_header("Content-Type", "application/json")
+            self.send_header("Content-Length", str(len(data)))
+            self.end_headers()
+            self.wfile.write(data)
+
+        do_DELETE = do_GET = respond
+
+        def log_message(self, *args):
+            pass
+
+    with ThreadingHTTPServer(("127.0.0.1", 0), Handler) as server:
+        worker = Thread(target=server.serve_forever, kwargs={"poll_interval": 0.01})
+        worker.start()
+        try:
+            client = AgentSandbox(
+                endpoint=f"http://127.0.0.1:{server.server_port}",
+                credential=CredentialClient(Config(type="access_key", access_key_id="test", access_key_secret="test")),
+            )
+
+            async def exercise():
+                def call(resource, method, **args):
+                    bound = getattr(client, ("Async" if use_async else "") + resource)
+                    return getattr(bound, method)(team_id="t", **args)
+
+                result = call("WarmPool", "delete", template_id="template")
+                if use_async:
+                    result = await result
+                assert result.api_metadata.headers["retry-after"] == "2"
+                assert result.api_metadata.headers["location"] == location
+                for resource, args, status, wait in (
+                    ("Sandbox", {"sandbox_id": "s"}, 429, "7"),
+                    ("WarmPool", {"template_id": "template"}, 503, "9"),
+                ):
+                    with pytest.raises(CloudApiError) as error:
+                        result = call(resource, "get_info", **args)
+                        if use_async:
+                            await result
+                    assert error.value.status_code == status
+                    assert error.value.headers["retry-after"] == wait
+
+            asyncio.run(exercise())
+        finally:
+            server.shutdown()
+            worker.join()
+    assert received == ["DeleteWarmPool", "GetSandbox", "DescribeWarmPool"]

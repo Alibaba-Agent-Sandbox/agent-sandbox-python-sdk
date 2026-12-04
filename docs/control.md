@@ -14,6 +14,8 @@ client = AgentSandbox(endpoint=os.environ["SANDBOX_POP_ENDPOINT"])
 
 同步入口从 `client.资源` 取用。异步入口用 `client.Async资源`，如 `await client.AsyncTeam.get_info(team_id=team_id)`。`list` 在同步和异步两种模式下立即返回分页器；访问下一页分别用 `pages.next_items()`、`await pages.next_items()`。当前页是 `pages.last_result`，HTTP 元数据是 `pages.last_metadata`。所有控制方法均支持仅限关键字的 `request_timeout: float | None`（单次 HTTP 请求超时秒数）及 `api_headers: dict[str, str] | None`（额外请求头）。省略时继承客户端配置。
 
+服务错误抛出 `CloudApiError`。从 `exc.headers.get("retry-after")` 读取服务提供的等待时间，HTTP 头以小写键和字符串值返回。预热池删除返回 202 时，从 `result.api_metadata.headers` 获取 `retry-after` 和进度路径 `location`。可用原 Team 和模板 ID 调用 `WarmPool.get_info` 查询。三个创建操作的 `client_token` 由调用方在首次请求时提供，重试同一业务请求时保持原值。SDK 不自动重放不确定的写入。
+
 参数表中 JSON 表示请求体根字段，嵌套输入使用 Python 蛇形键，SDK 将其编码成列出的 wire 名。业务字典如 `metadata`、`env_vars` 的自定义键保持原样。模型名在本页末尾的字段字典展开。服务可省略的输出字段由 `UNSET` 表示。不要记录 `api_key_value`、`access_token`、`traffic_access_token` 或私钥。
 
 ## Team
@@ -409,6 +411,7 @@ print(sb.sandbox_id, sb.result.sandbox.state)
 
 **Python 返回**　`Sandbox`。
 **HTTP JSON 根字段**　`code: str, message: str, requestId: str, sandbox: SandboxConnection`。
+**声明的响应头**　`Retry-After`（HTTP 429 / 503）。
 
 | Python 参数 | wire 字段 | 位置 | 类型或子结构 | 传参 | 约束或编码 |
 | --- | --- | --- | --- | --- | --- |
@@ -448,6 +451,7 @@ print([item.sandbox_id for item in items])
 
 **Python 返回**　`CloudPaginator[SandboxInfo, SandboxPage]`。
 **HTTP JSON 根字段**　`code: str, message: str, requestId: str, sandboxes: list[Sandbox], maxResults: int, nextToken: str`。
+**声明的响应头**　`Retry-After`（HTTP 429 / 503）。
 
 | Python 参数 | wire 字段 | 位置 | 类型或子结构 | 传参 | 约束或编码 |
 | --- | --- | --- | --- | --- | --- |
@@ -486,6 +490,7 @@ print(result.sandbox_id, result.state)
 
 **Python 返回**　`SandboxInfo`。
 **HTTP JSON 根字段**　`code: str, message: str, requestId: str, sandbox: Sandbox`。
+**声明的响应头**　`Retry-After`（HTTP 429 / 503）。
 
 | Python 参数 | wire 字段 | 位置 | 类型或子结构 | 传参 | 约束或编码 |
 | --- | --- | --- | --- | --- | --- |
@@ -505,6 +510,7 @@ print(result.sandbox_id, result.state)
 
 **Python 返回**　`SandboxInfo`。
 **HTTP JSON 根字段**　`code: str, message: str, requestId: str, sandbox: Sandbox`。
+**声明的响应头**　`Retry-After`（HTTP 429 / 503）。
 
 | Python 参数 | wire 字段 | 位置 | 类型或子结构 | 传参 | 约束或编码 |
 | --- | --- | --- | --- | --- | --- |
@@ -528,6 +534,7 @@ print(result.request_id)
 
 **Python 返回**　`OperationSuccessResult`。
 **HTTP JSON 根字段**　`code: str, message: str, requestId: str`。
+**声明的响应头**　`Retry-After`（HTTP 429 / 503）。
 
 | Python 参数 | wire 字段 | 位置 | 类型或子结构 | 传参 | 约束或编码 |
 | --- | --- | --- | --- | --- | --- |
@@ -548,6 +555,7 @@ print(sb.sandbox_id, sb.result.sandbox.state)
 
 **Python 返回**　`Sandbox`。
 **HTTP JSON 根字段**　`code: str, message: str, requestId: str, sandbox: SandboxConnection`。
+**声明的响应头**　`Retry-After`（HTTP 429 / 503）。
 
 | Python 参数 | wire 字段 | 位置 | 类型或子结构 | 传参 | 约束或编码 |
 | --- | --- | --- | --- | --- | --- |
@@ -569,6 +577,7 @@ print(result.request_id)
 
 **Python 返回**　`OperationSuccessResult`。
 **HTTP JSON 根字段**　`code: str, message: str, requestId: str`。
+**声明的响应头**　`Retry-After`（HTTP 429 / 503）。
 
 | Python 参数 | wire 字段 | 位置 | 类型或子结构 | 传参 | 约束或编码 |
 | --- | --- | --- | --- | --- | --- |
@@ -586,6 +595,7 @@ print(result.host, result.port)
 
 **Python 返回**　`L4EndpointInfo`。
 **HTTP JSON 根字段**　`code: str, message: str, requestId: str, endpoint: L4Endpoint`。
+**声明的响应头**　`Retry-After`（HTTP 429 / 503）。
 
 | Python 参数 | wire 字段 | 位置 | 类型或子结构 | 传参 | 约束或编码 |
 | --- | --- | --- | --- | --- | --- |
@@ -1042,6 +1052,7 @@ print(result.warm_pool.capacity_policy)
 
 **Python 返回**　`WarmPoolCreateResult`。
 **HTTP JSON 根字段**　`code: str, message: str, requestId: str, warmPool: PublicWarmPool`。
+**声明的响应头**　`Retry-After`（HTTP 503）。
 
 | Python 参数 | wire 字段 | 位置 | 类型或子结构 | 传参 | 约束或编码 |
 | --- | --- | --- | --- | --- | --- |
@@ -1061,6 +1072,7 @@ print([item.template_id for item in items])
 
 **Python 返回**　`CloudPaginator[WarmPoolConfigInfo, WarmPoolPage]`。
 **HTTP JSON 根字段**　`requestId: str, code: str, message: str, warmPools: list[PublicWarmPoolConfig], maxResults: int, nextToken: str / None`。
+**声明的响应头**　`Retry-After`（HTTP 503）。
 
 | Python 参数 | wire 字段 | 位置 | 类型或子结构 | 传参 | 约束或编码 |
 | --- | --- | --- | --- | --- | --- |
@@ -1094,6 +1106,7 @@ print(result.warm_pool.capacity_policy)
 
 **Python 返回**　`WarmPoolGetResult`。
 **HTTP JSON 根字段**　`code: str, message: str, requestId: str, warmPool: PublicWarmPool`。
+**声明的响应头**　`Retry-After`（HTTP 503）。
 
 | Python 参数 | wire 字段 | 位置 | 类型或子结构 | 传参 | 约束或编码 |
 | --- | --- | --- | --- | --- | --- |
@@ -1113,6 +1126,7 @@ print(result.warm_pool.capacity_policy)
 
 **Python 返回**　`WarmPoolUpdateResult`。
 **HTTP JSON 根字段**　`code: str, message: str, requestId: str, warmPool: PublicWarmPool`。
+**声明的响应头**　`Retry-After`（HTTP 503）。
 
 | Python 参数 | wire 字段 | 位置 | 类型或子结构 | 传参 | 约束或编码 |
 | --- | --- | --- | --- | --- | --- |
@@ -1131,6 +1145,7 @@ print(result.request_id)
 
 **Python 返回**　`OperationSuccessResult`。
 **HTTP JSON 根字段**　`code: str, message: str, requestId: str`。
+**声明的响应头**　`Retry-After`（HTTP 202 / 503），`Location`（HTTP 202）。
 
 | Python 参数 | wire 字段 | 位置 | 类型或子结构 | 传参 | 约束或编码 |
 | --- | --- | --- | --- | --- | --- |
