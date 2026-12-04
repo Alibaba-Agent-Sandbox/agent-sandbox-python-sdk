@@ -2,13 +2,60 @@
 
 以下示例使用 `agent-sandbox-python-sdk==0.0.1rc0` 和 `e2b==2.51.0`。每段“输入”都给出具体调用。“运行输出”是代码打印的 Python 值。实例、分页器和句柄会保留各自的类型；示例通过公开属性取值，打印出的字典或列表展示所选字段。杭州极速版的输出中，`<sandbox-id-1>` 等尖括号标记替代了资源标识或其他敏感值。对象表示中的 `<memory-address>` 替换了 Python 进程内的地址。本地文件和模板配方示例直接在 Python 中运行。
 
-| 找到需要的方法 | 适用范围 |
-| --- | --- |
-| [Sandbox](#sandbox)、[Template](#template) | 实例生命周期、模板控制入口及 preview 限制 |
-| [Team](#team)、[ApiKey](#apikey)、[Quota](#quota) | 组织、凭据和配额 |
-| [Volume](#volume)、[Snapshot](#snapshot)、[TemplateCache](#templatecache)、[WarmPool](#warmpool) | 存储卷、快照、模板缓存、预热池 |
-| [Sandbox 数据方法](#sandbox-数据方法)、[数据对象与本地辅助方法](#数据对象分页与本地辅助方法) | 命令、文件、PTY、返回的原生句柄及本地转换 |
-| [嵌套输入字段](#嵌套输入字段) | 配置字典、枚举和业务字段的类型 |
+## 按任务查找方法
+
+把表中的入口和方法连起来即可调用。例如，创建实例用 `client.Sandbox.create(...)`，在返回的实例 `sb` 中执行命令用 `sb.commands.run(...)`。点击方法名可查看参数、示例代码和运行输出。
+
+### 管理云资源
+
+| 任务 | 入口 | 方法 |
+| --- | --- | --- |
+| 创建、连接和释放实例 | `client.Sandbox` | [create](#sandboxcreate)、[connect](#sandboxconnect)、[pause](#sandboxpause)、[update](#sandboxupdate)、[kill](#sandboxkill) |
+| 查询实例状态、列举实例 | `client.Sandbox` | [get_info](#sandboxget_info)、[list](#sandboxlist) |
+| 管理团队 | `client.Team` | [create](#teamcreate)、[list](#teamlist)、[get_info](#teamget_info)、[update](#teamupdate)、[delete](#teamdelete) |
+| 管理和轮换 Team API Key | `client.ApiKey` | [create](#apikeycreate)、[list](#apikeylist)、[get_info](#apikeyget_info)、[update](#apikeyupdate)、[reset](#apikeyreset)、[delete](#apikeydelete) |
+| 查询、调整和删除团队配额 | `client.Quota` | [get_info](#quotaget_info)、[list](#quotalist)、[update](#quotaupdate)、[delete](#quotadelete) |
+| 管理存储卷 | `client.Volume` | [create](#volumecreate)、[list](#volumelist)、[get_info](#volumeget_info)、[update](#volumeupdate)、[delete](#volumedelete) |
+| 保存和查询实例快照 | `client.Snapshot` | [create](#snapshotcreate)、[list](#snapshotlist)、[get_info](#snapshotget_info)、[delete](#snapshotdelete) |
+| 管理模板缓存 | `client.TemplateCache` | [create](#templatecachecreate)、[list](#templatecachelist)、[get_info](#templatecacheget_info)、[delete](#templatecachedelete) |
+| 管理模板预热池及容量 | `client.WarmPool` | [create](#warmpoolcreate)、[list](#warmpoollist)、[get_info](#warmpoolget_info)、[update](#warmpoolupdate)、[delete](#warmpooldelete) |
+
+**Preview 受限入口**
+
+| 任务 | 入口 | 方法及限制 |
+| --- | --- | --- |
+| 管理云端模板 | `client.Template` | [create](#templatecreate)、[get_info](#templateget_info)、[update](#templateupdate)、[delete](#templatedelete) 调用时抛出 `PreviewUnsupportedError`。[list](#templatelist) 在首次取页时抛出同一异常。 |
+| 分配四层网络端点 | `client.Sandbox` | [allocate_l4_endpoint](#sandboxallocate_l4_endpoint) 在发送请求前抛出 `PreviewUnsupportedError`。 |
+
+### 在实例中执行任务
+
+| 任务 | 入口 | 方法 |
+| --- | --- | --- |
+| 检查 envd 是否运行 | `sb` | [is_running](#sb-is_running) |
+| 获取业务端口主机名、文件传输 URL | `sb` | [get_host](#sb-get_host)、[upload_url](#sb-upload_url)、[download_url](#sb-download_url) |
+| 启动、连接、查看和结束进程 | `sb.commands` | [run](#sb-commands-run)、[connect](#sb-commands-connect)、[list](#sb-commands-list)、[kill](#sb-commands-kill) |
+| 向命令写入或关闭标准输入 | `sb.commands` | [send_stdin](#sb-commands-send_stdin)、[close_stdin](#sb-commands-close_stdin) |
+| 创建和操作交互终端 | `sb.pty` | [create](#sb-pty-create)、[connect](#sb-pty-connect)、[send_stdin](#sb-pty-send_stdin)、[resize](#sb-pty-resize)、[kill](#sb-pty-kill) |
+| 读写文件、批量写入 | `sb.files` | [read](#sb-files-read)、[write](#sb-files-write)、[write_files](#sb-files-write_files) |
+| 查询路径和目录内容 | `sb.files` | [exists](#sb-files-exists)、[get_info](#sb-files-get_info)、[list](#sb-files-list) |
+| 创建目录、重命名、删除和监听 | `sb.files` | [make_dir](#sb-files-make_dir)、[rename](#sb-files-rename)、[remove](#sb-files-remove)、[watch_dir](#sb-files-watch_dir) |
+
+### 处理返回对象和本地输入
+
+| 任务 | 入口或返回对象 | 方法 |
+| --- | --- | --- |
+| 等待或结束进程、断开输出连接 | 命令或 PTY 返回的进程句柄 | [wait](#commandhandle-wait)、[kill](#commandhandle-kill)、[disconnect](#commandhandle-disconnect) |
+| 给命令句柄写入或关闭标准输入 | 命令句柄 | [send_stdin](#commandhandle-send_stdin)、[close_stdin](#commandhandle-close_stdin) |
+| 读取目录事件、停止监听 | `sb.files.watch_dir(...)` 返回的句柄 | [get_new_events](#watchhandle-get_new_events)（同步轮询）、[stop](#watchhandle-stop)。异步监听通过 `on_event` 接收事件。 |
+| 释放文件读取流 | 同步 / 异步文件流 | [close](#filestreamreader-close)（同步）、[aclose](#asyncfilestreamreader-aclose)（异步） |
+| 读取下一页云资源 | 资源 `list()` 返回的分页器 `pages` | [next_items](#cloudpaginator-next_items)。同步用 `pages.next_items()`，异步用 `await pages.next_items()`。 |
+| 从镜像开始编写本地模板配方 | `client.Template()` | [from_image](#template-from_image) |
+| 设置配方的构建步骤和启动命令 | 上一步返回的 `recipe` | [run_cmd](#templaterecipe-run_cmd)、[set_user](#templaterecipe-set_user)、[set_workdir](#templaterecipe-set_workdir)、[set_envs](#templaterecipe-set_envs)、[set_start_cmd](#templaterecipe-set_start_cmd)、[set_ready_cmd](#templaterecipe-set_ready_cmd) |
+| 读取本地文件或解码 Base64 | `FileContent` | [from_path](#filecontent-from_path)、[open](#filecontent-open)、[from_base64](#filecontent-from_base64) |
+| 将文件写入响应转成结果对象 | `WriteInfo` | [from_dict](#writeinfo-from_dict) |
+| 从现行控制 API 的响应中读取连接信息 | `CurrentSandboxConnection` | [from_response](#currentsandboxconnection-from_response) |
+
+配置字典的键、类型和枚举见[嵌套输入字段](#嵌套输入字段)。实例详情、列表项与整页响应的属性见[Sandbox 详情与分页结果](#sandbox-详情与分页结果)。
 
 ## 控制调用约定
 
