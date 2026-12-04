@@ -49,9 +49,9 @@
 
 未显式传 Key 时，客户端用 RAM 分页查询该 Team 已启用且未过期的 Key。POP 公开合同只在创建、导入或重置时返回 `apiKeyValue`，杭州当前服务的详情曾能读取已有 Key 的明文，其它部署可仅返回掩码。自动复用需要 `sandbox:ListApiKeys` 和 `sandbox:DescribeApiKey`。遇到只有掩码或存在多把可用 Key 的情况，请提供所选 Key 的明文。默认配置只读。显式启用 `create_api_key_if_missing=True`，且确认没有可用 Key 时，客户端才会用 `sandbox:CreateApiKey` 尝试创建长期 Team 凭据。多个进程或不同客户端共用一个 Team 时，预先配置同一把已授权的 Key 可防止它们分别申请。认证被拒后，应处理该 Key 的权限或来源网络配置。
 
-同一个客户端只在内存中保留它自己创建的 Key。后续调用仍按原来的 Team 和 Key ID 核实状态、有效期及可检测的轮换。即使 Team 后来新增其它 Key，也会继续用自己创建的那把，可用同一客户端清理实例。原 Key 已删除、停用、过期或发生可见轮换时，会要求显式提供凭据。重启进程或新建客户端后，要按已有 Key 的方式提供凭据。该 Key 会作为独立云资源持续存在；任务负责人可在无需使用时禁用或删除自己创建的 Key。
+同一个客户端只在内存中保留它自己创建的 Key。后续调用仍按原来的 Team 和 Key ID 核实状态、有效期及可检测的轮换。即使 Team 后来新增其它 Key，也会继续用自己创建的那把，可用同一客户端清理实例。原 Key 已删除、停用、过期或发生可见轮换时，会要求显式提供凭据。重启进程或新建客户端后，要按已有 Key 的方式提供凭据。该 Key 会作为独立云资源持续存在。清理自己创建的 Key 时，先调用 `ApiKey.update(key_id, status="inactive")`，确认详情已停用，再调用 `ApiKey.delete(key_id)`。杭州现行服务会对直接删除活动 Key 返回 HTTP 400 `InvalidApiKeyStatus`。
 
-杭州的真实实例创建和连接已验证显式 Key，以及通过 RAM 自动查找并复用唯一既有 Key。启用 `create_api_key_if_missing=True` 后创建新 Key、再用它完成实例生命周期的流程尚缺真实云验收。
+在杭州的空测试 Team 中，启用 `create_api_key_if_missing=True` 后，首次读取 Sandbox 列表签发了一把 Key，第二次读取复用了它。同一客户端随后创建私有 `base` 实例，经 envd 写入并读回二进制文件，最后删除实例。单独查询实例返回 404，Team 中仍只有同一把 Key。显式配置 Key 和通过 RAM 复用唯一既有 Key 也可用于创建和连接实例。[Key 的调用及返回示例](preview-methods.md#apikey)
 
 ```python
 import os

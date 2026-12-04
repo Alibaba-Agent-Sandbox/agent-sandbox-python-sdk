@@ -2,7 +2,7 @@
 
 `main` 分支的 `0.0.1-preview` 对接现行阿里云 Agent Sandbox 极速版服务。Python 包版本为 `0.0.1rc0`，导入名为 `agent_sandbox_sdk`。使用 Python 3.10 或更高版本，在该分支的源码根目录执行 `python -m pip install .`。如已取得对应 wheel，也可把本地 wheel 文件路径交给 `python -m pip install`。[两个版本的差异与迁移](versions.md)
 
-逐方法手册列出各操作的参数、同步和异步用法、返回类型、读取字段的代码和实际输出。需要运行完整程序时，可从资源查询、单文件上传、异步批量文件处理和终端监听四个示例中选择。[逐方法手册](preview-methods.md) · [可运行的 Python 示例](../examples/README.md)
+逐方法手册列出各操作的参数、同步和异步用法、返回类型、读取字段的代码和实际输出。完整 Python 示例覆盖资源查询、Team API Key 的创建与轮换、单文件上传、异步批量文件处理和终端监听。[逐方法手册](preview-methods.md) · [可运行的 Python 示例](../examples/README.md)
 
 ## 查询云资源
 
@@ -55,9 +55,9 @@ finally:
 
 控制参数使用 Python 的蛇形拼写。`teamName` 对应 `team_name`，`templateID` 对应 `template_id`，`volumeName` 对应 `volume_name`。原字段叫 `name` 时保留 `name`。嵌套配置也遵循此规则。分页按具体 API 使用 `page_size` 或 `max_results`。可用 `help(client.Team.create)` 查看方法签名。
 
-可选业务参数按各方法的约定处理。只有允许空值的字段接受显式 `None`。例如，preview 的 `Sandbox.connect()` 省略 `timeout` 时，客户端会发送 `300`，用于设置连接后的实例时限（秒）。
+可选业务参数按各方法的约定处理。只有允许空值的字段接受显式 `None`。例如，preview 的 `Sandbox.connect()` 省略 `timeout` 时，客户端会发送 `300`，用于设置连接后的实例时限（秒）。可从 `Sandbox.get_info()` 的结果读取服务返回的 `started_at`（实例启动时间）和 `end_at`（到期时间）。带 `Z` 后缀的时间字符串使用 UTC。
 
-`request_timeout` 控制 HTTP 请求的连接、读写等阶段，单位为秒。单次控制调用可覆盖客户端的 `request_timeout` 和 `api_headers`。通过 RAM 查找 Team Key 时可能涉及多个请求，每个请求分别计时。
+原生 POP 和七个 Sandbox 控制方法都使用 `request_timeout` 设置客户端 HTTP 超时，单位为秒。缺省时，连接超时为 5 秒，读取、写入和等待连接池的超时各为 10 秒。传入正数会为这些阶段分别设置相同的时限，传 `0` 会关闭这些 HTTP 超时。一次调用可能经历多个阶段，经 RAM 查找 Team Key 也可能发出多个请求，因此调用总耗时可以超过该值。单次控制调用可覆盖客户端的 `request_timeout` 和 `api_headers`。实例内的命令和文件操作使用各自的 E2B 超时参数。[命令与文件的超时](data.md)
 
 `CloudApiError` 提供 `status_code`、`code`、`request_id` 和响应头。服务返回 `Retry-After` 时，可据此安排下一次查询。控制方法没有通用的写入幂等键，也不会自动重发写请求。写入超时后请先查询资源，确认是否已生效。
 

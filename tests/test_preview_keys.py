@@ -5,6 +5,8 @@ from collections import deque
 from contextlib import contextmanager
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 import json
+from pathlib import Path
+from runpy import run_path
 from threading import Event, Thread
 
 import httpx
@@ -119,6 +121,30 @@ def test_opt_in_create_only_with_confirmed_empty_list(direction):
     assert resolve(resolver, direction) == "e2b_local-test-only"
     assert [a for _, a, _ in calls] == ["ListApiKeys", "CreateApiKey"]
     assert calls[-1][2]["body"] == {"teamID": "team", "apiKeyName": "agent-sandbox-sdk-preview"}
+
+
+def test_example_with_empty_key_looks_up_team_keys(monkeypatch):
+    monkeypatch.setenv("SANDBOX_API_KEY", "")
+    monkeypatch.setenv("SANDBOX_ENDPOINT", "http://127.0.0.1")
+    example = run_path(str(Path(__file__).resolve().parents[1] / "examples" / "_config.py"))
+    client = example["client_for_team"]("team", endpoint="http://127.0.0.1")
+    empty_team, calls = sdk(page())
+    client.ApiKey = empty_team.ApiKey
+
+    with pytest.raises(PreviewTeamKeyError, match="No active Team API key"):
+        client.Sandbox.list(team_id="team").next_items()
+    assert [action for _, action, _ in calls] == ["ListApiKeys"]
+
+
+def test_lifecycle_example_stops_on_another_teams_create_receipt(monkeypatch):
+    example = Path(__file__).resolve().parents[1] / "examples" / "team_key_lifecycle.py"
+    run = run_path(str(example))["run"]
+    client, calls = sdk(detail(teamID="other", apiKeyName="example"))
+    monkeypatch.setitem(run.__globals__, "AgentSandbox", lambda **kwargs: client)
+
+    with pytest.raises(ValueError, match="incomplete creation receipt"):
+        run("http://127.0.0.1", "team", "example")
+    assert [action for _, action, _ in calls] == ["CreateApiKey"]
 
 
 @pytest.mark.parametrize("direction", ["sync", "async"])

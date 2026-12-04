@@ -6,11 +6,25 @@
 | --- | --- | --- |
 | 列出 Team | `python examples/control_inventory.py teams --endpoint sandbox.cn-hangzhou.aliyuncs.com` | 逐页输出当前 RAM 身份可见的团队 ID、名称、套餐，以及返回的记录数。 |
 | 查看 Team 配额 | `python examples/control_inventory.py quota --endpoint sandbox.cn-hangzhou.aliyuncs.com --team-id "$SANDBOX_TEAM_ID"` | 分别输出服务提供的配额和已用量。如果服务返回 404 ResourceQuotaNotFound，脚本打印当前 Team 没有配额配置。 |
+| 创建和轮换一把测试 Key | `python examples/team_key_lifecycle.py --endpoint sandbox.cn-hangzhou.aliyuncs.com --team-id "$SANDBOX_TEAM_ID"` | 为指定 Team 新建 Key，更名、轮换、停用并删除。打印各次写入的返回类型、HTTP 状态和响应中的 Key 状态，并用新旧凭据查询 Sandbox 验证鉴权。 |
 | 上传并校验一个本地文件 | `python examples/sandbox_files.py ./report.pdf` | 上传到新实例，在实例中计算 SHA-256，流式下载后与本地摘要比较，匹配时打印文件名及摘要。 |
 | 异步批量处理两个文件 | `python examples/sandbox_batch.py` | 在新实例写入文本和从 Base64 解码的二进制数据，列出文件、重命名、读回字节，最后打印 `4 bytes received`。 |
 | 异步终端与目录监听 | `python examples/sandbox_terminal.py` | 终端写出订单号，程序等待文件事件并核对终端输出与文件内容。此流程要求客户端到 envd 的长连接可以及时收到事件；等待首事件可能超时。 |
 
 资源查询脚本还接受 `keys`、`volumes`、`snapshots`、`caches`、`warm-pools` 和 `sandboxes`。实际返回的记录取决于地域、资源和权限。
+
+Key 生命周期示例会创建真实凭据。运行前，请确认当前 RAM 身份在传入的 Team 拥有 `sandbox:CreateApiKey`、`sandbox:DescribeApiKey`、`sandbox:UpdateApiKey`、`sandbox:ResetApiKey`、`sandbox:DeleteApiKey` 权限，且允许用新签发的 Key 查询该 Team 的 Sandbox。脚本只更新和删除从本次创建响应取得并经详情核实的 Key，凭据明文始终留在进程内。如果执行中断，可按脚本打印的唯一名称或其 `-renamed` 名称查找演示 Key，核对归属后先停用再删除。[各方法的参数和返回示例](../docs/preview-methods.md#apikey)
+
+下面截取了该脚本在杭州一次运行中从轮换到删除的标准输出。
+
+```text
+ApiKey.reset -> ApiKeyResetResult {'http': 200, 'api_key': {'type': 'ApiKeyInfo', 'status': 'active'}}
+Sandbox.list (rotated key) -> HTTP 200
+Sandbox.list (old key) -> HTTP 401
+ApiKey.update -> ApiKeyUpdateResult {'http': 200, 'api_key': {'type': 'ApiKeyInfo', 'status': 'inactive'}}
+ApiKey.delete -> ApiKeyDeleteResult {'http': 200}
+Sandbox.list (deleted key) -> HTTP 401
+```
 
 查询 POP 资源需要已配置的阿里云 RAM 凭据。已有该 Team 的有效 Key 时，可以直接运行 Sandbox 查询和三个实例脚本。`sandboxes` 查询与三个创建实例的脚本读取 `SANDBOX_TEAM_ID`，并可读取用户已有的 `SANDBOX_API_KEY`。前者来自服务中的 Team ID，后者是该 Team 下有权访问 Sandbox 的明文 Key。只配置 RAM 时，SDK 尝试复用 Team 中唯一有效且可读取明文的既有 Key。例如在已配置 RAM 凭据的终端中执行下列命令。Team ID 使用上面 Team 列表返回的真实值。[凭据与版本](../docs/versions.md)
 
