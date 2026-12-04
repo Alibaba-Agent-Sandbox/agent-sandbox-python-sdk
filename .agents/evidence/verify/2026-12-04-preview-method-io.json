@@ -1,0 +1,919 @@
+{
+  "region": "cn-hangzhou",
+  "date_utc": "2026-12-04",
+  "distribution": "0.0.1rc0",
+  "e2b": "2.51.0",
+  "artifacts": {
+    "observations_wheel_sha256": "17710c2ee086680861d2ec40fefa52990441870dcb78f1e229e41f78b2d606ce",
+    "documentation_wheel_sha256": "c48647d48f6ed99d5412a959ab0251b7b274b17153dfbc145dd989e04b93b626",
+    "identical_package_members": 20,
+    "different": [
+      "agent_sandbox_python_sdk-0.0.1rc0.dist-info/METADATA",
+      "agent_sandbox_python_sdk-0.0.1rc0.dist-info/RECORD"
+    ],
+    "added_or_removed": []
+  },
+  "counts": {
+    "observed_returns": 83,
+    "observed_refusals": 6,
+    "pending_writes": 4
+  },
+  "methods": {
+    "Sandbox.create": {
+      "source": "Hangzhou current control API",
+      "mode": "sync",
+      "call": "sb = client.Sandbox.create(\n    template_id=\"python-hello-gen2\", team_id=team_id, timeout=720,\n    metadata={\"example\": \"preview-method-io\", \"io_run\": run_marker},\n    network={\"allow_public_traffic\": False},\n)",
+      "print": "print({\"sandbox_id\": sb.sandbox_id, \"domain\": sb.result.domain, \"envd_version\": sb.result.envd_version})",
+      "stdout": "{'sandbox_id': '<sandbox-id>', 'domain': 'cn-hangzhou.e2b.fc.aliyuncs.com', 'envd_version': '0.6.1'}",
+      "result_type": "Sandbox"
+    },
+    "Sandbox.list": {
+      "source": "Hangzhou current control API",
+      "mode": "sync",
+      "call": "from pprint import pprint\n\npages = client.Sandbox.list(team_id=team_id, state=[\"terminated\"], max_results=2)\nrows = pages.next_items()",
+      "print": "pprint([{\n    \"sandbox_id\": row.sandbox_id,\n    \"state\": row.state,\n    \"template_id\": row.template_id,\n    \"envd_version\": row.envd_version,\n    \"started_at\": row.started_at,\n} for row in rows], sort_dicts=False)",
+      "stdout": "[{'sandbox_id': '<sandbox-id-1>',\n  'state': 'terminated',\n  'template_id': 'base',\n  'envd_version': '0.5.2',\n  'started_at': '2026-12-04T04:07:12.271708Z'},\n {'sandbox_id': '<sandbox-id-2>',\n  'state': 'terminated',\n  'template_id': 'python-hello-gen2',\n  'envd_version': '0.6.1',\n  'started_at': '2026-12-04T03:53:55.076613Z'}]",
+      "result_type": "CloudPaginator"
+    },
+    "Sandbox.get_info": {
+      "source": "Hangzhou current control API",
+      "mode": "sync",
+      "call": "info = client.Sandbox.get_info(sandbox_id, team_id=team_id)",
+      "print": "print({\"sandbox_id\": info.sandbox_id, \"template_id\": info.template_id, \"state\": info.state,\n       \"envd_version\": info.envd_version, \"started_at\": info.started_at, \"end_at\": info.end_at,\n       \"metadata\": {\"example\": info.metadata[\"example\"]}})",
+      "stdout": "{'sandbox_id': '<sandbox-id>', 'template_id': 'python-hello-gen2', 'state': 'running', 'envd_version': '0.6.1', 'started_at': '2026-12-04T03:53:55.076613Z', 'end_at': '2026-12-04T04:05:55.076588Z', 'metadata': {'example': 'preview-method-io'}}",
+      "result_type": "CurrentSandboxInfo"
+    },
+    "Sandbox.kill": {
+      "source": "Hangzhou current control API",
+      "mode": "sync",
+      "call": "result = client.Sandbox.kill(sandbox_id, team_id=team_id)",
+      "print": "print({\"status_code\": result.api_metadata.status_code, \"extra_fields\": result.extra_fields})",
+      "stdout": "{'status_code': 204, 'extra_fields': {}}",
+      "result_type": "EmptyOperationResult"
+    },
+    "Sandbox.update": {
+      "source": "Hangzhou current control API",
+      "mode": "sync",
+      "call": "result = sb.update(timeout=600)",
+      "print": "print({\"status_code\": result.api_metadata.status_code, \"extra_fields\": result.extra_fields})",
+      "stdout": "{'status_code': 204, 'extra_fields': {}}",
+      "result_type": "EmptyOperationResult"
+    },
+    "Sandbox.pause": {
+      "source": "Hangzhou current control API",
+      "mode": "sync",
+      "call": "result = sb.pause()",
+      "print": "print({\"status_code\": result.api_metadata.status_code, \"extra_fields\": result.extra_fields})",
+      "stdout": "{'status_code': 204, 'extra_fields': {}}",
+      "result_type": "EmptyOperationResult"
+    },
+    "Sandbox.connect": {
+      "source": "Hangzhou current control API",
+      "mode": "sync",
+      "call": "connected = sb.connect(timeout=600)",
+      "print": "print({\"sandbox_id\": connected.sandbox_id, \"envd_version\": connected.result.envd_version,\n       \"same_object\": connected is sb})",
+      "stdout": "{'sandbox_id': '<sandbox-id>', 'envd_version': '0.6.1', 'same_object': True}",
+      "result_type": "Sandbox"
+    },
+    "Sandbox.allocate_l4_endpoint": {
+      "source": "installed preview, before transport",
+      "modes": [
+        "sync",
+        "async"
+      ],
+      "call": "client.Sandbox.allocate_l4_endpoint(sandbox_id, team_id=team_id, internal_port=8080)",
+      "exception": "PreviewUnsupportedError: allocateSandboxL4Endpoint is unavailable in preview: the current public contract has no equivalent POP L4 allocation operation."
+    },
+    "Template.create": {
+      "source": "installed preview, before transport",
+      "modes": [
+        "sync",
+        "async"
+      ],
+      "call": "client.Template.create(\"reports\", team_id=team_id, build_config={\"image\": \"python:3.12-slim\"})",
+      "exception": "PreviewUnsupportedError: createTemplateV2 is unavailable in preview: the current create API cannot return the required complete template and plan."
+    },
+    "Template.list": {
+      "source": "installed preview, before transport",
+      "modes": [
+        "sync",
+        "async"
+      ],
+      "call": "pages = client.Template.list(team_id=team_id)\npages.next_items()",
+      "exception": "PreviewUnsupportedError: listTemplatesV2 is unavailable in preview: the current list API lacks the target resource-level RAM scope and plan projection."
+    },
+    "Template.get_info": {
+      "source": "installed preview, before transport",
+      "modes": [
+        "sync",
+        "async"
+      ],
+      "call": "client.Template.get_info(template_id, team_id=team_id)",
+      "exception": "PreviewUnsupportedError: getTemplateV2 is unavailable in preview: the current get API lacks the target resource-level RAM scope and required plan."
+    },
+    "Template.update": {
+      "source": "installed preview, before transport",
+      "modes": [
+        "sync",
+        "async"
+      ],
+      "call": "client.Template.update(template_id, team_id=team_id, plan=\"std\")",
+      "exception": "PreviewUnsupportedError: updateTemplateV2 is unavailable in preview: the current PUT cannot reproduce the scoped PATCH, null clearing and changed-field response."
+    },
+    "Template.delete": {
+      "source": "installed preview, before transport",
+      "modes": [
+        "sync",
+        "async"
+      ],
+      "call": "client.Template.delete(template_id, team_id=team_id)",
+      "exception": "PreviewUnsupportedError: deleteTemplateV2 is unavailable in preview: the current delete contract does not establish the required scoped RAM and reference checks."
+    },
+    "Team.create": {
+      "source": "Hangzhou POP",
+      "mode": "sync",
+      "call": "new_team_name = 'sdk-io-cbc4c4b525ce'\nresult = client.Team.create(team_name=new_team_name, description=\"SDK return example\")\nt = result.team",
+      "fields_expression": "{\"code\": result.code, \"message\": result.message, \"team\": {\"team_id\": t.team_id, \"team_name\": t.team_name,\n          \"description\": t.description, \"status\": t.status, \"plan\": t.plan}}",
+      "stdout": "{'code': '200',\n 'message': 'success',\n 'team': {'team_id': '<team-id>',\n          'team_name': 'sdk-io-cbc4c4b525ce',\n          'description': 'SDK return example',\n          'status': 'active',\n          'plan': 'pro'}}",
+      "result_type": "TeamCreateResult",
+      "http": 200,
+      "utc": "2026-12-04T03:54:04.731848+00:00"
+    },
+    "Team.list": {
+      "source": "Hangzhou POP",
+      "mode": "sync",
+      "call": "pages = client.Team.list(team_name=new_team_name, page_size=10)\nrows = pages.next_items()",
+      "fields_expression": "[{\"team_id\": t.team_id, \"team_name\": t.team_name,\n          \"description\": t.description, \"status\": t.status, \"plan\": t.plan} for t in rows]",
+      "stdout": "[{'team_id': '<team-id>',\n  'team_name': 'sdk-io-cbc4c4b525ce',\n  'description': 'SDK return example',\n  'status': 'active',\n  'plan': 'pro'}]",
+      "result_type": "CloudPaginator",
+      "http": 200,
+      "utc": "2026-12-04T03:54:05.665033+00:00",
+      "row_type": "TeamInfo",
+      "page_type": "TeamPage"
+    },
+    "Team.get_info": {
+      "source": "Hangzhou POP",
+      "mode": "sync",
+      "call": "result = client.Team.get_info(team_id)\nt = result.team",
+      "fields_expression": "{\"code\": result.code, \"message\": result.message, \"team\": {\"team_id\": t.team_id, \"team_name\": t.team_name,\n          \"description\": t.description, \"status\": t.status, \"plan\": t.plan}}",
+      "stdout": "{'code': '200',\n 'message': 'success',\n 'team': {'team_id': '<team-id>',\n          'team_name': 'sdk-io-cbc4c4b525ce',\n          'description': 'SDK return example',\n          'status': 'active',\n          'plan': 'pro'}}",
+      "result_type": "TeamGetResult",
+      "http": 200,
+      "utc": "2026-12-04T03:54:05.039228+00:00"
+    },
+    "Team.update": {
+      "source": "Hangzhou POP",
+      "mode": "sync",
+      "call": "result = client.Team.update(team_id, description=\"Updated SDK return example\")\nt = result.team",
+      "fields_expression": "{\"code\": result.code, \"message\": result.message, \"team\": {\"team_id\": t.team_id, \"team_name\": t.team_name,\n          \"description\": t.description, \"status\": t.status, \"plan\": t.plan}}",
+      "stdout": "{'code': '200',\n 'message': 'success',\n 'team': {'team_id': '<team-id>',\n          'team_name': 'sdk-io-cbc4c4b525ce',\n          'description': 'Updated SDK return example',\n          'status': 'active',\n          'plan': 'pro'}}",
+      "result_type": "TeamUpdateResult",
+      "http": 200,
+      "utc": "2026-12-04T03:54:05.970180+00:00"
+    },
+    "Team.delete": {
+      "source": "Hangzhou POP",
+      "mode": "sync",
+      "call": "result = client.Team.delete(team_id)",
+      "fields_expression": "{\"code\": result.code, \"message\": result.message, \"request_id\": result.request_id}",
+      "stdout": "{'code': '200', 'message': 'success', 'request_id': '<request-id>'}",
+      "result_type": "TeamDeleteResult",
+      "http": 200,
+      "utc": "2026-12-04T03:54:09.029578+00:00"
+    },
+    "ApiKey.create": {
+      "source": "no authorized long-lived credential mutation",
+      "successful_response_captured": false
+    },
+    "ApiKey.list": {
+      "source": "Hangzhou POP",
+      "mode": "sync",
+      "call": "pages = client.ApiKey.list(team_id=team_id, status=\"active\", page_size=1)\nkeys = pages.next_items()",
+      "print": "print([{\"api_key_id\": k.api_key_id, \"team_id\": k.team_id, \"status\": k.status,\n        \"created_time\": k.created_time, \"expire_time\": k.expire_time} for k in keys])",
+      "stdout": "[{'api_key_id': '<key-id>', 'team_id': '<team-id>', 'status': 'active', 'created_time': '2026-09-03T02:42:44Z', 'expire_time': UNSET}]",
+      "result_type": "CloudPaginator"
+    },
+    "ApiKey.get_info": {
+      "source": "Hangzhou POP",
+      "mode": "sync",
+      "call": "result = client.ApiKey.get_info(api_key_id)\nk = result.api_key",
+      "print": "print({\"code\": result.code, \"api_key\": {\"api_key_id\": k.api_key_id, \"team_id\": k.team_id,\n       \"status\": k.status, \"created_time\": k.created_time, \"expire_time\": k.expire_time}})",
+      "stdout": "{'code': '200', 'api_key': {'api_key_id': '<key-id>', 'team_id': '<team-id>', 'status': 'active', 'created_time': '2026-09-03T02:42:44Z', 'expire_time': UNSET}}",
+      "result_type": "ApiKeyGetResult"
+    },
+    "ApiKey.update": {
+      "source": "no authorized long-lived credential mutation",
+      "successful_response_captured": false
+    },
+    "ApiKey.reset": {
+      "source": "no authorized long-lived credential mutation",
+      "successful_response_captured": false
+    },
+    "ApiKey.delete": {
+      "source": "no authorized long-lived credential mutation",
+      "successful_response_captured": false
+    },
+    "Quota.get_info": {
+      "source": "Hangzhou POP",
+      "mode": "sync",
+      "call": "result = client.Quota.get_info(tag_value=team_id)\nq, u = result.quota, result.usage",
+      "fields_expression": "{\"code\": result.code, \"message\": result.message, \"quota\": {\"tag_value\": q.tag_value, \"cpu_cores\": q.cpu_cores,\n          \"memory_gb\": q.memory_gb, \"instance_count\": q.instance_count}, \"usage\": {\"cpu_cores\": u.cpu_cores, \"memory_gb\": u.memory_gb, \"instance_count\": u.instance_count, \"create_snapshot_concurrency\": u.create_snapshot_concurrency}}",
+      "stdout": "{'code': '200',\n 'message': 'success',\n 'quota': {'tag_value': '<team-id>',\n           'cpu_cores': 0,\n           'memory_gb': 0,\n           'instance_count': 0},\n 'usage': {'cpu_cores': 0,\n           'memory_gb': 0,\n           'instance_count': 0,\n           'create_snapshot_concurrency': 0}}",
+      "result_type": "QuotaGetResult",
+      "http": 200,
+      "utc": "2026-12-04T03:54:07.276917+00:00"
+    },
+    "Quota.list": {
+      "source": "Hangzhou POP",
+      "mode": "sync",
+      "call": "pages = client.Quota.list(max_results=100)\nrows = []\nwhile pages.has_next:\n    rows.extend(q for q in pages.next_items() if q.tag_value == team_id)",
+      "fields_expression": "[{\"tag_value\": q.tag_value, \"cpu_cores\": q.cpu_cores,\n          \"memory_gb\": q.memory_gb, \"instance_count\": q.instance_count} for q in rows]",
+      "stdout": "[{'tag_value': '<team-id>',\n  'cpu_cores': 0,\n  'memory_gb': 0,\n  'instance_count': 0}]",
+      "result_type": "CloudPaginator",
+      "http": 200,
+      "utc": "2026-12-04T03:54:07.645071+00:00",
+      "row_type": "QuotaInfo",
+      "page_type": "QuotaPage"
+    },
+    "Quota.update": {
+      "source": "Hangzhou POP",
+      "mode": "sync",
+      "call": "result = client.Quota.update(tag_value=team_id, cpu_cores=0, memory_gb=0, instance_count=0)\nq = result.quota",
+      "fields_expression": "{\"code\": result.code, \"message\": result.message, \"quota\": {\"tag_value\": q.tag_value, \"cpu_cores\": q.cpu_cores,\n          \"memory_gb\": q.memory_gb, \"instance_count\": q.instance_count}}",
+      "stdout": "{'code': '200',\n 'message': 'success',\n 'quota': {'tag_value': '<team-id>',\n           'cpu_cores': 0,\n           'memory_gb': 0,\n           'instance_count': 0}}",
+      "result_type": "QuotaUpdateResult",
+      "http": 200,
+      "utc": "2026-12-04T03:54:06.930624+00:00"
+    },
+    "Quota.delete": {
+      "source": "Hangzhou POP",
+      "mode": "sync",
+      "call": "result = client.Quota.delete(tag_value=team_id)",
+      "fields_expression": "{\"code\": result.code, \"message\": result.message, \"request_id\": result.request_id}",
+      "stdout": "{'code': '200', 'message': 'success', 'request_id': '<request-id>'}",
+      "result_type": "QuotaDeleteResult",
+      "http": 200,
+      "utc": "2026-12-04T03:54:08.010958+00:00"
+    },
+    "Volume.create": {
+      "source": "Hangzhou POP",
+      "mode": "sync",
+      "call": "volume_name = 'sdk-io-8fdeadb728bf'\noss_config = {\"bucket_name\": bucket_name, \"endpoint\": \"oss-cn-hangzhou.aliyuncs.com\",\n              \"bucket_path\": \"/input/\", \"read_only\": True}\nresult = client.Volume.create(volume_name, team_id=team_id, oss_volume_config=oss_config)\nv = result.volume",
+      "fields_expression": "{\"code\": result.code, \"message\": result.message, \"volume\": {\"volume_id\": v.volume_id, \"volume_name\": v.volume_name, \"storage_class\": v.storage_class,\n          \"status\": v.status, \"oss_volume_config\": {\"bucket_name\": v.oss_volume_config.bucket_name,\n          \"bucket_path\": v.oss_volume_config.bucket_path, \"read_only\": v.oss_volume_config.read_only}}}",
+      "stdout": "{'code': '200',\n 'message': 'success',\n 'volume': {'volume_id': '<volume-id>',\n            'volume_name': 'sdk-io-8fdeadb728bf',\n            'storage_class': 'OSS',\n            'status': 'AVAILABLE',\n            'oss_volume_config': {'bucket_name': '<bucket-name>',\n                                  'bucket_path': '/input/',\n                                  'read_only': True}}}",
+      "result_type": "VolumeCreateResult",
+      "http": 201,
+      "utc": "2026-12-04T03:55:50.573297+00:00"
+    },
+    "Volume.list": {
+      "source": "Hangzhou POP",
+      "mode": "sync",
+      "call": "pages = client.Volume.list(team_id=team_id, volume_name=volume_name, max_results=20)\nrows = pages.next_items()",
+      "fields_expression": "[{\"volume_id\": v.volume_id, \"volume_name\": v.volume_name, \"storage_class\": v.storage_class,\n          \"status\": v.status, \"oss_volume_config\": {\"bucket_name\": v.oss_volume_config.bucket_name,\n          \"bucket_path\": v.oss_volume_config.bucket_path, \"read_only\": v.oss_volume_config.read_only}} for v in rows]",
+      "stdout": "[{'volume_id': '<volume-id>',\n  'volume_name': 'sdk-io-8fdeadb728bf',\n  'storage_class': 'OSS',\n  'status': 'AVAILABLE',\n  'oss_volume_config': {'bucket_name': '<bucket-name>',\n                        'bucket_path': '/input/',\n                        'read_only': True}}]",
+      "result_type": "CloudPaginator",
+      "http": 200,
+      "utc": "2026-12-04T03:55:53.504972+00:00",
+      "row_type": "VolumeInfo",
+      "page_type": "VolumePage"
+    },
+    "Volume.get_info": {
+      "source": "Hangzhou POP",
+      "mode": "sync",
+      "call": "result = client.Volume.get_info(volume_id, team_id=team_id)\nv = result.volume",
+      "fields_expression": "{\"code\": result.code, \"message\": result.message, \"volume\": {\"volume_id\": v.volume_id, \"volume_name\": v.volume_name, \"storage_class\": v.storage_class,\n          \"status\": v.status, \"oss_volume_config\": {\"bucket_name\": v.oss_volume_config.bucket_name,\n          \"bucket_path\": v.oss_volume_config.bucket_path, \"read_only\": v.oss_volume_config.read_only}}}",
+      "stdout": "{'code': '200',\n 'message': 'success',\n 'volume': {'volume_id': '<volume-id>',\n            'volume_name': 'sdk-io-8fdeadb728bf',\n            'storage_class': 'OSS',\n            'status': 'AVAILABLE',\n            'oss_volume_config': {'bucket_name': '<bucket-name>',\n                                  'bucket_path': '/input/',\n                                  'read_only': True}}}",
+      "result_type": "VolumeGetResult",
+      "http": 200,
+      "utc": "2026-12-04T03:55:53.801817+00:00"
+    },
+    "Volume.update": {
+      "source": "Hangzhou POP",
+      "mode": "sync",
+      "call": "updated_oss = dict(oss_config, bucket_path=\"/output/\")\nresult = client.Volume.update(volume_id, team_id=team_id, oss_volume_config=updated_oss)\nv = result.volume",
+      "fields_expression": "{\"code\": result.code, \"message\": result.message, \"volume\": {\"volume_id\": v.volume_id, \"volume_name\": v.volume_name, \"storage_class\": v.storage_class,\n          \"status\": v.status, \"oss_volume_config\": {\"bucket_name\": v.oss_volume_config.bucket_name,\n          \"bucket_path\": v.oss_volume_config.bucket_path, \"read_only\": v.oss_volume_config.read_only}}}",
+      "stdout": "{'code': '200',\n 'message': 'success',\n 'volume': {'volume_id': '<volume-id>',\n            'volume_name': 'sdk-io-8fdeadb728bf',\n            'storage_class': 'OSS',\n            'status': 'AVAILABLE',\n            'oss_volume_config': {'bucket_name': '<bucket-name>',\n                                  'bucket_path': '/output/',\n                                  'read_only': True}}}",
+      "result_type": "VolumeUpdateResult",
+      "http": 200,
+      "utc": "2026-12-04T03:55:54.136966+00:00"
+    },
+    "Volume.delete": {
+      "source": "Hangzhou POP",
+      "mode": "sync",
+      "call": "result = client.Volume.delete(volume_id, team_id=team_id)",
+      "fields_expression": "{\"code\": result.code, \"message\": result.message, \"request_id\": result.request_id}",
+      "stdout": "{'code': '200', 'message': 'success', 'request_id': '<request-id>'}",
+      "result_type": "VolumeDeleteResult",
+      "http": 200,
+      "utc": "2026-12-04T03:55:55.135867+00:00"
+    },
+    "Snapshot.create": {
+      "source": "Hangzhou POP",
+      "mode": "sync",
+      "call": "snapshot_name = 'sdk-io-f530d727bda1'\nresult = client.Snapshot.create(sandbox_id, team_id=team_id, name=snapshot_name, request_timeout=120)\ns = result.snapshot",
+      "fields_expression": "{\"code\": result.code, \"message\": result.message, \"snapshot\": {\"snapshot_id\": s.snapshot_id, \"source_sandbox_id\": s.source_sandbox_id,\n          \"team_id\": s.team_id, \"name\": s.name, \"status\": s.status,\n          \"cpu_count\": s.cpu_count, \"memory_mb\": s.memory_mb}}",
+      "stdout": "{'code': '200',\n 'message': 'success',\n 'snapshot': {'snapshot_id': '<snapshot-id>',\n              'source_sandbox_id': '<sandbox-id>',\n              'team_id': '<team-id>',\n              'name': 'sdk-io-f530d727bda1',\n              'status': 'Available',\n              'cpu_count': 2,\n              'memory_mb': 2048}}",
+      "result_type": "SnapshotCreateResult",
+      "http": 201,
+      "utc": "2026-12-04T03:57:47.659180+00:00"
+    },
+    "Snapshot.list": {
+      "source": "Hangzhou POP",
+      "mode": "sync",
+      "call": "pages = client.Snapshot.list(team_id=team_id, sandbox_id=sandbox_id, name=snapshot_name)\nrows = pages.next_items()",
+      "fields_expression": "[{\"snapshot_id\": s.snapshot_id, \"source_sandbox_id\": s.source_sandbox_id,\n          \"team_id\": s.team_id, \"name\": s.name, \"status\": s.status,\n          \"cpu_count\": s.cpu_count, \"memory_mb\": s.memory_mb} for s in rows]",
+      "stdout": "[{'snapshot_id': '<snapshot-id>',\n  'source_sandbox_id': '<sandbox-id>',\n  'team_id': '<team-id>',\n  'name': 'sdk-io-f530d727bda1',\n  'status': 'Available',\n  'cpu_count': 2,\n  'memory_mb': 2048}]",
+      "result_type": "CloudPaginator",
+      "http": 200,
+      "utc": "2026-12-04T03:57:51.227705+00:00",
+      "row_type": "SnapshotInfo",
+      "page_type": "SnapshotPage"
+    },
+    "Snapshot.get_info": {
+      "source": "Hangzhou POP",
+      "mode": "sync",
+      "call": "result = client.Snapshot.get_info(snapshot_id, team_id=team_id)\ns = result.snapshot",
+      "fields_expression": "{\"code\": result.code, \"message\": result.message, \"snapshot\": {\"snapshot_id\": s.snapshot_id, \"source_sandbox_id\": s.source_sandbox_id,\n          \"team_id\": s.team_id, \"name\": s.name, \"status\": s.status,\n          \"cpu_count\": s.cpu_count, \"memory_mb\": s.memory_mb}}",
+      "stdout": "{'code': '200',\n 'message': 'success',\n 'snapshot': {'snapshot_id': '<snapshot-id>',\n              'source_sandbox_id': '<sandbox-id>',\n              'team_id': '<team-id>',\n              'name': 'sdk-io-f530d727bda1',\n              'status': 'Available',\n              'cpu_count': 2,\n              'memory_mb': 2048}}",
+      "result_type": "SnapshotGetResult",
+      "http": 200,
+      "utc": "2026-12-04T03:57:48.278345+00:00"
+    },
+    "Snapshot.delete": {
+      "source": "Hangzhou POP",
+      "mode": "sync",
+      "call": "result = client.Snapshot.delete(snapshot_id, team_id=team_id)",
+      "fields_expression": "{\"code\": result.code, \"message\": result.message, \"request_id\": result.request_id}",
+      "stdout": "{'code': '200', 'message': 'success', 'request_id': '<request-id>'}",
+      "result_type": "SnapshotDeleteResult",
+      "http": 200,
+      "utc": "2026-12-04T03:57:51.981370+00:00"
+    },
+    "TemplateCache.create": {
+      "source": "Hangzhou POP",
+      "mode": "sync",
+      "call": "result = client.TemplateCache.create(team_id=team_id, template_id=template_id)\nt = result.template_cache",
+      "fields_expression": "{\"code\": result.code, \"message\": result.message, \"template_cache\": {\"template_id\": t.template_id, \"team_id\": t.team_id, \"status\": t.status,\n          \"progress\": t.progress, \"ready_time\": t.ready_time}}",
+      "stdout": "{'code': '200',\n 'message': 'success',\n 'template_cache': {'template_id': '<template-id>',\n                    'team_id': '<team-id>',\n                    'status': 'creating',\n                    'progress': 0,\n                    'ready_time': ''}}",
+      "result_type": "TemplateCacheCreateResult",
+      "http": 200,
+      "utc": "2026-12-04T03:55:21.249869+00:00"
+    },
+    "TemplateCache.list": {
+      "source": "Hangzhou POP",
+      "mode": "sync",
+      "call": "pages = client.TemplateCache.list(team_id=team_id, template_id=template_id)\nrows = []\nwhile pages.has_next:\n    rows.extend(item for item in pages.next_items()\n                if item.team_id == team_id and item.template_id == template_id)",
+      "fields_expression": "[{\"template_id\": t.template_id, \"team_id\": t.team_id, \"status\": t.status,\n          \"progress\": t.progress, \"ready_time\": t.ready_time} for t in rows]",
+      "stdout": "[{'template_id': '<template-id>',\n  'team_id': '<team-id>',\n  'status': 'ready',\n  'progress': 100,\n  'ready_time': '2026-12-04T03:55:23.883308Z'}]",
+      "result_type": "CloudPaginator",
+      "http": 200,
+      "utc": "2026-12-04T03:55:24.599925+00:00",
+      "row_type": "TemplateCacheInfo",
+      "page_type": "TemplateCachePage"
+    },
+    "TemplateCache.get_info": {
+      "source": "Hangzhou POP",
+      "mode": "sync",
+      "call": "result = client.TemplateCache.get_info(template_id, team_id=team_id)\nt = result.template_cache",
+      "fields_expression": "{\"code\": result.code, \"message\": result.message, \"template_cache\": {\"template_id\": t.template_id, \"team_id\": t.team_id, \"status\": t.status,\n          \"progress\": t.progress, \"ready_time\": t.ready_time}}",
+      "stdout": "{'code': '200',\n 'message': 'success',\n 'template_cache': {'template_id': '<template-id>',\n                    'team_id': '<team-id>',\n                    'status': 'ready',\n                    'progress': 100,\n                    'ready_time': '2026-12-04T03:55:23.883308Z'}}",
+      "result_type": "TemplateCacheGetResult",
+      "http": 200,
+      "utc": "2026-12-04T03:55:24.931777+00:00"
+    },
+    "TemplateCache.delete": {
+      "source": "Hangzhou POP",
+      "mode": "sync",
+      "call": "result = client.TemplateCache.delete(template_id, team_id=team_id)",
+      "fields_expression": "{\"code\": result.code, \"message\": result.message, \"request_id\": result.request_id}",
+      "stdout": "{'code': '200', 'message': 'success', 'request_id': '<request-id>'}",
+      "result_type": "TemplateCacheDeleteResult",
+      "http": 200,
+      "utc": "2026-12-04T03:55:25.845374+00:00"
+    },
+    "WarmPool.create": {
+      "source": "Hangzhou POP",
+      "mode": "sync",
+      "call": "result = client.WarmPool.create(template_id, team_id=team_id, capacity_policy={\"min_ready_sandboxes\": 0})\np = result.warm_pool",
+      "fields_expression": "{\"code\": result.code, \"message\": result.message, \"warm_pool\": {\"team_id\": p.team_id, \"template_id\": p.template_id, \"deleting\": p.deleting,\n          \"capacity_policy\": {\"min_ready_sandboxes\": p.capacity_policy.min_ready_sandboxes}}}",
+      "stdout": "{'code': '200',\n 'message': 'success',\n 'warm_pool': {'team_id': '<team-id>',\n               'template_id': '<template-id>',\n               'deleting': False,\n               'capacity_policy': {'min_ready_sandboxes': 0}}}",
+      "result_type": "WarmPoolCreateResult",
+      "http": 200,
+      "utc": "2026-12-04T03:55:21.147189+00:00"
+    },
+    "WarmPool.list": {
+      "source": "Hangzhou POP",
+      "mode": "sync",
+      "call": "pages = client.WarmPool.list(team_id=team_id)\nrows = []\nwhile pages.has_next:\n    rows.extend(item for item in pages.next_items()\n                if item.team_id == team_id and item.template_id == template_id)",
+      "fields_expression": "[{\"team_id\": p.team_id, \"template_id\": p.template_id, \"deleting\": p.deleting,\n          \"capacity_policy\": {\"min_ready_sandboxes\": p.capacity_policy.min_ready_sandboxes}} for p in rows]",
+      "stdout": "[{'team_id': '<team-id>',\n  'template_id': '<template-id>',\n  'deleting': False,\n  'capacity_policy': {'min_ready_sandboxes': 0}}]",
+      "result_type": "CloudPaginator",
+      "http": 200,
+      "utc": "2026-12-04T03:55:22.231194+00:00",
+      "row_type": "WarmPoolConfigInfo",
+      "page_type": "WarmPoolPage"
+    },
+    "WarmPool.get_info": {
+      "source": "Hangzhou POP",
+      "mode": "sync",
+      "call": "result = client.WarmPool.get_info(template_id, team_id=team_id)\np = result.warm_pool",
+      "fields_expression": "{\"code\": result.code, \"message\": result.message, \"warm_pool\": {\"team_id\": p.team_id, \"template_id\": p.template_id, \"deleting\": p.deleting,\n          \"capacity_policy\": {\"min_ready_sandboxes\": p.capacity_policy.min_ready_sandboxes}, \"target_capacity\": p.target_capacity, \"ready\": p.ready}}",
+      "stdout": "{'code': '200',\n 'message': 'success',\n 'warm_pool': {'team_id': '<team-id>',\n               'template_id': '<template-id>',\n               'deleting': False,\n               'capacity_policy': {'min_ready_sandboxes': 1},\n               'target_capacity': 1,\n               'ready': 1}}",
+      "result_type": "WarmPoolGetResult",
+      "http": 200,
+      "utc": "2026-12-04T03:55:35.296361+00:00"
+    },
+    "WarmPool.update": {
+      "source": "Hangzhou POP",
+      "mode": "sync",
+      "call": "result = client.WarmPool.update(template_id, team_id=team_id, capacity_policy={\"min_ready_sandboxes\": 1})\np = result.warm_pool",
+      "fields_expression": "{\"code\": result.code, \"message\": result.message, \"warm_pool\": (UNSET if p is UNSET else {\"team_id\": p.team_id, \"template_id\": p.template_id, \"deleting\": p.deleting,\n          \"capacity_policy\": {\"min_ready_sandboxes\": p.capacity_policy.min_ready_sandboxes}})}",
+      "stdout": "{'code': '200',\n 'message': 'success',\n 'warm_pool': {'team_id': '<team-id>',\n               'template_id': '<template-id>',\n               'deleting': False,\n               'capacity_policy': {'min_ready_sandboxes': 1}}}",
+      "result_type": "WarmPoolUpdateResult",
+      "http": 200,
+      "utc": "2026-12-04T03:55:22.587434+00:00"
+    },
+    "WarmPool.delete": {
+      "source": "Hangzhou POP",
+      "mode": "sync",
+      "call": "result = client.WarmPool.delete(template_id, team_id=team_id)",
+      "fields_expression": "{\"code\": result.code, \"message\": result.message, \"request_id\": result.request_id}",
+      "stdout": "{'code': '200', 'message': 'success', 'request_id': '<request-id>'}",
+      "result_type": "WarmPoolDeleteResult",
+      "http": 202,
+      "utc": "2026-12-04T03:55:36.060047+00:00"
+    },
+    "sb.is_running": {
+      "source": "same-region client on real base sandbox, envd 0.5.2",
+      "mode": "sync or immediate native method",
+      "call": "print(repr(sb.is_running(request_timeout=7)))",
+      "stdout": "True"
+    },
+    "sb.download_url": {
+      "source": "same-region client on real base sandbox, envd 0.5.2",
+      "mode": "sync or immediate native method",
+      "call": "print(repr(sb.download_url(\"/tmp/preview-sdk-docs/doc.bin\", use_signature_expiration=60)))",
+      "stdout": "'https://49983-<sandbox-id>.cn-hangzhou.e2b.fc.aliyuncs.com/files?path=%2Ftmp%2Fpreview-sdk-docs%2Fdoc.bin&signature=<signature>&signature_expiration=1796357310'"
+    },
+    "sb.upload_url": {
+      "source": "same-region client on real base sandbox, envd 0.5.2",
+      "mode": "sync or immediate native method",
+      "call": "print(repr(sb.upload_url(\"/tmp/preview-sdk-docs/doc.bin\", use_signature_expiration=60)))",
+      "stdout": "'https://49983-<sandbox-id>.cn-hangzhou.e2b.fc.aliyuncs.com/files?path=%2Ftmp%2Fpreview-sdk-docs%2Fdoc.bin&signature=<signature>&signature_expiration=1796357310'"
+    },
+    "sb.get_host": {
+      "source": "same-region client on real base sandbox, envd 0.5.2",
+      "mode": "sync or immediate native method",
+      "call": "print(repr(sb.get_host(49983)))",
+      "stdout": "'49983-<sandbox-id>.cn-hangzhou.e2b.fc.aliyuncs.com'"
+    },
+    "sb.commands.list": {
+      "source": "same-region client on real base sandbox, envd 0.5.2",
+      "mode": "sync or immediate native method",
+      "call": "h = sb.commands.run(\"exec sleep 30\", background=True, timeout=28, request_timeout=7)\nrows = sb.commands.list(request_timeout=7)\nprint(repr([{\"pid\": p.pid, \"cmd\": p.cmd, \"args\": p.args} for p in rows if p.pid == h.pid]))",
+      "stdout": "[{'pid': 3, 'cmd': '/bin/bash', 'args': ['-l', '-c', 'exec sleep 30']}]"
+    },
+    "sb.commands.kill": {
+      "source": "same-region client on real base sandbox, envd 0.5.2",
+      "mode": "sync or immediate native method",
+      "call": "h = sb.commands.run(\"exec sleep 30\", background=True, timeout=28, request_timeout=7)\nprint(repr(sb.commands.kill(h.pid, request_timeout=7)))",
+      "stdout": "True"
+    },
+    "sb.commands.send_stdin": {
+      "source": "same-region client on real base sandbox, envd 0.5.2",
+      "mode": "sync or immediate native method",
+      "call": "h = sb.commands.run('read -r value; printf \"received:%s\" \"$value\"', background=True, stdin=True, timeout=18, request_timeout=7)\nprint(repr(sb.commands.send_stdin(h.pid, \"café\\n\", request_timeout=7)))\nprint(repr(h.wait()))",
+      "stdout": "None\nCommandResult(stderr='', stdout='received:café', exit_code=0, error=None)"
+    },
+    "sb.commands.close_stdin": {
+      "source": "same-region client on real base sandbox, envd 0.5.2",
+      "mode": "sync or immediate native method",
+      "call": "h = sb.commands.run('cat; printf \"done\"', background=True, stdin=True, timeout=18, request_timeout=7)\nprint(repr(sb.commands.close_stdin(h.pid, request_timeout=7)))\nprint(repr(h.wait()))",
+      "stdout": "None\nCommandResult(stderr='', stdout='done', exit_code=0, error=None)"
+    },
+    "sb.commands.run": {
+      "source": "same-region client on real base sandbox, envd 0.5.2",
+      "mode": "sync or immediate native method",
+      "call": "print(repr(sb.commands.run(\"printf ready\", timeout=7, request_timeout=6)))",
+      "stdout": "CommandResult(stderr='', stdout='ready', exit_code=0, error=None)"
+    },
+    "sb.commands.connect": {
+      "source": "same-region client on real base sandbox, envd 0.5.2",
+      "mode": "sync or immediate native method",
+      "call": "h = sb.commands.run('read -r value; printf \"received:%s\" \"$value\"', background=True, stdin=True, timeout=18, request_timeout=7)\n_ = h.disconnect()\nresumed = sb.commands.connect(h.pid, timeout=18, request_timeout=7)\nprint(repr({\"type\": type(resumed).__name__, \"pid\": resumed.pid}))\n_ = sb.commands.send_stdin(resumed.pid, \"reconnected\\n\", request_timeout=7)\nprint(repr(resumed.wait()))",
+      "stdout": "{'type': 'CommandHandle', 'pid': 10}\nCommandResult(stderr='', stdout='received:reconnected', exit_code=0, error=None)"
+    },
+    "sb.pty.kill": {
+      "source": "same-region client on real base sandbox, envd 0.5.2",
+      "mode": "sync or immediate native method",
+      "call": "term = sb.pty.create(PtySize(rows=28, cols=82), timeout=18, request_timeout=7)\nprint(repr(sb.pty.kill(term.pid, request_timeout=7)))",
+      "stdout": "True"
+    },
+    "sb.pty.send_stdin": {
+      "source": "same-region client on real base sandbox, envd 0.5.2",
+      "mode": "sync or immediate native method",
+      "call": "term = sb.pty.create(PtySize(rows=28, cols=82), timeout=18, request_timeout=7)\nprint(repr(sb.pty.send_stdin(term.pid, b\"printf 'reply=%03d\\\\n' 12; exit\\n\", request_timeout=7)))\nchunks = []\n_ = term.wait(on_pty=chunks.append)\nprint(repr([line for line in b\"\".join(chunks).splitlines() if line == b\"reply=012\"]))",
+      "stdout": "None\n[b'reply=012']"
+    },
+    "sb.pty.create": {
+      "source": "same-region client on real base sandbox, envd 0.5.2",
+      "mode": "sync or immediate native method",
+      "call": "term = sb.pty.create(PtySize(rows=28, cols=82), timeout=18, request_timeout=7)\nprint(repr({\"type\": type(term).__name__, \"pid\": term.pid}))",
+      "stdout": "{'type': 'CommandHandle', 'pid': 11}"
+    },
+    "sb.pty.connect": {
+      "source": "same-region client on real base sandbox, envd 0.5.2",
+      "mode": "sync or immediate native method",
+      "call": "term = sb.pty.create(PtySize(rows=28, cols=82), timeout=18, request_timeout=7)\n_ = term.disconnect()\nt = sb.pty.connect(term.pid, timeout=18, request_timeout=7)\nprint(repr({\"type\": type(t).__name__, \"pid\": t.pid}))\n_ = sb.pty.send_stdin(t.pid, b\"exit\\n\", request_timeout=7)\nprint(repr(t.wait().exit_code))",
+      "stdout": "{'type': 'CommandHandle', 'pid': 13}\n0"
+    },
+    "sb.pty.resize": {
+      "source": "same-region client on real base sandbox, envd 0.5.2",
+      "mode": "sync or immediate native method",
+      "call": "term = sb.pty.create(PtySize(rows=28, cols=82), timeout=18, request_timeout=7)\nprint(repr(sb.pty.resize(term.pid, PtySize(rows=37, cols=97), request_timeout=7)))\n_ = sb.pty.send_stdin(term.pid, b\"stty size; exit\\n\")\nchunks = []\n_ = term.wait(on_pty=chunks.append)\nprint(repr([line for line in b\"\".join(chunks).splitlines() if line == b\"37 97\"]))",
+      "stdout": "None\n[b'37 97']"
+    },
+    "sb.files.read": {
+      "source": "same-region client on real base sandbox, envd 0.5.2",
+      "mode": "sync or immediate native method",
+      "call": "print(repr(sb.files.read(\"/tmp/preview-sdk-docs/doc.bin\", format=\"bytes\", request_timeout=8)))",
+      "stdout": "bytearray(b'A\\x00\\xff\\n')"
+    },
+    "sb.files.write": {
+      "source": "same-region client on real base sandbox, envd 0.5.2",
+      "mode": "sync or immediate native method",
+      "call": "print(repr(sb.files.write(\"/tmp/preview-sdk-docs/doc.bin\", b\"A\\x00\\xff\\n\", request_timeout=8)))",
+      "stdout": "WriteInfo(name='doc.bin', type=None, path='/tmp/preview-sdk-docs/doc.bin', metadata=None)"
+    },
+    "sb.files.write_files": {
+      "source": "same-region client on real base sandbox, envd 0.5.2",
+      "mode": "sync or immediate native method",
+      "call": "print(repr(sb.files.write_files([{\"path\": \"/tmp/preview-sdk-docs/first.txt\", \"data\": \"first\"}, {\"path\": \"/tmp/preview-sdk-docs/second.txt\", \"data\": \"second\"}], request_timeout=8)))",
+      "stdout": "[WriteInfo(name='first.txt', type=None, path='/tmp/preview-sdk-docs/first.txt', metadata=None), WriteInfo(name='second.txt', type=None, path='/tmp/preview-sdk-docs/second.txt', metadata=None)]"
+    },
+    "sb.files.list": {
+      "source": "same-region client on real base sandbox, envd 0.5.2",
+      "mode": "sync or immediate native method",
+      "call": "print(repr(sb.files.list(\"/tmp/preview-sdk-docs\", request_timeout=8)))",
+      "stdout": "[EntryInfo(name='doc.bin', type=<FileType.FILE: 'file'>, path='/tmp/preview-sdk-docs/doc.bin', metadata=None, size=4, mode=420, permissions='-rw-r--r--', owner='1000', group='1000', modified_time=datetime.datetime(2026, 12, 4, 4, 7, 30, tzinfo=datetime.timezone.utc), symlink_target=None), EntryInfo(name='first.txt', type=<FileType.FILE: 'file'>, path='/tmp/preview-sdk-docs/first.txt', metadata=None, size=5, mode=420, permissions='-rw-r--r--', owner='1000', group='1000', modified_time=datetime.datetime(2026, 12, 4, 4, 7, 31, tzinfo=datetime.timezone.utc), symlink_target=None), EntryInfo(name='second.txt', type=<FileType.FILE: 'file'>, path='/tmp/preview-sdk-docs/second.txt', metadata=None, size=6, mode=420, permissions='-rw-r--r--', owner='1000', group='1000', modified_time=datetime.datetime(2026, 12, 4, 4, 7, 31, tzinfo=datetime.timezone.utc), symlink_target=None)]"
+    },
+    "sb.files.exists": {
+      "source": "same-region client on real base sandbox, envd 0.5.2",
+      "mode": "sync or immediate native method",
+      "call": "print(repr(sb.files.exists(\"/tmp/preview-sdk-docs/doc.bin\", request_timeout=8)))",
+      "stdout": "True"
+    },
+    "sb.files.get_info": {
+      "source": "same-region client on real base sandbox, envd 0.5.2",
+      "mode": "sync or immediate native method",
+      "call": "print(repr(sb.files.get_info(\"/tmp/preview-sdk-docs/doc.bin\", request_timeout=8)))",
+      "stdout": "EntryInfo(name='doc.bin', type=<FileType.FILE: 'file'>, path='/tmp/preview-sdk-docs/doc.bin', metadata=None, size=4, mode=420, permissions='-rw-r--r--', owner='1000', group='1000', modified_time=datetime.datetime(2026, 12, 4, 4, 7, 30, tzinfo=datetime.timezone.utc), symlink_target=None)"
+    },
+    "sb.files.remove": {
+      "source": "same-region client on real base sandbox, envd 0.5.2",
+      "mode": "sync or immediate native method",
+      "call": "print(repr(sb.files.remove(\"/tmp/preview-sdk-docs/renamed.txt\", request_timeout=8)))\nprint(repr(sb.files.exists(\"/tmp/preview-sdk-docs/renamed.txt\", request_timeout=8)))",
+      "stdout": "None\nFalse"
+    },
+    "sb.files.rename": {
+      "source": "same-region client on real base sandbox, envd 0.5.2",
+      "mode": "sync or immediate native method",
+      "call": "print(repr(sb.files.rename(\"/tmp/preview-sdk-docs/first.txt\", \"/tmp/preview-sdk-docs/renamed.txt\", request_timeout=8)))",
+      "stdout": "EntryInfo(name='renamed.txt', type=<FileType.FILE: 'file'>, path='/tmp/preview-sdk-docs/renamed.txt', metadata=None, size=5, mode=420, permissions='-rw-r--r--', owner='1000', group='1000', modified_time=datetime.datetime(2026, 12, 4, 4, 7, 31, tzinfo=datetime.timezone.utc), symlink_target=None)"
+    },
+    "sb.files.make_dir": {
+      "source": "same-region client on real base sandbox, envd 0.5.2",
+      "mode": "sync or immediate native method",
+      "call": "print(repr(sb.files.make_dir(\"/tmp/preview-sdk-docs\", request_timeout=8)))\nprint(repr(sb.files.make_dir(\"/tmp/preview-sdk-docs\", request_timeout=8)))",
+      "stdout": "True\nTrue"
+    },
+    "sb.files.watch_dir": {
+      "source": "same-region client on real base sandbox, envd 0.5.2",
+      "mode": "sync or immediate native method",
+      "call": "watch = sb.files.watch_dir(\"/tmp/preview-sdk-docs\", request_timeout=6)\nprint(repr(type(watch).__name__))\nimport time\n_ = sb.files.write(\"/tmp/preview-sdk-docs/event.txt\", \"watch me\", request_timeout=8)\nevents = []\nfor _ in range(12):\n    events.extend(watch.get_new_events(request_timeout=6))\n    if any(e.name == \"event.txt\" for e in events):\n        break\n    time.sleep(0.2)\nprint(repr([e for e in events if e.name == \"event.txt\"]))",
+      "stdout": "'WatchHandle'\n[FilesystemEvent(name='event.txt', type=<FilesystemEventType.CREATE: 'create'>, entry=None), FilesystemEvent(name='event.txt', type=<FilesystemEventType.WRITE: 'write'>, entry=None), FilesystemEvent(name='event.txt', type=<FilesystemEventType.CHMOD: 'chmod'>, entry=None)]"
+    },
+    "CommandHandle.disconnect": {
+      "source": "same-region client on real base sandbox, envd 0.5.2",
+      "mode": "sync or immediate native method",
+      "call": "h = sb.commands.run('read -r value; printf \"received:%s\" \"$value\"', background=True, stdin=True, timeout=18, request_timeout=7)\nprint(repr(h.disconnect()))",
+      "stdout": "None"
+    },
+    "CommandHandle.wait": {
+      "source": "same-region client on real base sandbox, envd 0.5.2",
+      "mode": "sync or immediate native method",
+      "call": "h = sb.commands.run(\"printf waiter\", background=True, timeout=7, request_timeout=6)\nprint(repr(h.wait()))",
+      "stdout": "CommandResult(stderr='', stdout='waiter', exit_code=0, error=None)"
+    },
+    "CommandHandle.kill": {
+      "source": "same-region client on real base sandbox, envd 0.5.2",
+      "mode": "sync or immediate native method",
+      "call": "h = sb.commands.run(\"exec sleep 30\", background=True, timeout=28, request_timeout=7)\nprint(repr(h.kill()))",
+      "stdout": "True"
+    },
+    "CommandHandle.send_stdin": {
+      "source": "same-region client on real base sandbox, envd 0.5.2",
+      "mode": "sync or immediate native method",
+      "call": "h = sb.commands.run('read -r value; printf \"received:%s\" \"$value\"', background=True, stdin=True, timeout=18, request_timeout=7)\nprint(repr(h.send_stdin(b\"hello\\n\", request_timeout=7)))\nprint(repr(h.wait()))",
+      "stdout": "None\nCommandResult(stderr='', stdout='received:hello', exit_code=0, error=None)"
+    },
+    "CommandHandle.close_stdin": {
+      "source": "same-region client on real base sandbox, envd 0.5.2",
+      "mode": "sync or immediate native method",
+      "call": "h = sb.commands.run('cat; printf \"done\"', background=True, stdin=True, timeout=18, request_timeout=7)\nprint(repr(h.close_stdin(request_timeout=7)))\nprint(repr(h.wait()))",
+      "stdout": "None\nCommandResult(stderr='', stdout='done', exit_code=0, error=None)"
+    },
+    "WatchHandle.stop": {
+      "source": "same-region client on real base sandbox, envd 0.5.2",
+      "mode": "sync or immediate native method",
+      "call": "watch = sb.files.watch_dir(\"/tmp/preview-sdk-docs\", request_timeout=6)\nprint(repr(watch.stop(request_timeout=6)))",
+      "stdout": "None"
+    },
+    "WatchHandle.get_new_events": {
+      "source": "same-region client on real base sandbox, envd 0.5.2",
+      "mode": "sync or immediate native method",
+      "call": "import time\nwatch = sb.files.watch_dir(\"/tmp/preview-sdk-docs\", request_timeout=6)\n_ = sb.files.write(\"/tmp/preview-sdk-docs/event.txt\", \"watch me\", request_timeout=8)\nevents = []\nfor _ in range(12):\n    events.extend(watch.get_new_events(request_timeout=6))\n    if any(e.name == \"event.txt\" for e in events):\n        break\n    time.sleep(0.2)\nprint(repr([e for e in events if e.name == \"event.txt\"]))",
+      "stdout": "[FilesystemEvent(name='event.txt', type=<FilesystemEventType.CREATE: 'create'>, entry=None), FilesystemEvent(name='event.txt', type=<FilesystemEventType.WRITE: 'write'>, entry=None), FilesystemEvent(name='event.txt', type=<FilesystemEventType.CHMOD: 'chmod'>, entry=None)]"
+    },
+    "FileStreamReader.close": {
+      "source": "same-region client on real base sandbox, envd 0.5.2",
+      "mode": "sync or immediate native method",
+      "call": "stream = sb.files.read(\"/tmp/preview-sdk-docs/doc.bin\", format=\"stream\", request_timeout=8)\nprint(repr(type(stream).__name__))\nprint(repr(stream.close()))",
+      "stdout": "'FileStreamReader'\nNone"
+    },
+    "AsyncFileStreamReader.aclose": {
+      "source": "same-region client on real base sandbox, envd 0.5.2",
+      "mode": "async",
+      "call": "stream = await async_sb.files.read(\"/tmp/preview-sdk-docs/doc.bin\", format=\"stream\", request_timeout=8)\nprint(repr(type(stream).__name__))\nprint(repr(await stream.aclose()))",
+      "stdout": "'AsyncFileStreamReader'\nNone"
+    },
+    "WriteInfo.from_dict": {
+      "source": "local",
+      "call": "result = WriteInfo.from_dict({\"name\": \"plan.txt\", \"path\": \"/work/plan.txt\", \"type\": \"file\"})",
+      "print": "print(result)",
+      "stdout": "WriteInfo(name='plan.txt', type=<FileType.FILE: 'file'>, path='/work/plan.txt', metadata=None)",
+      "result_type": "WriteInfo"
+    },
+    "CloudPaginator.next_items": {
+      "source": "cloud-read",
+      "call": "pages = client.Team.list(page_size=1)\nitems = pages.next_items()",
+      "print": "print([{\"plan\": t.plan, \"status\": t.status, \"read_only\": t.read_only} for t in items])\nprint({\"page\": pages.last_result.page_number, \"has_next\": pages.has_next})",
+      "stdout": "[{'plan': 'pro', 'status': 'active', 'read_only': False}]\n{'page': 1, 'has_next': True}",
+      "result_type": "list[TeamInfo]",
+      "async_sample": {
+        "call": "pages = client.AsyncTeam.list(page_size=1)\nitems = await pages.next_items()",
+        "print": "print([{\"plan\": t.plan, \"status\": t.status, \"read_only\": t.read_only} for t in items])\nprint({\"page\": pages.last_result.page_number, \"has_next\": pages.has_next})",
+        "stdout": "[{'plan': 'pro', 'status': 'active', 'read_only': False}]\n{'page': 1, 'has_next': True}"
+      }
+    },
+    "Template.from_image": {
+      "source": "local",
+      "call": "recipe = client.Template().from_image(\"python:3.12-slim\")",
+      "print": "print(recipe)",
+      "stdout": "<agent_sandbox_sdk._recipe.TemplateRecipe object at <memory-address>>",
+      "result_type": "TemplateRecipe"
+    },
+    "TemplateRecipe.run_cmd": {
+      "source": "local",
+      "call": "recipe = client.Template().from_image(\"python:3.12-slim\")\nresult = recipe.run_cmd([\"python -V\", \"pwd\"], user=\"app\")",
+      "print": "print(result)\nprint(result is recipe)",
+      "stdout": "<agent_sandbox_sdk._recipe.TemplateRecipe object at <memory-address>>\nTrue",
+      "result_type": "TemplateRecipe"
+    },
+    "TemplateRecipe.set_user": {
+      "source": "local",
+      "call": "recipe = client.Template().from_image(\"python:3.12-slim\")\nresult = recipe.set_user(\"app\")",
+      "print": "print(result)\nprint(result is recipe)",
+      "stdout": "<agent_sandbox_sdk._recipe.TemplateRecipe object at <memory-address>>\nTrue",
+      "result_type": "TemplateRecipe"
+    },
+    "TemplateRecipe.set_workdir": {
+      "source": "local",
+      "call": "recipe = client.Template().from_image(\"python:3.12-slim\")\nresult = recipe.set_workdir(Path(\"/opt/app\"))",
+      "print": "print(result)\nprint(result is recipe)",
+      "stdout": "<agent_sandbox_sdk._recipe.TemplateRecipe object at <memory-address>>\nTrue",
+      "result_type": "TemplateRecipe"
+    },
+    "TemplateRecipe.set_envs": {
+      "source": "local",
+      "call": "recipe = client.Template().from_image(\"python:3.12-slim\")\nresult = recipe.set_envs({\"LANG\": \"C\", \"MODE\": \"test\"})",
+      "print": "print(result)\nprint(result is recipe)",
+      "stdout": "<agent_sandbox_sdk._recipe.TemplateRecipe object at <memory-address>>\nTrue",
+      "result_type": "TemplateRecipe"
+    },
+    "TemplateRecipe.set_start_cmd": {
+      "source": "local",
+      "call": "recipe = client.Template().from_image(\"python:3.12-slim\")\nresult = recipe.set_start_cmd(\"python -m http.server 8000\", \"curl -fsS http://localhost:8000/\")",
+      "print": "print(result)\nprint(result is recipe)",
+      "stdout": "<agent_sandbox_sdk._recipe.FinalTemplateRecipe object at <memory-address>>\nFalse",
+      "result_type": "FinalTemplateRecipe"
+    },
+    "TemplateRecipe.set_ready_cmd": {
+      "source": "local",
+      "call": "recipe = client.Template().from_image(\"python:3.12-slim\")\nresult = recipe.set_ready_cmd(\"test -s /tmp/ready\")",
+      "print": "print(result)\nprint(result is recipe)",
+      "stdout": "<agent_sandbox_sdk._recipe.FinalTemplateRecipe object at <memory-address>>\nFalse",
+      "result_type": "FinalTemplateRecipe"
+    },
+    "FileContent.from_path": {
+      "source": "local",
+      "call": "from tempfile import TemporaryDirectory\nwith TemporaryDirectory() as directory:\n    path = Path(directory) / \"note.txt\"\n    path.write_bytes(b\"A\\r\\n\")\n    raw = FileContent.from_path(path)\n    text = FileContent.from_path(path, encoding=\"ascii\")",
+      "print": "print(repr(raw))\nprint(repr(text))",
+      "stdout": "b'A\\r\\n'\n'A\\r\\n'",
+      "result_type": "bytes / str"
+    },
+    "FileContent.from_base64": {
+      "source": "local",
+      "call": "raw = FileContent.from_base64(\"QQA=\")\ntext = FileContent.from_base64(b\"SGk=\", encoding=\"ascii\")",
+      "print": "print(repr(raw))\nprint(repr(text))",
+      "stdout": "b'A\\x00'\n'Hi'",
+      "result_type": "bytes / str"
+    },
+    "FileContent.open": {
+      "source": "local",
+      "call": "from tempfile import TemporaryDirectory\nwith TemporaryDirectory() as directory:\n    path = Path(directory) / \"blob.bin\"\n    path.write_bytes(b\"A\\x00\")\n    with FileContent.open(path) as stream:\n        data = stream.read()\n        print(type(stream).__name__, repr(data), stream.closed)",
+      "print": "print(stream.closed)",
+      "stdout": "BufferedReader b'A\\x00' False\nTrue",
+      "result_type": "ContextManager[BinaryIO]"
+    },
+    "CurrentSandboxConnection.from_response": {
+      "source": "cloud-response-local-parser",
+      "call": "connection = CurrentSandboxConnection.from_response(response_json)",
+      "print": "print({\"sandbox_id\": connection.sandbox_id, \"domain\": connection.domain,\n       \"envd_version\": connection.envd_version})",
+      "stdout": "{'sandbox_id': '<sandbox-id>', 'domain': 'cn-hangzhou.e2b.fc.aliyuncs.com', 'envd_version': '0.6.1'}",
+      "result_type": "CurrentSandboxConnection"
+    }
+  },
+  "owned_sandbox_and_data_cleanup": {
+    "second_generation": {
+      "detail_http_after_delete": 404,
+      "ownership_rechecked": true
+    },
+    "base_one": {
+      "create": 201,
+      "delete": 204,
+      "independent_final_get": 404
+    },
+    "base_two": {
+      "create": 201,
+      "delete": 204,
+      "independent_final_get": 404,
+      "method_count": 34
+    }
+  },
+  "independent_control_recheck": {
+    "Team.list.count": 0,
+    "Volume.list.count": 0,
+    "Snapshot.list.count": 0,
+    "Sandbox.get_info": [
+      404,
+      404
+    ],
+    "WarmPool.get_info": [
+      404,
+      "WarmPoolNotFound"
+    ],
+    "WarmPool.list.count": 0,
+    "TemplateCache.get_info": [
+      404,
+      "TemplateNotFound"
+    ],
+    "TemplateCache.list.count": 0
+  },
+  "candidate_wheel_reads": {
+    "sync": {
+      "Sandbox.list": {
+        "status_code": 200,
+        "page_type": "CurrentSandboxPage",
+        "list_type": "list",
+        "length": 1,
+        "first_type": "CurrentSandboxInfo",
+        "states": [
+          "terminated"
+        ]
+      },
+      "Team.list": {
+        "status_code": 200,
+        "page_type": "TeamPage",
+        "list_type": "list",
+        "length": 1,
+        "first_type": "TeamInfo"
+      },
+      "ApiKey.list": {
+        "status_code": 200,
+        "page_type": "ApiKeyPage",
+        "list_type": "list",
+        "length": 1,
+        "first_type": "ApiKeyInfo"
+      },
+      "Volume.list": {
+        "status_code": 200,
+        "page_type": "VolumePage",
+        "list_type": "list",
+        "length": 0,
+        "first_type": null
+      },
+      "Snapshot.list": {
+        "status_code": 200,
+        "page_type": "SnapshotPage",
+        "list_type": "list",
+        "length": 0,
+        "first_type": null
+      },
+      "TemplateCache.list": {
+        "status_code": 200,
+        "page_type": "TemplateCachePage",
+        "list_type": "list",
+        "length": 0,
+        "first_type": null
+      },
+      "WarmPool.list": {
+        "status_code": 200,
+        "page_type": "WarmPoolPage",
+        "list_type": "list",
+        "length": 0,
+        "first_type": null
+      },
+      "Quota.list": {
+        "status_code": 200,
+        "page_type": "QuotaPage",
+        "list_type": "list",
+        "length": 0,
+        "first_type": null
+      },
+      "ApiKey.get_info": {
+        "return_type": "ApiKeyGetResult",
+        "key_type": "ApiKeyInfo",
+        "http": 200,
+        "status": "active"
+      }
+    },
+    "async": {
+      "Sandbox.list": {
+        "status_code": 200,
+        "page_type": "CurrentSandboxPage",
+        "list_type": "list",
+        "length": 1,
+        "first_type": "CurrentSandboxInfo",
+        "states": [
+          "terminated"
+        ]
+      },
+      "Team.list": {
+        "status_code": 200,
+        "page_type": "TeamPage",
+        "list_type": "list",
+        "length": 1,
+        "first_type": "TeamInfo"
+      },
+      "ApiKey.list": {
+        "status_code": 200,
+        "page_type": "ApiKeyPage",
+        "list_type": "list",
+        "length": 1,
+        "first_type": "ApiKeyInfo"
+      },
+      "Volume.list": {
+        "status_code": 200,
+        "page_type": "VolumePage",
+        "list_type": "list",
+        "length": 0,
+        "first_type": null
+      },
+      "Snapshot.list": {
+        "status_code": 200,
+        "page_type": "SnapshotPage",
+        "list_type": "list",
+        "length": 0,
+        "first_type": null
+      },
+      "TemplateCache.list": {
+        "status_code": 200,
+        "page_type": "TemplateCachePage",
+        "list_type": "list",
+        "length": 0,
+        "first_type": null
+      },
+      "WarmPool.list": {
+        "status_code": 200,
+        "page_type": "WarmPoolPage",
+        "list_type": "list",
+        "length": 0,
+        "first_type": null
+      },
+      "Quota.list": {
+        "status_code": 200,
+        "page_type": "QuotaPage",
+        "list_type": "list",
+        "length": 0,
+        "first_type": null
+      },
+      "ApiKey.get_info": {
+        "return_type": "ApiKeyGetResult",
+        "key_type": "ApiKeyInfo",
+        "http": 200,
+        "status": "active"
+      }
+    }
+  }
+}
