@@ -617,7 +617,7 @@ pprint(
 
 ### `Team.delete`
 
-删除指定 Team。仅操作允许清理的 Team，并处理该 Team 的资源依赖。可再次查询该 ID 核实结果。
+删除指定 Team。仍有模板时，杭州现行服务会返回 HTTP 409 `Conflict.TeamHasTemplates`。例如，新 Team 首次使用 `base` 创建实例后，删除实例仍可能保留该 Team 自己的 `base` 模板。清理临时 Team 时，可用原生 POP `ListTemplates`、`GetTemplate` 确认所属 Team 和真实模板 ID，再删除允许清理的模板。Team 删除完成后，可按 ID 再次查询。
 
 **输入**
 
@@ -646,19 +646,34 @@ pprint(
 
 ## ApiKey
 
+以下四个写操作可依次用于同一把新建的测试 Key。使用获准管理凭据的 Team，将 `team_id` 设为其真实 ID。`owned_key_id` 取自创建响应。下方保留了实跑的 Key 名称，复跑时请选一个未使用的名称。示例打印 SDK 返回类型和选定字段，凭据明文只在内存中用于鉴权。[可运行的完整示例](../examples/team_key_lifecycle.py)
+
 ### `ApiKey.create`
 
-创建新的长期 Team 凭据。妥善保存本次返回的 result.api_key.api_key_value，后续用 result.api_key.api_key_id 管理。到期时间使用 UTC RFC 3339，IP 黑白名单互斥。
+在指定 Team 创建长期凭据。可选的 `expire_time` 使用 UTC RFC 3339 时间，IP 白名单和黑名单互斥。
 
 **输入**
 
 ```python
-result = client.ApiKey.create(team_id=team_id, api_key_name="reports-reader")
-k = result.api_key
-print({"api_key_id": k.api_key_id, "api_key_name": k.api_key_name, "status": k.status})
+key_name = "sdk-key-729ee0eca33444-key"
+result = client.ApiKey.create(team_id=team_id, api_key_name=key_name)
+key = result.api_key
+owned_key_id = key.api_key_id
+first_value = key.api_key_value
+print(type(result).__name__, {
+    "http": result.api_metadata.status_code, "api_key_name": key.api_key_name,
+    "status": key.status,
+    "has_value": isinstance(first_value, str) and bool(first_value) and "*" not in first_value,
+})
 ```
 
-**运行输出待验证**　当前只有声明的返回类型 `ApiKeyCreateResult`，缺少专用测试 Key 的真实成功响应。将 `result.api_key.api_key_value` 保存到你的凭据存储。
+**运行输出**
+
+```text
+ApiKeyCreateResult {'http': 200, 'api_key_name': 'sdk-key-729ee0eca33444-key', 'status': 'active', 'has_value': True}
+```
+
+`result.api_key` 是 `ApiKeyInfo`。本例的明文可以用于同一 Team 的 `Sandbox.list`。要让其他进程使用这把 Key，请将明文保存到你的凭据存储。
 
 服务调用 `POST /pop/2026-08-20/api-keys`。返回类型为 `ApiKeyCreateResult`。
 
@@ -733,16 +748,26 @@ print({"code": result.code, "api_key": {"api_key_id": k.api_key_id, "team_id": k
 
 ### `ApiKey.update`
 
-更名或变更状态、有效期和来源限制。IP 黑白名单按组更新。提交其中一个非 null 数组（含空数组）时，另一侧缺省或 null 会清空该侧。vpc_bindings 的 None 或缺省保留，空数组清空。empty_body=True 会专门发送空 JSON 对象，按合同清除全部来源限制。permissionPolicy 与 expectedPolicyVersion 仅有服务文字描述，此版本无这两个参数。
+可更新名称、状态、有效期和来源限制。IP 黑白名单按组更新。提交其中一个非 null 数组（含空数组）时，另一侧缺省或 null 会清空该侧。两个数组都省略或为 null 时保留。
+
+`vpc_bindings` 的 `None` 或缺省保留现状，空数组清空。`empty_body=True` 发送空 JSON 对象，按合同清除全部来源限制。服务描述中的 `permissionPolicy` 和 `expectedPolicyVersion` 尚无对应的 preview 参数。
 
 **输入**
 
 ```python
-result = client.ApiKey.update(owned_key_id, api_key_name="reports-reader-v2")
-print(result.api_metadata.status_code)
+result = client.ApiKey.update(owned_key_id, api_key_name=key_name + "-updated")
+print(type(result).__name__, {
+    "http": result.api_metadata.status_code, "code": result.code, "message": result.message,
+})
 ```
 
-**运行输出待验证**　当前只有声明的返回类型 `ApiKeyUpdateResult`，缺少专用测试 Key 的真实成功响应。
+**运行输出**
+
+```text
+ApiKeyUpdateResult {'http': 200, 'code': '200', 'message': 'success'}
+```
+
+本次响应还返回 `result.api_key`（`ApiKeyInfo`）。用 `client.ApiKey.get_info(owned_key_id).api_key.api_key_name` 独立回读，也得到了更新后的名称 `sdk-key-729ee0eca33444-key-updated`。
 
 服务调用 `PUT /pop/2026-08-20/api-keys/{apiKeyID}`。返回类型为 `ApiKeyUpdateResult`。
 
@@ -759,16 +784,27 @@ print(result.api_metadata.status_code)
 
 ### `ApiKey.reset`
 
-轮换凭据值，保留 Key ID 和来源限制。将返回的新明文交给使用该 Key 的调用方，避免把结果序列化到日志。
+轮换这把 Key 的明文。调用方可从响应中的 `api_key` 取得新值，资源 ID 和来源限制沿用原 Key。
 
 **输入**
 
 ```python
 result = client.ApiKey.reset(owned_key_id)
-print(result.api_metadata.status_code)
+rotated = result.api_key.api_key_value
+print(type(result).__name__, {
+    "http": result.api_metadata.status_code,
+    "same_key_id": result.api_key.api_key_id == owned_key_id,
+    "has_value": isinstance(rotated, str) and bool(rotated) and "*" not in rotated,
+})
 ```
 
-**运行输出待验证**　当前只有声明的返回类型 `ApiKeyResetResult`，缺少专用测试 Key 的真实成功响应。轮换后从 `result.api_key.api_key_value` 取新值并更新调用方凭据。
+**运行输出**
+
+```text
+ApiKeyResetResult {'http': 200, 'same_key_id': True, 'has_value': True}
+```
+
+本次新旧明文不同。用新值访问同一 Team 的 `Sandbox.list` 返回 HTTP 200，旧值返回 HTTP 401。轮换后请更新调用方使用的凭据。
 
 服务调用 `PUT /pop/2026-08-20/api-keys/{apiKeyID}/reset`。返回类型为 `ApiKeyResetResult`。
 
@@ -778,16 +814,33 @@ print(result.api_metadata.status_code)
 
 ### `ApiKey.delete`
 
-删除指定 Key。依赖这把凭据的后续控制请求将失去该凭据提供的授权。
+杭州现行服务只允许删除 `inactive` 的 Key。在 `active` 状态调用会得到 `CloudApiError`，HTTP 400，错误码 `InvalidApiKeyStatus`。先停用并等详情回读为 `inactive`。本例中，同一把 Key 在停用后、删除前调用 `Sandbox.list` 已返回 HTTP 401。
 
 **输入**
 
 ```python
+import time
+
+client.ApiKey.update(owned_key_id, status="inactive")
+deadline = time.monotonic() + 30
+while client.ApiKey.get_info(owned_key_id).api_key.status != "inactive":
+    if time.monotonic() >= deadline:
+        raise TimeoutError("Key has not reached inactive")
+    time.sleep(1)
+
 result = client.ApiKey.delete(owned_key_id)
-print(result.api_metadata.status_code)
+print(type(result).__name__, {
+    "http": result.api_metadata.status_code, "code": result.code, "message": result.message,
+})
 ```
 
-**运行输出待验证**　当前只有声明的返回类型 `ApiKeyDeleteResult`，缺少专用测试 Key 的真实成功响应。
+**运行输出**
+
+```text
+ApiKeyDeleteResult {'http': 200, 'code': '200', 'message': 'success'}
+```
+
+删除后，`client.ApiKey.get_info(owned_key_id)` 返回 HTTP 404，错误码 `ApiKeyNotFound`。在该 Team 中重新分页查询也找不到这把 Key。
 
 服务调用 `DELETE /pop/2026-08-20/api-keys/{apiKeyID}`。返回类型为 `ApiKeyDeleteResult`。
 

@@ -67,6 +67,8 @@ def bind_existing(client, current_response, envd_url):
 
 上传时，envd 从 0.5.7 起支持 octet-stream 和 gzip。默认情况下，打开的文件对象在可用时使用 octet-stream，旧版本使用未压缩 multipart。杭州二代 Linux 模板的 envd 0.6.1 可同步或异步上传单个或批量文件，并保留原始字节。下载时 `gzip=True` 表示接受压缩，该环境也会返回未压缩内容。
 
+在 `files.write` 和 `files.write_files` 中，E2B 2.51.0 以每个上传请求为单位处理 `request_timeout`。传入内存中的字符串或字节时，它限制缓冲上传的总时长。打开的文件对象经 octet-stream 上传时，E2B 关闭该请求的客户端总时限。multipart 中含打开的二进制文件时也会关闭总时限。只含文本文件对象时，multipart 会先读取内容再应用缓冲上传的超时。批量 octet-stream 上传会为每个文件分别发出请求。
+
 E2B 对非空文件 `metadata` 要求 envd 至少 0.6.2，阿里云极速版的兼容说明将自定义文件元数据列为未支持。目录监听打开 `recursive`、`include_entry`、`allow_network_mounts` 所需的最低版本分别为 0.1.4、0.6.3、0.6.4。在 0.6.1，写入非空文件元数据或要求监听条目信息、网络挂载事件都触发客户端的版本检查。[阿里云极速版兼容说明](https://help.aliyun.com/zh/agent-sandbox/e2b-compatibility-explanation)
 
 下面的示例从本机读取 `report.pdf`，在自己实例的可写 `/tmp` 目录中创建或覆盖两个文件，再将 PDF 下载到本机的 `downloaded.pdf`。

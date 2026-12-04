@@ -1,9 +1,12 @@
 """Verify report redaction locally without requesting or changing cloud credentials."""
 
+import asyncio
 import importlib.util
 import io
 import json
+from datetime import datetime, timezone
 from pathlib import Path
+from types import SimpleNamespace
 
 import pytest
 
@@ -36,6 +39,13 @@ def test_receipt_contains_only_allowed_fields_from_the_returned_model(method, re
     assert secret not in report and "partial-key-mask" not in report
     row = json.loads(report)
     assert row["return_type"] == result_type.__name__
+    if method == "ApiKey.create":
+        assert row["sample_stdout"] == (
+            f"ApiKeyCreateResult {{'http': 200, 'api_key_name': '{name}', 'status': 'active', 'has_value': True}}")
+    if method == "ApiKey.reset":
+        assert row["sample_stdout"] == "ApiKeyResetResult {'http': 200, 'same_key_id': True, 'has_value': True}"
+    if method == "ApiKey.update":
+        assert row["sample_stdout"] == "ApiKeyUpdateResult {'http': 200, 'code': '200', 'message': '<message>'}"
     assert row["method"] == method
     assert row["input"] == ({"team_id": "<team-id>", "api_key_name": name} if method == "ApiKey.create"
                             else {"api_key_id": "<key-id>"})
@@ -55,3 +65,214 @@ def test_delete_and_sparse_update_keep_only_fields_returned_by_that_call():
     read = models.ApiKeyGetResult(api_metadata=metadata, api_key=models.ApiKeyInfo(
         api_metadata=metadata, api_key_name="private-name", expire_time="private-date", status="unrecognized-value"))
     assert probe.key_return(read, set())["api_key"] == {"api_key_name": "<key-name>", "status": "<status>"}
+
+
+def test_preflight_failure_has_no_write_and_redacts_service_error():
+    agent = probe.KeyProbe(SimpleNamespace(region="cn-hangzhou", direction="sync"), io.StringIO())
+    private = "private-exception-value"
+
+    def denied(**_):
+        raise probe.CloudApiError(status_code=403, code=private, message=private, headers={"Authorization": private})
+
+    agent.teams = SimpleNamespace(list=denied)
+    with pytest.raises(probe.CloudApiError):
+        asyncio.run(agent.run())
+    report = agent.report.getvalue()
+    assert private not in report
+    start, failure = map(json.loads, report.splitlines())
+    assert start["method"] == failure["method"] == "Team.list (read-only preflight)"
+    assert start["utc"] <= failure["utc"] and failure["elapsed_seconds"] >= 0
+    assert failure["http"] == 403 and failure["code"] == "<unlisted>"
+
+
+@pytest.mark.parametrize("uncertain", [True, False], ids=["lost-create-receipt", "foreign-metadata"])
+def test_workload_reconciles_one_owned_sandbox_and_preserves_foreign_resources(monkeypatch, uncertain):
+    agent = probe.KeyProbe(SimpleNamespace(region="cn-hangzhou", direction="sync"), io.StringIO())
+    agent.team_id = "test-team"
+    row = SimpleNamespace(sandbox_id="test-id", metadata={"sdkKeyProbe": agent.name if uncertain else "unrelated"})
+    deletes = []
+
+    def create(**_):
+        if uncertain:
+            raise TimeoutError("test lost receipt")
+        return SimpleNamespace(sandbox_id=row.sandbox_id)
+
+    def detail(sid, *, team_id):
+        assert (sid, team_id) == (row.sandbox_id, agent.team_id)
+        if deletes:
+            raise probe.CloudApiError(status_code=404)
+        return row
+
+    def pages(**_):
+        page = SimpleNamespace(has_next=True)
+        def next_items():
+            page.has_next = False
+            return [row]
+        page.next_items = next_items
+        return page
+
+    def kill(sid, *, team_id):
+        deletes.append((sid, team_id))
+        return SimpleNamespace(api_metadata=SimpleNamespace(status_code=204))
+
+    caller = SimpleNamespace(Sandbox=SimpleNamespace(create=create, kill=kill))
+    observer = SimpleNamespace(Sandbox=SimpleNamespace(get_info=detail, list=pages))
+    monkeypatch.setattr(probe, "AgentSandbox", lambda **_: observer)
+    async def empty_templates():
+        return {}
+    agent.native_templates = empty_templates
+    with pytest.raises(TimeoutError if uncertain else RuntimeError):
+        asyncio.run(agent.sandbox_workload(caller, "synthetic-key"))
+    assert deletes == ([(row.sandbox_id, agent.team_id)] if uncertain else [])
+    assert agent.sandbox_pending == (not uncertain)
+
+
+def test_delete_requires_visible_inactive_status_and_revocation_before_sending_delete(monkeypatch):
+    agent = probe.KeyProbe(SimpleNamespace(region="cn-hangzhou", direction="sync"), io.StringIO())
+    agent.key_id, agent.key_names = "test-id", {"test-name"}
+    events = []
+    statuses = iter(["active", "active", "inactive"])
+    metadata = models.ApiMetadata(status_code=200, headers={})
+
+    async def poll(read, label):
+        for _ in range(4):
+            value = await read()
+            if value:
+                return value
+        raise AssertionError(label)
+
+    async def owned_key():
+        status = next(statuses)
+        events.append(status)
+        return SimpleNamespace(status=status)
+
+    def update(key_id, *, status):
+        assert key_id == agent.key_id and status == "inactive"
+        events.append("update")
+        return models.ApiKeyUpdateResult(api_metadata=metadata)
+
+    def delete(key_id):
+        assert key_id == agent.key_id and events[-1] == "denied"
+        events.append("delete")
+        return models.ApiKeyDeleteResult(api_metadata=metadata)
+
+    async def check_access(value, allowed):
+        assert value == "synthetic" and allowed is False
+        events.append("denied")
+        return 403
+
+    async def gone():
+        events.append("absent")
+        return True
+
+    agent.keys = SimpleNamespace(update=update, delete=delete)
+    agent.owned_key, agent.check_access, agent.key_gone = owned_key, check_access, gone
+    monkeypatch.setattr(probe, "wait_for", poll)
+    asyncio.run(agent.delete_key("synthetic"))
+    assert events == ["active", "update", "active", "inactive", "denied", "delete", "absent", "denied"]
+    assert agent.key_id is None and not agent.key_names
+
+
+@pytest.mark.parametrize("case", ["owned", "already-in-baseline", "alias", "multiple-new", "foreign-team",
+                                  "out-of-window", "fraction-before-submit", "no-confirmed-sandbox"])
+def test_native_template_cleanup_only_removes_verifiable_new_base(case):
+    agent = probe.KeyProbe(SimpleNamespace(region="cn-hangzhou", direction="sync"), io.StringIO())
+    agent.team_id = "owned-team"
+    agent.confirmed_sandbox_id = None if case == "no-confirmed-sandbox" else "own-sandbox"
+    template_id = "base" if case == "alias" else "test-template-id"
+    agent.template_baseline = {template_id} if case == "already-in-baseline" else set()
+    agent.template_started = datetime(2026, 11, 4, 12, 0, 0, 550000, tzinfo=timezone.utc)
+    agent.template_ended = datetime(2026, 11, 4, 12, 0, 1, tzinfo=timezone.utc)
+    created = "2026-11-03T12:00:00Z" if case == "out-of-window" else "2026-11-04T12:00:00Z"
+    if case == "fraction-before-submit":
+        created = "2026-11-04T12:00:00.400000Z"
+    row = SimpleNamespace(template_id=template_id, team_id=agent.team_id, team_name=agent.name,
+                          name="base", created_time=created, code="200")
+    available = {template_id: row}
+    if case == "multiple-new":
+        available["another-id"] = row
+    deletes = []
+
+    async def listing():
+        return dict(available)
+
+    async def owned():
+        return agent.team_id
+
+    def get(sid, request):
+        assert sid == template_id and request.team_id == agent.team_id
+        if sid not in available:
+            raise probe.ResponseException(status_code=404)
+        detail = SimpleNamespace(**vars(row))
+        if case == "foreign-team":
+            detail.team_id = "another-team"
+        return SimpleNamespace(status_code=200, body=detail)
+
+    def delete(sid, request):
+        assert request.team_id == agent.team_id
+        deletes.append(sid)
+        del available[sid]
+        return SimpleNamespace(status_code=200, body=SimpleNamespace(code="200"))
+
+    agent.native_templates, agent.owned_team = listing, owned
+    agent.native_models = SimpleNamespace(GetTemplateRequest=SimpleNamespace, DeleteTemplateRequest=SimpleNamespace)
+    agent.native = SimpleNamespace(get_template=get, delete_template=delete)
+    if case in ("owned", "already-in-baseline"):
+        assert asyncio.run(agent.remove_generated_base()) is (case == "owned")
+    else:
+        with pytest.raises(RuntimeError):
+            asyncio.run(agent.remove_generated_base())
+    assert deletes == ([template_id] if case == "owned" else [])
+
+
+@pytest.mark.parametrize("case", ["owned-removal", "unknown-outcome", "without-removal", "inventory-changed"])
+def test_team_delete_retry_requires_confirmed_removal_and_unchanged_empty_team(monkeypatch, case):
+    agent = probe.KeyProbe(SimpleNamespace(region="cn-hangzhou", direction="sync"), io.StringIO())
+    agent.team_id = "test-team"
+    calls = []
+
+    async def owned():
+        calls.append("owner")
+        return agent.team_id
+
+    async def keys():
+        calls.append("keys")
+        return []
+
+    async def templates():
+        calls.append("templates")
+        return {"borrowed": object()} if case == "inventory-changed" else {}
+
+    def delete(team_id):
+        assert team_id == agent.team_id
+        calls.append("delete")
+        if calls.count("delete") == 1:
+            if case == "unknown-outcome":
+                raise TimeoutError("connection interrupted")
+            raise probe.CloudApiError(status_code=409, code="Conflict.TeamHasTemplates")
+        return SimpleNamespace(api_metadata=SimpleNamespace(status_code=200))
+
+    def detail(_):
+        if calls.count("delete") == 2:
+            raise probe.CloudApiError(status_code=404, code="TeamNotFound")
+        return object()
+
+    async def immediate(_):
+        pass
+
+    async def poll(read, label):
+        if not await read():
+            raise TimeoutError(label)
+        return True
+
+    agent.owned_team, agent.key_list, agent.native_templates = owned, keys, templates
+    agent.teams = SimpleNamespace(get_info=detail, delete=delete, list=lambda **_: SimpleNamespace(has_next=False))
+    monkeypatch.setattr(probe, "wait_for", poll)
+    monkeypatch.setattr(probe.asyncio, "sleep", immediate)
+    if case == "owned-removal":
+        asyncio.run(agent.delete_team(True))
+        assert calls == ["delete", "owner", "keys", "templates", "delete"]
+    else:
+        with pytest.raises((TimeoutError, RuntimeError)):
+            asyncio.run(agent.delete_team(case != "without-removal"))
+        assert calls.count("delete") == 1
