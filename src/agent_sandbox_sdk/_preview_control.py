@@ -84,7 +84,7 @@ def _network(action, values, *, creation):
         allowed.update(("allowPublicTraffic", "maskRequestHost"))
     _only(action, network, allowed)
     if "@fc.sandbox.identity" in network.get("rules", {}):
-        raise PreviewUnsupportedError(action, "the reserved identity rule is outside the target network contract")
+        raise PreviewUnsupportedError(action, "the @fc.sandbox.identity network rule is reserved")
     for rules in network.get("rules", {}).values():
         for rule in rules:
             _only(action, rule.get("transform", {}), {"headers"})

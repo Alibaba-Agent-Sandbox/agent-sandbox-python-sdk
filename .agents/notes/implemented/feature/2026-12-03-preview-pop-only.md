@@ -12,7 +12,7 @@ On `main`, the preview generator selects the 46 control operations in the revise
 
 ## API design
 
-The removed resource classes have no synchronous or asynchronous client attributes, typing declarations or exclusive business models. Clients of the old preview can use the corresponding native APIs. Retained operations keep their POP fields. Examples include Team's resource group filter, Snapshot's tags and the usage in the Quota response. The local file helpers and the base E2B data objects keep their existing interfaces. [Migration guide](../../../../docs/versions.md#preview-中的原生-pop-操作)
+The removed resource classes have no synchronous or asynchronous client attributes, typing declarations or exclusive business models. Clients of the old preview can use the corresponding native APIs. Retained operations keep their POP fields. Examples include Team's resource group filter, Snapshot's tags and the usage in the Quota response. The local file helpers and the base E2B data objects keep their existing interfaces. [Migration guide](https://github.com/Alibaba-Agent-Sandbox/agent-sandbox-python-sdk/blob/c9781c3223b86d687c50c0167fe0bd1f8fd6590d/docs/versions.md#preview-中的原生-pop-操作)
 
 ## Alternatives considered
 

@@ -84,7 +84,7 @@ class _PreviewSandboxHandle(_SandboxHandle):
         envd_url: str, envd_version: Optional[str] = None, envd_direct_url: Optional[str] = None,
     ) -> None:
         if not isinstance(connection, CurrentSandboxConnection) and envd_version is None:
-            raise TypeError("envd_version is required for a target control response")
+            raise TypeError("envd_version is required when binding a SandboxConnectionResult")
         self._bind_data(connection, envd_version=envd_version,
                         envd_url=envd_url, envd_direct_url=envd_direct_url)
 

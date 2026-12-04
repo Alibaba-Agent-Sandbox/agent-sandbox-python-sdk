@@ -1,6 +1,6 @@
 # 使用 Agent Sandbox Python SDK 预览版
 
-`main` 分支的 `0.0.1-preview` 对接现行阿里云 Agent Sandbox 极速版服务。Python 包版本为 `0.0.1rc0`，导入名为 `agent_sandbox_sdk`。使用 Python 3.10 或更高版本，在该分支的源码根目录执行 `python -m pip install .`。如已取得对应 wheel，也可把本地 wheel 文件路径交给 `python -m pip install`。[两个版本的差异与迁移](versions.md)
+`main` 分支的 `0.0.1-preview` 对接现行阿里云 Agent Sandbox 极速版服务。Python 包版本为 `0.0.1rc0`，导入名为 `agent_sandbox_sdk`。使用 Python 3.10 或更高版本，在该分支的源码根目录执行 `python -m pip install .`。如已取得对应 wheel，也可把本地 wheel 文件路径交给 `python -m pip install`。
 
 逐方法手册列出各操作的参数、同步和异步用法、返回类型、读取字段的代码和实际输出。完整 Python 示例覆盖资源查询、Team API Key 的创建与轮换、单文件上传、异步批量文件处理和终端监听。[逐方法手册](preview-methods.md) · [可运行的 Python 示例](../examples/README.md)
 
@@ -24,7 +24,7 @@ while pages.has_next:
 
 preview 的 `Sandbox.create`、`list`、`get_info`、`update`、`pause`、`connect` 和 `kill` 使用 Team API Key。这个示例读取 `SANDBOX_TEAM_ID`，其值来自上面的查询或 Team 管理员。若同时提供 `SANDBOX_API_KEY`，请使用该 Team 的管理员为你提供的有效明文 Key，并通过运行环境的密钥管理配置注入。
 
-只提供 Team ID 时，客户端用 RAM 在该 Team 查找唯一有效且可读取明文的已有 Key，需要 `sandbox:ListApiKeys` 和 `sandbox:DescribeApiKey` 权限。未找到可用 Key、存在多个候选或服务只返回掩码时，请显式提供所选 Key。默认配置只查找已有凭据。[Team Key 配置与迁移](versions.md)
+只提供 Team ID 时，客户端用 RAM 在该 Team 查找唯一有效且可读取明文的已有 Key，需要 `sandbox:ListApiKeys` 和 `sandbox:DescribeApiKey` 权限。未找到可用 Key、存在多个候选或服务只返回掩码时，请显式提供所选 Key。默认配置只查找已有凭据。[配置 Team API Key](configuration.md#配置-team-api-key)
 
 ```python
 import os
@@ -47,11 +47,11 @@ finally:
 
 这段代码使用 Team 可访问的 `base` 模板创建一个短期实例，输出实例 ID 和 `ready`，最后删除本次创建的实例。官方地域端点返回可信路由、envd 版本和实例令牌时，就可以使用 `commands`、`files` 和 `pty`。实例数据使用 envd 令牌，受保护的业务端口使用独立的流量令牌。[数据接口与连接条件](data.md)
 
-需要保留任务现场时，请选择支持完整暂停的模板。杭州的 `base` 模板在 `pause()` 时曾返回 HTTP 400，二代 Linux 模板已观察到暂停后重新连接并读回原文件。`is_running()` 检查 envd 健康，生命周期通过 `get_info().state` 查询。preview 的五个目标 `Template` 控制方法和 `Sandbox.allocate_l4_endpoint` 会在本地抛出 `PreviewUnsupportedError`。[Sandbox 状态说明](sandbox-states.md)
+需要保留任务现场时，请选择支持完整暂停的模板。杭州的 `base` 模板在 `pause()` 时曾返回 HTTP 400，二代 Linux 模板已观察到暂停后重新连接并读回原文件。`is_running()` 检查 envd 健康，生命周期通过 `get_info().state` 查询。preview 的五个 `Template` 云端管理方法和 `Sandbox.allocate_l4_endpoint` 会在本地抛出 `PreviewUnsupportedError`。[Sandbox 状态说明](sandbox-states.md)
 
 ## 控制参数与错误
 
-资源入口按业务对象分组。`Team`、`Quota`、`ApiKey` 分别管理团队、配额和团队凭据，`Volume`、`Snapshot`、`TemplateCache`、`WarmPool` 管理存储和计算资源。异步入口使用 `Async` 前缀，如 `client.AsyncSandbox`。自定义域名、资源组、资源标签、指标和资源用量通过相应的阿里云 POP API 管理或查询。[原生 API 与旧版调用迁移](versions.md#preview-中的原生-pop-操作)
+资源入口按业务对象分组。`Team`、`Quota`、`ApiKey` 分别管理团队、配额和团队凭据，`Volume`、`Snapshot`、`TemplateCache`、`WarmPool` 管理存储和计算资源。异步入口使用 `Async` 前缀，如 `client.AsyncSandbox`。自定义域名、资源组、资源标签、指标和资源用量通过相应的阿里云 POP API 管理或查询。[原生 POP 操作](configuration.md#原生-pop-操作)
 
 控制参数使用 Python 的蛇形拼写。`teamName` 对应 `team_name`，`templateID` 对应 `template_id`，`volumeName` 对应 `volume_name`。原字段叫 `name` 时保留 `name`。嵌套配置也遵循此规则。分页按具体 API 使用 `page_size` 或 `max_results`。可用 `help(client.Team.create)` 查看方法签名。
 
