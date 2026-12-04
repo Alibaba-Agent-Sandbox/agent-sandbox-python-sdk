@@ -2,6 +2,7 @@
 
 | Task | Current entry |
 | --- | --- |
+| Find a preview method by task or Python object | [Index decision](notes/implemented/process/2026-12-04-preview-method-directory.md), [method and anchor checks](evidence/verify/2026-12-04-preview-method-directory.md) |
 | Run Python in a sandbox from the preview README | [Quickstart decision](notes/implemented/process/2026-12-04-preview-sandbox-quickstart.md), [live output and cleanup](evidence/verify/2026-12-04-preview-sandbox-quickstart.md) |
 | Preview public guides, status filters and distribution descriptions | [Decision](notes/implemented/process/2026-12-04-preview-public-guides.md), [package, navigation and service checks](evidence/verify/2026-12-04-preview-public-guides.md) |
 | Preview method and parameter coverage against the current native catalog | [Review decision](notes/implemented/process/2026-12-04-preview-coverage-review.md), [checks, fresh service reads and open conditions](evidence/verify/2026-12-04-preview-coverage-review.md) |
