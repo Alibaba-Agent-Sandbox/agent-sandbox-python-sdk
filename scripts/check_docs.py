@@ -18,6 +18,10 @@ from urllib.parse import unquote, urlsplit
 ROOT = Path(__file__).resolve().parents[1]
 AREAS = ("docs", "design", "src", "tests", "specs", "examples", "scripts", ".github")
 SKIP_DIRS = {"__pycache__", ".git", ".venv", "node_modules"}
+PUBLIC_ENTRIES = {Path("README.md"), Path("README.en.md"), Path("CONTRIBUTING.md"), Path("examples/README.md")}
+GITHUB_SOURCE_PATH = re.compile(
+    r"/(?i:Alibaba-Agent-Sandbox/agent-sandbox-python-sdk)/(?:blob|tree)/([^/]+)(?:/(.*))?"
+)
 
 
 def walk_files(directory: Path, suffix: str):
@@ -79,13 +83,26 @@ def main():
         if (ROOT / path).exists():
             failures.append(f"Non-user material in docs: {path}")
     files = markdown_files()
+    version = (ROOT / "VERSION").read_text(encoding="utf-8").strip()
+    release = version.removesuffix("-preview")
+    version_token = rf"(?<![\w.-])v?{re.escape(release)}(?![\w+-]|\.\d)"
+    release_mention = re.compile(
+        rf"{version_token}\s*(?:分支|branch\b|版?\s*SDK\b)|"
+        rf"(?:分支|\bbranch\b|\bSDK\b(?:\s*(?:版本|version|release))?|正式版)\s*(?:[:：]|为|是)?\s*{version_token}",
+        re.IGNORECASE | re.ASCII,
+    )
     link_count = 0
     heading_cache = {}
     for path in files:
         if not path.is_file():
             failures.append(f"Missing maintained file: {path.relative_to(ROOT)}")
             continue
+        origin = path.relative_to(ROOT)
+        public_page = origin in PUBLIC_ENTRIES or origin.parts[0] == "docs"
+        preview_page = public_page and version != release
         content = "\n".join(without_fences(path.read_text(encoding="utf-8")))
+        if preview_page and (mention := release_mention.search(content.replace("`", "").replace("*", ""))):
+            failures.append(f"{origin}: preview documentation refers to the release: {mention[0]}")
         for raw in re.findall(r"\[[^\]\n]*\]\(([^)\n]+)\)", content):
             destination = raw.strip()
             if destination.startswith("<"):
@@ -93,19 +110,35 @@ def main():
             else:
                 destination = destination.split(' "', 1)[0]
             parts = urlsplit(destination)
+            fragment = unquote(parts.fragment)
             if parts.scheme or parts.netloc:
-                continue
-            target = (path.parent / unquote(parts.path)).resolve() if parts.path else path
+                if not public_page or parts.hostname != "github.com":
+                    continue
+                source = GITHUB_SOURCE_PATH.fullmatch(unquote(parts.path))
+                if not source:
+                    continue
+                ref, repo_path = source.groups()
+                if preview_page and ref == release:
+                    failures.append(f"{origin}: preview documentation links to the release branch: {destination}")
+                    continue
+                if ref != "main":
+                    continue
+                target = (ROOT / (repo_path or "")).resolve()
+                if fragment and target.is_dir():
+                    target = (target / "README.md").resolve()
+                    if fragment == "readme":  # GitHub's directory README panel
+                        fragment = ""
+            else:
+                target = (path.parent / unquote(parts.path)).resolve() if parts.path else path
             link_count += 1
-            origin = path.relative_to(ROOT)
             if not target.is_relative_to(ROOT):
                 failures.append(f"{origin}: local link escapes project: {destination}")
             elif not target.exists():
                 failures.append(f"{origin}: missing link target: {destination}")
-            elif parts.fragment and target.suffix == ".md":
+            elif fragment and target.suffix == ".md":
                 if target not in heading_cache:
                     heading_cache[target] = anchors(target)
-                if unquote(parts.fragment) not in heading_cache[target]:
+                if fragment not in heading_cache[target]:
                     failures.append(f"{origin}: missing anchor: {destination}")
 
     scripts = list(walk_files(ROOT / "scripts", ".py"))

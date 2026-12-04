@@ -83,7 +83,7 @@ print({"sandbox_id": sb.sandbox_id, "domain": sb.result.domain, "envd_version": 
 | `ingress_vpc_config` | `SandboxIngressVpcConfig` | 可省略 | preview 不支持 | 入站 VPC 及端口转发配置 |
 | `egress_vpc_config` | `SandboxEgressVpcConfig` | 可省略 | preview 不支持 | 实例出站 VPC 配置 |
 | `volume_mounts` | `SandboxVolumeMountsOptions` | 可省略 | preview 不支持 | 要挂载的卷及实例内路径 |
-| `sandbox_id` | `str` | 可省略 | preview 不支持 | 目标合同可指定自定义实例 ID |
+| `sandbox_id` | `str` | 可省略 | preview 不支持 | 自定义实例 ID |
 | `layer_template_mounts` | `list[LayerTemplateMountOptions]` | 可省略 | preview 不支持 | 额外挂载的层模板 |
 
 ### `Sandbox.list`
@@ -276,7 +276,7 @@ print({"sandbox_id": connected.sandbox_id, "envd_version": connected.result.envd
 
 ### `Sandbox.allocate_l4_endpoint`
 
-preview 在发出请求前抛出 `PreviewUnsupportedError`。目标服务可为实例申请四层端点。
+preview 不支持分配四层端点。调用时在本地抛出 `PreviewUnsupportedError`。
 
 **输入**
 
@@ -292,16 +292,16 @@ PreviewUnsupportedError: allocateSandboxL4Endpoint is unavailable in preview: th
 
 | Python 参数 | 输入类型 | 传参 | 服务输入 | 用途 |
 | --- | --- | --- | --- | --- |
-| `sandbox_id` | `str` | 必填 | 目标合同字段，preview 无请求 | 实例 ID |
-| `team_id` | `str` | 必填 | 目标合同字段，preview 无请求 | Team ID |
-| `internal_port` | `int` | 必填 | 目标合同字段，preview 无请求 | 实例内监听端口 |
-| `protocol` | `str` | 可省略 | 目标合同字段，preview 无请求 | 端口传输协议 |
+| `sandbox_id` | `str` | 必填 | 不发送请求 | 实例 ID |
+| `team_id` | `str` | 必填 | 不发送请求 | Team ID |
+| `internal_port` | `int` | 必填 | 不发送请求 | 实例内监听端口 |
+| `protocol` | `str` | 可省略 | 不发送请求 | 端口传输协议 |
 
 ## Template
 
 ### `Template.create`
 
-preview 在发出请求前抛出 `PreviewUnsupportedError`。本地配方可生成镜像及构建步骤。远端创建需要目标 Template API。
+preview 不支持通过此方法创建云模板。调用时在本地抛出 `PreviewUnsupportedError`。可用 `client.Template().from_image("python:3.12-slim")` 在本地编写模板配方。
 
 **输入**
 
@@ -317,16 +317,16 @@ PreviewUnsupportedError: createTemplateV2 is unavailable in preview: the current
 
 | Python 参数 | 输入类型 | 传参 | 服务输入 | 用途 |
 | --- | --- | --- | --- | --- |
-| `name` | `str` | 必填 | 目标合同字段，preview 无请求 | 资源名称 |
-| `team_id` | `str` | 必填 | 目标合同字段，preview 无请求 | Team ID |
-| `runtime_config` | `TemplateRuntimeConfig \| LayerTemplateRuntimeConfig` | 可省略 | 目标合同字段，preview 无请求 | 模板的运行配置 |
-| `build_config` | `TemplateBuildConfig \| LayerTemplateBuildConfig \| TemplateRecipe \| FinalTemplateRecipe` | 必填 | 目标合同字段，preview 无请求 | 镜像或层模板的构建配置 |
-| `resource_tags` | `list[TemplateCreateBodyTagOptions]` | 可省略 | 目标合同字段，preview 无请求 | 治理标签或用于过滤的标签键值对 |
-| `template_type` | `Literal['layer']` | 可省略 | 目标合同字段，preview 无请求 | 层模板可指定 layer |
+| `name` | `str` | 必填 | 不发送请求 | 资源名称 |
+| `team_id` | `str` | 必填 | 不发送请求 | Team ID |
+| `runtime_config` | `TemplateRuntimeConfig \| LayerTemplateRuntimeConfig` | 可省略 | 不发送请求 | 模板的运行配置 |
+| `build_config` | `TemplateBuildConfig \| LayerTemplateBuildConfig \| TemplateRecipe \| FinalTemplateRecipe` | 必填 | 不发送请求 | 镜像或层模板的构建配置 |
+| `resource_tags` | `list[TemplateCreateBodyTagOptions]` | 可省略 | 不发送请求 | 治理标签或用于过滤的标签键值对 |
+| `template_type` | `Literal['layer']` | 可省略 | 不发送请求 | 层模板可指定 layer |
 
 ### `Template.list`
 
-preview 先返回分页器，首次取页时抛 PreviewUnsupportedError。目标服务接受 Team 范围的模板列表查询。
+`list()` 返回分页器。preview 在首次调用 `next_items()` 时抛出 `PreviewUnsupportedError`，没有向服务发送请求。
 
 **输入**
 
@@ -338,19 +338,19 @@ pages.next_items()
 **运行异常**
 
 ```text
-PreviewUnsupportedError: listTemplatesV2 is unavailable in preview: the current list API lacks the target resource-level RAM scope and plan projection.
+PreviewUnsupportedError: listTemplatesV2 is unavailable in preview: the SDK cannot list templates and their plans with resource-level RAM authorization.
 ```
 
 | Python 参数 | 输入类型 | 传参 | 服务输入 | 用途 |
 | --- | --- | --- | --- | --- |
-| `team_id` | `str` | 必填 | 目标合同字段，preview 无请求 | Team ID |
-| `max_results` | `int` | 可省略 | 目标合同字段，preview 无请求 | 每页最多返回的记录数 |
-| `next_token` | `str` | 可省略 | 目标合同字段，preview 无请求 | 从上一页取得的游标 |
-| `resource_tags` | `list[TemplateListTagOptions]` | 可省略 | 目标合同字段，preview 无请求 | 治理标签或用于过滤的标签键值对 |
+| `team_id` | `str` | 必填 | 不发送请求 | Team ID |
+| `max_results` | `int` | 可省略 | 不发送请求 | 每页最多返回的记录数 |
+| `next_token` | `str` | 可省略 | 不发送请求 | 从上一页取得的游标 |
+| `resource_tags` | `list[TemplateListTagOptions]` | 可省略 | 不发送请求 | 治理标签或用于过滤的标签键值对 |
 
 ### `Template.get_info`
 
-preview 在发出请求前抛出 `PreviewUnsupportedError`。目标服务可以返回所选 Team 的模板详情。
+preview 不支持通过此方法读取云模板详情。调用时在本地抛出 `PreviewUnsupportedError`。
 
 **输入**
 
@@ -361,17 +361,17 @@ client.Template.get_info(template_id, team_id=team_id)
 **运行异常**
 
 ```text
-PreviewUnsupportedError: getTemplateV2 is unavailable in preview: the current get API lacks the target resource-level RAM scope and required plan.
+PreviewUnsupportedError: getTemplateV2 is unavailable in preview: the SDK cannot read a template and its plan with resource-level RAM authorization.
 ```
 
 | Python 参数 | 输入类型 | 传参 | 服务输入 | 用途 |
 | --- | --- | --- | --- | --- |
-| `template_id` | `str` | 必填 | 目标合同字段，preview 无请求 | 模板 ID |
-| `team_id` | `str` | 必填 | 目标合同字段，preview 无请求 | Team ID |
+| `template_id` | `str` | 必填 | 不发送请求 | 模板 ID |
+| `team_id` | `str` | 必填 | 不发送请求 | Team ID |
 
 ### `Template.update`
 
-preview 在发出请求前抛出 `PreviewUnsupportedError`。目标服务可更新指定模板的构建配置、运行配置或套餐。
+preview 不支持通过此方法更新云模板。调用时在本地抛出 `PreviewUnsupportedError`。
 
 **输入**
 
@@ -382,20 +382,20 @@ client.Template.update(template_id, team_id=team_id, plan="std")
 **运行异常**
 
 ```text
-PreviewUnsupportedError: updateTemplateV2 is unavailable in preview: the current PUT cannot reproduce the scoped PATCH, null clearing and changed-field response.
+PreviewUnsupportedError: updateTemplateV2 is unavailable in preview: this method rejects template updates locally before sending a request.
 ```
 
 | Python 参数 | 输入类型 | 传参 | 服务输入 | 用途 |
 | --- | --- | --- | --- | --- |
-| `template_id` | `str` | 必填 | 目标合同字段，preview 无请求 | 模板 ID |
-| `team_id` | `str` | 必填 | 目标合同字段，preview 无请求 | Team ID |
-| `runtime_config` | `TemplateRuntimeUpdateConfig \| None` | 可省略 | 目标合同字段，preview 无请求 | 模板的运行配置 |
-| `build_config` | `TemplateBuildUpdateConfig \| None` | 可省略 | 目标合同字段，preview 无请求 | 镜像或层模板的构建配置 |
-| `plan` | `Literal['eco', 'std', 'pro', 'ent', None] \| None` | 可省略 | 目标合同字段，preview 无请求 | 套餐 eco、std、pro、ent |
+| `template_id` | `str` | 必填 | 不发送请求 | 模板 ID |
+| `team_id` | `str` | 必填 | 不发送请求 | Team ID |
+| `runtime_config` | `TemplateRuntimeUpdateConfig \| None` | 可省略 | 不发送请求 | 模板的运行配置 |
+| `build_config` | `TemplateBuildUpdateConfig \| None` | 可省略 | 不发送请求 | 镜像或层模板的构建配置 |
+| `plan` | `Literal['eco', 'std', 'pro', 'ent', None] \| None` | 可省略 | 不发送请求 | 套餐 eco、std、pro、ent |
 
 ### `Template.delete`
 
-preview 在发出请求前抛出 `PreviewUnsupportedError`。目标方法删除 Team 下指定模板。
+preview 不支持通过此方法删除云模板。调用时在本地抛出 `PreviewUnsupportedError`。
 
 **输入**
 
@@ -411,8 +411,8 @@ PreviewUnsupportedError: deleteTemplateV2 is unavailable in preview: the current
 
 | Python 参数 | 输入类型 | 传参 | 服务输入 | 用途 |
 | --- | --- | --- | --- | --- |
-| `template_id` | `str` | 必填 | 目标合同字段，preview 无请求 | 模板 ID |
-| `team_id` | `str` | 必填 | 目标合同字段，preview 无请求 | Team ID |
+| `template_id` | `str` | 必填 | 不发送请求 | 模板 ID |
+| `team_id` | `str` | 必填 | 不发送请求 | Team ID |
 
 ## Team
 
@@ -3053,7 +3053,7 @@ print({"sandbox_id": connection.sandbox_id, "domain": connection.domain,
 
 ## 嵌套输入字段
 
-对象使用 Python 字典传入，字段后的 `*` 表示必填。列表和字符串枚举按表中类型传入。服务的文字约束仍适用，例如预热策略须包含 `min_ready_sandboxes`。映射如 `env_vars` 和 `metadata` 的用户自定义键按原样发送。签名中保留了部分目标合同字段。例如 `volume_mounts` 的结构列在下表，preview 的 `Sandbox.create` 和 `Sandbox.update` 均会在发送前拒绝该参数。
+对象使用 Python 字典传入，字段后的 `*` 表示必填。列表和字符串枚举按表中类型传入。服务的文字约束仍适用，例如预热策略须包含 `min_ready_sandboxes`。映射如 `env_vars` 和 `metadata` 的用户自定义键按原样发送。各方法的参数表列出可用字段。例如 `Sandbox.create` 和 `Sandbox.update` 都会在发送请求前拒绝 `volume_mounts`。
 
 | 输入类型 | Python 字段与类型 |
 | --- | --- |
@@ -3061,7 +3061,7 @@ print({"sandbox_id": connection.sandbox_id, "domain": connection.domain,
 | `ApiKeyIpRuleOptions` | `ip_address: str`，`description: str` |
 | `HeaderValueReplacementOptions` | `placeholder*: str`，`value*: str` |
 | `HttpHeaderRuleOptions` | `transform*: HttpHeaderTransformConfig` |
-| `HttpHeaderTransformConfig` | `tls_skip_verify: bool`，`headers: dict[str, str]`，`header_value_replacements: list[HeaderValueReplacementOptions]` |
+| `HttpHeaderTransformConfig` | `headers: dict[str, str]`。创建和更新实例时，传入 `tls_skip_verify: bool` 或 `header_value_replacements: list[HeaderValueReplacementOptions]` 会在发送请求前被拒绝。 |
 | `JuiceFSVolumeConfig` | `args: list[str]`，`base_url: str`，`remote_dir: str`，`token: str`，`volume_name: str` |
 | `LayerTemplateBuildConfig` | `image*: str`，`acr_instance_id: str`，`registry_config: LayerTemplateRegistryConfig` |
 | `LayerTemplateMountOptions` | `mount_dir*: str`，`layer_templates*: list[LayerTemplateRefOptions]` |
@@ -3081,9 +3081,9 @@ print({"sandbox_id": connection.sandbox_id, "domain": connection.domain,
 | `SandboxIngressVpcConfig` | `vpc_id: str`，`security_group_id: str`，`v_switch_ids: list[str]` |
 | `SandboxNetworkCreateConfig` | `allow_internet_access: bool`，`allow_public_traffic: bool`，`allow_out: list[str]`，`deny_out: list[str]`，`mask_request_host: str`，`rules: NetworkRulesOptions` |
 | `SandboxNetworkUpdateOptions` | `allow_out: list[str]`，`deny_out: list[str]`，`allow_internet_access: bool`，`rules: NetworkRulesOptions` |
-| `SandboxStateOptions` | `Literal['running', 'pausing', 'paused', 'resuming', 'snapshotting', 'pause_fail', 'resume_fail', 'snapshot_failed', 'terminated']`。preview 的 `Sandbox.list` 允许 `running`、`paused`、`snapshotting`、`snapshot_failed`、`terminated`。 |
+| `SandboxStateOptions` | `Sandbox.list` 接受的字符串值为 `running`、`paused`、`snapshotting`、`snapshot_failed`、`terminated`。 |
 | `SandboxVolumeMountOptions` | `name*: str` 为当前 Team 下的卷名，`path*: str` 为实例内的绝对挂载目录。 |
-| `SandboxVolumeMountsOptions` | `list[SandboxVolumeMountOptions]`，目标合同每次最多接受 50 条挂载声明。 |
+| `SandboxVolumeMountsOptions` | `list[SandboxVolumeMountOptions]`。 |
 | `SnapshotCreateTagOptions` | `key: str`，`value: str` |
 | `SnapshotListTagOptions` | `key: str`，`value: str` |
 | `TemplateBuildConfig` | `image*: str`，`acr_instance_id: str`，`registry_config: TemplateRegistryConfig`，`os_type: str`，`start_command: str`，`ready_command: str`，`steps: list[TemplateBuildStepOptions]`，`install_storage_clients: bool` |

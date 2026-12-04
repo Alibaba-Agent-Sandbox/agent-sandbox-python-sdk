@@ -36,10 +36,10 @@ _PREVIEW_LIMITS = {
                     "set sandbox_endpoint for the current Team-key service when using a custom POP origin"),
     "allocateSandboxL4Endpoint": "the current public contract has no equivalent POP L4 allocation operation",
     "createTemplateV2": "the current create API cannot return the required complete template and plan",
-    "getTemplateV2": "the current get API lacks the target resource-level RAM scope and required plan",
-    "listTemplatesV2": "the current list API lacks the target resource-level RAM scope and plan projection",
+    "getTemplateV2": "the SDK cannot read a template and its plan with resource-level RAM authorization",
+    "listTemplatesV2": "the SDK cannot list templates and their plans with resource-level RAM authorization",
     "deleteTemplateV2": "the current delete contract does not establish the required scoped RAM and reference checks",
-    "updateTemplateV2": "the current PUT cannot reproduce the scoped PATCH, null clearing and changed-field response",
+    "updateTemplateV2": "this method rejects template updates locally before sending a request",
 }
 
 

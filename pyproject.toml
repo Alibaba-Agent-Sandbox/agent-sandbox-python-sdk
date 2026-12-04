@@ -31,6 +31,21 @@ pattern = '^(?P<version>[^\s]+)$'
 [tool.hatch.build.targets.wheel]
 packages = ["src/agent_sandbox_sdk"]
 
+[tool.hatch.build.targets.sdist]
+include = [
+    "/src/agent_sandbox_sdk",
+    "/docs",
+    "/examples",
+    "/tests",
+    "/README*.md",
+    "/VERSION",
+    "/uv.lock",
+    "/LICENSE*",
+    "/NOTICE*",
+    "/COPYING*",
+]
+exclude = ["/tests/AGENTS.md", "/tests/README.md"]
+
 [dependency-groups]
 dev = ["pytest>=8.3,<10"]
 

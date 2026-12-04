@@ -1,47 +1,31 @@
 # Sandbox 状态
 
-查询单个 Sandbox 时调用 `client.Sandbox.get_info(sandbox_id, team_id=team_id)`。查询一组实例时调用 `client.Sandbox.list(team_id=team_id, state=[...])`。两版 SDK 的方法名相同，状态的精细程度取决于所连接的控制服务。状态值区分大小写。
+用 `client.Sandbox.get_info(sandbox_id, team_id=team_id)` 查询单个实例，读取返回对象的 `state`。用 `client.Sandbox.list(team_id=team_id, state=[...])` 按状态筛选实例。状态值使用小写，区分大小写。
 
-## 如何理解一个状态
-
-现行详情有四种成功状态，现行列表加上 `terminated` 共五种。目标 POP 的详情和列表保留九种内部状态。
-
-| 底层 FC 状态 | POP 详情／列表 | 现行 E2B 详情 | 现行 E2B 列表 | 含义 |
-| --- | --- | --- | --- | --- |
-| Active | `running` | `running` | `running` | 运行中 |
-| Resuming | `resuming` | `running` | `running` | 恢复中 |
-| Pausing | `pausing` | `paused` | `paused` | 暂停中 |
-| Paused | `paused` | `paused` | `paused` | 已暂停 |
-| 无单一对应的 FC 值 | `pause_fail` | `paused` | `paused` | 暂停失败或等待超时 |
-| 无单一对应的 FC 值 | `resume_fail` | `paused` | `paused` | 恢复失败或等待超时 |
-| Snapshotting | `snapshotting` | `snapshotting` | `snapshotting` | 实例正在创建快照 |
-| SnapshotFailed | `snapshot_failed` | `snapshot_failed` | `snapshot_failed` | 实例快照操作失败 |
-| Expired、Deleted、Evicted | `terminated` | HTTP 404 | `terminated` | 到期、已删除或被驱逐。现行列表须显式筛选，且记录仍可见。 |
-
-表中规则取自 2026-11-02 提供的 Sandbox Gateway 源码核对说明。SDK 使用服务返回的状态，FC 优先级、过期推导和恢复保护由部署的网关执行。详情读取和列表读取的时点、数据来源，以及恢复期间的保护逻辑，都可能影响同一次查询看到的值。
-
-例如数据库记录为 `resume_fail`，实时 FC 已为 Active，现行详情可显示 `running`，POP 详情仍可显示 `resume_fail`。表中各值描述 Sandbox 实例的生命周期，快照资源有自己的状态。
+| 实例情况 | `get_info()` | `list()` |
+| --- | --- | --- |
+| 运行中（Active）或恢复中（Resuming） | `running` | `running` |
+| 已暂停（Paused）或暂停中（Pausing） | `paused` | `paused` |
+| 暂停或恢复失败，详情采用已记录的失败状态 | `paused` | `paused` |
+| 正在创建实例快照（Snapshotting） | `snapshotting` | `snapshotting` |
+| 实例快照操作失败（SnapshotFailed） | `snapshot_failed` | `snapshot_failed` |
+| 到期、删除或被驱逐，已判定为终止 | HTTP 404 | 显式筛选 `terminated` 且记录仍可见时，返回 `terminated` |
 
 ## 查询详情和列表
 
-**现行极速版兼容接口（preview）。** 详情优先读取可识别的实时 FC 状态，无法采用时使用内部记录。FC 的 Active 对应 `running`，Resuming 在兼容详情中也显示 `running`。MicroSandbox 恢复保护期间，即便 FC 已显示 Active，详情仍可能返回 `paused`。服务将无法识别的内部状态映射到兼容状态时默认使用 `paused`。详情成功时能看到 `running`、`paused`、`snapshotting` 或 `snapshot_failed`。终止后详情返回 HTTP 404。
+详情优先采用可识别的实时 FC 状态，其他情况使用服务记录。即使上一次恢复失败，只要实时状态已是 Active，详情也可能返回 `running`。MicroSandbox 恢复期间，FC 已显示 Active 而 envd 仍在准备时，详情可能继续显示 `paused`。服务将未识别的内部状态映射为 `paused`。
 
-现行列表根据已记录的状态生成结果。显式查询 `state=["terminated"]` 时还可得到 `terminated`。需要判断实例是否已可执行命令时，可用已绑定实例的 `sb.is_running()` 检查 envd，再根据所需业务调用判断是否可用。
-
-**目标 POP 接口（0.0.1）。** 详情和列表从保存的状态记录读取，保留表中的九种区分。若记录仍为 `running`，但已超过到期时间，服务按实例自动暂停设置将其呈现为 `paused` 或 `terminated`。默认列表包含终止的记录。目标服务遇到无法识别的内部详情状态时可返回 HTTP 404 和 `SandboxExpired`。对服务成功返回的新状态字符串，SDK 原样交给调用方，应用可在分支末尾保留兼容处理。
-
-以下示例在支持目标 POP 合同的端点读取列表。分页器在调用 `next_items()` 时取页。
+列表使用已记录的状态。对于仍记录为运行中但已经超过生命周期期限的实例，服务可根据自动暂停设置推导出暂停或终止。因此，列表和详情可能在同一时刻读到不同状态。删除后的单实例详情返回 HTTP 404。要查找终止记录，显式筛选 `terminated` 并逐页读取。新删除的实例可能暂时未出现在列表里。
 
 ```python
-pages = client.Sandbox.list(
-    team_id=team_id,
-    state=["pausing", "paused", "pause_fail", "resume_fail"],
-)
+pages = client.Sandbox.list(team_id=team_id, state=["terminated"])
 while pages.has_next:
     for item in pages.next_items():
         print(item.sandbox_id, item.state)
 ```
 
+`next_items()` 读取一页。异步入口为 `client.AsyncSandbox.list(...)`，用 `await pages.next_items()` 取页。[查询的参数和返回示例](preview-methods.md#sandboxlist)
+
 ## 检查实例是否可用
 
-`sb.is_running()` 访问已绑定实例的 envd `GET /health`。固定 E2B 版本在 HTTP 502 时返回 `False`，认证失败会抛出异常。控制服务的 `running` 可以包括恢复中的实例；envd 健康与特定业务端口就绪也有不同的检查方式。需要继续处理过渡状态时，可在应用设定的时间范围内重新查询详情或检查具体服务。遇到控制面 401、403 或连接错误时，应保留原错误，以便区分认证、网络和实例生命周期。
+`running` 包含恢复中的实例。需要立即运行命令时，可先用已连接实例的 `sb.is_running()` 访问 envd 的 `GET /health`。固定的 E2B 客户端收到 HTTP 502 时返回 `False`，认证失败会抛出异常。业务端口是否就绪，需要访问该端口提供的服务。[命令、终端和文件](data.md)

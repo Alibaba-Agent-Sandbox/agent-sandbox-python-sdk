@@ -2,9 +2,7 @@
 
 [English](https://github.com/Alibaba-Agent-Sandbox/agent-sandbox-python-sdk/blob/main/README.en.md)
 
-在 Python 应用中管理阿里云 Agent Sandbox 资源，用 `client.Sandbox` 或 `client.AsyncSandbox` 连接实例，通过 `commands` 运行命令、`files` 读写文件、`pty` 使用终端。
-
-本分支 `main` 的产品版本为 **`0.0.1-preview`**，Python 包版本为 `0.0.1rc0`，适用于现行极速版服务。部署了新版 Template 和 Sandbox 控制 API 的端点可使用 [`0.0.1` 分支](https://github.com/Alibaba-Agent-Sandbox/agent-sandbox-python-sdk/tree/0.0.1)。
+在 Python 应用中管理阿里云 Agent Sandbox 极速版资源，用 `client.Sandbox` 或 `client.AsyncSandbox` 连接实例，通过 `commands` 运行命令、`files` 读写文件、`pty` 使用终端。
 
 ## 从源码安装
 
@@ -37,11 +35,11 @@ for team in teams:
 
 `next_items()` 读取第一页。示例打印本页团队数和名称。当前身份没有可见团队时，服务可能返回空页。
 
-preview 创建或连接实例等 Sandbox 控制操作使用该 Team 的 API Key。已有 Key 时，向客户端传入 `api_key` 和 `api_key_team_id`。仅配置 RAM 凭据时，SDK 会在指定 Team 下查找唯一有效、可读取明文的既有 Key。实例内的命令和文件操作使用实例返回的 envd 令牌。[凭据设置与版本差异](https://github.com/Alibaba-Agent-Sandbox/agent-sandbox-python-sdk/blob/main/docs/versions.md)
+preview 创建或连接实例等 Sandbox 控制操作使用该 Team 的 API Key。已有 Key 时，向客户端传入 `api_key` 和 `api_key_team_id`。仅配置 RAM 凭据时，SDK 会在指定 Team 下查找唯一有效、可读取明文的既有 Key。实例内的命令和文件操作使用实例返回的 envd 令牌。[配置 RAM 凭据和 Team API Key](https://github.com/Alibaba-Agent-Sandbox/agent-sandbox-python-sdk/blob/main/docs/configuration.md)
 
 在 preview 中创建实例时，请传入该 Team 可用的现有模板 ID。五个 `Template` 云操作和 `Sandbox.allocate_l4_endpoint` 会在发出请求前抛出 `PreviewUnsupportedError`。`Template.list` 在读取第一页时报告这个限制。
 
-管理自定义域名、资源组和资源标签，或查询指标与资源用量，请直接调用相应的阿里云 POP API。[原生 API 与旧版调用迁移](https://github.com/Alibaba-Agent-Sandbox/agent-sandbox-python-sdk/blob/main/docs/versions.md#preview-中的原生-pop-操作)
+管理自定义域名、资源组和资源标签，或查询指标与资源用量，请直接调用相应的阿里云 POP API。[原生 POP 操作](https://github.com/Alibaba-Agent-Sandbox/agent-sandbox-python-sdk/blob/main/docs/configuration.md#原生-pop-操作)
 
 ## 文档与贡献
 
@@ -51,7 +49,7 @@ preview 创建或连接实例等 Sandbox 控制操作使用该 Team 的 API Key�
 - [Sandbox 状态与 envd 健康检查](https://github.com/Alibaba-Agent-Sandbox/agent-sandbox-python-sdk/blob/main/docs/sandbox-states.md)
 - [提交问题](https://github.com/Alibaba-Agent-Sandbox/agent-sandbox-python-sdk/issues) · [贡献指南](https://github.com/Alibaba-Agent-Sandbox/agent-sandbox-python-sdk/blob/main/CONTRIBUTING.md)
 
-钉钉「Agent Sandbox 开发者工具交流群」群号为 `213605001586`。[加入开发者群](https://qr.dingtalk.com/action/joingroup?code=v1,k1,LSusypYdoGm4U0xoz1p1QSlgoBHeoi/kgpsl4uQ8qus=&_dt_no_comment=1&origin=1) · [入群二维码](docs/assets/dingtalk-group.jpg)
+钉钉「Agent Sandbox 开发者工具交流群」群号为 `213605001586`。[加入开发者群](https://qr.dingtalk.com/action/joingroup?code=v1,k1,LSusypYdoGm4U0xoz1p1QSlgoBHeoi/kgpsl4uQ8qus=&_dt_no_comment=1&origin=1) · [入群二维码](https://github.com/Alibaba-Agent-Sandbox/agent-sandbox-python-sdk/blob/main/docs/assets/dingtalk-group.jpg)
 
 ## 许可证
 

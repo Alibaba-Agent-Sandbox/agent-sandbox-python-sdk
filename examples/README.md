@@ -26,7 +26,7 @@ ApiKey.delete -> ApiKeyDeleteResult {'http': 200}
 Sandbox.list (deleted key) -> HTTP 401
 ```
 
-查询 POP 资源需要已配置的阿里云 RAM 凭据。已有该 Team 的有效 Key 时，可以直接运行 Sandbox 查询和三个实例脚本。`sandboxes` 查询与三个创建实例的脚本读取 `SANDBOX_TEAM_ID`，并可读取用户已有的 `SANDBOX_API_KEY`。前者来自服务中的 Team ID，后者是该 Team 下有权访问 Sandbox 的明文 Key。只配置 RAM 时，SDK 尝试复用 Team 中唯一有效且可读取明文的既有 Key。例如在已配置 RAM 凭据的终端中执行下列命令。Team ID 使用上面 Team 列表返回的真实值。[凭据与版本](../docs/versions.md)
+查询 POP 资源需要已配置的阿里云 RAM 凭据。已有该 Team 的有效 Key 时，可以直接运行 Sandbox 查询和三个实例脚本。`sandboxes` 查询与三个创建实例的脚本读取 `SANDBOX_TEAM_ID`，并可读取用户已有的 `SANDBOX_API_KEY`。前者来自服务中的 Team ID，后者是该 Team 下有权访问 Sandbox 的明文 Key。只配置 RAM 时，SDK 尝试复用 Team 中唯一有效且可读取明文的既有 Key。例如在已配置 RAM 凭据的终端中执行下列命令。Team ID 使用上面 Team 列表返回的真实值。[配置 Team API Key](../docs/configuration.md#配置-team-api-key)
 
 ```bash
 export SANDBOX_TEAM_ID="你的TeamID"
