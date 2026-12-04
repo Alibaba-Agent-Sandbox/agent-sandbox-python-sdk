@@ -53,4 +53,4 @@ The Agent Sandbox developer tools group on DingTalk uses group number `213605001
 
 ## License
 
-This repository has not declared a project license.
+This project is licensed under the [Apache License 2.0](https://github.com/Alibaba-Agent-Sandbox/agent-sandbox-python-sdk/blob/main/LICENSE).

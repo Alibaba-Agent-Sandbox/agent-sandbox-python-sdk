@@ -53,4 +53,4 @@ preview 创建或连接实例等 Sandbox 控制操作使用该 Team 的 API Key�
 
 ## 许可证
 
-本仓库尚未声明项目许可证。
+本项目采用 [Apache License 2.0](https://github.com/Alibaba-Agent-Sandbox/agent-sandbox-python-sdk/blob/main/LICENSE)。

@@ -19,6 +19,7 @@
 | Preview 逐项云测与遗留条件 | [当前结果与未完成项](evidence/verify/2026-12-03-preview-delivery.md)、[201 响应处理](notes/implemented/feature/2026-12-03-preview-created-resources.md)、[12 月 2 日候选原始观测](evidence/verify/2026-12-02-preview-public-methods.json) |
 | Development workflow and checks | [Definition of done](definition-of-done.md), [contribution guide](../CONTRIBUTING.md) |
 | Public documentation, source installation and first read-only cloud call | [Decision](notes/implemented/process/2026-12-02-public-documentation.md), [verification](evidence/verify/2026-12-02-public-documentation.md) |
+| Apache-2.0 license in source and Python distributions | [Decision](notes/implemented/process/2026-12-04-preview-distribution-license.md), [archive and installed-wheel checks](evidence/verify/2026-12-04-preview-distribution-license.md) |
 | Layout and contract inputs | [Repository map](repository-layout.md), [specification sources](../specs/README.md) |
 
 Record scoped decisions under `notes/` and actual checks under `evidence/verify/`. A later result gets a new record. Keep credentials, private account identifiers and raw service logs out of both.
