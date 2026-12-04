@@ -2,7 +2,7 @@
 
 [English](https://github.com/Alibaba-Agent-Sandbox/agent-sandbox-python-sdk/blob/main/README.en.md)
 
-在 Python 应用中管理阿里云 Agent Sandbox 极速版资源，用 `client.Sandbox` 或 `client.AsyncSandbox` 连接实例，通过 `commands` 运行命令、`files` 读写文件、`pty` 使用终端。
+用 Python 从模板创建阿里云 Agent Sandbox 极速版实例，在沙箱中运行命令、读写文件或使用终端。SDK 提供同步入口 `client.Sandbox` 和异步入口 `client.AsyncSandbox`。
 
 ## 从源码安装
 
@@ -19,27 +19,43 @@ python -c "import agent_sandbox_sdk; print(agent_sandbox_sdk.__version__)"
 
 最后一行在本地导入 SDK，并打印已安装的包版本 `0.0.1rc0`。这一步无需云凭据。
 
-## 查询团队
+## 从模板创建沙箱并运行 Python
 
-下面的只读示例使用杭州地域的团队列表接口。运行 Python 前，请配置可执行 `sandbox:ListTeams` 的阿里云 RAM 身份，可使用 SDK 官方凭据链支持的角色或临时 STS 凭据。[阿里云 Python 凭据配置](https://help.aliyun.com/zh/sdk/developer-reference/v2-manage-python-access-credentials)
+第一次运行可以直接使用 `base` 模板。要创建自己的模板，在杭州地域的极速版控制台选择 Team，打开**沙箱模板 → 创建模板**。填写模板名称，选择运行时和资源规格，使用公共镜像 **Base Runtime**，然后提交创建。构建状态变为**就绪**后，从模板详情的基本信息中复制模板 ID，设为环境变量 `SANDBOX_TEMPLATE_ID`。[控制台创建模板](https://help.aliyun.com/zh/agent-sandbox/console-management-custom-templates)
+
+向管理员获取杭州目标 Team 的 ID 和 API Key，分别设为 `SANDBOX_TEAM_ID` 和 `SANDBOX_API_KEY`。将下面的代码保存为 `hello_sandbox.py`，在已激活的虚拟环境中运行 `python hello_sandbox.py`。[凭据配置](https://github.com/Alibaba-Agent-Sandbox/agent-sandbox-python-sdk/blob/main/docs/configuration.md#配置-team-api-key)
 
 ```python
+import os
+
 from agent_sandbox_sdk import AgentSandbox
 
-client = AgentSandbox(endpoint="sandbox.cn-hangzhou.aliyuncs.com")
-teams = client.Team.list(page_size=10).next_items()
-print(f"{len(teams)} team(s)")
-for team in teams:
-    print(team.team_name)
+team_id = os.environ["SANDBOX_TEAM_ID"]
+client = AgentSandbox(
+    endpoint="sandbox.cn-hangzhou.aliyuncs.com",
+    api_key=os.environ["SANDBOX_API_KEY"],
+    api_key_team_id=team_id,
+)
+sandbox = client.Sandbox.create(
+    team_id=team_id,
+    template_id=os.environ.get("SANDBOX_TEMPLATE_ID", "base"),
+    timeout=120,
+)
+try:
+    sandbox.files.write("/tmp/hello.py", 'print("Hello from the sandbox!")\n')
+    result = sandbox.commands.run("python3 /tmp/hello.py")
+    print(result.stdout, end="")
+finally:
+    sandbox.kill()
 ```
 
-`next_items()` 读取第一页。示例打印本页团队数和名称。当前身份没有可见团队时，服务可能返回空页。
+输出
 
-preview 创建或连接实例等 Sandbox 控制操作使用该 Team 的 API Key。已有 Key 时，向客户端传入 `api_key` 和 `api_key_team_id`。仅配置 RAM 凭据时，SDK 会在指定 Team 下查找唯一有效、可读取明文的既有 Key。实例内的命令和文件操作使用实例返回的 envd 令牌。[配置 RAM 凭据和 Team API Key](https://github.com/Alibaba-Agent-Sandbox/agent-sandbox-python-sdk/blob/main/docs/configuration.md)
+```text
+Hello from the sandbox!
+```
 
-在 preview 中创建实例时，请传入该 Team 可用的现有模板 ID。五个 `Template` 云操作和 `Sandbox.allocate_l4_endpoint` 会在发出请求前抛出 `PreviewUnsupportedError`。`Template.list` 在读取第一页时报告这个限制。
-
-管理自定义域名、资源组和资源标签，或查询指标与资源用量，请直接调用相应的阿里云 POP API。[原生 POP 操作](https://github.com/Alibaba-Agent-Sandbox/agent-sandbox-python-sdk/blob/main/docs/configuration.md#原生-pop-操作)
+`sandbox.kill()` 释放本次创建的实例。自建模板可以复用，用完后可在控制台删除。
 
 ## 文档与贡献
 
