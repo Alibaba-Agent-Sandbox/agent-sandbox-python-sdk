@@ -1,55 +1,277 @@
-# Python SDK 两个版本的选择与迁移
+# 从 0.0.1-preview 迁移到 0.0.1
 
-连接现行阿里云极速版服务，选择 `0.0.1-preview`，Python 包版本为 `0.0.1rc0`。端点已经部署目标 Team 路径下的 Template 和 Sandbox 控制 API 时，选择 `0.0.1`。两个版本均要求 Python 3.10+，导入名均为 `agent_sandbox_sdk`。可在相应分支源码目录运行 `python -m pip install .`，也可给 pip 传入该版本的 wheel 路径。
+两版均为 Python 3.10+，导入名均为 `agent_sandbox_sdk`。`main` 分支的包版本为 `0.0.1rc0`，本文称 preview，对照源码为 `c5672dd`。`0.0.1` 分支使用 POP API `2026-12-15`。版本号标识合同，地域端点实际部署的 API 版本决定能否调用。所有云资源都改走新版本，包括曾经可以用 RAM 查询的 Team、Quota 和 Volume。
 
-| 使用场景 | `main` · `0.0.1-preview` | `0.0.1` 分支 · `0.0.1` |
+| 需要迁移的部分 | preview | 0.0.1 |
 | --- | --- | --- |
-| 初始化 | `endpoint` 用于 POP。Sandbox 管控另用同地域兼容服务与 Team API Key。标准地域 POP 域名可推导出兼容服务地址；自定义地址使用 `sandbox_endpoint`。 | `endpoint` 为部署目标合同的 POP 端点。Sandbox 与 Template 管控也使用 RAM。 |
-| `Sandbox.create` | 仅以 `template_id` 为创建来源，可传 `timeout`、用户 `metadata`、`env_vars`，以及 `network` 下的 `allow_internet_access`、`allow_public_traffic`、`mask_request_host`、`allow_out`、`deny_out` 和兼容的 `rules`。 | `template_id`、`template_name`、`snapshot_id`、`snapshot_name` 四选一。可使用目标合同的生命周期、资源标签、IAM、VPC 和挂载等字段。 |
-| `Sandbox.list` | 支持 `next_token`、`max_results` 和 `state`。现行部署会忽略模板筛选，preview 在发送前拒绝 `template_id`。状态以 Python 列表传入，按现行服务的五种值筛选。分页项为 `CurrentSandboxInfo`，下一页游标来自响应头。 | 还支持 `template_id` 和 `resource_tags`，状态可按九种精确值筛选。分页项为 `SandboxInfo`，下一页游标来自响应体。 |
-| `Sandbox.get_info` | 返回 `CurrentSandboxInfo`，包括 `sandbox_id`、`state` 和服务实际给出的可选字段。终止实例的详情返回 404。 | 返回 `SandboxInfo`，可区分过渡或失败状态，包含 `team_id` 和服务提供的生命周期、网络等字段。 |
-| `Sandbox.update` | 每次仅支持 `timeout`，或单独传 `network`。现行网络更新是整组替换，支持 `allow_internet_access`、`allow_out`、`deny_out` 及兼容的 `rules`。成功返回 `EmptyOperationResult`。 | 支持目标 PATCH，可按合同组合 `timeout`、`idle_timeout`、`network`、`volume_mounts`。成功返回更新后的 `SandboxInfo`。 |
-| `Sandbox.pause`、`Sandbox.connect` | 支持省略 `memory` 或传 `True`。仅保留文件系统的 `memory=False` 在本地拒绝。暂停／恢复受账号、模板及实例运行时支持限制。连接未传 `timeout` 时 SDK 提交 300 秒。暂停成功返回 `EmptyOperationResult`。 | SDK 保留 `timeout` 的省略语义，由目标服务应用 300 秒默认值。两项操作均要求实例来源为 POP。暂停成功返回 `OperationSuccessResult`。 |
-| `Sandbox.kill` | 调用当前兼容服务，收到 HTTP 204 后返回 `EmptyOperationResult`。 | 调用 Team 路径下的删除操作，使用目标服务的成功响应。 |
-| 连接句柄 | 创建或连接得到的 `Sandbox`（异步为 `AsyncSandbox`）通过 `result` 提供 `CurrentSandboxConnection`。官方地域兼容端点返回同地域域名和真实 envd 版本时，可直接访问 `commands`、`files` 和 `pty`。 | 句柄的 `result` 为 `SandboxConnectionResult`。目标响应缺少真实 envd 版本及完整路由，建立数据连接需要另外提供该实例的可信信息。 |
-| `Sandbox.allocate_l4_endpoint` | 在发送前抛 `PreviewUnsupportedError`。 | 两种来源的实例均可申请，要求具有相应 RAM 权限、创建时已配置端口转发入站 VPC、实例当前为运行态。 |
-| `Template.create/list/get_info/update/delete` | 五个 Team 管控操作在发送前抛 `PreviewUnsupportedError`。 | 五个方法使用目标 Team Template API。创建用 `name`，详情、更新和删除用 `template_id`。 |
+| 控制入口 | 46 个同步操作及对应异步入口。7 个 Sandbox 操作适配现行 E2B 网关，33 个操作使用原生 POP；5 个 Template 操作和 Sandbox 四层端点在发请求前拒绝。 | 合同共 57 项，其中 51 项通过 10 组资源公开，同步和异步使用相同的业务字段。原有 46 个入口在目标版均有对应项，新增 5 个 CustomDomain 入口。6 项保留给直接使用 POP 的调用方。 |
+| 实例操作 | `Sandbox`、`AsyncSandbox`，使用固定的 E2B 2.51.0。标准云入口在条件满足时可直接绑定 envd。 | 两个实例类型、25 个实例数据方法及其原生子对象继续可用。来自目标控制服务的连接结果需要补同一实例经核实的 envd 版本和路由。 |
+| 辅助方法 | 除 21 个共有的进程/流/分页/配方/文件工具，还有 `CurrentSandboxConnection.from_response`。 | 21 个共有工具。手工绑定使用目标创建/连接结果。在编辑器内搜索旧连接导入和类型标注并替换。 |
 
-杭州现行 `base` 实例在默认 `pause()` 时可能返回 HTTP 400。依赖暂停保留工作区的应用，应先用所选模板确认暂停和恢复。运行中实例的 `connect()` 可以成功返回，随后仍可能出现 envd 健康检查或命令失败。整组网络更新返回 204 时，实际所需的出网规则和连接可用性应通过业务请求确认。
+按同步与异步算同一项，不将资源构造器和属性另计，preview 是 46 + 25 + 22 = 93 个条目，目标版是 51 + 25 + 21 = 97 个条目。这里计数的是公开入口，云端服务需按目标账号、地域和模板分别提供对应能力。
 
-## 配置凭据
+## 安装和凭据
 
-使用 POP 的云操作需要 RAM 权限。可把已有的 `alibabacloud_credentials.client.Client` 传入 `AgentSandbox(credential=...)`，或让阿里云官方默认凭据链读取运行环境的角色、STS 或访问密钥。杭州原生 POP 端点示例为 `sandbox.cn-hangzhou.aliyuncs.com`。
+在新的 Python 虚拟环境中从 `0.0.1` 分支安装，保留旧环境处理仍依赖 preview 的任务。
 
-在 preview 中，显式给出的 `api_key` 和 `api_key_team_id` 指定要使用的现有 Team 凭据。请传入该 Team 创建 Key 时保存的明文，并从密钥管理或进程环境读取。现行兼容端点按 Key 的真实归属鉴权，`sb.team_id` 在显式 Key 路径保存调用者声明的 Team。通过 RAM 查询 Key 时，SDK 会校验云端记录的 Team 归属。
+```bash
+git clone --branch 0.0.1 --single-branch https://github.com/Alibaba-Agent-Sandbox/agent-sandbox-python-sdk.git
+cd agent-sandbox-python-sdk
+python3 -m venv .venv
+. .venv/bin/activate
+python -m pip install .
+python -c 'import agent_sandbox_sdk as sdk; print(sdk.__version__)'
+```
 
-未显式传 Key 时，客户端用 RAM 分页查询该 Team 已启用且未过期的 Key。POP 公开合同只在创建、导入或重置时返回 `apiKeyValue`，杭州当前服务的详情曾能读取已有 Key 的明文，其它部署可仅返回掩码。自动复用需要 `sandbox:ListApiKeys` 和 `sandbox:DescribeApiKey`。遇到只有掩码或存在多把可用 Key 的情况，请提供所选 Key 的明文。默认配置只读。显式启用 `create_api_key_if_missing=True`，且确认没有可用 Key 时，客户端才会用 `sandbox:CreateApiKey` 尝试创建长期 Team 凭据。多个进程或不同客户端共用一个 Team 时，预先配置同一把已授权的 Key 可防止它们分别申请。认证被拒后，应处理该 Key 的权限或来源网络配置。
+本地输出版本应为 `0.0.1`。已有 wheel 时也可将安装命令中的 `.` 替换为本地 wheel 路径。
 
-同一个客户端只在内存中保留它自己创建的 Key。后续调用仍按原来的 Team 和 Key ID 核实状态、有效期及可检测的轮换。即使 Team 后来新增其它 Key，也会继续用自己创建的那把，可用同一客户端清理实例。原 Key 已删除、停用、过期或发生可见轮换时，会要求显式提供凭据。重启进程或新建客户端后，要按已有 Key 的方式提供凭据。该 Key 会作为独立云资源持续存在；任务负责人可在无需使用时禁用或删除自己创建的 Key。
+| 配置 / 令牌 | preview 的来源与用途 | 0.0.1 的处理 |
+| --- | --- | --- |
+| `endpoint`、`credential` | 原生 POP 操作使用地域 POP 主机名和官方 RAM 凭据链（如角色、STS 或 AK/SK）。 | 全部 51 项控制操作使用部署了 `2026-12-15` 的 POP 主机名和授权 RAM 身份。云端依然逐操作校验账号、Team 和资源权限。 |
+| `sandbox_endpoint` | 自定义现行 E2B 控制地址。标准地域 POP 主机名可推导兼容地址。 | 从构造参数移除，原 E2B 控制 URL 不能作为新 POP 端点。 |
+| `api_key`、`api_key_team_id` | 可显式提供与 Team 匹配的长期 Key，通过 E2B 控制路由管理实例。 | 从构造参数移除。需为调用者准备拥有目标 Team 权限的 RAM 身份。 |
+| `create_api_key_if_missing` | 未显式配置 Key 时，可用 RAM 查找 Team 唯一有效可读的 Key。空 Team 仅在显式开启时创建。 | 移除此选项。普通 Sandbox 管控直接签名；显式 `client.ApiKey` 管理仍可按需调用。升级过程不修改已有 Key，处置长期 Key 前请核对其他使用者。 |
+| envd 实例令牌 | 现行连接结果 `envd_access_token` 用于 `commands/files/pty`。 | 目标连接返回 `sb.result.sandbox.access_token`。实例归属、版本与可信路由都满足后，数据客户端才使用该令牌。 |
+| 业务端口令牌 | 受保护端口使用独立的 `traffic_access_token`。 | 来源为目标连接的 `trafficAccessToken`，权限和路由与 envd、RAM、Team Key 分开。 |
+| 请求级设置 | `request_timeout`、`api_headers` 作用于控制面；E2B 各方法另有各自的超时。 | 同样可在客户端和单次调用设置。`request_timeout` 为 HTTP 请求超时；创建/更新/连接的 `timeout` 是 Sandbox 生命周期秒数。 |
+
+preview 进程的显式凭据初始化如下。
 
 ```python
 import os
 from agent_sandbox_sdk import AgentSandbox
 
-team_id = os.environ["SANDBOX_TEAM_ID"]
-client = AgentSandbox(
-    endpoint="sandbox.cn-hangzhou.aliyuncs.com",
-    sandbox_endpoint="https://api.cn-hangzhou.e2b.fc.aliyuncs.com",
+before = AgentSandbox(
+    endpoint=os.environ["SANDBOX_POP_ENDPOINT"],
     api_key=os.environ["SANDBOX_API_KEY"],
-    api_key_team_id=team_id,
+    api_key_team_id=os.environ["SANDBOX_TEAM_ID"],
 )
 ```
 
-正式版仍提供 `client.ApiKey` 的显式管理方法。迁移到 `0.0.1` 时移除 preview 的 `sandbox_endpoint`、`api_key`、`api_key_team_id` 和 `create_api_key_if_missing` 配置，改为使用目标 POP 的地域端点和相应 Team 的 RAM 权限。数据调用始终使用实例的 envd 访问令牌；独立业务端口的流量凭据由该端口的认证策略决定。
+新的 `0.0.1` 环境独立初始化 RAM 客户端。
 
-## 迁移已有调用
+```python
+import os
+from agent_sandbox_sdk import AgentSandbox
 
-调用 preview 的七个 Sandbox 控制方法时，公开参数使用 `template_id`、`team_id`、`env_vars` 等 Python 拼写。SDK 负责按当前服务编码，例如将 `network.allow_internet_access` 在现行创建请求中写为顶层 `allow_internet_access`，在网络更新体中也使用这个字段名，并把 `state=["running", "paused"]` 编码为现行服务的逗号分隔格式。preview 遇到无法适配的目标参数会在提交请求之前报告。切换到目标服务时，调用者仍传 Python 列表，SDK 将每个状态编码为独立的 POP 查询参数。
+after = AgentSandbox(endpoint=os.environ["SANDBOX_POP_ENDPOINT"])
+pages = after.Team.list(max_results=10)
+items = pages.next_items()
+print([(item.team_id, item.name) for item in items])
+```
 
-两版更新 `network` 均以整个网络组替换，请把要保留的出网列表和规则一并传入。preview 支持按精确域名或 IPv4 地址分组的 HTTP 规则 `transform.headers`（含空映射）。若规则还使用 `tls_skip_verify` 或 `header_value_replacements`，需要目标 POP 接口；preview 会在发出请求前报告这些字段。
+杭州 2026-12-04 使用同一 RAM 身份时，旧版本列表可读；目标 `after.Team.list(max_results=1).next_items()` 返回的 `(type(exc).__name__, exc.status_code, exc.code)` 实际为 `('CloudApiError', 400, 'InvalidVersion')`。如果收到 `InvalidVersion`，先确认该地域何时提供目标版本。在云端接受目标请求前，继续使用原环境和旧服务完成已有任务。
 
-目标服务按创建接口记录实例来源。preview 创建的实例属于 E2B 来源，目标 POP 创建的实例属于 POP 来源。在相应 Team 和 RAM 权限范围内，目标的 `list`、`get_info`、`kill` 允许两种来源和旧实例；尚可见的终止记录也可查询。对可见且未终止的实例，`update`、`pause`、`connect` 只接受明确的 POP 来源。E2B 来源、旧记录缺失来源或来源无法识别时返回 403，已运行的实例也受 `connect` 的这一约束。
+## Python 字段、单位和返回对象
 
-迁移已有任务时，请在 preview 中完成旧实例还需执行的操作并转移要保留的数据，再按需通过目标 POP 新建实例。用目标列表开始一次新分页；旧服务的游标只在原列表中续用。只清理自己创建且已确认不再需要的实例或凭据；使用已有 Team Key 的任务结束后请保留该 Key。写操作超时后，先核实资源现状再决定后续操作。
+新合同的公开字段优先。旧版 `teamName` 生成 `team_name`，新版同一创建入参改成 `name`，因此迁移到 `Team.create(name=...)`。关联对象上的 `teamName`（例如 Snapshot 或 ApiKey 的所属 Team 名）依原名继续为 `team_name`。下文表中的改名均局限于指定操作和结构。
 
-检查依赖返回类型和状态的代码。现行详情将暂停中、已暂停及暂停或恢复失败均映射为 `paused`，目标 POP 分别返回这些状态。
+| 对象 | 需要改写的输入与单位 | 需要改写的结果处理 |
+| --- | --- | --- |
+| Team | 创建/筛选/更新的 `team_name → name`、`plan → qos`。新 `qos` 仅取 `economy`、`default`、`performance`。部署时按选定的新服务等级设置，旧值不能照搬。 | `result.team.team_name → result.team.name`、`.plan → .qos`。列表项直接读 `item.name`。删除返回统一的 `OperationSuccessResult`。 |
+| ApiKey | 各操作的 `team_id` 都成为必填路径段。创建、更新、筛选的 `api_key_name → name`，来源 VPC 的 `vpc_bindings → allowed_vpcs`。`ip_whitelist`、`ip_blacklist` 各含 `ip_address` 和可选 `description`。 | 业务对象仍从 `result.api_key` 读取。`.api_key_name → .name`、`.team_plan → .team_qos`、`.vpc_bindings → .allowed_vpcs`。名单在 `result.api_key.ip_whitelist/ip_blacklist`，原先的根名单不再是目标字段。仅安全持有返回的明文。 |
+| Quota | 指定 Team 的读/改/删用路径 `team_id` 替代 `tag_value`。`cpu_cores → cpu`（vCPU，配置按整核）、`memory_gb → memory_size`（MB）、`scaling_cpu_cores_per_minute → scaling_cpu_per_minute`、`create_sandbox_with_snapshot_concurrency → create_sandbox_concurrency`。请按目标额度重新表达内存和并发维度，旧 GB 数字直接传会缩小配额。`instance_count` 和其余三个并发名保留。 | `result.quota`、`result.usage` 及 `list` 的配额条目改读新字段；`quota.tag_value` 仍是响应字段。单项更新返回 `quota` 和 `usage`。清除成对 CPU/内存配置时同传 `cpu=-1, memory_size=-1`。 |
+| Volume | `volume_name → name`，挂载配置 `mount_config.role/vpc_config → role/vpc_config` 两个根字段。创建时从 `oss_volume_config`、`agentic_bucket_volume_config`、`agentic_fs_volume_config`、`juice_fs_volume_config` 四择一。选项须与存储类型匹配。更新仅适用于 `AVAILABLE` 或 `ERROR`；省略保留，显式 `role=None` 或 `vpc_config=None` 清除相应配置，显式对象整组替换。 | `result.volume.volume_name → result.volume.name`，挂载角色和 VPC 直接从卷对象读。目标卷模型不声明 `user_id`；列表查询仍有 `user_id` 过滤。 |
+| Snapshot | 创建新增 `client_token` 和 `snapshot_retention`（秒，实际保留功能需服务端支持）。源实例须由新 POP 入口创建。四个操作的 Team 都在路径；资源列表仍可按源实例、名称、资源组、资源标签筛选。 | 详情/创建使用 `result.snapshot`，目标响应根不再含旧 `success`、`http_status_code`。列表仅声明 `snapshots`、`next_token`、`max_results`，读取 HTTP 状态和请求 ID 用分页器的 `last_metadata`。 |
+| TemplateCache、WarmPool | 缓存和池都以 `team_id`、`template_id` 确认归属。新缓存列表的 Team 在路径；创建/更新池继续使用 `capacity_policy.min_ready_sandboxes` 及可选 `scheduled_policies`。 | 缓存读 `result.template_cache`，池读 `result.warm_pool`。池的列表项仅有配置、删除状态等摘要；就绪数、准备中数量、错误等从详情读。删除池返回 HTTP 202，按 `Retry-After` 等待后在同 Team 查询；服务记录的 `404 WarmPoolNotFound` 表示清理完成。 |
+| CustomDomain | preview 通过原生阿里云 SDK 使用，此版提供 `create/list/get_info/update/delete`；路径字段为 `domain`。证书和私钥是 JSON 中的 PEM 文本，可显式从本地路径或 Base64 转换。 | 详情/创建/更新读 `result.custom_domain.domain`、`cert_config`、`tls_config` 等。私钥为写入凭据。域名解析、证书链及数据面的 TLS 仍需按部署配置。 |
+| 资源标签、资源组、指标、用量 | `GetMetricData`、`GetResourceUsage`、`ChangeResourceGroup`、`ListTagResources`、`TagResources`、`UntagResources` 均保留为直接使用的 POP 操作，两版没有这六项的独立 SDK 方法。 | 新合同仍保留业务资源上的 `resource_group_id`、`resource_tags`、配额 `usage`。它们使用各资源声明的结构及作用域。 |
+
+```python
+# 两个独立版本环境中的同一项团队操作
+old = before.Team.create(team_name="preview-reports")
+print(old.team.team_name)
+
+new = after.Team.create(name="target-reports")
+print(new.team.name)
+# 创建持久 Team 会产生真实资源。用 result.team.team_id 识别、管理自己创建的 Team。
+```
+
+### 分页与编码
+
+- preview 的 Team/ApiKey 采用 `page_number`、`page_size`；0.0.1 全部列表用 `max_results`、`next_token`。`total` 在目标 Team 列表可选，ApiKey 列表没有它。跨版本或变更 Team、筛选条件时从首页重新查询，所有页使用相同查询条件。
+- 同步 `pages = client.Team.list(max_results=20)`，异步 `pages = client.AsyncTeam.list(max_results=20)`。在分页器上调用 `pages.next_items()` 或 `await pages.next_items()`。当前条目是列表；当前页模型和传输元数据分别从 `pages.last_result` 和 `pages.last_metadata` 读取。
+- preview 的 `Sandbox.list(state=["running", "paused"])` 发送一个逗号分隔的筛选值。目标接口对 `state` 发送多个同名 query 参数，标签筛选 `resource_tags` 编码为一个 JSON query 值。业务代码继续传 Python 列表。新 `max_results` 发送为 `maxResults`，旧 Sandbox 列表的 wire 名是 `limit`。
+- `None`、`[]` 和省略有独立含义。例如 `ApiKey.update(team_id=team_id, api_key_id=api_key_id, allowed_vpcs=[])` 清空来源 VPC，省略或 `None` 保留。任一 IP 名单传非空数组会替换该侧，同时清空省略/空值的另一侧。更新 API Key 时应传入希望修改的字段。仅传资源 ID 时不发送 HTTP 实体；若要清空全部来源限制，使用 `empty_body=True` 显式发送 `{}`，此选项与其他业务更新字段互斥。两侧非空名单不能同时设置；来源 VPC 和 IP 限制可同时生效。更新说明中的旧称 `vpcBindings` 以结构化公开字段 `allowedVpcs` 为准。说明中还提到 `permissionPolicy`、`expectedPolicyVersion`，该版请求模型没有这两个字段。
+
+### HTTP 返回状态与错误处理
+
+preview 在杭州创建卷/快照时收到过 HTTP 201，现行 SDK 接受有资源 ID 的 200/201。目标合同的 `Volume.create`、`Snapshot.create` 仅声明 HTTP 200 和包含业务对象的 JSON 信封。若在声称部署目标合同的环境中收到未声明的成功状态或损坏的响应，SDK 会抛 `CloudResponseContractError`；资源可能已经创建，先按 Team、名称、源实例核实。preview 的 Sandbox 删除/暂停/更新成功可返回空体，新版删除和暂停必须返回含 `code`、`message`、`requestId` 的 JSON，更新必须返回 Sandbox 资源。HTTP 状态从 `result.api_metadata.status_code` 读取，根业务码仍是字符串。
+
+### 旧实例如何交接
+
+| 能力 | preview 创建的实例 | 用 0.0.1 创建的实例 |
+| --- | --- | --- |
+| `Sandbox.list/get_info/kill` | 新版允许在通过账户、Team 与相应 RAM 权限校验后查询或删除。已清除、不可见时详情仍可为 404。 | 适用相同的访问检查。 |
+| `Sandbox.pause/connect` | 新版两项具体接口说明均允许 E2B 来源、旧 Inner 和缺失来源标志的实例。服务逐项鉴权。 | 同样可调用。`connect` 确保实例运行，运行态和恢复后均约定 200。 |
+| `Sandbox.update` | 可见且非终态的旧来源、缺少来源或来源未知实例会被拒绝（403）。 | 仅可在服务确认实例运行中更新，终止或不可见可返回 404，其他非运行态可返回 409。 |
+| `Snapshot.create` | 源实例属于旧 E2B 或来源缺失时，目标合同规定 403；资源不可见时可为 404。 | 可在校验源实例归属和快照权限后创建。 |
+| `Sandbox.allocate_l4_endpoint` | 两类来源均须在创建时配置端口转发入站 VPC，当前处于运行中，有分配权限。 | 同样适用。仅 TCP；禁止 49983，重复申请同一端口返回现有端点。L4 直连有独立的访问边界。 |
+
+`Sandbox.pause(memory=False)` 只保留文件系统。`connect(memory=False)` 冷启动；未落盘写入可能丢失。文件系统型暂停的实例按接口要求显式重连。应用依赖运行时状态时，要重新检查监听端口和工作区。业务进程就绪可通过实际业务请求确认。此前 preview 的 `base` 模板曾返回暂停不支持；能否暂停/恢复仍与模板和地域有关。
+
+### 创建、更新与重试
+
+- preview 只能用 `template_id` 创建。目标创建要求 `template_id`、`template_name`、`snapshot_id`、`snapshot_name` 四选一。新增可传 `on_timeout`（`kill`、`pause`、`pause_filesystem`）、`auto_resume`、`idle_timeout`、`paused_retention`、`iam`、`ingress_vpc_config`、`egress_vpc_config`、`volume_mounts`、`layer_template_mounts`、`resource_tags`、可选自定义 `sandbox_id` 和 `client_token`。`metadata` 只容纳用户键值；挂载/身份/入站和出站配置按类型化字段填写。挂载按 Team 内的卷名 `name` 和实例内目录 `path`。创建时固定安全访问。
+- preview 的网络/时长分两种调用，一次只传一个组；目标用单个 `Sandbox.update` PATCH 同时传 `timeout`、`idle_timeout`、`network`、`volume_mounts` 中至少一项。省略某组时保留；网络全量替换，组内省略会清空原配置；挂载须提交完整目标列表，保留原绑定和顺序，仅末尾追加。计时器可单独更改，`idle_timeout=None` 清除显式空闲计时。服务承诺一次校验、一次运行时更新，持久化投影最终一致。网络 GET 的创建投影不能单独证明运行时网络已经切换。
+- 创建的 `timeout` 为秒，0 或省略沿用服务默认值，正数不足 60 按 60 处理，上限 604800。更新/显式连接范围是 1–604740 秒；连接时省略为 300 秒，只能延长当前剩余寿命。显式空闲时长须小于归一化后的总时长；保留期、空闲时间与网络效果依赖网关落地。暂停、快照和快照资源自身的状态分别处理。
+- 只有 `Sandbox.create`、`Template.create`、`Snapshot.create` 声明 `client_token`。同一账号、Team、创建操作内，24 小时内重试须复用首次的 token 和相同参数，重试仍需鉴权。不同 token 或窗口已过可再次创建。合同将后端去重标为待实现；遇到写入结果未知，先按资源 ID/唯一名称及配置核对。SDK 不为普通写操作生成统一的幂等头或主动重放。`Retry-After` 等响应头从 `api_metadata.headers` 获取；配额/限流信息由各操作的实际响应提供。
+
+### Template 创建与更新
+
+preview 中 `Template().from_image(...).run_cmd(...)` 等配方是本地操作，五个远程控制入口会拒绝提交。目标版公开同名业务方法；新动作名为 `CreateTemplate`、`ListTemplates`、`GetTemplate`、`UpdateTemplate`、`DeleteTemplate`，Python 名无 `V2`。分页取回的条目是模板对象；创建/更新/单项详情要先从 `result.template` 取对象。
+
+```python
+template = after.Template.create(
+    team_id=team_id,
+    name="reports",
+    build_config={"image": image},
+    runtime_config={"cpu": 1, "memory_size": 2048},
+)
+detail = after.Template.get_info(team_id=team_id, template_id=template.template.template_id)
+print(detail.template.name, detail.template.status.state)
+```
+
+- `template_type="default"` 是普通二代模板。`template_type="layer"` 在有 Layer 权限的账号使用，只接收镜像、镜像仓库和构建 VPC，必须提供 `name`、`build_config.image`。Layer 的 `runtime_config`、`qos` 仅可省略或为 `None`。普通创建的分支没有 `qos`，普通模板的套餐由后续独立更新设置。输入 `runtime_config.allowed_vpcs` 管的是访问数据端点的来源 VPC；`egress_vpc_config` 管出口，API Key 的 `allowed_vpcs` 仅管控来源。
+- 当前接口可查看二代普通模板和 Layer；一代或无法判定代际的普通模板需用原管理渠道。仅支持更新可识别的二代普通模板。Layer 和一代模板的更新会拒绝。
+- `Template.update` 从旧预留参数 `plan` 改为 `qos`，且调套餐要单独提交。配置 PATCH 递归合并对象，省略保留，允许空值的字段可用 `None` 清除覆盖，数组整体替换。清空入站绑定用 `runtime_config={"allowed_vpcs": []}`；清除覆盖并恢复默认用 `{"allowed_vpcs": None}`。构建字段在创建与更新合同分别称 `build_config.vpc_config`、`build_config.network_config`。
+- 接受创建或更新请求返回 200 并有当前状态。新实例是否使用这份配置取决于构建成功，旧实例沿用创建时配置。模板步骤限 `USER`、`WORKDIR`、`ENV`、`RUN`，实例 `files.write` 和镜像构建时的文件拷贝是两个接口。
+
+### 状态与实例数据面
+
+| POP 详情/列表 state | 现行 E2B 详情/列表等效显示 |
+| --- | --- |
+| `running`、`resuming` | 均可显示 `running`。 |
+| `paused`、`pausing`、`pause_fail`、`resume_fail` | 均可显示 `paused`。 |
+| `snapshotting`、`snapshot_failed` | 仍分别显示相应状态。 |
+| `terminated` | 现行详情返回 404，列表显式查询终态时可能可见。目标详情/列表可返回仍保留的终态记录，目标列表默认包括可见终态。两版查询均需考虑传播延迟。 |
+
+目标创建/连接返回 `Sandbox` 或 `AsyncSandbox` 管理句柄。`sb.result.sandbox` 是协议连接资源；`access_token` 用于 envd，`traffic_access_token` 用于受保护业务端口。目标合同只返回基础 `domain`，未给出真实 envd 版本和完整的服务/文件路由。请从部署方取得同一实例的可信值，再在本地绑定。禁止凭实测过的其他模板给实例写死 `0.5.2` 或 `0.6.1`。
+
+```python
+control = after.Sandbox.connect(team_id=team_id, sandbox_id=sandbox_id)
+data = after.Sandbox(
+    connection=control.result,
+    envd_version=confirmed_version,
+    envd_url=confirmed_service_url,
+    envd_direct_url=confirmed_file_origin,  # 仅 upload_url/download_url 需要
+)
+command = data.commands.run("printf ready")
+print(command.stdout)
+```
+
+针对新连接的实例令牌重新绑定并从新句柄取 `commands/files/pty`。文件内容继续用 `str`、`bytes` 或打开的 IO；`sb.files.write("/tmp/a", "a.txt")` 写入字符串 `a.txt`。发送本机文件用 `with FileContent.open(local_path) as f: sb.files.write(remote_path, f)`，发送 Base64 二进制用 `FileContent.from_base64(encoded)`。更新域名证书时把转换后的 PEM 文本传入 `cert_config.certificate/private_key`。公网文件 URL 和业务路由分别遵循实例的保护策略。`is_running()` 查询 envd 健康；生命周期 `running` 本身不能回答命令流、文件或业务端口是否已就绪。
+
+## 全部控制方法逐项对照
+
+下表同时列出实际 wire 路由和支持的 Python 字段。旧 POP 与目标 POP 路径分别省略共同前缀 `/pop/2026-08-20` 与 `/pop/2026-12-15`；旧 E2B 路由是完整相对路径。参数按路径、查询和 JSON 分组；`request_timeout`、`api_headers` 为两版共有的客户端选项。旧版明确本地拒绝的入口没有远端成功返回。每项均有对应异步方法。返回列描述同步类型，异步资源控制结果具有相同业务字段，列表使用 `AsyncCloudPaginator`。
+
+`*` 表示该参数属于必填的根字段。来源四选一、模板分支和卷的存储类型选择等组级约束见上文。
+
+### Team
+
+| 方法 | preview 所用接口与有效参数 | 0.0.1 接口与参数 | Python 返回（preview → 0.0.1） |
+| --- | --- | --- | --- |
+| `create` | `POST /teams`<br>JSON `description, plan, resource_group_id, team_name` | `POST /teams`<br>JSON `name, description, resource_group_id, qos` | `TeamCreateResult`（类型名相同，字段见上文） |
+| `list` | `GET /teams`<br>query `team_name, resource_group_id, page_number, page_size, plan` | `GET /teams`<br>query `name, resource_group_id, max_results, next_token, qos` | `CloudPaginator[TeamInfo, TeamPage]`（类型名相同，字段见上文） |
+| `delete` | `DELETE /teams/{teamID}`<br>路径 `team_id*` | `DELETE /teams/{teamId}`<br>路径 `team_id*` | `TeamDeleteResult` → `OperationSuccessResult` |
+| `get_info` | `GET /teams/{teamID}`<br>路径 `team_id*` | `GET /teams/{teamId}`<br>路径 `team_id*` | `TeamGetResult`（类型名相同，字段见上文） |
+| `update` | `PUT /teams/{teamID}`<br>路径 `team_id*`；JSON `description, plan, resource_group_id, team_name` | `PATCH /teams/{teamId}`<br>路径 `team_id*`；JSON `description, name, resource_group_id, qos` | `TeamUpdateResult`（类型名相同，字段见上文） |
+
+### ApiKey
+
+| 方法 | preview 所用接口与有效参数 | 0.0.1 接口与参数 | Python 返回（preview → 0.0.1） |
+| --- | --- | --- | --- |
+| `create` | `POST /api-keys`<br>JSON `api_key_name, expire_time, team_id, ip_whitelist, ip_blacklist, vpc_bindings` | `POST /teams/{teamId}/apiKeys`<br>路径 `team_id*`；JSON `name, expire_time, ip_whitelist, ip_blacklist, allowed_vpcs` | `ApiKeyCreateResult`（类型名相同，字段见上文） |
+| `list` | `GET /api-keys`<br>query `api_key_name, status, page_number, page_size, team_id, resource_group_id, user_id` | `GET /teams/{teamId}/apiKeys`<br>路径 `team_id*`；query `name, status, max_results, next_token, resource_group_id, user_id` | `CloudPaginator[ApiKeyInfo, ApiKeyPage]`（类型名相同，字段见上文） |
+| `delete` | `DELETE /api-keys/{apiKeyID}`<br>路径 `api_key_id*` | `DELETE /teams/{teamId}/apiKeys/{apiKeyId}`<br>路径 `team_id*, api_key_id*` | `ApiKeyDeleteResult` → `OperationSuccessResult` |
+| `get_info` | `GET /api-keys/{apiKeyID}`<br>路径 `api_key_id*` | `GET /teams/{teamId}/apiKeys/{apiKeyId}`<br>路径 `team_id*, api_key_id*` | `ApiKeyGetResult`（类型名相同，字段见上文） |
+| `update` | `PUT /api-keys/{apiKeyID}`<br>路径 `api_key_id*`；JSON `api_key_name, status, expire_time, ip_whitelist, ip_blacklist, vpc_bindings` | `PATCH /teams/{teamId}/apiKeys/{apiKeyId}`<br>路径 `team_id*, api_key_id*`；JSON `name, status, expire_time, ip_whitelist, ip_blacklist, allowed_vpcs`；本地选项 `empty_body` | `ApiKeyUpdateResult`（类型名相同，字段见上文） |
+| `reset` | `PUT /api-keys/{apiKeyID}/reset`<br>路径 `api_key_id*` | `POST /teams/{teamId}/apiKeys/{apiKeyId}/action/reset`<br>路径 `team_id*, api_key_id*` | `ApiKeyResetResult`（类型名相同，字段见上文） |
+
+### Quota
+
+| 方法 | preview 所用接口与有效参数 | 0.0.1 接口与参数 | Python 返回（preview → 0.0.1） |
+| --- | --- | --- | --- |
+| `list` | `GET /quotas`<br>query `max_results, next_token` | `GET /quotas`<br>query `max_results, next_token` | `CloudPaginator[QuotaInfo, QuotaPage]`（类型名相同，字段见上文） |
+| `delete` | `DELETE /quotas/tag`<br>query `tag_value` | `DELETE /teams/{teamId}/quota`<br>路径 `team_id*` | `QuotaDeleteResult` → `OperationSuccessResult` |
+| `get_info` | `GET /quotas/tag`<br>query `tag_value` | `GET /teams/{teamId}/quota`<br>路径 `team_id*` | `QuotaGetResult`（类型名相同，字段见上文） |
+| `update` | `PUT /quotas/tag`<br>JSON `tag_value, cpu_cores, memory_gb, instance_count, scaling_cpu_cores_per_minute, create_snapshot_concurrency, pause_concurrency, create_sandbox_with_snapshot_concurrency, resume_concurrency` | `PUT /teams/{teamId}/quota`<br>路径 `team_id*`；JSON `cpu, memory_size, instance_count, scaling_cpu_per_minute, create_snapshot_concurrency, pause_concurrency, resume_concurrency, create_sandbox_concurrency` | `QuotaUpdateResult`（类型名相同，字段见上文） |
+
+### Sandbox
+
+| 方法 | preview 所用接口与有效参数 | 0.0.1 接口与参数 | Python 返回（preview → 0.0.1） |
+| --- | --- | --- | --- |
+| `create` | E2B `POST /sandboxes`<br>Team 从 API Key 确定。JSON 接收 template_id*、timeout、metadata、env_vars 和受限的 network。 | `POST /teams/{teamId}/sandboxes`<br>路径 `team_id*`；JSON `client_token, template_id, template_name, snapshot_id, snapshot_name, timeout, on_timeout, auto_resume, idle_timeout, paused_retention, metadata, env_vars, resource_tags, network, iam, ingress_vpc_config, egress_vpc_config, volume_mounts, sandbox_id, layer_template_mounts` | `Sandbox`（类型名相同，字段见上文） |
+| `list` | E2B `GET /v2/sandboxes`<br>Team 从 API Key 确定。query next_token、max_results（wire limit）、state（逗号分隔）。 | `GET /teams/{teamId}/sandboxes`<br>路径 `team_id*`；query `next_token, template_id, max_results, state, resource_tags` | `CloudPaginator[CurrentSandboxInfo, CurrentSandboxPage]` → `CloudPaginator[SandboxInfo, SandboxPage]` |
+| `get_info` | E2B `GET /sandboxes/{sandboxID}`<br>路径 sandbox_id*；公开参数 team_id* 选择管理 Key。 | `GET /teams/{teamId}/sandboxes/{sandboxId}`<br>路径 `team_id*, sandbox_id*` | `CurrentSandboxInfo` → `SandboxInfo` |
+| `kill` | E2B `DELETE /sandboxes/{sandboxID}`<br>路径 sandbox_id*；公开参数 team_id* 选择管理 Key。 | `DELETE /teams/{teamId}/sandboxes/{sandboxId}`<br>路径 `team_id*, sandbox_id*` | `EmptyOperationResult` → `OperationSuccessResult` |
+| `update` | E2B `POST /sandboxes/{sandboxID}/timeout 或 PUT /sandboxes/{sandboxID}/network`<br>路径 sandbox_id*；team_id* 选择管理 Key。JSON 二选一，timeout 或受限网络。 | `PATCH /teams/{teamId}/sandboxes/{sandboxId}`<br>路径 `team_id*, sandbox_id*`；JSON `timeout, idle_timeout, network, volume_mounts` | `EmptyOperationResult` → `SandboxInfo` |
+| `pause` | E2B `POST /sandboxes/{sandboxID}/pause`<br>路径 sandbox_id*；team_id* 选择管理 Key。memory 省略或 True。 | `POST /teams/{teamId}/sandboxes/{sandboxId}/action/pause`<br>路径 `team_id*, sandbox_id*`；JSON `memory` | `EmptyOperationResult` → `OperationSuccessResult` |
+| `connect` | E2B `POST /sandboxes/{sandboxID}/connect`<br>路径 sandbox_id*；team_id* 选择管理 Key。JSON timeout（默认 300），memory 省略或 True。 | `POST /teams/{teamId}/sandboxes/{sandboxId}/action/connect`<br>路径 `team_id*, sandbox_id*`；JSON `timeout, memory` | `Sandbox`（类型名相同，字段见上文） |
+| `allocate_l4_endpoint` | 本地拒绝分配 | `POST /teams/{teamId}/sandboxes/{sandboxId}/action/allocateL4Endpoint`<br>路径 `team_id*, sandbox_id*`；JSON `internal_port*, protocol` | `无云返回` → `L4EndpointInfo` |
+
+### Template
+
+| 方法 | preview 所用接口与有效参数 | 0.0.1 接口与参数 | Python 返回（preview → 0.0.1） |
+| --- | --- | --- | --- |
+| `create` | 本地拒绝提交 | `POST /teams/{teamId}/templates`<br>路径 `team_id*`；JSON `client_token, name*, runtime_config, build_config*, resource_tags, template_type, qos` | `无云返回` → `TemplateCreateResult` |
+| `list` | 本地拒绝提交；在取页时报告 | `GET /teams/{teamId}/templates`<br>路径 `team_id*`；query `max_results, next_token, resource_tags` | `无云返回` → `CloudPaginator[TemplateInfo, TemplatePage]` |
+| `delete` | 本地拒绝提交 | `DELETE /teams/{teamId}/templates/{templateId}`<br>路径 `team_id*, template_id*` | `无云返回` → `OperationSuccessResult` |
+| `get_info` | 本地拒绝提交 | `GET /teams/{teamId}/templates/{templateId}`<br>路径 `team_id*, template_id*` | `无云返回` → `TemplateGetResult` |
+| `update` | 本地拒绝提交 | `PATCH /teams/{teamId}/templates/{templateId}`<br>路径 `team_id*, template_id*`；JSON `runtime_config, build_config, qos` | `无云返回` → `TemplateUpdateResult` |
+
+### Snapshot
+
+| 方法 | preview 所用接口与有效参数 | 0.0.1 接口与参数 | Python 返回（preview → 0.0.1） |
+| --- | --- | --- | --- |
+| `create` | `POST /snapshots`<br>JSON `team_id*, sandbox_id*, name, resource_tags` | `POST /teams/{teamId}/snapshots`<br>路径 `team_id*`；JSON `client_token, sandbox_id*, snapshot_retention, name, resource_tags` | `SnapshotCreateResult`（类型名相同，字段见上文） |
+| `list` | `GET /snapshots`<br>query `team_id, sandbox_id, name, resource_group_id, max_results, next_token, resource_tags` | `GET /teams/{teamId}/snapshots`<br>路径 `team_id*`；query `sandbox_id, name, resource_group_id, max_results, next_token, resource_tags` | `CloudPaginator[SnapshotInfo, SnapshotPage]`（类型名相同，字段见上文） |
+| `delete` | `DELETE /snapshots/{snapshotID}`<br>路径 `snapshot_id*`；query `team_id*` | `DELETE /teams/{teamId}/snapshots/{snapshotId}`<br>路径 `team_id*, snapshot_id*` | `SnapshotDeleteResult` → `OperationSuccessResult` |
+| `get_info` | `GET /snapshots/{snapshotID}`<br>路径 `snapshot_id*`；query `team_id*` | `GET /teams/{teamId}/snapshots/{snapshotId}`<br>路径 `team_id*, snapshot_id*` | `SnapshotGetResult`（类型名相同，字段见上文） |
+
+### Volume
+
+| 方法 | preview 所用接口与有效参数 | 0.0.1 接口与参数 | Python 返回（preview → 0.0.1） |
+| --- | --- | --- | --- |
+| `create` | `POST /volumes`<br>JSON `agentic_bucket_volume_config, agentic_fs_volume_config, juice_fs_volume_config, mount_config, oss_volume_config, team_id, volume_name` | `POST /teams/{teamId}/volumes`<br>路径 `team_id*`；JSON `name*, oss_volume_config, role, vpc_config, agentic_bucket_volume_config, juice_fs_volume_config, agentic_fs_volume_config` | `VolumeCreateResult`（类型名相同，字段见上文） |
+| `list` | `GET /volumes`<br>query `volume_name, status, team_id, resource_group_id, user_id, max_results, next_token, storage_class` | `GET /teams/{teamId}/volumes`<br>路径 `team_id*`；query `name, status, resource_group_id, user_id, max_results, next_token, storage_class` | `CloudPaginator[VolumeInfo, VolumePage]`（类型名相同，字段见上文） |
+| `delete` | `DELETE /volumes/{volumeID}`<br>路径 `volume_id*`；query `team_id` | `DELETE /teams/{teamId}/volumes/{volumeId}`<br>路径 `team_id*, volume_id*` | `VolumeDeleteResult` → `OperationSuccessResult` |
+| `get_info` | `GET /volumes/{volumeID}`<br>路径 `volume_id*`；query `team_id` | `GET /teams/{teamId}/volumes/{volumeId}`<br>路径 `team_id*, volume_id*` | `VolumeGetResult`（类型名相同，字段见上文） |
+| `update` | `PUT /volumes/{volumeID}`<br>路径 `volume_id*`；query `team_id`；JSON `agentic_bucket_volume_config, agentic_fs_volume_config, juice_fs_volume_config, mount_config, oss_volume_config` | `PATCH /teams/{teamId}/volumes/{volumeId}`<br>路径 `team_id*, volume_id*`；JSON `oss_volume_config, role, vpc_config, agentic_bucket_volume_config, juice_fs_volume_config, agentic_fs_volume_config` | `VolumeUpdateResult`（类型名相同，字段见上文） |
+
+### TemplateCache
+
+| 方法 | preview 所用接口与有效参数 | 0.0.1 接口与参数 | Python 返回（preview → 0.0.1） |
+| --- | --- | --- | --- |
+| `create` | `POST /template-caches`<br>JSON `team_id, template_id` | `POST /teams/{teamId}/templateCaches`<br>路径 `team_id*`；JSON `template_id*` | `TemplateCacheCreateResult`（类型名相同，字段见上文） |
+| `list` | `GET /template-caches`<br>query `team_id, template_id, status, max_results, next_token` | `GET /teams/{teamId}/templateCaches`<br>路径 `team_id*`；query `template_id, status, max_results, next_token` | `CloudPaginator[TemplateCacheInfo, TemplateCachePage]`（类型名相同，字段见上文） |
+| `delete` | `DELETE /template-caches/{templateID}`<br>路径 `template_id*`；query `team_id` | `DELETE /teams/{teamId}/templateCaches/{templateId}`<br>路径 `template_id*, team_id*` | `TemplateCacheDeleteResult` → `OperationSuccessResult` |
+| `get_info` | `GET /template-caches/{templateID}`<br>路径 `template_id*`；query `team_id` | `GET /teams/{teamId}/templateCaches/{templateId}`<br>路径 `template_id*, team_id*` | `TemplateCacheGetResult`（类型名相同，字段见上文） |
+
+### WarmPool
+
+| 方法 | preview 所用接口与有效参数 | 0.0.1 接口与参数 | Python 返回（preview → 0.0.1） |
+| --- | --- | --- | --- |
+| `create` | `POST /teams/{teamID}/warmPools`<br>路径 `team_id*`；JSON `template_id*, capacity_policy*` | `POST /teams/{teamId}/warmPools`<br>路径 `team_id*`；JSON `template_id*, capacity_policy*` | `WarmPoolCreateResult`（类型名相同，字段见上文） |
+| `list` | `GET /teams/{teamID}/warmPools`<br>路径 `team_id*`；query `max_results, next_token` | `GET /teams/{teamId}/warmPools`<br>路径 `team_id*`；query `max_results, next_token` | `CloudPaginator[WarmPoolConfigInfo, WarmPoolPage]`（类型名相同，字段见上文） |
+| `delete` | `DELETE /teams/{teamID}/warmPools/{templateID}`<br>路径 `team_id*, template_id*` | `DELETE /teams/{teamId}/warmPools/{templateId}`<br>路径 `team_id*, template_id*` | `WarmPoolDeleteResult` → `OperationSuccessResult` |
+| `get_info` | `GET /teams/{teamID}/warmPools/{templateID}`<br>路径 `team_id*, template_id*` | `GET /teams/{teamId}/warmPools/{templateId}`<br>路径 `team_id*, template_id*` | `WarmPoolGetResult`（类型名相同，字段见上文） |
+| `update` | `PUT /teams/{teamID}/warmPools/{templateID}`<br>路径 `team_id*, template_id*`；JSON `capacity_policy*` | `PUT /teams/{teamId}/warmPools/{templateId}`<br>路径 `team_id*, template_id*`；JSON `capacity_policy*` | `WarmPoolUpdateResult`（类型名相同，字段见上文） |
+
+### CustomDomain
+
+| 方法 | preview 所用接口与有效参数 | 0.0.1 接口与参数 | Python 返回（preview → 0.0.1） |
+| --- | --- | --- | --- |
+| `create` | 仅可通过原生 POP 使用 | `POST /customDomains`<br>JSON `domain, description, cert_config, tls_config` | `无` → `CustomDomainCreateResult` |
+| `list` | 仅可通过原生 POP 使用 | `GET /customDomains`<br>query `max_results, next_token` | `无` → `CloudPaginator[CustomDomainInfo, CustomDomainPage]` |
+| `delete` | 仅可通过原生 POP 使用 | `DELETE /customDomains/{domain}`<br>路径 `domain*` | `无` → `OperationSuccessResult` |
+| `get_info` | 仅可通过原生 POP 使用 | `GET /customDomains/{domain}`<br>路径 `domain*` | `无` → `CustomDomainGetResult` |
+| `update` | 仅可通过原生 POP 使用 | `PATCH /customDomains/{domain}`<br>路径 `domain*`；JSON `description, cert_config, tls_config` | `无` → `CustomDomainUpdateResult` |
+
+## 切换时核对实际业务
+
+1. 用能访问所需 Team 的 RAM 身份读取一页新 Team，按实际部署确认签名、操作版本和权限。重新开始分页。
+2. 用准备迁移的 Team、模板、旧实例和已经核实的目标字段分别测试业务流程，比较依赖的值、单位和类型。对同名列表项、查询投影、写入后状态分别核对。
+3. 在可投入使用的新 POP 实例上取得真实连接数据，验证应用用到的命令流、文件、终端和业务端口；用自己的样例比对传输字节。
+4. 如果旧实例仍需修改、旧来源快照或尚未部署的目标能力，保留 preview 的执行路径与凭据，待依赖迁移后再停用。只删除自己创建并确认可清理的资源。

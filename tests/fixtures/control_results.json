@@ -1,599 +1,1046 @@
 {
-  "Volume": {
+  "ListQuota": {
     "payload": {
       "code": "200",
-      "message": "success",
+      "message": "ok",
       "requestId": "body-request",
-      "volume": {
-        "volumeID": "vol",
-        "volumeName": "from-server",
-        "storageClass": "OSS",
-        "ossVolumeConfig": {"bucketName": "sample", "readOnly": false}
-      }
+      "quotas": [
+        {
+          "tagValue": "t",
+          "cpu": 2,
+          "instanceCount": 0
+        }
+      ],
+      "maxResults": 10
     },
     "fields": {
-      "api_metadata.request_id": "body-request",
-      "volume.volume_id": "vol",
-      "volume.volume_name": "from-server",
-      "volume.storage_class": "OSS",
-      "volume.oss_volume_config.bucket_name": "sample",
-      "volume.oss_volume_config.read_only": false
-    }
-  },
-  "Team": {
-    "payload": {
       "code": "200",
-      "message": "success",
-      "requestId": "body-request",
-      "team": {"teamID": "t", "teamName": "from-server", "readOnly": false}
+      "message": "ok",
+      "request_id": "body-request",
+      "quotas.0.tag_value": "t",
+      "quotas.0.cpu": 2,
+      "quotas.0.instance_count": 0,
+      "max_results": 10
     },
-    "fields": {
-      "api_metadata.request_id": "body-request",
-      "team.team_id": "t",
-      "team.team_name": "from-server",
-      "team.read_only": false
-    }
+    "items": "quotas"
   },
-  "Snapshot": {
-    "payload": {
-      "success": true,
-      "httpStatusCode": 200,
-      "code": "200",
-      "message": "success",
-      "requestId": "body-request",
-      "snapshot": {"snapshotID": "snap", "status": "Available", "sourceSandboxID": "s", "cpuCount": 0.5}
-    },
-    "fields": {
-      "api_metadata.request_id": "body-request",
-      "snapshot.snapshot_id": "snap",
-      "snapshot.status": "Available",
-      "snapshot.source_sandbox_id": "s",
-      "snapshot.cpu_count": 0.5
-    }
-  },
-  "TemplateCache": {
+  "OperationSuccessResult": {
     "payload": {
       "code": "200",
-      "message": "success",
-      "requestId": "body-request",
-      "templateCache": {"templateID": "tpl", "teamID": "t", "status": "Success", "progress": 100}
-    },
-    "fields": {
-      "api_metadata.request_id": "body-request",
-      "template_cache.template_id": "tpl",
-      "template_cache.team_id": "t",
-      "template_cache.status": "Success",
-      "template_cache.progress": 100
-    }
-  },
-  "WarmPool": {
-    "payload": {
-      "code": "200",
-      "message": "success",
-      "requestId": "body-request",
-      "warmPool": {
-        "teamID": "t",
-        "templateID": "tpl",
-        "capacityPolicy": {"minReadySandboxes": 2},
-        "deleting": false
-      }
-    },
-    "fields": {
-      "api_metadata.request_id": "body-request",
-      "warm_pool.team_id": "t",
-      "warm_pool.template_id": "tpl",
-      "warm_pool.capacity_policy.min_ready_sandboxes": 2,
-      "warm_pool.deleting": false
-    }
-  },
-  "Quota": {
-    "payload": {
-      "code": "200",
-      "message": "success",
-      "requestId": "body-request",
-      "quota": {"tagValue": "t", "cpuCores": 2, "instanceCount": 0}
-    },
-    "fields": {
-      "api_metadata.request_id": "body-request",
-      "quota.tag_value": "t",
-      "quota.cpu_cores": 2,
-      "quota.instance_count": 0
-    }
-  },
-  "MetricData": {
-    "payload": {
-      "code": "200",
-      "message": "success",
-      "requestId": "body-request",
-      "metricData": {
-        "period": 60,
-        "groupBy": ["teamID"],
-        "results": [
-          {
-            "metricName": "cpuUsedCores",
-            "unit": "Core",
-            "series": [
-              {
-                "dimensions": {"teamID": "t"},
-                "points": [{"timestamp": "2026-11-05T00:00:00Z", "value": 0.25}]
-              }
-            ]
-          }
-        ]
-      }
-    },
-    "fields": {
-      "api_metadata.request_id": "body-request",
-      "metric_data.period": 60,
-      "metric_data.results.0.metric_name": "cpuUsedCores",
-      "metric_data.results.0.series.0.dimensions": {"teamID": "t"},
-      "metric_data.results.0.series.0.points.0.value": 0.25
-    }
-  },
-  "ResourceUsage": {
-    "payload": {
-      "code": "200",
-      "message": "success",
-      "requestId": "body-request",
-      "resourceUsage": {
-        "startTime": "2026-11-05T00:00:00Z",
-        "endTime": "2026-11-05T01:00:00Z",
-        "granularity": "Hour",
-        "groupBy": ["teamID"],
-        "groups": [
-          {
-            "dimensions": {"teamID": "t"},
-            "items": [
-              {
-                "usageName": "activeVCPU",
-                "unit": "CoreSecond",
-                "total": 1800,
-                "buckets": [
-                  {
-                    "startTime": "2026-11-05T00:00:00Z",
-                    "endTime": "2026-11-05T01:00:00Z",
-                    "quantity": 1800
-                  }
-                ]
-              }
-            ]
-          }
-        ]
-      }
-    },
-    "fields": {
-      "api_metadata.request_id": "body-request",
-      "resource_usage.start_time": "2026-11-05T00:00:00Z",
-      "resource_usage.end_time": "2026-11-05T01:00:00Z",
-      "resource_usage.groups.0.dimensions": {"teamID": "t"},
-      "resource_usage.groups.0.items.0.usage_name": "activeVCPU",
-      "resource_usage.groups.0.items.0.buckets.0.quantity": 1800
-    }
-  },
-  "WarmPoolStatus": {
-    "payload": {
-      "code": "200",
-      "message": "success",
-      "requestId": "body-request",
-      "warmPool": {
-        "teamID": "t",
-        "templateID": "tpl",
-        "capacityPolicy": {"minReadySandboxes": 2},
-        "deleting": false,
-        "ready": 1,
-        "preparing": 2
-      }
-    },
-    "fields": {
-      "api_metadata.request_id": "body-request",
-      "warm_pool.team_id": "t",
-      "warm_pool.template_id": "tpl",
-      "warm_pool.capacity_policy.min_ready_sandboxes": 2,
-      "warm_pool.deleting": false,
-      "warm_pool.ready": 1,
-      "warm_pool.preparing": 2
-    }
-  },
-  "ApiKey": {
-    "payload": {
-      "code": "200",
-      "message": "success",
-      "requestId": "body-request",
-      "apiKey": {
-        "apiKeyID": "key",
-        "apiKeyName": "from-server",
-        "apiKeyMask": "masked",
-        "vpcBindings": ["vpc-one"]
-      },
-      "ipWhitelist": [{"ipAddress": "192.0.2.7/32"}],
-      "ipBlacklist": []
-    },
-    "fields": {
-      "api_metadata.request_id": "body-request",
-      "api_key.api_key_id": "key",
-      "api_key.api_key_name": "from-server",
-      "api_key.api_key_mask": "masked",
-      "api_key.vpc_bindings": ["vpc-one"],
-      "ip_whitelist.0.ip_address": "192.0.2.7/32",
-      "ip_blacklist": []
-    }
-  },
-  "QuotaUsage": {
-    "payload": {
-      "code": "200",
-      "message": "success",
-      "requestId": "body-request",
-      "quota": {"tagValue": "t", "cpuCores": 2, "instanceCount": 0},
-      "usage": {"instanceCount": 1, "cpuCores": 0.5}
-    },
-    "fields": {
-      "api_metadata.request_id": "body-request",
-      "quota.tag_value": "t",
-      "quota.cpu_cores": 2,
-      "quota.instance_count": 0,
-      "usage.instance_count": 1,
-      "usage.cpu_cores": 0.5
-    }
-  },
-  "Acknowledgement": {
-    "payload": {"code": "200", "message": "success", "requestId": "body-request"},
-    "fields": {
-      "api_metadata.request_id": "body-request",
-      "code": "200",
-      "message": "success",
-      "request_id": "body-request"
-    }
-  },
-  "Empty": {"payload": null, "fields": {"api_metadata.request_id": "header-request"}},
-  "CustomDomain": {
-    "payload": {
-      "domainName": "demo.example.test",
-      "description": "bound",
-      "tlsConfig": {"minVersion": "TLSv1.2"}
-    },
-    "fields": {
-      "api_metadata.request_id": "header-request",
-      "domain_name": "demo.example.test",
-      "description": "bound",
-      "tls_config.min_version": "TLSv1.2"
-    }
-  },
-  "SandboxSuccess": {
-    "payload": {
-      "success": true,
-      "httpStatusCode": 200,
-      "code": "200",
-      "message": "success",
+      "message": "ok",
       "requestId": "body-request"
     },
     "fields": {
-      "api_metadata.request_id": "body-request",
-      "success": true,
       "code": "200",
-      "message": "success",
-      "http_status_code": 200
+      "message": "ok",
+      "request_id": "body-request"
     }
   },
-  "SandboxInfo": {
+  "QuotaGetResult": {
     "payload": {
-      "success": true,
-      "httpStatusCode": 200,
       "code": "200",
-      "message": "success",
+      "message": "ok",
       "requestId": "body-request",
-      "sandbox": {
-        "sandboxID": "s",
-        "teamID": "t",
-        "state": "running",
-        "onTimeout": "kill",
-        "autoResume": false,
-        "cpu": 0.5,
-        "metadata": {"Case_Keep": "Value"}
+      "quota": {
+        "tagValue": "t",
+        "cpu": 2,
+        "instanceCount": 0
+      },
+      "usage": {
+        "cpu": 1.5,
+        "instanceCount": 1
       }
     },
     "fields": {
-      "api_metadata.request_id": "body-request",
-      "sandbox_id": "s",
-      "team_id": "t",
-      "state": "running",
-      "on_timeout": "kill",
-      "auto_resume": false,
-      "cpu": 0.5,
-      "metadata": {"Case_Keep": "Value"},
-      "api_metadata.envelope_fields.success": true
+      "code": "200",
+      "message": "ok",
+      "request_id": "body-request",
+      "quota.tag_value": "t",
+      "quota.cpu": 2,
+      "quota.instance_count": 0,
+      "usage.cpu": 1.5,
+      "usage.instance_count": 1
     }
   },
-  "Connection": {
+  "QuotaUpdateResult": {
     "payload": {
-      "success": true,
-      "httpStatusCode": 200,
       "code": "200",
-      "message": "success",
+      "message": "ok",
+      "requestId": "body-request",
+      "quota": {
+        "tagValue": "t",
+        "cpu": 2,
+        "instanceCount": 0
+      },
+      "usage": {
+        "cpu": 1.5,
+        "instanceCount": 1
+      }
+    },
+    "fields": {
+      "code": "200",
+      "message": "ok",
+      "request_id": "body-request",
+      "quota.tag_value": "t",
+      "quota.cpu": 2,
+      "quota.instance_count": 0,
+      "usage.cpu": 1.5,
+      "usage.instance_count": 1
+    }
+  },
+  "CustomDomainCreateResult": {
+    "payload": {
+      "code": "200",
+      "message": "ok",
+      "requestId": "body-request",
+      "customDomain": {
+        "domain": "demo.example.test",
+        "description": "bound",
+        "tlsConfig": {
+          "minVersion": "TLSv1.2"
+        }
+      }
+    },
+    "fields": {
+      "code": "200",
+      "message": "ok",
+      "request_id": "body-request",
+      "custom_domain.domain": "demo.example.test",
+      "custom_domain.description": "bound",
+      "custom_domain.tls_config.min_version": "TLSv1.2"
+    }
+  },
+  "ListCustomDomains": {
+    "payload": {
+      "code": "200",
+      "message": "ok",
+      "requestId": "body-request",
+      "customDomains": [
+        {
+          "domain": "demo.example.test",
+          "description": "bound",
+          "tlsConfig": {
+            "minVersion": "TLSv1.2"
+          }
+        }
+      ],
+      "maxResults": 10
+    },
+    "fields": {
+      "code": "200",
+      "message": "ok",
+      "request_id": "body-request",
+      "custom_domains.0.domain": "demo.example.test",
+      "custom_domains.0.description": "bound",
+      "custom_domains.0.tls_config.min_version": "TLSv1.2",
+      "max_results": 10
+    },
+    "items": "custom_domains"
+  },
+  "CustomDomainGetResult": {
+    "payload": {
+      "code": "200",
+      "message": "ok",
+      "requestId": "body-request",
+      "customDomain": {
+        "domain": "demo.example.test",
+        "description": "bound",
+        "tlsConfig": {
+          "minVersion": "TLSv1.2"
+        }
+      }
+    },
+    "fields": {
+      "code": "200",
+      "message": "ok",
+      "request_id": "body-request",
+      "custom_domain.domain": "demo.example.test",
+      "custom_domain.description": "bound",
+      "custom_domain.tls_config.min_version": "TLSv1.2"
+    }
+  },
+  "CustomDomainUpdateResult": {
+    "payload": {
+      "code": "200",
+      "message": "ok",
+      "requestId": "body-request",
+      "customDomain": {
+        "domain": "demo.example.test",
+        "description": "bound",
+        "tlsConfig": {
+          "minVersion": "TLSv1.2"
+        }
+      }
+    },
+    "fields": {
+      "code": "200",
+      "message": "ok",
+      "request_id": "body-request",
+      "custom_domain.domain": "demo.example.test",
+      "custom_domain.description": "bound",
+      "custom_domain.tls_config.min_version": "TLSv1.2"
+    }
+  },
+  "ApiKeyCreateResult": {
+    "payload": {
+      "code": "200",
+      "message": "ok",
+      "requestId": "body-request",
+      "apiKey": {
+        "apiKeyId": "key",
+        "name": "from-server",
+        "apiKeyMask": "masked",
+        "ipWhitelist": [
+          {
+            "ipAddress": "192.0.2.7/32"
+          }
+        ],
+        "allowedVpcs": [
+          "vpc-examplea"
+        ]
+      }
+    },
+    "fields": {
+      "code": "200",
+      "message": "ok",
+      "request_id": "body-request",
+      "api_key.api_key_id": "key",
+      "api_key.name": "from-server",
+      "api_key.api_key_mask": "masked",
+      "api_key.ip_whitelist.0.ip_address": "192.0.2.7/32",
+      "api_key.allowed_vpcs.0": "vpc-examplea"
+    }
+  },
+  "ListApiKeys": {
+    "payload": {
+      "code": "200",
+      "message": "ok",
+      "requestId": "body-request",
+      "apiKeys": [
+        {
+          "apiKeyId": "key",
+          "name": "from-server",
+          "apiKeyMask": "masked",
+          "ipWhitelist": [
+            {
+              "ipAddress": "192.0.2.7/32"
+            }
+          ],
+          "allowedVpcs": [
+            "vpc-examplea"
+          ]
+        }
+      ],
+      "maxResults": 10
+    },
+    "fields": {
+      "code": "200",
+      "message": "ok",
+      "request_id": "body-request",
+      "api_keys.0.api_key_id": "key",
+      "api_keys.0.name": "from-server",
+      "api_keys.0.api_key_mask": "masked",
+      "api_keys.0.ip_whitelist.0.ip_address": "192.0.2.7/32",
+      "api_keys.0.allowed_vpcs.0": "vpc-examplea",
+      "max_results": 10
+    },
+    "items": "api_keys"
+  },
+  "TeamCreateResult": {
+    "payload": {
+      "code": "200",
+      "message": "ok",
+      "requestId": "body-request",
+      "team": {
+        "teamId": "t",
+        "name": "from-server",
+        "readOnly": false,
+        "qos": "performance"
+      }
+    },
+    "fields": {
+      "code": "200",
+      "message": "ok",
+      "request_id": "body-request",
+      "team.team_id": "t",
+      "team.name": "from-server",
+      "team.read_only": false,
+      "team.qos": "performance"
+    }
+  },
+  "ListTeams": {
+    "payload": {
+      "code": "200",
+      "message": "ok",
+      "requestId": "body-request",
+      "teams": [
+        {
+          "teamId": "t",
+          "name": "from-server",
+          "readOnly": false,
+          "qos": "performance"
+        }
+      ],
+      "maxResults": 10
+    },
+    "fields": {
+      "code": "200",
+      "message": "ok",
+      "request_id": "body-request",
+      "teams.0.team_id": "t",
+      "teams.0.name": "from-server",
+      "teams.0.read_only": false,
+      "teams.0.qos": "performance",
+      "max_results": 10
+    },
+    "items": "teams"
+  },
+  "ApiKeyGetResult": {
+    "payload": {
+      "code": "200",
+      "message": "ok",
+      "requestId": "body-request",
+      "apiKey": {
+        "apiKeyId": "key",
+        "name": "from-server",
+        "apiKeyMask": "masked",
+        "ipWhitelist": [
+          {
+            "ipAddress": "192.0.2.7/32"
+          }
+        ],
+        "allowedVpcs": [
+          "vpc-examplea"
+        ]
+      }
+    },
+    "fields": {
+      "code": "200",
+      "message": "ok",
+      "request_id": "body-request",
+      "api_key.api_key_id": "key",
+      "api_key.name": "from-server",
+      "api_key.api_key_mask": "masked",
+      "api_key.ip_whitelist.0.ip_address": "192.0.2.7/32",
+      "api_key.allowed_vpcs.0": "vpc-examplea"
+    }
+  },
+  "ApiKeyUpdateResult": {
+    "payload": {
+      "code": "200",
+      "message": "ok",
+      "requestId": "body-request",
+      "apiKey": {
+        "apiKeyId": "key",
+        "name": "from-server",
+        "apiKeyMask": "masked",
+        "ipWhitelist": [
+          {
+            "ipAddress": "192.0.2.7/32"
+          }
+        ],
+        "allowedVpcs": [
+          "vpc-examplea"
+        ]
+      }
+    },
+    "fields": {
+      "code": "200",
+      "message": "ok",
+      "request_id": "body-request",
+      "api_key.api_key_id": "key",
+      "api_key.name": "from-server",
+      "api_key.api_key_mask": "masked",
+      "api_key.ip_whitelist.0.ip_address": "192.0.2.7/32",
+      "api_key.allowed_vpcs.0": "vpc-examplea"
+    }
+  },
+  "TeamGetResult": {
+    "payload": {
+      "code": "200",
+      "message": "ok",
+      "requestId": "body-request",
+      "team": {
+        "teamId": "t",
+        "name": "from-server",
+        "readOnly": false,
+        "qos": "performance"
+      }
+    },
+    "fields": {
+      "code": "200",
+      "message": "ok",
+      "request_id": "body-request",
+      "team.team_id": "t",
+      "team.name": "from-server",
+      "team.read_only": false,
+      "team.qos": "performance"
+    }
+  },
+  "TeamUpdateResult": {
+    "payload": {
+      "code": "200",
+      "message": "ok",
+      "requestId": "body-request",
+      "team": {
+        "teamId": "t",
+        "name": "from-server",
+        "readOnly": false,
+        "qos": "performance"
+      }
+    },
+    "fields": {
+      "code": "200",
+      "message": "ok",
+      "request_id": "body-request",
+      "team.team_id": "t",
+      "team.name": "from-server",
+      "team.read_only": false,
+      "team.qos": "performance"
+    }
+  },
+  "ApiKeyResetResult": {
+    "payload": {
+      "code": "200",
+      "message": "ok",
+      "requestId": "body-request",
+      "apiKey": {
+        "apiKeyId": "key",
+        "name": "from-server",
+        "apiKeyMask": "masked",
+        "ipWhitelist": [
+          {
+            "ipAddress": "192.0.2.7/32"
+          }
+        ],
+        "allowedVpcs": [
+          "vpc-examplea"
+        ]
+      }
+    },
+    "fields": {
+      "code": "200",
+      "message": "ok",
+      "request_id": "body-request",
+      "api_key.api_key_id": "key",
+      "api_key.name": "from-server",
+      "api_key.api_key_mask": "masked",
+      "api_key.ip_whitelist.0.ip_address": "192.0.2.7/32",
+      "api_key.allowed_vpcs.0": "vpc-examplea"
+    }
+  },
+  "Self": {
+    "payload": {
+      "code": "200",
+      "message": "ok",
       "requestId": "body-request",
       "sandbox": {
-        "sandboxID": "s",
-        "teamID": "t",
+        "teamId": "t",
+        "sandboxId": "s",
         "state": "running",
         "onTimeout": "kill",
         "autoResume": false,
         "cpu": 0.5,
-        "metadata": {"Case_Keep": "Value"},
+        "metadata": {
+          "CASE_Keep": "value"
+        },
         "domain": "example.test",
         "accessToken": "synthetic",
         "trafficAccessToken": "synthetic-traffic"
       }
     },
     "fields": {
-      "api_metadata.request_id": "body-request",
-      "sandbox.sandbox_id": "s",
+      "code": "200",
+      "message": "ok",
+      "request_id": "body-request",
       "sandbox.team_id": "t",
+      "sandbox.sandbox_id": "s",
       "sandbox.state": "running",
       "sandbox.on_timeout": "kill",
       "sandbox.auto_resume": false,
       "sandbox.cpu": 0.5,
-      "sandbox.metadata": {"Case_Keep": "Value"},
+      "sandbox.metadata.CASE_Keep": "value",
       "sandbox.domain": "example.test",
       "sandbox.access_token": "synthetic",
       "sandbox.traffic_access_token": "synthetic-traffic"
     }
   },
-  "L4Endpoint": {
-    "payload": {
-      "success": true,
-      "httpStatusCode": 200,
-      "code": "200",
-      "message": "success",
-      "requestId": "body-request",
-      "endpoint": {"host": "demo.example.test", "port": 12345, "internalPort": 8080, "protocol": "tcp"}
-    },
-    "fields": {
-      "api_metadata.request_id": "body-request",
-      "host": "demo.example.test",
-      "port": 12345,
-      "internal_port": 8080,
-      "protocol": "tcp",
-      "api_metadata.envelope_fields.requestId": "body-request"
-    }
-  },
-  "Template": {
-    "payload": {
-      "templateID": "tpl",
-      "teamID": "t",
-      "name": "example",
-      "resourceTags": [{"tagKey": "owner", "tagValue": "sdk"}],
-      "status": {"state": "ready"},
-      "plan": "eco",
-      "code": "200",
-      "message": "success",
-      "requestId": "body-request"
-    },
-    "fields": {
-      "api_metadata.request_id": "body-request",
-      "template_id": "tpl",
-      "team_id": "t",
-      "name": "example",
-      "resource_tags.0.tag_key": "owner",
-      "status.state": "ready",
-      "plan": "eco"
-    }
-  },
-  "TemplatePatch": {"payload": {"plan": null}, "fields": {"api_metadata.request_id": "header-request", "plan": null}},
-  "ListApiKeys": {
+  "ListSandboxes": {
     "payload": {
       "code": "200",
-      "message": "success",
-      "requestId": "body-request",
-      "apiKeys": [
-        {
-          "apiKeyID": "key",
-          "apiKeyName": "from-server",
-          "apiKeyMask": "masked",
-          "vpcBindings": ["vpc-one"]
-        }
-      ],
-      "pageNumber": 1,
-      "pageSize": 10,
-      "total": 1
-    },
-    "fields": {
-      "api_metadata.request_id": "body-request",
-      "api_keys.0.api_key_id": "key",
-      "api_keys.0.api_key_name": "from-server",
-      "api_keys.0.api_key_mask": "masked",
-      "api_keys.0.vpc_bindings": ["vpc-one"]
-    },
-    "items": "api_keys"
-  },
-  "ListCustomDomains": {
-    "payload": {
-      "code": "200",
-      "message": "success",
-      "requestId": "body-request",
-      "customDomains": [
-        {
-          "domainName": "demo.example.test",
-          "description": "bound",
-          "tlsConfig": {"minVersion": "TLSv1.2"}
-        }
-      ],
-      "hasMore": false
-    },
-    "fields": {
-      "api_metadata.request_id": "body-request",
-      "custom_domains.0.domain_name": "demo.example.test",
-      "custom_domains.0.description": "bound",
-      "custom_domains.0.tls_config.min_version": "TLSv1.2"
-    },
-    "items": "custom_domains"
-  },
-  "ListQuota": {
-    "payload": {
-      "code": "200",
-      "message": "success",
-      "requestId": "body-request",
-      "quotas": [{"tagValue": "t", "cpuCores": 2, "instanceCount": 0}]
-    },
-    "fields": {
-      "api_metadata.request_id": "body-request",
-      "quotas.0.tag_value": "t",
-      "quotas.0.cpu_cores": 2,
-      "quotas.0.instance_count": 0
-    },
-    "items": "quotas"
-  },
-  "ListSnapshots": {
-    "payload": {
-      "code": "200",
-      "message": "success",
-      "requestId": "body-request",
-      "snapshots": [{"snapshotID": "snap", "status": "Available", "sourceSandboxID": "s", "cpuCount": 0.5}]
-    },
-    "fields": {
-      "api_metadata.request_id": "body-request",
-      "snapshots.0.snapshot_id": "snap",
-      "snapshots.0.status": "Available",
-      "snapshots.0.source_sandbox_id": "s",
-      "snapshots.0.cpu_count": 0.5
-    },
-    "items": "snapshots"
-  },
-  "ListTeams": {
-    "payload": {
-      "code": "200",
-      "message": "success",
-      "requestId": "body-request",
-      "teams": [{"teamID": "t", "teamName": "from-server", "readOnly": false}],
-      "pageNumber": 1,
-      "pageSize": 10,
-      "total": 1
-    },
-    "fields": {
-      "api_metadata.request_id": "body-request",
-      "teams.0.team_id": "t",
-      "teams.0.team_name": "from-server",
-      "teams.0.read_only": false
-    },
-    "items": "teams"
-  },
-  "ListTemplateCache": {
-    "payload": {
-      "code": "200",
-      "message": "success",
-      "requestId": "body-request",
-      "templateCaches": [{"templateID": "tpl", "teamID": "t", "status": "Success", "progress": 100}]
-    },
-    "fields": {
-      "api_metadata.request_id": "body-request",
-      "template_caches.0.template_id": "tpl",
-      "template_caches.0.team_id": "t",
-      "template_caches.0.status": "Success",
-      "template_caches.0.progress": 100
-    },
-    "items": "template_caches"
-  },
-  "ListVolumes": {
-    "payload": {
-      "code": "200",
-      "message": "success",
-      "requestId": "body-request",
-      "volumes": [
-        {
-          "volumeID": "vol",
-          "volumeName": "from-server",
-          "storageClass": "OSS",
-          "ossVolumeConfig": {"bucketName": "sample", "readOnly": false}
-        }
-      ]
-    },
-    "fields": {
-      "api_metadata.request_id": "body-request",
-      "volumes.0.volume_id": "vol",
-      "volumes.0.volume_name": "from-server",
-      "volumes.0.storage_class": "OSS",
-      "volumes.0.oss_volume_config.bucket_name": "sample",
-      "volumes.0.oss_volume_config.read_only": false
-    },
-    "items": "volumes"
-  },
-  "ListWarmPools": {
-    "payload": {
-      "code": "200",
-      "message": "success",
-      "requestId": "body-request",
-      "warmPools": [
-        {
-          "teamID": "t",
-          "templateID": "tpl",
-          "capacityPolicy": {"minReadySandboxes": 2},
-          "deleting": false
-        }
-      ]
-    },
-    "fields": {
-      "api_metadata.request_id": "body-request",
-      "warm_pools.0.team_id": "t",
-      "warm_pools.0.template_id": "tpl",
-      "warm_pools.0.capacity_policy.min_ready_sandboxes": 2,
-      "warm_pools.0.deleting": false
-    },
-    "items": "warm_pools"
-  },
-  "listTemplatesV2": {
-    "payload": {
-      "code": "200",
-      "message": "success",
-      "requestId": "body-request",
-      "templates": [
-        {
-          "templateID": "tpl",
-          "teamID": "t",
-          "name": "example",
-          "resourceTags": [{"tagKey": "owner", "tagValue": "sdk"}],
-          "status": {"state": "ready"},
-          "plan": "eco"
-        }
-      ]
-    },
-    "fields": {
-      "api_metadata.request_id": "body-request",
-      "templates.0.template_id": "tpl",
-      "templates.0.team_id": "t",
-      "templates.0.name": "example",
-      "templates.0.resource_tags.0.tag_key": "owner",
-      "templates.0.status.state": "ready",
-      "templates.0.plan": "eco"
-    },
-    "items": "templates"
-  },
-  "listSandboxesV2": {
-    "payload": {
-      "success": true,
-      "httpStatusCode": 200,
-      "code": "200",
-      "message": "success",
+      "message": "ok",
       "requestId": "body-request",
       "sandboxes": [
         {
-          "sandboxID": "s",
-          "teamID": "t",
+          "teamId": "t",
+          "sandboxId": "s",
           "state": "running",
           "onTimeout": "kill",
           "autoResume": false,
           "cpu": 0.5,
-          "metadata": {"Case_Keep": "Value"}
+          "metadata": {
+            "CASE_Keep": "value"
+          }
         }
-      ]
+      ],
+      "maxResults": 10
     },
     "fields": {
-      "api_metadata.request_id": "body-request",
-      "sandboxes.0.sandbox_id": "s",
+      "code": "200",
+      "message": "ok",
+      "request_id": "body-request",
       "sandboxes.0.team_id": "t",
+      "sandboxes.0.sandbox_id": "s",
       "sandboxes.0.state": "running",
       "sandboxes.0.on_timeout": "kill",
       "sandboxes.0.auto_resume": false,
       "sandboxes.0.cpu": 0.5,
-      "sandboxes.0.metadata": {"Case_Keep": "Value"}
+      "sandboxes.0.metadata.CASE_Keep": "value",
+      "max_results": 10
     },
     "items": "sandboxes"
+  },
+  "SandboxInfo": {
+    "payload": {
+      "code": "200",
+      "message": "ok",
+      "requestId": "body-request",
+      "sandbox": {
+        "teamId": "t",
+        "sandboxId": "s",
+        "state": "running",
+        "onTimeout": "kill",
+        "autoResume": false,
+        "cpu": 0.5,
+        "metadata": {
+          "CASE_Keep": "value"
+        }
+      }
+    },
+    "fields": {
+      "team_id": "t",
+      "sandbox_id": "s",
+      "state": "running",
+      "on_timeout": "kill",
+      "auto_resume": false,
+      "cpu": 0.5,
+      "metadata.CASE_Keep": "value"
+    }
+  },
+  "L4EndpointInfo": {
+    "payload": {
+      "code": "200",
+      "message": "ok",
+      "requestId": "body-request",
+      "endpoint": {
+        "host": "demo.example.test",
+        "port": 12345,
+        "internalPort": 8080,
+        "protocol": "tcp"
+      }
+    },
+    "fields": {
+      "host": "demo.example.test",
+      "port": 12345,
+      "internal_port": 8080,
+      "protocol": "tcp"
+    }
+  },
+  "TemplateCreateResult": {
+    "payload": {
+      "code": "200",
+      "message": "ok",
+      "requestId": "body-request",
+      "template": {
+        "name": "example",
+        "teamId": "t",
+        "templateId": "tpl",
+        "status": {
+          "state": "ready"
+        },
+        "qos": "economy",
+        "resourceTags": [
+          {
+            "tagKey": "env",
+            "tagValue": "blue & green"
+          }
+        ]
+      }
+    },
+    "fields": {
+      "code": "200",
+      "message": "ok",
+      "request_id": "body-request",
+      "template.name": "example",
+      "template.team_id": "t",
+      "template.template_id": "tpl",
+      "template.status.state": "ready",
+      "template.qos": "economy",
+      "template.resource_tags.0.tag_key": "env",
+      "template.resource_tags.0.tag_value": "blue & green"
+    }
+  },
+  "ListTemplates": {
+    "payload": {
+      "code": "200",
+      "message": "ok",
+      "requestId": "body-request",
+      "templates": [
+        {
+          "name": "example",
+          "teamId": "t",
+          "templateId": "tpl",
+          "status": {
+            "state": "ready"
+          },
+          "qos": "economy",
+          "resourceTags": [
+            {
+              "tagKey": "env",
+              "tagValue": "blue & green"
+            }
+          ]
+        }
+      ],
+      "maxResults": 10
+    },
+    "fields": {
+      "code": "200",
+      "message": "ok",
+      "request_id": "body-request",
+      "templates.0.name": "example",
+      "templates.0.team_id": "t",
+      "templates.0.template_id": "tpl",
+      "templates.0.status.state": "ready",
+      "templates.0.qos": "economy",
+      "templates.0.resource_tags.0.tag_key": "env",
+      "templates.0.resource_tags.0.tag_value": "blue & green",
+      "max_results": 10
+    },
+    "items": "templates"
+  },
+  "TemplateGetResult": {
+    "payload": {
+      "code": "200",
+      "message": "ok",
+      "requestId": "body-request",
+      "template": {
+        "name": "example",
+        "teamId": "t",
+        "templateId": "tpl",
+        "status": {
+          "state": "ready"
+        },
+        "qos": "economy",
+        "resourceTags": [
+          {
+            "tagKey": "env",
+            "tagValue": "blue & green"
+          }
+        ]
+      }
+    },
+    "fields": {
+      "code": "200",
+      "message": "ok",
+      "request_id": "body-request",
+      "template.name": "example",
+      "template.team_id": "t",
+      "template.template_id": "tpl",
+      "template.status.state": "ready",
+      "template.qos": "economy",
+      "template.resource_tags.0.tag_key": "env",
+      "template.resource_tags.0.tag_value": "blue & green"
+    }
+  },
+  "TemplateUpdateResult": {
+    "payload": {
+      "code": "200",
+      "message": "ok",
+      "requestId": "body-request",
+      "template": {
+        "name": "example",
+        "teamId": "t",
+        "templateId": "tpl",
+        "status": {
+          "state": "ready"
+        },
+        "qos": "economy",
+        "resourceTags": [
+          {
+            "tagKey": "env",
+            "tagValue": "blue & green"
+          }
+        ]
+      }
+    },
+    "fields": {
+      "code": "200",
+      "message": "ok",
+      "request_id": "body-request",
+      "template.name": "example",
+      "template.team_id": "t",
+      "template.template_id": "tpl",
+      "template.status.state": "ready",
+      "template.qos": "economy",
+      "template.resource_tags.0.tag_key": "env",
+      "template.resource_tags.0.tag_value": "blue & green"
+    }
+  },
+  "TemplateCacheCreateResult": {
+    "payload": {
+      "code": "200",
+      "message": "ok",
+      "requestId": "body-request",
+      "templateCache": {
+        "templateId": "tpl",
+        "teamId": "t",
+        "status": "ready",
+        "progress": 100
+      }
+    },
+    "fields": {
+      "code": "200",
+      "message": "ok",
+      "request_id": "body-request",
+      "template_cache.template_id": "tpl",
+      "template_cache.team_id": "t",
+      "template_cache.status": "ready",
+      "template_cache.progress": 100
+    }
+  },
+  "ListTemplateCache": {
+    "payload": {
+      "code": "200",
+      "message": "ok",
+      "requestId": "body-request",
+      "templateCaches": [
+        {
+          "templateId": "tpl",
+          "teamId": "t",
+          "status": "ready",
+          "progress": 100
+        }
+      ],
+      "maxResults": 10
+    },
+    "fields": {
+      "code": "200",
+      "message": "ok",
+      "request_id": "body-request",
+      "template_caches.0.template_id": "tpl",
+      "template_caches.0.team_id": "t",
+      "template_caches.0.status": "ready",
+      "template_caches.0.progress": 100,
+      "max_results": 10
+    },
+    "items": "template_caches"
+  },
+  "WarmPoolCreateResult": {
+    "payload": {
+      "code": "200",
+      "message": "ok",
+      "requestId": "body-request",
+      "warmPool": {
+        "teamId": "t",
+        "templateId": "tpl",
+        "capacityPolicy": {
+          "minReadySandboxes": 2
+        },
+        "deleting": false
+      }
+    },
+    "fields": {
+      "code": "200",
+      "message": "ok",
+      "request_id": "body-request",
+      "warm_pool.team_id": "t",
+      "warm_pool.template_id": "tpl",
+      "warm_pool.capacity_policy.min_ready_sandboxes": 2,
+      "warm_pool.deleting": false
+    }
+  },
+  "ListWarmPools": {
+    "payload": {
+      "code": "200",
+      "message": "ok",
+      "requestId": "body-request",
+      "warmPools": [
+        {
+          "teamId": "t",
+          "templateId": "tpl",
+          "capacityPolicy": {
+            "minReadySandboxes": 2
+          },
+          "deleting": false
+        }
+      ],
+      "maxResults": 10,
+      "nextToken": null
+    },
+    "fields": {
+      "code": "200",
+      "message": "ok",
+      "request_id": "body-request",
+      "warm_pools.0.team_id": "t",
+      "warm_pools.0.template_id": "tpl",
+      "warm_pools.0.capacity_policy.min_ready_sandboxes": 2,
+      "warm_pools.0.deleting": false,
+      "max_results": 10,
+      "next_token": null
+    },
+    "items": "warm_pools"
+  },
+  "TemplateCacheGetResult": {
+    "payload": {
+      "code": "200",
+      "message": "ok",
+      "requestId": "body-request",
+      "templateCache": {
+        "templateId": "tpl",
+        "teamId": "t",
+        "status": "ready",
+        "progress": 100
+      }
+    },
+    "fields": {
+      "code": "200",
+      "message": "ok",
+      "request_id": "body-request",
+      "template_cache.template_id": "tpl",
+      "template_cache.team_id": "t",
+      "template_cache.status": "ready",
+      "template_cache.progress": 100
+    }
+  },
+  "WarmPoolGetResult": {
+    "payload": {
+      "code": "200",
+      "message": "ok",
+      "requestId": "body-request",
+      "warmPool": {
+        "teamId": "t",
+        "templateId": "tpl",
+        "capacityPolicy": {
+          "minReadySandboxes": 2
+        },
+        "deleting": false
+      }
+    },
+    "fields": {
+      "code": "200",
+      "message": "ok",
+      "request_id": "body-request",
+      "warm_pool.team_id": "t",
+      "warm_pool.template_id": "tpl",
+      "warm_pool.capacity_policy.min_ready_sandboxes": 2,
+      "warm_pool.deleting": false
+    }
+  },
+  "WarmPoolUpdateResult": {
+    "payload": {
+      "code": "200",
+      "message": "ok",
+      "requestId": "body-request",
+      "warmPool": {
+        "teamId": "t",
+        "templateId": "tpl",
+        "capacityPolicy": {
+          "minReadySandboxes": 2
+        },
+        "deleting": false
+      }
+    },
+    "fields": {
+      "code": "200",
+      "message": "ok",
+      "request_id": "body-request",
+      "warm_pool.team_id": "t",
+      "warm_pool.template_id": "tpl",
+      "warm_pool.capacity_policy.min_ready_sandboxes": 2,
+      "warm_pool.deleting": false
+    }
+  },
+  "SnapshotCreateResult": {
+    "payload": {
+      "code": "200",
+      "message": "ok",
+      "requestId": "body-request",
+      "snapshot": {
+        "snapshotId": "snap",
+        "name": "daily",
+        "sourceSandboxId": "s",
+        "cpuCount": 0.5
+      }
+    },
+    "fields": {
+      "code": "200",
+      "message": "ok",
+      "request_id": "body-request",
+      "snapshot.snapshot_id": "snap",
+      "snapshot.name": "daily",
+      "snapshot.source_sandbox_id": "s",
+      "snapshot.cpu_count": 0.5
+    }
+  },
+  "ListSnapshots": {
+    "payload": {
+      "snapshots": [
+        {
+          "snapshotId": "snap",
+          "name": "daily",
+          "sourceSandboxId": "s",
+          "cpuCount": 0.5
+        }
+      ],
+      "maxResults": 10
+    },
+    "fields": {
+      "snapshots.0.snapshot_id": "snap",
+      "snapshots.0.name": "daily",
+      "snapshots.0.source_sandbox_id": "s",
+      "snapshots.0.cpu_count": 0.5,
+      "max_results": 10
+    },
+    "items": "snapshots"
+  },
+  "SnapshotGetResult": {
+    "payload": {
+      "code": "200",
+      "message": "ok",
+      "requestId": "body-request",
+      "snapshot": {
+        "snapshotId": "snap",
+        "name": "daily",
+        "sourceSandboxId": "s",
+        "cpuCount": 0.5
+      }
+    },
+    "fields": {
+      "code": "200",
+      "message": "ok",
+      "request_id": "body-request",
+      "snapshot.snapshot_id": "snap",
+      "snapshot.name": "daily",
+      "snapshot.source_sandbox_id": "s",
+      "snapshot.cpu_count": 0.5
+    }
+  },
+  "VolumeCreateResult": {
+    "payload": {
+      "code": "200",
+      "message": "ok",
+      "requestId": "body-request",
+      "volume": {
+        "volumeId": "vol",
+        "name": "from-server",
+        "storageClass": "OSS",
+        "ossVolumeConfig": {
+          "bucketName": "demo",
+          "readOnly": false,
+          "endpoint": "https://storage.example.test"
+        }
+      }
+    },
+    "fields": {
+      "code": "200",
+      "message": "ok",
+      "request_id": "body-request",
+      "volume.volume_id": "vol",
+      "volume.name": "from-server",
+      "volume.storage_class": "OSS",
+      "volume.oss_volume_config.bucket_name": "demo",
+      "volume.oss_volume_config.read_only": false,
+      "volume.oss_volume_config.endpoint": "https://storage.example.test"
+    }
+  },
+  "ListVolumes": {
+    "payload": {
+      "code": "200",
+      "message": "ok",
+      "requestId": "body-request",
+      "volumes": [
+        {
+          "volumeId": "vol",
+          "name": "from-server",
+          "storageClass": "OSS",
+          "ossVolumeConfig": {
+            "bucketName": "demo",
+            "readOnly": false,
+            "endpoint": "https://storage.example.test"
+          }
+        }
+      ],
+      "maxResults": 10
+    },
+    "fields": {
+      "code": "200",
+      "message": "ok",
+      "request_id": "body-request",
+      "volumes.0.volume_id": "vol",
+      "volumes.0.name": "from-server",
+      "volumes.0.storage_class": "OSS",
+      "volumes.0.oss_volume_config.bucket_name": "demo",
+      "volumes.0.oss_volume_config.read_only": false,
+      "max_results": 10,
+      "volumes.0.oss_volume_config.endpoint": "https://storage.example.test"
+    },
+    "items": "volumes"
+  },
+  "VolumeGetResult": {
+    "payload": {
+      "code": "200",
+      "message": "ok",
+      "requestId": "body-request",
+      "volume": {
+        "volumeId": "vol",
+        "name": "from-server",
+        "storageClass": "OSS",
+        "ossVolumeConfig": {
+          "bucketName": "demo",
+          "readOnly": false,
+          "endpoint": "https://storage.example.test"
+        }
+      }
+    },
+    "fields": {
+      "code": "200",
+      "message": "ok",
+      "request_id": "body-request",
+      "volume.volume_id": "vol",
+      "volume.name": "from-server",
+      "volume.storage_class": "OSS",
+      "volume.oss_volume_config.bucket_name": "demo",
+      "volume.oss_volume_config.read_only": false,
+      "volume.oss_volume_config.endpoint": "https://storage.example.test"
+    }
+  },
+  "VolumeUpdateResult": {
+    "payload": {
+      "code": "200",
+      "message": "ok",
+      "requestId": "body-request",
+      "volume": {
+        "volumeId": "vol",
+        "name": "from-server",
+        "storageClass": "OSS",
+        "ossVolumeConfig": {
+          "bucketName": "demo",
+          "readOnly": false,
+          "endpoint": "https://storage.example.test"
+        }
+      }
+    },
+    "fields": {
+      "code": "200",
+      "message": "ok",
+      "request_id": "body-request",
+      "volume.volume_id": "vol",
+      "volume.name": "from-server",
+      "volume.storage_class": "OSS",
+      "volume.oss_volume_config.bucket_name": "demo",
+      "volume.oss_volume_config.read_only": false,
+      "volume.oss_volume_config.endpoint": "https://storage.example.test"
+    }
   }
 }

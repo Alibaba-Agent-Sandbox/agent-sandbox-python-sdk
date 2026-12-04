@@ -7,7 +7,7 @@ from copy import deepcopy
 from dataclasses import fields, replace
 from functools import lru_cache
 import re
-from types import MappingProxyType
+from types import MappingProxyType, UnionType
 from typing import Union, get_args, get_origin, get_type_hints
 
 import httpx
@@ -19,7 +19,7 @@ from ._common import UNSET
 from ._model_base import ApiMetadata, CloudInfo, EmptyOperationResult
 from ._pagination import AsyncCloudPaginator, CloudPaginator
 from ._recipe import FinalTemplateRecipe, TemplateRecipe
-from ._schema_data import NATIVE_INPUT_OVERRIDES, NATIVE_OUTPUT_OVERRIDES, OPERATIONS, SCHEMAS
+from ._schema_data import OPERATIONS, SCHEMAS, TARGET_INPUT_OVERRIDES, TARGET_OUTPUT_OVERRIDES
 
 
 class CloudApiError(Exception):
@@ -70,12 +70,10 @@ def _snake(name):
 
 def _definitions(namespace, output):
     definitions = SCHEMAS[namespace]
-    if namespace == "Native":
-        return {**definitions, **(NATIVE_OUTPUT_OVERRIDES if output else NATIVE_INPUT_OVERRIDES)}
-    if output and namespace == "Target":
-        # The service explicitly requires consumers to tolerate future output states.
-        return {**definitions, "SandboxState": {"type": "string"}}
-    return definitions
+    if not output:
+        return {**definitions, **TARGET_INPUT_OVERRIDES}
+    # The service explicitly requires consumers to tolerate future output states.
+    return {**definitions, **TARGET_OUTPUT_OVERRIDES, "SandboxState": {"type": "string"}}
 
 
 def _expanded(shape, namespace):
@@ -94,10 +92,23 @@ def _expanded(shape, namespace):
         if properties:
             merged["properties"] = properties
         return merged
-    if "anyOf" in shape and len(shape) == 1:
-        branches = [s for s in shape["anyOf"] if s != {"type": "null"}]
-        if len(branches) == 1:
-            return _expanded(branches[0], namespace)
+    for keyword in ("oneOf", "anyOf"):
+        if keyword in shape:
+            # Regular and layer template build inputs share field names but
+            # permit different values. Resolve *names* here. The unmodified
+            # schema still validates the actual branch, exclusions and nulls.
+            branches = [_expanded(branch, namespace) for branch in shape[keyword] if branch != {"type": "null"}]
+            if len(branches) == 1:
+                return {**branches[0], **{k: v for k, v in shape.items() if k != keyword}}
+            variants = {}
+            for branch in [*branches, shape]:
+                for name, child in branch.get("properties", {}).items():
+                    choices = variants.setdefault(name, [])
+                    if child not in choices:
+                        choices.append(child)
+            if variants:
+                return {**shape, "properties": {name: choices[0] if len(choices) == 1 else {"anyOf": choices}
+                                                for name, choices in variants.items()}}
     return shape
 
 
@@ -154,6 +165,16 @@ def _violation(action, position, data):
     return "$" + "".join(f"[{part}]" if isinstance(part, int) else f".{part}" for part in path), error.validator
 
 
+def _validate_body_rules(action, body):
+    # These requirements are specified in the operation/field descriptions.
+    if action == "AllocateSandboxL4Endpoint" and body["internalPort"] == 49983:
+        raise ValueError("internal_port 49983 is reserved for sandbox management")
+    if action == "UpdateApiKey" and body.get("ipWhitelist") and body.get("ipBlacklist"):
+        raise ValueError("ip_whitelist and ip_blacklist cannot both be nonempty")
+    if action == "UpdateTeamQuota" and ((body.get("cpu") == -1) != (body.get("memorySize") == -1)):
+        raise ValueError("clearing CPU and memory quota requires both cpu=-1 and memory_size=-1")
+
+
 def _prepare(action, arguments):
     op = OPERATIONS[action]
     locations = {"path": {}, "query": {}, "body": {}}
@@ -161,7 +182,7 @@ def _prepare(action, arguments):
         value = arguments[python]
         if value is UNSET:
             continue
-        if action == "createTemplateV2" and python == "build_config" and isinstance(value, (TemplateRecipe, FinalTemplateRecipe)):
+        if action == "CreateTemplate" and python == "build_config" and isinstance(value, (TemplateRecipe, FinalTemplateRecipe)):
             if arguments.get("template_type") == "layer":
                 raise InvalidArgumentException("A template recipe is supported only for a regular template")
             value = value._to_config()
@@ -181,6 +202,8 @@ def _prepare(action, arguments):
         if failure:
             path, constraint = failure
             raise ValueError(f"{action}: {position} {path} violates {constraint}")
+    if body:
+        _validate_body_rules(action, body)
     return locations
 
 
@@ -202,7 +225,7 @@ def _typed(typ, value, metadata):
     if value is None:
         return None
     origin = get_origin(typ)
-    if origin is Union:
+    if origin in (Union, UnionType):
         # Model fields use unions for presence/null. Wire schema validation has already run.
         children = [t for t in get_args(typ) if t not in (type(UNSET), type(None))]
         if len(children) == 1:
@@ -273,7 +296,7 @@ def _arguments(client, action, arguments):
 
 def _finish(cls, action, arguments, response):
     result = _result(action, response)
-    if action in {"createSandbox", "connectSandbox"}:
+    if action in {"CreateSandbox", "ConnectSandbox"}:
         sandbox_id = arguments.get("sandbox_id", UNSET)
         return cls._from_control_result(result, team_id=arguments["team_id"],
                                         sandbox_id=None if sandbox_id is UNSET else sandbox_id)

@@ -3,13 +3,11 @@
 import re
 from dataclasses import dataclass
 from ipaddress import ip_address
-from typing import Generic, Mapping, Optional, TypeVar, Union
+from typing import Generic, Optional, TypeVar
 from urllib.parse import urlsplit
 
 from e2b import AsyncSandbox as NativeAsyncSandbox
 from e2b import Sandbox as NativeSandbox
-from e2b.api.client.models.sandbox import Sandbox as CurrentCreateResponse
-from e2b.api.client.models.sandbox_detail import SandboxDetail as CurrentDetailResponse
 from e2b.connection_config import ConnectionConfig
 from e2b.sandbox_async.commands.command import Commands as AsyncCommands
 from e2b.sandbox_async.commands.pty import Pty as AsyncPty
@@ -19,7 +17,6 @@ from e2b.sandbox_sync.commands.pty import Pty
 from e2b.sandbox_sync.filesystem.filesystem import Filesystem
 from packaging.version import InvalidVersion, Version
 
-from . import _version
 from ._models import SandboxConnectionInfo, SandboxConnectionResult
 
 
@@ -94,39 +91,6 @@ def _check_routing(origin: Optional[str], direct: Optional[str], sandbox_id: str
     return matched
 
 
-@dataclass(frozen=True, kw_only=True, repr=False)
-class CurrentSandboxConnection:
-    """Data credentials issued by the current Express control API (preview only)."""
-
-    sandbox_id: str
-    domain: str
-    envd_version: str
-    envd_access_token: str
-    traffic_access_token: Optional[str] = None
-
-    @classmethod
-    def from_response(
-        cls, response: Union[Mapping[str, object], CurrentCreateResponse, CurrentDetailResponse]
-    ) -> "CurrentSandboxConnection":
-        """Read the current create/connect response JSON or its official E2B model."""
-        if isinstance(response, (CurrentCreateResponse, CurrentDetailResponse)):
-            response = response.to_dict()
-        if not isinstance(response, Mapping):
-            raise TypeError("expected current Sandbox response JSON or an E2B Sandbox response model")
-        values: dict[str, str] = {}
-        for name in ("sandboxID", "domain", "envdVersion", "envdAccessToken"):
-            value = response.get(name)
-            if not isinstance(value, str) or not _header_text(value):
-                raise ValueError(f"missing or invalid current Sandbox response field: {name}")
-            values[name] = value
-        traffic = response.get("trafficAccessToken")
-        if traffic is not None and not isinstance(traffic, str):
-            raise ValueError("invalid current Sandbox response field: trafficAccessToken")
-        return cls(sandbox_id=values["sandboxID"], domain=values["domain"],
-                   envd_version=values["envdVersion"], envd_access_token=values["envdAccessToken"],
-                   traffic_access_token=traffic)
-
-
 class _DataConfig(ConnectionConfig):
     """Keep the E2B file-signing origin separate from its HTTP/RPC address."""
 
@@ -153,8 +117,8 @@ _Native = TypeVar("_Native", NativeSandbox, NativeAsyncSandbox)
 
 @dataclass(frozen=True, repr=False)
 class _Binding(Generic[_Native]):
-    result: Union[SandboxConnectionResult, CurrentSandboxConnection]
-    sandbox: Union[SandboxConnectionInfo, CurrentSandboxConnection]
+    result: SandboxConnectionResult
+    sandbox: SandboxConnectionInfo
     native: Optional[_Native]
     api_url: Optional[str]
     direct_url: Optional[str]
@@ -168,26 +132,17 @@ class _DataMethods(Generic[_Native]):
 
     def _bind_data(
         self,
-        connection: Union[SandboxConnectionResult, CurrentSandboxConnection],
+        connection: SandboxConnectionResult,
         *,
         envd_version: Optional[str] = None,
         envd_url: Optional[str] = None,
         envd_direct_url: Optional[str] = None,
     ) -> None:
         """Swap complete snapshots on reconnect; existing native subobjects keep theirs."""
-        if isinstance(connection, CurrentSandboxConnection):
-            if _version.TARGET_API:
-                raise TypeError("this version requires a target SandboxConnectionResult")
-            if envd_version is not None and envd_version != connection.envd_version:
-                raise ValueError("envd_version disagrees with the current Sandbox response")
-            sandbox = connection
-            token = connection.envd_access_token
-            envd_version = connection.envd_version
-        elif isinstance(connection, SandboxConnectionResult):
-            sandbox = connection.sandbox
-            token = sandbox.access_token
-        else:
-            raise TypeError("invalid Sandbox connection result")
+        if not isinstance(connection, SandboxConnectionResult):
+            raise TypeError("connection must be a POP SandboxConnectionResult")
+        sandbox = connection.sandbox
+        token = sandbox.access_token
         origin = _origin(envd_url, "envd_url")
         direct = _origin(envd_direct_url, "envd_direct_url")
         try:
@@ -229,7 +184,7 @@ class _DataMethods(Generic[_Native]):
         )
 
     @property
-    def result(self) -> Union[SandboxConnectionResult, CurrentSandboxConnection]:
+    def result(self) -> SandboxConnectionResult:
         return self._binding.result
 
     @property
@@ -238,10 +193,7 @@ class _DataMethods(Generic[_Native]):
 
     @property
     def team_id(self) -> str:
-        sandbox = self._binding.sandbox
-        if isinstance(sandbox, CurrentSandboxConnection):
-            raise DataConnectionUnavailable(sandbox.sandbox_id, ("team_id",))
-        return sandbox.team_id
+        return self._binding.sandbox.team_id
 
     @property
     def sandbox_domain(self) -> str:

@@ -2,6 +2,8 @@
 
 通过 `client.Sandbox` 或 `client.AsyncSandbox` 获取实例。它们的 `commands`、`pty` 和 `files` 直接提供 E2B Python 2.51.0 的对象、返回类型和异常。两者都使用实例的 envd 访问令牌。云资源的凭据留在控制客户端，受保护业务端口使用单独的 `traffic_access_token`。
 
+各方法的输入、返回类型以及已观测的字节、字符串和列表见[数据方法示例](data-examples.md)。
+
 ## 绑定已有连接
 
 使用 `0.0.1` 分支时，先在已部署目标 Sandbox API 的端点上用 RAM 凭据创建或连接实例。成功返回的管理句柄在 `result` 上保留 `SandboxConnectionResult`，包括实例 ID、基础域名和实例令牌。通过平台另行取得该实例的实际 envd 版本与可信服务地址后，可在本地绑定数据接口。[配置凭据与创建实例](README.md)
@@ -16,6 +18,22 @@ def bind_existing(client, handle, envd_version, envd_url):
 ```
 
 异步使用 `client.AsyncSandbox` 以相同参数绑定，然后用 `await sb.commands.run("pwd")` 调用。当前目标 API 未在创建和连接响应中提供 envd 版本和完整路由，缺少必要信息时数据调用抛出 `DataConnectionUnavailable`，可查看异常的 `missing_fields`。使用签名文件 URL 还需传入已确认的实例专属 `envd_direct_url`。
+
+## 文件输入和实际返回
+
+2026-12-04 在杭州用 `0.0.1` 安装包绑定一台由现行服务创建的实例，envd 版本为 `0.5.2`。绑定所用的实例身份、令牌、路由和版本均来自该实例。下面是两次连续调用的实际输出；目标版 POP 创建/连接路由的可用性需单独确认。
+
+```python
+w = sb.files.write("/tmp/sdk-contract-example.bin", b"agent-sandbox\n")
+print(type(w).__name__, w.path)
+b = sb.files.read("/tmp/sdk-contract-example.bin", format="bytes")
+print(type(b).__name__, repr(b))
+```
+
+```text
+WriteInfo /tmp/sdk-contract-example.bin
+bytearray bytearray(b'agent-sandbox\n')
+```
 
 ## 命令与终端
 
@@ -45,12 +63,12 @@ def bind_existing(client, handle, envd_version, envd_url):
 | `sb.files.write(path, data)` | 向实例内的 `path` 写入文本、字节或已打开的文件对象，返回 `WriteInfo`。普通字符串会原样写入文件。 |
 | `sb.files.write_files(files)` | 接受每项有 `path`、`data` 的列表，返回写入结果列表。多文件即时写入可能部分成功。 |
 | `sb.files.list(path, depth=1)`、`sb.files.get_info(path)` | 返回目录条目的 `EntryInfo` 列表，或指定路径的单个 `EntryInfo`。 |
-| `sb.files.exists(path)`、`sb.files.make_dir(path)` | `exists` 查询路径是否存在。`make_dir` 递归创建目录。杭州极速版 envd 0.5.2 对已存在的目录也可返回 `True`，该布尔值在此版本上无法区分首次创建与重复调用。 |
+| `sb.files.exists(path)`、`sb.files.make_dir(path)` | `exists` 查询路径是否存在。`make_dir` 递归创建目录。杭州极速版 envd 0.5.2 对已存在的目录也可返回 `True`。在已观测的 0.6.1 实例上，首次创建返回 `True`，重复创建返回 `False`。 |
 | `sb.files.rename(old_path, new_path)`、`sb.files.remove(path)` | 移动／重命名返回目的条目，删除成功返回 `None`。 |
 | `sb.files.watch_dir(path, ...)` | 同步句柄用 `get_new_events()` 拉取事件并可 `stop()`。异步调用需提供 `on_event` 回调，以 `await handle.stop()` 停止监听。 |
 | `sb.upload_url(path, ...)`、`sb.download_url(path, ...)` | 使用已确认的 `envd_direct_url` 在本地生成传输 URL。可设置 `user` 和签名期限 `use_signature_expiration`。杭州极速版 envd 0.5.2 的受保护实例要求请求同时携带该实例的 `X-Access-Token`。仅持有 URL 的接收方可能收到 403。 |
 
-上传的传输方式由 E2B 根据真实版本和输入类型选择。envd 0.5.7 起可使用 octet-stream，旧版本走 multipart。上传时附带文件元数据要求 envd 至少为 0.6.2。目录监听打开 `recursive`、`include_entry`、`allow_network_mounts` 时，所需最低版本分别为 0.1.4、0.6.3、0.6.4。具体服务还需要提供这些能力。[阿里云极速版兼容说明](https://help.aliyun.com/zh/agent-sandbox/e2b-compatibility-explanation)
+上传的传输方式由 E2B 根据真实版本和输入类型选择。envd 0.5.7 起可使用 octet-stream，旧版本走 multipart。上传时附带文件元数据要求 envd 至少为 0.6.2。目录监听打开 `recursive`、`include_entry`、`allow_network_mounts` 时，所需最低版本分别为 0.1.4、0.6.3、0.6.4。0.6.1 的杭州实例可上传单个及批量文件；选择 gzip 下载时服务也可能返回原始字节。已测试的 0.5.2、0.6.1 均低于高版本文件 metadata/监听参数的部分门槛，阿里云极速版兼容说明也单列不支持的能力。[阿里云极速版兼容说明](https://help.aliyun.com/zh/agent-sandbox/e2b-compatibility-explanation)
 
 下面的示例从本机读取 `report.pdf`，在自己实例的可写 `/tmp` 目录中创建或覆盖两个文件，再将 PDF 下载到本机的 `downloaded.pdf`。
 

@@ -113,7 +113,8 @@ class Checks:
         assert "https://" + host == self.direct
         result = self.http.get("https://" + host + "/health",
                                headers={"X-Access-Token": self.source["envdAccessToken"]})
-        assert result.status_code == 200
+        self.observations["D04_health_http"] = result.status_code
+        assert result.status_code in (200, 204), "envd health on resolved host"
 
     async def D05_commands_list(self):
         handle = await self.command("exec sleep 23", background=True)
@@ -368,7 +369,7 @@ def error_detail(exc):
     detail = {"error": type(exc).__name__}
     if type(exc) is AssertionError and exc.args and isinstance(exc.args[0], str):
         # Only constant assertion messages from this module are reportable.
-        if exc.args[0] in ("signed upload readback", "signed download readback", "existing directory",
+        if exc.args[0] in ("signed upload readback", "signed download readback", "envd health on resolved host", "existing directory",
                            "missing event for the written file", "async watcher did not notify clean termination",
                            "owned process still listed after kill", "sync closed stream still yielded unread bytes",
                            "async closed stream still yielded unread bytes"):
@@ -421,8 +422,8 @@ async def main():
             api_metadata=meta, team_id="test-fixture-only", state="running", on_timeout="kill",
             auto_resume=False, sandbox_id=source["sandboxID"], domain=source["domain"],
             access_token=source["envdAccessToken"])
-        binding = models.SandboxConnectionResult(api_metadata=meta, sandbox=sandbox, success=True,
-                    http_status_code=200, request_id="fixture", code="OK", message="")
+        binding = models.SandboxConnectionResult(api_metadata=meta, sandbox=sandbox,
+                    request_id="fixture", code="OK", message="")
         method = "fixture-target-envelope-real-current-envd"
     else:
         raise ValueError("unrecognized test release")

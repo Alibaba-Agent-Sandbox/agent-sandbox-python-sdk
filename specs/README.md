@@ -1,7 +1,22 @@
-# Contract sources
+# Control contract sources
 
-The Python control code carries compiled request and response schemas. The 40 native operations come from Alibaba Cloud Sandbox/2026-08-20. Eight target Sandbox operations and five target Template operations come from the supplied SbxGW 0.1.0-draft contract. The target routes are dated 2026-08-20; the service endpoint is a caller setting.
+The `0.0.1` branch uses the supplied SbxGW POP API v2 contract with API version `2026-12-15`. The source file `openapi (3).json` has SHA-256 `975a5c6fc57a4cb2681defcb11b06ea3768c1d6189b1ac3184aa0f51dd9cd170`. The version in the route and signed POP header is independent of the Python distribution version.
 
-The supplied control file has SHA-256 `d3c4dbfab68d91d7587c86bb3176f34937147ffdf5be26659ba6af9552bb8020`. The user-edited design records the envd 0.6.1 data attachment and its 26 HTTP operations. Base E2B 2.51.0 is the SDK signature baseline. See [data operations](../docs/data.md) and [generator instructions](../scripts/README.md).
+[Public protocol projection](control-2026-12-15.json) contains all 57 operation IDs and all 110 component schemas. It retains wire names, references, parameter locations, content types, development-relevant constraints, response statuses, security declarations and SDK exposure flags. It excludes internal deployment annotations, prose and examples. Six operations have `x-sandbox-sdk-expose: false`. The generator emits 51 public control methods in each of the synchronous and asynchronous resource families.
 
-[Official native metadata](https://api.aliyun.com/meta/v1/products/Sandbox/versions/2026-08-20/api-docs.json) · [E2B 2.51.0](https://pypi.org/project/e2b/2.51.0/)
+To regenerate or check the runtime files and type declarations from a clean checkout, run these commands.
+
+```sh
+python scripts/generate_control_sdk.py
+python scripts/generate_control_sdk.py --check
+```
+
+A maintainer with the original file can reproduce and compare the projection independently with the following command.
+
+```sh
+python scripts/project_control_contract.py --check '/path/to/openapi (3).json'
+```
+
+The compiled runtime preserves OpenAPI `nullable`, omittable fields, composition and required properties. The source prose additionally permits explicit JSON null for `CreateApiKeyInput.allowedVpcs` and `UpdateApiKeyInput.ipWhitelist`, `ipBlacklist` and `allowedVpcs`. Those four input exceptions are named in the compiler. The corresponding output fields retain their own schema. Resource success responses reject write-only values such as certificate private keys. A future Sandbox state can be read from a result as a string. Input state filters accept the contract's declared values.
+
+For a service upgrade, preserve this input and its identity. Compare a new source and regenerate against the new version before changing the SDK contract. The base data-plane implementation remains pinned to E2B Python 2.51.0. [E2B package](https://pypi.org/project/e2b/2.51.0/)

@@ -17,7 +17,7 @@ from e2b import InvalidArgumentException, SandboxException, wait_for_port
 
 from agent_sandbox_sdk import (
     AgentSandbox, CloudApiError, CloudResponseContractError, DataConnectionUnavailable, FileContent,
-    PreviewUnsupportedError, UNSET, __version__,
+    UNSET, __version__,
 )
 
 
@@ -70,42 +70,44 @@ class Service(BaseHTTPRequestHandler):
         assert not self.headers.get("X-Access-Token")
         data = json.loads(payload) if payload else None
         self.server.calls.append((action, parsed.path, data))
-        if action == "createTemplateV2":
-            return self.reply(200, {"templateID": "tpl", "teamID": "team", "name": "demo",
-                                    "resourceTags": [], "status": {"state": "ready"}, "plan": "eco"})
+        success = {"code": "OK", "message": "", "requestId": "request"}
+        if action == "CreateTemplate":
+            template = {"templateId": "tpl", "teamId": "team", "name": "demo", "resourceTags": [],
+                        "status": {"state": "ready"}, "qos": "economy"}
+            return self.reply(200, {**success, "template": template})
         if action == "UpdateCustomDomain":
-            return self.reply(200, {"domainName": "example.test", "certConfig": {"certName": "new"}})
+            return self.reply(200, {**success, "customDomain": {"domain": "example.test", "certConfig": {"certName": "new"}}})
         if action == "ListWarmPools":
             return self.reply(200, self.server.warm_pool_page)
         if action == "ListSnapshots":
             query = parse_qs(parsed.query)
             self.server.queries.append(query)
-            assert query["teamID"] == ["team"] and query["maxResults"] == ["1"]
+            assert parsed.path == "/pop/2026-12-15/teams/team/snapshots"
+            assert query["maxResults"] == ["1"] and "teamId" not in query
             if "nextToken" not in query:
-                return self.reply(200, {"snapshots": [{"snapshotID": "one"}], "nextToken": "b+c"})
+                return self.reply(200, {"snapshots": [{"snapshotId": "one"}], "nextToken": "b+c"})
             assert query["nextToken"] == ["b+c"]
             if self.server.fail_page:
                 self.server.fail_page = False
                 return self.reply(503, {"Code": "ServiceUnavailable"})
-            return self.reply(200, {"snapshots": [{"snapshotID": "two"}]})
+            return self.reply(200, {"snapshots": [{"snapshotId": "two"}]})
         if action == "ListTeams":
-            return self.reply(200, {"pageNumber": 1, "pageSize": 1, "total": 1, "teams": [{"teamID":"team", "teamName":"example"}]})
-        if action in ("createSandbox", "connectSandbox"):
-            assert parsed.path.startswith("/pop/2026-08-20/teams/team/sandboxes")
-            if action == "createSandbox":
-                assert data == {"templateID": "template", "envVars": {"LANG": "C"}}
+            return self.reply(200, {"maxResults": 1, "total": 1, "teams": [{"teamId":"team", "name":"example"}]})
+        if action in ("CreateSandbox", "ConnectSandbox"):
+            assert parsed.path.startswith("/pop/2026-12-15/teams/team/sandboxes")
+            if action == "CreateSandbox":
+                assert data == {"templateId": "template", "envVars": {"LANG": "C"}}
             team_id = "unexpected" if self.server.wrong_team else "team"
-            return self.reply(200, {"success": True, "httpStatusCode": 200, "code": "OK",
-                                    "message": "", "requestId": "request",
-                                    "sandbox": {"teamID": team_id, "sandboxID": "instance", "state": "running",
+            return self.reply(200, {**success,
+                                    "sandbox": {"teamId": team_id, "sandboxId": "instance", "state": "running",
                                                 "onTimeout": "kill", "autoResume": False,
                                                 "accessToken": "instance-token", "domain": "example.test"}})
-        if action == "deleteSandbox":
-            assert parsed.path == "/pop/2026-08-20/teams/team/sandboxes/instance"
-            return self.reply(200)
+        if action == "DeleteSandbox":
+            assert parsed.path == "/pop/2026-12-15/teams/team/sandboxes/instance"
+            return self.reply(200, success)
         self.reply(404, {"code":"Unsupported"})
 
-    do_DELETE = do_POST = do_GET = do_PUT = dispatch
+    do_DELETE = do_POST = do_GET = do_PATCH = do_PUT = dispatch
 
 
 @pytest.fixture
@@ -127,8 +129,8 @@ def service():
 
 def test_bound_tasks_and_file_sources(service, tmp_path):
     _, _, client = service
-    assert client.Team.list(page_size=1).next_items()[0].team_name == "example"
-    assert asyncio.run(client.AsyncTeam.list(page_size=1).next_items())[0].team_id == "team"
+    assert client.Team.list(max_results=1).next_items()[0].name == "example"
+    assert asyncio.run(client.AsyncTeam.list(max_results=1).next_items())[0].team_id == "team"
     assert {key for key in vars(client) if "Sandbox" in key} == {"Sandbox", "AsyncSandbox"}
     for cls in (client.Sandbox, client.AsyncSandbox):
         assert not hasattr(cls, "run_code")
@@ -193,24 +195,16 @@ def test_recipe_submission_and_terminal_branches(service, async_resource):
             result = template.create("demo", team_id="team", build_config=item)
             return asyncio.run(result) if async_resource else result
 
-        if __version__ == "0.0.1rc0":
-            with pytest.raises(PreviewUnsupportedError) as error:
-                submit()
-            assert error.value.operation_id == "createTemplateV2"
-        else:
-            assert submit().template_id == "tpl"
-    if __version__ == "0.0.1rc0":
-        assert server.calls == []
-    else:
-        base = {"image": "repo/image", "registryConfig": {"authConfig": {
-            "userName": "reader", "password": "test-only",
-        }}}
-        assert [data["buildConfig"] for _, _, data in server.calls] == [
-            {**base, "steps": early_steps, "readyCommand": "check-early"},
-            {**base, "steps": early_steps + [{"type": "RUN", "args": ["three"]}],
-             "startCommand": "serve", "readyCommand": wait_for_port(8000).get_cmd()},
-            {"image": "repo/other"},
-        ]
+        assert submit().template.template_id == "tpl"
+    base = {"image": "repo/image", "registryConfig": {"authConfig": {
+        "userName": "reader", "password": "test-only",
+    }}}
+    assert [data["buildConfig"] for _, _, data in server.calls] == [
+        {**base, "steps": early_steps, "readyCommand": "check-early"},
+        {**base, "steps": early_steps + [{"type": "RUN", "args": ["three"]}],
+         "startCommand": "serve", "readyCommand": wait_for_port(8000).get_cmd()},
+        {"image": "repo/other"},
+    ]
 
 
 def test_file_content_reaches_certificate_fields_and_closes_on_error(service, tmp_path):
@@ -221,9 +215,9 @@ def test_file_content_reaches_certificate_fields_and_closes_on_error(service, tm
     path.write_bytes(cert)
     config = {"cert_name": "new", "certificate": FileContent.from_path(path, encoding="ascii"),
               "private_key": FileContent.from_base64(base64.b64encode(key), encoding="ascii")}
-    result = client.CustomDomain.update(domain_name="example.test", cert_config=config)
-    assert result.cert_config.cert_name == "new"
-    assert server.calls == [("UpdateCustomDomain", "/pop/2026-08-20/custom-domains/example.test", {
+    result = client.CustomDomain.update(domain="example.test", cert_config=config)
+    assert result.custom_domain.cert_config.cert_name == "new"
+    assert server.calls == [("UpdateCustomDomain", "/pop/2026-12-15/customDomains/example.test", {
         "certConfig": {"certName": "new", "certificate": cert.decode("ascii"),
                        "privateKey": key.decode("ascii")},
     })]
@@ -267,12 +261,12 @@ def test_warm_pool_last_page_preserves_null_and_omitted_cursor(service, async_re
     resource = client.AsyncWarmPool if async_resource else client.WarmPool
 
     async def read():
-        for cursor, rows in ((None, []), (None, [{"templateID": "tpl"}]), (UNSET, []), (42, [])):
+        for cursor, rows in ((None, []), (None, [{"templateId": "tpl"}]), (UNSET, []), (42, [])):
             server.warm_pool_page = {"warmPools": rows, "maxResults": 10}
             if cursor is not UNSET:
                 server.warm_pool_page["nextToken"] = cursor
             pager = resource.list(team_id="team")
-            if cursor == 42:
+            if cursor == 42 or cursor is UNSET:
                 with pytest.raises(CloudResponseContractError) as error:
                     if async_resource:
                         await pager.next_items()
@@ -281,20 +275,16 @@ def test_warm_pool_last_page_preserves_null_and_omitted_cursor(service, async_re
                 assert error.value.field_path == "$.nextToken"
                 continue
             result = await pager.next_items() if async_resource else pager.next_items()
-            assert [item.template_id for item in result] == [row["templateID"] for row in rows]
+            assert [item.template_id for item in result] == [row["templateId"] for row in rows]
             assert not pager.has_next and pager.last_result.next_token is cursor
-        with pytest.raises(ValueError):
-            resource.list(team_id="team", next_token=None)
+        server.warm_pool_page = {"warmPools": [], "nextToken": None}
+        pager = resource.list(team_id="team", next_token=None)
+        assert (await pager.next_items() if async_resource else pager.next_items()) == []
     asyncio.run(read())
 
 
 def test_branch_control_contract(service):
     server, url, client = service
-    if __version__ == "0.0.1rc0":
-        with pytest.raises(PreviewUnsupportedError) as exc:
-            client.Sandbox.create(template_id="template", team_id="team")
-        assert exc.value.operation_id == "createSandbox" and server.calls == []
-        return
     assert __version__ == "0.0.1"
     sb = client.Sandbox.create(template_id="template", team_id="team", env_vars={"LANG":"C"})
     try:
@@ -320,16 +310,11 @@ def test_branch_control_contract(service):
         assert "team_id" not in inspect.signature(sb.kill).parameters
     finally:
         sb.kill()
-    assert [action for action, _, _ in server.calls] == ["createSandbox","connectSandbox","connectSandbox","deleteSandbox"]
+    assert [action for action, _, _ in server.calls] == ["CreateSandbox","ConnectSandbox","ConnectSandbox","DeleteSandbox"]
 
 
 def test_async_target_handle(service):
     _, url, client = service
-    if __version__ == "0.0.1rc0":
-        with pytest.raises(PreviewUnsupportedError):
-            asyncio.run(client.AsyncSandbox.connect("instance", team_id="team"))
-        return
-
     async def use():
         sb = await client.AsyncSandbox.connect("instance", team_id="team")
         assert isinstance(sb, client.AsyncSandbox)

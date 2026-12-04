@@ -1,0 +1,1080 @@
+{
+  "date": "2026-12-04",
+  "api_version": "2026-12-15",
+  "input_sha256": "975a5c6fc57a4cb2681defcb11b06ea3768c1d6189b1ac3184aa0f51dd9cd170",
+  "target_wheel_sha256": "50d82c18f364c410dce07bf325933c029130f57560bfd45264bbef0b56c317af",
+  "target_endpoint": "sandbox.cn-hangzhou.aliyuncs.com",
+  "legacy_baseline": {
+    "http_status": 200,
+    "code": "200",
+    "team_list_nonempty": true
+  },
+  "controls": [
+    {
+      "sdk": "Quota.list",
+      "action": "ListQuota",
+      "signed_local_http": {
+        "sync": "passed",
+        "async": "passed"
+      },
+      "target_cloud": {
+        "sync": {
+          "http": 400,
+          "code": "InvalidVersion"
+        },
+        "async": {
+          "http": 400,
+          "code": "InvalidVersion"
+        }
+      }
+    },
+    {
+      "sdk": "Quota.delete",
+      "action": "DeleteTeamQuota",
+      "signed_local_http": {
+        "sync": "passed",
+        "async": "passed"
+      },
+      "target_cloud": {
+        "sync": "not run against an available target",
+        "async": "not run against an available target"
+      }
+    },
+    {
+      "sdk": "Quota.get_info",
+      "action": "GetTeamQuota",
+      "signed_local_http": {
+        "sync": "passed",
+        "async": "passed"
+      },
+      "target_cloud": {
+        "sync": {
+          "http": 400,
+          "code": "InvalidVersion"
+        },
+        "async": {
+          "http": 400,
+          "code": "InvalidVersion"
+        }
+      }
+    },
+    {
+      "sdk": "Quota.update",
+      "action": "UpdateTeamQuota",
+      "signed_local_http": {
+        "sync": "passed",
+        "async": "passed"
+      },
+      "target_cloud": {
+        "sync": "not run against an available target",
+        "async": "not run against an available target"
+      }
+    },
+    {
+      "sdk": "CustomDomain.create",
+      "action": "CreateCustomDomain",
+      "signed_local_http": {
+        "sync": "passed",
+        "async": "passed"
+      },
+      "target_cloud": {
+        "sync": "not run against an available target",
+        "async": "not run against an available target"
+      }
+    },
+    {
+      "sdk": "CustomDomain.list",
+      "action": "ListCustomDomains",
+      "signed_local_http": {
+        "sync": "passed",
+        "async": "passed"
+      },
+      "target_cloud": {
+        "sync": {
+          "http": 400,
+          "code": "InvalidVersion"
+        },
+        "async": {
+          "http": 400,
+          "code": "InvalidVersion"
+        }
+      }
+    },
+    {
+      "sdk": "CustomDomain.delete",
+      "action": "DeleteCustomDomain",
+      "signed_local_http": {
+        "sync": "passed",
+        "async": "passed"
+      },
+      "target_cloud": {
+        "sync": "not run against an available target",
+        "async": "not run against an available target"
+      }
+    },
+    {
+      "sdk": "CustomDomain.get_info",
+      "action": "GetCustomDomain",
+      "signed_local_http": {
+        "sync": "passed",
+        "async": "passed"
+      },
+      "target_cloud": {
+        "sync": "not run against an available target",
+        "async": "not run against an available target"
+      }
+    },
+    {
+      "sdk": "CustomDomain.update",
+      "action": "UpdateCustomDomain",
+      "signed_local_http": {
+        "sync": "passed",
+        "async": "passed"
+      },
+      "target_cloud": {
+        "sync": "not run against an available target",
+        "async": "not run against an available target"
+      }
+    },
+    {
+      "sdk": "ApiKey.create",
+      "action": "CreateApiKey",
+      "signed_local_http": {
+        "sync": "passed",
+        "async": "passed"
+      },
+      "target_cloud": {
+        "sync": "not run against an available target",
+        "async": "not run against an available target"
+      }
+    },
+    {
+      "sdk": "ApiKey.list",
+      "action": "ListApiKeys",
+      "signed_local_http": {
+        "sync": "passed",
+        "async": "passed"
+      },
+      "target_cloud": {
+        "sync": {
+          "http": 400,
+          "code": "InvalidVersion"
+        },
+        "async": {
+          "http": 400,
+          "code": "InvalidVersion"
+        }
+      }
+    },
+    {
+      "sdk": "Team.create",
+      "action": "CreateTeam",
+      "signed_local_http": {
+        "sync": "passed",
+        "async": "passed"
+      },
+      "target_cloud": {
+        "sync": "not run against an available target",
+        "async": "not run against an available target"
+      }
+    },
+    {
+      "sdk": "Team.list",
+      "action": "ListTeams",
+      "signed_local_http": {
+        "sync": "passed",
+        "async": "passed"
+      },
+      "target_cloud": {
+        "sync": {
+          "http": 400,
+          "code": "InvalidVersion"
+        },
+        "async": {
+          "http": 400,
+          "code": "InvalidVersion"
+        }
+      }
+    },
+    {
+      "sdk": "ApiKey.delete",
+      "action": "DeleteApiKey",
+      "signed_local_http": {
+        "sync": "passed",
+        "async": "passed"
+      },
+      "target_cloud": {
+        "sync": "not run against an available target",
+        "async": "not run against an available target"
+      }
+    },
+    {
+      "sdk": "ApiKey.get_info",
+      "action": "DescribeApiKey",
+      "signed_local_http": {
+        "sync": "passed",
+        "async": "passed"
+      },
+      "target_cloud": {
+        "sync": "not run against an available target",
+        "async": "not run against an available target"
+      }
+    },
+    {
+      "sdk": "ApiKey.update",
+      "action": "UpdateApiKey",
+      "signed_local_http": {
+        "sync": "passed",
+        "async": "passed"
+      },
+      "target_cloud": {
+        "sync": "not run against an available target",
+        "async": "not run against an available target"
+      }
+    },
+    {
+      "sdk": "Team.delete",
+      "action": "DeleteTeam",
+      "signed_local_http": {
+        "sync": "passed",
+        "async": "passed"
+      },
+      "target_cloud": {
+        "sync": "not run against an available target",
+        "async": "not run against an available target"
+      }
+    },
+    {
+      "sdk": "Team.get_info",
+      "action": "GetTeam",
+      "signed_local_http": {
+        "sync": "passed",
+        "async": "passed"
+      },
+      "target_cloud": {
+        "sync": {
+          "http": 400,
+          "code": "InvalidVersion"
+        },
+        "async": {
+          "http": 400,
+          "code": "InvalidVersion"
+        }
+      }
+    },
+    {
+      "sdk": "Team.update",
+      "action": "UpdateTeam",
+      "signed_local_http": {
+        "sync": "passed",
+        "async": "passed"
+      },
+      "target_cloud": {
+        "sync": "not run against an available target",
+        "async": "not run against an available target"
+      }
+    },
+    {
+      "sdk": "ApiKey.reset",
+      "action": "ResetApiKey",
+      "signed_local_http": {
+        "sync": "passed",
+        "async": "passed"
+      },
+      "target_cloud": {
+        "sync": "not run against an available target",
+        "async": "not run against an available target"
+      }
+    },
+    {
+      "sdk": "Sandbox.create",
+      "action": "CreateSandbox",
+      "signed_local_http": {
+        "sync": "passed",
+        "async": "passed"
+      },
+      "target_cloud": {
+        "sync": "not run against an available target",
+        "async": "not run against an available target"
+      }
+    },
+    {
+      "sdk": "Sandbox.list",
+      "action": "ListSandboxes",
+      "signed_local_http": {
+        "sync": "passed",
+        "async": "passed"
+      },
+      "target_cloud": {
+        "sync": {
+          "http": 400,
+          "code": "InvalidVersion"
+        },
+        "async": {
+          "http": 400,
+          "code": "InvalidVersion"
+        }
+      }
+    },
+    {
+      "sdk": "Sandbox.get_info",
+      "action": "GetSandbox",
+      "signed_local_http": {
+        "sync": "passed",
+        "async": "passed"
+      },
+      "target_cloud": {
+        "sync": "not run against an available target",
+        "async": "not run against an available target"
+      }
+    },
+    {
+      "sdk": "Sandbox.kill",
+      "action": "DeleteSandbox",
+      "signed_local_http": {
+        "sync": "passed",
+        "async": "passed"
+      },
+      "target_cloud": {
+        "sync": "not run against an available target",
+        "async": "not run against an available target"
+      }
+    },
+    {
+      "sdk": "Sandbox.update",
+      "action": "UpdateSandbox",
+      "signed_local_http": {
+        "sync": "passed",
+        "async": "passed"
+      },
+      "target_cloud": {
+        "sync": "not run against an available target",
+        "async": "not run against an available target"
+      }
+    },
+    {
+      "sdk": "Sandbox.pause",
+      "action": "PauseSandbox",
+      "signed_local_http": {
+        "sync": "passed",
+        "async": "passed"
+      },
+      "target_cloud": {
+        "sync": "not run against an available target",
+        "async": "not run against an available target"
+      }
+    },
+    {
+      "sdk": "Sandbox.connect",
+      "action": "ConnectSandbox",
+      "signed_local_http": {
+        "sync": "passed",
+        "async": "passed"
+      },
+      "target_cloud": {
+        "sync": "not run against an available target",
+        "async": "not run against an available target"
+      }
+    },
+    {
+      "sdk": "Sandbox.allocate_l4_endpoint",
+      "action": "AllocateSandboxL4Endpoint",
+      "signed_local_http": {
+        "sync": "passed",
+        "async": "passed"
+      },
+      "target_cloud": {
+        "sync": "not run against an available target",
+        "async": "not run against an available target"
+      }
+    },
+    {
+      "sdk": "Template.create",
+      "action": "CreateTemplate",
+      "signed_local_http": {
+        "sync": "passed",
+        "async": "passed"
+      },
+      "target_cloud": {
+        "sync": "not run against an available target",
+        "async": "not run against an available target"
+      }
+    },
+    {
+      "sdk": "Template.list",
+      "action": "ListTemplates",
+      "signed_local_http": {
+        "sync": "passed",
+        "async": "passed"
+      },
+      "target_cloud": {
+        "sync": {
+          "http": 400,
+          "code": "InvalidVersion"
+        },
+        "async": {
+          "http": 400,
+          "code": "InvalidVersion"
+        }
+      }
+    },
+    {
+      "sdk": "Template.delete",
+      "action": "DeleteTemplate",
+      "signed_local_http": {
+        "sync": "passed",
+        "async": "passed"
+      },
+      "target_cloud": {
+        "sync": "not run against an available target",
+        "async": "not run against an available target"
+      }
+    },
+    {
+      "sdk": "Template.get_info",
+      "action": "GetTemplate",
+      "signed_local_http": {
+        "sync": "passed",
+        "async": "passed"
+      },
+      "target_cloud": {
+        "sync": "not run against an available target",
+        "async": "not run against an available target"
+      }
+    },
+    {
+      "sdk": "Template.update",
+      "action": "UpdateTemplate",
+      "signed_local_http": {
+        "sync": "passed",
+        "async": "passed"
+      },
+      "target_cloud": {
+        "sync": "not run against an available target",
+        "async": "not run against an available target"
+      }
+    },
+    {
+      "sdk": "TemplateCache.create",
+      "action": "CreateTemplateCache",
+      "signed_local_http": {
+        "sync": "passed",
+        "async": "passed"
+      },
+      "target_cloud": {
+        "sync": "not run against an available target",
+        "async": "not run against an available target"
+      }
+    },
+    {
+      "sdk": "TemplateCache.list",
+      "action": "ListTemplateCache",
+      "signed_local_http": {
+        "sync": "passed",
+        "async": "passed"
+      },
+      "target_cloud": {
+        "sync": {
+          "http": 400,
+          "code": "InvalidVersion"
+        },
+        "async": {
+          "http": 400,
+          "code": "InvalidVersion"
+        }
+      }
+    },
+    {
+      "sdk": "WarmPool.create",
+      "action": "CreateWarmPool",
+      "signed_local_http": {
+        "sync": "passed",
+        "async": "passed"
+      },
+      "target_cloud": {
+        "sync": "not run against an available target",
+        "async": "not run against an available target"
+      }
+    },
+    {
+      "sdk": "WarmPool.list",
+      "action": "ListWarmPools",
+      "signed_local_http": {
+        "sync": "passed",
+        "async": "passed"
+      },
+      "target_cloud": {
+        "sync": {
+          "http": 400,
+          "code": "InvalidVersion"
+        },
+        "async": {
+          "http": 400,
+          "code": "InvalidVersion"
+        }
+      }
+    },
+    {
+      "sdk": "TemplateCache.delete",
+      "action": "DeleteTemplateCache",
+      "signed_local_http": {
+        "sync": "passed",
+        "async": "passed"
+      },
+      "target_cloud": {
+        "sync": "not run against an available target",
+        "async": "not run against an available target"
+      }
+    },
+    {
+      "sdk": "TemplateCache.get_info",
+      "action": "DescribeTemplateCache",
+      "signed_local_http": {
+        "sync": "passed",
+        "async": "passed"
+      },
+      "target_cloud": {
+        "sync": "not run against an available target",
+        "async": "not run against an available target"
+      }
+    },
+    {
+      "sdk": "WarmPool.delete",
+      "action": "DeleteWarmPool",
+      "signed_local_http": {
+        "sync": "passed",
+        "async": "passed"
+      },
+      "target_cloud": {
+        "sync": "not run against an available target",
+        "async": "not run against an available target"
+      }
+    },
+    {
+      "sdk": "WarmPool.get_info",
+      "action": "DescribeWarmPool",
+      "signed_local_http": {
+        "sync": "passed",
+        "async": "passed"
+      },
+      "target_cloud": {
+        "sync": "not run against an available target",
+        "async": "not run against an available target"
+      }
+    },
+    {
+      "sdk": "WarmPool.update",
+      "action": "UpdateWarmPool",
+      "signed_local_http": {
+        "sync": "passed",
+        "async": "passed"
+      },
+      "target_cloud": {
+        "sync": "not run against an available target",
+        "async": "not run against an available target"
+      }
+    },
+    {
+      "sdk": "Snapshot.create",
+      "action": "CreateSnapshot",
+      "signed_local_http": {
+        "sync": "passed",
+        "async": "passed"
+      },
+      "target_cloud": {
+        "sync": "not run against an available target",
+        "async": "not run against an available target"
+      }
+    },
+    {
+      "sdk": "Snapshot.list",
+      "action": "ListSnapshots",
+      "signed_local_http": {
+        "sync": "passed",
+        "async": "passed"
+      },
+      "target_cloud": {
+        "sync": {
+          "http": 400,
+          "code": "InvalidVersion"
+        },
+        "async": {
+          "http": 400,
+          "code": "InvalidVersion"
+        }
+      }
+    },
+    {
+      "sdk": "Snapshot.delete",
+      "action": "DeleteSnapshot",
+      "signed_local_http": {
+        "sync": "passed",
+        "async": "passed"
+      },
+      "target_cloud": {
+        "sync": "not run against an available target",
+        "async": "not run against an available target"
+      }
+    },
+    {
+      "sdk": "Snapshot.get_info",
+      "action": "GetSnapshot",
+      "signed_local_http": {
+        "sync": "passed",
+        "async": "passed"
+      },
+      "target_cloud": {
+        "sync": "not run against an available target",
+        "async": "not run against an available target"
+      }
+    },
+    {
+      "sdk": "Volume.create",
+      "action": "CreateVolume",
+      "signed_local_http": {
+        "sync": "passed",
+        "async": "passed"
+      },
+      "target_cloud": {
+        "sync": "not run against an available target",
+        "async": "not run against an available target"
+      }
+    },
+    {
+      "sdk": "Volume.list",
+      "action": "ListVolumes",
+      "signed_local_http": {
+        "sync": "passed",
+        "async": "passed"
+      },
+      "target_cloud": {
+        "sync": {
+          "http": 400,
+          "code": "InvalidVersion"
+        },
+        "async": {
+          "http": 400,
+          "code": "InvalidVersion"
+        }
+      }
+    },
+    {
+      "sdk": "Volume.delete",
+      "action": "DeleteVolume",
+      "signed_local_http": {
+        "sync": "passed",
+        "async": "passed"
+      },
+      "target_cloud": {
+        "sync": "not run against an available target",
+        "async": "not run against an available target"
+      }
+    },
+    {
+      "sdk": "Volume.get_info",
+      "action": "GetVolume",
+      "signed_local_http": {
+        "sync": "passed",
+        "async": "passed"
+      },
+      "target_cloud": {
+        "sync": "not run against an available target",
+        "async": "not run against an available target"
+      }
+    },
+    {
+      "sdk": "Volume.update",
+      "action": "UpdateVolume",
+      "signed_local_http": {
+        "sync": "passed",
+        "async": "passed"
+      },
+      "target_cloud": {
+        "sync": "not run against an available target",
+        "async": "not run against an available target"
+      }
+    }
+  ],
+  "workstation_data_only": {
+    "wheel_sha256": "ffa9ef847402bf993c7861c6472328fab2edb4014d40bf72915b641f2870feb6",
+    "binding": "A local target-shaped connection object holding real current-service instance credentials and a confirmed envd version and origin.",
+    "observed": {
+      "create": 201,
+      "delete": 204,
+      "envd_version": "0.5.2",
+      "independent_final_get": 404,
+      "independent_get": 200,
+      "real_data_return": {
+        "read": [
+          "bytearray",
+          "bytearray(b'agent-sandbox\\n')"
+        ],
+        "write": [
+          "WriteInfo",
+          "/tmp/sdk-contract-example.bin"
+        ]
+      },
+      "region": "cn-hangzhou",
+      "workers": {
+        "target-async": 1,
+        "target-sync": 1
+      }
+    },
+    "sync": {
+      "binding": "fixture-target-envelope-real-current-envd",
+      "envd_version": "0.5.2",
+      "methods": {
+        "D01": {
+          "status": "PASS"
+        },
+        "D02": {
+          "authorized_http": 200,
+          "status": "PASS",
+          "url_only_http": 403
+        },
+        "D03": {
+          "authorized_http": 201,
+          "status": "PASS",
+          "url_only_http": 403
+        },
+        "D04": {
+          "status": "PASS"
+        },
+        "D05": {
+          "category": "timed out",
+          "error": "TimeoutException",
+          "status": "FAIL"
+        },
+        "D06": {
+          "category": "timed out",
+          "error": "TimeoutException",
+          "status": "FAIL"
+        },
+        "D07": {
+          "error": "ConnectError",
+          "rpc_code": "INTERNAL",
+          "status": "FAIL"
+        },
+        "D08": {
+          "error": "ConnectError",
+          "rpc_code": "INTERNAL",
+          "status": "FAIL"
+        },
+        "D09": {
+          "error": "ConnectError",
+          "rpc_code": "INTERNAL",
+          "status": "FAIL"
+        },
+        "D10": {
+          "error": "ConnectError",
+          "rpc_code": "INTERNAL",
+          "status": "FAIL"
+        },
+        "D11": {
+          "error": "ConnectError",
+          "rpc_code": "INTERNAL",
+          "status": "FAIL"
+        },
+        "D12": {
+          "error": "ConnectError",
+          "rpc_code": "INTERNAL",
+          "status": "FAIL"
+        },
+        "D13": {
+          "error": "ConnectError",
+          "rpc_code": "INTERNAL",
+          "status": "FAIL"
+        },
+        "D14": {
+          "error": "ConnectError",
+          "rpc_code": "INTERNAL",
+          "status": "FAIL"
+        },
+        "D15": {
+          "error": "ConnectError",
+          "rpc_code": "INTERNAL",
+          "status": "FAIL"
+        },
+        "D16": {
+          "error": "ConnectError",
+          "rpc_code": "INTERNAL",
+          "status": "FAIL"
+        },
+        "D17": {
+          "error": "RemoteProtocolError",
+          "status": "FAIL"
+        },
+        "D18": {
+          "error": "RemoteProtocolError",
+          "status": "FAIL"
+        },
+        "D19": {
+          "error": "ConnectError",
+          "rpc_code": "INTERNAL",
+          "status": "FAIL"
+        },
+        "D20": {
+          "error": "ConnectError",
+          "rpc_code": "UNAVAILABLE",
+          "status": "FAIL"
+        },
+        "D21": {
+          "error": "RemoteProtocolError",
+          "status": "FAIL"
+        },
+        "D22": {
+          "error": "RemoteProtocolError",
+          "status": "FAIL"
+        },
+        "D23": {
+          "error": "RemoteProtocolError",
+          "status": "FAIL"
+        },
+        "D24": {
+          "error": "ConnectError",
+          "rpc_code": "UNAVAILABLE",
+          "status": "FAIL"
+        },
+        "D25": {
+          "error": "ConnectError",
+          "rpc_code": "UNAVAILABLE",
+          "status": "FAIL"
+        },
+        "H01": {
+          "error": "ConnectError",
+          "rpc_code": "INTERNAL",
+          "status": "FAIL"
+        },
+        "H02": {
+          "error": "ConnectError",
+          "rpc_code": "INTERNAL",
+          "status": "FAIL"
+        },
+        "H03": {
+          "error": "ConnectError",
+          "rpc_code": "INTERNAL",
+          "status": "FAIL"
+        },
+        "H04": {
+          "error": "ConnectError",
+          "rpc_code": "INTERNAL",
+          "status": "FAIL"
+        },
+        "H05": {
+          "error": "ConnectError",
+          "rpc_code": "INTERNAL",
+          "status": "FAIL"
+        },
+        "H06": {
+          "error": "ConnectError",
+          "rpc_code": "UNAVAILABLE",
+          "status": "FAIL"
+        },
+        "H07": {
+          "error": "ConnectError",
+          "rpc_code": "UNAVAILABLE",
+          "status": "FAIL"
+        },
+        "H08": {
+          "error": "RemoteProtocolError",
+          "status": "FAIL"
+        },
+        "H09": {
+          "status": "N/A"
+        },
+        "H10": {
+          "scope": "local-output-model",
+          "status": "PASS"
+        }
+      },
+      "mode": "sync",
+      "observations": {
+        "D02_authorized_http": 200,
+        "D02_url_only_http": 403,
+        "D03_authorized_http": 201,
+        "D03_stage": "url-with-instance-header",
+        "D03_url_only_http": 403
+      },
+      "version": "0.0.1"
+    },
+    "async": {
+      "binding": "fixture-target-envelope-real-current-envd",
+      "envd_version": "0.5.2",
+      "methods": {
+        "D01": {
+          "status": "PASS"
+        },
+        "D02": {
+          "authorized_http": 200,
+          "status": "PASS",
+          "url_only_http": 403
+        },
+        "D03": {
+          "authorized_http": 201,
+          "status": "PASS",
+          "url_only_http": 403
+        },
+        "D04": {
+          "status": "PASS"
+        },
+        "D05": {
+          "error": "CancelledError",
+          "status": "FAIL"
+        },
+        "D06": {
+          "category": "timed out",
+          "error": "TimeoutException",
+          "status": "FAIL"
+        },
+        "D07": {
+          "error": "CancelledError",
+          "status": "FAIL"
+        },
+        "D08": {
+          "error": "CancelledError",
+          "status": "FAIL"
+        },
+        "D09": {
+          "status": "PASS"
+        },
+        "D10": {
+          "error": "ConnectError",
+          "rpc_code": "INTERNAL",
+          "status": "FAIL"
+        },
+        "D11": {
+          "error": "ConnectError",
+          "rpc_code": "INTERNAL",
+          "status": "FAIL"
+        },
+        "D12": {
+          "error": "ConnectError",
+          "rpc_code": "INTERNAL",
+          "status": "FAIL"
+        },
+        "D13": {
+          "error": "ConnectError",
+          "rpc_code": "INTERNAL",
+          "status": "FAIL"
+        },
+        "D14": {
+          "error": "ConnectError",
+          "rpc_code": "INTERNAL",
+          "status": "FAIL"
+        },
+        "D15": {
+          "error": "ConnectError",
+          "rpc_code": "INTERNAL",
+          "status": "FAIL"
+        },
+        "D16": {
+          "error": "ConnectError",
+          "rpc_code": "INTERNAL",
+          "status": "FAIL"
+        },
+        "D17": {
+          "error": "RemoteProtocolError",
+          "status": "FAIL"
+        },
+        "D18": {
+          "error": "RemoteProtocolError",
+          "status": "FAIL"
+        },
+        "D19": {
+          "error": "ConnectError",
+          "rpc_code": "INTERNAL",
+          "status": "FAIL"
+        },
+        "D20": {
+          "error": "ConnectError",
+          "rpc_code": "UNAVAILABLE",
+          "status": "FAIL"
+        },
+        "D21": {
+          "error": "RemoteProtocolError",
+          "status": "FAIL"
+        },
+        "D22": {
+          "error": "RemoteProtocolError",
+          "status": "FAIL"
+        },
+        "D23": {
+          "error": "RemoteProtocolError",
+          "status": "FAIL"
+        },
+        "D24": {
+          "error": "ConnectError",
+          "rpc_code": "UNAVAILABLE",
+          "status": "FAIL"
+        },
+        "D25": {
+          "error": "ConnectError",
+          "rpc_code": "UNAVAILABLE",
+          "status": "FAIL"
+        },
+        "H01": {
+          "error": "ConnectError",
+          "rpc_code": "INTERNAL",
+          "status": "FAIL"
+        },
+        "H02": {
+          "error": "ConnectError",
+          "rpc_code": "INTERNAL",
+          "status": "FAIL"
+        },
+        "H03": {
+          "error": "ConnectError",
+          "rpc_code": "INTERNAL",
+          "status": "FAIL"
+        },
+        "H04": {
+          "error": "ConnectError",
+          "rpc_code": "INTERNAL",
+          "status": "FAIL"
+        },
+        "H05": {
+          "error": "ConnectError",
+          "rpc_code": "INTERNAL",
+          "status": "FAIL"
+        },
+        "H06": {
+          "error": "ConnectError",
+          "rpc_code": "UNAVAILABLE",
+          "status": "FAIL"
+        },
+        "H07": {
+          "status": "N/A"
+        },
+        "H08": {
+          "status": "N/A"
+        },
+        "H09": {
+          "error": "RemoteProtocolError",
+          "status": "FAIL"
+        },
+        "H10": {
+          "scope": "local-output-model",
+          "status": "PASS"
+        }
+      },
+      "mode": "async",
+      "observations": {
+        "D02_authorized_http": 200,
+        "D02_url_only_http": 403,
+        "D03_authorized_http": 201,
+        "D03_stage": "url-with-instance-header",
+        "D03_url_only_http": 403
+      },
+      "version": "0.0.1"
+    }
+  },
+  "first_regional_setup": {
+    "create": 201,
+    "independent_get": 200,
+    "envd_version": "0.6.1",
+    "region": "cn-hangzhou",
+    "delete": 204,
+    "independent_final_get": 404,
+    "error": "RemoteProtocolError"
+  }
+}
