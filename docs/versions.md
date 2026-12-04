@@ -1,6 +1,6 @@
 # 从 0.0.1-preview 迁移到 0.0.1
 
-两版均为 Python 3.10+，导入名均为 `agent_sandbox_sdk`。`main` 分支的包版本为 `0.0.1rc0`，本文称 preview，对照源码为 `c5672dd`。`0.0.1` 分支使用 POP API `2026-12-15`。版本号标识合同，地域端点实际部署的 API 版本决定能否调用。所有云资源都改走新版本，包括曾经可以用 RAM 查询的 Team、Quota 和 Volume。
+两版均要求 Python 3.10+，导入名均为 `agent_sandbox_sdk`。本文对照 preview 安装包 `0.0.1rc0`（源码 `6afa95a`）与采用 POP API `2026-12-15` 的 `0.0.1` 实现（源码 `acecb7d`）。新版的全部云资源，包括 Team、Quota 和 Volume，都使用新 POP 版本。请确认阿里云在所选地域已提供该版本。[Preview 源码](https://github.com/Alibaba-Agent-Sandbox/agent-sandbox-python-sdk/tree/6afa95aca7795403df6392fc3550a465f6c0d0ba) · [0.0.1 源码](https://github.com/Alibaba-Agent-Sandbox/agent-sandbox-python-sdk/tree/acecb7de119f88abafa2693e239fcbac1c4b27aa)
 
 | 需要迁移的部分 | preview | 0.0.1 |
 | --- | --- | --- |
@@ -10,20 +10,36 @@
 
 按同步与异步算同一项，不将资源构造器和属性另计，preview 是 46 + 25 + 22 = 93 个条目，目标版是 51 + 25 + 21 = 97 个条目。这里计数的是公开入口，云端服务需按目标账号、地域和模板分别提供对应能力。
 
+### 自定义域名、资源治理和监控
+
+| 任务 | preview 的调用入口 | 0.0.1 的调用入口 |
+| --- | --- | --- |
+| 管理自定义域名和证书 | 原生 POP | `client.CustomDomain` 和 `client.AsyncCustomDomain` 的 [create、list、get_info、update、delete](#customdomain) |
+| 将资源移入资源组 | 原生 POP `ChangeResourceGroup`，移动 Team 时传 `resourceType="Team"` | 原生 POP `ChangeResourceGroup` |
+| 独立查询、添加、移除资源标签 | 原生 POP | 原生 POP `ListTagResources`、`TagResources`、`UntagResources` |
+| 查询指标 | 原生 POP | 原生 POP `GetMetricData` |
+| 查询资源用量 | 原生 POP | 原生 POP `GetResourceUsage` |
+
+资源自身声明的字段仍可在相应方法中使用。例如，两版的 `client.Team.list(resource_group_id=...)` 都能按资源组筛选团队，`client.Snapshot.create(..., resource_tags=...)` 都能在创建时附带标签。单个团队的配额用量可从 `client.Quota.get_info(...).usage` 读取，两个版本的查询参数见 [Quota 对照](#quota)。
+
 ## 安装和凭据
 
-在新的 Python 虚拟环境中从 `0.0.1` 分支安装，保留旧环境处理仍依赖 preview 的任务。
+在新的 Python 虚拟环境中安装本文对照的固定提交，保留原环境处理仍依赖 preview 的任务。
 
 ```bash
-git clone --branch 0.0.1 --single-branch https://github.com/Alibaba-Agent-Sandbox/agent-sandbox-python-sdk.git
-cd agent-sandbox-python-sdk
 python3 -m venv .venv
 . .venv/bin/activate
-python -m pip install .
-python -c 'import agent_sandbox_sdk as sdk; print(sdk.__version__)'
+python -m pip install "git+https://github.com/Alibaba-Agent-Sandbox/agent-sandbox-python-sdk.git@acecb7de119f88abafa2693e239fcbac1c4b27aa"
+python - <<'PY'
+from inspect import signature
+from agent_sandbox_sdk import AgentSandbox, __version__
+
+client = AgentSandbox(endpoint="sandbox.cn-hangzhou.aliyuncs.com")
+print(__version__, "name" in signature(client.Team.create).parameters)
+PY
 ```
 
-本地输出版本应为 `0.0.1`。已有 wheel 时也可将安装命令中的 `.` 替换为本地 wheel 路径。
+这项本机检查会打印 `0.0.1 True`。`True` 表示 `Team.create` 接受新版合同的 `name` 参数。已有从同一提交构建的 wheel 时，也可将文件路径传给 `python -m pip install`。
 
 | 配置 / 令牌 | preview 的来源与用途 | 0.0.1 的处理 |
 | --- | --- | --- |
@@ -75,7 +91,6 @@ print([(item.team_id, item.name) for item in items])
 | Snapshot | 创建新增 `client_token` 和 `snapshot_retention`（秒，实际保留功能需服务端支持）。源实例须由新 POP 入口创建。四个操作的 Team 都在路径；资源列表仍可按源实例、名称、资源组、资源标签筛选。 | 详情/创建使用 `result.snapshot`，目标响应根不再含旧 `success`、`http_status_code`。列表仅声明 `snapshots`、`next_token`、`max_results`，读取 HTTP 状态和请求 ID 用分页器的 `last_metadata`。 |
 | TemplateCache、WarmPool | 缓存和池都以 `team_id`、`template_id` 确认归属。新缓存列表的 Team 在路径；创建/更新池继续使用 `capacity_policy.min_ready_sandboxes` 及可选 `scheduled_policies`。 | 缓存读 `result.template_cache`，池读 `result.warm_pool`。池的列表项仅有配置、删除状态等摘要；就绪数、准备中数量、错误等从详情读。删除池返回 HTTP 202，按 `Retry-After` 等待后在同 Team 查询；服务记录的 `404 WarmPoolNotFound` 表示清理完成。 |
 | CustomDomain | preview 通过原生阿里云 SDK 使用，此版提供 `create/list/get_info/update/delete`；路径字段为 `domain`。写入或替换证书时同时提交 JSON 中的 PEM 证书和匹配的 RSA 私钥，可显式从本地路径或 Base64 转换。 | 详情/创建/更新读 `result.custom_domain.domain`、`cert_config`、`tls_config` 等。私钥为写入凭据。域名解析、证书链及数据面的 TLS 仍需按部署配置。 |
-| 资源标签、资源组、指标、用量 | `GetMetricData`、`GetResourceUsage`、`ChangeResourceGroup`、`ListTagResources`、`TagResources`、`UntagResources` 均保留为直接使用的 POP 操作，两版没有这六项的独立 SDK 方法。 | 新合同仍保留业务资源上的 `resource_group_id`、`resource_tags`、配额 `usage`。它们使用各资源声明的结构及作用域。 |
 
 ```python
 # 两个独立版本环境中的同一项团队操作

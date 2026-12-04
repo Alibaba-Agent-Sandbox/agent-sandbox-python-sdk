@@ -2,6 +2,7 @@
 
 | Task | Current entry |
 | --- | --- |
+| Identify the target build used by the migration guide and check native POP resource ownership | [Decision](notes/implemented/process/2026-12-04-target-migration-directory.md), [branch and wheel checks](evidence/verify/2026-12-04-target-migration-directory.md) |
 | Scope, version branches, public sandbox types and field ownership | [Implementation decision](notes/implemented/feature/2026-12-02-python-sdk.md) |
 | Code, installation, contract and end-to-end results | [Version verification](evidence/verify/2026-12-02-python-sdk.md) |
 | Base E2B methods, local protocol exercise and live envd test | [Data verification](evidence/verify/2026-12-02-envd.md) |
