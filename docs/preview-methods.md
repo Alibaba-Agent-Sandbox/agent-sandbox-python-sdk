@@ -1,6 +1,6 @@
 # 0.0.1-preview 方法手册与返回示例
 
-本页适用于 `agent-sandbox-python-sdk==0.0.1rc0` 和 `e2b==2.51.0`。示例按 Python 交互环境展示调用、返回对象和读取字段后的值。字段值来自实际调用或既有云测中逐字段核对过的返回值。云端示例取自杭州极速版。本地转换示例使用实际文件、配方或响应对象。输出中的 `<sandbox-id>` 等尖括号内容是脱敏值，列表推导式和字典推导式只展示代码选出的字段。
+以下示例使用 `agent-sandbox-python-sdk==0.0.1rc0` 和 `e2b==2.51.0`。每段“输入”都给出具体调用。“运行输出”是代码打印的 Python 值。实例、分页器和句柄会保留各自的类型；示例通过公开属性取值，打印出的字典或列表展示所选字段。杭州极速版的输出中，`<sandbox-id-1>` 等尖括号标记替代了资源标识或其他敏感值。对象表示中的 `<memory-address>` 替换了 Python 进程内的地址。本地文件和模板配方示例直接在 Python 中运行。
 
 | 找到需要的方法 | 适用范围 |
 | --- | --- |
@@ -37,25 +37,29 @@ client = AgentSandbox(endpoint="sandbox.cn-hangzhou.aliyuncs.com")
 
 ### `Sandbox.create`
 
-在指定 Team 创建实例并返回 Sandbox。通过 `sb.sandbox_id` 取得实例 ID，`sb.result` 保存连接信息。完成任务后用 `sb.kill()` 释放。可以用 `metadata` 保存自定义信息。服务保留 `fc.sandbox.*` 和 `layerTemplateMounts`。`test_marker` 是本例自定义的标记。
+在指定 Team 创建实例并返回 Sandbox。通过 `sb.sandbox_id` 取得实例 ID，`sb.result` 保存连接信息。完成任务后用 `sb.kill()` 释放。可以用 `metadata` 保存自定义信息。服务保留 `fc.sandbox.*` 和 `layerTemplateMounts`。
 
-**实际返回示例**
+**输入**
 
-```pycon
->>> from secrets import token_hex
->>> test_marker = 'return-values-' + token_hex(9)
->>> sb = client.Sandbox.create(
-...     template_id="base", team_id=team_id, timeout=180,
-...     metadata={"example": "return-values", "sdkAcceptance": test_marker},
-...     network={"allow_public_traffic": False},
-... )
->>> type(sb).__name__, type(sb.result).__name__
-('Sandbox', 'CurrentSandboxConnection')
->>> sb.sandbox_id, sb.result.envd_version
-('<sandbox-id>', '0.5.2')
+```python
+from secrets import token_hex
+
+run_marker = token_hex(8)
+sb = client.Sandbox.create(
+    template_id="python-hello-gen2", team_id=team_id, timeout=720,
+    metadata={"example": "preview-method-io", "io_run": run_marker},
+    network={"allow_public_traffic": False},
+)
+print({"sandbox_id": sb.sandbox_id, "domain": sb.result.domain, "envd_version": sb.result.envd_version})
 ```
 
-这是从 `base` 创建的同步实例。异步创建得到 `AsyncSandbox`，同样从 `sb.result.envd_version` 读取实例版本。
+**运行输出**
+
+```text
+{'sandbox_id': '<sandbox-id>', 'domain': 'cn-hangzhou.e2b.fc.aliyuncs.com', 'envd_version': '0.6.1'}
+```
+
+示例使用测试 Team 可访问、支持暂停的二代模板 `python-hello-gen2`。请将 `template_id` 换成你的 Team 可用的模板标识。返回的是绑定该实例的 `Sandbox`。可以直接用 `sb.files` 读写文件。异步创建返回 `AsyncSandbox`。
 
 服务调用 `POST /sandboxes`。返回类型为 `Sandbox / AsyncSandbox`。
 
@@ -86,32 +90,38 @@ client = AgentSandbox(endpoint="sandbox.cn-hangzhou.aliyuncs.com")
 
 逐页读取 `CurrentSandboxInfo`。兼容服务用响应头返回下一页游标。读取终态记录需显式筛选 `terminated`。刚删除的实例在列表中可能暂时查不到，对该 ID 查询详情时服务返回 404。
 
-**实际返回示例**
+**输入**
 
-在杭州显式查询终态，取一页，最多一条。下例读取同一次响应。
+```python
+from pprint import pprint
 
-```pycon
->>> pages = client.Sandbox.list(team_id=team_id, state=['terminated'], max_results=1)
->>> rows = pages.next_items()
->>> type(pages).__name__, type(rows).__name__, len(rows), type(rows[0]).__name__
-('CloudPaginator', 'list', 1, 'CurrentSandboxInfo')
->>> type(pages.last_result).__name__, pages.last_result.sandboxes is rows
-('CurrentSandboxPage', True)
->>> pages.last_metadata.status_code, pages.has_next, pages.next_token
-(200, True, '<next-token>')
->>> item = rows[0]
->>> [{'sandbox_id': s.sandbox_id, 'state': s.state,
-...   'template_id': s.template_id, 'envd_version': s.envd_version} for s in rows]
-[{'sandbox_id': '<sandbox-id>', 'state': 'terminated', 'template_id': 'base', 'envd_version': '0.5.2'}]
->>> item.started_at, item.end_at
-('2026-12-03T10:46:10.013576Z', '2026-12-03T10:49:10.013555Z')
->>> type(item.metadata).__name__, len(item.metadata)
-('dict', 5)
->>> {k: item.extra_fields[k] for k in ('cpuCount', 'memoryMB', 'diskSizeMB')}
-{'cpuCount': 2, 'memoryMB': 2048, 'diskSizeMB': 10240}
+pages = client.Sandbox.list(team_id=team_id, state=["terminated"], max_results=2)
+rows = pages.next_items()
+pprint([{
+    "sandbox_id": row.sandbox_id,
+    "state": row.state,
+    "template_id": row.template_id,
+    "envd_version": row.envd_version,
+    "started_at": row.started_at,
+} for row in rows], sort_dicts=False)
 ```
 
-这页有后续游标，可以再次调用 `pages.next_items()`。异步入口返回 `AsyncCloudPaginator`，用 `await pages.next_items()` 取得同类型的列表与元素。实例元数据可能含用户自定义内容，这里只展示类型和条目数。
+**运行输出**
+
+```text
+[{'sandbox_id': '<sandbox-id-1>',
+  'state': 'terminated',
+  'template_id': 'base',
+  'envd_version': '0.5.2',
+  'started_at': '2026-12-04T04:07:12.271708Z'},
+ {'sandbox_id': '<sandbox-id-2>',
+  'state': 'terminated',
+  'template_id': 'python-hello-gen2',
+  'envd_version': '0.6.1',
+  'started_at': '2026-12-04T03:53:55.076613Z'}]
+```
+
+`list()` 立即返回 `CloudPaginator`，调用 `next_items()` 才取到 `list[CurrentSandboxInfo]`。本次打印了这页两条记录的五个字段。整页在 `pages.last_result`（`CurrentSandboxPage`），继续翻页前检查 `pages.has_next`。
 
 服务调用 `GET /v2/sandboxes`。返回类型为 `CloudPaginator[CurrentSandboxInfo, CurrentSandboxPage]`。
 
@@ -128,21 +138,22 @@ client = AgentSandbox(endpoint="sandbox.cn-hangzhou.aliyuncs.com")
 
 用 info.state 读实例的生命周期状态。终止后的详情返回 404。检查实例内服务还可用已绑定的 sb.is_running() 检查 envd。
 
-**实际返回示例**
+**输入**
 
-```pycon
->>> info = client.Sandbox.get_info(sandbox_id, team_id=team_id)
->>> type(info).__name__, info.api_metadata.status_code
-('CurrentSandboxInfo', 200)
->>> info.sandbox_id, info.state, info.template_id, info.envd_version
-('<sandbox-id>', 'running', 'base', '0.5.2')
->>> info.started_at, info.end_at
-('2026-12-03T16:28:21.031805Z', '2026-12-03T16:30:24Z')
->>> {k: info.metadata[k] for k in ('example', 'sdkAcceptance')}
-{'example': 'return-values', 'sdkAcceptance': '<test-marker>'}
+```python
+info = client.Sandbox.get_info(sandbox_id, team_id=team_id)
+print({"sandbox_id": info.sandbox_id, "template_id": info.template_id, "state": info.state,
+       "envd_version": info.envd_version, "started_at": info.started_at, "end_at": info.end_at,
+       "metadata": {"example": info.metadata["example"]}})
 ```
 
-这里选取了测试创建实例时写入的两个元数据键。
+**运行输出**
+
+```text
+{'sandbox_id': '<sandbox-id>', 'template_id': 'python-hello-gen2', 'state': 'running', 'envd_version': '0.6.1', 'started_at': '2026-12-04T03:53:55.076613Z', 'end_at': '2026-12-04T04:05:55.076588Z', 'metadata': {'example': 'preview-method-io'}}
+```
+
+`info` 是 `CurrentSandboxInfo`。示例从实例的 `metadata` 读取创建时写入的 `example`。
 
 服务调用 `GET /sandboxes/{sandboxID}`。返回类型为 `CurrentSandboxInfo`。
 
@@ -155,15 +166,20 @@ client = AgentSandbox(endpoint="sandbox.cn-hangzhou.aliyuncs.com")
 
 删除有权限管理的实例。现行服务成功返回 HTTP 204，result.api_metadata.status_code 保留该状态码。可独立查询详情核实是否已删除。
 
-**实际返回示例**
+**输入**
 
-```pycon
->>> result = client.Sandbox.kill(sandbox_id, team_id=team_id)
->>> type(result).__name__, result.api_metadata.status_code
-('EmptyOperationResult', 204)
+```python
+result = client.Sandbox.kill(sandbox_id, team_id=team_id)
+print({"status_code": result.api_metadata.status_code, "extra_fields": result.extra_fields})
 ```
 
-该次删除的 HTTP 响应体为空。随后按相同 ID 查询详情，捕获到的 `CloudApiError.status_code` 为 `404`。
+**运行输出**
+
+```text
+{'status_code': 204, 'extra_fields': {}}
+```
+
+返回 `EmptyOperationResult`。示例输出读取该对象的两个字段。随后对同一 ID 调用 `get_info()` 得到 HTTP 404。
 
 服务调用 `DELETE /sandboxes/{sandboxID}`。返回类型为 `EmptyOperationResult`。
 
@@ -176,17 +192,20 @@ client = AgentSandbox(endpoint="sandbox.cn-hangzhou.aliyuncs.com")
 
 更新实例寿命，亦可另一次仅更新整个 network。两种更新各对应一次写入。指定多个组或提交 idle_timeout、volume_mounts 会在本地拒绝。网络生效应通过业务流量验证。
 
-**实际返回示例**
+**输入**
 
-```pycon
->>> result = client.Sandbox.update(sandbox_id, team_id=team_id, timeout=120)
->>> type(result).__name__, result.api_metadata.status_code
-('EmptyOperationResult', 204)
+```python
+result = sb.update(timeout=600)
+print({"status_code": result.api_metadata.status_code, "extra_fields": result.extra_fields})
 ```
 
-单独更新寿命和单独替换网络配置，两次调用都返回这种空结果对象。
+**运行输出**
 
-在杭州的独立网络用例中，关闭出网前 HTTPS 返回 200，关闭期间超时，恢复出网后重新返回 200。按规则注入请求头时 HTTP 服务收到了预期值，HTTPS 用例出现证书校验失败。
+```text
+{'status_code': 204, 'extra_fields': {}}
+```
+
+这次更新寿命返回 `EmptyOperationResult`，HTTP 204 的响应体为空。单独更新出网规则时，关闭后真实 HTTPS 请求超时，恢复后又返回 200。HTTP 请求头注入有成功样例，HTTPS 另有证书校验失败记录。
 
 服务调用 `POST /sandboxes/{sandboxID}/timeout 或 PUT /sandboxes/{sandboxID}/network`。返回类型为 `EmptyOperationResult`。
 
@@ -203,17 +222,20 @@ client = AgentSandbox(endpoint="sandbox.cn-hangzhou.aliyuncs.com")
 
 请求完整暂停。memory 可省略或传 True，指定 False 会使本地拒绝。暂停能力取决于模板和运行时。成功时返回空结果对象。
 
-**实际返回示例**
+**输入**
 
-二代 Linux 实例的成功调用返回以下对象。
-
-```pycon
->>> result = client.Sandbox.pause(sandbox_id, team_id=team_id)
->>> type(result).__name__, result.api_metadata.status_code
-('EmptyOperationResult', 204)
+```python
+result = sb.pause()
+print({"status_code": result.api_metadata.status_code, "extra_fields": result.extra_fields})
 ```
 
-随后同一实例的详情 `state` 为 `'paused'`。在 `base` 的失败案例中，捕获到 `CloudApiError`，`exc.status_code` 为 `400`。
+**运行输出**
+
+```text
+{'status_code': 204, 'extra_fields': {}}
+```
+
+该二代实例的详情随后返回 `paused`。`base` 模板的默认暂停请求在杭州返回过 HTTP 400。
 
 服务调用 `POST /sandboxes/{sandboxID}/pause`。返回类型为 `EmptyOperationResult`。
 
@@ -227,17 +249,21 @@ client = AgentSandbox(endpoint="sandbox.cn-hangzhou.aliyuncs.com")
 
 连接并可能恢复或续期实例，返回带真实连接响应的句柄。调用已有句柄的 sb.connect() 后，从该句柄重新取得 commands、files、pty。以前已保存的子对象继续使用原连接。支持 memory 省略或 True。运行中的重连和暂停后恢复是两个独立场景。按 ID 连接可使用 `sb = client.Sandbox.connect(sandbox_id, team_id=team_id, timeout=180)`。
 
-**实际返回示例**
+**输入**
 
-通过已绑定的 `base` 实例调用时，SDK 更新原有句柄。
-
-```pycon
->>> connected = sb.connect(timeout=180)
->>> type(connected).__name__, connected is sb, connected.sandbox_id, connected.team_id
-('Sandbox', True, '<sandbox-id>', '<team-id>')
+```python
+connected = sb.connect(timeout=600)
+print({"sandbox_id": connected.sandbox_id, "envd_version": connected.result.envd_version,
+       "same_object": connected is sb})
 ```
 
-另一次二代实例恢复后，详情的 `state` 为 `'running'`，先前写入的 47 字节可完整读回。
+**运行输出**
+
+```text
+{'sandbox_id': '<sandbox-id>', 'envd_version': '0.6.1', 'same_object': True}
+```
+
+同一实例恢复后，`get_info().state` 为 `running`，并读回了暂停前写入的文件内容 `preview-data`。
 
 服务调用 `POST /sandboxes/{sandboxID}/connect`。返回类型为 `Sandbox / AsyncSandbox`。
 
@@ -252,17 +278,17 @@ client = AgentSandbox(endpoint="sandbox.cn-hangzhou.aliyuncs.com")
 
 preview 在发出请求前抛出 `PreviewUnsupportedError`。目标服务可为实例申请四层端点。
 
+**输入**
+
 ```python
 client.Sandbox.allocate_l4_endpoint(sandbox_id, team_id=team_id, internal_port=8080)
 ```
 
-**实际异常**
+**运行异常**
 
 ```text
 PreviewUnsupportedError: allocateSandboxL4Endpoint is unavailable in preview: the current public contract has no equivalent POP L4 allocation operation.
 ```
-
-异常对象的 `operation_id` 为 `'allocateSandboxL4Endpoint'`。
 
 | Python 参数 | 输入类型 | 传参 | 服务输入 | 用途 |
 | --- | --- | --- | --- | --- |
@@ -277,17 +303,17 @@ PreviewUnsupportedError: allocateSandboxL4Endpoint is unavailable in preview: th
 
 preview 在发出请求前抛出 `PreviewUnsupportedError`。本地配方可生成镜像及构建步骤。远端创建需要目标 Template API。
 
+**输入**
+
 ```python
-client.Template.create("reports", team_id=team_id, build_config={"image": image})
+client.Template.create("reports", team_id=team_id, build_config={"image": "python:3.12-slim"})
 ```
 
-**实际异常**
+**运行异常**
 
 ```text
 PreviewUnsupportedError: createTemplateV2 is unavailable in preview: the current create API cannot return the required complete template and plan.
 ```
-
-异常对象的 `operation_id` 为 `'createTemplateV2'`。
 
 | Python 参数 | 输入类型 | 传参 | 服务输入 | 用途 |
 | --- | --- | --- | --- | --- |
@@ -302,22 +328,18 @@ PreviewUnsupportedError: createTemplateV2 is unavailable in preview: the current
 
 preview 先返回分页器，首次取页时抛 PreviewUnsupportedError。目标服务接受 Team 范围的模板列表查询。
 
+**输入**
+
 ```python
 pages = client.Template.list(team_id=team_id)
 pages.next_items()
 ```
 
-**实际异常**
-
-第一次调用分页器的 `next_items()` 时触发此异常。
+**运行异常**
 
 ```text
 PreviewUnsupportedError: listTemplatesV2 is unavailable in preview: the current list API lacks the target resource-level RAM scope and plan projection.
 ```
-
-异常对象的 `operation_id` 为 `'listTemplatesV2'`。
-
-preview 调用结果为 `PreviewUnsupportedError`。异常发生在分页器首次取页时。
 
 | Python 参数 | 输入类型 | 传参 | 服务输入 | 用途 |
 | --- | --- | --- | --- | --- |
@@ -330,17 +352,17 @@ preview 调用结果为 `PreviewUnsupportedError`。异常发生在分页器首�
 
 preview 在发出请求前抛出 `PreviewUnsupportedError`。目标服务可以返回所选 Team 的模板详情。
 
+**输入**
+
 ```python
 client.Template.get_info(template_id, team_id=team_id)
 ```
 
-**实际异常**
+**运行异常**
 
 ```text
 PreviewUnsupportedError: getTemplateV2 is unavailable in preview: the current get API lacks the target resource-level RAM scope and required plan.
 ```
-
-异常对象的 `operation_id` 为 `'getTemplateV2'`。
 
 | Python 参数 | 输入类型 | 传参 | 服务输入 | 用途 |
 | --- | --- | --- | --- | --- |
@@ -351,17 +373,17 @@ PreviewUnsupportedError: getTemplateV2 is unavailable in preview: the current ge
 
 preview 在发出请求前抛出 `PreviewUnsupportedError`。目标服务可更新指定模板的构建配置、运行配置或套餐。
 
+**输入**
+
 ```python
 client.Template.update(template_id, team_id=team_id, plan="std")
 ```
 
-**实际异常**
+**运行异常**
 
 ```text
 PreviewUnsupportedError: updateTemplateV2 is unavailable in preview: the current PUT cannot reproduce the scoped PATCH, null clearing and changed-field response.
 ```
-
-异常对象的 `operation_id` 为 `'updateTemplateV2'`。
 
 | Python 参数 | 输入类型 | 传参 | 服务输入 | 用途 |
 | --- | --- | --- | --- | --- |
@@ -375,17 +397,17 @@ PreviewUnsupportedError: updateTemplateV2 is unavailable in preview: the current
 
 preview 在发出请求前抛出 `PreviewUnsupportedError`。目标方法删除 Team 下指定模板。
 
+**输入**
+
 ```python
 client.Template.delete(template_id, team_id=team_id)
 ```
 
-**实际异常**
+**运行异常**
 
 ```text
 PreviewUnsupportedError: deleteTemplateV2 is unavailable in preview: the current delete contract does not establish the required scoped RAM and reference checks.
 ```
-
-异常对象的 `operation_id` 为 `'deleteTemplateV2'`。
 
 | Python 参数 | 输入类型 | 传参 | 服务输入 | 用途 |
 | --- | --- | --- | --- | --- |
@@ -398,18 +420,44 @@ PreviewUnsupportedError: deleteTemplateV2 is unavailable in preview: the current
 
 创建 Team，服务返回时从 result.team.team_id 取得 ID。后续查询、更新和删除均使用该 ID。`new_team_name` 是本次使用的唯一团队名称。
 
-**实际返回示例**
+**输入**
 
-```pycon
->>> result = client.Team.create(team_name=new_team_name, description="SDK return example")
->>> type(result).__name__, result.api_metadata.status_code, result.code, result.message
-('TeamCreateResult', 200, '200', 'success')
->>> t = result.team
->>> type(t).__name__, t.team_id, t.team_name, t.description
-('TeamInfo', '<team-id>', '<generated-team-name>', 'SDK return example')
->>> t.plan, t.status, t.read_only
-('pro', 'active', False)
+```python
+from pprint import pprint
+
+new_team_name = "sdk-io-cbc4c4b525ce"
+result = client.Team.create(team_name=new_team_name, description="SDK return example")
+t = result.team
+pprint(
+    {
+        "code": result.code,
+        "message": result.message,
+        "team": {
+            "team_id": t.team_id,
+            "team_name": t.team_name,
+            "description": t.description,
+            "status": t.status,
+            "plan": t.plan,
+        },
+    },
+    sort_dicts=False,
+    width=80,
+)
 ```
+
+**运行输出**
+
+```text
+{'code': '200',
+ 'message': 'success',
+ 'team': {'team_id': '<team-id>',
+          'team_name': 'sdk-io-cbc4c4b525ce',
+          'description': 'SDK return example',
+          'status': 'active',
+          'plan': 'pro'}}
+```
+
+请为新建 Team 选择一个未使用的名称。后续调用的 `team_id` 可用 `result.team.team_id` 取得。
 
 服务调用 `POST /pop/2026-08-20/teams`。返回类型为 `TeamCreateResult`。
 
@@ -424,21 +472,42 @@ PreviewUnsupportedError: deleteTemplateV2 is unavailable in preview: the current
 
 列出可见 Team，每项可读取 team_id、team_name、plan。支持页码分页。
 
-**实际返回示例**
+**输入**
 
-```pycon
->>> pages = client.Team.list(team_name=new_team_name, page_size=10)
->>> rows = pages.next_items()
->>> item = next(t for t in rows if t.team_id == team_id)
->>> type(pages).__name__, type(rows).__name__, type(item).__name__
-('CloudPaginator', 'list', 'TeamInfo')
->>> item.team_id, item.team_name, item.description
-('<team-id>', '<generated-team-name>', 'SDK return example')
->>> type(pages.last_result).__name__, pages.last_result.page_number, pages.last_result.page_size, pages.has_next
-('TeamPage', 1, 10, False)
+```python
+from pprint import pprint
+
+pages = client.Team.list(team_name=new_team_name, page_size=10)
+rows = pages.next_items()
+pprint(
+    [
+        {
+            "team_id": t.team_id,
+            "team_name": t.team_name,
+            "description": t.description,
+            "status": t.status,
+            "plan": t.plan,
+        }
+        for t in rows
+    ],
+    sort_dicts=False,
+    width=80,
+)
 ```
 
-按本次新建的 Team 名称筛选后，读取与创建结果 ID 相同的记录。
+**运行输出**
+
+```text
+[{'team_id': '<team-id>',
+  'team_name': 'sdk-io-cbc4c4b525ce',
+  'description': 'SDK return example',
+  'status': 'active',
+  'plan': 'pro'}]
+```
+
+`new_team_name` 是 Team.create 中的名称。列表里的每个元素是 `TeamInfo`。
+
+分页器类型为 `CloudPaginator`。取页后，`pages.last_result` 的类型为 `TeamPage`。
 
 服务调用 `GET /pop/2026-08-20/teams`。返回类型为 `CloudPaginator[TeamInfo, TeamPage]`。
 
@@ -454,17 +523,40 @@ PreviewUnsupportedError: deleteTemplateV2 is unavailable in preview: the current
 
 返回 Team 详情。用 result.team.team_name、result.team.status 读取名称与状态。
 
-**实际返回示例**
+**输入**
 
-```pycon
->>> result = client.Team.get_info(team_id)
->>> type(result).__name__, result.api_metadata.status_code, result.code, result.message
-('TeamGetResult', 200, '200', 'success')
->>> t = result.team
->>> type(t).__name__, t.team_name, t.description, t.created_time
-('TeamInfo', '<generated-team-name>', 'SDK return example', '2026-12-03T16:34:11Z')
->>> t.status, t.read_only, t.allow_update_team_name
-('active', False, True)
+```python
+from pprint import pprint
+
+result = client.Team.get_info(team_id)
+t = result.team
+pprint(
+    {
+        "code": result.code,
+        "message": result.message,
+        "team": {
+            "team_id": t.team_id,
+            "team_name": t.team_name,
+            "description": t.description,
+            "status": t.status,
+            "plan": t.plan,
+        },
+    },
+    sort_dicts=False,
+    width=80,
+)
+```
+
+**运行输出**
+
+```text
+{'code': '200',
+ 'message': 'success',
+ 'team': {'team_id': '<team-id>',
+          'team_name': 'sdk-io-cbc4c4b525ce',
+          'description': 'SDK return example',
+          'status': 'active',
+          'plan': 'pro'}}
 ```
 
 服务调用 `GET /pop/2026-08-20/teams/{teamID}`。返回类型为 `TeamGetResult`。
@@ -477,17 +569,41 @@ PreviewUnsupportedError: deleteTemplateV2 is unavailable in preview: the current
 
 更新传入的 Team 字段。更名使用 team_name。应尊重该 Team 的 allow_update_team_name。可重新读取详情核实更新。
 
-**实际返回示例**
+**输入**
 
-```pycon
->>> result = client.Team.update(team_id, description="Updated SDK return example")
->>> type(result).__name__, result.api_metadata.status_code, result.code, result.message
-('TeamUpdateResult', 200, '200', 'success')
->>> type(result.team).__name__, result.team.team_id, result.team.description
-('TeamInfo', '<team-id>', 'Updated SDK return example')
+```python
+from pprint import pprint
+
+result = client.Team.update(team_id, description="Updated SDK return example")
+t = result.team
+pprint(
+    {
+        "code": result.code,
+        "message": result.message,
+        "team": {
+            "team_id": t.team_id,
+            "team_name": t.team_name,
+            "description": t.description,
+            "status": t.status,
+            "plan": t.plan,
+        },
+    },
+    sort_dicts=False,
+    width=80,
+)
 ```
 
-独立调用 `Team.get_info` 也读回了更新后的说明。
+**运行输出**
+
+```text
+{'code': '200',
+ 'message': 'success',
+ 'team': {'team_id': '<team-id>',
+          'team_name': 'sdk-io-cbc4c4b525ce',
+          'description': 'Updated SDK return example',
+          'status': 'active',
+          'plan': 'pro'}}
+```
 
 服务调用 `PUT /pop/2026-08-20/teams/{teamID}`。返回类型为 `TeamUpdateResult`。
 
@@ -503,17 +619,24 @@ PreviewUnsupportedError: deleteTemplateV2 is unavailable in preview: the current
 
 删除指定 Team。仅操作允许清理的 Team，并处理该 Team 的资源依赖。可再次查询该 ID 核实结果。
 
-**实际返回示例**
+**输入**
 
-```pycon
->>> result = client.Team.delete(owned_team_id)
->>> type(result).__name__, result.api_metadata.status_code, result.code, result.message
-('TeamDeleteResult', 200, '200', 'success')
->>> result.request_id
-'<request-id>'
+```python
+from pprint import pprint
+
+result = client.Team.delete(team_id)
+pprint(
+    {"code": result.code, "message": result.message, "request_id": result.request_id},
+    sort_dicts=False,
+    width=80,
+)
 ```
 
-随后按同一 Team 查询，最终捕获到 `CloudApiError`，其 `(exc.status_code, exc.code)` 为 `(404, 'TeamNotFound')`。
+**运行输出**
+
+```text
+{'code': '200', 'message': 'success', 'request_id': '<request-id>'}
+```
 
 服务调用 `DELETE /pop/2026-08-20/teams/{teamID}`。返回类型为 `TeamDeleteResult`。
 
@@ -527,15 +650,15 @@ PreviewUnsupportedError: deleteTemplateV2 is unavailable in preview: the current
 
 创建新的长期 Team 凭据。妥善保存本次返回的 result.api_key.api_key_value，后续用 result.api_key.api_key_id 管理。到期时间使用 UTC RFC 3339，IP 黑白名单互斥。
 
+**输入**
+
 ```python
 result = client.ApiKey.create(team_id=team_id, api_key_name="reports-reader")
+k = result.api_key
+print({"api_key_id": k.api_key_id, "api_key_name": k.api_key_name, "status": k.status})
 ```
 
-**尚无云端成功返回样本**
-
-签名声明返回 `ApiKeyCreateResult`。`result.api_key` 在服务返回凭据时是 `ApiKeyInfo`，可读取 `api_key_id` 和敏感的 `api_key_value`。这项长期 Key 写操作还没有经过获授权的真实调用。
-
-当 Team 没有可用 Key 且未开启自动创建时，使用该 Team 的 Sandbox 控制方法会抛出 `PreviewTeamKeyError`。主动开启自动建 Key 的首次签发同样缺少云端成功样本。
+**运行输出待验证**　当前只有声明的返回类型 `ApiKeyCreateResult`，缺少专用测试 Key 的真实成功响应。将 `result.api_key.api_key_value` 保存到你的凭据存储。
 
 服务调用 `POST /pop/2026-08-20/api-keys`。返回类型为 `ApiKeyCreateResult`。
 
@@ -552,18 +675,22 @@ result = client.ApiKey.create(team_id=team_id, api_key_name="reports-reader")
 
 查询可见的 Key 摘要，可用 `team_id` 筛选归属。本例读取状态为 `active` 的 Key。
 
-**实际返回示例**
+**输入**
 
-```pycon
->>> pages = client.ApiKey.list(status="active", page_size=100)
->>> rows = pages.next_items()
->>> type(rows).__name__, type(rows[0]).__name__
-('list', 'ApiKeyInfo')
->>> rows[0].api_key_id, rows[0].team_id, rows[0].status
-('<key-id>', '<team-id>', 'active')
+```python
+pages = client.ApiKey.list(team_id=team_id, status="active", page_size=1)
+keys = pages.next_items()
+print([{"api_key_id": k.api_key_id, "team_id": k.team_id, "status": k.status,
+        "created_time": k.created_time, "expire_time": k.expire_time} for k in keys])
 ```
 
-列表中的掩码不能作为 Sandbox API Key 使用。
+**运行输出**
+
+```text
+[{'api_key_id': '<key-id>', 'team_id': '<team-id>', 'status': 'active', 'created_time': '2026-09-03T02:42:44Z', 'expire_time': UNSET}]
+```
+
+`keys` 是 `list[ApiKeyInfo]`。上例抓取一页，打印其中一条记录的五个字段，这次响应省略了 `expire_time`，因此模型给出 `UNSET`。
 
 服务调用 `GET /pop/2026-08-20/api-keys`。返回类型为 `CloudPaginator[ApiKeyInfo, ApiKeyPage]`。
 
@@ -581,17 +708,22 @@ result = client.ApiKey.create(team_id=team_id, api_key_name="reports-reader")
 
 返回指定 Key 的状态、Team、期限和来源限制。
 
-**实际返回示例**
+**输入**
 
-```pycon
->>> result = client.ApiKey.get_info(api_key_id)
->>> type(result).__name__, type(result.api_key).__name__
-('ApiKeyGetResult', 'ApiKeyInfo')
->>> result.api_key.api_key_id, result.api_key.team_id, result.api_key.status
-('<key-id>', '<team-id>', 'active')
+```python
+result = client.ApiKey.get_info(api_key_id)
+k = result.api_key
+print({"code": result.code, "api_key": {"api_key_id": k.api_key_id, "team_id": k.team_id,
+       "status": k.status, "created_time": k.created_time, "expire_time": k.expire_time}})
 ```
 
-该 Team 的详情响应提供了可用于鉴权的值。部分部署可能只返回掩码。对不存在的 ID，杭州服务返回 `404 ApiKeyNotFound`。
+**运行输出**
+
+```text
+{'code': '200', 'api_key': {'api_key_id': '<key-id>', 'team_id': '<team-id>', 'status': 'active', 'created_time': '2026-09-03T02:42:44Z', 'expire_time': UNSET}}
+```
+
+返回 `ApiKeyGetResult`，其 `api_key` 是 `ApiKeyInfo`。本例只打印标识、状态和时间字段。
 
 服务调用 `GET /pop/2026-08-20/api-keys/{apiKeyID}`。返回类型为 `ApiKeyGetResult`。
 
@@ -603,13 +735,14 @@ result = client.ApiKey.create(team_id=team_id, api_key_name="reports-reader")
 
 更名或变更状态、有效期和来源限制。IP 黑白名单按组更新。提交其中一个非 null 数组（含空数组）时，另一侧缺省或 null 会清空该侧。vpc_bindings 的 None 或缺省保留，空数组清空。empty_body=True 会专门发送空 JSON 对象，按合同清除全部来源限制。permissionPolicy 与 expectedPolicyVersion 仅有服务文字描述，此版本无这两个参数。
 
+**输入**
+
 ```python
 result = client.ApiKey.update(owned_key_id, api_key_name="reports-reader-v2")
+print(result.api_metadata.status_code)
 ```
 
-**尚无云端成功返回样本**
-
-签名声明返回 `ApiKeyUpdateResult`。`result.api_key` 在服务返回该字段时是 `ApiKeyInfo`，可读取 `api_key_id`、`api_key_name` 和 `status`。这项长期 Key 写操作还没有经过获授权的真实调用。
+**运行输出待验证**　当前只有声明的返回类型 `ApiKeyUpdateResult`，缺少专用测试 Key 的真实成功响应。
 
 服务调用 `PUT /pop/2026-08-20/api-keys/{apiKeyID}`。返回类型为 `ApiKeyUpdateResult`。
 
@@ -628,13 +761,14 @@ result = client.ApiKey.update(owned_key_id, api_key_name="reports-reader-v2")
 
 轮换凭据值，保留 Key ID 和来源限制。将返回的新明文交给使用该 Key 的调用方，避免把结果序列化到日志。
 
+**输入**
+
 ```python
 result = client.ApiKey.reset(owned_key_id)
+print(result.api_metadata.status_code)
 ```
 
-**尚无云端成功返回样本**
-
-签名声明返回 `ApiKeyResetResult`。`result.api_key` 在服务返回该字段时是 `ApiKeyInfo`，其中的 `api_key_value` 是敏感字段。这项长期 Key 写操作还没有经过获授权的真实调用。
+**运行输出待验证**　当前只有声明的返回类型 `ApiKeyResetResult`，缺少专用测试 Key 的真实成功响应。轮换后从 `result.api_key.api_key_value` 取新值并更新调用方凭据。
 
 服务调用 `PUT /pop/2026-08-20/api-keys/{apiKeyID}/reset`。返回类型为 `ApiKeyResetResult`。
 
@@ -646,13 +780,14 @@ result = client.ApiKey.reset(owned_key_id)
 
 删除指定 Key。依赖这把凭据的后续控制请求将失去该凭据提供的授权。
 
+**输入**
+
 ```python
 result = client.ApiKey.delete(owned_key_id)
+print(result.api_metadata.status_code)
 ```
 
-**尚无云端成功返回样本**
-
-签名声明返回 `ApiKeyDeleteResult`。可读取 `result.api_metadata.status_code`。`request_id`、`code`、`message` 按服务响应提供。这项长期 Key 写操作还没有经过获授权的真实调用。
+**运行输出待验证**　当前只有声明的返回类型 `ApiKeyDeleteResult`，缺少专用测试 Key 的真实成功响应。
 
 服务调用 `DELETE /pop/2026-08-20/api-keys/{apiKeyID}`。返回类型为 `ApiKeyDeleteResult`。
 
@@ -666,25 +801,51 @@ result = client.ApiKey.delete(owned_key_id)
 
 查询指定 Team，分别通过 result.quota 和 result.usage 读取上限和实际用量。缺省字段以 UNSET 表示，显式 0 保留。
 
-**实际返回示例**
+**输入**
 
-```pycon
->>> result = client.Quota.get_info(tag_value=team_id)
->>> type(result).__name__, result.api_metadata.status_code, result.code, result.message
-('QuotaGetResult', 200, '200', 'success')
->>> q, u = result.quota, result.usage
->>> type(q).__name__, type(u).__name__
-('QuotaInfo', 'QuotaUsageInfo')
->>> q.tag_value, q.cpu_cores, q.memory_gb, q.instance_count
-('<team-id>', 0, 0, 0)
->>> u.cpu_cores, u.memory_gb, u.instance_count
-(0, 0, 0)
->>> from agent_sandbox_sdk import UNSET
->>> q.create_snapshot_concurrency is UNSET, u.create_snapshot_concurrency
-(True, 0)
+```python
+from pprint import pprint
+
+result = client.Quota.get_info(tag_value=team_id)
+q, u = result.quota, result.usage
+pprint(
+    {
+        "code": result.code,
+        "message": result.message,
+        "quota": {
+            "tag_value": q.tag_value,
+            "cpu_cores": q.cpu_cores,
+            "memory_gb": q.memory_gb,
+            "instance_count": q.instance_count,
+        },
+        "usage": {
+            "cpu_cores": u.cpu_cores,
+            "memory_gb": u.memory_gb,
+            "instance_count": u.instance_count,
+            "create_snapshot_concurrency": u.create_snapshot_concurrency,
+        },
+    },
+    sort_dicts=False,
+    width=80,
+)
 ```
 
-该 Team 设置了三个零配额。相同响应里，快照并发配额字段被省略，实际快照并发用量返回了数值 `0`。
+**运行输出**
+
+```text
+{'code': '200',
+ 'message': 'success',
+ 'quota': {'tag_value': '<team-id>',
+           'cpu_cores': 0,
+           'memory_gb': 0,
+           'instance_count': 0},
+ 'usage': {'cpu_cores': 0,
+           'memory_gb': 0,
+           'instance_count': 0,
+           'create_snapshot_concurrency': 0}}
+```
+
+`quota` 是配置，`usage` 是使用量。各字段可单独读取；服务省略的字段在 Python 对象中保留为 `UNSET`。
 
 服务调用 `GET /pop/2026-08-20/quotas/tag`。返回类型为 `QuotaGetResult`。
 
@@ -696,23 +857,42 @@ result = client.ApiKey.delete(owned_key_id)
 
 按游标读取当前账号可见的配额配置。单项的 tag_value 标识配置所属 Team。
 
-**实际返回示例**
+**输入**
 
-```pycon
->>> pages = client.Quota.list(max_results=100)
->>> while pages.has_next:
-...     rows = pages.next_items()
-...     q = next((item for item in rows if item.tag_value == team_id), None)
-...     if q is not None:
-...         break
-...
->>> type(pages).__name__, type(pages.last_result).__name__, type(rows).__name__, type(q).__name__
-('CloudPaginator', 'QuotaPage', 'list', 'QuotaInfo')
->>> q.tag_value, q.cpu_cores, q.memory_gb, q.instance_count
-('<team-id>', 0, 0, 0)
+```python
+from pprint import pprint
+
+pages = client.Quota.list(max_results=100)
+rows = []
+while pages.has_next:
+    rows.extend(q for q in pages.next_items() if q.tag_value == team_id)
+pprint(
+    [
+        {
+            "tag_value": q.tag_value,
+            "cpu_cores": q.cpu_cores,
+            "memory_gb": q.memory_gb,
+            "instance_count": q.instance_count,
+        }
+        for q in rows
+    ],
+    sort_dicts=False,
+    width=80,
+)
 ```
 
-这次从包含新建 Team 配额的那一页读取 `q`。
+**运行输出**
+
+```text
+[{'tag_value': '<team-id>',
+  'cpu_cores': 0,
+  'memory_gb': 0,
+  'instance_count': 0}]
+```
+
+列表包含账号内的配额。示例遍历各页，只打印 `tag_value` 等于指定 Team ID 的记录。
+
+分页器类型为 `CloudPaginator`。取页后，`pages.last_result` 的类型为 `QuotaPage`。
 
 服务调用 `GET /pop/2026-08-20/quotas`。返回类型为 `CloudPaginator[QuotaInfo, QuotaPage]`。
 
@@ -725,16 +905,41 @@ result = client.ApiKey.delete(owned_key_id)
 
 为选定 Team 设置配额并可独立读回。对 scaling_cpu_cores_per_minute 和四个并发配额，省略或 None 保留，正数设置，0 禁止相应新增操作，-1 恢复共享账号剩余额度。
 
-**实际返回示例**
+**输入**
 
-```pycon
->>> result = client.Quota.update(tag_value=owned_team_id, cpu_cores=0, memory_gb=0, instance_count=0)
->>> type(result).__name__, result.api_metadata.status_code, result.code, result.message
-('QuotaUpdateResult', 200, '200', 'success')
->>> q = result.quota
->>> type(q).__name__, q.tag_value, q.cpu_cores, q.memory_gb, q.instance_count
-('QuotaInfo', '<team-id>', 0, 0, 0)
+```python
+from pprint import pprint
+
+result = client.Quota.update(tag_value=team_id, cpu_cores=0, memory_gb=0, instance_count=0)
+q = result.quota
+pprint(
+    {
+        "code": result.code,
+        "message": result.message,
+        "quota": {
+            "tag_value": q.tag_value,
+            "cpu_cores": q.cpu_cores,
+            "memory_gb": q.memory_gb,
+            "instance_count": q.instance_count,
+        },
+    },
+    sort_dicts=False,
+    width=80,
+)
 ```
+
+**运行输出**
+
+```text
+{'code': '200',
+ 'message': 'success',
+ 'quota': {'tag_value': '<team-id>',
+           'cpu_cores': 0,
+           'memory_gb': 0,
+           'instance_count': 0}}
+```
+
+`team_id` 指本次创建的空测试 Team。这里把它的三项配额设为 0。
 
 服务调用 `PUT /pop/2026-08-20/quotas/tag`。返回类型为 `QuotaUpdateResult`。
 
@@ -754,17 +959,26 @@ result = client.ApiKey.delete(owned_key_id)
 
 移除该 Team 的专属配额配置。资源标识使用 tag_value，取该 Team 的 ID。
 
-**实际返回示例**
+**输入**
 
-```pycon
->>> result = client.Quota.delete(tag_value=owned_team_id)
->>> type(result).__name__, result.api_metadata.status_code, result.code, result.message
-('QuotaDeleteResult', 200, '200', 'success')
->>> result.request_id
-'<request-id>'
+```python
+from pprint import pprint
+
+result = client.Quota.delete(tag_value=team_id)
+pprint(
+    {"code": result.code, "message": result.message, "request_id": result.request_id},
+    sort_dicts=False,
+    width=80,
+)
 ```
 
-随后按同一 Team 查询，最终捕获到 `CloudApiError`，其 `(exc.status_code, exc.code)` 为 `(404, 'ResourceQuotaNotFound')`。
+**运行输出**
+
+```text
+{'code': '200', 'message': 'success', 'request_id': '<request-id>'}
+```
+
+该调用删除指定 Team 的配额配置。
 
 服务调用 `DELETE /pop/2026-08-20/quotas/tag`。返回类型为 `QuotaDeleteResult`。
 
@@ -776,24 +990,60 @@ result = client.ApiKey.delete(owned_key_id)
 
 ### `Volume.create`
 
-用该 Team 内唯一的名称和相应后端配置创建卷。返回时用 result.volume.volume_id 取得 ID、用 status 查看状态。指定的 OSS Bucket、挂载角色及网络应属于允许使用的资源。示例中的 `bucket_name` 和 `oss_endpoint` 来自同地域的现有 OSS Bucket。
+用该 Team 内唯一的名称和相应后端配置创建卷。返回时用 result.volume.volume_id 取得 ID、用 status 查看状态。指定的 OSS Bucket、挂载角色及网络应属于允许使用的资源。
 
-**实际返回示例**
+**输入**
 
-```pycon
->>> oss_config = {"bucket_name": bucket_name, "endpoint": oss_endpoint,
-...               "bucket_path": "/input/", "read_only": True}
->>> result = client.Volume.create(volume_name, team_id=team_id, oss_volume_config=oss_config)
->>> type(result).__name__, type(result.volume).__name__, result.api_metadata.status_code
-('VolumeCreateResult', 'VolumeInfo', 201)
->>> v = result.volume
->>> v.volume_id, v.storage_class, type(v.oss_volume_config).__name__
-('<volume-id>', 'OSS', 'OSSVolumeConfigInfo')
->>> v.oss_volume_config.bucket_path, v.oss_volume_config.read_only
-('/input/', True)
+```python
+from pprint import pprint
+
+volume_name = "sdk-io-8fdeadb728bf"
+oss_config = {
+    "bucket_name": bucket_name,
+    "endpoint": "oss-cn-hangzhou.aliyuncs.com",
+    "bucket_path": "/input/",
+    "read_only": True,
+}
+result = client.Volume.create(volume_name, team_id=team_id, oss_volume_config=oss_config)
+v = result.volume
+pprint(
+    {
+        "code": result.code,
+        "message": result.message,
+        "volume": {
+            "volume_id": v.volume_id,
+            "volume_name": v.volume_name,
+            "storage_class": v.storage_class,
+            "status": v.status,
+            "oss_volume_config": {
+                "bucket_name": v.oss_volume_config.bucket_name,
+                "bucket_path": v.oss_volume_config.bucket_path,
+                "read_only": v.oss_volume_config.read_only,
+            },
+        },
+    },
+    sort_dicts=False,
+    width=80,
+)
 ```
 
-本次 OSS 配置包含同地域的 `endpoint`。在该地域省略此字段的请求返回 400。
+**运行输出**
+
+```text
+{'code': '200',
+ 'message': 'success',
+ 'volume': {'volume_id': '<volume-id>',
+            'volume_name': 'sdk-io-8fdeadb728bf',
+            'storage_class': 'OSS',
+            'status': 'AVAILABLE',
+            'oss_volume_config': {'bucket_name': '<bucket-name>',
+                                  'bucket_path': '/input/',
+                                  'read_only': True}}}
+```
+
+将 `bucket_name` 设为本账号已存在、允许使用的杭州 OSS Bucket。示例创建只读卷，`volume_id = result.volume.volume_id` 可用于后续调用。
+
+杭州 OSS 后端要求传入同地域的 `endpoint`，省略时曾返回 HTTP 400。
 
 服务调用 `POST /pop/2026-08-20/volumes`。返回类型为 `VolumeCreateResult`。
 
@@ -811,21 +1061,50 @@ result = client.ApiKey.delete(owned_key_id)
 
 读取匹配的卷，核对记录的 team_id、volume_id、volume_name 和状态。storage_class 可按 OSS、AGENTIC_BUCKET、AGENTIC_FS 或 JUICE_FS 筛选。
 
-**实际返回示例**
+**输入**
 
-```pycon
->>> pages = client.Volume.list(team_id=team_id, volume_name=volume_name, max_results=20)
->>> while pages.has_next:
-...     rows = pages.next_items()
-...     v = next((item for item in rows if item.volume_id == volume_id), None)
-...     if v is not None:
-...         break
-...
->>> type(rows).__name__, type(v).__name__, v.storage_class, v.oss_volume_config.bucket_path, v.oss_volume_config.read_only
-('list', 'VolumeInfo', 'OSS', '/input/', True)
+```python
+from pprint import pprint
+
+pages = client.Volume.list(team_id=team_id, volume_name=volume_name, max_results=20)
+rows = pages.next_items()
+pprint(
+    [
+        {
+            "volume_id": v.volume_id,
+            "volume_name": v.volume_name,
+            "storage_class": v.storage_class,
+            "status": v.status,
+            "oss_volume_config": {
+                "bucket_name": v.oss_volume_config.bucket_name,
+                "bucket_path": v.oss_volume_config.bucket_path,
+                "read_only": v.oss_volume_config.read_only,
+            },
+        }
+        for v in rows
+    ],
+    sort_dicts=False,
+    width=80,
+)
 ```
 
-新建的卷可能稍后才出现在筛选结果里。
+**运行输出**
+
+```text
+[{'volume_id': '<volume-id>',
+  'volume_name': 'sdk-io-8fdeadb728bf',
+  'storage_class': 'OSS',
+  'status': 'AVAILABLE',
+  'oss_volume_config': {'bucket_name': '<bucket-name>',
+                        'bucket_path': '/input/',
+                        'read_only': True}}]
+```
+
+该页按创建时的 Team 和卷名称筛选。`next_items()` 返回 `list[VolumeInfo]`。
+
+分页器类型为 `CloudPaginator`。取页后，`pages.last_result` 的类型为 `VolumePage`。
+
+刚创建的卷可能需要稍后再查才能出现在列表中。
 
 服务调用 `GET /pop/2026-08-20/volumes`。返回类型为 `CloudPaginator[VolumeInfo, VolumePage]`。
 
@@ -844,17 +1123,46 @@ result = client.ApiKey.delete(owned_key_id)
 
 通过 result.volume 查询卷详情和挂载配置。可确认 AVAILABLE、CREATING、DELETING 或 ERROR 等服务状态。
 
-**实际返回示例**
+**输入**
 
-```pycon
->>> result = client.Volume.get_info(volume_id, team_id=team_id)
->>> type(result).__name__, type(result.volume).__name__, result.api_metadata.status_code
-('VolumeGetResult', 'VolumeInfo', 200)
->>> v = result.volume
->>> v.volume_id, v.storage_class, type(v.oss_volume_config).__name__
-('<volume-id>', 'OSS', 'OSSVolumeConfigInfo')
->>> v.oss_volume_config.bucket_path, v.oss_volume_config.read_only
-('/input/', True)
+```python
+from pprint import pprint
+
+result = client.Volume.get_info(volume_id, team_id=team_id)
+v = result.volume
+pprint(
+    {
+        "code": result.code,
+        "message": result.message,
+        "volume": {
+            "volume_id": v.volume_id,
+            "volume_name": v.volume_name,
+            "storage_class": v.storage_class,
+            "status": v.status,
+            "oss_volume_config": {
+                "bucket_name": v.oss_volume_config.bucket_name,
+                "bucket_path": v.oss_volume_config.bucket_path,
+                "read_only": v.oss_volume_config.read_only,
+            },
+        },
+    },
+    sort_dicts=False,
+    width=80,
+)
+```
+
+**运行输出**
+
+```text
+{'code': '200',
+ 'message': 'success',
+ 'volume': {'volume_id': '<volume-id>',
+            'volume_name': 'sdk-io-8fdeadb728bf',
+            'storage_class': 'OSS',
+            'status': 'AVAILABLE',
+            'oss_volume_config': {'bucket_name': '<bucket-name>',
+                                  'bucket_path': '/input/',
+                                  'read_only': True}}}
 ```
 
 服务调用 `GET /pop/2026-08-20/volumes/{volumeID}`。返回类型为 `VolumeGetResult`。
@@ -868,19 +1176,50 @@ result = client.ApiKey.delete(owned_key_id)
 
 修改已知卷的后端或挂载配置，按实际后端提供完整所需字段。可重新查询卷详情确认配置。此方法面向存储配置，文件内容通过已挂载实例访问。`oss_config` 是该卷原有的 OSS 配置。
 
-**实际返回示例**
+**输入**
 
-```pycon
->>> updated_oss = dict(oss_config, bucket_path="/output/")
->>> result = client.Volume.update(volume_id, team_id=team_id, oss_volume_config=updated_oss)
->>> type(result).__name__, type(result.volume).__name__, result.api_metadata.status_code
-('VolumeUpdateResult', 'VolumeInfo', 200)
->>> v = result.volume
->>> v.volume_id, v.storage_class, type(v.oss_volume_config).__name__
-('<volume-id>', 'OSS', 'OSSVolumeConfigInfo')
->>> v.oss_volume_config.bucket_path, v.oss_volume_config.read_only
-('/output/', True)
+```python
+from pprint import pprint
+
+updated_oss = dict(oss_config, bucket_path="/output/")
+result = client.Volume.update(volume_id, team_id=team_id, oss_volume_config=updated_oss)
+v = result.volume
+pprint(
+    {
+        "code": result.code,
+        "message": result.message,
+        "volume": {
+            "volume_id": v.volume_id,
+            "volume_name": v.volume_name,
+            "storage_class": v.storage_class,
+            "status": v.status,
+            "oss_volume_config": {
+                "bucket_name": v.oss_volume_config.bucket_name,
+                "bucket_path": v.oss_volume_config.bucket_path,
+                "read_only": v.oss_volume_config.read_only,
+            },
+        },
+    },
+    sort_dicts=False,
+    width=80,
+)
 ```
+
+**运行输出**
+
+```text
+{'code': '200',
+ 'message': 'success',
+ 'volume': {'volume_id': '<volume-id>',
+            'volume_name': 'sdk-io-8fdeadb728bf',
+            'storage_class': 'OSS',
+            'status': 'AVAILABLE',
+            'oss_volume_config': {'bucket_name': '<bucket-name>',
+                                  'bucket_path': '/output/',
+                                  'read_only': True}}}
+```
+
+`oss_config` 使用创建卷时的 Bucket、endpoint 和只读配置。
 
 服务调用 `PUT /pop/2026-08-20/volumes/{volumeID}`。返回类型为 `VolumeUpdateResult`。
 
@@ -898,15 +1237,24 @@ result = client.ApiKey.delete(owned_key_id)
 
 提交删除指定卷的请求，随后按该 ID 核实资源状态。后端存储的生命周期取决于所选存储服务。
 
-**实际返回示例**
+**输入**
 
-```pycon
->>> result = client.Volume.delete(owned_volume_id, team_id=team_id)
->>> type(result).__name__, result.api_metadata.status_code
-('VolumeDeleteResult', 200)
+```python
+from pprint import pprint
+
+result = client.Volume.delete(volume_id, team_id=team_id)
+pprint(
+    {"code": result.code, "message": result.message, "request_id": result.request_id},
+    sort_dicts=False,
+    width=80,
+)
 ```
 
-随后查同一资源的详情，得到 `CloudApiError`，其字段为 `status_code=404`、`code='VolumeNotFound'`。
+**运行输出**
+
+```text
+{'code': '200', 'message': 'success', 'request_id': '<request-id>'}
+```
 
 服务调用 `DELETE /pop/2026-08-20/volumes/{volumeID}`。返回类型为 `VolumeDeleteResult`。
 
@@ -921,18 +1269,48 @@ result = client.ApiKey.delete(owned_key_id)
 
 请求从支持快照的运行中 micro-sandbox 创建快照。可以省略名称。读取 result.snapshot.snapshot_id，再查询状态确认快照就绪。
 
-**实际返回示例**
+**输入**
 
-```pycon
->>> result = client.Snapshot.create(sandbox_id, team_id=team_id, name=snapshot_name)
->>> type(result).__name__, type(result.snapshot).__name__, result.api_metadata.status_code
-('SnapshotCreateResult', 'SnapshotInfo', 201)
->>> s = result.snapshot
->>> s.snapshot_id, s.source_sandbox_id, s.team_id, s.name == snapshot_name
-('<snapshot-id>', '<sandbox-id>', '<team-id>', True)
+```python
+from pprint import pprint
+
+snapshot_name = "sdk-io-f530d727bda1"
+result = client.Snapshot.create(sandbox_id, team_id=team_id, name=snapshot_name, request_timeout=120)
+s = result.snapshot
+pprint(
+    {
+        "code": result.code,
+        "message": result.message,
+        "snapshot": {
+            "snapshot_id": s.snapshot_id,
+            "source_sandbox_id": s.source_sandbox_id,
+            "team_id": s.team_id,
+            "name": s.name,
+            "status": s.status,
+            "cpu_count": s.cpu_count,
+            "memory_mb": s.memory_mb,
+        },
+    },
+    sort_dicts=False,
+    width=80,
+)
 ```
 
-这次创建完成后继续轮询，后续详情中的 `status` 达到 `'Available'`。
+**运行输出**
+
+```text
+{'code': '200',
+ 'message': 'success',
+ 'snapshot': {'snapshot_id': '<snapshot-id>',
+              'source_sandbox_id': '<sandbox-id>',
+              'team_id': '<team-id>',
+              'name': 'sdk-io-f530d727bda1',
+              'status': 'Available',
+              'cpu_count': 2,
+              'memory_mb': 2048}}
+```
+
+本例使用支持快照的二代 Linux 实例。创建后可用 `snapshot_id = result.snapshot.snapshot_id` 查询状态。
 
 服务调用 `POST /pop/2026-08-20/snapshots`。返回类型为 `SnapshotCreateResult`。
 
@@ -947,19 +1325,46 @@ result = client.ApiKey.delete(owned_key_id)
 
 分页查询该 Team 来自指定实例的快照。name 是查询后过滤，resource_group_id 需同时提供 team_id。
 
-**实际返回示例**
+**输入**
 
-```pycon
->>> pages = client.Snapshot.list(team_id=team_id, sandbox_id=sandbox_id, name=snapshot_name)
->>> while pages.has_next:
-...     rows = pages.next_items()
-...     s = next((item for item in rows if item.snapshot_id == snapshot_id), None)
-...     if s is not None:
-...         break
-...
->>> type(rows).__name__, type(s).__name__, s.source_sandbox_id, s.status
-('list', 'SnapshotInfo', '<sandbox-id>', 'Available')
+```python
+from pprint import pprint
+
+pages = client.Snapshot.list(team_id=team_id, sandbox_id=sandbox_id, name=snapshot_name)
+rows = pages.next_items()
+pprint(
+    [
+        {
+            "snapshot_id": s.snapshot_id,
+            "source_sandbox_id": s.source_sandbox_id,
+            "team_id": s.team_id,
+            "name": s.name,
+            "status": s.status,
+            "cpu_count": s.cpu_count,
+            "memory_mb": s.memory_mb,
+        }
+        for s in rows
+    ],
+    sort_dicts=False,
+    width=80,
+)
 ```
+
+**运行输出**
+
+```text
+[{'snapshot_id': '<snapshot-id>',
+  'source_sandbox_id': '<sandbox-id>',
+  'team_id': '<team-id>',
+  'name': 'sdk-io-f530d727bda1',
+  'status': 'Available',
+  'cpu_count': 2,
+  'memory_mb': 2048}]
+```
+
+本例同时传入创建快照时的 Team、源实例及名称。`next_items()` 返回 `list[SnapshotInfo]`。
+
+分页器类型为 `CloudPaginator`。取页后，`pages.last_result` 的类型为 `SnapshotPage`。
 
 服务调用 `GET /pop/2026-08-20/snapshots`。返回类型为 `CloudPaginator[SnapshotInfo, SnapshotPage]`。
 
@@ -977,15 +1382,44 @@ result = client.ApiKey.delete(owned_key_id)
 
 读取 result.snapshot 的 snapshot_id、name、status 等服务实际字段。必须提供快照所属 Team。
 
-**实际返回示例**
+**输入**
 
-```pycon
->>> result = client.Snapshot.get_info(snapshot_id, team_id=team_id)
->>> type(result).__name__, type(result.snapshot).__name__, result.api_metadata.status_code
-('SnapshotGetResult', 'SnapshotInfo', 200)
->>> s = result.snapshot
->>> s.snapshot_id, s.source_sandbox_id, s.status
-('<snapshot-id>', '<sandbox-id>', 'Available')
+```python
+from pprint import pprint
+
+result = client.Snapshot.get_info(snapshot_id, team_id=team_id)
+s = result.snapshot
+pprint(
+    {
+        "code": result.code,
+        "message": result.message,
+        "snapshot": {
+            "snapshot_id": s.snapshot_id,
+            "source_sandbox_id": s.source_sandbox_id,
+            "team_id": s.team_id,
+            "name": s.name,
+            "status": s.status,
+            "cpu_count": s.cpu_count,
+            "memory_mb": s.memory_mb,
+        },
+    },
+    sort_dicts=False,
+    width=80,
+)
+```
+
+**运行输出**
+
+```text
+{'code': '200',
+ 'message': 'success',
+ 'snapshot': {'snapshot_id': '<snapshot-id>',
+              'source_sandbox_id': '<sandbox-id>',
+              'team_id': '<team-id>',
+              'name': 'sdk-io-f530d727bda1',
+              'status': 'Available',
+              'cpu_count': 2,
+              'memory_mb': 2048}}
 ```
 
 服务调用 `GET /pop/2026-08-20/snapshots/{snapshotID}`。返回类型为 `SnapshotGetResult`。
@@ -999,15 +1433,24 @@ result = client.ApiKey.delete(owned_key_id)
 
 删除指定 Team 的快照。仍有恢复实例占用时服务可返回 409。操作目标是快照。可查询快照详情确认删除。
 
-**实际返回示例**
+**输入**
 
-```pycon
->>> result = client.Snapshot.delete(owned_snapshot_id, team_id=team_id)
->>> type(result).__name__, result.api_metadata.status_code
-('SnapshotDeleteResult', 200)
+```python
+from pprint import pprint
+
+result = client.Snapshot.delete(snapshot_id, team_id=team_id)
+pprint(
+    {"code": result.code, "message": result.message, "request_id": result.request_id},
+    sort_dicts=False,
+    width=80,
+)
 ```
 
-随后查同一资源的详情，得到 `CloudApiError`，其字段为 `status_code=404`、`code='SnapshotNotFound'`。
+**运行输出**
+
+```text
+{'code': '200', 'message': 'success', 'request_id': '<request-id>'}
+```
 
 服务调用 `DELETE /pop/2026-08-20/snapshots/{snapshotID}`。返回类型为 `SnapshotDeleteResult`。
 
@@ -1022,19 +1465,45 @@ result = client.ApiKey.delete(owned_key_id)
 
 请求为指定 Team 的模板创建缓存。读取 result.template_cache 或轮询详情。缓存准备是异步过程。
 
-**实际返回示例**
+**输入**
 
-```pycon
->>> result = client.TemplateCache.create(team_id=team_id, template_id=template_id)
->>> type(result).__name__, type(result.template_cache).__name__, result.api_metadata.status_code
-('TemplateCacheCreateResult', 'TemplateCacheInfo', 200)
->>> result.template_cache.team_id, result.template_cache.template_id
-('<team-id>', '<template-id>')
+```python
+from pprint import pprint
+
+result = client.TemplateCache.create(team_id=team_id, template_id=template_id)
+t = result.template_cache
+pprint(
+    {
+        "code": result.code,
+        "message": result.message,
+        "template_cache": {
+            "template_id": t.template_id,
+            "team_id": t.team_id,
+            "status": t.status,
+            "progress": t.progress,
+            "ready_time": t.ready_time,
+        },
+    },
+    sort_dicts=False,
+    width=80,
+)
 ```
 
-在随后独立查询到的缓存详情中，`status` 达到 `'ready'`。
+**运行输出**
 
-杭州一代模板的缓存可进入 `ready`，本次二代模板创建缓存时收到 `400 InvalidParameter`。
+```text
+{'code': '200',
+ 'message': 'success',
+ 'template_cache': {'template_id': '<template-id>',
+                    'team_id': '<team-id>',
+                    'status': 'creating',
+                    'progress': 0,
+                    'ready_time': ''}}
+```
+
+示例使用允许创建缓存的一代模板。缓存准备进度可从详情读取。
+
+杭州的一代模板实测可用。二代模板曾返回 `400 InvalidParameter`。
 
 服务调用 `POST /pop/2026-08-20/template-caches`。返回类型为 `TemplateCacheCreateResult`。
 
@@ -1047,19 +1516,48 @@ result = client.ApiKey.delete(owned_key_id)
 
 读取该 Team 的缓存记录，可按模板或状态筛选。杭州现行接口省略 team_id 会返回 InvalidParameter。
 
-**实际返回示例**
+**输入**
 
-```pycon
->>> pages = client.TemplateCache.list(team_id=team_id, template_id=template_id)
->>> while pages.has_next:
-...     rows = pages.next_items()
-...     item = next((item for item in rows if item.team_id == team_id and item.template_id == template_id), None)
-...     if item is not None:
-...         break
-...
->>> type(rows).__name__, type(item).__name__, item.team_id, item.status
-('list', 'TemplateCacheInfo', '<team-id>', 'ready')
+```python
+from pprint import pprint
+
+pages = client.TemplateCache.list(team_id=team_id, template_id=template_id)
+rows = []
+while pages.has_next:
+    rows.extend(
+        item
+        for item in pages.next_items()
+        if item.team_id == team_id and item.template_id == template_id
+    )
+pprint(
+    [
+        {
+            "template_id": t.template_id,
+            "team_id": t.team_id,
+            "status": t.status,
+            "progress": t.progress,
+            "ready_time": t.ready_time,
+        }
+        for t in rows
+    ],
+    sort_dicts=False,
+    width=80,
+)
 ```
+
+**运行输出**
+
+```text
+[{'template_id': '<template-id>',
+  'team_id': '<team-id>',
+  'status': 'ready',
+  'progress': 100,
+  'ready_time': '2026-12-04T03:55:23.883308Z'}]
+```
+
+示例按 Team 和模板取页，保留与两者均匹配的 `TemplateCacheInfo`。
+
+分页器类型为 `CloudPaginator`。取页后，`pages.last_result` 的类型为 `TemplateCachePage`。
 
 服务调用 `GET /pop/2026-08-20/template-caches`。返回类型为 `CloudPaginator[TemplateCacheInfo, TemplateCachePage]`。
 
@@ -1075,14 +1573,40 @@ result = client.ApiKey.delete(owned_key_id)
 
 查看 result.template_cache.status、progress 和可用的 status_reason。区分模板不存在与模板存在但无缓存。
 
-**实际返回示例**
+**输入**
 
-```pycon
->>> result = client.TemplateCache.get_info(template_id, team_id=team_id)
->>> type(result).__name__, type(result.template_cache).__name__, result.api_metadata.status_code
-('TemplateCacheGetResult', 'TemplateCacheInfo', 200)
->>> result.template_cache.template_id, result.template_cache.status
-('<template-id>', 'ready')
+```python
+from pprint import pprint
+
+result = client.TemplateCache.get_info(template_id, team_id=team_id)
+t = result.template_cache
+pprint(
+    {
+        "code": result.code,
+        "message": result.message,
+        "template_cache": {
+            "template_id": t.template_id,
+            "team_id": t.team_id,
+            "status": t.status,
+            "progress": t.progress,
+            "ready_time": t.ready_time,
+        },
+    },
+    sort_dicts=False,
+    width=80,
+)
+```
+
+**运行输出**
+
+```text
+{'code': '200',
+ 'message': 'success',
+ 'template_cache': {'template_id': '<template-id>',
+                    'team_id': '<team-id>',
+                    'status': 'ready',
+                    'progress': 100,
+                    'ready_time': '2026-12-04T03:55:23.883308Z'}}
 ```
 
 服务调用 `GET /pop/2026-08-20/template-caches/{templateID}`。返回类型为 `TemplateCacheGetResult`。
@@ -1096,15 +1620,24 @@ result = client.ApiKey.delete(owned_key_id)
 
 删除该 Team 指定模板的缓存。模板与缓存是分别管理的资源。
 
-**实际返回示例**
+**输入**
 
-```pycon
->>> result = client.TemplateCache.delete(owned_template_id, team_id=team_id)
->>> type(result).__name__, result.api_metadata.status_code
-('TemplateCacheDeleteResult', 200)
+```python
+from pprint import pprint
+
+result = client.TemplateCache.delete(template_id, team_id=team_id)
+pprint(
+    {"code": result.code, "message": result.message, "request_id": result.request_id},
+    sort_dicts=False,
+    width=80,
+)
 ```
 
-随后查同一资源的详情，得到 `CloudApiError`，其字段为 `status_code=404`、`code='TemplateCacheNotFound'`。
+**运行输出**
+
+```text
+{'code': '200', 'message': 'success', 'request_id': '<request-id>'}
+```
 
 服务调用 `DELETE /pop/2026-08-20/template-caches/{templateID}`。返回类型为 `TemplateCacheDeleteResult`。
 
@@ -1119,19 +1652,45 @@ result = client.ApiKey.delete(owned_key_id)
 
 为该 Team 的模板创建预热池配置。基础目标为 0 时可用作无常驻容量的示例。需要预热实例时配置目标容量并查询实际就绪数。
 
-**实际返回示例**
+**输入**
 
-```pycon
->>> result = client.WarmPool.create(template_id, team_id=team_id, capacity_policy={"min_ready_sandboxes": 0})
->>> type(result).__name__, type(result.warm_pool).__name__, result.api_metadata.status_code
-('WarmPoolCreateResult', 'WarmPoolConfigInfo', 200)
->>> result.warm_pool.team_id, result.warm_pool.template_id
-('<team-id>', '<template-id>')
+```python
+from pprint import pprint
+
+result = client.WarmPool.create(
+    template_id, team_id=team_id, capacity_policy={"min_ready_sandboxes": 0}
+)
+p = result.warm_pool
+pprint(
+    {
+        "code": result.code,
+        "message": result.message,
+        "warm_pool": {
+            "team_id": p.team_id,
+            "template_id": p.template_id,
+            "deleting": p.deleting,
+            "capacity_policy": {"min_ready_sandboxes": p.capacity_policy.min_ready_sandboxes},
+        },
+    },
+    sort_dicts=False,
+    width=80,
+)
 ```
 
-随后读取同一池的详情，`warm_pool.capacity_policy.min_ready_sandboxes` 为 `0`。
+**运行输出**
 
-预热池取决于 Team 和模板。杭州曾对未开通的配置返回 `403 WarmPoolNotEnabled`。
+```text
+{'code': '200',
+ 'message': 'success',
+ 'warm_pool': {'team_id': '<team-id>',
+               'template_id': '<template-id>',
+               'deleting': False,
+               'capacity_policy': {'min_ready_sandboxes': 0}}}
+```
+
+示例使用已开通预热池的 Team 和二代模板。初始最小就绪数为 0。
+
+需要 Team 和模板已开通预热池。未开通的配置曾返回 `403 WarmPoolNotEnabled`。
 
 服务调用 `POST /pop/2026-08-20/teams/{teamID}/warmPools`。返回类型为 `WarmPoolCreateResult`。
 
@@ -1145,19 +1704,46 @@ result = client.ApiKey.delete(owned_key_id)
 
 列出该 Team 的预热池配置。每项含服务返回的 template_id、capacity_policy 等字段。
 
-**实际返回示例**
+**输入**
 
-```pycon
->>> pages = client.WarmPool.list(team_id=team_id)
->>> while pages.has_next:
-...     rows = pages.next_items()
-...     item = next((item for item in rows if item.team_id == team_id and item.template_id == template_id), None)
-...     if item is not None:
-...         break
-...
->>> type(rows).__name__, type(item).__name__, item.template_id, item.capacity_policy.min_ready_sandboxes
-('list', 'WarmPoolConfigInfo', '<template-id>', 0)
+```python
+from pprint import pprint
+
+pages = client.WarmPool.list(team_id=team_id)
+rows = []
+while pages.has_next:
+    rows.extend(
+        item
+        for item in pages.next_items()
+        if item.team_id == team_id and item.template_id == template_id
+    )
+pprint(
+    [
+        {
+            "team_id": p.team_id,
+            "template_id": p.template_id,
+            "deleting": p.deleting,
+            "capacity_policy": {"min_ready_sandboxes": p.capacity_policy.min_ready_sandboxes},
+        }
+        for p in rows
+    ],
+    sort_dicts=False,
+    width=80,
+)
 ```
+
+**运行输出**
+
+```text
+[{'team_id': '<team-id>',
+  'template_id': '<template-id>',
+  'deleting': False,
+  'capacity_policy': {'min_ready_sandboxes': 0}}]
+```
+
+该方法接受 Team 过滤。示例逐页读取，再按模板 ID 选出本例的 `WarmPoolConfigInfo`。
+
+分页器类型为 `CloudPaginator`。取页后，`pages.last_result` 的类型为 `WarmPoolPage`。
 
 服务调用 `GET /pop/2026-08-20/teams/{teamID}/warmPools`。返回类型为 `CloudPaginator[WarmPoolConfigInfo, WarmPoolPage]`。
 
@@ -1171,18 +1757,45 @@ result = client.ApiKey.delete(owned_key_id)
 
 通过 result.warm_pool 读取指定模板的预热池、容量配置和服务返回的就绪实例数。
 
-**实际返回示例**
+**输入**
 
-下例来自把最小预热数调为 1、等到实例就绪之后的一次详情查询。
+```python
+from pprint import pprint
 
-```pycon
->>> result = client.WarmPool.get_info(template_id, team_id=team_id)
->>> type(result).__name__, type(result.warm_pool).__name__, result.api_metadata.status_code
-('WarmPoolGetResult', 'WarmPoolInfo', 200)
->>> pool = result.warm_pool
->>> pool.capacity_policy.min_ready_sandboxes, pool.target_capacity, pool.ready
-(1, 1, 1)
+result = client.WarmPool.get_info(template_id, team_id=team_id)
+p = result.warm_pool
+pprint(
+    {
+        "code": result.code,
+        "message": result.message,
+        "warm_pool": {
+            "team_id": p.team_id,
+            "template_id": p.template_id,
+            "deleting": p.deleting,
+            "capacity_policy": {"min_ready_sandboxes": p.capacity_policy.min_ready_sandboxes},
+            "target_capacity": p.target_capacity,
+            "ready": p.ready,
+        },
+    },
+    sort_dicts=False,
+    width=80,
+)
 ```
+
+**运行输出**
+
+```text
+{'code': '200',
+ 'message': 'success',
+ 'warm_pool': {'team_id': '<team-id>',
+               'template_id': '<template-id>',
+               'deleting': False,
+               'capacity_policy': {'min_ready_sandboxes': 1},
+               'target_capacity': 1,
+               'ready': 1}}
+```
+
+本例在容量策略更新为 1、实例已就绪时读取详情。
 
 服务调用 `GET /pop/2026-08-20/teams/{teamID}/warmPools/{templateID}`。返回类型为 `WarmPoolGetResult`。
 
@@ -1195,17 +1808,48 @@ result = client.ApiKey.delete(owned_key_id)
 
 更新目标容量与可选定时规则。查询详情核实策略，实际就绪数量可能稍后变化。
 
-**实际返回示例**
+**输入**
 
-```pycon
->>> result = client.WarmPool.update(
-...     owned_template_id, team_id=team_id, capacity_policy={"min_ready_sandboxes": 1},
-... )
->>> type(result).__name__, result.api_metadata.status_code
-('WarmPoolUpdateResult', 200)
+```python
+from pprint import pprint
+from agent_sandbox_sdk import UNSET
+
+result = client.WarmPool.update(
+    template_id, team_id=team_id, capacity_policy={"min_ready_sandboxes": 1}
+)
+p = result.warm_pool
+pprint(
+    {
+        "code": result.code,
+        "message": result.message,
+        "warm_pool": (
+            UNSET
+            if p is UNSET
+            else {
+                "team_id": p.team_id,
+                "template_id": p.template_id,
+                "deleting": p.deleting,
+                "capacity_policy": {"min_ready_sandboxes": p.capacity_policy.min_ready_sandboxes},
+            }
+        ),
+    },
+    sort_dicts=False,
+    width=80,
+)
 ```
 
-更新响应模型的 `warm_pool` 字段可为 `WarmPoolConfigInfo` 或 `UNSET`。这次记录保留了更新响应的 HTTP 状态。容量生效后，从独立的详情响应中读取，`(info.warm_pool.capacity_policy.min_ready_sandboxes, info.warm_pool.target_capacity, info.warm_pool.ready)` 为 `(1, 1, 1)`。
+**运行输出**
+
+```text
+{'code': '200',
+ 'message': 'success',
+ 'warm_pool': {'team_id': '<team-id>',
+               'template_id': '<template-id>',
+               'deleting': False,
+               'capacity_policy': {'min_ready_sandboxes': 1}}}
+```
+
+本次 `WarmPoolUpdateResult.warm_pool` 是 `WarmPoolConfigInfo`。随后可用 `get_info()` 查询实际就绪数。
 
 服务调用 `PUT /pop/2026-08-20/teams/{teamID}/warmPools/{templateID}`。返回类型为 `WarmPoolUpdateResult`。
 
@@ -1219,15 +1863,26 @@ result = client.ApiKey.delete(owned_key_id)
 
 服务合同的 HTTP 202 表示已受理异步删除。可用详情或列表确认删除完成。
 
-**实际返回示例**
+**输入**
 
-```pycon
->>> result = client.WarmPool.delete(owned_template_id, team_id=team_id)
->>> type(result).__name__, result.api_metadata.status_code
-('WarmPoolDeleteResult', 202)
+```python
+from pprint import pprint
+
+result = client.WarmPool.delete(template_id, team_id=team_id)
+pprint(
+    {"code": result.code, "message": result.message, "request_id": result.request_id},
+    sort_dicts=False,
+    width=80,
+)
 ```
 
-随后查同一资源的详情，得到 `CloudApiError`，其字段为 `status_code=404`、`code='WarmPoolNotFound'`。
+**运行输出**
+
+```text
+{'code': '200', 'message': 'success', 'request_id': '<request-id>'}
+```
+
+本次删除的 HTTP 状态为 202，响应体业务码为字符串 `'200'`。详情返回 404、列表中不再出现该模板时，可以确认预热池已删除。
 
 服务调用 `DELETE /pop/2026-08-20/teams/{teamID}/warmPools/{templateID}`。返回类型为 `WarmPoolDeleteResult`。
 
@@ -1240,7 +1895,7 @@ result = client.ApiKey.delete(owned_key_id)
 
 下列示例中的 `sb` 是已连接的 `Sandbox` 或 `AsyncSandbox`。异步实例在调用远端方法时使用 `await`。`get_host`、`download_url`、`upload_url` 在两种实例上都直接返回字符串。使用签名 URL 时，请求还需满足目标实例的访问策略。
 
-命令和 PTY 的长连接受访问路径影响。下列后台命令与终端成功样本取自杭州同地域的客户端。从工作站访问时曾在首次取流或列进程时超时。文件示例先写入 `/tmp/preview-result.bin`，读取内容和详情后再重命名、删除。目录监听示例先创建目录、开始监听，再写入 `event.txt`。`root` 表示实例内已有的测试临时目录。终端示例使用 `from e2b import PtySize`。
+本节示例由杭州同地域客户端访问私有 `base` 实例的公网 envd `0.5.2`。从工作站访问时，列进程和建立 PTY 均出现过超时。文件示例共用实例内目录 `/tmp/preview-sdk-docs`。用 `files.make_dir` 创建该目录，用 `files.write` 写入 `doc.bin`，用 `files.write_files` 写入 `first.txt` 和 `second.txt`，即可运行后续查询、重命名、删除和读取流的示例。监听示例展示了首次写入 `event.txt` 时的同一组事件，单独复现可以使用空目录。终端使用 `from e2b import PtySize`。异步读取流示例中的 `async_sb` 是连接同一实例的 `AsyncSandbox`。
 
 ### 参数和返回对象
 
@@ -1264,12 +1919,19 @@ result = client.ApiKey.delete(owned_key_id)
 
 参数 `(request_timeout=None)`。返回 `bool`。
 
-```pycon
->>> sb.is_running(request_timeout=6)
+**输入**
+
+```python
+print(repr(sb.is_running(request_timeout=7)))
+```
+
+**运行输出**
+
+```text
 True
 ```
 
-对已连接的实例执行 envd 健康检查。
+该值来自实例的 envd 健康检查。
 
 <a id="sb-download_url"></a>
 
@@ -1277,16 +1939,19 @@ True
 
 参数 `(path, user=None, use_signature_expiration=None)`。返回 `str`。
 
-```pycon
->>> from urllib.parse import parse_qs, urlsplit
->>> url = sb.download_url("/tmp/preview-renamed.bin", use_signature_expiration=60)
->>> parts = urlsplit(url)
->>> q = parse_qs(parts.query)
->>> type(url).__name__, parts.scheme, parts.path, q["path"], sorted(q)
-('str', 'https', '/files', ['/tmp/preview-renamed.bin'], ['path', 'signature', 'signature_expiration'])
+**输入**
+
+```python
+print(repr(sb.download_url("/tmp/preview-sdk-docs/doc.bin", use_signature_expiration=60)))
 ```
 
-输出选择了 URL 中可公开的字段。另一次向受保护实例下载，单独 GET 签名 URL 得到 403，带同一实例的 `X-Access-Token` 得到 200 及 `b"download\x00sdk"`。
+**运行输出**
+
+```text
+'https://49983-<sandbox-id>.cn-hangzhou.e2b.fc.aliyuncs.com/files?path=%2Ftmp%2Fpreview-sdk-docs%2Fdoc.bin&signature=<signature>&signature_expiration=1796357310'
+```
+
+返回值是包含签名的 URL 字符串。示例隐藏了实例 ID 和签名。受保护实例上，单独用签名 URL 执行 GET 曾返回 403；加上同一实例的 `X-Access-Token` 后，下载返回 200。
 
 <a id="sb-upload_url"></a>
 
@@ -1294,16 +1959,19 @@ True
 
 参数 `(path, user=None, use_signature_expiration=None)`。返回 `str`。
 
-```pycon
->>> from urllib.parse import parse_qs, urlsplit
->>> url = sb.upload_url("/tmp/preview-renamed.bin", use_signature_expiration=60)
->>> parts = urlsplit(url)
->>> q = parse_qs(parts.query)
->>> type(url).__name__, parts.scheme, parts.path, q["path"], sorted(q)
-('str', 'https', '/files', ['/tmp/preview-renamed.bin'], ['path', 'signature', 'signature_expiration'])
+**输入**
+
+```python
+print(repr(sb.upload_url("/tmp/preview-sdk-docs/doc.bin", use_signature_expiration=60)))
 ```
 
-上传至此类 URL 使用 multipart POST。另一次上传 `b"upload\x00sdk"` 时，单用签名 URL 得到 403。带实例令牌在 0.5.2 得到 201，在 0.6.1 得到 200，两次都读回原字节。
+**运行输出**
+
+```text
+'https://49983-<sandbox-id>.cn-hangzhou.e2b.fc.aliyuncs.com/files?path=%2Ftmp%2Fpreview-sdk-docs%2Fdoc.bin&signature=<signature>&signature_expiration=1796357310'
+```
+
+返回值是包含签名的 URL 字符串。示例隐藏了实例 ID 和签名。上传使用 multipart POST。在受保护实例上，单用签名 URL 曾返回 403。加上同一实例的 `X-Access-Token` 后，0.5.2 返回 201，0.6.1 返回 200，两次均已读回上传的字节。
 
 <a id="sb-get_host"></a>
 
@@ -1311,12 +1979,19 @@ True
 
 参数 `(port)`。返回 `str`。
 
-```pycon
->>> sb.get_host(49983)
+**输入**
+
+```python
+print(repr(sb.get_host(49983)))
+```
+
+**运行输出**
+
+```text
 '49983-<sandbox-id>.cn-hangzhou.e2b.fc.aliyuncs.com'
 ```
 
-实例 ID 已脱敏。用这个主机名构造 HTTPS 地址即可请求对应端口，envd 的 49983 端口与业务端口各有自己的鉴权。
+可以把返回的主机名与 `https://` 拼接以访问该端口。这里传入的是 envd 端口；业务端口遵循自己的访问策略。
 
 <a id="sb-commands-list"></a>
 
@@ -1324,15 +1999,21 @@ True
 
 参数 `(request_timeout=None)`。返回 `list[ProcessInfo]`。
 
-```pycon
->>> handle = sb.commands.run("exec sleep 23", background=True, timeout=18, request_timeout=7)
->>> rows = sb.commands.list(request_timeout=7)
->>> p = next(p for p in rows if p.pid == handle.pid)
->>> type(rows).__name__, type(p).__name__, p.pid == handle.pid, bool(p.cmd), bool(p.args)
-('list', 'ProcessInfo', True, True, True)
+**输入**
+
+```python
+h = sb.commands.run("exec sleep 30", background=True, timeout=28, request_timeout=7)
+rows = sb.commands.list(request_timeout=7)
+print(repr([{"pid": p.pid, "cmd": p.cmd, "args": p.args} for p in rows if p.pid == h.pid]))
 ```
 
-该次记录核对了进程 PID，以及非空的 `cmd: str`、`args: list[str]`。进程号和具体字段内容没有保存在这次记录里。
+**运行输出**
+
+```text
+[{'pid': 3, 'cmd': '/bin/bash', 'args': ['-l', '-c', 'exec sleep 30']}]
+```
+
+`rows` 是 `list[ProcessInfo]`。示例只打印本次启动的进程，并选取其 PID、命令和参数。Python 属性可通过 `p.pid`、`p.cmd`、`p.args` 读取。
 
 <a id="sb-commands-kill"></a>
 
@@ -1340,13 +2021,20 @@ True
 
 参数 `(pid, request_timeout=None)`。返回 `bool`。
 
-```pycon
->>> h = sb.commands.run("exec sleep 25", background=True, timeout=18, request_timeout=7)
->>> sb.commands.kill(h.pid, request_timeout=7)
+**输入**
+
+```python
+h = sb.commands.run("exec sleep 30", background=True, timeout=28, request_timeout=7)
+print(repr(sb.commands.kill(h.pid, request_timeout=7)))
+```
+
+**运行输出**
+
+```text
 True
 ```
 
-终止成功后，进程列表中按 `h.pid` 查到的条目为 `[]`。
+输入为进程的 PID。返回 `True` 表示已向该进程执行终止操作。
 
 <a id="sb-commands-send_stdin"></a>
 
@@ -1354,16 +2042,22 @@ True
 
 参数 `(pid, data, request_timeout=None)`。返回 `None`。
 
-```pycon
->>> h = sb.commands.run('read -r value; printf "pid-%s" "$value"', stdin=True, background=True, timeout=18, request_timeout=7)
->>> print(sb.commands.send_stdin(h.pid, "method-7\n", request_timeout=7))
-None
->>> r = h.wait()
->>> r.stdout, r.exit_code
-('pid-method-7', 0)
+**输入**
+
+```python
+h = sb.commands.run('read -r value; printf "received:%s" "$value"', background=True, stdin=True, timeout=18, request_timeout=7)
+print(repr(sb.commands.send_stdin(h.pid, "café\n", request_timeout=7)))
+print(repr(h.wait()))
 ```
 
-标准输入方法完成一次写入。命令的输出和退出码从句柄读取。
+**运行输出**
+
+```text
+None
+CommandResult(stderr='', stdout='received:café', exit_code=0, error=None)
+```
+
+第一行是写入标准输入的返回值，第二行是进程结束后的 `CommandResult`。
 
 <a id="sb-commands-close_stdin"></a>
 
@@ -1371,15 +2065,22 @@ None
 
 参数 `(pid, request_timeout=None)`。返回 `None`。
 
-```pycon
->>> h = sb.commands.run('cat; printf "received-eof"', stdin=True, background=True, timeout=18, request_timeout=7)
->>> print(sb.commands.close_stdin(h.pid, request_timeout=7))
-None
->>> h.wait().stdout
-'received-eof'
+**输入**
+
+```python
+h = sb.commands.run('cat; printf "done"', background=True, stdin=True, timeout=18, request_timeout=7)
+print(repr(sb.commands.close_stdin(h.pid, request_timeout=7)))
+print(repr(h.wait()))
 ```
 
-进程在读取到 EOF 后输出了最后一段文本。
+**运行输出**
+
+```text
+None
+CommandResult(stderr='', stdout='done', exit_code=0, error=None)
+```
+
+关闭后，`cat` 读到 EOF 并退出。下一条 shell 指令输出了 `done`。
 
 <a id="sb-commands-run"></a>
 
@@ -1387,13 +2088,19 @@ None
 
 参数 `(cmd, background=None, envs=None, user=None, cwd=None, on_stdout=None, on_stderr=None, stdin=None, timeout=60, request_timeout=None)`。前台返回 `CommandResult`。传 `background=True` 时，同步返回 `CommandHandle`，异步返回 `AsyncCommandHandle`。
 
-```pycon
->>> r = sb.commands.run("printf ready", timeout=8, request_timeout=6)
->>> type(r).__name__, r.stdout, r.stderr, r.exit_code
-('CommandResult', 'ready', '', 0)
+**输入**
+
+```python
+print(repr(sb.commands.run("printf ready", timeout=7, request_timeout=6)))
 ```
 
-前台命令成功时返回上述对象。杭州测试中的另一条命令以 9 退出并抛出 `CommandExitException`，读取 `(exc.stdout, exc.stderr, exc.exit_code)` 得到 `("stdout", "stderr", 9)`。`background=True` 返回进程句柄。
+**运行输出**
+
+```text
+CommandResult(stderr='', stdout='ready', exit_code=0, error=None)
+```
+
+前台调用可通过 `result.stdout`、`result.stderr` 和 `result.exit_code` 处理结果。用 `background=True` 启动时，调用返回进程句柄。
 
 <a id="sb-commands-connect"></a>
 
@@ -1403,18 +2110,25 @@ None
 
 异步参数 `(pid, timeout=60, request_timeout=None, on_stdout=None, on_stderr=None)`。返回 `CommandHandle`、`AsyncCommandHandle`。
 
-```pycon
->>> original = sb.commands.run('read -r value; printf "reattached-%s" "$value"', stdin=True, background=True, timeout=18, request_timeout=7)
->>> original.disconnect()
->>> h = sb.commands.connect(original.pid, timeout=18, request_timeout=7)
->>> type(h).__name__, h.pid == original.pid
-('CommandHandle', True)
->>> sb.commands.send_stdin(h.pid, b"10\n")
->>> h.wait().stdout
-'reattached-10'
+**输入**
+
+```python
+h = sb.commands.run('read -r value; printf "received:%s" "$value"', background=True, stdin=True, timeout=18, request_timeout=7)
+_ = h.disconnect()
+resumed = sb.commands.connect(h.pid, timeout=18, request_timeout=7)
+print(repr({"type": type(resumed).__name__, "pid": resumed.pid}))
+_ = sb.commands.send_stdin(resumed.pid, "reconnected\n", request_timeout=7)
+print(repr(resumed.wait()))
 ```
 
-异步重连返回 `AsyncCommandHandle`。
+**运行输出**
+
+```text
+{'type': 'CommandHandle', 'pid': 10}
+CommandResult(stderr='', stdout='received:reconnected', exit_code=0, error=None)
+```
+
+`connect` 返回 `CommandHandle`。示例打印重连句柄的类名和 PID，再给同一进程传入一行文本并等待结果。异步重连取得 `AsyncCommandHandle`。
 
 <a id="sb-pty-kill"></a>
 
@@ -1422,13 +2136,20 @@ None
 
 参数 `(pid, request_timeout=None)`。返回 `bool`。
 
-```pycon
->>> terminal = sb.pty.create(PtySize(rows=28, cols=82), timeout=22, request_timeout=7)
->>> sb.pty.kill(terminal.pid, request_timeout=7)
+**输入**
+
+```python
+term = sb.pty.create(PtySize(rows=28, cols=82), timeout=18, request_timeout=7)
+print(repr(sb.pty.kill(term.pid, request_timeout=7)))
+```
+
+**运行输出**
+
+```text
 True
 ```
 
-终止后通过 `commands.list()` 按原终端 PID 查到的条目为 `[]`。
+示例先创建一个终端，然后用该终端的 PID 终止它。
 
 <a id="sb-pty-send_stdin"></a>
 
@@ -1436,17 +2157,24 @@ True
 
 参数 `(pid, data, request_timeout=None)`。返回 `None`。
 
-```pycon
->>> chunks = []
->>> terminal = sb.pty.create(PtySize(rows=28, cols=82), timeout=22, request_timeout=7)
->>> print(sb.pty.send_stdin(terminal.pid, b"printf 'reply-%03d\\n' 12; exit\n", request_timeout=7))
-None
->>> result = terminal.wait(on_pty=chunks.append)
->>> result.exit_code, b"reply-012" in b"".join(chunks)
-(0, True)
+**输入**
+
+```python
+term = sb.pty.create(PtySize(rows=28, cols=82), timeout=18, request_timeout=7)
+print(repr(sb.pty.send_stdin(term.pid, b"printf 'reply=%03d\\n' 12; exit\n", request_timeout=7)))
+chunks = []
+_ = term.wait(on_pty=chunks.append)
+print(repr([line for line in b"".join(chunks).splitlines() if line == b"reply=012"]))
 ```
 
-终端把输出字节交给回调。
+**运行输出**
+
+```text
+None
+[b'reply=012']
+```
+
+第一行是发送字节后的返回值。第二行从终端回调中选取了命令输出的 `reply=012`。
 
 <a id="sb-pty-create"></a>
 
@@ -1456,18 +2184,20 @@ None
 
 异步参数 `(size, on_data, user=None, cwd=None, envs=None, timeout=60, request_timeout=None)`。返回 `CommandHandle`、`AsyncCommandHandle`。
 
-```pycon
->>> chunks = []
->>> h = sb.pty.create(PtySize(rows=28, cols=82), timeout=22, request_timeout=7)
->>> type(h).__name__, h.pid > 0
-('CommandHandle', True)
->>> sb.pty.send_stdin(h.pid, b"stty size; exit\n")
->>> r = h.wait(on_pty=chunks.append)
->>> r.exit_code, b"28 82" in b"".join(chunks)
-(0, True)
+**输入**
+
+```python
+term = sb.pty.create(PtySize(rows=28, cols=82), timeout=18, request_timeout=7)
+print(repr({"type": type(term).__name__, "pid": term.pid}))
 ```
 
-异步创建需传 `on_data`，结果类型为 `AsyncCommandHandle`。此样例在同地域运行。
+**运行输出**
+
+```text
+{'type': 'CommandHandle', 'pid': 11}
+```
+
+同步接口返回 `CommandHandle`，示例打印类型和 PID。异步接口在创建时传 `on_data`，返回 `AsyncCommandHandle`。
 
 <a id="sb-pty-connect"></a>
 
@@ -1477,20 +2207,25 @@ None
 
 异步参数 `(pid, on_data, timeout=60, request_timeout=None)`。返回 `CommandHandle`、`AsyncCommandHandle`。
 
-```pycon
->>> original = sb.pty.create(PtySize(rows=28, cols=82), timeout=22, request_timeout=7)
->>> original.disconnect()
->>> h = sb.pty.connect(original.pid, timeout=20, request_timeout=7)
->>> type(h).__name__, h.pid == original.pid
-('CommandHandle', True)
->>> sb.pty.send_stdin(h.pid, b"printf 'connection-%03d\\n' 14; exit\n")
->>> chunks = []
->>> r = h.wait(on_pty=chunks.append)
->>> r.exit_code, b"connection-014" in b"".join(chunks)
-(0, True)
+**输入**
+
+```python
+term = sb.pty.create(PtySize(rows=28, cols=82), timeout=18, request_timeout=7)
+_ = term.disconnect()
+t = sb.pty.connect(term.pid, timeout=18, request_timeout=7)
+print(repr({"type": type(t).__name__, "pid": t.pid}))
+_ = sb.pty.send_stdin(t.pid, b"exit\n", request_timeout=7)
+print(repr(t.wait().exit_code))
 ```
 
-异步重连需提供 `on_data` 回调，返回 `AsyncCommandHandle`。
+**运行输出**
+
+```text
+{'type': 'CommandHandle', 'pid': 13}
+0
+```
+
+示例打印重连句柄的类型和 PID。向这个终端发送 `exit` 后可从 `wait()` 结果取得退出码。
 
 <a id="sb-pty-resize"></a>
 
@@ -1498,18 +2233,25 @@ None
 
 参数 `(pid, size, request_timeout=None)`。返回 `None`。
 
-```pycon
->>> terminal = sb.pty.create(PtySize(rows=28, cols=82), timeout=22, request_timeout=7)
->>> print(sb.pty.resize(terminal.pid, PtySize(rows=37, cols=97), request_timeout=7))
-None
->>> sb.pty.send_stdin(terminal.pid, b"stty size; exit\n")
->>> chunks = []
->>> r = terminal.wait(on_pty=chunks.append)
->>> r.exit_code, b"37 97" in b"".join(chunks)
-(0, True)
+**输入**
+
+```python
+term = sb.pty.create(PtySize(rows=28, cols=82), timeout=18, request_timeout=7)
+print(repr(sb.pty.resize(term.pid, PtySize(rows=37, cols=97), request_timeout=7)))
+_ = sb.pty.send_stdin(term.pid, b"stty size; exit\n")
+chunks = []
+_ = term.wait(on_pty=chunks.append)
+print(repr([line for line in b"".join(chunks).splitlines() if line == b"37 97"]))
 ```
 
-终端内的 `stty size` 读到了调整后的行数与列数。
+**运行输出**
+
+```text
+None
+[b'37 97']
+```
+
+尺寸以行和列表示。第二行选取终端里运行 `stty size` 实际输出的行。
 
 <a id="sb-files-read"></a>
 
@@ -1517,12 +2259,19 @@ None
 
 参数 `(path, format='text', user=None, request_timeout=None, gzip=False, stream_idle_timeout=None)`。返回 `str`、`bytearray`、`FileStreamReader`、`AsyncFileStreamReader`。
 
-```pycon
->>> sb.files.read("/tmp/preview-result.bin", format="bytes", request_timeout=8)
+**输入**
+
+```python
+print(repr(sb.files.read("/tmp/preview-sdk-docs/doc.bin", format="bytes", request_timeout=8)))
+```
+
+**运行输出**
+
+```text
 bytearray(b'A\x00\xff\n')
 ```
 
-默认文本模式返回 `str`。另一次终端样例读取文本文件得到 `"order-0042\n"`。流模式返回同步或异步的读取器，迭代得到字节块。
+`format="bytes"` 返回 `bytearray`。可用 `bytes(data)` 取得不可变字节串。文本和流的格式见本节末尾。
 
 <a id="sb-files-write"></a>
 
@@ -1530,13 +2279,19 @@ bytearray(b'A\x00\xff\n')
 
 参数 `(path, data, user=None, request_timeout=None, gzip=False, use_octet_stream=None, metadata=None)`。返回 `WriteInfo`。
 
-```pycon
->>> info = sb.files.write("/tmp/preview-result.bin", b"A\x00\xff\n", request_timeout=8)
->>> type(info).__name__, info.name, info.path, info.type
-('WriteInfo', 'preview-result.bin', '/tmp/preview-result.bin', None)
+**输入**
+
+```python
+print(repr(sb.files.write("/tmp/preview-sdk-docs/doc.bin", b"A\x00\xff\n", request_timeout=8)))
 ```
 
-本次上传响应中的 `type` 为 `None`。随后查询同一路径时，详情返回了 `FileType.FILE`。
+**运行输出**
+
+```text
+WriteInfo(name='doc.bin', type=None, path='/tmp/preview-sdk-docs/doc.bin', metadata=None)
+```
+
+返回 `WriteInfo`。本次写响应的 `type` 和 `metadata` 均为 `None`。可用 `result.path` 取实例内路径。
 
 <a id="sb-files-write_files"></a>
 
@@ -1544,16 +2299,19 @@ bytearray(b'A\x00\xff\n')
 
 参数 `(files, user=None, request_timeout=None, gzip=False, use_octet_stream=None, metadata=None)`。返回 `list[WriteInfo]`。
 
-```pycon
->>> p1, p2 = root + "/batch1", root + "/batch2"
->>> rows = sb.files.write_files([{"path": p1, "data": b"one"}, {"path": p2, "data": b"two\x00\xff"}], request_timeout=7)
->>> sorted((type(r).__name__, r.path.removeprefix(root)) for r in rows)
-[('WriteInfo', '/batch1'), ('WriteInfo', '/batch2')]
->>> [sb.files.read(p, format="bytes", request_timeout=7) for p in (p1, p2)]
-[bytearray(b'one'), bytearray(b'two\x00\xff')]
+**输入**
+
+```python
+print(repr(sb.files.write_files([{"path": "/tmp/preview-sdk-docs/first.txt", "data": "first"}, {"path": "/tmp/preview-sdk-docs/second.txt", "data": "second"}], request_timeout=8)))
 ```
 
-`root` 表示本次实例内的临时目录。调用返回 `list[WriteInfo]`。另一轮在 0.6.1 上混合写入时抛出 `SandboxException`，同批成功项仍可读回。早期制品的 HTTP 记录中，一项为 200，另一项为 500。
+**运行输出**
+
+```text
+[WriteInfo(name='first.txt', type=None, path='/tmp/preview-sdk-docs/first.txt', metadata=None), WriteInfo(name='second.txt', type=None, path='/tmp/preview-sdk-docs/second.txt', metadata=None)]
+```
+
+返回 `list[WriteInfo]`。例如用 `rows[0].path` 取得一个目标路径。批次单项失败时，其他项可能已经写入，可按各路径回读。
 
 <a id="sb-files-list"></a>
 
@@ -1561,13 +2319,19 @@ bytearray(b'A\x00\xff\n')
 
 参数 `(path, depth=1, user=None, request_timeout=None)`。返回 `list[EntryInfo]`。
 
-```pycon
->>> rows = sb.files.list("/tmp/preview-return-watch", request_timeout=6)
->>> [(type(e).__name__, e.name, e.type.value, e.size) for e in rows if e.name == "event.txt"]
-[('EntryInfo', 'event.txt', 'file', 8)]
+**输入**
+
+```python
+print(repr(sb.files.list("/tmp/preview-sdk-docs", request_timeout=8)))
 ```
 
-每个元素都是 `EntryInfo`。`size` 为字节数。
+**运行输出**
+
+```text
+[EntryInfo(name='doc.bin', type=<FileType.FILE: 'file'>, path='/tmp/preview-sdk-docs/doc.bin', metadata=None, size=4, mode=420, permissions='-rw-r--r--', owner='1000', group='1000', modified_time=datetime.datetime(2026, 12, 4, 4, 7, 30, tzinfo=datetime.timezone.utc), symlink_target=None), EntryInfo(name='first.txt', type=<FileType.FILE: 'file'>, path='/tmp/preview-sdk-docs/first.txt', metadata=None, size=5, mode=420, permissions='-rw-r--r--', owner='1000', group='1000', modified_time=datetime.datetime(2026, 12, 4, 4, 7, 31, tzinfo=datetime.timezone.utc), symlink_target=None), EntryInfo(name='second.txt', type=<FileType.FILE: 'file'>, path='/tmp/preview-sdk-docs/second.txt', metadata=None, size=6, mode=420, permissions='-rw-r--r--', owner='1000', group='1000', modified_time=datetime.datetime(2026, 12, 4, 4, 7, 31, tzinfo=datetime.timezone.utc), symlink_target=None)]
+```
+
+返回 `list[EntryInfo]`。例如用 `row.path`、`row.size` 和 `row.type.value` 读取路径、字节数和文件类型。
 
 <a id="sb-files-exists"></a>
 
@@ -1575,12 +2339,19 @@ bytearray(b'A\x00\xff\n')
 
 参数 `(path, user=None, request_timeout=None)`。返回 `bool`。
 
-```pycon
->>> sb.files.exists("/tmp/preview-renamed.bin", request_timeout=6)
+**输入**
+
+```python
+print(repr(sb.files.exists("/tmp/preview-sdk-docs/doc.bin", request_timeout=8)))
+```
+
+**运行输出**
+
+```text
 True
 ```
 
-这是重命名后的目标文件。另一次查询尚未创建的文件，返回 `False`。
+这里查询的是前面写入的二进制文件。
 
 <a id="sb-files-get_info"></a>
 
@@ -1588,13 +2359,19 @@ True
 
 参数 `(path, user=None, request_timeout=None)`。返回 `EntryInfo`。
 
-```pycon
->>> info = sb.files.get_info("/tmp/preview-result.bin", request_timeout=6)
->>> type(info).__name__, info.name, info.path, info.type.value, info.size, oct(info.mode)
-('EntryInfo', 'preview-result.bin', '/tmp/preview-result.bin', 'file', 4, '0o644')
+**输入**
+
+```python
+print(repr(sb.files.get_info("/tmp/preview-sdk-docs/doc.bin", request_timeout=8)))
 ```
 
-`info.type` 是枚举 `FileType.FILE`。`size` 是字节数，`mode` 是整数权限位。
+**运行输出**
+
+```text
+EntryInfo(name='doc.bin', type=<FileType.FILE: 'file'>, path='/tmp/preview-sdk-docs/doc.bin', metadata=None, size=4, mode=420, permissions='-rw-r--r--', owner='1000', group='1000', modified_time=datetime.datetime(2026, 12, 4, 4, 7, 30, tzinfo=datetime.timezone.utc), symlink_target=None)
+```
+
+文件详情是 `EntryInfo`。`size` 的单位是字节，`modified_time` 是带时区的 `datetime`。
 
 <a id="sb-files-remove"></a>
 
@@ -1602,12 +2379,21 @@ True
 
 参数 `(path, user=None, request_timeout=None)`。返回 `None`。
 
-```pycon
->>> print(sb.files.remove("/tmp/preview-renamed.bin", request_timeout=6))
-None
+**输入**
+
+```python
+print(repr(sb.files.remove("/tmp/preview-sdk-docs/renamed.txt", request_timeout=8)))
+print(repr(sb.files.exists("/tmp/preview-sdk-docs/renamed.txt", request_timeout=8)))
 ```
 
-成功删除返回 `None`。在另一次实测中，删除后由实例内 `test ! -e` 检查原路径，退出码为 `0`。
+**运行输出**
+
+```text
+None
+False
+```
+
+第一行是删除调用的返回值，第二行是检查同一路径是否存在的结果。
 
 <a id="sb-files-rename"></a>
 
@@ -1615,13 +2401,19 @@ None
 
 参数 `(old_path, new_path, user=None, request_timeout=None)`。返回 `EntryInfo`。
 
-```pycon
->>> info = sb.files.rename("/tmp/preview-result.bin", "/tmp/preview-renamed.bin", request_timeout=6)
->>> type(info).__name__, info.name, info.path, info.type.value, info.size
-('EntryInfo', 'preview-renamed.bin', '/tmp/preview-renamed.bin', 'file', 4)
+**输入**
+
+```python
+print(repr(sb.files.rename("/tmp/preview-sdk-docs/first.txt", "/tmp/preview-sdk-docs/renamed.txt", request_timeout=8)))
 ```
 
-返回对象描述目标文件。
+**运行输出**
+
+```text
+EntryInfo(name='renamed.txt', type=<FileType.FILE: 'file'>, path='/tmp/preview-sdk-docs/renamed.txt', metadata=None, size=5, mode=420, permissions='-rw-r--r--', owner='1000', group='1000', modified_time=datetime.datetime(2026, 12, 4, 4, 7, 31, tzinfo=datetime.timezone.utc), symlink_target=None)
+```
+
+返回 `EntryInfo`，其中 `name`、`path` 指向目标文件。
 
 <a id="sb-files-make_dir"></a>
 
@@ -1629,15 +2421,21 @@ None
 
 参数 `(path, user=None, request_timeout=None)`。返回 `bool`。
 
-```pycon
->>> directory = "/tmp/preview-return-watch"
->>> sb.files.make_dir(directory, request_timeout=6)
+**输入**
+
+```python
+print(repr(sb.files.make_dir("/tmp/preview-sdk-docs", request_timeout=8)))
+print(repr(sb.files.make_dir("/tmp/preview-sdk-docs", request_timeout=8)))
+```
+
+**运行输出**
+
+```text
 True
->>> sb.files.make_dir(directory, request_timeout=6)
 True
 ```
 
-上述两次调用来自 envd 0.5.2。相同条件在 0.6.1 上同步和异步调用时，两次的结果均依次为 `True`、`False`。
+首次创建与再次创建在这个 envd 0.5.2 上都返回 `True`。已有 envd 0.6.1 实例上，第二次调用返回 `False`。
 
 <a id="sb-files-watch_dir"></a>
 
@@ -1647,20 +2445,30 @@ True
 
 异步参数 `(path, on_event, on_exit=None, user=None, request_timeout=None, timeout=60, recursive=False, include_entry=False, allow_network_mounts=False)`。返回 `WatchHandle`、`AsyncWatchHandle`。
 
-```pycon
->>> directory = "/tmp/preview-return-watch"
->>> h = sb.files.watch_dir(directory, request_timeout=5)
->>> type(h).__name__
-'WatchHandle'
->>> _ = sb.files.write(directory + "/event.txt", "watch me", request_timeout=6)
->>> # 在包含此次文件事件的一次轮询中
->>> events = h.get_new_events(request_timeout=5)
->>> [(e.name, e.type.value, e.entry) for e in events if e.name == "event.txt"]
-[('event.txt', 'create', None), ('event.txt', 'write', None), ('event.txt', 'chmod', None)]
->>> h.stop()
+**输入**
+
+```python
+watch = sb.files.watch_dir("/tmp/preview-sdk-docs", request_timeout=6)
+print(repr(type(watch).__name__))
+import time
+_ = sb.files.write("/tmp/preview-sdk-docs/event.txt", "watch me", request_timeout=8)
+events = []
+for _ in range(12):
+    events.extend(watch.get_new_events(request_timeout=6))
+    if any(e.name == "event.txt" for e in events):
+        break
+    time.sleep(0.2)
+print(repr([e for e in events if e.name == "event.txt"]))
 ```
 
-同步的 `watch_dir` 返回监听句柄，`get_new_events()` 返回 `list[FilesystemEvent]`。一次轮询可能返回空列表，需要在应用的等待期限内继续取事件。异步传 `on_event`，从返回的 `AsyncWatchHandle` 停止监听，事件由回调逐个接收。
+**运行输出**
+
+```text
+'WatchHandle'
+[FilesystemEvent(name='event.txt', type=<FilesystemEventType.CREATE: 'create'>, entry=None), FilesystemEvent(name='event.txt', type=<FilesystemEventType.WRITE: 'write'>, entry=None), FilesystemEvent(name='event.txt', type=<FilesystemEventType.CHMOD: 'chmod'>, entry=None)]
+```
+
+同步调用返回 `WatchHandle`，事件需单独从句柄取出。签名中的高级选项有版本条件。异步调用需传 `on_event`，每次回调收到一个 `FilesystemEvent`。
 
 `files.read` 的 `format` 可为 `"text"`、`"bytes"`、`"stream"`，分别返回 `str`、`bytearray` 或读取流。`stream_idle_timeout` 只在异步流式读取中生效，同步流使用传输层的空闲超时。envd 0.5.2 的文件上传使用未压缩的 multipart。从 0.5.7 起，上传可选 gzip 或 octet-stream。异步批量 octet-stream 上传并发写入，某一项报错后其余上传可能仍在进行，可按各目标路径核对结果。
 
@@ -1681,7 +2489,7 @@ from e2b import WriteInfo
 
 进程、终端、目录监听和下载流的句柄来自相应的实例调用。同步命令在 `handle.wait(...)` 中设置输出回调，异步命令在创建或连接时设置回调，再调用 `await handle.wait()`。PTY 句柄沿用命令句柄类型，直接调用其 `send_stdin()`、`close_stdin()` 会在本地抛出 `SandboxException`。向终端输入字节请使用 `sb.pty.send_stdin(pid, data)`。
 
-模板配方、`FileContent`、`WriteInfo.from_dict` 和 `CurrentSandboxConnection.from_response` 均在本地执行。配方示例各自以 `recipe = client.Template().from_image("repo/image")` 开始，涉及相对文件名时使用临时目录。配方的 `image`、`username`、`password`、`start_cmd` 为字符串。`run_cmd` 的 `command` 接受字符串或字符串列表，`ready_cmd` 接受字符串或 E2B 的 `ReadyCmd`，`workdir` 接受字符串或 `pathlib.Path`。本地文件的 `file_path` 接受字符串或 `Path`，`base64_data` 接受字符串或字节。`encoding` 省略时返回字节，传编码名时返回文本。分页器的 `api_headers` 是可选的字符串键值字典，异步取页用 `await pages.next_items()`。
+模板配方、`FileContent`、`WriteInfo.from_dict` 和 `CurrentSandboxConnection.from_response` 均在本地执行。配方方法返回可供下一步使用的 Python 对象。涉及本地文件的示例使用临时目录。配方的 `image`、`username`、`password`、`start_cmd` 为字符串。`run_cmd` 的 `command` 接受字符串或字符串列表，`ready_cmd` 接受字符串或 E2B 的 `ReadyCmd`，`workdir` 接受字符串或 `pathlib.Path`。本地文件的 `file_path` 接受字符串或 `Path`，`base64_data` 接受字符串或字节。`encoding` 省略时返回字节，传编码名时返回文本。分页器的 `api_headers` 是可选的字符串键值字典，异步取页用 `await pages.next_items()`。
 
 <a id="commandhandle-disconnect"></a>
 
@@ -1689,14 +2497,20 @@ from e2b import WriteInfo
 
 参数 `()`。返回 `None`。
 
-```pycon
->>> print(handle.disconnect())
-None
->>> any(p.pid == handle.pid for p in sb.commands.list())
-True
+**输入**
+
+```python
+h = sb.commands.run('read -r value; printf "received:%s" "$value"', background=True, stdin=True, timeout=18, request_timeout=7)
+print(repr(h.disconnect()))
 ```
 
-对后台的 `exec sleep 25` 断开输出后，可以用同一 PID 在远端查到该进程。异步用 `await handle.disconnect()`。
+**运行输出**
+
+```text
+None
+```
+
+`disconnect()` 关闭输出连接，原进程可以按 PID 重连。
 
 <a id="commandhandle-wait"></a>
 
@@ -1706,15 +2520,20 @@ True
 
 异步参数 `()`。返回 `CommandResult`。
 
-```pycon
->>> handle = sb.commands.run('printf waiter', background=True)
->>> chunks = []
->>> result = handle.wait(on_stdout=chunks.append)
->>> type(result).__name__, result.stdout, result.exit_code, ''.join(chunks)
-('CommandResult', 'waiter', 0, 'waiter')
+**输入**
+
+```python
+h = sb.commands.run("printf waiter", background=True, timeout=7, request_timeout=6)
+print(repr(h.wait()))
 ```
 
-同步和异步都能从结果对象读取输出和退出码。`on_stdout` 回调收集到的文本拼接后也是 `"waiter"`。
+**运行输出**
+
+```text
+CommandResult(stderr='', stdout='waiter', exit_code=0, error=None)
+```
+
+通过 `result.stdout`、`result.stderr`、`result.exit_code` 读取命令结果。异步使用 `await handle.wait()`。
 
 <a id="commandhandle-kill"></a>
 
@@ -1722,12 +2541,20 @@ True
 
 参数 `()`。返回 `bool`。
 
-```pycon
->>> handle.kill()
+**输入**
+
+```python
+h = sb.commands.run("exec sleep 30", background=True, timeout=28, request_timeout=7)
+print(repr(h.kill()))
+```
+
+**运行输出**
+
+```text
 True
 ```
 
-被终止的是 `exec sleep 26` 的后台进程。随后按相同 PID 查询，进程已退出。异步用 `await handle.kill()`。
+该方法终止与句柄关联的进程，异步使用 `await handle.kill()`。
 
 <a id="commandhandle-send_stdin"></a>
 
@@ -1735,15 +2562,22 @@ True
 
 参数 `(data, request_timeout=None)`。返回 `None`。
 
-```pycon
->>> handle = sb.commands.run('read -r value; printf "handle-%s" "$value"', stdin=True, background=True)
->>> print(handle.send_stdin(b"04\n", request_timeout=7))
-None
->>> handle.wait().stdout
-'handle-04'
+**输入**
+
+```python
+h = sb.commands.run('read -r value; printf "received:%s" "$value"', background=True, stdin=True, timeout=18, request_timeout=7)
+print(repr(h.send_stdin(b"hello\n", request_timeout=7)))
+print(repr(h.wait()))
 ```
 
-接收命令从标准输入读一行并在内容前加上 `handle-`。后续 `wait()` 取得的是命令输出。
+**运行输出**
+
+```text
+None
+CommandResult(stderr='', stdout='received:hello', exit_code=0, error=None)
+```
+
+示例向句柄关联的进程发送一行字节，再读取进程打印的内容。
 
 <a id="commandhandle-close_stdin"></a>
 
@@ -1751,15 +2585,22 @@ None
 
 参数 `(request_timeout=None)`。返回 `None`。
 
-```pycon
->>> handle = sb.commands.run('cat; printf "handle-eof"', stdin=True, background=True)
->>> print(handle.close_stdin(request_timeout=7))
-None
->>> handle.wait().stdout
-'handle-eof'
+**输入**
+
+```python
+h = sb.commands.run('cat; printf "done"', background=True, stdin=True, timeout=18, request_timeout=7)
+print(repr(h.close_stdin(request_timeout=7)))
+print(repr(h.wait()))
 ```
 
-接收命令为 `cat; printf "handle-eof"`。关闭标准输入后，`cat` 读到 EOF，随后执行 `printf`。
+**运行输出**
+
+```text
+None
+CommandResult(stderr='', stdout='done', exit_code=0, error=None)
+```
+
+示例关闭标准输入，命令读到 EOF 后打印 `done`。
 
 <a id="watchhandle-stop"></a>
 
@@ -1769,12 +2610,20 @@ None
 
 异步参数 `()`。返回 `None`。
 
-```pycon
->>> print(watcher.stop())
+**输入**
+
+```python
+watch = sb.files.watch_dir("/tmp/preview-sdk-docs", request_timeout=6)
+print(repr(watch.stop(request_timeout=6)))
+```
+
+**运行输出**
+
+```text
 None
 ```
 
-在杭州 envd 0.5.2 上，新建的同步监听停止后返回 `None`。停止后再次读取事件抛出 `SandboxException`，异步执行 `await watcher.stop()` 返回 `None`，`on_exit` 回调收到 `None`。
+停止后，该句柄的后续同步事件轮询会抛出 `SandboxException`。异步使用 `await watcher.stop()`。
 
 <a id="watchhandle-get_new_events"></a>
 
@@ -1782,13 +2631,28 @@ None
 
 参数 `(request_timeout=None)`。返回 `list[FilesystemEvent]`。
 
-```pycon
->>> events = watcher.get_new_events()
->>> [(e.name, e.type.value, e.entry) for e in events if e.name == "event.txt"]
-[('event.txt', 'create', None), ('event.txt', 'write', None), ('event.txt', 'chmod', None)]
+**输入**
+
+```python
+import time
+watch = sb.files.watch_dir("/tmp/preview-sdk-docs", request_timeout=6)
+_ = sb.files.write("/tmp/preview-sdk-docs/event.txt", "watch me", request_timeout=8)
+events = []
+for _ in range(12):
+    events.extend(watch.get_new_events(request_timeout=6))
+    if any(e.name == "event.txt" for e in events):
+        break
+    time.sleep(0.2)
+print(repr([e for e in events if e.name == "event.txt"]))
 ```
 
-杭州 envd 0.5.2 的同步监听中，写入 `event.txt` 后，上述结果取自收到匹配事件的一次轮询。每个条目都是 `FilesystemEvent`，`type` 为 `FilesystemEventType` 枚举。本次三条事件的顺序只描述这次写入。
+**运行输出**
+
+```text
+[FilesystemEvent(name='event.txt', type=<FilesystemEventType.CREATE: 'create'>, entry=None), FilesystemEvent(name='event.txt', type=<FilesystemEventType.WRITE: 'write'>, entry=None), FilesystemEvent(name='event.txt', type=<FilesystemEventType.CHMOD: 'chmod'>, entry=None)]
+```
+
+列表的元素是 `FilesystemEvent`；可用 `event.name`、`event.type.value` 处理。一次轮询也可能返回空列表，本例在自己的等待期限内轮询。
 
 <a id="filestreamreader-close"></a>
 
@@ -1796,12 +2660,22 @@ None
 
 参数 `()`。返回 `None`。
 
-```pycon
->>> print(stream.close(), stream.close())
-None None
+**输入**
+
+```python
+stream = sb.files.read("/tmp/preview-sdk-docs/doc.bin", format="stream", request_timeout=8)
+print(repr(type(stream).__name__))
+print(repr(stream.close()))
 ```
 
-同步读取流连续关闭两次均成功，之后迭代没有产生新字节。
+**运行输出**
+
+```text
+'FileStreamReader'
+None
+```
+
+同步读取器的 `close()` 释放本地流连接并返回 `None`。
 
 <a id="asyncfilestreamreader-aclose"></a>
 
@@ -1809,12 +2683,22 @@ None None
 
 参数 `()`。返回 `None`。
 
-```pycon
->>> print(await stream.aclose(), await stream.aclose())
-None None
+**输入**
+
+```python
+stream = await async_sb.files.read("/tmp/preview-sdk-docs/doc.bin", format="stream", request_timeout=8)
+print(repr(type(stream).__name__))
+print(repr(await stream.aclose()))
 ```
 
-异步读取流连续关闭两次均成功，之后异步迭代没有产生新字节。
+**运行输出**
+
+```text
+'AsyncFileStreamReader'
+None
+```
+
+请在异步函数或支持顶层 `await` 的 Python 会话中执行。
 
 <a id="writeinfo-from_dict"></a>
 
@@ -1822,12 +2706,18 @@ None None
 
 参数 `(payload)`。返回 `WriteInfo`。
 
-```pycon
->>> WriteInfo.from_dict({"name": "payload", "path": "/work/payload", "type": "file"})
-WriteInfo(name='payload', type=<FileType.FILE: 'file'>, path='/work/payload', metadata=None)
+**输入**
+
+```python
+result = WriteInfo.from_dict({"name": "plan.txt", "path": "/work/plan.txt", "type": "file"})
+print(result)
 ```
 
-对象包含文件名、类型枚举、路径和可选元数据。
+**运行输出**
+
+```text
+WriteInfo(name='plan.txt', type=<FileType.FILE: 'file'>, path='/work/plan.txt', metadata=None)
+```
 
 <a id="cloudpaginator-next_items"></a>
 
@@ -1835,16 +2725,23 @@ WriteInfo(name='payload', type=<FileType.FILE: 'file'>, path='/work/payload', me
 
 参数 `(*, request_timeout=None, api_headers=None)`。返回 `list[TeamInfo]`（本例）。
 
-```pycon
->>> pages = client.Team.list(page_size=1)
->>> items = pages.next_items()
->>> type(items).__name__, len(items), type(items[0]).__name__
-('list', 1, 'TeamInfo')
->>> type(pages.last_result).__name__, pages.last_result.page_number, pages.has_next
-('TeamPage', 1, True)
+**输入**
+
+```python
+pages = client.Team.list(page_size=1)
+items = pages.next_items()
+print([{"plan": t.plan, "status": t.status, "read_only": t.read_only} for t in items])
+print({"page": pages.last_result.page_number, "has_next": pages.has_next})
 ```
 
-杭州 Team 列表按每页 1 条取回了第一页。异步使用 `await pages.next_items()`，同样取到一条 `TeamInfo`。其他资源的分页器返回该资源的条目类型。
+**运行输出**
+
+```text
+[{'plan': 'pro', 'status': 'active', 'read_only': False}]
+{'page': 1, 'has_next': True}
+```
+
+本例从杭州读取 Team 第一页，对该页的 TeamInfo 条目取三个公开字段。异步可用 `await pages.next_items()` 读取该页。
 
 <a id="template-from_image"></a>
 
@@ -1852,13 +2749,20 @@ WriteInfo(name='payload', type=<FileType.FILE: 'file'>, path='/work/payload', me
 
 参数 `(image, username=None, password=None)`。返回 `TemplateRecipe`。
 
-```pycon
->>> recipe = client.Template().from_image("repo/image")
->>> type(recipe).__name__
-'TemplateRecipe'
+**输入**
+
+```python
+recipe = client.Template().from_image("python:3.12-slim")
+print(recipe)
 ```
 
-本地得到可继续调用的配方对象，镜像为 `repo/image`。
+**运行输出**
+
+```text
+<agent_sandbox_sdk._recipe.TemplateRecipe object at <memory-address>>
+```
+
+把返回的配方交给后续的 `set_workdir` 或 `run_cmd` 继续设置。
 
 <a id="templaterecipe-run_cmd"></a>
 
@@ -1866,13 +2770,21 @@ WriteInfo(name='payload', type=<FileType.FILE: 'file'>, path='/work/payload', me
 
 参数 `(command, user=None)`。返回 `TemplateRecipe`。
 
-```pycon
->>> updated = recipe.run_cmd(["one", "two"], user="worker")
->>> type(updated).__name__, updated is recipe
-('TemplateRecipe', True)
+**输入**
+
+```python
+recipe = client.Template().from_image("python:3.12-slim")
+result = recipe.run_cmd(["python -V", "pwd"], user="app")
+print(result)
+print(result is recipe)
 ```
 
-加入一个 `RUN` 步骤，命令为 `one && two`，执行用户为 `worker`。
+**运行输出**
+
+```text
+<agent_sandbox_sdk._recipe.TemplateRecipe object at <memory-address>>
+True
+```
 
 <a id="templaterecipe-set_user"></a>
 
@@ -1880,13 +2792,21 @@ WriteInfo(name='payload', type=<FileType.FILE: 'file'>, path='/work/payload', me
 
 参数 `(user)`。返回 `TemplateRecipe`。
 
-```pycon
->>> updated = recipe.set_user("app")
->>> type(updated).__name__, updated is recipe
-('TemplateRecipe', True)
+**输入**
+
+```python
+recipe = client.Template().from_image("python:3.12-slim")
+result = recipe.set_user("app")
+print(result)
+print(result is recipe)
 ```
 
-加入 `USER` 步骤，用户为 `app`。
+**运行输出**
+
+```text
+<agent_sandbox_sdk._recipe.TemplateRecipe object at <memory-address>>
+True
+```
 
 <a id="templaterecipe-set_workdir"></a>
 
@@ -1894,13 +2814,21 @@ WriteInfo(name='payload', type=<FileType.FILE: 'file'>, path='/work/payload', me
 
 参数 `(workdir)`。返回 `TemplateRecipe`。
 
-```pycon
->>> updated = recipe.set_workdir(Path("/opt/app"))
->>> type(updated).__name__, updated is recipe
-('TemplateRecipe', True)
+**输入**
+
+```python
+recipe = client.Template().from_image("python:3.12-slim")
+result = recipe.set_workdir(Path("/opt/app"))
+print(result)
+print(result is recipe)
 ```
 
-加入 `WORKDIR` 步骤，工作目录为 `/opt/app`。
+**运行输出**
+
+```text
+<agent_sandbox_sdk._recipe.TemplateRecipe object at <memory-address>>
+True
+```
 
 <a id="templaterecipe-set_envs"></a>
 
@@ -1908,13 +2836,21 @@ WriteInfo(name='payload', type=<FileType.FILE: 'file'>, path='/work/payload', me
 
 参数 `(envs)`。返回 `TemplateRecipe`。
 
-```pycon
->>> updated = recipe.set_envs({"A": "1", "B": "2"})
->>> type(updated).__name__, updated is recipe
-('TemplateRecipe', True)
+**输入**
+
+```python
+recipe = client.Template().from_image("python:3.12-slim")
+result = recipe.set_envs({"LANG": "C", "MODE": "test"})
+print(result)
+print(result is recipe)
 ```
 
-加入一个 `ENV` 步骤，按顺序保存 `A=1`、`B=2`。
+**运行输出**
+
+```text
+<agent_sandbox_sdk._recipe.TemplateRecipe object at <memory-address>>
+True
+```
 
 <a id="templaterecipe-set_start_cmd"></a>
 
@@ -1922,13 +2858,21 @@ WriteInfo(name='payload', type=<FileType.FILE: 'file'>, path='/work/payload', me
 
 参数 `(start_cmd, ready_cmd)`。返回 `FinalTemplateRecipe`。
 
-```pycon
->>> updated = recipe.set_start_cmd("serve", "check")
->>> type(updated).__name__, updated is recipe
-('FinalTemplateRecipe', False)
+**输入**
+
+```python
+recipe = client.Template().from_image("python:3.12-slim")
+result = recipe.set_start_cmd("python -m http.server 8000", "curl -fsS http://localhost:8000/")
+print(result)
+print(result is recipe)
 ```
 
-生成独立的配方对象，启动命令为 `serve`，就绪命令为 `check`。
+**运行输出**
+
+```text
+<agent_sandbox_sdk._recipe.FinalTemplateRecipe object at <memory-address>>
+False
+```
 
 <a id="templaterecipe-set_ready_cmd"></a>
 
@@ -1936,13 +2880,21 @@ WriteInfo(name='payload', type=<FileType.FILE: 'file'>, path='/work/payload', me
 
 参数 `(ready_cmd)`。返回 `FinalTemplateRecipe`。
 
-```pycon
->>> updated = recipe.set_ready_cmd("check")
->>> type(updated).__name__, updated is recipe
-('FinalTemplateRecipe', False)
+**输入**
+
+```python
+recipe = client.Template().from_image("python:3.12-slim")
+result = recipe.set_ready_cmd("test -s /tmp/ready")
+print(result)
+print(result is recipe)
 ```
 
-生成独立的配方对象，就绪命令为 `check`。
+**运行输出**
+
+```text
+<agent_sandbox_sdk._recipe.FinalTemplateRecipe object at <memory-address>>
+False
+```
 
 <a id="filecontent-from_path"></a>
 
@@ -1950,14 +2902,25 @@ WriteInfo(name='payload', type=<FileType.FILE: 'file'>, path='/work/payload', me
 
 参数 `(file_path, *, encoding=None)`。返回 `bytes` 或 `str`。
 
-```pycon
->>> path.write_bytes(b"A\r\n")
-3
->>> FileContent.from_path(path), FileContent.from_path(path, encoding="ascii")
-(b'A\r\n', 'A\r\n')
+**输入**
+
+```python
+from tempfile import TemporaryDirectory
+with TemporaryDirectory() as directory:
+    path = Path(directory) / "note.txt"
+    path.write_bytes(b"A\r\n")
+    raw = FileContent.from_path(path)
+    text = FileContent.from_path(path, encoding="ascii")
+print(repr(raw))
+print(repr(text))
 ```
 
-同一个本地文件，省略编码得到字节，指定 ASCII 后得到保留 CRLF 的文本。`path` 是临时目录中新建的测试文件路径。
+**运行输出**
+
+```text
+b'A\r\n'
+'A\r\n'
+```
 
 <a id="filecontent-from_base64"></a>
 
@@ -1965,12 +2928,21 @@ WriteInfo(name='payload', type=<FileType.FILE: 'file'>, path='/work/payload', me
 
 参数 `(base64_data, *, encoding=None)`。返回 `bytes` 或 `str`。
 
-```pycon
->>> FileContent.from_base64("QQA="), FileContent.from_base64(b"SGk=", encoding="ascii")
-(b'A\x00', 'Hi')
+**输入**
+
+```python
+raw = FileContent.from_base64("QQA=")
+text = FileContent.from_base64(b"SGk=", encoding="ascii")
+print(repr(raw))
+print(repr(text))
 ```
 
-第一个输入解码后含零字节，第二个输入解码为 ASCII 文本。
+**运行输出**
+
+```text
+b'A\x00'
+'Hi'
+```
 
 <a id="filecontent-open"></a>
 
@@ -1978,15 +2950,27 @@ WriteInfo(name='payload', type=<FileType.FILE: 'file'>, path='/work/payload', me
 
 参数 `(file_path)`。返回 二进制文件上下文管理器 `ContextManager[BinaryIO]`。
 
-```pycon
->>> with FileContent.open(path) as source:  # path 的内容为 b"A\r\n"
-...     print(type(source).__name__, source.read(), source.closed)
-BufferedReader b'A\r\n' False
->>> source.closed
+**输入**
+
+```python
+from tempfile import TemporaryDirectory
+with TemporaryDirectory() as directory:
+    path = Path(directory) / "blob.bin"
+    path.write_bytes(b"A\x00")
+    with FileContent.open(path) as stream:
+        data = stream.read()
+        print(type(stream).__name__, repr(data), stream.closed)
+print(stream.closed)
+```
+
+**运行输出**
+
+```text
+BufferedReader b'A\x00' False
 True
 ```
 
-在 CPython 3.12 中进入上下文得到二进制 `BufferedReader`，离开后同一文件对象已关闭。
+with 绑定的是二进制文件对象。最后一行在离开上下文后执行。
 
 <a id="currentsandboxconnection-from_response"></a>
 
@@ -1994,13 +2978,25 @@ True
 
 参数 `(response)`。返回 `CurrentSandboxConnection`。
 
-```pycon
->>> c = CurrentSandboxConnection.from_response(current_response)
->>> type(c).__name__, c.sandbox_id == current_response["sandboxID"], c.envd_version, bool(c.envd_access_token)
-('CurrentSandboxConnection', True, '0.6.1', True)
+**输入**
+
+```python
+from agent_sandbox_sdk import CurrentSandboxConnection
+
+# response 是现行控制 API 返回的 HTTP 响应
+response_json = response.json()
+connection = CurrentSandboxConnection.from_response(response_json)
+print({"sandbox_id": connection.sandbox_id, "domain": connection.domain,
+       "envd_version": connection.envd_version})
 ```
 
-杭州二代实例的响应 JSON 提供了 `sandboxID`、`domain`、`envdVersion` 和 `envdAccessToken`，转换在本地完成。对象另有可选的 `traffic_access_token`。示例只检查实例令牌存在。
+**运行输出**
+
+```text
+{'sandbox_id': '<sandbox-id>', 'domain': 'cn-hangzhou.e2b.fc.aliyuncs.com', 'envd_version': '0.6.1'}
+```
+
+`response_json` 是现行服务返回的同一实例的创建、详情或连接响应，需要包含 `sandboxID`、`domain`、`envdVersion` 和 `envdAccessToken`。本例取自实际控制响应；打印的字段不含令牌。
 
 ## 嵌套输入字段
 
@@ -2075,5 +3071,3 @@ True
 | `CurrentSandboxPage` | 取页后用 `pages.last_result` 读取整页。`sandboxes` 为 `list[CurrentSandboxInfo]`。`next_token` 保存服务响应头 `x-next-token` 的字符串值，缺少该头时为 `UNSET`。后续取页由分页器处理。 |
 
 两个结果类型均提供 `api_metadata`，可读取 HTTP `status_code`、`headers` 和可选的 `request_id`。条目中超出上述字段的服务属性保存在 `extra_fields`，键保留服务原始拼写。
-
-杭州实测所用的制品、各方法的结果来源和脱敏范围可查阅[返回样例记录](../.agents/evidence/verify/2026-12-03-preview-return-examples.md)。

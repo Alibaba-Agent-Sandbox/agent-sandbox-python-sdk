@@ -5,6 +5,7 @@
 | Scope, version branches, public sandbox types and field ownership | [Implementation decision](notes/implemented/feature/2026-12-02-python-sdk.md) |
 | Current preview control scope and migration to native POP | [Resource ownership](notes/implemented/feature/2026-12-03-preview-pop-only.md), [installed package and cloud checks](evidence/verify/2026-12-03-preview-pop-only.md) |
 | Preview method reference, current wheel and remaining cloud coverage | [Reference decision](notes/implemented/process/2026-12-03-preview-reference.md), [per-method audit and regional reads](evidence/verify/2026-12-03-preview-reference.md) |
+| Preview method inputs and literal outputs, credential coverage and repository QR image | [Decision](notes/implemented/process/2026-12-04-preview-method-io.md), [verification](evidence/verify/2026-12-04-preview-method-io.md), [captured samples](evidence/verify/2026-12-04-preview-method-io.json) |
 | Python return examples for the preview method guide | [Documentation decision](notes/implemented/process/2026-12-03-preview-return-examples.md), [sample sources and verification](evidence/verify/2026-12-03-preview-return-examples.md) |
 | Current preview wheel, 93 method results and remaining production conditions | [Method-level service and local observations](evidence/verify/2026-12-03-preview-method-retest.md), [verification decision](notes/implemented/process/2026-12-03-preview-method-retest.md) |
 | Code, installation, contract and end-to-end results | [Version verification](evidence/verify/2026-12-02-python-sdk.md) |

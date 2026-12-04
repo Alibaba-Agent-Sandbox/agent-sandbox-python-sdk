@@ -32,6 +32,43 @@ def require(condition, message):
         raise RuntimeError(message)
 
 
+def public_fields(values, rules):
+    fields = {}
+    for field, allowed, replacement in rules:
+        value = values.get(field, UNSET)
+        if value is UNSET:
+            continue
+        if value is None or (isinstance(value, str) and (value == "" or value in allowed)):
+            fields[field] = value
+        else:
+            fields[field] = replacement
+    return fields
+
+
+def key_fields(values, fixture_names):
+    return public_fields(values, [
+        ("api_key_id", (), "<key-id>"),
+        ("team_id", (), "<team-id>"),
+        ("api_key_name", fixture_names, "<key-name>"),
+        ("status", ("active", "inactive", "disabled", "expired"), "<status>"),
+        ("api_key_value", (), "<redacted>"),
+    ])
+
+
+def key_return(result, fixture_names):
+    """Project one returned SDK model. Free text and transport headers may contain credentials."""
+    output = public_fields(vars(result), [
+        ("code", ("200", "201", "202", "204"), "<code>"),
+        ("message", ("success", "Success", "OK"), "<message>"),
+        ("request_id", (), "<request-id>"),
+    ])
+    output["api_metadata"] = {"status_code": result.api_metadata.status_code}
+    key = getattr(result, "api_key", UNSET)
+    if key is not UNSET:
+        output["api_key"] = None if key is None else key_fields(vars(key), fixture_names)
+    return output
+
+
 async def wait_for(read, label):
     deadline = time.monotonic() + 90
     while True:
@@ -66,6 +103,10 @@ class KeyProbe:
     def record(self, method, observation, **values):
         print(json.dumps(dict(mode=self.mode, method=method, observation=observation, **values)),
               file=self.report, flush=True)
+
+    def record_return(self, method, result, **arguments):
+        self.record(method, "SDK return", input=key_fields(arguments, self.key_names),
+                    return_type=type(result).__name__, output=key_return(result, self.key_names))
 
     async def owned_team(self):
         rows = await items(self.teams.list(team_name=self.name, page_size=20))
@@ -108,10 +149,15 @@ class KeyProbe:
                 and "*" not in value and value != key.api_key_mask, "usable credential missing from response")
         return value
 
-    async def sandbox_read(self, client):
+    async def sandbox_read(self, client, *, show_page=False):
         page = self.resource(client, "Sandbox").list(team_id=self.team_id, max_results=1)
         rows = await resolve(page.next_items())
-        require(not rows and page.last_metadata.status_code == 200, "expected an empty page on the new Team")
+        require(rows == [] and page.last_metadata.status_code == 200, "expected an empty page on the new Team")
+        if show_page:
+            self.record("Sandbox.list", "page with create_api_key_if_missing=True",
+                        input={"team_id": "<team-id>", "max_results": 1}, return_type=type(page).__name__,
+                        page_type=type(page.last_result).__name__, output=rows,
+                        http=page.last_metadata.status_code)
         return 200
 
     async def check_access(self, value, allowed):
@@ -143,6 +189,7 @@ class KeyProbe:
         self.stage = "ApiKey.delete"
         self.delete_submitted = True
         result = await resolve(self.keys.delete(self.key_id))
+        self.record_return("ApiKey.delete", result, api_key_id=self.key_id)
         await wait_for(self.key_gone, "key deletion was not confirmed by detail and list")
         self.record("ApiKey.delete", "detail 404 ApiKeyNotFound and empty Team key list",
                     http=result.api_metadata.status_code)
@@ -164,6 +211,7 @@ class KeyProbe:
         require(receipt.team_id == self.team_id and receipt.api_key_name == name
                 and isinstance(receipt.api_key_id, str) and receipt.api_key_id, "invalid create receipt")
         self.key_id = receipt.api_key_id
+        self.record_return("ApiKey.create", result, team_id=self.team_id, api_key_name=name)
         await wait_for(self.owned_key, "created key did not match the receipt in list and detail")
         first = self.plaintext(result.api_key, self.key_id)
         first_http = await self.check_access(first, True)
@@ -174,6 +222,7 @@ class KeyProbe:
         self.stage = "ApiKey.update"
         self.key_names.add(renamed)
         update = await resolve(self.keys.update(self.key_id, api_key_name=renamed))
+        self.record_return("ApiKey.update", update, api_key_id=self.key_id, api_key_name=renamed)
 
         async def renamed_key():
             detail = await self.owned_key()
@@ -184,6 +233,7 @@ class KeyProbe:
                     http=update.api_metadata.status_code)
         self.stage = "ApiKey.reset"
         reset = await resolve(self.keys.reset(self.key_id))
+        self.record_return("ApiKey.reset", reset, api_key_id=self.key_id)
         rotated = self.plaintext(reset.api_key, self.key_id)
         require(not hmac.compare_digest(first, rotated), "rotation returned the previous credential")
         new_http = await self.check_access(rotated, True)
@@ -200,7 +250,7 @@ class KeyProbe:
         self.key_names = {AUTO_KEY_NAME}
         client = AgentSandbox(endpoint=self.endpoint, create_api_key_if_missing=True, request_timeout=20)
         try:
-            await self.sandbox_read(client)
+            await self.sandbox_read(client, show_page=True)
         finally:
             # This pinned preview only stores this ID after its own POP CreateApiKey
             # succeeds. A concurrent caller's reusable key does not enter this map.
