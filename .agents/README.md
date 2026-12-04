@@ -2,6 +2,7 @@
 
 | Task | Current entry |
 | --- | --- |
+| Preview method and parameter coverage against the current native catalog | [Review decision](notes/implemented/process/2026-12-04-preview-coverage-review.md), [checks, fresh service reads and open conditions](evidence/verify/2026-12-04-preview-coverage-review.md) |
 | Preview Team Key writes, automatic issuance, regional data methods and executable examples | [Decision](notes/implemented/process/2026-12-04-preview-key-lifecycle.md), [live results and remaining limits](evidence/verify/2026-12-04-preview-key-lifecycle.md), [call-site outputs and timestamps](evidence/verify/2026-12-04-preview-key-lifecycle.json) |
 | Scope, version branches, public sandbox types and field ownership | [Implementation decision](notes/implemented/feature/2026-12-02-python-sdk.md) |
 | Current preview control scope and migration to native POP | [Resource ownership](notes/implemented/feature/2026-12-03-preview-pop-only.md), [installed package and cloud checks](evidence/verify/2026-12-03-preview-pop-only.md) |

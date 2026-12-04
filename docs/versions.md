@@ -39,7 +39,9 @@
 | 指标查询 | `Metrics.get_info` | [GetMetricData](https://api.aliyun.com/api/Sandbox/2026-08-20/GetMetricData) |
 | 按时间统计资源用量 | `ResourceUsage.get_info` | [GetResourceUsage](https://api.aliyun.com/api/Sandbox/2026-08-20/GetResourceUsage) |
 
-如需独立管理资源组或资源标签，两个版本的用户都须直接调用相应产品的 POP API。两个 SDK 仍提供资源本身的字段。`Team.list(resource_group_id=...)` 按资源组筛选团队，`Snapshot.create(..., resource_tags=...)` 可在创建快照时附带标签，`Quota.get_info(tag_value=...)` 返回该团队的配额和服务提供的当前用量。[资源管理 API](https://api.aliyun.com/product/ResourceManager) · [标签 API](https://api.aliyun.com/product/Tag)
+将已有 Team 移入另一个资源组，可调用 Sandbox 原生 POP 操作 `ChangeResourceGroup`。其 JSON 请求体包含三个必填字符串。`resourceType` 填 `"Team"`，`resourceId` 填 Team ID，`newResourceGroupId` 填目标资源组 ID。管理资源组本身或独立管理资源标签时，使用资源管理或标签服务的 POP API。[ChangeResourceGroup](https://api.aliyun.com/api/Sandbox/2026-08-20/ChangeResourceGroup) · [资源管理 API](https://api.aliyun.com/product/ResourceManager) · [标签 API](https://api.aliyun.com/product/Tag)
+
+两个 SDK 都提供资源自身的字段。`Team.list(resource_group_id=...)` 按资源组筛选团队，`Snapshot.create(..., resource_tags=...)` 可在创建快照时附带标签，`Quota.get_info(tag_value=...)` 返回该团队的配额和服务提供的当前用量。
 
 ## 配置凭据
 
