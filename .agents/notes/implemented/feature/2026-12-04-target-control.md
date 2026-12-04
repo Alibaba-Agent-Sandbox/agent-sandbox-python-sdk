@@ -14,6 +14,8 @@ Compile the supplied 2026-12-15 operation contracts on the 0.0.1 branch. Keep a 
 
 Use the 51 exposed POP actions with signed RAM credentials, their exact names on the wire and snake_case business arguments. Preserve response envelopes or existing documented SDK projections, cursor semantics and the scope of each credentials layer. Both instance types continue to use base E2B 2.51.0. The target connection response lacks a runtime version and verified envd endpoint. Data access requires the caller's confirmed instance connection details.
 
+Validate the declared scalar formats and the field combinations that the submitted request can establish. Preserve service defaults, per-Team authorization, runtime state and deployment-specific restrictions at the service. For the four ApiKey source fields whose descriptions explicitly accept null, retain the documented null behavior on input. [Per-method parameter review](../../../evidence/verify/2026-12-04-pop-parameter-review.md)
+
 ## Alternatives considered
 
 Reusing older native operations for the apparently unchanged resources would sign the wrong POP version. Exposing all 57 actions would expose six operations the service explicitly excludes. An automatic preview fallback would change resource ownership, permissions and write semantics.

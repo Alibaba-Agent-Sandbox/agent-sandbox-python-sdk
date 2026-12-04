@@ -1,4 +1,4 @@
-"""Local image recipe for the four step types accepted by Template buildConfig."""
+"""Local template recipes and value rules shared by POP template build inputs."""
 
 from __future__ import annotations
 
@@ -9,6 +9,51 @@ from typing import Dict, List, Optional, Union
 
 from e2b import InvalidArgumentException
 from e2b.template.readycmd import ReadyCmd
+
+
+_ENV_KEY = re.compile(r"[A-Za-z_][A-Za-z0-9_]*")
+_COMMAND_BYTE_LIMIT = 16 * 1024
+
+
+def _validate_step_values(index: int, step: dict) -> None:
+    # The request schema has already checked types, argument counts and NUL.
+    kind, args = step["type"], step["args"]
+    path = f"build_config.steps[{index}].args"
+    if kind == "ENV":
+        if len(args) % 2 or any(not _ENV_KEY.fullmatch(key) for key in args[::2]):
+            raise ValueError(f"{path} requires pairs of environment variable names and values")
+        if any("\n" in value or "\r" in value for value in args[1::2]):
+            raise ValueError(f"{path} environment values cannot contain CR or LF")
+    elif kind == "USER":
+        parts = args[0].split(":")
+        if len(parts) > 2 or not all(parts):
+            raise ValueError(f"{path}[0] requires a user and an optional group")
+        if len(parts) == 2 and bool(re.fullmatch("[0-9]+", parts[0])) != bool(re.fullmatch("[0-9]+", parts[1])):
+            raise ValueError(f"{path}[0] must pair names with names or numeric IDs with numeric IDs")
+        if len(args) == 2 and args[1] not in {"true", "false"}:
+            raise ValueError(f"{path}[1] requires the string true or false")
+    elif kind == "RUN":
+        if not args[0]:
+            raise ValueError(f"{path}[0] requires a nonempty command")
+        if len(args) == 2 and ":" in args[1]:
+            raise ValueError(f"{path}[1] accepts a user name or UID")
+
+
+def validate_template_build(action: str, body: dict) -> None:
+    """Check documented build inputs that depend only on the submitted values."""
+    config = body.get("buildConfig")
+    if not config:
+        return
+    for field in ("startCommand", "readyCommand"):
+        command = config.get(field)
+        if command is not None and len(command.encode("utf-8")) > _COMMAND_BYTE_LIMIT:
+            raise ValueError(f"{field} exceeds the 16 KiB UTF-8 limit")
+    steps = config.get("steps") or []
+    if action == "CreateTemplate" and config.get("osType") not in (None, "", "linux-amd64"):
+        if steps or config.get("installStorageClients") is True:
+            raise ValueError("Nonempty steps and enabled install_storage_clients require linux-amd64")
+    for index, step in enumerate(steps):
+        _validate_step_values(index, step)
 
 
 def _text(value: str, field: str) -> str:
@@ -56,7 +101,7 @@ class TemplateRecipe(FinalTemplateRecipe):
         for key, value in envs.items():
             if not isinstance(value, str):
                 raise TypeError("environment values must be strings")
-            if not isinstance(key, str) or not re.fullmatch(r"[A-Za-z_][A-Za-z0-9_]*", key):
+            if not isinstance(key, str) or not _ENV_KEY.fullmatch(key):
                 raise InvalidArgumentException("invalid environment variable name")
             if any(char in value for char in ("\r", "\n", "\0")):
                 raise InvalidArgumentException("invalid environment variable value")

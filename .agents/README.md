@@ -9,6 +9,7 @@
 | 当前兼容服务的 Team 凭据与版本迁移 | [设计决定](notes/implemented/feature/2026-12-02-preview-team-credentials.md) |
 | 逐方法验证与剩余生产验收 | [方法与结果](evidence/verify/2026-12-02-method-acceptance.md)、[脱敏观测](evidence/verify/2026-12-02-method-observations.json) |
 | 2026-12-15 control API and migration from preview | [Decision](notes/implemented/feature/2026-12-04-target-control.md), [verification](evidence/verify/2026-12-04-target-control.md) |
+| POP request fields, nested types and serialization by operation | [Independent review against the supplied OpenAPI](evidence/verify/2026-12-04-pop-parameter-review.md) |
 | Development workflow and checks | [Definition of done](definition-of-done.md), [contribution guide](../CONTRIBUTING.md) |
 | Public documentation, source installation and first read-only cloud call | [Decision](notes/implemented/process/2026-12-02-public-documentation.md), [verification](evidence/verify/2026-12-02-public-documentation.md) |
 | Layout and contract inputs | [Repository map](repository-layout.md), [specification sources](../specs/README.md) |

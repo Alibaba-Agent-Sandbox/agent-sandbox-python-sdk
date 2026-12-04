@@ -4,6 +4,7 @@ import asyncio
 import csv
 import inspect
 import json
+import os
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 import re
@@ -21,7 +22,8 @@ from agent_sandbox_sdk._schema_data import OPERATIONS
 
 
 ROOT = Path(__file__).resolve().parents[1]
-SPEC = json.loads((ROOT / "specs/control-2026-12-15.json").read_text())
+SPEC_PATH = Path(os.environ.get("SDK_TEST_OPENAPI", ROOT / "specs/control-2026-12-15.json"))
+SPEC = json.loads(SPEC_PATH.read_text(encoding="utf-8"))
 COMPONENTS = SPEC["components"]
 
 

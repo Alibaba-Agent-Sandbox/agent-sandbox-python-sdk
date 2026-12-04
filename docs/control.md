@@ -10,13 +10,15 @@ from agent_sandbox_sdk import AgentSandbox
 client = AgentSandbox(endpoint=os.environ["SANDBOX_POP_ENDPOINT"])
 ```
 
-将示例中的 `team_id`、`sandbox_id`、`api_key_id`、`volume_id`、`snapshot_id`、`template_id` 换为自己有权操作的真实 ID。`image` 为可用镜像地址，`domain` 为自己的域名，`role_arn` 为卷挂载角色，`oss_volume_config` 为存储配置，`cpu_limit` 和 `memory_limit_mb` 为要提交的实际配额。`cert_config` 包含 `cert_name`、`certificate` 和 `private_key`，后两项是 PEM 文本。删除、停用、重置、暂停及配置更新会改变对应资源。
+将示例中的 `team_id`、`sandbox_id`、`api_key_id`、`volume_id`、`snapshot_id`、`template_id` 换为自己有权操作的真实 ID。`image` 为可用镜像地址，`domain` 为自己的域名，`role_arn` 为卷挂载角色，`oss_volume_config` 为存储配置，`cpu_limit` 和 `memory_limit_mb` 为要提交的实际配额。`cert_config` 更换证书时填写 PEM 文本 `certificate` 与 `private_key`，可另填证书名称 `cert_name`。删除、停用、重置、暂停及配置更新会改变对应资源。
 
 同步入口从 `client.资源` 取用。异步入口用 `client.Async资源`，如 `await client.AsyncTeam.get_info(team_id=team_id)`。`list` 在同步和异步两种模式下立即返回分页器；访问下一页分别用 `pages.next_items()`、`await pages.next_items()`。当前页是 `pages.last_result`，HTTP 元数据是 `pages.last_metadata`。所有控制方法均支持仅限关键字的 `request_timeout: float | None`（单次 HTTP 请求超时秒数）及 `api_headers: dict[str, str] | None`（额外请求头）。省略时继承客户端配置。
 
+整数字段传 Python `int`，例如 `max_results=1`。标记为 `int32` 或 `int64` 的字段还受相应有符号整数范围限制。模板与配额的 `cpu` 接受单精度浮点数范围内的整核数值。通过快照 ID 创建 Sandbox 时，`snapshot_id` 使用带连字符的 UUID。OAuth 回调 `callback_url` 接受绝对 URI，包括 `myapp:/oauth/callback`。
+
 服务错误抛出 `CloudApiError`。从 `exc.headers.get("retry-after")` 读取服务提供的等待时间，HTTP 头以小写键和字符串值返回。预热池删除返回 202 时，从 `result.api_metadata.headers` 获取 `retry-after` 和进度路径 `location`。可用原 Team 和模板 ID 调用 `WarmPool.get_info` 查询。三个创建操作的 `client_token` 由调用方在首次请求时提供，重试同一业务请求时保持原值。SDK 不自动重放不确定的写入。
 
-参数表中 JSON 表示请求体根字段，嵌套输入使用 Python 蛇形键，SDK 将其编码成列出的 wire 名。业务字典如 `metadata`、`env_vars` 的自定义键保持原样。模型名在本页末尾的字段字典展开。服务可省略的输出字段由 `UNSET` 表示。不要记录 `api_key_value`、`access_token`、`traffic_access_token` 或私钥。
+参数表中 JSON 表示请求体根字段，嵌套输入使用 Python 蛇形键，SDK 将其编码成列出的 wire 名。业务字典如 `metadata`、`env_vars` 的自定义键保持原样。服务默认值在省略参数后生效。账号权限、资源归属、运行状态和现有配置由目标服务校验。模型名在本页末尾的字段字典展开。服务可省略的输出字段由 `UNSET` 表示。不要记录 `api_key_value`、`access_token`、`traffic_access_token` 或私钥。
 
 ## Team
 
@@ -169,7 +171,7 @@ print(result.api_key.api_key_id)
 | `ip_blacklist` | `ipBlacklist` | JSON | `list[IPConfig]` | 可省 | — |
 | `allowed_vpcs` | `allowedVpcs` | JSON | `list[str] / None` | 可省 | — |
 
-在指定 Team 中创建长期凭据；仅在需要时取 `result.api_key.api_key_value` 并妥善保存。
+在指定 Team 中创建长期凭据。`allowed_vpcs` 可省略、传 None 或传空列表，三种情况都表示不限制来源 VPC。字段说明明确接受 null，结构化 schema 缺少 nullable 标记。需要取新凭据时读 `result.api_key.api_key_value` 并妥善保存。
 
 ### `ApiKey.list`
 
@@ -250,7 +252,7 @@ print(result.api_key.api_key_id)
 | `allowed_vpcs` | `allowedVpcs` | JSON | `list[str] / None` | 可省 | — |
 | `empty_body` | — | SDK 选项 | `bool` | 可省 | 默认 False，True 发送空 JSON 实体 |
 
-省略所有业务字段且 `empty_body=False` 时不发送 HTTP 实体。显式 `empty_body=True` 发送原始空 JSON 对象 `{}`，按合同清空全部 IP 与 VPC 来源限制，不能同时传其他业务字段。JSON 中来源参数使用 `allowedVpcs`，合约描述里旧称 `vpcBindings`。`permissionPolicy`、`expectedPolicyVersion` 未进入请求模型。`allowed_vpcs=None` 保留该限制，`[]` 清空。两个 IP 名单均省略或为 None 时保留；任一侧发送数组而另一侧省略或为 None 时清空另一侧。非空白名单与非空黑名单互斥。
+省略所有业务字段时默认不发送 HTTP 实体。单独传 SDK 选项 `empty_body=True` 会发送空 JSON 对象 `{}`，按合同清空全部 IP 与 VPC 来源限制。字段说明明确允许三个来源字段传 None，结构化 schema 缺少相应的 nullable 标记。两个 IP 名单均省略或传 None 时保留原值。任一侧发送数组时，另一侧省略或传 None 会清空该侧。两份非空名单互斥。`allowed_vpcs=None` 保留 VPC 限制，`[]` 清空。请求字段为 `allowedVpcs`。操作说明还出现 `vpcBindings`、`permissionPolicy`、`expectedPolicyVersion`，当前请求模型未定义这三个输入。
 
 ### `ApiKey.reset`
 
@@ -269,7 +271,7 @@ print(result.api_key.api_key_id)
 | `team_id` | `teamId` | path | `str` | 必填 | 最少字符 `1` |
 | `api_key_id` | `apiKeyId` | path | `str` | 必填 | — |
 
-重置会替换长期凭据。使用同一 Team 和 Key ID，在应用中切换新值。
+重置会替换长期凭据，保留同一 Team 下的 Key ID、IP 名单和来源 VPC 集合。响应中的集合从 `result.api_key.allowed_vpcs` 读取。
 
 ### `ApiKey.delete`
 
@@ -371,7 +373,7 @@ print(result.quota.cpu)
 | Python 参数 | wire 字段 | 位置 | 类型或子结构 | 传参 | 约束或编码 |
 | --- | --- | --- | --- | --- | --- |
 | `team_id` | `teamId` | path | `str` | 必填 | 最少字符 `1` |
-| `cpu` | `cpu` | JSON | `int 或 float` | 可省 | ≥ `-1`，格式 `float` |
+| `cpu` | `cpu` | JSON | `int 或 float` | 可省 | ≥ `-1`，格式 `float`，须为 `1` 的整数倍 |
 | `memory_size` | `memorySize` | JSON | `int` | 可省 | ≥ `-1`，格式 `int32` |
 | `instance_count` | `instanceCount` | JSON | `int` | 可省 | 格式 `int32` |
 | `scaling_cpu_per_minute` | `scalingCpuPerMinute` | JSON | `int / None` | 可省 | 格式 `int64` |
@@ -380,7 +382,7 @@ print(result.quota.cpu)
 | `resume_concurrency` | `resumeConcurrency` | JSON | `int` | 可省 | 格式 `int32` |
 | `create_sandbox_concurrency` | `createSandboxConcurrency` | JSON | `int` | 可省 | 格式 `int32` |
 
-至少传一个配额维度；省略维度保持原值。CPU 按整核、内存按 MB 配置；清除两项时同时传 -1。
+至少传一个配额维度。CPU 按整核、内存按 MB 配置，清除两项时同时传 -1。scaling_cpu_per_minute 接受 -1、0、正整数或 None。-1 清除独占速率并恢复共享账号剩余速率，0 禁止新增 CPU 容量，正整数设置每分钟可新增的独占 vCPU 核数，None 或省略保留原值。
 
 ### `Quota.delete`
 
@@ -437,7 +439,7 @@ print(sb.sandbox_id, sb.result.sandbox.state)
 | `sandbox_id` | `sandboxId` | JSON | `str` | 可省 | 最少字符 `1` |
 | `layer_template_mounts` | `layerTemplateMounts` | JSON | `list[LayerTemplateMount]` | 可省 | — |
 
-来源必须在 template_id、template_name、snapshot_id、snapshot_name 中四选一。创建的自定义 metadata 保留用户键。client_token 支持同账号、Team、操作内使用原参数在 24 小时内重试，去重取决于服务部署。响应的 domain、access_token、可选 traffic_access_token 分别标识流量域名和不同用途的令牌；绑定数据接口还需真实 envd 版本和路由。
+从 template_id、template_name、snapshot_id、snapshot_name 中选择一项，snapshot_id 使用 UUID。显式指定正数 timeout 和 idle_timeout 时，idle_timeout 须小于归一化后的 timeout。timeout=0 或省略时由服务确定总时长。metadata 用于用户键。自定义实例 ID 用 sandbox_id，Layer 挂载用 layer_template_mounts。metadata 中的 fc.sandbox.id 和 layerTemplateMounts 会在提交前被拒绝，其他平台保留键由服务检查。命名卷使用本 Team 下的卷名，每个规范化挂载目录只能出现一次。client_token 支持同账号、Team、操作内使用原参数在 24 小时内重试，去重取决于服务部署。绑定数据接口需当前实例的可信 envd 版本、路由及访问令牌。
 
 ### `Sandbox.list`
 
@@ -521,7 +523,7 @@ print(result.sandbox_id, result.state)
 | `network` | `network` | JSON | `UpdateNetworkRequest` | 可省 | — |
 | `volume_mounts` | `volumeMounts` | JSON | `list[SandboxVolumeMount]` | 可省 | 最少项 `1`，最多项 `50`，元素唯一 |
 
-仅限 POP 创建且运行中的实例。timeout、idle_timeout、network、volume_mounts 至少传一项。计时器分别更新，idle_timeout=None 清除；network 整组替换；volume_mounts 给出完整目标列表，仅能保序追加。未知写入结果先核对资源。
+仅限 POP 创建且运行中的实例。timeout、idle_timeout、network、volume_mounts 至少传一项。idle_timeout=None 清除空闲时长，同次提交两个数值时，idle_timeout 须小于归一化后的 timeout。只传一个计时器时，由服务结合当前设置校验。network 整组替换。volume_mounts 是完整目标列表，规范化目录不能重复，已有挂载和顺序须保留，只能在末尾追加。
 
 ### `Sandbox.pause`
 
@@ -604,7 +606,7 @@ print(result.host, result.port)
 | `internal_port` | `internalPort` | JSON | `int` | 必填 | ≥ `1`，≤ `65535`，格式 `int32` |
 | `protocol` | `protocol` | JSON | `str` | 可省 | 服务默认 `tcp` |
 
-只在运行中且创建时已提供端口转发入站 VPC 的实例分配 TCP 端点。管理端口 49983 禁止映射。返回的 host、port 是直连地址。
+protocol 只接受 TCP，大小写均可，省略时默认为 tcp。管理端口 49983 禁止映射。实例须运行中且创建时已配置入站端口转发 VPC。返回的 host、port 是直连地址。
 
 ## Template
 
@@ -623,13 +625,13 @@ print(result.template.template_id)
 | Python 参数 | wire 字段 | 位置 | 类型或子结构 | 传参 | 约束或编码 |
 | --- | --- | --- | --- | --- | --- |
 | `team_id` | `teamId` | path | `str` | 必填 | 最少字符 `1` |
-| `client_token` | `clientToken` | JSON | `str` | 依模板分支 | 最少字符 `1` |
-| `name` | `name` | JSON | `str` | 必填 | 正则 `\S` |
-| `runtime_config` | `runtimeConfig` | JSON | `CreateTemplateRuntimeConfig / None` | 依模板分支 | — |
+| `client_token` | `clientToken` | JSON | `str` | 可省 | 最少字符 `1` |
+| `name` | `name` | JSON | `str` | 必填 | 普通模板 最少字符 `1`，Layer 模板 正则 `\S` |
+| `runtime_config` | `runtimeConfig` | JSON | `CreateTemplateRuntimeConfig / None` | 可省 | — |
 | `build_config` | `buildConfig` | JSON | `CreateTemplateBuildConfig / CreateLayerTemplateBuildConfig` | 必填 | — |
-| `resource_tags` | `resourceTags` | JSON | `list[dict]` | 依模板分支 | — |
-| `template_type` | `templateType` | JSON | `'default' / 'layer'` | 依模板分支 | — |
-| `qos` | `qos` | JSON | `None` | 依模板分支 | — |
+| `resource_tags` | `resourceTags` | JSON | `list[dict]` | 可省 | — |
+| `template_type` | `templateType` | JSON | `'default' / 'layer'` | 普通模板可省，Layer 模板必填 | 普通模板 服务默认 `default` |
+| `qos` | `qos` | JSON | `None` | 仅适用于 Layer 模板，可省 | — |
 
 普通二代和 Layer 分支各有约束。两者都需要 name、build_config.image。普通分支无 qos；Layer 须显式 template_type='layer'、支持的构建字段为 image/vpc_config/registry_config，runtime_config 和 qos 只可省略或传 None。普通模板也可传 client.Template().from_image(...) 生成的配方作为 build_config。创建受理后从 result.template.status 读取构建状态。幂等 token 的 24 小时窗口依赖后端支持。
 
@@ -652,6 +654,8 @@ print([item.template_id for item in items])
 | `max_results` | `maxResults` | query | `int` | 可省 | 服务默认 `20`，≥ `1`，≤ `100`，格式 `int32` |
 | `next_token` | `nextToken` | query | `str / None` | 可省 | 服务默认 `None` |
 | `resource_tags` | `resourceTags` | query | `list[dict]` | 可省 | 单个 JSON query 值 |
+| `resource_tags[].tag_key` | `tagKey` | query JSON 数组项 | `str` | 可省 | — |
+| `resource_tags[].tag_value` | `tagValue` | query JSON 数组项 | `str` | 可省 | — |
 
 返回授权范围内的二代普通模板及 Layer；单个条目的 status 表示读取该条目时的构建状态。
 
@@ -773,6 +777,8 @@ print([item.snapshot_id for item in items])
 | `max_results` | `maxResults` | query | `int` | 可省 | 服务默认 `20`，格式 `int32` |
 | `next_token` | `nextToken` | query | `str / None` | 可省 | 服务默认 `None` |
 | `resource_tags` | `resourceTags` | query | `list[dict]` | 可省 | 单个 JSON query 值 |
+| `resource_tags[].tag_key` | `tagKey` | query JSON 数组项 | `str` | 可省 | — |
+| `resource_tags[].tag_value` | `tagValue` | query JSON 数组项 | `str` | 可省 | — |
 
 分页查询限定账号、Team 和筛选条件，游标仅在原查询内续用。根字段为 snapshots、nextToken、maxResults；HTTP 请求 ID 可从 pages.last_metadata 读取。
 
@@ -1175,7 +1181,7 @@ print(result.custom_domain.domain)
 | `cert_config` | `certConfig` | JSON | `CertConfig` | 可省 | — |
 | `tls_config` | `tlsConfig` | JSON | `TLSConfig` | 可省 | — |
 
-`cert_config.certificate` 与 `cert_config.private_key` 是 PEM 文本。可用 `FileContent.from_path(path, encoding='ascii')` 或 `FileContent.from_base64(data, encoding='ascii')` 转换。
+写入证书时成对提交 `cert_config.certificate` 与 `cert_config.private_key`。两项都是 PEM 文本，私钥须为与证书匹配的 RSA 私钥，证书须覆盖对应的通配域名。可用 `FileContent.from_path(path, encoding='ascii')` 或 `FileContent.from_base64(data, encoding='ascii')` 转换。
 
 ### `CustomDomain.list`
 
@@ -1245,7 +1251,7 @@ print(result.custom_domain.domain)
 | `cert_config` | `certConfig` | JSON | `CertConfig` | 可省 | — |
 | `tls_config` | `tlsConfig` | JSON | `TLSConfig` | 可省 | — |
 
-提交证书时准备证书链、匹配的私钥和证书名称，供服务替换配置。私钥只用于写入。
+提交的证书配置会整体替换。更换证书时成对提供 PEM 证书和匹配的 RSA 私钥，证书有效性及域名覆盖由服务校验。私钥只用于写入。
 
 ### `CustomDomain.delete`
 
@@ -1335,6 +1341,8 @@ print(result.request_id)
 | `certificate` | `certificate` | `str` | 可省 | — |
 | `private_key` | `privateKey` | `str` | 可省，仅输入 | — |
 
+写入或更换证书时成对提交 certificate 和 private_key。后者为与证书匹配的 PEM 编码 RSA 私钥，只用于写入。
+
 ### `ConnectSandboxRequest`
 
 | Python 字段 | wire 字段 | 类型或子结构 | 出现条件 | 约束 |
@@ -1393,6 +1401,8 @@ print(result.request_id)
 | `vpc_config.vpc_id` | `vpcId` | `str` | 必填 | 正则 `\S` |
 | `vpc_config.v_switch_id` | `vSwitchId` | `str` | 必填 | 正则 `\S` |
 | `vpc_config.security_group_id` | `securityGroupId` | `str` | 必填 | 正则 `\S` |
+
+registry_config.auth_config 可省略或传空字典。提供仓库认证时须同时填写 user_name 和 password。
 
 ### `CreateLayerTemplateInput`
 
@@ -1527,7 +1537,7 @@ print(result.request_id)
 
 | Python 字段 | wire 字段 | 类型或子结构 | 出现条件 | 约束 |
 | --- | --- | --- | --- | --- |
-| `cpu` | `cpu` | `int 或 float` | 可省 | ≥ `1`，格式 `float` |
+| `cpu` | `cpu` | `int 或 float` | 可省 | ≥ `1`，格式 `float`，须为 `1` 的整数倍 |
 | `memory_size` | `memorySize` | `int` | 可省 | ≥ `1`，格式 `int32` |
 | `disk_size` | `diskSize` | `int` | 可省 | ≥ `1`，格式 `int32` |
 | `allow_internet_access` | `allowInternetAccess` | `bool` | 可省 | — |
@@ -1659,7 +1669,7 @@ print(result.request_id)
 | Python 字段 | wire 字段 | 类型或子结构 | 出现条件 | 约束 |
 | --- | --- | --- | --- | --- |
 | `tls_skip_verify` | `tlsSkipVerify` | `bool` | 可省 | 服务默认 `False` |
-| `headers` | `headers` | `dict[str, str]` | 可省，仅输入 | 最多字段 `20` |
+| `headers` | `headers` | `dict[str, str]` | 可省，仅输入 | 最多字段 `20`，每个字典值最多字符 `2048` |
 | `header_value_replacements` | `headerValueReplacements` | `list[HeaderValueReplacement]` | 可省，仅输入 | 最多项 `16` |
 
 ### `HeaderValueReplacement`
@@ -1733,7 +1743,7 @@ print(result.request_id)
 
 ### `NetworkRules`
 
-`dict[str, list[HTTPHeaderRule]]`。
+`dict[str, list[HTTPHeaderRule]]`。每个字典值最多项 `1`
 
 ### `OAuthConfiguration`
 
@@ -1746,12 +1756,14 @@ print(result.request_id)
 | `authorization_state` | `authorizationState` | `str` | 可省 | 最少字符 `1` |
 | `callback_url` | `callbackUrl` | `str` | 可省 | 格式 `uri` |
 
+user_assertion_ref 与 user_id 互斥。authorization_state 与 callback_url 成对提供，callback_url 使用 URI。凭据归属及可访问范围由服务校验。
+
 ### `OAuthProvider`
 
 | Python 字段 | wire 字段 | 类型或子结构 | 出现条件 | 约束 |
 | --- | --- | --- | --- | --- |
 | `provider` | `provider` | `str` | 必填 | 最少字符 `1` |
-| `scopes` | `scopes` | `list[str]` | 可省 | — |
+| `scopes` | `scopes` | `list[str]` | 可省 | 每项最少字符 `1` |
 | `credential_ref` | `credentialRef` | `str` | 可省 | 最少字符 `1` |
 | `custom_parameters` | `customParameters` | `dict` | 可省 | — |
 
@@ -1940,11 +1952,11 @@ print(result.request_id)
 
 | Python 字段 | wire 字段 | 类型或子结构 | 出现条件 | 约束 |
 | --- | --- | --- | --- | --- |
-| `cpu` | `cpu` | `int 或 float / None` | 可省 | ≥ `1`，格式 `float` |
+| `cpu` | `cpu` | `int 或 float / None` | 可省 | ≥ `1`，格式 `float`，须为 `1` 的整数倍 |
 | `memory_size` | `memorySize` | `int / None` | 可省 | ≥ `1`，格式 `int32` |
 | `disk_size` | `diskSize` | `int / None` | 可省 | ≥ `1`，格式 `int32` |
 | `allow_internet_access` | `allowInternetAccess` | `bool / None` | 可省 | — |
-| `egress_vpc_config` | `egressVpcConfig` | `PublicUpdateTemplateVPCConfig` | 可省 | — |
+| `egress_vpc_config` | `egressVpcConfig` | `PublicUpdateTemplateVPCConfig / None` | 可省 | — |
 | `allowed_vpcs` | `allowedVpcs` | `list[str] / None` | 可省 | — |
 | `log_config` | `logConfig` | `PublicUpdateTemplateLogConfig / None` | 可省 | — |
 
@@ -1987,7 +1999,7 @@ print(result.request_id)
 | Python 字段 | wire 字段 | 类型或子结构 | 出现条件 | 约束 |
 | --- | --- | --- | --- | --- |
 | `tag_value` | `tagValue` | `str` | 可省 | — |
-| `cpu` | `cpu` | `int 或 float` | 可省 | ≥ `-1`，格式 `float` |
+| `cpu` | `cpu` | `int 或 float` | 可省 | ≥ `-1`，格式 `float`，须为 `1` 的整数倍 |
 | `memory_size` | `memorySize` | `int` | 可省 | ≥ `-1`，格式 `int32` |
 | `instance_count` | `instanceCount` | `int` | 可省 | 格式 `int32` |
 | `scaling_cpu_per_minute` | `scalingCpuPerMinute` | `int` | 可省 | 格式 `int64` |
@@ -2124,6 +2136,8 @@ print(result.request_id)
 | `name` | `name` | `str` | 必填 | 最少字符 `1` |
 | `path` | `path` | `str` | 必填 | 正则 `^/` |
 
+name 是当前 Team 下的卷名。path 使用规范化绝对路径，同一请求可多次绑定同一卷，每个目录只能出现一次。根目录、系统目录和隐藏目录禁止挂载，服务还会校验现有绑定和卷身份配置。
+
 ### `SnapshotEnvelope`
 
 | Python 字段 | wire 字段 | 类型或子结构 | 出现条件 | 约束 |
@@ -2179,7 +2193,7 @@ print(result.request_id)
 
 | Python 字段 | wire 字段 | 类型或子结构 | 出现条件 | 约束 |
 | --- | --- | --- | --- | --- |
-| `cpu` | `cpu` | `int 或 float` | 可省 | ≥ `-1`，格式 `float` |
+| `cpu` | `cpu` | `int 或 float` | 可省 | ≥ `-1`，格式 `float`，须为 `1` 的整数倍 |
 | `memory_size` | `memorySize` | `int` | 可省 | ≥ `-1`，格式 `int32` |
 | `instance_count` | `instanceCount` | `int` | 可省 | 格式 `int32` |
 | `scaling_cpu_per_minute` | `scalingCpuPerMinute` | `int / None` | 可省 | 格式 `int64` |
@@ -2193,7 +2207,16 @@ print(result.request_id)
 | Python 字段 | wire 字段 | 类型或子结构 | 出现条件 | 约束 |
 | --- | --- | --- | --- | --- |
 | `type` | `type` | `'USER' / 'WORKDIR' / 'ENV' / 'RUN'` | 必填 | — |
-| `args` | `args` | `list[str]` | 必填 | — |
+| `args` | `args` | `list[str]` | 必填 | 每项正则 `^[^\u0000]*$` |
+
+各步骤按数组顺序执行，args 的每一项都是字符串且不含 NUL。非空步骤仅适用于 linux-amd64，服务归一化后的 steps JSON 上限为 16 KiB。
+
+| type | args 的值及顺序 |
+| --- | --- |
+| `USER` | 用户名或十进制 UID，可附同类型的组，如 `app:app` 或 `1000:1000`。可选第二项是字符串 `"true"` 或 `"false"`，控制免密 sudo。 |
+| `WORKDIR` | 一个非空路径。相对路径基于当前工作目录，初始目录为根目录。 |
+| `ENV` | 一对或多对键和值，项数为偶数，例如 `["MODE", "test"]`。键符合 `^[A-Za-z_][A-Za-z0-9_]*$`，值允许空字符串，不能含 CR、LF 或 NUL。 |
+| `RUN` | 第一项为非空命令，可选第二项为本条命令使用的用户名或十进制 UID。省略或传空字符串沿用当前用户。 |
 
 ### `TemplateCacheEnvelope`
 

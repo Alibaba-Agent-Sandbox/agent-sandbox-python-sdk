@@ -225,3 +225,62 @@ def test_contract_cases_cover_the_public_cloud_methods_and_instance_bindings(gat
                         bound.add(method)
                 assert bound == expected_bound
         assert actual == expected
+
+
+@pytest.mark.parametrize("use_async", [False, True], ids=["sync", "async"])
+def test_request_local_combinations_fail_before_sending_and_preserve_valid_values(gateway, use_async):
+    client, captures = gateway
+    prefix = "Async" if use_async else ""
+    sandbox = getattr(client, prefix + "Sandbox")
+    domain = getattr(client, prefix + "CustomDomain")
+    quota = getattr(client, prefix + "Quota")
+
+    def call(method, **arguments):
+        result = method(**arguments)
+        return asyncio.run(result) if use_async else result
+
+    create = {"team_id": "t", "template_id": "tpl"}
+    update = {"team_id": "t", "sandbox_id": "s"}
+
+    def identity(oauth):
+        return {"managed_identity": {"name": "reports", "oauth": oauth}}
+
+    starting_count = len(captures)
+    for method, args, field in [
+        (sandbox.create, {**create, "timeout": 2, "idle_timeout": 60}, "idle_timeout"),
+        (sandbox.update, {**update, "timeout": 300, "idle_timeout": 301}, "idle_timeout"),
+        (sandbox.create, {**create, "iam": identity({"user_id": "u", "user_assertion_ref": "ref"})}, "user_id"),
+        (sandbox.create, {**create, "iam": identity({"authorization_state": "opaque"})}, "callback_url"),
+        (sandbox.create, {**create, "iam": identity({"callback_url": "app:/callback"})}, "authorization_state"),
+        (sandbox.create, {**create, "metadata": {"fc.sandbox.id": "old-id"}}, "sandbox_id"),
+        (sandbox.create, {**create, "metadata": {"layerTemplateMounts": "[]"}}, "layer_template_mounts"),
+        (sandbox.update, {**update, "volume_mounts": [{"name": "a", "path": "/data/a/"},
+                                                      {"name": "b", "path": "/data/a"}]}, "distinct"),
+        (sandbox.create, {**create, "volume_mounts": [{"name": "a", "path": "/"}]}, "reserved"),
+        (sandbox.allocate_l4_endpoint, {**update, "internal_port": 8100, "protocol": "udp"}, "tcp"),
+        (domain.create, {"domain": "demo.example.test", "cert_config": {"certificate": "cert"}}, "private_key"),
+        (domain.update, {"domain": "demo.example.test", "cert_config": {"private_key": "key"}}, "certificate"),
+        (quota.update, {"team_id": "t", "scaling_cpu_per_minute": -2}, "scaling_cpu_per_minute"),
+    ]:
+        with pytest.raises(ValueError, match=field):
+            call(method, **args)
+    assert len(captures) == starting_count
+
+    mounts = [{"name": "work", "path": "/work/a"}, {"name": "work", "path": "/work/b"}]
+    oauth = {"user_id": "u", "authorization_state": "opaque", "callback_url": "app:/callback"}
+    call(sandbox.create, **create, timeout=2, idle_timeout=59, iam=identity(oauth), volume_mounts=mounts)
+    request = json.loads(captures[-1][3])
+    assert (request["timeout"], request["idleTimeout"], request["volumeMounts"]) == (2, 59, mounts)
+    assert request["iam"]["managedIdentity"]["oauth"] == {
+        "userId": "u", "authorizationState": "opaque", "callbackUrl": "app:/callback",
+    }
+    call(sandbox.create, **create, timeout=0, idle_timeout=600)
+    assert json.loads(captures[-1][3])["timeout"] == 0
+    call(sandbox.update, **update, idle_timeout=None)
+    assert json.loads(captures[-1][3]) == {"idleTimeout": None}
+    call(sandbox.update, **update, idle_timeout=300)
+    assert json.loads(captures[-1][3]) == {"idleTimeout": 300}
+    call(sandbox.allocate_l4_endpoint, **update, internal_port=8100, protocol="TcP")
+    assert json.loads(captures[-1][3]) == {"internalPort": 8100, "protocol": "TcP"}
+    call(quota.update, team_id="t", scaling_cpu_per_minute=-1)
+    assert json.loads(captures[-1][3]) == {"scalingCpuPerMinute": -1}

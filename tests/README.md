@@ -4,6 +4,10 @@ Install locked dependencies with `uv sync --locked --group dev`. Run `uv run --l
 
 The control route fixtures freeze the publicly exposed operations of the 2026-12-15 contract. Requests travel over signed local HTTP in both sync and async modes. The checks compare business arguments, path, query and body, parsed objects, bound handles, paging and errors. E2B data checks use local HTTP and Connect protocol fixtures.
 
+To check method availability, argument names, locations and required fields directly against the original service file, run
+`SDK_TEST_OPENAPI="/path/to/openapi (3).json" python -m pytest tests/test_target_contract.py`.
+The default suite reads the public copy in this repository. Both checks run offline.
+
 ## Real deployment checks
 
 Use an installed wheel, the standard Alibaba Cloud RAM credential chain and an endpoint serving the matching API version. `tests/live/control.py --help` describes the read-only checks and explicit write scenarios on owned Teams, quotas or snapshots. Give the read-only run `SDK_ACCEPTANCE_READ_TEAM_ID` to include scoped reads even when the Team list is empty. Each invocation writes its own sanitized JSON-lines report to a new file. Check the status and service error on each line.
