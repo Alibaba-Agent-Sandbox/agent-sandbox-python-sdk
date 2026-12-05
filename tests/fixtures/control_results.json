@@ -41,14 +41,20 @@
       "code": "200",
       "message": "success",
       "requestId": "body-request",
-      "snapshot": {"snapshotID": "snap", "status": "Available", "sourceSandboxID": "s", "cpuCount": 0.5}
+      "snapshot": {
+        "snapshotID": "snap", "status": "Available", "sourceSandboxID": "s", "cpuCount": 0.5,
+        "resourceGroupID": "rg-example", "resourceTags": [{"tagKey": "owner", "tagValue": "sdk"}]
+      }
     },
     "fields": {
       "api_metadata.request_id": "body-request",
       "snapshot.snapshot_id": "snap",
       "snapshot.status": "Available",
       "snapshot.source_sandbox_id": "s",
-      "snapshot.cpu_count": 0.5
+      "snapshot.cpu_count": 0.5,
+      "snapshot.resource_group_id": "rg-example",
+      "snapshot.resource_tags.0.tag_key": "owner",
+      "snapshot.resource_tags.0.tag_value": "sdk"
     }
   },
   "TemplateCache": {
@@ -98,76 +104,6 @@
       "quota.tag_value": "t",
       "quota.cpu_cores": 2,
       "quota.instance_count": 0
-    }
-  },
-  "MetricData": {
-    "payload": {
-      "code": "200",
-      "message": "success",
-      "requestId": "body-request",
-      "metricData": {
-        "period": 60,
-        "groupBy": ["teamID"],
-        "results": [
-          {
-            "metricName": "cpuUsedCores",
-            "unit": "Core",
-            "series": [
-              {
-                "dimensions": {"teamID": "t"},
-                "points": [{"timestamp": "2026-11-05T00:00:00Z", "value": 0.25}]
-              }
-            ]
-          }
-        ]
-      }
-    },
-    "fields": {
-      "api_metadata.request_id": "body-request",
-      "metric_data.period": 60,
-      "metric_data.results.0.metric_name": "cpuUsedCores",
-      "metric_data.results.0.series.0.dimensions": {"teamID": "t"},
-      "metric_data.results.0.series.0.points.0.value": 0.25
-    }
-  },
-  "ResourceUsage": {
-    "payload": {
-      "code": "200",
-      "message": "success",
-      "requestId": "body-request",
-      "resourceUsage": {
-        "startTime": "2026-11-05T00:00:00Z",
-        "endTime": "2026-11-05T01:00:00Z",
-        "granularity": "Hour",
-        "groupBy": ["teamID"],
-        "groups": [
-          {
-            "dimensions": {"teamID": "t"},
-            "items": [
-              {
-                "usageName": "activeVCPU",
-                "unit": "CoreSecond",
-                "total": 1800,
-                "buckets": [
-                  {
-                    "startTime": "2026-11-05T00:00:00Z",
-                    "endTime": "2026-11-05T01:00:00Z",
-                    "quantity": 1800
-                  }
-                ]
-              }
-            ]
-          }
-        ]
-      }
-    },
-    "fields": {
-      "api_metadata.request_id": "body-request",
-      "resource_usage.start_time": "2026-11-05T00:00:00Z",
-      "resource_usage.end_time": "2026-11-05T01:00:00Z",
-      "resource_usage.groups.0.dimensions": {"teamID": "t"},
-      "resource_usage.groups.0.items.0.usage_name": "activeVCPU",
-      "resource_usage.groups.0.items.0.buckets.0.quantity": 1800
     }
   },
   "WarmPoolStatus": {
@@ -245,19 +181,6 @@
     }
   },
   "Empty": {"payload": null, "fields": {"api_metadata.request_id": "header-request"}},
-  "CustomDomain": {
-    "payload": {
-      "domainName": "demo.example.test",
-      "description": "bound",
-      "tlsConfig": {"minVersion": "TLSv1.2"}
-    },
-    "fields": {
-      "api_metadata.request_id": "header-request",
-      "domain_name": "demo.example.test",
-      "description": "bound",
-      "tls_config.min_version": "TLSv1.2"
-    }
-  },
   "SandboxSuccess": {
     "payload": {
       "success": true,
@@ -403,28 +326,6 @@
       "api_keys.0.vpc_bindings": ["vpc-one"]
     },
     "items": "api_keys"
-  },
-  "ListCustomDomains": {
-    "payload": {
-      "code": "200",
-      "message": "success",
-      "requestId": "body-request",
-      "customDomains": [
-        {
-          "domainName": "demo.example.test",
-          "description": "bound",
-          "tlsConfig": {"minVersion": "TLSv1.2"}
-        }
-      ],
-      "hasMore": false
-    },
-    "fields": {
-      "api_metadata.request_id": "body-request",
-      "custom_domains.0.domain_name": "demo.example.test",
-      "custom_domains.0.description": "bound",
-      "custom_domains.0.tls_config.min_version": "TLSv1.2"
-    },
-    "items": "custom_domains"
   },
   "ListQuota": {
     "payload": {

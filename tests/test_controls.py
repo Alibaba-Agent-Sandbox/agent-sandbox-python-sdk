@@ -157,13 +157,13 @@ def test_disabled_or_nonsuccessful_business_response_prevents_success():
         client.Sandbox.get_info("s", team_id="t")
 
 
-def test_certificate_material_and_private_repr():
-    config = {"cert_name": "cert", "certificate": "PEM CERT", "private_key": "PEM SECRET"}
-    client, transport = client_with(ok({"domainName": "example.test", "certConfig": {"certName": "cert"}}))
-    info = client.CustomDomain.update("example.test", cert_config=config)
-    assert transport.calls[0][1]["body"]["certConfig"] == {"certName": "cert", "certificate": "PEM CERT", "privateKey": "PEM SECRET"}
-    assert info.cert_config.cert_name == "cert" and info.cert_config.private_key is UNSET
-    assert "PEM" not in repr(info)
+def test_api_key_value_is_preserved_in_result_and_omitted_from_repr():
+    secret = "fixture-key-value"
+    client, _ = client_with(ok({"apiKey": {"apiKeyID": "key", "apiKeyValue": secret}}))
+    result = client.ApiKey.reset("key")
+    assert result.api_key.api_key_value == secret
+    assert secret not in repr(result.api_key)
+    assert secret not in repr(result)
 
 
 def test_paging_is_lazy_preserves_filters_and_supports_failure_retry():
@@ -186,16 +186,12 @@ def test_paging_is_lazy_preserves_filters_and_supports_failure_retry():
     assert transport.calls[-1][1]["request_timeout"] == 1.2
 
 
-def test_invalid_or_repeated_cursor_keeps_real_last_page():
-    client, _ = client_with(ok({"snapshots": [], "nextToken": "already"}), ok({"hasMore": True}))
+def test_repeated_cursor_keeps_real_last_page():
+    client, _ = client_with(ok({"snapshots": [], "nextToken": "already"}))
     page = client.Snapshot.list(next_token="already")
     with pytest.raises(PaginationContractError) as err:
         page.next_items()
     assert not page.has_next and err.value.last_result is page.last_result
-    page = client.CustomDomain.list()
-    with pytest.raises(PaginationContractError):
-        page.next_items()
-    assert page.last_result.has_more is True
 
 
 def test_async_numbered_pages_preserve_type_and_wait_for_read():

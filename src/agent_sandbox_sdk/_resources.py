@@ -19,18 +19,12 @@ from ._models import (
     ApiKeyPage,
     ApiKeyResetResult,
     ApiKeyUpdateResult,
-    CustomDomainCertConfig,
-    CustomDomainDeleteResult,
-    CustomDomainInfo,
-    CustomDomainPage,
-    CustomDomainTlsConfig,
     EmptyOperationResult,
     JuiceFSVolumeConfig,
     L4EndpointInfo,
     LayerTemplateBuildConfig,
     LayerTemplateMountOptions,
     LayerTemplateRuntimeConfig,
-    MetricDataQueryResult,
     OSSVolumeConfig,
     OperationSuccessResult,
     QuotaDeleteResult,
@@ -39,7 +33,6 @@ from ._models import (
     QuotaPage,
     QuotaUpdateResult,
     ResourceTagOptions,
-    ResourceUsageQueryResult,
     SandboxEgressVpcConfig,
     SandboxIdentityConfig,
     SandboxInfo,
@@ -629,124 +622,6 @@ class AsyncApiKey:
         api_headers: Optional[Dict[str, str]] = None,
     ) -> ApiKeyUpdateResult:
         return await invoke_async(cls, "UpdateApiKey", locals())
-
-
-class CustomDomain:
-    @classmethod
-    def create(
-        cls,
-        *,
-        domain_name: Union[str, UnsetType] = UNSET,
-        description: Union[str, UnsetType] = UNSET,
-        cert_config: Union[CustomDomainCertConfig, UnsetType] = UNSET,
-        tls_config: Union[CustomDomainTlsConfig, UnsetType] = UNSET,
-        request_timeout: Optional[float] = None,
-        api_headers: Optional[Dict[str, str]] = None,
-    ) -> CustomDomainInfo:
-        return invoke(cls, "CreateCustomDomain", locals())
-
-    @classmethod
-    def delete(
-        cls,
-        domain_name: str,
-        *,
-        request_timeout: Optional[float] = None,
-        api_headers: Optional[Dict[str, str]] = None,
-    ) -> CustomDomainDeleteResult:
-        return invoke(cls, "DeleteCustomDomain", locals())
-
-    @classmethod
-    def get_info(
-        cls,
-        domain_name: str,
-        *,
-        request_timeout: Optional[float] = None,
-        api_headers: Optional[Dict[str, str]] = None,
-    ) -> CustomDomainInfo:
-        return invoke(cls, "GetCustomDomain", locals())
-
-    @classmethod
-    def list(
-        cls,
-        *,
-        max_results: Union[int, UnsetType] = UNSET,
-        next_token: Union[str, UnsetType] = UNSET,
-        request_timeout: Optional[float] = None,
-        api_headers: Optional[Dict[str, str]] = None,
-    ) -> CloudPaginator[CustomDomainInfo, CustomDomainPage]:
-        return paginator(cls, "ListCustomDomains", locals(), asynchronous=False)
-
-    @classmethod
-    def update(
-        cls,
-        domain_name: str,
-        *,
-        description: Union[str, UnsetType] = UNSET,
-        cert_config: Union[CustomDomainCertConfig, UnsetType] = UNSET,
-        tls_config: Union[CustomDomainTlsConfig, UnsetType] = UNSET,
-        request_timeout: Optional[float] = None,
-        api_headers: Optional[Dict[str, str]] = None,
-    ) -> CustomDomainInfo:
-        return invoke(cls, "UpdateCustomDomain", locals())
-
-
-class AsyncCustomDomain:
-    @classmethod
-    async def create(
-        cls,
-        *,
-        domain_name: Union[str, UnsetType] = UNSET,
-        description: Union[str, UnsetType] = UNSET,
-        cert_config: Union[CustomDomainCertConfig, UnsetType] = UNSET,
-        tls_config: Union[CustomDomainTlsConfig, UnsetType] = UNSET,
-        request_timeout: Optional[float] = None,
-        api_headers: Optional[Dict[str, str]] = None,
-    ) -> CustomDomainInfo:
-        return await invoke_async(cls, "CreateCustomDomain", locals())
-
-    @classmethod
-    async def delete(
-        cls,
-        domain_name: str,
-        *,
-        request_timeout: Optional[float] = None,
-        api_headers: Optional[Dict[str, str]] = None,
-    ) -> CustomDomainDeleteResult:
-        return await invoke_async(cls, "DeleteCustomDomain", locals())
-
-    @classmethod
-    async def get_info(
-        cls,
-        domain_name: str,
-        *,
-        request_timeout: Optional[float] = None,
-        api_headers: Optional[Dict[str, str]] = None,
-    ) -> CustomDomainInfo:
-        return await invoke_async(cls, "GetCustomDomain", locals())
-
-    @classmethod
-    def list(
-        cls,
-        *,
-        max_results: Union[int, UnsetType] = UNSET,
-        next_token: Union[str, UnsetType] = UNSET,
-        request_timeout: Optional[float] = None,
-        api_headers: Optional[Dict[str, str]] = None,
-    ) -> AsyncCloudPaginator[CustomDomainInfo, CustomDomainPage]:
-        return paginator(cls, "ListCustomDomains", locals(), asynchronous=True)
-
-    @classmethod
-    async def update(
-        cls,
-        domain_name: str,
-        *,
-        description: Union[str, UnsetType] = UNSET,
-        cert_config: Union[CustomDomainCertConfig, UnsetType] = UNSET,
-        tls_config: Union[CustomDomainTlsConfig, UnsetType] = UNSET,
-        request_timeout: Optional[float] = None,
-        api_headers: Optional[Dict[str, str]] = None,
-    ) -> CustomDomainInfo:
-        return await invoke_async(cls, "UpdateCustomDomain", locals())
 
 
 class Snapshot:
@@ -1447,88 +1322,6 @@ class AsyncQuota:
         return await invoke_async(cls, "UpdateQuota", locals())
 
 
-class Metrics:
-    @classmethod
-    def get_info(
-        cls,
-        *,
-        team_id: Union[str, UnsetType] = UNSET,
-        template_id: Union[str, UnsetType] = UNSET,
-        sandbox_plan: Union[str, UnsetType] = UNSET,
-        group_by: Union[List[str], UnsetType] = UNSET,
-        metric_names: List[str],
-        sandbox_id: Union[str, UnsetType] = UNSET,
-        period: int,
-        time: Union[str, UnsetType] = UNSET,
-        start_time: Union[str, UnsetType] = UNSET,
-        end_time: Union[str, UnsetType] = UNSET,
-        request_timeout: Optional[float] = None,
-        api_headers: Optional[Dict[str, str]] = None,
-    ) -> MetricDataQueryResult:
-        return invoke(cls, "GetMetricData", locals())
-
-
-class AsyncMetrics:
-    @classmethod
-    async def get_info(
-        cls,
-        *,
-        team_id: Union[str, UnsetType] = UNSET,
-        template_id: Union[str, UnsetType] = UNSET,
-        sandbox_plan: Union[str, UnsetType] = UNSET,
-        group_by: Union[List[str], UnsetType] = UNSET,
-        metric_names: List[str],
-        sandbox_id: Union[str, UnsetType] = UNSET,
-        period: int,
-        time: Union[str, UnsetType] = UNSET,
-        start_time: Union[str, UnsetType] = UNSET,
-        end_time: Union[str, UnsetType] = UNSET,
-        request_timeout: Optional[float] = None,
-        api_headers: Optional[Dict[str, str]] = None,
-    ) -> MetricDataQueryResult:
-        return await invoke_async(cls, "GetMetricData", locals())
-
-
-class ResourceUsage:
-    @classmethod
-    def get_info(
-        cls,
-        *,
-        team_id: Union[str, UnsetType] = UNSET,
-        template_id: Union[str, UnsetType] = UNSET,
-        snapshot_id: Union[str, UnsetType] = UNSET,
-        sandbox_plan: Union[str, UnsetType] = UNSET,
-        group_by: Union[List[str], UnsetType] = UNSET,
-        usage_names: List[str],
-        start_time: str,
-        end_time: str,
-        granularity: str,
-        request_timeout: Optional[float] = None,
-        api_headers: Optional[Dict[str, str]] = None,
-    ) -> ResourceUsageQueryResult:
-        return invoke(cls, "GetResourceUsage", locals())
-
-
-class AsyncResourceUsage:
-    @classmethod
-    async def get_info(
-        cls,
-        *,
-        team_id: Union[str, UnsetType] = UNSET,
-        template_id: Union[str, UnsetType] = UNSET,
-        snapshot_id: Union[str, UnsetType] = UNSET,
-        sandbox_plan: Union[str, UnsetType] = UNSET,
-        group_by: Union[List[str], UnsetType] = UNSET,
-        usage_names: List[str],
-        start_time: str,
-        end_time: str,
-        granularity: str,
-        request_timeout: Optional[float] = None,
-        api_headers: Optional[Dict[str, str]] = None,
-    ) -> ResourceUsageQueryResult:
-        return await invoke_async(cls, "GetResourceUsage", locals())
-
-
 RESOURCE_CLASSES = {
     "Sandbox": Sandbox,
     "AsyncSandbox": AsyncSandbox,
@@ -1536,8 +1329,6 @@ RESOURCE_CLASSES = {
     "AsyncTemplate": AsyncTemplate,
     "ApiKey": ApiKey,
     "AsyncApiKey": AsyncApiKey,
-    "CustomDomain": CustomDomain,
-    "AsyncCustomDomain": AsyncCustomDomain,
     "Snapshot": Snapshot,
     "AsyncSnapshot": AsyncSnapshot,
     "Team": Team,
@@ -1550,8 +1341,4 @@ RESOURCE_CLASSES = {
     "AsyncWarmPool": AsyncWarmPool,
     "Quota": Quota,
     "AsyncQuota": AsyncQuota,
-    "Metrics": Metrics,
-    "AsyncMetrics": AsyncMetrics,
-    "ResourceUsage": ResourceUsage,
-    "AsyncResourceUsage": AsyncResourceUsage,
 }

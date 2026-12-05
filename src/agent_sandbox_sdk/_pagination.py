@@ -72,8 +72,6 @@ class _PageState(Generic[ItemT, PageT]):
         else:
             token = result.next_token
             if token is UNSET or token is None or token == "":
-                if getattr(result, "has_more", UNSET) is True:
-                    self._fail("The service indicated another page without providing a cursor")
                 self.has_next = False
                 self.next_token = None
             else:

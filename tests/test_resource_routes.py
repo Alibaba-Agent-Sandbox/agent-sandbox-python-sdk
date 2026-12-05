@@ -1,9 +1,9 @@
 """Exercise every public resource operation through the installed build and a signed HTTP listener.
 
-control_routes.tsv freezes the 40 retained Sandbox/2026-08-20 actions and 13
-operations from the supplied SbxGW draft. Its routes and inputs are independent
-of the SDK's dispatch table. control_results.json pairs service response examples
-with their expected public model fields. All examples use synthetic identifiers.
+control_routes.tsv freezes the SDK's Sandbox/2026-08-20 and SbxGW operations.
+Its routes and inputs are independent of the SDK's dispatch table.
+control_results.json pairs service response examples with their expected public
+model fields. All examples use synthetic identifiers.
 """
 
 import asyncio
@@ -239,3 +239,14 @@ def test_contract_cases_cover_the_public_cloud_methods_and_instance_bindings(gat
                         bound.add(method)
                 assert bound == expected_bound
         assert actual == expected
+
+
+def test_pop_only_resources_are_absent_from_public_sdk(gateway):
+    client, _ = gateway
+    annotations = inspect.get_annotations(AgentSandbox)
+    for resource in ("CustomDomain", "ResourceGroup", "ResourceTag", "Metrics", "ResourceUsage"):
+        for prefix in ("", "Async"):
+            assert not hasattr(client, prefix + resource)
+            assert prefix + resource not in annotations
+    for name in ("CustomDomainCertConfig", "CustomDomainInfo", "MetricDataQueryResult", "ResourceUsageInfo"):
+        assert not hasattr(models, name)
