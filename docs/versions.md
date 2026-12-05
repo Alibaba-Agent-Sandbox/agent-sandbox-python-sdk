@@ -1,5 +1,7 @@
 # 从 0.0.1-preview 迁移到 0.0.1
 
+此页的逐方法表比较当前 preview 与十二月合同的候选 SDK。直接从 `0.0.1` 分支取得较早实现的读者，可先查看下面的[安装包识别方法](#安装和凭据)和[较早实现的调用差异](#已安装较早的-001-时)。
+
 使用已统一参数的 preview 时，同一段业务代码可以继续调用 `Team.create(name=...)`、`Sandbox.create(team_id=..., template_id=...)` 和 `sb.files.write(path, data)`。两版的 46 个控制方法使用相同的 Python 业务参数、嵌套字段、资源类和结果属性路径。部署应用前需要调整的是 Sandbox 管控凭据、取回实例数据连接的方式，以及应用对服务返回字段、状态和支持选项的假设。
 
 本文对照 preview `5057cc3`（Python 包版本 `0.0.1rc0`）和采用 POP `2026-12-15` 合同的 `0.0.1` 候选源码。两个包版本号都曾用于较早的接口，下文给出了识别方法。阿里云按地域提供托管服务。2026-12-05，在杭州用同一 RAM 身份执行 `Team.list(max_results=1).next_items()` 及其异步写法，preview 两次都读到含一个 `TeamInfo` 的 Python 列表，分页回执为 HTTP 200。候选版两次都抛出 `CloudApiError`，服务回执为 HTTP 400 `InvalidVersion`。下文的正式版控制行为依据十二月合同，杭州尚待该版本的成功回执。[Preview 的逐方法用法与实际输出](https://github.com/Alibaba-Agent-Sandbox/agent-sandbox-python-sdk/blob/5057cc3cc0b1b10b65152c7bb6480bc844afc094/docs/preview-methods.md) · [十二月候选源码](https://github.com/Alibaba-Agent-Sandbox/agent-sandbox-python-sdk/tree/9aca7a5edf1a69c2f0e54d764f7ce95c61268078)
@@ -277,6 +279,17 @@ print(result.stdout)
 | 卷的 `volume_name` 和 `mount_config`、JuiceFS 的 `volume_name` | 根参数用 `name/role/vpc_config`，JuiceFS 后端卷用 `juice_fs_volume_config.name`。 |
 | Snapshot 标签子项的 `key/value` | 用 `tag_key/tag_value`。 |
 | 旧连接对象 `CurrentSandboxConnection` 及扁平的 `sb.result.envd_access_token` | 使用创建或重连产生的 `SandboxConnectionResult` 和 `sb.result.sandbox.access_token`；公开模型不再提供旧扁平入口。 |
+
+## 已安装较早的 0.0.1 时
+
+较早实现（源码 `15c5845`）的 33 个控制操作对接现行 POP，另有 13 个 Template/Sandbox 操作采用较早的 Team 路径合同。它和当前 preview 的 46 个控制方法中，有 19 个方法的顶层业务参数名集合不同。上文的逐方法表适用于十二月候选。下列差别可用于核查既有代码和实例交接。
+
+| 用途 | 较早的 `0.0.1` 实现 | 当前 preview → 十二月候选 |
+| --- | --- | --- |
+| 设置 Team 的名称和分页 | `Team.create(team_name=...)`，`Team.list(page_size=10)`。 | 两版均写 `Team.create(name=...)`、`Team.list(max_results=10)`。 |
+| 删除已有的 Team Key | `ApiKey.delete(api_key_id)` 返回 `ApiKeyDeleteResult`。 | 两版均写 `ApiKey.delete(api_key_id, team_id=team_id)`，返回 `OperationSuccessResult`。 |
+| 暂停或重新连接 preview 创建的实例 | 较早的目标合同要求该实例为 POP 来源。 | 十二月合同允许对有权访问的旧来源实例执行 `pause` 或 `connect`。更新和从实例创建快照仍要求 POP 来源。 |
+| 创建、获取数据句柄 | 创建 Sandbox 的请求没有 `client_token`。成功回执使用 `SandboxConnectionResult`。 | 两版签名都包含 `client_token`。preview 无法传递这个幂等字段，显式传入会在请求前拒绝。取得新实例的数据句柄时应复用同一创建或连接回执，并按上文核实 envd 信息。 |
 
 ## 切换时核对实际业务
 

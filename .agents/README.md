@@ -3,6 +3,7 @@
 | Task | Current entry |
 | --- | --- |
 | Migrate from the tested preview to the December control API | [Decision](notes/implemented/process/2026-12-05-preview-migration-retest.md), [verification](evidence/verify/2026-12-05-preview-migration-retest.md) |
+| Identify the installed 0.0.1 source and the aligned preview | [Decision](notes/implemented/process/2026-12-05-migration-source-selection.md), [verification](evidence/verify/2026-12-05-migration-source-selection.md) |
 | Verify shared public names and preview migration | [Decision](notes/implemented/feature/2026-12-05-canonical-migration.md), [verification](evidence/verify/2026-12-05-canonical-migration.md) |
 | Compare Python control field names, wire positions and result paths across the two API versions | [Field and migration checks](evidence/verify/2026-12-05-control-field-names.md) |
 | Native POP scope for the five service-management tasks | [Decision](notes/implemented/feature/2026-12-05-native-pop-scope.md), [December control contract checks](evidence/verify/2026-12-05-native-pop-contract.md), [earlier release branch checks](evidence/verify/2026-12-05-native-pop-branch.md) |
