@@ -972,15 +972,17 @@ NATIVE_INPUT_OVERRIDES = {'CreateApiKeyInput': {'type': 'object',
                                                                  'items': {'type': 'string'}},
                                                                 {'type': 'null'}]}}}}
 
-NATIVE_OUTPUT_OVERRIDES = {'PublicWarmPool': {'type': 'object',
-                    'properties': {'teamID': {'type': 'string'},
-                                   'templateID': {'type': 'string'},
-                                   'capacityPolicy': {'$ref': '#/components/schemas/WarmPoolCapacityPolicy'},
-                                   'deleting': {'type': 'boolean'},
-                                   'sourceUnavailable': {'type': 'boolean'},
-                                   'targetCapacity': {'type': 'integer'},
-                                   'ready': {'type': 'integer'},
-                                   'preparing': {'type': 'integer'},
-                                   'releasing': {'type': 'integer'},
-                                   'capacityObservedTime': {'type': 'string'},
-                                   'currentError': {'anyOf': [{'type': 'string'}, {'type': 'null'}]}}}}
+# The service can return explicit null while an observation is unavailable.
+# Keep the native types for supplied values and leave all other fields intact.
+_pool_observations = ("ready", "preparing", "releasing", "capacityObservedTime", "currentError")
+_pool = SCHEMAS["PublicWarmPool"]
+NATIVE_OUTPUT_OVERRIDES = {
+    "PublicWarmPool": {
+        **_pool,
+        "properties": {
+            **_pool["properties"],
+            **{name: {"anyOf": [_pool["properties"][name], {"type": "null"}]}
+               for name in _pool_observations},
+        },
+    },
+}

@@ -30,12 +30,12 @@ _RESERVED_HEADERS = {
     "x-acs-credentials-provider", "x-acs-zero-trust-idtoken", "x-acs-ram-auth-context",
 }
 _PREVIEW_LIMITS = {
-    "AllocateSandboxL4Endpoint": "the current service has no equivalent L4 allocation",
-    "CreateTemplate": "template creation with the required Team scope is unavailable",
-    "GetTemplate": "scoped template details are unavailable",
-    "ListTemplates": "scoped template listing is unavailable",
-    "DeleteTemplate": "scoped template deletion and its reference checks are unavailable",
-    "UpdateTemplate": "scoped template updates are unavailable",
+    "AllocateSandboxL4Endpoint": "preview does not implement allocation through the L4 gateway extension",
+    "CreateTemplate": "preview does not translate template creation into a current POP write",
+    "GetTemplate": "preview does not translate current POP details into a template result",
+    "ListTemplates": "preview does not translate current POP pages into the supported template view",
+    "DeleteTemplate": "preview does not implement deletion with the required template and reference checks",
+    "UpdateTemplate": "preview does not translate template patches into current POP updates",
 }
 
 

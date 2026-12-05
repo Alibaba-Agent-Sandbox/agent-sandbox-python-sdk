@@ -44,7 +44,7 @@ def bind_existing(client, connection, envd_version, envd_url, direct_url):
 
 命令句柄提供 `wait()`、`disconnect()` 和 `kill()`。运行中断开输出后进程可以继续执行。命令来源的句柄支持 `send_stdin()` 和 `close_stdin()`。PTY 来源的句柄调用这两个方法会在本地抛出 `SandboxException`。终端输入通过 `sb.pty.send_stdin(pid, data)` 发送。同步后台命令将文本输出回调传给 `handle.wait(on_stdout=..., on_stderr=...)`。异步后台命令将回调传给 `run` 或 `connect` 后再 `await handle.wait()`。异步 PTY 的 `on_data` 回调接收字节。
 
-命令流和终端流的 `timeout` 以秒为单位，通常默认 60 秒。同步流式调用保留 `request_timeout` 形参，流的期限由 `timeout` 控制。异步调用还用 `request_timeout` 限制等待首个事件的时间。从工作台访问杭州 envd 0.5.2 时，前台命令可以返回，启动终端却曾在取得句柄前超时。同地域通过公网 TLS 已能使用终端完成文件写入。流中断时，如果已有 PID，可以先用 `commands.list()` 查询进程，再决定是否重连。
+命令流和终端流的 `timeout` 以秒为单位，通常默认 60 秒。同步流式调用保留 `request_timeout` 形参，流的期限由 `timeout` 控制。异步调用还用 `request_timeout` 限制等待首个事件的时间。从工作站访问杭州的 base 或二代 Linux 实例时，命令流和终端流都可能在取得句柄前超时或断开连接。在杭州地域内通过公网 TLS 使用这两类实例，均能取得终端句柄并完成文件写入。一次工作站实测中，后台命令仍在运行时，同一 Python 进程里的 `commands.list()` 超时，另一个连接同一实例的 Python 进程按 PID 查到了它。处理已启动的任务时，可用已知 PID 核实进程是否仍在运行。
 
 ## 文件与目录
 

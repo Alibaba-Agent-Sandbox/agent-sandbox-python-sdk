@@ -174,6 +174,44 @@ def test_cache_and_warm_pool_keep_template_identity_and_zero_capacity(session):
     assert pool_wire.calls[0][1] == {"templateID": "tpl", "teamID": "t"}
 
 
+@pytest.mark.parametrize("wire, attr, valid", [
+    ("ready", "ready", 0),
+    ("preparing", "preparing", 0),
+    ("releasing", "releasing", 0),
+    ("capacityObservedTime", "capacity_observed_time", "2026-12-05T00:00:00Z"),
+    ("currentError", "current_error", ""),
+])
+def test_warm_pool_optional_observations_preserve_null_absence_and_values(session, wire, attr, valid):
+    identity = {"teamID": "t", "templateID": "tpl"}
+    pool, transport = session("WarmPool", *(
+        response({"warmPool": {**identity, **observation}})
+        for observation in ({wire: None}, {}, {wire: valid}, {wire: []})
+    ))
+
+    def get():
+        return run(pool.get_info("tpl", team_id="t")).warm_pool
+
+    assert getattr(get(), attr) is None
+    assert getattr(get(), attr) is UNSET
+    assert getattr(get(), attr) == valid
+    with pytest.raises(CloudResponseContractError) as error:
+        get()
+    assert error.value.field_path == "$.warmPool." + wire
+    assert len(transport.calls) == 4
+
+
+def test_warm_pool_rejects_invalid_nonnullable_fields_and_foreign_identity(session):
+    pool, _ = session("WarmPool", response({"warmPool": {
+        "teamID": "t", "templateID": "tpl", "targetCapacity": None}}),
+        response({"warmPool": {"teamID": "foreign", "templateID": "tpl", "ready": None}}))
+    with pytest.raises(CloudResponseContractError) as counter:
+        run(pool.get_info("tpl", team_id="t"))
+    assert counter.value.field_path == "$.warmPool.targetCapacity"
+    with pytest.raises(CloudResponseContractError) as foreign:
+        run(pool.get_info("tpl", team_id="t"))
+    assert foreign.value.field_path == "$.warmPool.teamID"
+
+
 @pytest.mark.parametrize("family, options, payload", [
     ("ApiKey", {"team_id": "t", "name": "k"}, {"apiKey": {"teamID": "t"}}),
     ("Team", {"name": "team"}, {"team": {}}),
