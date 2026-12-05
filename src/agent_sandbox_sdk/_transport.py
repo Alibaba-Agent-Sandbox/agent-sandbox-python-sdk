@@ -1,4 +1,4 @@
-"""Signed POP wire calls shared by the current-service and target-service builds."""
+"""Signed POP requests for the 2026-12-15 control API."""
 
 from __future__ import annotations
 
@@ -14,12 +14,11 @@ from alibabacloud_credentials.client import Client as CredentialClient
 from alibabacloud_tea_openapi.utils import Utils, get_canonicalized_headers, signature_method
 from darabonba.request import DaraRequest
 
-from . import _version
 from ._common import UNSET
 from ._schema_data import OPERATIONS
 
 
-_API_VERSION = "2026-08-20"
+_API_VERSION = "2026-12-15"
 _ALGORITHM = "ACS3-HMAC-SHA256"
 _DEFAULT_TIMEOUT = httpx.Timeout(10.0, connect=5.0)
 _HEADER_NAME = re.compile(r"[!#$%&'*+.^_`|~0-9A-Za-z-]+")
@@ -30,30 +29,10 @@ _RESERVED_HEADERS = {
     "x-acs-date", "x-acs-security-token", "x-acs-accesskey-id", "x-acs-bearer-token",
     "x-acs-credentials-provider", "x-acs-zero-trust-idtoken", "x-acs-ram-auth-context",
 }
-_PREVIEW_LIMITS = {
-    "createSandbox": "the current E2B create API uses an API key and records an E2B creation source",
-    "listSandboxesV2": "the current list API has a different Team authorization, filtering and cursor contract",
-    "getSandboxV2": "the current E2B lookup does not authorize the requested POP Team/resource",
-    "deleteSandbox": "the current E2B delete API cannot enforce the POP Team/resource permission",
-    "updateSandbox": "the current endpoints cannot enforce POP ownership and perform this update atomically",
-    "pauseSandbox": "the current E2B pause API does not enforce the POP creation-source condition",
-    "connectSandbox": "the current E2B connect API cannot enforce the POP source and renewal contract",
-    "allocateSandboxL4Endpoint": "the current public contract has no equivalent POP L4 allocation operation",
-    "createTemplateV2": "the current create API cannot return the required complete template and plan",
-    "getTemplateV2": "the current get API lacks the target resource-level RAM scope and required plan",
-    "listTemplatesV2": "the current list API lacks the target resource-level RAM scope and plan projection",
-    "deleteTemplateV2": "the current delete contract does not establish the required scoped RAM and reference checks",
-    "updateTemplateV2": "the current PUT cannot reproduce the scoped PATCH, null clearing and changed-field response",
-}
 
 
 class PreviewUnsupportedError(ValueError):
-    """The current service cannot perform this public operation with its required semantics."""
-
-    def __init__(self, operation_id: str):
-        self.operation_id = operation_id
-        self.reason = _PREVIEW_LIMITS[operation_id]
-        super().__init__(f"{operation_id} is unavailable in preview: {self.reason}.")
+    """A preview-only exception retained for clients that handle both SDK versions."""
 
 
 def _endpoint_url(endpoint: str) -> httpx.URL:
@@ -89,11 +68,14 @@ def _path_segment(value: str) -> str:
 
 def _query_pairs(operation_id: str, query: dict) -> list[tuple[str, str]]:
     pairs = []
+    encoding = OPERATIONS[operation_id].get("query_encoding", {})
     for key, value in sorted(query.items()):
-        if operation_id == "listSandboxesV2" and key == "state":
-            # OpenAPI form/explode=true. Repeating state= preserves filter values.
+        if value is None:
+            # A nullable cursor starts a new listing. There is no JSON null on a URL.
+            continue
+        if encoding.get(key) == "repeat":
             pairs.extend((key, item) for item in value)
-        elif isinstance(value, (list, dict, bool)):
+        elif encoding.get(key) == "json" or isinstance(value, bool):
             pairs.append((key, json.dumps(value, ensure_ascii=False, separators=(",", ":"), allow_nan=False)))
         else:
             pairs.append((key, str(value)))
@@ -185,8 +167,6 @@ class Transport:
 
     def _prepare(self, operation_id, path, query, body, headers):
         operation = OPERATIONS[operation_id]
-        if not _version.TARGET_API and operation_id in _PREVIEW_LIMITS:
-            raise PreviewUnsupportedError(operation_id)
         pathname = operation["path"].format_map({k: _path_segment(v) for k, v in path.items()})
         pairs = _query_pairs(operation_id, query)
         encoded_query = urlencode(pairs, quote_via=quote, safe="~").encode("ascii")

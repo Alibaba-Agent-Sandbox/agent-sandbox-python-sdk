@@ -29,7 +29,7 @@ def client_stub(classes, runtime_source, *, preview):
     nodes = {c.name: c for c in ast.parse(runtime_source).body if isinstance(c, ast.ClassDef)}
     public_handle = {
         method.name: method for action, method in classes["Sandbox"]
-        if action not in {"createSandbox", "listSandboxesV2"}
+        if action not in {"CreateSandbox", "ListSandboxes"}
     }
     basic = {"Any", "bool", "Dict", "float", "int", "List", "Literal", "Optional", "Self", "str",
              "UnsetType", "Union", "CloudPaginator", "AsyncCloudPaginator"}

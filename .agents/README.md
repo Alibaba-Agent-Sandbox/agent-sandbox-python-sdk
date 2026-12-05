@@ -2,14 +2,20 @@
 
 | Task | Current entry |
 | --- | --- |
+| Migrate from the tested preview to the December control API | [Decision](notes/implemented/process/2026-12-05-preview-migration-retest.md), [verification](evidence/verify/2026-12-05-preview-migration-retest.md) |
 | Identify the installed 0.0.1 source and the aligned preview | [Decision](notes/implemented/process/2026-12-05-migration-source-selection.md), [verification](evidence/verify/2026-12-05-migration-source-selection.md) |
-| Native POP scope for the five service-management tasks | [Decision](notes/implemented/feature/2026-12-05-native-pop-scope.md), [Release branch checks](evidence/verify/2026-12-05-native-pop-branch.md) |
+| Verify shared public names and preview migration | [Decision](notes/implemented/feature/2026-12-05-canonical-migration.md), [verification](evidence/verify/2026-12-05-canonical-migration.md) |
+| Compare Python control field names, wire positions and result paths across the two API versions | [Field and migration checks](evidence/verify/2026-12-05-control-field-names.md) |
+| Native POP scope for the five service-management tasks | [Decision](notes/implemented/feature/2026-12-05-native-pop-scope.md), [December control contract checks](evidence/verify/2026-12-05-native-pop-contract.md), [earlier release branch checks](evidence/verify/2026-12-05-native-pop-branch.md) |
+| Identify the target build used by the migration guide and check native POP resource ownership | [Decision](notes/implemented/process/2026-12-04-target-migration-directory.md), [branch and wheel checks](evidence/verify/2026-12-04-target-migration-directory.md) |
 | Scope, version branches, public sandbox types and field ownership | [Implementation decision](notes/implemented/feature/2026-12-02-python-sdk.md) |
 | Code, installation, contract and end-to-end results | [Version verification](evidence/verify/2026-12-02-python-sdk.md) |
 | Base E2B methods, local protocol exercise and live envd test | [Data verification](evidence/verify/2026-12-02-envd.md) |
 | Release branches and post-merge CI | [Delivery record](evidence/verify/2026-12-02-release-branches.md) |
 | 当前兼容服务的 Team 凭据与版本迁移 | [设计决定](notes/implemented/feature/2026-12-02-preview-team-credentials.md) |
 | 逐方法验证与剩余生产验收 | [方法与结果](evidence/verify/2026-12-02-method-acceptance.md)、[脱敏观测](evidence/verify/2026-12-02-method-observations.json) |
+| 2026-12-15 control API and migration from preview | [Decision](notes/implemented/feature/2026-12-04-target-control.md), [verification](evidence/verify/2026-12-04-target-control.md) |
+| POP request fields, nested types and serialization by operation | [Independent review against the supplied OpenAPI](evidence/verify/2026-12-04-pop-parameter-review.md) |
 | Development workflow and checks | [Definition of done](definition-of-done.md), [contribution guide](../CONTRIBUTING.md) |
 | Public documentation, source installation and first read-only cloud call | [Decision](notes/implemented/process/2026-12-02-public-documentation.md), [verification](evidence/verify/2026-12-02-public-documentation.md) |
 | Layout and contract inputs | [Repository map](repository-layout.md), [specification sources](../specs/README.md) |

@@ -1,28 +1,49 @@
 # 使用 Agent Sandbox Python SDK 0.0.1
 
-`0.0.1` 分支的 Python 包版本为 `0.0.1`，导入名为 `agent_sandbox_sdk`。使用 Python 3.10 或更高版本，在该分支的源码根目录执行 `python -m pip install .`。如已取得对应 wheel，也可把本地 wheel 文件路径交给 `python -m pip install`。
+本指南使用面向 POP `2026-12-15` 的候选 SDK，要求 Python 3.10 或更高版本。请从候选源码根目录执行 `python -m pip install .`，或安装由同一源码构建的 wheel，导入名为 `agent_sandbox_sdk`。较早的源码也使用包版本 `0.0.1`，可通过 `Team.create` 和 `Team.list` 的签名识别。[候选版安装步骤](../README.md#从候选源码安装) · [区分两个同版本号的安装包](versions.md#安装和凭据)
 
-Team、Quota、Volume 等云资源使用现行 POP API。Sandbox 和 Template 控制操作要求服务端部署对应的新版 Team 路由，请先向服务提供方确认端点。需要通过现行兼容服务创建实例时，可使用 `main` 分支的 preview。[两个版本的差异与迁移](versions.md)
+将 `SANDBOX_POP_ENDPOINT` 设为阿里云已提供 `2026-12-15` API 的地域主机名。只读的团队查询可验证当前身份对该操作的权限及地域对该 API 版本的支持。各操作的字段、返回和迁移条件见[控制方法参考](control.md)和[从 preview 迁移](versions.md)。
 
 ## 查询云资源
 
-下面的只读示例需要所选地域的 `sandbox:ListTeams` RAM 权限。客户端使用阿里云官方凭据链，可以复用已配置的角色、STS 临时凭据或访问密钥，也可用 `credential=` 传入已有的 `alibabacloud_credentials.client.Client`。示例使用杭州 POP 端点。其他地域请使用对应的服务端点。[官方凭据配置](https://help.aliyun.com/zh/sdk/developer-reference/v2-manage-python-access-credentials)
+下面的只读示例需要所选地域的 `sandbox:ListTeams` RAM 权限。客户端使用阿里云官方凭据链，可以复用已配置的角色、STS 临时凭据或访问密钥，也可用 `credential=` 传入已有的 `alibabacloud_credentials.client.Client`。示例读取所配置的地域端点。[官方凭据配置](https://help.aliyun.com/zh/sdk/developer-reference/v2-manage-python-access-credentials)
 
 ```python
+import os
 from agent_sandbox_sdk import AgentSandbox
 
-client = AgentSandbox(endpoint="sandbox.cn-hangzhou.aliyuncs.com", request_timeout=10)
-pages = client.Team.list(page_size=10)
+client = AgentSandbox(endpoint=os.environ["SANDBOX_POP_ENDPOINT"], request_timeout=10)
+pages = client.Team.list(max_results=10)
 while pages.has_next:
     for team in pages.next_items():
-        print(team.team_id, team.team_name)
+        print(team.team_id, team.name)
 ```
 
-每行输出一个可见 Team 的 ID 和名称。当前页为空时没有记录输出。异步列表也立即返回分页器，在协程里调用 `await client.AsyncTeam.list(page_size=10).next_items()` 可读取第一页。
+每行输出一个可见 Team 的 ID 和名称。当前页为空时没有记录输出。异步列表也立即返回分页器，在协程里调用 `await client.AsyncTeam.list(max_results=10).next_items()` 可读取第一页。
 
-## 在已部署新版 API 的端点创建实例
+### 如何识别当前地域的版本
 
-本分支的控制调用均使用 RAM 凭据。需要具备所选 Team 的 Sandbox 创建、查询和删除权限，并提供该 Team 可用的模板 ID。新版创建来源可选 `template_id`、`template_name`、`snapshot_id` 或 `snapshot_name`，每次指定一种。下面的环境变量供示例读取。`SANDBOX_POP_ENDPOINT` 为服务提供方确认已部署新版 Sandbox API 的端点，`SANDBOX_TEAM_ID` 和 `SANDBOX_TEMPLATE_ID` 为有权使用的资源 ID。
+2026-12-04 使用杭州 POP 主机和有权列出 Team 的 RAM 身份时，下面是从 `0.0.1` 安装包执行的只读调用与输出。旧服务接受同一身份查询。
+
+```python
+from agent_sandbox_sdk import AgentSandbox, CloudApiError
+
+client = AgentSandbox(endpoint="sandbox.cn-hangzhou.aliyuncs.com")
+try:
+    client.Team.list(max_results=1).next_items()
+except CloudApiError as exc:
+    print((type(exc).__name__, exc.status_code, exc.code))
+```
+
+```text
+('CloudApiError', 400, 'InvalidVersion')
+```
+
+看到 `InvalidVersion` 时，请核实地域的 `2026-12-15` 服务可用性。仍使用旧地域服务的应用可留在 preview。
+
+## 在支持该 API 的地域创建实例
+
+本分支的控制调用均使用 RAM 凭据。需要具备所选 Team 的 Sandbox 创建、查询和删除权限，并提供该 Team 可用的模板 ID。新版创建来源可选 `template_id`、`template_name`、`snapshot_id` 或 `snapshot_name`，每次指定一种。下面的环境变量供示例读取。`SANDBOX_POP_ENDPOINT` 为阿里云提供该版本 API 的地域主机名，`SANDBOX_TEAM_ID` 和 `SANDBOX_TEMPLATE_ID` 为有权使用的资源 ID。
 
 ```python
 import os
@@ -56,15 +77,11 @@ def run_on_existing(client, connection, envd_version, envd_url):
 
 ## 控制参数与错误
 
-资源入口按业务对象分组。`Team`、`Quota`、`ApiKey` 分别管理团队、配额和团队凭据，`Volume`、`Snapshot`、`TemplateCache`、`WarmPool` 管理存储和计算资源。异步入口使用 `Async` 前缀，如 `client.AsyncSandbox`。
+客户端按九类资源提供控制方法，可通过 `client.Team`、`client.ApiKey`、`client.Quota`、`client.Template`、`client.Sandbox`、`client.TemplateCache`、`client.WarmPool`、`client.Snapshot`、`client.Volume` 访问。异步入口添加 `Async` 前缀，例如 `client.AsyncTeam`。Python 参数按公开 wire 字段拼写，例如 `teamId → team_id`，`templateId → template_id`，`name → name`。创建 Team 和 API Key 使用 `name`。
 
-控制参数使用 Python 的蛇形拼写。`teamName` 对应 `team_name`，`templateID` 对应 `template_id`，`volumeName` 对应 `volume_name`。原字段叫 `name` 时保留 `name`。嵌套配置也遵循此规则。分页按具体 API 使用 `page_size` 或 `max_results`。可用 `help(client.Team.create)` 查看方法签名。
+自定义域名和证书、资源组、资源标签、指标与资源用量使用对应的阿里云原生 POP 操作。已有资源仍可使用各自的字段，例如 `Team.list(resource_group_id=...)`、`Snapshot.create(..., resource_tags=...)` 和 `Quota.get_info(...).usage`。[按任务选择原生 POP 操作](versions.md#自定义域名资源治理和监控)
 
-省略可选参数时 SDK 不发送该字段，只有允许空值的字段接受显式 `None`。可在单次控制调用上覆盖 `request_timeout`（秒）与 `api_headers`。`CloudApiError` 提供 `status_code`、`code` 和 `request_id`。写操作超时后云资源可能已经变更，再次提交前请按资源身份查询当前状态。
-
-通过现行杭州 POP 查询模板缓存时，请向 `client.TemplateCache.list` 显式传入 `team_id`。预热池列表可按 `pages.has_next` 取页。
-
-管理自定义域名、资源组和标签，或查询指标和资源用量时，请直接调用相应的阿里云 POP API。[原生操作与迁移对照](versions.md#直接调用阿里云-pop-api)
+可选参数省略时不发送。`None` 只用于接受空值的字段。控制请求可以单独设置 `request_timeout`（秒）和 `api_headers`。列表返回懒分页器，取页成功后读 `pages.last_result` 获得当前页，读 `pages.last_metadata.status_code` 获取 HTTP 状态。每次读完一页后检查 `pages.has_next`。`CloudApiError` 包含服务给出的 `status_code`、`code` 和 `request_id`。写操作遇到网络错误时用已知身份核实资源，有幂等合同的创建操作还要求同次重试使用原 `client_token` 和相同参数。
 
 ## 上传本地文件
 

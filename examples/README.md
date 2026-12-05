@@ -1,4 +1,10 @@
 # Python examples for 0.0.1
 
-- Read a page of teams with RAM credentials or upload a local file to a Sandbox. The sandbox creation example requires a region offering the target Sandbox API. [Usage guide (Chinese)](../docs/README.md)
-- Bind a target creation or connection response to its verified envd address and version, then run commands or transfer files. [Sandbox data guide (Chinese)](../docs/data.md)
+Install the SDK from the `0.0.1` branch and configure the Alibaba Cloud credential chain. Set `SANDBOX_POP_ENDPOINT` to a regional POP hostname that serves version `2026-12-15`. Run commands from the checkout root.
+
+| Task | Command | Resources and effect |
+| --- | --- | --- |
+| List visible teams | `python examples/list_teams.py` | Requires RAM access to `ListTeams`. Prints the ID and name of each visible team. |
+| Upload and retrieve one file | `python examples/sandbox_files.py report.pdf /tmp/report.pdf downloaded.pdf` | Set `SANDBOX_TEAM_ID`, `SANDBOX_ID` and the deployment-confirmed `SANDBOX_ENVD_VERSION` and `SANDBOX_ENVD_URL` of this instance. Connect can resume the instance and extend its lifetime. The remote file may be overwritten and the local destination must be new. The original instance remains in your team. |
+
+The control reference lists each SDK operation, its parameters and how to read the result. The instance examples show the inputs and outputs of command, file and terminal operations. [Control methods](../docs/control.md) · [Instance examples](../docs/data-examples.md)

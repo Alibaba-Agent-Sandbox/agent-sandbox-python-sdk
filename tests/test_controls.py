@@ -44,17 +44,26 @@ def ok(body):
     return 200, {"x-acs-request-id": "request-1"}, body
 
 
+def envelope(**fields):
+    return {"code": "OK", "message": "ok", "requestId": "request-1", **fields}
+
+
+def template_payload():
+    return envelope(template={"templateId": "tpl", "teamId": "t", "name": "demo", "resourceTags": [], "qos": "default",
+                              "status": {"state": "ready"}})
+
+
 def test_team_and_template_use_service_field_names_and_nesting():
-    client, transport = client_with(ok({"code": "200", "team": {"teamName": "sales", "teamID": "id"}}))
-    result = client.Team.create(team_name="sales", plan="eco")
+    client, transport = client_with(ok(envelope(team={"name": "sales", "teamId": "id"})))
+    result = client.Team.create(name="sales", qos="economy")
     action, request = transport.calls[0]
-    assert (action, request["body"]) == ("CreateTeam", {"teamName": "sales", "plan": "eco"})
+    assert (action, request["body"]) == ("CreateTeam", {"name": "sales", "qos": "economy"})
     assert request["path"] == request["query"] == {}
     assert isinstance(result.team, models.TeamInfo)
-    assert result.team.team_name == "sales" and result.team.team_id == "id"
+    assert result.team.name == "sales" and result.team.team_id == "id"
     assert result.team.description is UNSET
     with pytest.raises(TypeError):
-        client.Team.create(name="sales")
+        client.Team.create(team_name="sales")
     with pytest.raises(TypeError):
         client.Sandbox.create(template="base", team_id="id")
     with pytest.raises(TypeError):
@@ -65,27 +74,28 @@ def test_team_and_template_use_service_field_names_and_nesting():
 
 
 def test_nested_properties_maps_and_false_values_use_their_real_wire_contract():
-    client, transport = client_with(ok({}))
-    client.Volume.create("report", team_id="team", oss_volume_config={"bucket_name": "bucket", "bucket_path": "/folder"})
+    client, transport = client_with(ok(envelope(volume={"volumeId": "vol"})))
+    client.Volume.create("report", team_id="team", oss_volume_config={"bucket_name": "bucket", "bucket_path": "/folder", "endpoint": "oss.example"})
     assert transport.calls[0][1]["body"] == {
-        "volumeName": "report", "teamID": "team",
-        "ossVolumeConfig": {"bucketName": "bucket", "bucketPath": "/folder"},
+        "name": "report",
+        "ossVolumeConfig": {"bucketName": "bucket", "bucketPath": "/folder", "endpoint": "oss.example"},
     }
+    assert transport.calls[0][1]["path"] == {"teamId": "team"}
     with pytest.raises(TypeError, match="bucket_name"):
-        client.Volume.create("report", oss_volume_config={"bucketName": "bucket"})
+        client.Volume.create("report", team_id="team", oss_volume_config={"bucketName": "bucket"})
 
 
 def test_api_key_omission_null_empty_and_empty_body_are_distinct():
-    client, transport = client_with(*(ok({}) for _ in range(4)))
-    client.ApiKey.update("key")
-    client.ApiKey.update("key", vpc_bindings=None)
-    client.ApiKey.update("key", vpc_bindings=[])
-    client.ApiKey.update("key", empty_body=True)
-    assert [req["body"] for _, req in transport.calls] == [UNSET, {"vpcBindings": None}, {"vpcBindings": []}, {}]
+    client, transport = client_with(*(ok(envelope(apiKey={"apiKeyId": "key"})) for _ in range(4)))
+    client.ApiKey.update("key", team_id="t")
+    client.ApiKey.update("key", team_id="t", allowed_vpcs=None)
+    client.ApiKey.update("key", team_id="t", allowed_vpcs=[])
+    client.ApiKey.update("key", team_id="t", empty_body=True)
+    assert [req["body"] for _, req in transport.calls] == [UNSET, {"allowedVpcs": None}, {"allowedVpcs": []}, {}]
     with pytest.raises(ValueError):
-        client.ApiKey.update("key", vpc_bindings=None, empty_body=True)
+        client.ApiKey.update("key", team_id="t", allowed_vpcs=None, empty_body=True)
     with pytest.raises(ValueError):
-        client.ApiKey.update("key", api_key_name=None)
+        client.ApiKey.update("key", team_id="t", name=None)
     assert len(transport.calls) == 4
 
 
@@ -102,10 +112,33 @@ def test_sandbox_source_and_update_contracts_are_checked_before_io():
     assert transport.calls == []
 
 
+@pytest.mark.parametrize("asynchronous", [False, True], ids=["sync", "async"])
+def test_service_documented_invalid_combinations_fail_before_a_write(asynchronous):
+    client, transport = client_with()
+    def call(resource, operation, *args, **fields):
+        bound = getattr(client, ("Async" if asynchronous else "") + resource)
+        result = getattr(bound, operation)(*args, **fields)
+        return asyncio.run(result) if asynchronous else result
+
+    with pytest.raises(ValueError, match="49983"):
+        call("Sandbox", "allocate_l4_endpoint", "s", team_id="t", internal_port=49983)
+    with pytest.raises(ValueError, match="ip_blacklist"):
+        call("ApiKey", "update", "k", team_id="t",
+             ip_whitelist=[{"ip_address": "192.0.2.1"}], ip_blacklist=[{"ip_address": "192.0.2.2"}])
+    for fields in ({"cpu": -1}, {"memory_size": -1}, {"cpu": -1, "memory_size": 512}):
+        with pytest.raises(ValueError, match="memory_size"):
+            call("Quota", "update", team_id="t", **fields)
+    assert not transport.calls
+
+    client, transport = client_with(ok(envelope(quota={}, usage={})))
+    call("Quota", "update", team_id="t", cpu=-1, memory_size=-1)
+    assert transport.calls[0][1]["body"] == {"cpu": -1, "memorySize": -1}
+
+
 def test_projection_preserves_wire_metadata_and_future_states():
     client, transport = client_with(ok({
-        "success": True, "requestId": "body-id", "code": "200", "message": "ok", "httpStatusCode": 200,
-        "sandbox": {"sandboxID": "s", "teamID": "t", "state": "future", "onTimeout": "kill", "autoResume": False,
+        "requestId": "body-id", "code": "200", "message": "ok",
+        "sandbox": {"sandboxId": "s", "teamId": "t", "state": "future", "onTimeout": "kill", "autoResume": False,
                     "cpu": 0.5, "metadata": {"USER_Setting": "1"}},
     }))
     info = client.Sandbox.update("s", team_id="t", idle_timeout=None)
@@ -114,7 +147,7 @@ def test_projection_preserves_wire_metadata_and_future_states():
     assert info.metadata == {"USER_Setting": "1"}
     assert info.api_metadata.request_id == "body-id"
     assert dict(info.api_metadata.envelope_fields) == {
-        "success": True, "requestId": "body-id", "code": "200", "message": "ok", "httpStatusCode": 200,
+        "requestId": "body-id", "code": "200", "message": "ok",
     }
     with pytest.raises(TypeError):
         info.api_metadata.envelope_fields["success"] = False
@@ -122,11 +155,11 @@ def test_projection_preserves_wire_metadata_and_future_states():
 
 def test_strict_response_and_authorized_extensions():
     client, _ = client_with(
-        ok({"success": True, "code": "200", "message": "ok", "httpStatusCode": 200, "requestId": "request-1",
-            "sandbox": {"sandboxID": "s"}}),
-        ok({"team": {"teamID": "real", "team_id": "untrusted", "newField": 4}}),
+        ok({"code": "OK", "message": "ok", "requestId": "request-1",
+            "sandbox": {"sandboxId": "s"}}),
+        ok(envelope(team={"teamId": "real", "team_id": "untrusted", "newField": 4})),
         (202, {}, {"code": "200", "message": "accepted", "requestId": "202-result"}),
-        ok(None), ok(UNSET),
+        ok(None), ok(envelope()),
     )
     with pytest.raises(CloudResponseContractError) as err:
         client.Sandbox.get_info("s", team_id="t")
@@ -139,13 +172,13 @@ def test_strict_response_and_authorized_extensions():
     assert accepted.api_metadata.status_code == 202 and accepted.request_id == "202-result"
     with pytest.raises(CloudResponseContractError):
         client.Template.delete("tpl", team_id="t")
-    assert isinstance(client.Template.delete("tpl", team_id="t"), models.EmptyOperationResult)
+    assert isinstance(client.Template.delete("tpl", team_id="t"), models.OperationSuccessResult)
 
 
-def test_disabled_or_nonsuccessful_business_response_prevents_success():
+def test_errors_preserve_service_details_and_missing_success_fields_are_rejected():
     client, _ = client_with((403, {"Set-Cookie": "sensitive", "X-Request-Id": "rid"},
                              {"Code": "Denied", "Message": "sensitive", "AccessDeniedDetail": {"scope": "team"}}),
-                            ok({"code": "Denied"}), ok({"success": False, "code": "Forbidden"}))
+                            ok({"code": "Denied"}), (403, {}, {"code": "Forbidden", "message": "denied", "requestId": "r2"}))
     with pytest.raises(CloudApiError) as err:
         client.Team.get_info("t")
     assert err.value.status_code == 403 and err.value.code == "Denied" and err.value.request_id == "rid"
@@ -157,23 +190,14 @@ def test_disabled_or_nonsuccessful_business_response_prevents_success():
         client.Sandbox.get_info("s", team_id="t")
 
 
-def test_api_key_value_is_preserved_in_result_and_omitted_from_repr():
-    secret = "fixture-key-value"
-    client, _ = client_with(ok({"apiKey": {"apiKeyID": "key", "apiKeyValue": secret}}))
-    result = client.ApiKey.reset("key")
-    assert result.api_key.api_key_value == secret
-    assert secret not in repr(result.api_key)
-    assert secret not in repr(result)
-
-
 def test_paging_is_lazy_preserves_filters_and_supports_failure_retry():
     client, transport = client_with(
         ok({"snapshots": [], "nextToken": "next"}), TimeoutError(),
-        ok({"snapshots": [{"snapshotID": "snap"}]}),
+        ok({"snapshots": [{"snapshotId": "snap"}]}),
     )
-    tags = [{"key": "app", "value": "one"}]
+    tags = [{"tag_key": "app", "tag_value": "one"}]
     pager = client.Snapshot.list(team_id="t", resource_tags=tags, max_results=2)
-    tags[0]["value"] = "two"
+    tags[0]["tag_value"] = "two"
     assert pager.has_next and transport.calls == []
     assert pager.next_items() == [] and pager.next_token == "next"
     with pytest.raises(TimeoutError):
@@ -182,52 +206,56 @@ def test_paging_is_lazy_preserves_filters_and_supports_failure_retry():
     assert [snap.snapshot_id for snap in page] == ["snap"]
     assert not pager.has_next and pager.next_token is None
     assert [req["query"].get("nextToken") for _, req in transport.calls] == [None, "next", "next"]
-    assert transport.calls[-1][1]["query"]["resourceTags"] == [{"key": "app", "value": "one"}]
+    assert transport.calls[-1][1]["query"]["resourceTags"] == [{"tagKey": "app", "tagValue": "one"}]
     assert transport.calls[-1][1]["request_timeout"] == 1.2
 
 
-def test_repeated_cursor_keeps_real_last_page():
-    client, _ = client_with(ok({"snapshots": [], "nextToken": "already"}))
-    page = client.Snapshot.list(next_token="already")
+def test_invalid_or_repeated_cursor_keeps_real_last_page():
+    client, _ = client_with(ok({"snapshots": [], "nextToken": "already"}), ok({"nextToken": "more"}))
+    page = client.Snapshot.list(team_id="t", next_token="already")
     with pytest.raises(PaginationContractError) as err:
         page.next_items()
     assert not page.has_next and err.value.last_result is page.last_result
+    page = client.Team.list()
+    with pytest.raises(PaginationContractError):
+        page.next_items()
+    assert page.last_result.next_token == "more"
 
 
-def test_async_numbered_pages_preserve_type_and_wait_for_read():
+def test_async_cursor_pages_preserve_type_and_wait_for_read():
     client, transport = client_with(
-        ok({"teams": [{"teamName": "one"}], "pageNumber": 1, "pageSize": 1, "total": 2}),
-        ok({"teams": [{"teamName": "two"}], "pageNumber": 2, "pageSize": 1, "total": 2}),
+        ok({"teams": [{"name": "one"}], "nextToken": "next", "maxResults": 1}),
+        ok({"teams": [{"name": "two"}], "maxResults": 1}),
     )
     async def read():
-        pager = client.AsyncTeam.list(page_size=1)
+        pager = client.AsyncTeam.list(max_results=1)
         assert not inspect.isawaitable(pager)
         assert transport.calls == []
         rows = []
         while pager.has_next:
             rows.extend(await pager.next_items())
         return rows
-    assert [team.team_name for team in asyncio.run(read())] == ["one", "two"]
-    assert transport.calls[-1][1]["query"] == {"pageSize": 1, "pageNumber": 2}
+    assert [team.name for team in asyncio.run(read())] == ["one", "two"]
+    assert transport.calls[-1][1]["query"] == {"maxResults": 1, "nextToken": "next"}
 
 
 def test_template_null_sparse_and_build_contract():
-    client, tr = client_with(ok({}))
-    client.Template.update("tpl", team_id="t", runtime_config={"ingress_vpc_bindings": []}, build_config=None)
-    assert tr.calls[0][1]["body"] == {"runtimeConfig": {"ingressVpcBindings": []}, "buildConfig": None}
+    client, tr = client_with(ok(template_payload()))
+    client.Template.update("tpl", team_id="t", runtime_config={"allowed_vpcs": []}, build_config=None)
+    assert tr.calls[0][1]["body"] == {"runtimeConfig": {"allowedVpcs": []}, "buildConfig": None}
     with pytest.raises(ValueError):
         client.Template.create("tpl", team_id="t", build_config={"image": "x", "steps": [{"type": "COPY", "args": []}]})
     assert len(tr.calls) == 1
 
 
-def test_allof_template_vpc_and_sandbox_vpc_use_distinct_pop_spellings():
-    template = {"name": "demo", "templateID": "tpl", "teamID": "t", "resourceTags": [],
-                "status": {"state": "ready"}, "plan": "eco"}
-    client, tr = client_with(ok(template), ok({}), (403, {}, {"Code": "Denied"}))
+def test_allof_template_and_sandbox_vpc_fields_follow_new_wire_names():
+    client, tr = client_with(ok(template_payload()), ok(template_payload()), (403, {}, {"Code": "Denied"}))
     vpc = {"vpc_id": "vpc", "v_switch_ids": ["vs"], "security_group_id": "sg"}
     client.Template.create("demo", team_id="t", build_config={"image": "example.test/base"},
                            runtime_config={"egress_vpc_config": vpc})
-    client.Template.update("tpl", team_id="t", runtime_config={"egress_vpc_config": vpc})
+    client.Template.update("tpl", team_id="t", runtime_config={"egress_vpc_config": vpc},
+                           build_config={"registry_config": {"cert_config": {"insecure": None}}})
+    assert tr.calls[-1][1]["body"]["buildConfig"] == {"registryConfig": {"certConfig": {"insecure": None}}}
     for _, request in tr.calls:
         assert request["body"]["runtimeConfig"]["egressVpcConfig"] == {
             "vpcId": "vpc", "vSwitchIds": ["vs"], "securityGroupId": "sg",
@@ -236,8 +264,8 @@ def test_allof_template_vpc_and_sandbox_vpc_use_distinct_pop_spellings():
         client.Sandbox.create(template_id="tpl", team_id="t", egress_vpc_config=vpc, timeout=0,
                               env_vars={"MixedCase_UserKey": "value"})
     assert tr.calls[-1][1]["body"] == {
-        "templateID": "tpl", "timeout": 0, "envVars": {"MixedCase_UserKey": "value"},
-        "egressVpcConfig": {"vpcID": "vpc", "vSwitchIDs": ["vs"], "securityGroupID": "sg"},
+        "templateId": "tpl", "timeout": 0, "envVars": {"MixedCase_UserKey": "value"},
+        "egressVpcConfig": {"vpcId": "vpc", "vSwitchIds": ["vs"], "securityGroupId": "sg"},
     }
 
 
@@ -252,21 +280,19 @@ def test_layer_builder_and_conditional_config_require_supported_inputs():
     assert tr.calls == []
 
 
-def test_business_http_status_is_honored_only_in_its_declared_envelope():
-    client, _ = client_with(ok({"success": True, "code": "InvalidParameter", "message": "no",
-                                "requestId": "r", "httpStatusCode": 400}), ok({"team": {}, "success": False}))
+def test_service_error_http_status_is_preserved():
+    client, _ = client_with((409, {}, {"code": "Conflict", "message": "busy", "requestId": "r"}))
     with pytest.raises(CloudApiError) as err:
         client.Sandbox.pause("s", team_id="t")
-    assert err.value.status_code == 200 and err.value.code == "InvalidParameter"
-    assert client.Team.get_info("t").extra_fields == {"success": False}
+    assert err.value.status_code == 409 and err.value.code == "Conflict"
 
 
 def test_input_reset_does_not_make_a_required_numeric_response_nullable():
-    client, tr = client_with(ok({}), ok({"quota": {"scalingCpuCoresPerMinute": None}}))
-    client.Quota.update(tag_value="t", scaling_cpu_cores_per_minute=None, instance_count=0)
-    assert tr.calls[0][1]["body"] == {"tagValue": "t", "scalingCpuCoresPerMinute": None, "instanceCount": 0}
+    client, tr = client_with(ok(envelope(quota={}, usage={})), ok(envelope(quota={"scalingCpuPerMinute": None}, usage={})))
+    client.Quota.update(team_id="t", scaling_cpu_per_minute=None, instance_count=0)
+    assert tr.calls[0][1]["body"] == {"scalingCpuPerMinute": None, "instanceCount": 0}
     with pytest.raises(CloudResponseContractError):
-        client.Quota.get_info(tag_value="t")
+        client.Quota.get_info(team_id="t")
 
 
 def test_control_transport_error_keeps_cause_while_async_cancel_propagates():

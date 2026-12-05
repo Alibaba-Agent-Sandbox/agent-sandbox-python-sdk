@@ -1,7 +1,16 @@
-# SDK contract tooling
+# Control contract tooling
 
-`python scripts/check_docs.py` checks maintained navigation and tooling. In the full design workspace it additionally checks historical reproducibility, the independently maintained third design, and the generated Python resource/model definitions.
+The source for the target release is the public 2026-12-15 contract projection in `specs/control-2026-12-15.json`. It preserves operation IDs, wire names, input and output shapes, success codes, security schemes and the SDK exposure flags. The original OpenAPI can contain gateway deployment settings. Keep it in the design workspace.
 
-`python scripts/generate_control_sdk.py --check` compares the checked-in runtime files with the revised design, native metadata and supplied target OpenAPI. Without `--check` it regenerates the control sources. The inputs are `design/Python-SDK统一E2B风格设计.md`, `.agents/research/2026-11-30-pop-e2b/sources/sandbox-api.json` and `.agents/research/2026-11-30-preview-api/sources/openapi.json`. The generator selects the SDK resources documented in [the contract scope](../specs/README.md) from the original design. The design workspace retains these original materials. A clean runtime checkout needs none of them to build or to execute its tests.
+The compiler applies the service exposure flags and the SDK's resource scope before generating methods and models. See the [control contract sources](../specs/README.md) for the resources managed directly through POP.
 
-`python scripts/check_e2b_style_design.py --check` checks the 53 operations and their 214 root parameters against the original APIs, retained E2B data signatures against the pinned reference, and the envd wire inventory. Historical proposal renderers and archived source evidence remain in the design workspace.
+Run these commands from a clean checkout. The first compares the generated runtime, public models and type stubs with the projection. The second also checks maintained documentation links.
+
+```sh
+python scripts/generate_control_sdk.py --check
+python scripts/check_docs.py
+```
+
+For a contract revision, first compare the exact unmodified source with its public projection using `python scripts/project_control_contract.py '/path/to/openapi.json' --check`. To adopt a new revision, review its incoming hash and public schema, update the versioned projection, regenerate with `python scripts/generate_control_sdk.py`, then verify the frozen signed HTTP cases and installed SDK. A wheel uses only the compiled contract.
+
+The earlier research generators and author-maintained design describe their original inputs. Their reproducibility checks run in the historical design workspace.

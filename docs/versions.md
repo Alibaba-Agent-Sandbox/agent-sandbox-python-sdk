@@ -14,7 +14,7 @@
 
 按同一业务方法的同步、异步变体合并计数，两版均有 46 个控制方法、25 个实例数据方法和 21 个分页、原生句柄、模板配方及文件辅助方法，共 92 项。构造器和属性另计。
 
-### 直接调用阿里云 POP API
+### 自定义域名、资源治理和监控
 
 两个 Python 包都将下列任务交给阿里云原生 API。已有资源自身的参数继续保留，例如 `Team.list(resource_group_id=...)`、`Snapshot.create(resource_tags=...)` 和 `Quota.get_info(team_id=...).usage`。[阿里云 Sandbox API 目录](https://api.aliyun.com/product/Sandbox)
 
@@ -156,7 +156,7 @@ print(result.stdout)
 
 ### 命令流、文件和终端
 
-切换控制 API 后，命令、文件和 PTY 仍使用 E2B 2.51.0。已有应用需要核实运行位置、实例的 envd 版本和访问方式。下表是杭州真实实例上的表现。[数据方法输入与输出](https://github.com/Alibaba-Agent-Sandbox/agent-sandbox-python-sdk/blob/a03ad0f67f86e0216bbfc5306b9ccbccbb7aec0a/docs/data-examples.md) · [工作站命令流问题](https://github.com/Alibaba-Agent-Sandbox/agent-sandbox-python-sdk/issues/30)
+切换控制 API 后，命令、文件和 PTY 仍使用 E2B 2.51.0。已有应用需要核实运行位置、实例的 envd 版本和访问方式。下表是杭州真实实例上的表现。[数据方法输入与输出](data-examples.md) · [工作站命令流问题](https://github.com/Alibaba-Agent-Sandbox/agent-sandbox-python-sdk/issues/30)
 
 | 应用用法 | 两版共用的数据接口与已知条件 |
 | --- | --- |

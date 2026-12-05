@@ -126,13 +126,13 @@ def main():
         ".agents/research/2026-11-30-dual-design/build_direct_design.py",
         ".agents/research/2026-12-01-e2b-style-design/build_design.py",
         "scripts/check_e2b_style_design.py",
-        "scripts/generate_control_sdk.py",
     )
     # A source checkout can include the research archive and the independently
     # maintained design. Runtime/package checkouts carry the compiled contracts.
     if not (ROOT / ".agents/research/2026-11-30-pop-e2b/sources/sandbox-api.json").exists():
         generators = ()
-        print("Original research pack absent; upstream regeneration checks not run")
+        print("Historical design pack absent; historical comparisons skipped")
+    generators = (*generators, "scripts/generate_control_sdk.py", "scripts/render_control_reference.py")
     for generator in generators:
         command = [sys.executable, generator, "--check"]
         try:
