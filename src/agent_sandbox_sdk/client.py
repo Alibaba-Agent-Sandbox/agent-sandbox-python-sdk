@@ -129,16 +129,10 @@ class AgentSandbox:
     AsyncVolume: type[resources.AsyncVolume]
     Snapshot: type[resources.Snapshot]
     AsyncSnapshot: type[resources.AsyncSnapshot]
-    CustomDomain: type[resources.CustomDomain]
-    AsyncCustomDomain: type[resources.AsyncCustomDomain]
     WarmPool: type[resources.WarmPool]
     AsyncWarmPool: type[resources.AsyncWarmPool]
     TemplateCache: type[resources.TemplateCache]
     AsyncTemplateCache: type[resources.AsyncTemplateCache]
-    Metrics: type[resources.Metrics]
-    AsyncMetrics: type[resources.AsyncMetrics]
-    ResourceUsage: type[resources.ResourceUsage]
-    AsyncResourceUsage: type[resources.AsyncResourceUsage]
 
     def __init__(
         self, *, endpoint: str, credential: Optional[CredentialClient] = None,

@@ -42,6 +42,20 @@ client = AgentSandbox(
 
 正式版仍提供 `client.ApiKey` 的显式管理方法。迁移到 `0.0.1` 时移除 preview 的 `sandbox_endpoint`、`api_key`、`api_key_team_id` 和 `create_api_key_if_missing` 配置，改为使用目标 POP 的地域端点和相应 Team 的 RAM 权限。数据调用始终使用实例的 envd 访问令牌；独立业务端口的流量凭据由该端口的认证策略决定。
 
+## 直接调用阿里云 POP API
+
+在两个版本中，下面五类任务都直接使用阿里云原生 API。已有代码若访问表中的 SDK 入口，可改为调用同一行的服务操作。
+
+| 任务 | 旧代码中的独立入口 | 原生 API |
+| --- | --- | --- |
+| 管理自定义域名和证书 | `CustomDomain.create`、`list`、`get_info`、`update`、`delete` | Sandbox 的 `CreateCustomDomain`、`ListCustomDomains`、`GetCustomDomain`、`UpdateCustomDomain`、`DeleteCustomDomain`。[Sandbox API](https://api.aliyun.com/product/Sandbox) |
+| 移动 Team 或管理资源组 | — | 移动 Team 使用 `ChangeResourceGroup`，传入 `resourceType="Team"`、`resourceId`、`newResourceGroupId`。[Sandbox API](https://api.aliyun.com/api/Sandbox/2026-08-20/ChangeResourceGroup) · [资源管理 API](https://api.aliyun.com/product/ResourceManager) |
+| 独立管理资源标签 | — | [标签 API](https://api.aliyun.com/product/Tag) |
+| 查询指标 | `Metrics.get_info` | [GetMetricData](https://api.aliyun.com/api/Sandbox/2026-08-20/GetMetricData) |
+| 查询资源用量 | `ResourceUsage.get_info` | [GetResourceUsage](https://api.aliyun.com/api/Sandbox/2026-08-20/GetResourceUsage) |
+
+资源自己的字段仍按原操作传递。例如，`Team.list(resource_group_id=...)` 按资源组筛选 Team，`Snapshot.create(..., resource_tags=...)` 在创建快照时附带标签，`Quota.get_info(...).usage` 返回所查配额的用量。
+
 ## 迁移已有调用
 
 调用 preview 的七个 Sandbox 控制方法时，公开参数使用 `template_id`、`team_id`、`env_vars` 等 Python 拼写。SDK 负责按当前服务编码，例如将 `network.allow_internet_access` 在现行创建请求中写为顶层 `allow_internet_access`，在网络更新体中也使用这个字段名，并把 `state=["running", "paused"]` 编码为现行服务的逗号分隔格式。preview 遇到无法适配的目标参数会在提交请求之前报告。切换到目标服务时，调用者仍传 Python 列表，SDK 将每个状态编码为独立的 POP 查询参数。
