@@ -252,10 +252,6 @@ def _validate_body_rules(action, body):
             raise ValueError("internal_port 49983 is reserved for sandbox management")
         if body.get("protocol", "tcp").lower() != "tcp":
             raise ValueError("protocol must be tcp (case-insensitive)")
-    elif action in ("CreateCustomDomain", "UpdateCustomDomain"):
-        cert = body.get("certConfig", {})
-        if ("certificate" in cert) != ("privateKey" in cert):
-            raise ValueError("certificate and private_key must be supplied together")
     elif action == "UpdateApiKey" and body.get("ipWhitelist") and body.get("ipBlacklist"):
         raise ValueError("ip_whitelist and ip_blacklist cannot both be nonempty")
     elif action == "UpdateTeamQuota":

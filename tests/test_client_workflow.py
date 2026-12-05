@@ -75,8 +75,6 @@ class Service(BaseHTTPRequestHandler):
             template = {"templateId": "tpl", "teamId": "team", "name": "demo", "resourceTags": [],
                         "status": {"state": "ready"}, "qos": "economy"}
             return self.reply(200, {**success, "template": template})
-        if action == "UpdateCustomDomain":
-            return self.reply(200, {**success, "customDomain": {"domain": "example.test", "certConfig": {"certName": "new"}}})
         if action == "ListWarmPools":
             return self.reply(200, self.server.warm_pool_page)
         if action == "ListSnapshots":
@@ -142,6 +140,10 @@ def test_bound_tasks_and_file_sources(service, tmp_path):
     with FileContent.open(cert) as source:
         assert source.read() == cert.read_bytes()
     assert source.closed
+    with pytest.raises(RuntimeError, match="caller stopped"):
+        with FileContent.open(cert) as source:
+            raise RuntimeError("caller stopped")
+    assert source.closed
 
 
 def test_template_builder_preserves_order_and_snapshot(service):
@@ -205,27 +207,6 @@ def test_recipe_submission_and_terminal_branches(service, async_resource):
          "startCommand": "serve", "readyCommand": wait_for_port(8000).get_cmd()},
         {"image": "repo/other"},
     ]
-
-
-def test_file_content_reaches_certificate_fields_and_closes_on_error(service, tmp_path):
-    server, _, client = service
-    path = tmp_path / "chain.pem"
-    cert = b"-----BEGIN CERTIFICATE-----\r\nfixture\r\n-----END CERTIFICATE-----\r\n"
-    key = b"-----BEGIN PRIVATE KEY-----\nfixture\n-----END PRIVATE KEY-----\n"
-    path.write_bytes(cert)
-    config = {"cert_name": "new", "certificate": FileContent.from_path(path, encoding="ascii"),
-              "private_key": FileContent.from_base64(base64.b64encode(key), encoding="ascii")}
-    result = client.CustomDomain.update(domain="example.test", cert_config=config)
-    assert result.custom_domain.cert_config.cert_name == "new"
-    assert server.calls == [("UpdateCustomDomain", "/pop/2026-12-15/customDomains/example.test", {
-        "certConfig": {"certName": "new", "certificate": cert.decode("ascii"),
-                       "privateKey": key.decode("ascii")},
-    })]
-    with pytest.raises(RuntimeError, match="caller stopped"):
-        with FileContent.open(path) as stream:
-            assert stream.read() == cert
-            raise RuntimeError("caller stopped")
-    assert stream.closed
 
 
 @pytest.mark.parametrize("async_resource", [False, True], ids=["sync", "async"])

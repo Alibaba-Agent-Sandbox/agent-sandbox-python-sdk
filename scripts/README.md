@@ -2,6 +2,8 @@
 
 The source for the target release is the public 2026-12-15 contract projection in `specs/control-2026-12-15.json`. It preserves operation IDs, wire names, input and output shapes, success codes, security schemes and the SDK exposure flags. The original OpenAPI can contain gateway deployment settings. Keep it in the design workspace.
 
+The compiler applies the service exposure flags and the SDK's resource scope before generating methods and models. See the [control contract sources](../specs/README.md) for the resources managed directly through POP.
+
 Run these commands from a clean checkout. The first compares the generated runtime, public models and type stubs with the projection. The second also checks maintained documentation links.
 
 ```sh

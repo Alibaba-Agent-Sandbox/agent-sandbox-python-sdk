@@ -232,7 +232,6 @@ def test_request_local_combinations_fail_before_sending_and_preserve_valid_value
     client, captures = gateway
     prefix = "Async" if use_async else ""
     sandbox = getattr(client, prefix + "Sandbox")
-    domain = getattr(client, prefix + "CustomDomain")
     quota = getattr(client, prefix + "Quota")
 
     def call(method, **arguments):
@@ -258,8 +257,6 @@ def test_request_local_combinations_fail_before_sending_and_preserve_valid_value
                                                       {"name": "b", "path": "/data/a"}]}, "distinct"),
         (sandbox.create, {**create, "volume_mounts": [{"name": "a", "path": "/"}]}, "reserved"),
         (sandbox.allocate_l4_endpoint, {**update, "internal_port": 8100, "protocol": "udp"}, "tcp"),
-        (domain.create, {"domain": "demo.example.test", "cert_config": {"certificate": "cert"}}, "private_key"),
-        (domain.update, {"domain": "demo.example.test", "cert_config": {"private_key": "key"}}, "certificate"),
         (quota.update, {"team_id": "t", "scaling_cpu_per_minute": -2}, "scaling_cpu_per_minute"),
     ]:
         with pytest.raises(ValueError, match=field):

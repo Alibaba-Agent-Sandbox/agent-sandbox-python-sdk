@@ -77,11 +77,13 @@ def run_on_existing(client, connection, envd_version, envd_url):
 
 ## 控制参数与错误
 
-在 `client.Team`、`Quota`、`ApiKey`、`Template`、`Sandbox`、`TemplateCache`、`WarmPool`、`Snapshot`、`Volume` 和 `CustomDomain` 上调用控制方法。异步入口添加 `Async` 前缀。Python 参数按公开 wire 字段拼写，例如 `teamId → team_id`，`templateId → template_id`，`name → name`。创建 Team 和 API Key 使用 `name`。
+客户端按九类资源提供控制方法，可通过 `client.Team`、`client.ApiKey`、`client.Quota`、`client.Template`、`client.Sandbox`、`client.TemplateCache`、`client.WarmPool`、`client.Snapshot`、`client.Volume` 访问。异步入口添加 `Async` 前缀，例如 `client.AsyncTeam`。Python 参数按公开 wire 字段拼写，例如 `teamId → team_id`，`templateId → template_id`，`name → name`。创建 Team 和 API Key 使用 `name`。
+
+自定义域名和证书、资源组、资源标签、指标与资源用量使用对应的阿里云原生 POP 操作。已有资源仍可使用各自的字段，例如 `Team.list(resource_group_id=...)`、`Snapshot.create(..., resource_tags=...)` 和 `Quota.get_info(...).usage`。[按任务选择原生 POP 操作](versions.md#自定义域名资源治理和监控)
 
 可选参数省略时不发送。`None` 只用于接受空值的字段。控制请求可以单独设置 `request_timeout`（秒）和 `api_headers`。列表返回懒分页器，取页成功后读 `pages.last_result` 获得当前页，读 `pages.last_metadata.status_code` 获取 HTTP 状态。每次读完一页后检查 `pages.has_next`。`CloudApiError` 包含服务给出的 `status_code`、`code` 和 `request_id`。写操作遇到网络错误时用已知身份核实资源，有幂等合同的创建操作还要求同次重试使用原 `client_token` 和相同参数。
 
-## 从本地文件上传或更新证书
+## 上传本地文件
 
 下面的 `sb` 是已连接到 envd 的实例。`local_path` 指向本机文件，`remote_path` 指向实例内有写权限的位置。`FileContent.open` 在上传期间保持文件打开，退出 `with` 后关闭。
 
@@ -95,22 +97,3 @@ def upload_file(sb, local_path, remote_path):
 ```
 
 `sb.files.write(remote_path, "report.pdf")` 会写入文本 `report.pdf`。需要在内存中读取一个小文件时，可用 `FileContent.from_path(local_path)` 取得字节。已有标准 Base64 内容时，可用 `FileContent.from_base64(encoded)` 解码。
-
-给已有自定义域名换证书需要该域名的更新权限，以及覆盖该域名的完整 PEM 证书链和匹配的 PEM 私钥。`cert_config` 会整体替换原证书配置。下面的函数从本机文件读取 PEM 文本，提交要生效的名称、证书链和私钥。
-
-```python
-from agent_sandbox_sdk import FileContent
-
-
-def update_certificate(client, domain, cert_name, chain_path, key_path):
-    return client.CustomDomain.update(
-        domain=domain,
-        cert_config={
-            "cert_name": cert_name,
-            "certificate": FileContent.from_path(chain_path, encoding="ascii"),
-            "private_key": FileContent.from_path(key_path, encoding="ascii"),
-        },
-    )
-```
-
-以 Base64 保存 PEM 时，用 `FileContent.from_base64(encoded, encoding="ascii")` 取得相同的文本输入。域名的实际 HTTPS 访问还需要 DNS 正确指向服务入口。

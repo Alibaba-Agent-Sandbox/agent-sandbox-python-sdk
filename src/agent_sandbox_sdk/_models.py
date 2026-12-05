@@ -158,75 +158,6 @@ class CreateVolumeVpcConfig(TypedDict, total=False):
     v_switch_ids: Required['List[str]']
 
 
-class CustomDomainCertConfig(TypedDict, total=False):
-    cert_name: 'str'
-    certificate: 'str'
-    private_key: 'str'
-
-
-@dataclass(frozen=True, kw_only=True, repr=False)
-class CustomDomainCertConfigInfo(CloudInfo):
-    cert_name: 'Union[str, UnsetType]' = UNSET
-    certificate: 'Union[str, UnsetType]' = UNSET
-
-
-@dataclass(frozen=True, kw_only=True, repr=False)
-class CustomDomainCreateResult(CloudInfo):
-    code: 'str'
-    message: 'str'
-    request_id: 'str'
-    custom_domain: 'CustomDomainInfo'
-
-
-@dataclass(frozen=True, kw_only=True, repr=False)
-class CustomDomainGetResult(CloudInfo):
-    code: 'str'
-    message: 'str'
-    request_id: 'str'
-    custom_domain: 'CustomDomainInfo'
-
-
-@dataclass(frozen=True, kw_only=True, repr=False)
-class CustomDomainInfo(CloudInfo):
-    domain: 'Union[str, UnsetType]' = UNSET
-    description: 'Union[str, UnsetType]' = UNSET
-    created_at: 'Union[int, UnsetType]' = UNSET
-    updated_at: 'Union[int, UnsetType]' = UNSET
-    cert_config: 'Union[CustomDomainCertConfigInfo, UnsetType]' = UNSET
-    tls_config: 'Union[CustomDomainTlsConfigInfo, UnsetType]' = UNSET
-
-
-@dataclass(frozen=True, kw_only=True, repr=False)
-class CustomDomainPage(CloudInfo):
-    custom_domains: 'Union[List[CustomDomainInfo], UnsetType]' = UNSET
-    request_id: 'Union[str, UnsetType]' = UNSET
-    code: 'Union[str, UnsetType]' = UNSET
-    message: 'Union[str, UnsetType]' = UNSET
-    max_results: 'Union[int, UnsetType]' = UNSET
-    next_token: 'Union[str, UnsetType]' = UNSET
-
-
-class CustomDomainTlsConfig(TypedDict, total=False):
-    max_version: 'str'
-    min_version: 'str'
-    cipher_suites: 'List[str]'
-
-
-@dataclass(frozen=True, kw_only=True, repr=False)
-class CustomDomainTlsConfigInfo(CloudInfo):
-    max_version: 'Union[str, UnsetType]' = UNSET
-    min_version: 'Union[str, UnsetType]' = UNSET
-    cipher_suites: 'Union[List[str], UnsetType]' = UNSET
-
-
-@dataclass(frozen=True, kw_only=True, repr=False)
-class CustomDomainUpdateResult(CloudInfo):
-    code: 'str'
-    message: 'str'
-    request_id: 'str'
-    custom_domain: 'CustomDomainInfo'
-
-
 class HeaderValueReplacementOptions(TypedDict, total=False):
     placeholder: Required['str']
     value: Required['str']
@@ -1075,34 +1006,6 @@ _WIRE_FIELDS = {'QuotaInfo': {'tagValue': 'tag_value',
                        'requestId': 'request_id',
                        'code': 'code',
                        'message': 'message'},
- 'CustomDomainCertConfigInfo': {'certName': 'cert_name', 'certificate': 'certificate'},
- 'CustomDomainTlsConfigInfo': {'maxVersion': 'max_version',
-                               'minVersion': 'min_version',
-                               'cipherSuites': 'cipher_suites'},
- 'CustomDomainInfo': {'domain': 'domain',
-                      'description': 'description',
-                      'createdAt': 'created_at',
-                      'updatedAt': 'updated_at',
-                      'certConfig': 'cert_config',
-                      'tlsConfig': 'tls_config'},
- 'CustomDomainCreateResult': {'code': 'code',
-                              'message': 'message',
-                              'requestId': 'request_id',
-                              'customDomain': 'custom_domain'},
- 'CustomDomainPage': {'customDomains': 'custom_domains',
-                      'requestId': 'request_id',
-                      'code': 'code',
-                      'message': 'message',
-                      'maxResults': 'max_results',
-                      'nextToken': 'next_token'},
- 'CustomDomainGetResult': {'code': 'code',
-                           'message': 'message',
-                           'requestId': 'request_id',
-                           'customDomain': 'custom_domain'},
- 'CustomDomainUpdateResult': {'code': 'code',
-                              'message': 'message',
-                              'requestId': 'request_id',
-                              'customDomain': 'custom_domain'},
  'IPConfigInfo': {'ipAddress': 'ip_address', 'description': 'description'},
  'ApiKeyInfo': {'apiKeyId': 'api_key_id',
                 'apiKeyValue': 'api_key_value',
@@ -1429,21 +1332,8 @@ _PYTHON_NAMES = {'quotas': 'quotas',
  'maxResults': 'max_results',
  'quota': 'quota',
  'usage': 'usage',
- 'certName': 'cert_name',
- 'certificate': 'certificate',
- 'privateKey': 'private_key',
- 'maxVersion': 'max_version',
- 'minVersion': 'min_version',
- 'cipherSuites': 'cipher_suites',
- 'customDomain': 'custom_domain',
- 'domain': 'domain',
- 'description': 'description',
- 'createdAt': 'created_at',
- 'updatedAt': 'updated_at',
- 'certConfig': 'cert_config',
- 'tlsConfig': 'tls_config',
- 'customDomains': 'custom_domains',
  'ipAddress': 'ip_address',
+ 'description': 'description',
  'apiKey': 'api_key',
  'apiKeyId': 'api_key_id',
  'apiKeyValue': 'api_key_value',
@@ -1508,6 +1398,8 @@ _PYTHON_NAMES = {'quotas': 'quotas',
  'sandboxId': 'sandbox_id',
  'state': 'state',
  'pauseMode': 'pause_mode',
+ 'createdAt': 'created_at',
+ 'updatedAt': 'updated_at',
  'startedAt': 'started_at',
  'metadata': 'metadata',
  'diskSize': 'disk_size',
@@ -1522,6 +1414,7 @@ _PYTHON_NAMES = {'quotas': 'quotas',
  'autoResume': 'auto_resume',
  'idleTimeout': 'idle_timeout',
  'pausedRetention': 'paused_retention',
+ 'domain': 'domain',
  'accessToken': 'access_token',
  'trafficAccessToken': 'traffic_access_token',
  'sandboxes': 'sandboxes',
@@ -1542,6 +1435,7 @@ _PYTHON_NAMES = {'quotas': 'quotas',
  'authConfig': 'auth_config',
  'userName': 'user_name',
  'password': 'password',
+ 'certConfig': 'cert_config',
  'insecure': 'insecure',
  'osType': 'os_type',
  'startCommand': 'start_command',
@@ -1633,15 +1527,6 @@ __all__ = ['AgenticBucketVolumeConfig',
  'CreateTemplateVPCConfigOptions',
  'CreateVolumeAgenticFsVolumeConfig',
  'CreateVolumeVpcConfig',
- 'CustomDomainCertConfig',
- 'CustomDomainCertConfigInfo',
- 'CustomDomainCreateResult',
- 'CustomDomainGetResult',
- 'CustomDomainInfo',
- 'CustomDomainPage',
- 'CustomDomainTlsConfig',
- 'CustomDomainTlsConfigInfo',
- 'CustomDomainUpdateResult',
  'EmptyOperationResult',
  'HeaderValueReplacementOptions',
  'HttpHeaderRuleOptions',

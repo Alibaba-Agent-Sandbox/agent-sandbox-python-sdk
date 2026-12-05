@@ -31,11 +31,6 @@ EXAMPLES = {
     "GetTeamQuota": "team_id=team_id",
     "UpdateTeamQuota": "team_id=team_id, cpu=cpu_limit, memory_size=memory_limit_mb",
     "DeleteTeamQuota": "team_id=team_id",
-    "CreateCustomDomain": "domain=domain, cert_config=cert_config",
-    "ListCustomDomains": "max_results=20",
-    "GetCustomDomain": "domain=domain",
-    "UpdateCustomDomain": "domain=domain, cert_config=cert_config",
-    "DeleteCustomDomain": "domain=domain",
     "CreateSandbox": "team_id=team_id, template_id=template_id, timeout=300",
     "ListSandboxes": 'team_id=team_id, state=["running"], max_results=20',
     "GetSandbox": "team_id=team_id, sandbox_id=sandbox_id",
@@ -70,14 +65,14 @@ EXAMPLES = {
 }
 # Select useful public fields rather than printing secrets or interpreter-dependent object addresses.
 READ = {
-    "ApiKey": "result.api_key.api_key_id", "CustomDomain": "result.custom_domain.domain",
+    "ApiKey": "result.api_key.api_key_id",
     "Snapshot": "result.snapshot.snapshot_id", "Team": "result.team.name",
     "Template": "result.template.template_id", "TemplateCache": "result.template_cache.status",
     "Volume": "result.volume.volume_id", "WarmPool": "result.warm_pool.capacity_policy",
     "Quota": "result.quota.cpu",
 }
 ROW = {
-    "ApiKey": "api_key_id", "CustomDomain": "domain", "Snapshot": "snapshot_id",
+    "ApiKey": "api_key_id", "Snapshot": "snapshot_id",
     "Team": "name", "Template": "template_id", "TemplateCache": "status",
     "Volume": "volume_id", "WarmPool": "template_id", "Quota": "tag_value", "Sandbox": "sandbox_id",
 }
@@ -91,8 +86,6 @@ NOTES = {
     "ListTeams": "用同一组筛选条件继续下一页。Team 名称是 `items[i].name`，枚举值从 `items[i].qos` 读取。",
     "GetTeamQuota": "从 `result.quota` 读配置、`result.usage` 读已用额度。CPU 单位为 vCPU，内存单位为 MB。",
     "UpdateTeamQuota": "至少传一个配额维度。CPU 按整核、内存按 MB 配置，清除两项时同时传 -1。scaling_cpu_per_minute 接受 -1、0、正整数或 None。-1 清除独占速率并恢复共享账号剩余速率，0 禁止新增 CPU 容量，正整数设置每分钟可新增的独占 vCPU 核数，None 或省略保留原值。",
-    "CreateCustomDomain": "写入证书时成对提交 `cert_config.certificate` 与 `cert_config.private_key`。两项都是 PEM 文本，私钥须为与证书匹配的 RSA 私钥，证书须覆盖对应的通配域名。可用 `FileContent.from_path(path, encoding='ascii')` 或 `FileContent.from_base64(data, encoding='ascii')` 转换。",
-    "UpdateCustomDomain": "提交的证书配置会整体替换。更换证书时成对提供 PEM 证书和匹配的 RSA 私钥，证书有效性及域名覆盖由服务校验。私钥只用于写入。",
     "CreateSandbox": "从 template_id、template_name、snapshot_id、snapshot_name 中选择一项，snapshot_id 使用 UUID。显式指定正数 timeout 和 idle_timeout 时，idle_timeout 须小于归一化后的 timeout。timeout=0 或省略时由服务确定总时长。metadata 用于用户键。自定义实例 ID 用 sandbox_id，Layer 挂载用 layer_template_mounts。metadata 中的 fc.sandbox.id 和 layerTemplateMounts 会在提交前被拒绝，其他平台保留键由服务检查。命名卷使用本 Team 下的卷名，每个规范化挂载目录只能出现一次。client_token 支持同账号、Team、操作内使用原参数在 24 小时内重试，去重取决于服务部署。绑定数据接口需当前实例的可信 envd 版本、路由及访问令牌。",
     "ListSandboxes": "可见范围由 RAM 权限、Team 和服务留存确定。可返回仍可见的 terminated 记录。状态数组按重复 query 编码，资源标签为一个 JSON query 值。",
     "GetSandbox": "返回 `SandboxInfo`。服务仍保留的终态记录可有 state='terminated'；不可见或已清除的实例可返回 404。",
@@ -112,7 +105,6 @@ NOTES = {
 }
 
 MODEL_NOTES = {
-    "CertConfig": "写入或更换证书时成对提交 certificate 和 private_key。后者为与证书匹配的 PEM 编码 RSA 私钥，只用于写入。",
     "CreateLayerTemplateBuildConfig": "registry_config.auth_config 可省略或传空字典。提供仓库认证时须同时填写 user_name 和 password。",
     "OAuthConfiguration": "user_assertion_ref 与 user_id 互斥。authorization_state 与 callback_url 成对提供，callback_url 使用 URI。凭据归属及可访问范围由服务校验。",
     "SandboxVolumeMount": "name 是当前 Team 下的卷名。path 使用规范化绝对路径，同一请求可多次绑定同一卷，每个目录只能出现一次。根目录、系统目录和隐藏目录禁止挂载，服务还会校验现有绑定和卷身份配置。",
@@ -299,8 +291,8 @@ def render():
         for verb, op in path_item.items():
             if isinstance(op, dict) and "operationId" in op and op.get("x-sandbox-sdk-expose", True):
                 operations[op["operationId"]] = (verb.upper(), path, path_item, op)
-    if set(methods) != set(operations):
-        raise ValueError("Public SDK and contract operation sets differ")
+    if set(EXAMPLES) != set(methods) or not methods.keys() <= operations.keys():
+        raise ValueError("Every SDK method needs a documented example and an exposed POP operation")
     lines = ["""# 0.0.1 控制方法、参数与返回值
 
 此页适用于安装包 `agent-sandbox-python-sdk==0.0.1`、POP API 版本 `2026-12-15`。下表由公开合同和 SDK 声明生成，示例中的 `print` 展示成功后如何取值。表中写的是声明的返回结构。2026-12-04 杭州端点使用已通过旧版认证的 RAM 身份，对下列附实际输出的只读方法返回 `400 InvalidVersion`。示例的 `team_id` 来自同一账号旧版可见的真实 Team。写入部分展示合同与调用代码，正向云端输出有待可用部署。
@@ -313,7 +305,7 @@ from agent_sandbox_sdk import AgentSandbox
 client = AgentSandbox(endpoint=os.environ["SANDBOX_POP_ENDPOINT"])
 ```
 
-将示例中的 `team_id`、`sandbox_id`、`api_key_id`、`volume_id`、`snapshot_id`、`template_id` 换为自己有权操作的真实 ID。`image` 为可用镜像地址，`domain` 为自己的域名，`role_arn` 为卷挂载角色，`oss_volume_config` 为存储配置，`cpu_limit` 和 `memory_limit_mb` 为要提交的实际配额。`cert_config` 更换证书时填写 PEM 文本 `certificate` 与 `private_key`，可另填证书名称 `cert_name`。删除、停用、重置、暂停及配置更新会改变对应资源。
+将示例中的 `team_id`、`sandbox_id`、`api_key_id`、`volume_id`、`snapshot_id`、`template_id` 换为自己有权操作的真实 ID。`image` 为可用镜像地址，`role_arn` 为卷挂载角色，`oss_volume_config` 为存储配置，`cpu_limit` 和 `memory_limit_mb` 为要提交的实际配额。删除、停用、重置、暂停及配置更新会改变对应资源。
 
 同步入口从 `client.资源` 取用。异步入口用 `client.Async资源`，如 `await client.AsyncTeam.get_info(team_id=team_id)`。`list` 在同步和异步两种模式下立即返回分页器；访问下一页分别用 `pages.next_items()`、`await pages.next_items()`。当前页是 `pages.last_result`，HTTP 元数据是 `pages.last_metadata`。所有控制方法均支持仅限关键字的 `request_timeout: float | None`（单次 HTTP 请求超时秒数）及 `api_headers: dict[str, str] | None`（额外请求头）。省略时继承客户端配置。
 
@@ -321,9 +313,9 @@ client = AgentSandbox(endpoint=os.environ["SANDBOX_POP_ENDPOINT"])
 
 服务错误抛出 `CloudApiError`。从 `exc.headers.get("retry-after")` 读取服务提供的等待时间，HTTP 头以小写键和字符串值返回。预热池删除返回 202 时，从 `result.api_metadata.headers` 获取 `retry-after` 和进度路径 `location`。可用原 Team 和模板 ID 调用 `WarmPool.get_info` 查询。三个创建操作的 `client_token` 由调用方在首次请求时提供，重试同一业务请求时保持原值。SDK 不自动重放不确定的写入。
 
-参数表中 JSON 表示请求体根字段，嵌套输入使用 Python 蛇形键，SDK 将其编码成列出的 wire 名。业务字典如 `metadata`、`env_vars` 的自定义键保持原样。服务默认值在省略参数后生效。账号权限、资源归属、运行状态和现有配置由目标服务校验。模型名在本页末尾的字段字典展开。服务可省略的输出字段由 `UNSET` 表示。不要记录 `api_key_value`、`access_token`、`traffic_access_token` 或私钥。"""]
+参数表中 JSON 表示请求体根字段，嵌套输入使用 Python 蛇形键，SDK 将其编码成列出的 wire 名。业务字典如 `metadata`、`env_vars` 的自定义键保持原样。服务默认值在省略参数后生效。账号权限、资源归属、运行状态和现有配置由目标服务校验。模型名在本页末尾的字段字典展开。服务可省略的输出字段由 `UNSET` 表示。请从日志中移除 `api_key_value`、`access_token` 和 `traffic_access_token`。"""]
     used = set()
-    groups = ["Team", "ApiKey", "Quota", "Sandbox", "Template", "Snapshot", "Volume", "TemplateCache", "WarmPool", "CustomDomain"]
+    groups = ["Team", "ApiKey", "Quota", "Sandbox", "Template", "Snapshot", "Volume", "TemplateCache", "WarmPool"]
     for resource in groups:
         lines.extend(["", f"## {resource}"])
         for action, args in EXAMPLES.items():

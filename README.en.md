@@ -39,7 +39,7 @@ for team in teams:
 
 `next_items()` fetches the first page. The example prints the number of teams on that page and their names. An identity with no visible teams may receive an empty page.
 
-All 51 public control operations use RAM credentials. Team names are available as `team.name`. After creating or connecting to an instance through the new APIs, commands and file operations also require its envd token and a runtime version and URL confirmed for that instance by the deployment operator. [Version differences and migration (Chinese)](https://github.com/Alibaba-Agent-Sandbox/agent-sandbox-python-sdk/blob/0.0.1/docs/versions.md)
+All 46 SDK control operations use RAM credentials. Use the native Alibaba Cloud POP APIs to manage custom domains, resource groups and resource tags, or to query metrics and resource usage. Commands and file operations require the instance token returned by the service and the envd version and URL confirmed for that instance by the platform. [Native POP operations by task (Chinese)](docs/versions.md#自定义域名资源治理和监控)
 
 ## Documentation and contributing
 

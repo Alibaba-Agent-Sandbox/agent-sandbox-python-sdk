@@ -114,8 +114,6 @@ class AgentSandbox:
     AsyncVolume: type[resources.AsyncVolume]
     Snapshot: type[resources.Snapshot]
     AsyncSnapshot: type[resources.AsyncSnapshot]
-    CustomDomain: type[resources.CustomDomain]
-    AsyncCustomDomain: type[resources.AsyncCustomDomain]
     WarmPool: type[resources.WarmPool]
     AsyncWarmPool: type[resources.AsyncWarmPool]
     TemplateCache: type[resources.TemplateCache]

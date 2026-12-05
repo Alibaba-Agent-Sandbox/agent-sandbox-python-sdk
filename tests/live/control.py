@@ -103,7 +103,6 @@ class Calls:
                 "Volume.get_info": {"VolumeNotFound"},
                 "WarmPool.get_info": {"WarmPoolNotFound"},
                 "TemplateCache.get_info": {"TemplateCacheNotFound"},
-                "CustomDomain.get_info": {"CustomDomainNotFound", "NotFound"},
             }
             missing = code in not_found.get(method, set())
             self.absent = missing and status == 404
@@ -132,7 +131,6 @@ async def reads(calls):
         await calls.call("Team.get_info", team_id=team_id,
                          check=lambda result: require(result.team.team_id == team_id))
     for group, field, key, scoped in (
-        ("CustomDomain", "custom_domain", "domain", False),
         ("Quota", "quota", "tag_value", False),
         ("ApiKey", "api_key", "api_key_id", True),
         ("Volume", "volume", "volume_id", True),

@@ -10,7 +10,7 @@ from agent_sandbox_sdk import AgentSandbox
 client = AgentSandbox(endpoint=os.environ["SANDBOX_POP_ENDPOINT"])
 ```
 
-将示例中的 `team_id`、`sandbox_id`、`api_key_id`、`volume_id`、`snapshot_id`、`template_id` 换为自己有权操作的真实 ID。`image` 为可用镜像地址，`domain` 为自己的域名，`role_arn` 为卷挂载角色，`oss_volume_config` 为存储配置，`cpu_limit` 和 `memory_limit_mb` 为要提交的实际配额。`cert_config` 更换证书时填写 PEM 文本 `certificate` 与 `private_key`，可另填证书名称 `cert_name`。删除、停用、重置、暂停及配置更新会改变对应资源。
+将示例中的 `team_id`、`sandbox_id`、`api_key_id`、`volume_id`、`snapshot_id`、`template_id` 换为自己有权操作的真实 ID。`image` 为可用镜像地址，`role_arn` 为卷挂载角色，`oss_volume_config` 为存储配置，`cpu_limit` 和 `memory_limit_mb` 为要提交的实际配额。删除、停用、重置、暂停及配置更新会改变对应资源。
 
 同步入口从 `client.资源` 取用。异步入口用 `client.Async资源`，如 `await client.AsyncTeam.get_info(team_id=team_id)`。`list` 在同步和异步两种模式下立即返回分页器；访问下一页分别用 `pages.next_items()`、`await pages.next_items()`。当前页是 `pages.last_result`，HTTP 元数据是 `pages.last_metadata`。所有控制方法均支持仅限关键字的 `request_timeout: float | None`（单次 HTTP 请求超时秒数）及 `api_headers: dict[str, str] | None`（额外请求头）。省略时继承客户端配置。
 
@@ -18,7 +18,7 @@ client = AgentSandbox(endpoint=os.environ["SANDBOX_POP_ENDPOINT"])
 
 服务错误抛出 `CloudApiError`。从 `exc.headers.get("retry-after")` 读取服务提供的等待时间，HTTP 头以小写键和字符串值返回。预热池删除返回 202 时，从 `result.api_metadata.headers` 获取 `retry-after` 和进度路径 `location`。可用原 Team 和模板 ID 调用 `WarmPool.get_info` 查询。三个创建操作的 `client_token` 由调用方在首次请求时提供，重试同一业务请求时保持原值。SDK 不自动重放不确定的写入。
 
-参数表中 JSON 表示请求体根字段，嵌套输入使用 Python 蛇形键，SDK 将其编码成列出的 wire 名。业务字典如 `metadata`、`env_vars` 的自定义键保持原样。服务默认值在省略参数后生效。账号权限、资源归属、运行状态和现有配置由目标服务校验。模型名在本页末尾的字段字典展开。服务可省略的输出字段由 `UNSET` 表示。不要记录 `api_key_value`、`access_token`、`traffic_access_token` 或私钥。
+参数表中 JSON 表示请求体根字段，嵌套输入使用 Python 蛇形键，SDK 将其编码成列出的 wire 名。业务字典如 `metadata`、`env_vars` 的自定义键保持原样。服务默认值在省略参数后生效。账号权限、资源归属、运行状态和现有配置由目标服务校验。模型名在本页末尾的字段字典展开。服务可省略的输出字段由 `UNSET` 表示。请从日志中移除 `api_key_value`、`access_token` 和 `traffic_access_token`。
 
 ## Team
 
@@ -1160,115 +1160,6 @@ print(result.request_id)
 
 HTTP 202 表示已受理。按 Retry-After 等待，在同一账号、Team、权限下读取该预热池；404 WarmPoolNotFound 表示清理完成。
 
-## CustomDomain
-
-### `CustomDomain.create`
-
-`CreateCustomDomain` · `POST /pop/2026-12-15/customDomains` · 成功 HTTP 200。
-
-```python
-result = client.CustomDomain.create(domain=domain, cert_config=cert_config)
-print(result.custom_domain.domain)
-```
-
-**Python 返回**　`CustomDomainCreateResult`。
-**HTTP JSON 根字段**　`code: str, message: str, requestId: str, customDomain: CustomDomainResp`。
-
-| Python 参数 | wire 字段 | 位置 | 类型或子结构 | 传参 | 约束或编码 |
-| --- | --- | --- | --- | --- | --- |
-| `domain` | `domain` | JSON | `str` | 可省 | — |
-| `description` | `description` | JSON | `str` | 可省 | — |
-| `cert_config` | `certConfig` | JSON | `CertConfig` | 可省 | — |
-| `tls_config` | `tlsConfig` | JSON | `TLSConfig` | 可省 | — |
-
-写入证书时成对提交 `cert_config.certificate` 与 `cert_config.private_key`。两项都是 PEM 文本，私钥须为与证书匹配的 RSA 私钥，证书须覆盖对应的通配域名。可用 `FileContent.from_path(path, encoding='ascii')` 或 `FileContent.from_base64(data, encoding='ascii')` 转换。
-
-### `CustomDomain.list`
-
-`ListCustomDomains` · `GET /pop/2026-12-15/customDomains` · 成功 HTTP 200。
-
-```python
-pages = client.CustomDomain.list(max_results=20)
-items = pages.next_items()
-print([item.domain for item in items])
-```
-
-**Python 返回**　`CloudPaginator[CustomDomainInfo, CustomDomainPage]`。
-**HTTP JSON 根字段**　`customDomains: list[CustomDomainResp], requestId: str, code: str, message: str, maxResults: int, nextToken: str`。
-
-| Python 参数 | wire 字段 | 位置 | 类型或子结构 | 传参 | 约束或编码 |
-| --- | --- | --- | --- | --- | --- |
-| `max_results` | `maxResults` | query | `int` | 可省 | 服务默认 `20`，格式 `int32` |
-| `next_token` | `nextToken` | query | `str / None` | 可省 | 服务默认 `None` |
-
-**杭州端点实际运行（2026-12-04）**
-
-```python
-from agent_sandbox_sdk import CloudApiError
-
-try:
-    client.CustomDomain.list(max_results=1).next_items()
-except CloudApiError as exc:
-    print((type(exc).__name__, exc.status_code, exc.code))
-```
-
-```text
-('CloudApiError', 400, 'InvalidVersion')
-```
-
-### `CustomDomain.get_info`
-
-`GetCustomDomain` · `GET /pop/2026-12-15/customDomains/{domain}` · 成功 HTTP 200。
-
-```python
-result = client.CustomDomain.get_info(domain=domain)
-print(result.custom_domain.domain)
-```
-
-**Python 返回**　`CustomDomainGetResult`。
-**HTTP JSON 根字段**　`code: str, message: str, requestId: str, customDomain: CustomDomainResp`。
-
-| Python 参数 | wire 字段 | 位置 | 类型或子结构 | 传参 | 约束或编码 |
-| --- | --- | --- | --- | --- | --- |
-| `domain` | `domain` | path | `str` | 必填 | — |
-
-### `CustomDomain.update`
-
-`UpdateCustomDomain` · `PATCH /pop/2026-12-15/customDomains/{domain}` · 成功 HTTP 200。
-
-```python
-result = client.CustomDomain.update(domain=domain, cert_config=cert_config)
-print(result.custom_domain.domain)
-```
-
-**Python 返回**　`CustomDomainUpdateResult`。
-**HTTP JSON 根字段**　`code: str, message: str, requestId: str, customDomain: CustomDomainResp`。
-
-| Python 参数 | wire 字段 | 位置 | 类型或子结构 | 传参 | 约束或编码 |
-| --- | --- | --- | --- | --- | --- |
-| `domain` | `domain` | path | `str` | 必填 | — |
-| `description` | `description` | JSON | `str` | 可省 | — |
-| `cert_config` | `certConfig` | JSON | `CertConfig` | 可省 | — |
-| `tls_config` | `tlsConfig` | JSON | `TLSConfig` | 可省 | — |
-
-提交的证书配置会整体替换。更换证书时成对提供 PEM 证书和匹配的 RSA 私钥，证书有效性及域名覆盖由服务校验。私钥只用于写入。
-
-### `CustomDomain.delete`
-
-`DeleteCustomDomain` · `DELETE /pop/2026-12-15/customDomains/{domain}` · 成功 HTTP 200。
-
-```python
-result = client.CustomDomain.delete(domain=domain)
-print(result.request_id)
-```
-
-**Python 返回**　`OperationSuccessResult`。
-**HTTP JSON 根字段**　`code: str, message: str, requestId: str`。
-
-| Python 参数 | wire 字段 | 位置 | 类型或子结构 | 传参 | 约束或编码 |
-| --- | --- | --- | --- | --- | --- |
-| `domain` | `domain` | path | `str` | 必填 | — |
-
 ## 嵌套接口字段
 
 这些是 wire 模型及对应的 Python 字段。输入对象按字典传入；输出使用上文的 Python 返回对象访问。表中必填指其父对象已出现时的机器合同。
@@ -1333,16 +1224,6 @@ print(result.request_id)
 | `request_id` | `requestId` | `str` | 必填 | — |
 | `api_key` | `apiKey` | `ApiKey` | 必填 | — |
 
-### `CertConfig`
-
-| Python 字段 | wire 字段 | 类型或子结构 | 出现条件 | 约束 |
-| --- | --- | --- | --- | --- |
-| `cert_name` | `certName` | `str` | 可省 | — |
-| `certificate` | `certificate` | `str` | 可省 | — |
-| `private_key` | `privateKey` | `str` | 可省，仅输入 | — |
-
-写入或更换证书时成对提交 certificate 和 private_key。后者为与证书匹配的 PEM 编码 RSA 私钥，只用于写入。
-
 ### `ConnectSandboxRequest`
 
 | Python 字段 | wire 字段 | 类型或子结构 | 出现条件 | 约束 |
@@ -1359,15 +1240,6 @@ print(result.request_id)
 | `ip_whitelist` | `ipWhitelist` | `list[IPConfig]` | 可省 | — |
 | `ip_blacklist` | `ipBlacklist` | `list[IPConfig]` | 可省 | — |
 | `allowed_vpcs` | `allowedVpcs` | `list[str] / None` | 可省 | — |
-
-### `CreateCustomDomainInput`
-
-| Python 字段 | wire 字段 | 类型或子结构 | 出现条件 | 约束 |
-| --- | --- | --- | --- | --- |
-| `domain` | `domain` | `str` | 可省 | — |
-| `description` | `description` | `str` | 可省 | — |
-| `cert_config` | `certConfig` | `CertConfig` | 可省 | — |
-| `tls_config` | `tlsConfig` | `TLSConfig` | 可省 | — |
 
 ### `CreateDefaultTemplateInput`
 
@@ -1578,26 +1450,6 @@ registry_config.auth_config 可省略或传空字典。提供仓库认证时须�
 | --- | --- | --- | --- | --- |
 | `template_id` | `templateId` | `str` | 必填 | — |
 | `capacity_policy` | `capacityPolicy` | `WarmPoolCapacityPolicyInput` | 必填 | — |
-
-### `CustomDomainEnvelope`
-
-| Python 字段 | wire 字段 | 类型或子结构 | 出现条件 | 约束 |
-| --- | --- | --- | --- | --- |
-| `code` | `code` | `str` | 必填 | — |
-| `message` | `message` | `str` | 必填 | — |
-| `request_id` | `requestId` | `str` | 必填 | — |
-| `custom_domain` | `customDomain` | `CustomDomainResp` | 必填 | — |
-
-### `CustomDomainResp`
-
-| Python 字段 | wire 字段 | 类型或子结构 | 出现条件 | 约束 |
-| --- | --- | --- | --- | --- |
-| `domain` | `domain` | `str` | 可省 | — |
-| `description` | `description` | `str` | 可省 | — |
-| `created_at` | `createdAt` | `int` | 可省 | 格式 `int64` |
-| `updated_at` | `updatedAt` | `int` | 可省 | 格式 `int64` |
-| `cert_config` | `certConfig` | `CertConfig` | 可省 | — |
-| `tls_config` | `tlsConfig` | `TLSConfig` | 可省 | — |
 
 ### `E2BSnapshot`
 
@@ -2155,14 +2007,6 @@ name 是当前 Team 下的卷名。path 使用规范化绝对路径，同一请�
 | `next_token` | `nextToken` | `str` | 可省 | — |
 | `max_results` | `maxResults` | `int` | 可省 | 格式 `int32` |
 
-### `TLSConfig`
-
-| Python 字段 | wire 字段 | 类型或子结构 | 出现条件 | 约束 |
-| --- | --- | --- | --- | --- |
-| `max_version` | `maxVersion` | `str` | 可省 | — |
-| `min_version` | `minVersion` | `str` | 可省 | — |
-| `cipher_suites` | `cipherSuites` | `list[str]` | 可省 | — |
-
 ### `Tag`
 
 | Python 字段 | wire 字段 | 类型或子结构 | 出现条件 | 约束 |
@@ -2246,14 +2090,6 @@ name 是当前 Team 下的卷名。path 使用规范化绝对路径，同一请�
 | `ip_whitelist` | `ipWhitelist` | `list[IPConfig] / None` | 可省 | — |
 | `ip_blacklist` | `ipBlacklist` | `list[IPConfig] / None` | 可省 | — |
 | `allowed_vpcs` | `allowedVpcs` | `list[str] / None` | 可省 | — |
-
-### `UpdateCustomDomainInput`
-
-| Python 字段 | wire 字段 | 类型或子结构 | 出现条件 | 约束 |
-| --- | --- | --- | --- | --- |
-| `description` | `description` | `str` | 可省 | — |
-| `cert_config` | `certConfig` | `CertConfig` | 可省 | — |
-| `tls_config` | `tlsConfig` | `TLSConfig` | 可省 | — |
 
 ### `UpdateNetworkRequest`
 

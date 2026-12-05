@@ -88,99 +88,6 @@
       "usage.instance_count": 1
     }
   },
-  "CustomDomainCreateResult": {
-    "payload": {
-      "code": "200",
-      "message": "ok",
-      "requestId": "body-request",
-      "customDomain": {
-        "domain": "demo.example.test",
-        "description": "bound",
-        "tlsConfig": {
-          "minVersion": "TLSv1.2"
-        }
-      }
-    },
-    "fields": {
-      "code": "200",
-      "message": "ok",
-      "request_id": "body-request",
-      "custom_domain.domain": "demo.example.test",
-      "custom_domain.description": "bound",
-      "custom_domain.tls_config.min_version": "TLSv1.2"
-    }
-  },
-  "ListCustomDomains": {
-    "payload": {
-      "code": "200",
-      "message": "ok",
-      "requestId": "body-request",
-      "customDomains": [
-        {
-          "domain": "demo.example.test",
-          "description": "bound",
-          "tlsConfig": {
-            "minVersion": "TLSv1.2"
-          }
-        }
-      ],
-      "maxResults": 10
-    },
-    "fields": {
-      "code": "200",
-      "message": "ok",
-      "request_id": "body-request",
-      "custom_domains.0.domain": "demo.example.test",
-      "custom_domains.0.description": "bound",
-      "custom_domains.0.tls_config.min_version": "TLSv1.2",
-      "max_results": 10
-    },
-    "items": "custom_domains"
-  },
-  "CustomDomainGetResult": {
-    "payload": {
-      "code": "200",
-      "message": "ok",
-      "requestId": "body-request",
-      "customDomain": {
-        "domain": "demo.example.test",
-        "description": "bound",
-        "tlsConfig": {
-          "minVersion": "TLSv1.2"
-        }
-      }
-    },
-    "fields": {
-      "code": "200",
-      "message": "ok",
-      "request_id": "body-request",
-      "custom_domain.domain": "demo.example.test",
-      "custom_domain.description": "bound",
-      "custom_domain.tls_config.min_version": "TLSv1.2"
-    }
-  },
-  "CustomDomainUpdateResult": {
-    "payload": {
-      "code": "200",
-      "message": "ok",
-      "requestId": "body-request",
-      "customDomain": {
-        "domain": "demo.example.test",
-        "description": "bound",
-        "tlsConfig": {
-          "minVersion": "TLSv1.2"
-        }
-      }
-    },
-    "fields": {
-      "code": "200",
-      "message": "ok",
-      "request_id": "body-request",
-      "custom_domain.domain": "demo.example.test",
-      "custom_domain.description": "bound",
-      "custom_domain.tls_config.min_version": "TLSv1.2"
-    }
-  },
   "ApiKeyCreateResult": {
     "payload": {
       "code": "200",
@@ -278,7 +185,8 @@
           "teamId": "t",
           "name": "from-server",
           "readOnly": false,
-          "qos": "performance"
+          "qos": "performance",
+          "resourceGroupId": "rg-scope"
         }
       ],
       "maxResults": 10
@@ -291,7 +199,8 @@
       "teams.0.name": "from-server",
       "teams.0.read_only": false,
       "teams.0.qos": "performance",
-      "max_results": 10
+      "max_results": 10,
+      "teams.0.resource_group_id": "rg-scope"
     },
     "items": "teams"
   },
@@ -870,7 +779,13 @@
         "snapshotId": "snap",
         "name": "daily",
         "sourceSandboxId": "s",
-        "cpuCount": 0.5
+        "cpuCount": 0.5,
+        "resourceTags": [
+          {
+            "tagKey": "env",
+            "tagValue": "blue & green"
+          }
+        ]
       }
     },
     "fields": {
@@ -880,7 +795,9 @@
       "snapshot.snapshot_id": "snap",
       "snapshot.name": "daily",
       "snapshot.source_sandbox_id": "s",
-      "snapshot.cpu_count": 0.5
+      "snapshot.cpu_count": 0.5,
+      "snapshot.resource_tags.0.tag_key": "env",
+      "snapshot.resource_tags.0.tag_value": "blue & green"
     }
   },
   "ListSnapshots": {

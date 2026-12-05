@@ -1,21 +1,23 @@
 # 从 0.0.1-preview 迁移到 0.0.1
 
-两版均要求 Python 3.10+，导入名均为 `agent_sandbox_sdk`。本文对照 preview 安装包 `0.0.1rc0`（源码 `6afa95a`）与采用 POP API `2026-12-15` 的 `0.0.1` 实现（源码 `acecb7d`）。新版的全部云资源，包括 Team、Quota 和 Volume，都使用新 POP 版本。请确认阿里云在所选地域已提供该版本。[Preview 源码](https://github.com/Alibaba-Agent-Sandbox/agent-sandbox-python-sdk/tree/6afa95aca7795403df6392fc3550a465f6c0d0ba) · [0.0.1 源码](https://github.com/Alibaba-Agent-Sandbox/agent-sandbox-python-sdk/tree/acecb7de119f88abafa2693e239fcbac1c4b27aa)
+两版均要求 Python 3.10+，导入名均为 `agent_sandbox_sdk`。本文对照 preview 安装包 `0.0.1rc0`（源码 `6afa95a`）与本目录对应的 `0.0.1` 实现。新版全部云资源，包括 Team、Quota 和 Volume，都使用 POP API `2026-12-15`。请确认阿里云在所选地域已提供该版本。[Preview 源码](https://github.com/Alibaba-Agent-Sandbox/agent-sandbox-python-sdk/tree/6afa95aca7795403df6392fc3550a465f6c0d0ba)
 
 | 需要迁移的部分 | preview | 0.0.1 |
 | --- | --- | --- |
-| 控制入口 | 46 个同步操作及对应异步入口。7 个 Sandbox 操作适配现行 E2B 网关，33 个操作使用原生 POP；5 个 Template 操作和 Sandbox 四层端点在发请求前拒绝。 | 合同共 57 项，其中 51 项通过 10 组资源公开，同步和异步使用相同的业务字段。原有 46 个入口在目标版均有对应项，新增 5 个 CustomDomain 入口。6 项保留给直接使用 POP 的调用方。 |
+| 控制入口 | 46 个。7 个 Sandbox 操作适配现行 E2B 网关，33 个操作使用原生 POP。5 个 Template 操作和 Sandbox 四层端点在发请求前拒绝。 | 同一组 46 个控制入口全部使用新 POP 合同，按 9 类资源提供同步与异步调用。 |
 | 实例操作 | `Sandbox`、`AsyncSandbox`，使用固定的 E2B 2.51.0。标准云入口在条件满足时可直接绑定 envd。 | 两个实例类型、25 个实例数据方法及其原生子对象继续可用。来自目标控制服务的连接结果需要补同一实例经核实的 envd 版本和路由。 |
 | 辅助方法 | 除 21 个共有的进程/流/分页/配方/文件工具，还有 `CurrentSandboxConnection.from_response`。 | 21 个共有工具。手工绑定使用目标创建/连接结果。在编辑器内搜索旧连接导入和类型标注并替换。 |
 
-按同步与异步算同一项，不将资源构造器和属性另计，preview 是 46 + 25 + 22 = 93 个条目，目标版是 51 + 25 + 21 = 97 个条目。这里计数的是公开入口，云端服务需按目标账号、地域和模板分别提供对应能力。
+同一方法的同步和异步入口按一项计，构造器和属性不另计。preview 有 46 个控制方法、25 个数据方法、22 个辅助方法，共 93 项。`0.0.1` 有 46 个控制方法、25 个数据方法、21 个辅助方法，共 92 项。具体云端能力取决于账号、地域和模板。
 
 ### 自定义域名、资源治理和监控
 
+以下五类独立任务在两个版本中都通过阿里云原生 POP API 办理。目标合同共列出 57 个操作。资源组、资源标签、指标和用量的 6 个操作带有 `x-sandbox-sdk-expose: false`。另有 5 个自定义域名操作由原生 POP 直接提供。请按地域选择服务支持的 API 版本。[阿里云 Sandbox API 目录](https://api.aliyun.com/product/Sandbox)
+
 | 任务 | preview 的调用入口 | 0.0.1 的调用入口 |
 | --- | --- | --- |
-| 管理自定义域名和证书 | 原生 POP | `client.CustomDomain` 和 `client.AsyncCustomDomain` 的 [create、list、get_info、update、delete](#customdomain) |
-| 将资源移入资源组 | 原生 POP `ChangeResourceGroup`，移动 Team 时传 `resourceType="Team"` | 原生 POP `ChangeResourceGroup` |
+| 管理自定义域名和证书 | 原生 POP | 原生 POP `CreateCustomDomain`、`ListCustomDomains`、`GetCustomDomain`、`UpdateCustomDomain`、`DeleteCustomDomain` |
+| 管理资源组、将已有 Team 移入资源组 | 资源组管理使用资源管理服务。移动 Team 使用 Sandbox 原生 POP `ChangeResourceGroup`，传 `resourceType="Team"` | 资源组管理使用资源管理服务。移动已有资源使用 Sandbox 原生 POP `ChangeResourceGroup`。[资源管理 API](https://api.aliyun.com/product/ResourceManager) |
 | 独立查询、添加、移除资源标签 | 原生 POP | 原生 POP `ListTagResources`、`TagResources`、`UntagResources` |
 | 查询指标 | 原生 POP | 原生 POP `GetMetricData` |
 | 查询资源用量 | 原生 POP | 原生 POP `GetResourceUsage` |
@@ -24,26 +26,29 @@
 
 ## 安装和凭据
 
-在新的 Python 虚拟环境中安装本文对照的固定提交，保留原环境处理仍依赖 preview 的任务。
+在包含本文的源码根目录创建新的 Python 虚拟环境，再安装该目录的 SDK。原环境可继续处理依赖 preview 的任务。
 
 ```bash
 python3 -m venv .venv
 . .venv/bin/activate
-python -m pip install "git+https://github.com/Alibaba-Agent-Sandbox/agent-sandbox-python-sdk.git@acecb7de119f88abafa2693e239fcbac1c4b27aa"
+python -m pip install .
 python - <<'PY'
 from inspect import signature
 from agent_sandbox_sdk import AgentSandbox, __version__
 
 client = AgentSandbox(endpoint="sandbox.cn-hangzhou.aliyuncs.com")
-print(__version__, "name" in signature(client.Team.create).parameters)
+native_only = ("CustomDomain", "ResourceGroup", "ResourceTag", "Metrics", "ResourceUsage")
+assert "name" in signature(client.Team.create).parameters
+assert all(not hasattr(client, prefix + name) for name in native_only for prefix in ("", "Async"))
+print(__version__)
 PY
 ```
 
-这项本机检查会打印 `0.0.1 True`。`True` 表示 `Team.create` 接受新版合同的 `name` 参数。已有从同一提交构建的 wheel 时，也可将文件路径传给 `python -m pip install`。
+这项本机检查会打印 `0.0.1`。两个断言分别核实 `Team.create` 使用新版合同的 `name` 参数，以及同步、异步客户端均将上述五类任务交给原生 POP。已有从同一源码构建的 wheel 时，也可将文件路径传给 `python -m pip install`。
 
 | 配置 / 令牌 | preview 的来源与用途 | 0.0.1 的处理 |
 | --- | --- | --- |
-| `endpoint`、`credential` | 原生 POP 操作使用地域 POP 主机名和官方 RAM 凭据链（如角色、STS 或 AK/SK）。 | 全部 51 项控制操作使用部署了 `2026-12-15` 的 POP 主机名和授权 RAM 身份。云端依然逐操作校验账号、Team 和资源权限。 |
+| `endpoint`、`credential` | 原生 POP 操作使用地域 POP 主机名和官方 RAM 凭据链（如角色、STS 或 AK/SK）。 | 全部 46 项控制操作使用阿里云提供 `2026-12-15` 的地域 POP 主机名和获授权的 RAM 身份。云端逐操作校验账号、Team 和资源权限。 |
 | `sandbox_endpoint` | 自定义现行 E2B 控制地址。标准地域 POP 主机名可推导兼容地址。 | 从构造参数移除，原 E2B 控制 URL 不能作为新 POP 端点。 |
 | `api_key`、`api_key_team_id` | 可显式提供与 Team 匹配的长期 Key，通过 E2B 控制路由管理实例。 | 从构造参数移除。需为调用者准备拥有目标 Team 权限的 RAM 身份。 |
 | `create_api_key_if_missing` | 未显式配置 Key 时，可用 RAM 查找 Team 唯一有效可读的 Key。空 Team 仅在显式开启时创建。 | 移除此选项。普通 Sandbox 管控直接签名；显式 `client.ApiKey` 管理仍可按需调用。升级过程不修改已有 Key，处置长期 Key 前请核对其他使用者。 |
@@ -90,7 +95,6 @@ print([(item.team_id, item.name) for item in items])
 | Volume | `volume_name → name`，挂载配置 `mount_config.role/vpc_config → role/vpc_config` 两个根字段。创建时从 `oss_volume_config`、`agentic_bucket_volume_config`、`agentic_fs_volume_config`、`juice_fs_volume_config` 四择一。选项须与存储类型匹配。更新仅适用于 `AVAILABLE` 或 `ERROR`；省略保留，显式 `role=None` 或 `vpc_config=None` 清除相应配置，显式对象整组替换。 | `result.volume.volume_name → result.volume.name`，挂载角色和 VPC 直接从卷对象读。目标卷模型不声明 `user_id`；列表查询仍有 `user_id` 过滤。 |
 | Snapshot | 创建新增 `client_token` 和 `snapshot_retention`（秒，实际保留功能需服务端支持）。源实例须由新 POP 入口创建。四个操作的 Team 都在路径；资源列表仍可按源实例、名称、资源组、资源标签筛选。 | 详情/创建使用 `result.snapshot`，目标响应根不再含旧 `success`、`http_status_code`。列表仅声明 `snapshots`、`next_token`、`max_results`，读取 HTTP 状态和请求 ID 用分页器的 `last_metadata`。 |
 | TemplateCache、WarmPool | 缓存和池都以 `team_id`、`template_id` 确认归属。新缓存列表的 Team 在路径；创建/更新池继续使用 `capacity_policy.min_ready_sandboxes` 及可选 `scheduled_policies`。 | 缓存读 `result.template_cache`，池读 `result.warm_pool`。池的列表项仅有配置、删除状态等摘要；就绪数、准备中数量、错误等从详情读。删除池返回 HTTP 202，按 `Retry-After` 等待后在同 Team 查询；服务记录的 `404 WarmPoolNotFound` 表示清理完成。 |
-| CustomDomain | preview 通过原生阿里云 SDK 使用，此版提供 `create/list/get_info/update/delete`；路径字段为 `domain`。写入或替换证书时同时提交 JSON 中的 PEM 证书和匹配的 RSA 私钥，可显式从本地路径或 Base64 转换。 | 详情/创建/更新读 `result.custom_domain.domain`、`cert_config`、`tls_config` 等。私钥为写入凭据。域名解析、证书链及数据面的 TLS 仍需按部署配置。 |
 
 ```python
 # 两个独立版本环境中的同一项团队操作
@@ -197,7 +201,7 @@ print(command.stdout)
 
 从现行杭州服务取得真实实例身份、版本和令牌后，0.0.1 安装包用它们绑定了真实 envd。二代 0.6.1 在同地域客户端上可同步、异步执行实例数据方法；受保护实例的文件 URL 单独请求返回 403，携带正确实例令牌的下载和上传返回 200。0.5.2 上写入后读取了相同字节。目标 POP 创建与环境发现仍依赖地域部署。
 
-针对新连接的实例令牌重新绑定并从新句柄取 `commands/files/pty`。文件内容继续用 `str`、`bytes` 或打开的 IO；`sb.files.write("/tmp/a", "a.txt")` 写入字符串 `a.txt`。发送本机文件用 `with FileContent.open(local_path) as f: sb.files.write(remote_path, f)`，发送 Base64 二进制用 `FileContent.from_base64(encoded)`。更新域名证书时把转换后的 PEM 文本传入 `cert_config.certificate/private_key`。公网文件 URL 和业务路由分别遵循实例的保护策略。`is_running()` 查询 envd 健康；生命周期 `running` 本身不能回答命令流、文件或业务端口是否已就绪。
+使用新连接的实例令牌绑定数据接口后，从新句柄取得 `commands/files/pty`。文件内容可传 `str`、`bytes` 或打开的 IO。`sb.files.write("/tmp/a", "a.txt")` 写入字符串 `a.txt`。发送本机文件用 `with FileContent.open(local_path) as f: sb.files.write(remote_path, f)`，发送 Base64 二进制用 `FileContent.from_base64(encoded)`。公网文件 URL 和业务路由分别遵循实例的保护策略。`is_running()` 查询 envd 健康。确认命令流、文件或业务端口就绪需检查相应操作。
 
 ## 全部控制方法逐项对照
 
@@ -295,16 +299,6 @@ print(command.stdout)
 | `delete` | `DELETE /teams/{teamID}/warmPools/{templateID}`<br>路径 `team_id*, template_id*` | `DELETE /teams/{teamId}/warmPools/{templateId}`<br>路径 `team_id*, template_id*` | `WarmPoolDeleteResult` → `OperationSuccessResult` |
 | `get_info` | `GET /teams/{teamID}/warmPools/{templateID}`<br>路径 `team_id*, template_id*` | `GET /teams/{teamId}/warmPools/{templateId}`<br>路径 `team_id*, template_id*` | `WarmPoolGetResult`（类型名相同，字段见上文） |
 | `update` | `PUT /teams/{teamID}/warmPools/{templateID}`<br>路径 `team_id*, template_id*`；JSON `capacity_policy*` | `PUT /teams/{teamId}/warmPools/{templateId}`<br>路径 `team_id*, template_id*`；JSON `capacity_policy*` | `WarmPoolUpdateResult`（类型名相同，字段见上文） |
-
-### CustomDomain
-
-| 方法 | preview 所用接口与有效参数 | 0.0.1 接口与参数 | Python 返回（preview → 0.0.1） |
-| --- | --- | --- | --- |
-| `create` | 仅可通过原生 POP 使用 | `POST /customDomains`<br>JSON `domain, description, cert_config, tls_config` | `无` → `CustomDomainCreateResult` |
-| `list` | 仅可通过原生 POP 使用 | `GET /customDomains`<br>query `max_results, next_token` | `无` → `CloudPaginator[CustomDomainInfo, CustomDomainPage]` |
-| `delete` | 仅可通过原生 POP 使用 | `DELETE /customDomains/{domain}`<br>路径 `domain*` | `无` → `OperationSuccessResult` |
-| `get_info` | 仅可通过原生 POP 使用 | `GET /customDomains/{domain}`<br>路径 `domain*` | `无` → `CustomDomainGetResult` |
-| `update` | 仅可通过原生 POP 使用 | `PATCH /customDomains/{domain}`<br>路径 `domain*`；JSON `description, cert_config, tls_config` | `无` → `CustomDomainUpdateResult` |
 
 ## 切换时核对实际业务
 

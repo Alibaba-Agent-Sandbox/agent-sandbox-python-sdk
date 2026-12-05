@@ -4,7 +4,7 @@
 
 在 Python 应用中管理阿里云 Agent Sandbox 资源，用 `client.Sandbox` 或 `client.AsyncSandbox` 连接实例，通过 `commands` 运行命令、`files` 读写文件、`pty` 使用终端。
 
-本分支 **`0.0.1`** 面向阿里云 Sandbox `2026-12-15` 版控制 API。全部资源均需目标地域端点已部署这一版，迁移前请确认。连接现行极速版服务可使用 [`main` 分支的 `0.0.1-preview`](https://github.com/Alibaba-Agent-Sandbox/agent-sandbox-python-sdk/tree/main)。
+本分支 **`0.0.1`** 面向阿里云 Sandbox `2026-12-15` 版控制 API。使用前请确认阿里云在所选地域已提供这一版本。连接现行极速版服务可使用 [`main` 分支的 `0.0.1-preview`](https://github.com/Alibaba-Agent-Sandbox/agent-sandbox-python-sdk/tree/main)。
 
 ## 从源码安装
 
@@ -23,7 +23,7 @@ python -c "import agent_sandbox_sdk; print(agent_sandbox_sdk.__version__)"
 
 ## 查询团队
 
-将 `SANDBOX_POP_ENDPOINT` 设置为已部署目标版本的地域端点主机名。下面的只读示例获取一页团队。运行 Python 前，请配置可执行 `sandbox:ListTeams` 的阿里云 RAM 身份，可使用 SDK 官方凭据链支持的角色或临时 STS 凭据。[阿里云 Python 凭据配置](https://help.aliyun.com/zh/sdk/developer-reference/v2-manage-python-access-credentials)
+将 `SANDBOX_POP_ENDPOINT` 设置为阿里云提供该版本 API 的地域端点主机名。下面的只读示例获取一页团队。运行 Python 前，请配置可执行 `sandbox:ListTeams` 的阿里云 RAM 身份，可使用 SDK 官方凭据链支持的角色或临时 STS 凭据。[阿里云 Python 凭据配置](https://help.aliyun.com/zh/sdk/developer-reference/v2-manage-python-access-credentials)
 
 ```python
 import os
@@ -39,7 +39,7 @@ for team in teams:
 
 `next_items()` 读取第一页。示例打印本页团队数和名称。当前身份没有可见团队时，服务可能返回空页。
 
-51 个公开控制操作均使用 RAM 凭据。团队名称从 `team.name` 读取。通过新接口创建或连接实例后，运行命令和读写文件还需要服务返回的实例令牌，以及部署方确认的同一实例的 envd 版本和访问地址。[版本差异与迁移](https://github.com/Alibaba-Agent-Sandbox/agent-sandbox-python-sdk/blob/0.0.1/docs/versions.md)
+SDK 提供的 46 个控制操作均使用 RAM 凭据。自定义域名、资源组、资源标签、指标与资源用量通过阿里云原生 POP API 管理或查询。运行命令和读写文件需要服务返回的实例令牌，以及平台确认的同一实例的 envd 版本和访问地址。[各项对应的 POP 操作](docs/versions.md#自定义域名资源治理和监控)
 
 ## 文档与贡献
 

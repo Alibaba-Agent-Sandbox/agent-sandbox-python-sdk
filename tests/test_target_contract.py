@@ -6,6 +6,7 @@ import inspect
 import json
 import os
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from importlib.resources import files
 from pathlib import Path
 import re
 from threading import Thread
@@ -44,7 +45,8 @@ def public_calls():
 def controls():
     for path, item in SPEC["paths"].items():
         for method, op in item.items():
-            if method != "parameters" and op.get("x-sandbox-sdk-expose", True):
+            if (method != "parameters" and op.get("x-sandbox-sdk-expose", True)
+                    and "CustomDomain" not in op["tags"]):
                 yield path, method, op, item.get("parameters", [])
 
 
@@ -87,27 +89,26 @@ def test_public_signature_wire_bindings_and_requiredness(path, verb, operation, 
             assert parameters[name].default is (inspect.Parameter.empty if required else UNSET)
 
 
-def test_hidden_operations_have_no_public_route_or_resource():
+def test_native_pop_operations_have_no_sdk_route_resource_or_public_model():
     hidden = {op["operationId"] for item in SPEC["paths"].values() for op in item.values()
               if isinstance(op, dict) and op.get("x-sandbox-sdk-expose") is False}
+    domain_actions = {op["operationId"] for item in SPEC["paths"].values() for op in item.values()
+                      if isinstance(op, dict) and op.get("tags") == ["CustomDomain"]}
+    assert domain_actions == {"CreateCustomDomain", "ListCustomDomains", "GetCustomDomain",
+                              "UpdateCustomDomain", "DeleteCustomDomain"}
+    assert set(OPERATIONS).isdisjoint(hidden | domain_actions)
+    assert set(public_calls()) == set(OPERATIONS) == {op["operationId"] for _, _, op, _ in controls()}
+
     client = AgentSandbox(endpoint="https://sandbox.example.test")
-    assert set(OPERATIONS).isdisjoint(hidden)
-    assert set(public_calls()) == set(OPERATIONS)
-    for name in ("Metrics", "ResourceUsage", "ResourceGroup", "ResourceTag"):
+    annotations = get_type_hints(AgentSandbox)
+    stub = files("agent_sandbox_sdk").joinpath("client.pyi").read_text(encoding="utf-8")
+    typed_resources = set(re.findall(r"^    (\w+): type\[", stub, re.MULTILINE))
+    assert typed_resources == {name for name, value in vars(client).items() if isinstance(value, type)}
+    for name in ("CustomDomain", "Metric", "Metrics", "ResourceUsage", "ResourceGroup", "ResourceTag"):
         for prefix in ("", "Async"):
             assert not hasattr(client, prefix + name)
-
-
-def test_write_only_certificate_field_is_never_exposed_from_a_service_response():
-    body = {"code": "200", "message": "OK", "requestId": "request",
-            "customDomain": {"domain": "example.test", "certConfig": {"certificate": "public"}}}
-    result = _result("GetCustomDomain", (200, {}, body))
-    assert result.custom_domain.cert_config.certificate == "public"
-    assert "private_key" not in get_type_hints(models.CustomDomainCertConfigInfo)
-    body["customDomain"]["certConfig"]["privateKey"] = "must-remain-private"
-    with pytest.raises(CloudResponseContractError) as error:
-        _result("GetCustomDomain", (200, {}, body))
-    assert "must-remain-private" not in str(error.value)
+            assert prefix + name not in annotations
+    assert not any(name.startswith("CustomDomain") for name in dir(models))
 
 
 def test_nested_presence_and_read_side_state_use_target_models():
@@ -134,8 +135,9 @@ def test_juicefs_volume_token_is_required_only_when_writing():
     assert volume.juice_fs_volume_config.base_url == config["baseUrl"]
     assert not hasattr(volume.juice_fs_volume_config, "token")
     config["token"] = "private"
-    with pytest.raises(CloudResponseContractError):
+    with pytest.raises(CloudResponseContractError) as error:
         _result("GetVolume", (200, {}, body))
+    assert "private" not in str(error.value)
 
 
 @pytest.mark.parametrize("use_async", [False, True], ids=["sync", "async"])

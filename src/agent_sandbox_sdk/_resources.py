@@ -22,13 +22,6 @@ from ._models import (
     CreateTemplateResourceTagsItem,
     CreateVolumeAgenticFsVolumeConfig,
     CreateVolumeVpcConfig,
-    CustomDomainCertConfig,
-    CustomDomainCreateResult,
-    CustomDomainGetResult,
-    CustomDomainInfo,
-    CustomDomainPage,
-    CustomDomainTlsConfig,
-    CustomDomainUpdateResult,
     JuiceFSVolumeConfig,
     L4EndpointInfo,
     LayerTemplateBuildConfig,
@@ -187,124 +180,6 @@ class AsyncQuota:
         api_headers: Optional[Dict[str, str]] = None,
     ) -> QuotaUpdateResult:
         return await invoke_async(cls, "UpdateTeamQuota", locals())
-
-
-class CustomDomain:
-    @classmethod
-    def create(
-        cls,
-        *,
-        domain: Union[str, UnsetType] = UNSET,
-        description: Union[str, UnsetType] = UNSET,
-        cert_config: Union[CustomDomainCertConfig, UnsetType] = UNSET,
-        tls_config: Union[CustomDomainTlsConfig, UnsetType] = UNSET,
-        request_timeout: Optional[float] = None,
-        api_headers: Optional[Dict[str, str]] = None,
-    ) -> CustomDomainCreateResult:
-        return invoke(cls, "CreateCustomDomain", locals())
-
-    @classmethod
-    def list(
-        cls,
-        *,
-        max_results: Union[int, UnsetType] = UNSET,
-        next_token: Union[str, None, UnsetType] = UNSET,
-        request_timeout: Optional[float] = None,
-        api_headers: Optional[Dict[str, str]] = None,
-    ) -> CloudPaginator[CustomDomainInfo, CustomDomainPage]:
-        return paginator(cls, "ListCustomDomains", locals(), asynchronous=False)
-
-    @classmethod
-    def delete(
-        cls,
-        domain: str,
-        *,
-        request_timeout: Optional[float] = None,
-        api_headers: Optional[Dict[str, str]] = None,
-    ) -> OperationSuccessResult:
-        return invoke(cls, "DeleteCustomDomain", locals())
-
-    @classmethod
-    def get_info(
-        cls,
-        domain: str,
-        *,
-        request_timeout: Optional[float] = None,
-        api_headers: Optional[Dict[str, str]] = None,
-    ) -> CustomDomainGetResult:
-        return invoke(cls, "GetCustomDomain", locals())
-
-    @classmethod
-    def update(
-        cls,
-        domain: str,
-        *,
-        description: Union[str, UnsetType] = UNSET,
-        cert_config: Union[CustomDomainCertConfig, UnsetType] = UNSET,
-        tls_config: Union[CustomDomainTlsConfig, UnsetType] = UNSET,
-        request_timeout: Optional[float] = None,
-        api_headers: Optional[Dict[str, str]] = None,
-    ) -> CustomDomainUpdateResult:
-        return invoke(cls, "UpdateCustomDomain", locals())
-
-
-class AsyncCustomDomain:
-    @classmethod
-    async def create(
-        cls,
-        *,
-        domain: Union[str, UnsetType] = UNSET,
-        description: Union[str, UnsetType] = UNSET,
-        cert_config: Union[CustomDomainCertConfig, UnsetType] = UNSET,
-        tls_config: Union[CustomDomainTlsConfig, UnsetType] = UNSET,
-        request_timeout: Optional[float] = None,
-        api_headers: Optional[Dict[str, str]] = None,
-    ) -> CustomDomainCreateResult:
-        return await invoke_async(cls, "CreateCustomDomain", locals())
-
-    @classmethod
-    def list(
-        cls,
-        *,
-        max_results: Union[int, UnsetType] = UNSET,
-        next_token: Union[str, None, UnsetType] = UNSET,
-        request_timeout: Optional[float] = None,
-        api_headers: Optional[Dict[str, str]] = None,
-    ) -> AsyncCloudPaginator[CustomDomainInfo, CustomDomainPage]:
-        return paginator(cls, "ListCustomDomains", locals(), asynchronous=True)
-
-    @classmethod
-    async def delete(
-        cls,
-        domain: str,
-        *,
-        request_timeout: Optional[float] = None,
-        api_headers: Optional[Dict[str, str]] = None,
-    ) -> OperationSuccessResult:
-        return await invoke_async(cls, "DeleteCustomDomain", locals())
-
-    @classmethod
-    async def get_info(
-        cls,
-        domain: str,
-        *,
-        request_timeout: Optional[float] = None,
-        api_headers: Optional[Dict[str, str]] = None,
-    ) -> CustomDomainGetResult:
-        return await invoke_async(cls, "GetCustomDomain", locals())
-
-    @classmethod
-    async def update(
-        cls,
-        domain: str,
-        *,
-        description: Union[str, UnsetType] = UNSET,
-        cert_config: Union[CustomDomainCertConfig, UnsetType] = UNSET,
-        tls_config: Union[CustomDomainTlsConfig, UnsetType] = UNSET,
-        request_timeout: Optional[float] = None,
-        api_headers: Optional[Dict[str, str]] = None,
-    ) -> CustomDomainUpdateResult:
-        return await invoke_async(cls, "UpdateCustomDomain", locals())
 
 
 class ApiKey:
@@ -1462,8 +1337,6 @@ class AsyncVolume:
 RESOURCE_CLASSES = {
     "Quota": Quota,
     "AsyncQuota": AsyncQuota,
-    "CustomDomain": CustomDomain,
-    "AsyncCustomDomain": AsyncCustomDomain,
     "ApiKey": ApiKey,
     "AsyncApiKey": AsyncApiKey,
     "Team": Team,

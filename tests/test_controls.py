@@ -190,15 +190,6 @@ def test_errors_preserve_service_details_and_missing_success_fields_are_rejected
         client.Sandbox.get_info("s", team_id="t")
 
 
-def test_certificate_material_and_private_repr():
-    config = {"cert_name": "cert", "certificate": "PEM CERT", "private_key": "PEM SECRET"}
-    client, transport = client_with(ok(envelope(customDomain={"domain": "example.test", "certConfig": {"certName": "cert"}})))
-    info = client.CustomDomain.update("example.test", cert_config=config)
-    assert transport.calls[0][1]["body"]["certConfig"] == {"certName": "cert", "certificate": "PEM CERT", "privateKey": "PEM SECRET"}
-    assert info.custom_domain.cert_config.cert_name == "cert" and not hasattr(info.custom_domain.cert_config, "private_key")
-    assert "PEM" not in repr(info)
-
-
 def test_paging_is_lazy_preserves_filters_and_supports_failure_retry():
     client, transport = client_with(
         ok({"snapshots": [], "nextToken": "next"}), TimeoutError(),
@@ -225,7 +216,7 @@ def test_invalid_or_repeated_cursor_keeps_real_last_page():
     with pytest.raises(PaginationContractError) as err:
         page.next_items()
     assert not page.has_next and err.value.last_result is page.last_result
-    page = client.CustomDomain.list()
+    page = client.Team.list()
     with pytest.raises(PaginationContractError):
         page.next_items()
     assert page.last_result.next_token == "more"
@@ -262,7 +253,9 @@ def test_allof_template_and_sandbox_vpc_fields_follow_new_wire_names():
     vpc = {"vpc_id": "vpc", "v_switch_ids": ["vs"], "security_group_id": "sg"}
     client.Template.create("demo", team_id="t", build_config={"image": "example.test/base"},
                            runtime_config={"egress_vpc_config": vpc})
-    client.Template.update("tpl", team_id="t", runtime_config={"egress_vpc_config": vpc})
+    client.Template.update("tpl", team_id="t", runtime_config={"egress_vpc_config": vpc},
+                           build_config={"registry_config": {"cert_config": {"insecure": None}}})
+    assert tr.calls[-1][1]["body"]["buildConfig"] == {"registryConfig": {"certConfig": {"insecure": None}}}
     for _, request in tr.calls:
         assert request["body"]["runtimeConfig"]["egressVpcConfig"] == {
             "vpcId": "vpc", "vSwitchIds": ["vs"], "securityGroupId": "sg",
@@ -287,15 +280,11 @@ def test_layer_builder_and_conditional_config_require_supported_inputs():
     assert tr.calls == []
 
 
-def test_service_error_http_status_is_preserved_and_write_only_material_is_rejected():
-    client, _ = client_with((409, {}, {"code": "Conflict", "message": "busy", "requestId": "r"}),
-                            ok(envelope(customDomain={"domain": "x.test", "certConfig": {"privateKey": "distinct-secret-value"}})))
+def test_service_error_http_status_is_preserved():
+    client, _ = client_with((409, {}, {"code": "Conflict", "message": "busy", "requestId": "r"}))
     with pytest.raises(CloudApiError) as err:
         client.Sandbox.pause("s", team_id="t")
     assert err.value.status_code == 409 and err.value.code == "Conflict"
-    with pytest.raises(CloudResponseContractError) as err:
-        client.CustomDomain.get_info("x.test")
-    assert "distinct-secret-value" not in str(err.value)
 
 
 def test_input_reset_does_not_make_a_required_numeric_response_nullable():
