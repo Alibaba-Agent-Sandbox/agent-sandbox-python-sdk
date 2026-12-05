@@ -6,9 +6,11 @@ import re
 from typing import Union
 
 import httpx
+from e2b.sandbox.sandbox_api import SandboxEgressProxyInfo, SandboxNetworkRuleInfo
+from jsonschema import Draft4Validator
 
 from ._common import UNSET, UnsetType
-from ._control import CloudApiError, CloudResponseContractError, _metadata
+from ._control import CloudApiError, CloudResponseContractError, _metadata, _snake
 from ._data import CurrentSandboxConnection, _header_text
 from ._model_base import CloudInfo, EmptyOperationResult
 from ._preview_keys import PreviewTeamKeys
@@ -23,10 +25,85 @@ _ACTIONS = {
 }
 _LIST_STATES = {"running", "paused", "snapshotting", "snapshot_failed", "terminated"}
 
+_TEXT = {"type": "string"}
+_OPTIONAL_TEXT = {"type": ["string", "null"]}
+_OPTIONAL_BOOL = {"type": ["boolean", "null"]}
+_STRING_LIST = {"type": ["array", "null"], "items": _TEXT}
+_PROXY_FIELDS = {"address": _TEXT, "username": _TEXT}
+_RULE = {"type": "object", "properties": {"transform": {"type": "object", "properties": {
+    "headers": {"type": "object", "additionalProperties": _TEXT},
+}}}}
+_NETWORK_FIELDS = {
+    "allowPublicTraffic": _OPTIONAL_BOOL, "allowOut": _STRING_LIST, "denyOut": _STRING_LIST,
+    "maskRequestHost": _OPTIONAL_TEXT, "httpsPorts": {"type": ["array", "null"], "items": {"type": "integer"}},
+    "egressProxy": {"type": ["object", "null"], "required": ["address"], "properties": _PROXY_FIELDS},
+    "rules": {"type": ["object", "null"], "additionalProperties": {"type": "array", "items": _RULE}},
+}
+_LIFECYCLE_FIELDS = {"autoResume": _OPTIONAL_BOOL, "onTimeout": _OPTIONAL_TEXT}
+_MOUNT_FIELDS = {"name": _OPTIONAL_TEXT, "path": _OPTIONAL_TEXT}
+# This validator's integer checker accepts Python ints and rejects booleans and floats.
+_INFO_VALIDATORS = {wire: Draft4Validator(shape) for wire, shape in {
+    **dict.fromkeys(("clientID", "alias", "domain", "envdAccessToken"), _OPTIONAL_TEXT),
+    **dict.fromkeys(("cpuCount", "memoryMB", "diskSizeMB"), {"type": ["integer", "null"]}),
+    "allowInternetAccess": _OPTIONAL_BOOL,
+    "network": {"type": ["object", "null"], "properties": _NETWORK_FIELDS},
+    "lifecycle": {"type": ["object", "null"], "properties": _LIFECYCLE_FIELDS},
+    "volumeMounts": {"type": ["array", "null"], "items": {"type": "object", "properties": _MOUNT_FIELDS}},
+}.items()}
+
+
+@dataclass(frozen=True, kw_only=True, repr=False)
+class CurrentSandboxNetwork(CloudInfo):
+    allow_public_traffic: bool | None | UnsetType = UNSET
+    allow_out: list[str] | None | UnsetType = UNSET
+    deny_out: list[str] | None | UnsetType = UNSET
+    egress_proxy: SandboxEgressProxyInfo | None | UnsetType = UNSET
+    mask_request_host: str | None | UnsetType = UNSET
+    https_ports: list[int] | None | UnsetType = UNSET
+    rules: dict[str, list[SandboxNetworkRuleInfo]] | None | UnsetType = UNSET
+
+
+@dataclass(frozen=True, kw_only=True, repr=False)
+class CurrentSandboxLifecycle(CloudInfo):
+    auto_resume: bool | None | UnsetType = UNSET
+    on_timeout: str | None | UnsetType = UNSET
+
+
+@dataclass(frozen=True, kw_only=True, repr=False)
+class CurrentSandboxVolumeMount(CloudInfo):
+    name: str | None | UnsetType = UNSET
+    path: str | None | UnsetType = UNSET
+
+
+def _current_object(value, model, wire_fields, metadata):
+    if not isinstance(value, dict):
+        return value
+    known = {_snake(key): value[key] for key in wire_fields if key in value}
+    extra = {key: item for key, item in value.items() if key not in wire_fields}
+    return model(api_metadata=metadata, extra_fields=extra, **known)
+
+
+def _response_field_path(wire, schema, error):
+    path = "$." + wire
+    for part in error.path:
+        if isinstance(part, int):
+            path += f"[{part}]"
+            schema = schema["items"]
+        elif part in schema.get("properties", {}):
+            path += "." + part
+            schema = schema["properties"][part]
+        else:
+            # Hostnames and HTTP header names are caller-owned dictionary keys.
+            path += ".*"
+            schema = schema["additionalProperties"]
+    if error.validator == "required":
+        path += "." + next(name for name in error.validator_value if name not in error.instance)
+    return path
+
 
 @dataclass(frozen=True, kw_only=True, repr=False)
 class CurrentSandboxInfo(CloudInfo):
-    """Fields shared by current detail/list responses. Additional wire fields are in extra_fields."""
+    """Current detail or list item. Existing extra_fields keys retain their wire spelling."""
 
     sandbox_id: str
     state: str
@@ -35,6 +112,67 @@ class CurrentSandboxInfo(CloudInfo):
     end_at: Union[str, UnsetType] = UNSET
     envd_version: Union[str, UnsetType] = UNSET
     metadata: Union[dict[str, str], None, UnsetType] = UNSET
+
+    def _field(self, wire):
+        value = self.extra_fields.get(wire, UNSET)
+        if value is not UNSET:
+            validator = _INFO_VALIDATORS[wire]
+            error = next(validator.iter_errors(value), None)
+            if error is not None:
+                raise CloudResponseContractError(_response_field_path(wire, validator.schema, error), self.api_metadata)
+        return value
+
+    @property
+    def client_id(self) -> str | None | UnsetType:
+        return self._field("clientID")
+
+    @property
+    def alias(self) -> str | None | UnsetType:
+        return self._field("alias")
+
+    @property
+    def cpu_count(self) -> int | None | UnsetType:
+        return self._field("cpuCount")
+
+    @property
+    def memory_mb(self) -> int | None | UnsetType:
+        return self._field("memoryMB")
+
+    @property
+    def disk_size_mb(self) -> int | None | UnsetType:
+        return self._field("diskSizeMB")
+
+    @property
+    def domain(self) -> str | None | UnsetType:
+        return self._field("domain")
+
+    @property
+    def envd_access_token(self) -> str | None | UnsetType:
+        return self._field("envdAccessToken")
+
+    @property
+    def allow_internet_access(self) -> bool | None | UnsetType:
+        return self._field("allowInternetAccess")
+
+    @property
+    def network(self) -> CurrentSandboxNetwork | None | UnsetType:
+        network = self._field("network")
+        if isinstance(network, dict) and isinstance(proxy := network.get("egressProxy"), dict):
+            # The E2B proxy info result exposes address and username. Keep its raw response separately.
+            network = {**network, "egressProxy": {name: proxy[name] for name in _PROXY_FIELDS if name in proxy}}
+        return _current_object(network, CurrentSandboxNetwork, _NETWORK_FIELDS, self.api_metadata)
+
+    @property
+    def lifecycle(self) -> CurrentSandboxLifecycle | None | UnsetType:
+        return _current_object(self._field("lifecycle"), CurrentSandboxLifecycle, _LIFECYCLE_FIELDS, self.api_metadata)
+
+    @property
+    def volume_mounts(self) -> list[CurrentSandboxVolumeMount] | None | UnsetType:
+        mounts = self._field("volumeMounts")
+        if not isinstance(mounts, list):
+            return mounts
+        return [_current_object(mount, CurrentSandboxVolumeMount, _MOUNT_FIELDS, self.api_metadata)
+                for mount in mounts]
 
 
 @dataclass(frozen=True, kw_only=True, repr=False)

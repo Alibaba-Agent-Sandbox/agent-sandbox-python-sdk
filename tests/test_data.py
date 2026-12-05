@@ -21,6 +21,7 @@ from e2b import AsyncSandbox as UpstreamAsync
 from e2b import CommandExitException, FileType, PtySize, SandboxException
 from e2b import Sandbox as Upstream
 from e2b.api.client.models.sandbox import Sandbox as CurrentCreateResponse
+from e2b.api.client.models.sandbox_detail import SandboxDetail as CurrentDetailResponse
 from e2b.exceptions import AuthenticationException, TemplateException
 from e2b.sandbox.filesystem.filesystem import WriteInfo
 from e2b.sandbox.filesystem.watch_handle import FilesystemEventType
@@ -28,7 +29,7 @@ from e2b.sandbox_sync.commands.command import Commands
 from e2b.sandbox_sync.commands.pty import Pty
 from e2b.sandbox_sync.filesystem.filesystem import Filesystem
 
-from agent_sandbox_sdk import AgentSandbox, DataConnectionUnavailable, FileContent
+from agent_sandbox_sdk import UNSET, AgentSandbox, DataConnectionUnavailable, FileContent
 from agent_sandbox_sdk import _version
 from agent_sandbox_sdk._data import CurrentSandboxConnection
 from agent_sandbox_sdk.client import AsyncSandbox, Sandbox
@@ -286,7 +287,9 @@ def test_current_response_adapter_scopes_management_and_uses_real_version(envd):
     payload = _current_response()
     connection = CurrentSandboxConnection.from_response(CurrentCreateResponse.from_dict(payload))
     assert connection == CurrentSandboxConnection.from_response(payload)
+    assert (connection.template_id, connection.client_id, connection.alias) == ("base", "fixture", UNSET)
     assert payload["envdAccessToken"] not in repr(connection)
+    assert payload["trafficAccessToken"] not in repr(connection)
     assert not hasattr(connection, "team_id")
     sdk = AgentSandbox(endpoint="sandbox.example")
     if _version.TARGET_API:
@@ -304,6 +307,56 @@ def test_current_response_adapter_scopes_management_and_uses_real_version(envd):
     with pytest.raises(DataConnectionUnavailable) as denied:
         sb.kill()
     assert denied.value.missing_fields == ("team_id",)
+
+
+@pytest.mark.parametrize("alias", ["team/template", None])
+def test_current_connection_preserves_returned_alias(alias):
+    response = {**_current_response(), "alias": alias}
+    detail = CurrentDetailResponse.from_dict({
+        **response, "startedAt": "2026-12-01T00:00:00Z", "endAt": "2026-12-01T00:05:00Z",
+        "cpuCount": 2, "memoryMB": 1024, "diskSizeMB": 2048, "state": "running",
+    })
+    for value in (response, CurrentCreateResponse.from_dict(response), detail):
+        connection = CurrentSandboxConnection.from_response(value)
+        assert (connection.template_id, connection.client_id, connection.alias) == ("base", "fixture", alias)
+
+
+def test_current_connection_without_returned_identity_fields():
+    response = _current_response()
+    del response["templateID"], response["clientID"]
+    connection = CurrentSandboxConnection.from_response(response)
+    assert (connection.template_id, connection.client_id, connection.alias) == (UNSET, UNSET, UNSET)
+    direct = CurrentSandboxConnection(
+        sandbox_id=response["sandboxID"], domain=response["domain"], envd_version=response["envdVersion"],
+        envd_access_token=response["envdAccessToken"], traffic_access_token=response["trafficAccessToken"],
+    )
+    assert tuple(inspect.signature(CurrentSandboxConnection).parameters) == (
+        "sandbox_id", "domain", "envd_version", "envd_access_token", "traffic_access_token",
+    )
+    original = _current_response()
+    present = CurrentSandboxConnection.from_response(original)
+    original["templateID"] = "changed-after-binding"
+    assert present.template_id == "base"
+    assert connection == present == direct
+    assert {direct: "connected"}[present] == "connected"
+
+
+@pytest.mark.parametrize(("wire", "attribute"), [
+    ("templateID", "template_id"), ("clientID", "client_id"), ("alias", "alias"),
+])
+def test_current_connection_optional_identity_does_not_prevent_binding(envd, wire, attribute):
+    response = {**_current_response(), "templateID": None, "clientID": None, "alias": None}
+    response[wire] = {"private-value": 123}
+    client = AgentSandbox(endpoint="sandbox.example")
+    for source in (response.copy(), CurrentCreateResponse.from_dict(response)):
+        received = CurrentSandboxConnection.from_response(source)
+        sb = client.Sandbox(connection=received, envd_url=envd.url)
+        assert sb.sandbox_id == response["sandboxID"] and sb.is_running()
+        with pytest.raises(ValueError, match=wire) as error:
+            getattr(sb.result, attribute)
+        assert "private-value" not in str(error.value)
+        for other in {"template_id", "client_id", "alias"} - {attribute}:
+            assert getattr(received, other) is None
 
 
 @pytest.mark.parametrize("field", ["sandboxID", "domain", "envdAccessToken", "envdVersion"])
