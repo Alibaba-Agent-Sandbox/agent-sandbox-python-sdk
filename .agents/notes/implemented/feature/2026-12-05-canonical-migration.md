@@ -12,7 +12,7 @@ Use the supplied December schema's snake_case business names on both branches. R
 
 ## API design
 
-All exposed controls have the same bound resource method, business parameter order, defaults, nested input model, result class and result-field names across the candidate and the aligned preview. A preview response may expose `UNSET` for a required field absent on its current transport. The migration guide lists each operation's inputs, wire path, return and credential/behavior differences.
+All exposed controls have the same bound resource method, business parameter order, defaults, nested input model, result class and result-field names across the candidate and the aligned preview. A preview response may expose `UNSET` for a required field absent on its current transport. The migration guide lists each operation's inputs, wire path, return and credential/behavior differences. The candidate quickstart installs from the candidate source, creates a Sandbox from a ready template, binds the confirmed data route, and releases the instance.
 
 ## Alternatives considered
 

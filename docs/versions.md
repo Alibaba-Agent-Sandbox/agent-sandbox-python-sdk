@@ -2,7 +2,7 @@
 
 使用已统一参数的 preview 时，同一段业务代码可以继续调用 `Team.create(name=...)`、`Sandbox.create(team_id=..., template_id=...)` 和 `sb.files.write(path, data)`。两版的 46 个控制方法使用相同的 Python 业务参数、嵌套字段、资源类和结果属性路径。部署应用前需要调整的是 Sandbox 管控凭据、取回实例数据连接的方式，以及应用对服务返回字段、状态和支持选项的假设。
 
-本文对照已统一结构的 `0.0.1-preview`（Python 版本号 `0.0.1rc0`）和使用 POP `2026-12-15` 合同的 `0.0.1` 源码。早期 preview 源码也使用过 `0.0.1rc0` 版本号，可通过本文的字段检查识别。阿里云按地域提供托管服务。2026-12-05，杭州的同一 RAM 身份查询现行 POP Team 列表获得 HTTP 200，调用 `2026-12-15` 返回 HTTP 400、`InvalidVersion`。下文的正式版服务行为取自该版本合同；该端点尚无正式版控制请求成功的实测结果。[已对齐字段的 preview 源码](https://github.com/Alibaba-Agent-Sandbox/agent-sandbox-python-sdk/tree/a0dd2ab825298fde2da455d561a890a6aba28091) · [Preview 变更记录](https://github.com/Alibaba-Agent-Sandbox/agent-sandbox-python-sdk/pull/28)
+本文对照已统一结构的 `0.0.1-preview`（Python 版本号 `0.0.1rc0`）和使用 POP `2026-12-15` 合同的 `0.0.1` 源码。早期 preview 源码也使用过 `0.0.1rc0` 版本号，可通过本文的字段检查识别。阿里云按地域提供托管服务。2026-12-05，杭州的同一 RAM 身份查询现行 POP Team 列表获得 HTTP 200，调用 `2026-12-15` 返回 HTTP 400、`InvalidVersion`。下文的正式版服务行为取自该版本合同；该端点尚无正式版控制请求成功的实测结果。[已对齐字段的 preview 源码](https://github.com/Alibaba-Agent-Sandbox/agent-sandbox-python-sdk/tree/04ef6581b5e3e7832238192dc4b326edc9cb0186) · [Preview 变更记录](https://github.com/Alibaba-Agent-Sandbox/agent-sandbox-python-sdk/pull/28)
 
 | 项目 | 已统一结构的 preview | 0.0.1 |
 | --- | --- | --- |
