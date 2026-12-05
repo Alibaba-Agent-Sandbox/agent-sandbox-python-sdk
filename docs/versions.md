@@ -2,7 +2,7 @@
 
 使用已统一参数的 preview 时，同一段业务代码可以继续调用 `Team.create(name=...)`、`Sandbox.create(team_id=..., template_id=...)` 和 `sb.files.write(path, data)`。两版的 46 个控制方法使用相同的 Python 业务参数、嵌套字段、资源类和结果属性路径。部署应用前需要调整的是 Sandbox 管控凭据、取回实例数据连接的方式，以及应用对服务返回字段、状态和支持选项的假设。
 
-本文对照已统一结构的 `0.0.1-preview`（Python 版本号 `0.0.1rc0`）和使用 POP `2026-12-15` 合同的 `0.0.1` 源码。早期 preview 源码也使用过 `0.0.1rc0` 版本号，可通过本文的字段检查识别。阿里云按地域提供托管服务。2026-12-05，杭州的同一 RAM 身份查询现行 POP Team 列表获得 HTTP 200，调用 `2026-12-15` 返回 HTTP 400、`InvalidVersion`。下文的正式版服务行为取自该版本合同；该端点尚无正式版控制请求成功的实测结果。[已对齐字段的 preview 源码](https://github.com/Alibaba-Agent-Sandbox/agent-sandbox-python-sdk/tree/04ef6581b5e3e7832238192dc4b326edc9cb0186) · [Preview 变更记录](https://github.com/Alibaba-Agent-Sandbox/agent-sandbox-python-sdk/pull/28)
+本文对照 preview `5057cc3`（Python 包版本 `0.0.1rc0`）和采用 POP `2026-12-15` 合同的 `0.0.1` 候选源码。两个包版本号都曾用于较早的接口，下文给出了识别方法。阿里云按地域提供托管服务。2026-12-05，在杭州用同一 RAM 身份执行 `Team.list(max_results=1).next_items()` 及其异步写法，preview 两次都读到含一个 `TeamInfo` 的 Python 列表，分页回执为 HTTP 200。候选版两次都抛出 `CloudApiError`，服务回执为 HTTP 400 `InvalidVersion`。下文的正式版控制行为依据十二月合同，杭州尚待该版本的成功回执。[Preview 的逐方法用法与实际输出](https://github.com/Alibaba-Agent-Sandbox/agent-sandbox-python-sdk/blob/5057cc3cc0b1b10b65152c7bb6480bc844afc094/docs/preview-methods.md) · [十二月候选源码](https://github.com/Alibaba-Agent-Sandbox/agent-sandbox-python-sdk/tree/9aca7a5edf1a69c2f0e54d764f7ce95c61268078)
 
 | 项目 | 已统一结构的 preview | 0.0.1 |
 | --- | --- | --- |
@@ -25,7 +25,13 @@
 
 ## 安装和凭据
 
-两版均支持 Python 3.10+，导入包名为 `agent_sandbox_sdk`。切换制品时使用新的虚拟环境。可安装对应固定源码目录或它构建的 wheel。以下只读的本机检查可用来识别安装包实际公开的参数。
+两版均支持 Python 3.10+，导入名为 `agent_sandbox_sdk`。在新的虚拟环境中，可从本次对照的固定源码安装十二月候选版，也可安装从该源码构建的 wheel。
+
+```bash
+python -m pip install "git+https://github.com/Alibaba-Agent-Sandbox/agent-sandbox-python-sdk.git@9aca7a5edf1a69c2f0e54d764f7ce95c61268078"
+```
+
+以下检查只读取本机安装包的签名。
 
 ```python
 from inspect import signature
@@ -37,7 +43,14 @@ print("name" in signature(client.Team.create).parameters)
 print("max_results" in signature(client.Team.list).parameters)
 ```
 
-已统一字段的 preview 和本版的两行布尔输出均为 `True`。在有对应 RAM 权限的地域，可以用相同代码取可见的团队。
+| 实际安装的源码 | `__version__` | `Team.create` 接受 `name` | `Team.list` 接受 `max_results` |
+| --- | --- | --- | --- |
+| 本文对照的 preview | `0.0.1rc0` | `True` | `True` |
+| 十二月合同候选版 | `0.0.1` | `True` | `True` |
+| `0.0.1` 分支较早的实现（`15c5845`） | `0.0.1` | `False`，使用 `team_name` | `False`，使用 `page_size` |
+| 统一字段前的 preview | `0.0.1rc0` | `False`，使用 `team_name` | `False`，使用 `page_size` |
+
+两个布尔值都为 `True` 时，可用相同的 Python 代码获取可见的团队。服务端仍需支持所装 SDK 请求的 API 版本。
 
 ```python
 pages = client.Team.list(max_results=10)
@@ -73,7 +86,7 @@ print([(t.team_id, t.name) for t in teams])
 
 所有列表都使用 `max_results`、`next_token`、`next_items()`；异步列表在 `await pages.next_items()` 处读取。当前页的条目、页对象和 HTTP 元数据分别通过返回列表、`pages.last_result` 和 `pages.last_metadata` 读取。
 
-preview 的 Team 和 ApiKey 页数来自现行服务的 `pageNumber/pageSize/total`。SDK 会在确实还有下一页时生成续页标记，恢复时使用相同地域、Team、筛选条件和页大小。正式版直接使用服务给出的游标。切换制品、账号或查询条件后从第一页开始。Sandbox 的 preview 查询把 `state` 数组编码成逗号分隔值，正式版使用多个同名查询参数。标签数组在正式版编码成一个 JSON 查询值。
+preview 的 Team 和 ApiKey 列表按现行服务的页码翻页，每页 1–100 项，最多读到第 10,000 页。续读时使用同一地域、Team、筛选条件和页大小。正式版使用服务返回的游标。`Team.list` 的每页范围仍为 1–100，`ApiKey.list` 的十二月合同声明 `max_results` 为 int32，缺省 20。切换制品、账号或查询条件后从第一页开始。Sandbox 的 preview 查询把 `state` 数组编码成逗号分隔值，正式版使用多个同名查询参数。标签数组在正式版编码成一个 JSON 查询值。
 
 ### HTTP 返回状态与错误处理
 
@@ -91,7 +104,7 @@ print({"response_type": type(result).__name__, "status_code": result.api_metadat
 {'response_type': 'SandboxInfo', 'status_code': 204, 'sandbox_id': UNSET, 'timeout': UNSET}
 ```
 
-现行服务创建 Volume 和 Snapshot 可返回 HTTP 201 及真实资源 ID，正式版合同为 HTTP 200。预热池删除在两版都可返回 HTTP 202；按响应头和目标 ID 再查最终状态。收到写入回执解析错误时，请优先按 Team、资源 ID、唯一名称或源实例核查，直接重试可能再次创建资源。
+现行服务创建 Volume 和 Snapshot 可返回 HTTP 201 和真实资源 ID，正式版合同为 HTTP 200。预热池删除的 HTTP 202 表示已受理。十二月合同声明了响应头 `Location` 和 `Retry-After`，可从 `result.api_metadata.headers` 读取服务实际给出的值。确认释放时，用原 Team、模板和相同的读取权限查询详情，核实最终返回 HTTP 404 `WarmPoolNotFound`。收到写入回执解析错误时，请优先按 Team、资源 ID、唯一名称或源实例核查，直接重试可能再次创建资源。
 
 ### 旧实例如何交接
 
@@ -106,11 +119,13 @@ print({"response_type": type(result).__name__, "status_code": result.api_metadat
 
 preview 用 `template_id` 创建，支持 `timeout`、`env_vars`、`metadata` 和可表达的 `network`。更新现有实例时，一次传 `timeout` 或一组可表达的网络配置。组合更新、`idle_timeout`、`volume_mounts`、`client_token`、显式 IAM、入站/出口 VPC、Layer 挂载、治理标签在对应的 preview 操作中会于请求前报告限制。
 
-正式版创建须在 `template_id`、`template_name`、`snapshot_id`、`snapshot_name` 中选择一种来源。更新使用同一次 PATCH 设置时长、空闲计时、网络和挂载。挂载按 Team 中卷的 `name` 和实例内 `path` 填写。向网络规则提供敏感 Header、凭据替换时，返回模型仅公开可读的网络字段。普通用户元数据和环境变量中的键原样保留。正式版只有 Sandbox、Template、Snapshot 的创建声明 `client_token`；合同将 24 小时去重列为服务端条件，同一创建重试须复用原 token 和原参数。
+两版更新实例的 `network` 都会替换整组网络设置。提交时应带上要保留的现有规则。preview 可更新 `allow_internet_access`、`allow_out`、`deny_out` 和 `rules`，创建时还可设置 `allow_public_traffic`、`mask_request_host`。规则的 `transform` 可传 `headers`。`tls_skip_verify` 和 `header_value_replacements` 需要十二月合同。
+
+正式版创建须在 `template_id`、`template_name`、`snapshot_id`、`snapshot_name` 中选择一种来源。同一次 PATCH 可设置时长、空闲计时、网络和挂载。对于 `volume_mounts`，应按原顺序传入全部已有的 `name` 和 `path` 绑定，再在末尾追加要挂载的卷。省略整个字段会保留挂载。向网络规则提供敏感 Header、凭据替换时，返回模型仅公开可读的网络字段。普通用户元数据和环境变量中的键原样保留。正式版只有 Sandbox、Template、Snapshot 的创建声明 `client_token`；合同将 24 小时去重列为服务端条件，同一创建重试须复用原 token 和原参数。
 
 ### Template 创建与更新
 
-preview 的五个 Template 远端入口在发送请求前抛 `PreviewUnsupportedError`，列表在取第一页时报告。本地模板配方可用于生成普通模板的构建输入。正式版可提交创建、列举、获取、更新和删除，读取 `result.template.template_id`。常规模板创建用 `build_config.image` 及可选的 `steps=[{"type": ..., "args": ...}]`；构建网络在创建用 `build_config.vpc_config`，读取或更新用 `build_config.network_config`，单个交换机用 `v_switch_id`。普通模板运行时允许的 VPC 用 `runtime_config.allowed_vpcs`。Layer 模板使用其自身的构建分支，仓库认证凭据和镜像配置按该分支的合同填写。
+preview 的五个 Template 远端入口在发送前抛出 `PreviewUnsupportedError`，列表在取第一页时报告。杭州现行原生 POP 可以查询模板，其列表可能同时包含一代和二代模板，筛选与分页语义与十二月合同不同。在 preview 中可使用控制台已就绪模板的 ID 创建实例。本地模板配方可用于生成普通模板的构建输入。正式版可提交创建、列举、获取、更新和删除，读取 `result.template.template_id`。常规模板创建用 `build_config.image` 及可选的 `steps=[{"type": ..., "args": ...}]`；构建网络在创建用 `build_config.vpc_config`，读取或更新用 `build_config.network_config`，单个交换机用 `v_switch_id`。普通模板运行时允许的 VPC 用 `runtime_config.allowed_vpcs`。Layer 模板使用其自身的构建分支，仓库认证凭据和镜像配置按该分支的合同填写。
 
 ### 状态与实例数据面
 
@@ -136,6 +151,19 @@ print(result.stdout)
 ```
 
 上例中的三个连接值须来自同一实例。只使用命令或普通文件读写时可省略 `envd_direct_url`；生成供外部调用的文件 URL 时需提供已确认的文件地址。两个版本的 `commands`、`files`、`pty` 及原生句柄都遵循固定 E2B 接口。`files.write(remote_path, "a.txt")` 写入字符串内容。传输本机文件可将 `FileContent.open(local_path)` 打开的文件传给 `files.write`。
+
+### 命令流、文件和终端
+
+切换控制 API 后，命令、文件和 PTY 仍使用 E2B 2.51.0。已有应用需要核实运行位置、实例的 envd 版本和访问方式。下表是杭州真实实例上的表现。[数据方法输入与输出](data-examples.md) · [工作站命令流问题](https://github.com/Alibaba-Agent-Sandbox/agent-sandbox-python-sdk/issues/30)
+
+| 应用用法 | 两版共用的数据接口与已知条件 |
+| --- | --- |
+| 在后台命令运行时列出进程，或使用交互式终端 | preview 的同地域客户端完成了二代实例上的命令流和 PTY 场景。在工作站保持后台流打开时，同一客户端的 `commands.list(request_timeout=5)` 超时，另一个进程能列出同一 PID。官方 E2B 客户端也出现同样现象，原因仍待确认。迁移前请从应用实际运行的位置验证长连接。 |
+| 判断目录是否刚创建 | 同一路径连续调用两次 `files.make_dir()`，envd `0.5.2` 实际返回 `True, True`，二代 `0.6.1` 返回 `True, False`。应用若只需确认目录存在，可读取 `files.get_info(path).type`。 |
+| 在沙箱外使用上传和下载 URL | 在两代受保护实例上，仅访问签名文件 URL 均收到 403。向已核实的同一实例文件地址发送其 envd `X-Access-Token` 后，上传和下载成功。业务端口使用单独的流量令牌。 |
+| 使用目录监听选项 | E2B 要求 `include_entry` 至少使用 envd `0.6.3`，`allow_network_mounts` 至少使用 `0.6.4`。上述两代实例只覆盖了低版本拒绝的行为。 |
+
+十二月候选 SDK 的数据示例使用现行服务创建的实例，显式绑定该实例的真实 envd 版本、访问地址和令牌。十二月 POP 的创建或重连返回值能否直接用于完整业务链路，仍需在支持该版本的地域验证。
 
 ## 全部控制方法逐项对照
 
@@ -229,7 +257,7 @@ print(result.stdout)
 | `create` | 路径 `team_id*`；JSON `template_id*, capacity_policy*` | `WarmPoolCreateResult` | `POST /teams/{teamID}/warmPools`<br>`Team` 在路径，模板和容量策略在 `JSON` 中。 | `POST /teams/{teamId}/warmPools` |
 | `list` | 路径 `team_id*`；query `max_results, next_token` | `CloudPaginator[WarmPoolConfigInfo, WarmPoolPage]` | `GET /teams/{teamID}/warmPools`<br>两版都读配置摘要，末页的 `next_token` 在 `preview` 可缺省。 | `GET /teams/{teamId}/warmPools` |
 | `delete` | 路径 `team_id*, template_id*` | `OperationSuccessResult` | `DELETE /teams/{teamID}/warmPools/{templateID}`<br>`HTTP` 202 表示删除已受理。 | `DELETE /teams/{teamId}/warmPools/{templateId}` |
-| `get_info` | 路径 `team_id*, template_id*` | `WarmPoolGetResult` | `GET /teams/{teamID}/warmPools/{templateID}`<br>返回详情。`ready=0` 与缺少 `ready` 字段有不同含义。 | `GET /teams/{teamId}/warmPools/{templateId}` |
+| `get_info` | 路径 `team_id*, template_id*` | `WarmPoolGetResult` | `GET /teams/{teamID}/warmPools/{templateID}`<br>详情中 `ready`、`preparing`、`releasing` 的 0 表示数量为零。这三个计数、`capacity_observed_time` 和 `current_error` 均可返回 `None`（服务传 null）或 `UNSET`（服务省略）。 | `GET /teams/{teamId}/warmPools/{templateId}` |
 | `update` | 路径 `team_id*, template_id*`；JSON `capacity_policy*` | `WarmPoolUpdateResult` | `PUT /teams/{teamID}/warmPools/{templateID}`<br>容量策略随 `PUT` 提交；实际就绪数需读详情。 | `PUT /teams/{teamId}/warmPools/{templateId}` |
 
 ### ApiKey 来源限制的四种提交方式

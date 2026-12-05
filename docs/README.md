@@ -1,8 +1,8 @@
 # 使用 Agent Sandbox Python SDK 0.0.1
 
-`0.0.1` 分支的 Python 包版本为 `0.0.1`，导入名为 `agent_sandbox_sdk`。使用 Python 3.10 或更高版本，在该分支的源码根目录执行 `python -m pip install .`。如已取得对应 wheel，也可把本地 wheel 文件路径交给 `python -m pip install`。
+本指南使用面向 POP `2026-12-15` 的候选 SDK，要求 Python 3.10 或更高版本。请从候选源码根目录执行 `python -m pip install .`，或安装由同一源码构建的 wheel，导入名为 `agent_sandbox_sdk`。较早的源码也使用包版本 `0.0.1`，可通过 `Team.create` 和 `Team.list` 的签名识别。[候选版安装步骤](../README.md#从候选源码安装) · [区分两个同版本号的安装包](versions.md#安装和凭据)
 
-全部控制请求使用 `2026-12-15` 版 POP API。请在运行前将 `SANDBOX_POP_ENDPOINT` 设置为部署了这版 API 的地域主机名，先用团队列表确认接入。只有 `2026-08-20` 版控制服务的地域可继续选择 preview。每项输入、输出与跨版本改法见[控制方法参考](control.md)和[从 preview 迁移](versions.md)。
+将 `SANDBOX_POP_ENDPOINT` 设为阿里云已提供 `2026-12-15` API 的地域主机名。只读的团队查询可验证当前身份对该操作的权限及地域对该 API 版本的支持。各操作的字段、返回和迁移条件见[控制方法参考](control.md)和[从 preview 迁移](versions.md)。
 
 ## 查询云资源
 
@@ -41,9 +41,9 @@ except CloudApiError as exc:
 
 看到 `InvalidVersion` 时，请核实地域的 `2026-12-15` 服务可用性。仍使用旧地域服务的应用可留在 preview。
 
-## 在已部署新版 API 的端点创建实例
+## 在支持该 API 的地域创建实例
 
-本分支的控制调用均使用 RAM 凭据。需要具备所选 Team 的 Sandbox 创建、查询和删除权限，并提供该 Team 可用的模板 ID。新版创建来源可选 `template_id`、`template_name`、`snapshot_id` 或 `snapshot_name`，每次指定一种。下面的环境变量供示例读取。`SANDBOX_POP_ENDPOINT` 为服务提供方确认已部署新版 Sandbox API 的端点，`SANDBOX_TEAM_ID` 和 `SANDBOX_TEMPLATE_ID` 为有权使用的资源 ID。
+本分支的控制调用均使用 RAM 凭据。需要具备所选 Team 的 Sandbox 创建、查询和删除权限，并提供该 Team 可用的模板 ID。新版创建来源可选 `template_id`、`template_name`、`snapshot_id` 或 `snapshot_name`，每次指定一种。下面的环境变量供示例读取。`SANDBOX_POP_ENDPOINT` 为阿里云提供该版本 API 的地域主机名，`SANDBOX_TEAM_ID` 和 `SANDBOX_TEMPLATE_ID` 为有权使用的资源 ID。
 
 ```python
 import os
