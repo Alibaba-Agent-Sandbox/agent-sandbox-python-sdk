@@ -416,7 +416,64 @@
           "expr": "{'type': type(result).__name__, 'http': result.api_metadata.status_code}",
           "stdout": "{'type': 'OperationSuccessResult', 'http': 200}"
         }
-      ]
+      ],
+      "readiness_recheck": {
+        "separate_run": true,
+        "elapsed_seconds_ready_observed": 381,
+        "distinct_observed_projections": [
+          {
+            "action": "CreateTemplateCache",
+            "expr": "{'type': type(result).__name__, 'http': result.api_metadata.status_code, 'status': result.template_cache.status, 'progress': result.template_cache.progress}",
+            "stdout": "{'type': 'TemplateCacheCreateResult', 'http': 200, 'status': 'creating', 'progress': 0}"
+          },
+          {
+            "action": "DescribeTemplateCache",
+            "expr": "{'type': type(result).__name__, 'http': result.api_metadata.status_code, 'status': result.template_cache.status, 'progress': result.template_cache.progress}",
+            "stdout": "{'type': 'TemplateCacheGetResult', 'http': 200, 'status': 'creating', 'progress': 0}"
+          },
+          {
+            "action": "ListTemplateCache",
+            "expr": "{'type': type(rows).__name__, 'items': [{'type': type(item).__name__, 'status': item.status, 'progress': item.progress} for item in rows]}",
+            "stdout": "{'type': 'list', 'items': [{'type': 'TemplateCacheInfo', 'status': 'creating', 'progress': 0}]}"
+          },
+          {
+            "action": "AsyncDescribeTemplateCache",
+            "expr": "{'type': type(result).__name__, 'http': result.api_metadata.status_code, 'status': result.template_cache.status, 'progress': result.template_cache.progress}",
+            "stdout": "{'type': 'TemplateCacheGetResult', 'http': 200, 'status': 'creating', 'progress': 0}"
+          },
+          {
+            "action": "AsyncListTemplateCache",
+            "expr": "{'type': type(page).__name__, 'http': page.api_metadata.status_code, 'items': [{'type': type(item).__name__, 'status': item.status, 'progress': item.progress} for item in page.template_caches]}",
+            "stdout": "{'type': 'TemplateCachePage', 'http': 200, 'items': [{'type': 'TemplateCacheInfo', 'status': 'creating', 'progress': 0}]}"
+          },
+          {
+            "action": "AsyncListTemplateCache",
+            "expr": "{'type': type(page).__name__, 'http': page.api_metadata.status_code, 'items': [{'type': type(item).__name__, 'status': item.status, 'progress': item.progress} for item in page.template_caches]}",
+            "stdout": "{'type': 'TemplateCachePage', 'http': 200, 'items': []}"
+          },
+          {
+            "action": "DescribeTemplateCache",
+            "expr": "{'type': type(result).__name__, 'http': result.api_metadata.status_code, 'status': result.template_cache.status, 'progress': result.template_cache.progress, 'image_size_mb': result.template_cache.image_size_mb, 'status_reason': result.template_cache.status_reason}",
+            "stdout": "{'type': 'TemplateCacheGetResult', 'http': 200, 'status': 'creating', 'progress': 0, 'image_size_mb': 59, 'status_reason': 'The task is waiting for concurrency to become available.'}"
+          },
+          {
+            "action": "DescribeTemplateCache",
+            "expr": "{'type': type(result).__name__, 'http': result.api_metadata.status_code, 'status': result.template_cache.status, 'progress': result.template_cache.progress}",
+            "stdout": "{'type': 'TemplateCacheGetResult', 'http': 200, 'status': 'ready', 'progress': 100}"
+          },
+          {
+            "action": "ListTemplateCache",
+            "expr": "{'type': type(rows).__name__, 'items': [{'type': type(item).__name__, 'status': item.status, 'progress': item.progress} for item in rows]}",
+            "stdout": "{'type': 'list', 'items': [{'type': 'TemplateCacheInfo', 'status': 'ready', 'progress': 100}]}"
+          },
+          {
+            "action": "DeleteTemplateCache",
+            "expr": "{'type': type(result).__name__, 'http': result.api_metadata.status_code}",
+            "stdout": "{'type': 'OperationSuccessResult', 'http': 200}"
+          }
+        ],
+        "cleanup": "cache DELETE 200, independent detail 404 and filtered list empty; dedicated template DELETE 200, detail 404 and full Team list absent"
+      }
     }
   },
   "workstation_to_generation_two_envd": {
@@ -773,6 +830,376 @@
         "D04_health_http": 204
       },
       "version": "0.0.1rc0"
+    }
+  },
+  "same_region_to_generation_two_envd": {
+    "location": "Hangzhou, client inside a dedicated generation-two instance, via its public TLS gateway",
+    "run": {
+      "region": "cn-hangzhou",
+      "location": "inside temporary Express instance using its verified public TLS gateway",
+      "time": "2026-12-05T04:49:43+00:00",
+      "owned_instance": {
+        "create": 201,
+        "independent_get": 200,
+        "envd": "0.6.1"
+      },
+      "guest_preflight_stdout": "x86_64 3.10.12",
+      "uploaded.dependencies.zip": {
+        "bytes": 20059248,
+        "chunks": 39,
+        "sha256": "3388fb245448fd71e89fdcfd45540716a284089e06ce127b2e408c0b41e240e7"
+      },
+      "uploaded.region-runner.py": {
+        "bytes": 2934,
+        "chunks": 1,
+        "sha256": "70d2452d093dc13bd24751bf541463e8a1622ff1708be6faff2c9cab7ca9f16d"
+      },
+      "uploaded.envd_methods.py": {
+        "bytes": 23107,
+        "chunks": 1,
+        "sha256": "ada4878ce592250be6b697b9e17ea2f9a19d5241dea9d9d3d017b66802b0b040"
+      },
+      "uploaded.agent_sandbox_python_sdk-0.0.1rc0-py3-none-any.whl": {
+        "bytes": 72226,
+        "chunks": 1,
+        "sha256": "917c2bffadbe7492ea1c8be2b9dca0c309d56917ff8a5144e1764f8e8e785713"
+      },
+      "uploaded.checksums.json": {
+        "bytes": 385,
+        "chunks": 1,
+        "sha256": "6e74ccf97452f2df336641848b80ce5f98cae2a34bf59550e70d99249602a58f"
+      },
+      "started.json": {
+        "envd_version": "0.6.1",
+        "version_check_stdout": "0.0.1rc0 2.51.0 cpython 3.10.12",
+        "wheel_sha256": "917c2bffadbe7492ea1c8be2b9dca0c309d56917ff8a5144e1764f8e8e785713"
+      },
+      "final.json": {
+        "envd_version": "0.6.1",
+        "version_check_stdout": "0.0.1rc0 2.51.0 cpython 3.10.12",
+        "wheel_sha256": "917c2bffadbe7492ea1c8be2b9dca0c309d56917ff8a5144e1764f8e8e785713",
+        "workers": [
+          {
+            "errors": {},
+            "mode": "sync",
+            "returncode": 0
+          },
+          {
+            "errors": {},
+            "mode": "async",
+            "returncode": 0
+          }
+        ]
+      },
+      "envd.sync": {
+        "data_pass": 25,
+        "data_total": 25,
+        "helper_pass": 9,
+        "nonpasses": {},
+        "observations": {
+          "D02_authorized_http": 200,
+          "D02_url_only_http": 403,
+          "D03_authorized_http": 200,
+          "D03_stage": "url-with-instance-header",
+          "D03_url_only_http": 403,
+          "D04_health_http": 204
+        }
+      },
+      "envd.async": {
+        "data_pass": 25,
+        "data_total": 25,
+        "helper_pass": 8,
+        "nonpasses": {},
+        "observations": {
+          "D02_authorized_http": 200,
+          "D02_url_only_http": 403,
+          "D03_authorized_http": 200,
+          "D03_stage": "url-with-instance-header",
+          "D03_url_only_http": 403,
+          "D04_health_http": 204
+        }
+      },
+      "delete": 204,
+      "independent_cleanup_get": 404
+    },
+    "methods": {
+      "sync": {
+        "binding": "current-response",
+        "envd_version": "0.6.1",
+        "methods": {
+          "D01": {
+            "status": "PASS"
+          },
+          "D02": {
+            "authorized_http": 200,
+            "status": "PASS",
+            "url_only_http": 403
+          },
+          "D03": {
+            "authorized_http": 200,
+            "status": "PASS",
+            "url_only_http": 403
+          },
+          "D04": {
+            "health_http": 204,
+            "status": "PASS"
+          },
+          "D05": {
+            "status": "PASS"
+          },
+          "D06": {
+            "status": "PASS"
+          },
+          "D07": {
+            "status": "PASS"
+          },
+          "D08": {
+            "status": "PASS"
+          },
+          "D09": {
+            "status": "PASS"
+          },
+          "D10": {
+            "status": "PASS"
+          },
+          "D11": {
+            "status": "PASS"
+          },
+          "D12": {
+            "status": "PASS"
+          },
+          "D13": {
+            "status": "PASS"
+          },
+          "D14": {
+            "status": "PASS"
+          },
+          "D15": {
+            "status": "PASS"
+          },
+          "D16": {
+            "status": "PASS"
+          },
+          "D17": {
+            "status": "PASS"
+          },
+          "D18": {
+            "status": "PASS"
+          },
+          "D19": {
+            "status": "PASS"
+          },
+          "D20": {
+            "status": "PASS"
+          },
+          "D21": {
+            "status": "PASS"
+          },
+          "D22": {
+            "status": "PASS"
+          },
+          "D23": {
+            "status": "PASS"
+          },
+          "D24": {
+            "status": "PASS"
+          },
+          "D25": {
+            "status": "PASS"
+          },
+          "H01": {
+            "status": "PASS"
+          },
+          "H02": {
+            "status": "PASS"
+          },
+          "H03": {
+            "status": "PASS"
+          },
+          "H04": {
+            "status": "PASS"
+          },
+          "H05": {
+            "status": "PASS"
+          },
+          "H06": {
+            "status": "PASS"
+          },
+          "H07": {
+            "status": "PASS"
+          },
+          "H08": {
+            "status": "PASS"
+          },
+          "H09": {
+            "status": "N/A"
+          },
+          "H10": {
+            "scope": "local-output-model",
+            "status": "PASS"
+          }
+        },
+        "mode": "sync",
+        "observations": {
+          "D02_authorized_http": 200,
+          "D02_url_only_http": 403,
+          "D03_authorized_http": 200,
+          "D03_stage": "url-with-instance-header",
+          "D03_url_only_http": 403,
+          "D04_health_http": 204
+        },
+        "version": "0.0.1rc0"
+      },
+      "async": {
+        "binding": "current-response",
+        "envd_version": "0.6.1",
+        "methods": {
+          "D01": {
+            "status": "PASS"
+          },
+          "D02": {
+            "authorized_http": 200,
+            "status": "PASS",
+            "url_only_http": 403
+          },
+          "D03": {
+            "authorized_http": 200,
+            "status": "PASS",
+            "url_only_http": 403
+          },
+          "D04": {
+            "health_http": 204,
+            "status": "PASS"
+          },
+          "D05": {
+            "status": "PASS"
+          },
+          "D06": {
+            "status": "PASS"
+          },
+          "D07": {
+            "status": "PASS"
+          },
+          "D08": {
+            "status": "PASS"
+          },
+          "D09": {
+            "status": "PASS"
+          },
+          "D10": {
+            "status": "PASS"
+          },
+          "D11": {
+            "status": "PASS"
+          },
+          "D12": {
+            "status": "PASS"
+          },
+          "D13": {
+            "status": "PASS"
+          },
+          "D14": {
+            "status": "PASS"
+          },
+          "D15": {
+            "status": "PASS"
+          },
+          "D16": {
+            "status": "PASS"
+          },
+          "D17": {
+            "status": "PASS"
+          },
+          "D18": {
+            "status": "PASS"
+          },
+          "D19": {
+            "status": "PASS"
+          },
+          "D20": {
+            "status": "PASS"
+          },
+          "D21": {
+            "status": "PASS"
+          },
+          "D22": {
+            "status": "PASS"
+          },
+          "D23": {
+            "status": "PASS"
+          },
+          "D24": {
+            "status": "PASS"
+          },
+          "D25": {
+            "status": "PASS"
+          },
+          "H01": {
+            "status": "PASS"
+          },
+          "H02": {
+            "status": "PASS"
+          },
+          "H03": {
+            "status": "PASS"
+          },
+          "H04": {
+            "status": "PASS"
+          },
+          "H05": {
+            "status": "PASS"
+          },
+          "H06": {
+            "status": "PASS"
+          },
+          "H07": {
+            "status": "N/A"
+          },
+          "H08": {
+            "status": "N/A"
+          },
+          "H09": {
+            "status": "PASS"
+          },
+          "H10": {
+            "scope": "local-output-model",
+            "status": "PASS"
+          }
+        },
+        "mode": "async",
+        "observations": {
+          "D02_authorized_http": 200,
+          "D02_url_only_http": 403,
+          "D03_authorized_http": 200,
+          "D03_stage": "url-with-instance-header",
+          "D03_url_only_http": 403,
+          "D04_health_http": 204
+        },
+        "version": "0.0.1rc0"
+      }
+    },
+    "earlier_transfer_failure_and_cleanup": {
+      "region": "cn-hangzhou",
+      "location": "inside temporary Express instance using its verified public TLS gateway",
+      "time": "2026-12-05T04:48:00+00:00",
+      "owned_instance": {
+        "create": 201,
+        "independent_get": 200,
+        "envd": "0.6.1"
+      },
+      "guest_preflight_stdout": "x86_64 3.10.12",
+      "error": {
+        "type": "ConnectError",
+        "status": null,
+        "frames": [
+          "_client.py:1014",
+          "default.py:249",
+          "contextlib.py:158",
+          "default.py:118"
+        ]
+      },
+      "delete": 204,
+      "independent_cleanup_get": 404
     }
   },
   "same_identity_signed_Team_list_stdout": [

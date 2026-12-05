@@ -1096,7 +1096,7 @@ print({'type': type(result).__name__, 'http': result.api_metadata.status_code,
 **返回类型**　`CloudPaginator[TemplateCacheInfo, TemplateCachePage]`。
 
 ```python
-pages = client.TemplateCache.list(team_id=team_id, template_id=template_id, status="creating")
+pages = client.TemplateCache.list(team_id=team_id, template_id=template_id, status="ready")
 rows = []
 while pages.has_next:
     rows.extend(pages.next_items())
@@ -1107,7 +1107,7 @@ print({'type': type(rows).__name__,
 **杭州服务实测输出**
 
 ```text
-{'type': 'list', 'items': [{'type': 'TemplateCacheInfo', 'status': 'creating', 'progress': 0}]}
+{'type': 'list', 'items': [{'type': 'TemplateCacheInfo', 'status': 'ready', 'progress': 100}]}
 ```
 
 | Python 参数 | API 字段和位置 | 类型或结构 | 传参 | 约束 |
@@ -1134,6 +1134,12 @@ print({'type': type(result).__name__, 'http': result.api_metadata.status_code,
 
 ```text
 {'type': 'TemplateCacheGetResult', 'http': 200, 'status': 'creating', 'progress': 0}
+```
+
+缓存就绪后，再次执行同一个查询，实际输出为
+
+```text
+{'type': 'TemplateCacheGetResult', 'http': 200, 'status': 'ready', 'progress': 100}
 ```
 
 | Python 参数 | API 字段和位置 | 类型或结构 | 传参 | 约束 |
