@@ -1,6 +1,6 @@
 # 从 0.0.1-preview 迁移到 0.0.1
 
-两版均要求 Python 3.10+，导入名均为 `agent_sandbox_sdk`。本文对照 preview 安装包 `0.0.1rc0`（源码 `6afa95a`）与本目录对应的 `0.0.1` 实现。新版全部云资源，包括 Team、Quota 和 Volume，都使用 POP API `2026-12-15`。请确认阿里云在所选地域已提供该版本。[Preview 源码](https://github.com/Alibaba-Agent-Sandbox/agent-sandbox-python-sdk/tree/6afa95aca7795403df6392fc3550a465f6c0d0ba)
+两版均要求 Python 3.10+，导入名均为 `agent_sandbox_sdk`。本文对照所列源码构建的 preview 安装包 `0.0.1rc0` 与本目录对应的 `0.0.1` 实现。新版全部云资源，包括 Team、Quota 和 Volume，都使用 POP API `2026-12-15`。请确认阿里云在所选地域已提供该版本。[Preview 源码](https://github.com/Alibaba-Agent-Sandbox/agent-sandbox-python-sdk/tree/a6b9328f93585114026087d737111a7522952e1f)
 
 | 需要迁移的部分 | preview | 0.0.1 |
 | --- | --- | --- |
@@ -112,9 +112,9 @@ print(new.team.name)
 
 | 对象 / 操作 | preview 中实际可读或可写的值 | 迁移到 0.0.1 |
 | --- | --- | --- |
-| Sandbox 详情、列表的规格 | `CurrentSandboxInfo` 公开 `sandbox_id/state/template_id/started_at/end_at/envd_version/metadata`，其余响应字段保留原始 wire 键在 `extra_fields`。没有标准化的 CPU、内存、磁盘属性。 | `SandboxInfo.cpu` 是实例实际 vCPU 数，可为小数。`memory_size`、`disk_size` 都是 **MB 整数**。历史实例缺失时为 `UNSET`。`team_id/state/on_timeout/auto_resume` 随实例身份返回；详情和列表均没有 `envd_version`。`metadata` 省略时为 `UNSET`；在旧版详情它还可能是显式 `None`。不要由模板默认规格或实例健康状态代填。 |
-| Sandbox 连接与分页 | `sb.result` 为 `CurrentSandboxConnection`，直接读 `.sandbox_id/.domain/.envd_version/.envd_access_token`；列表实体是数组，续页取响应头 `x-next-token`。 | `sb.result.sandbox.sandbox_id/domain/access_token` 位于连接信封内，同时带可选 `traffic_access_token`。`sb.sandbox_id` 仍可直接读。列表取 JSON `sandboxes/maxResults/nextToken`，SDK 分页器负责续页。 |
-| Sandbox 出站网络 | `network.rules[host][0].transform.headers` 可传整组 Header。创建的 `network.allow_internet_access` 转为旧请求的顶层开关；更新仅能选网络一组。preview 会拒绝 `tls_skip_verify`、`header_value_replacements`。 | 创建和更新均可提交 `rules[host][0].transform`，额外支持 `tls_skip_verify`、`header_value_replacements=[{"placeholder": ..., "value": ...}]`。使用跳过 TLS 校验的选项要按合同指明 HTTPS 目标端口。读取的 `sandbox.network` 只列 `allow_public_traffic/mask_request_host/allow_internet_access/allow_out/deny_out`；写入的替换内容、秘密及完整规则无对应读属性。 |
+| Sandbox 详情、列表的规格 | 从 `CurrentSandboxInfo` 读取 `cpu_count`（整数核）、`memory_mb` 和 `disk_size_mb`（固定 E2B 合同标为 MiB）。三个属性分别对应 `cpuCount`、`memoryMB` 和 `diskSizeMB`。缺失时为 `UNSET`，显式空值为 `None`。使用早期 `6afa95a` 安装包时可从 `info.extra_fields` 按这三个原键读取。 | 从 `SandboxInfo` 读取 `cpu`（实际 vCPU 核数，可为小数）、`memory_size` 和 `disk_size`（目标合同标为 MB 整数）。两版各自返回服务报告的数值。历史记录缺少规格时为 `UNSET`。`team_id/state/on_timeout/auto_resume` 随实例身份返回。详情、列表均无 `envd_version`。`metadata` 缺失时为 `UNSET`，preview 详情还可能返回显式 `None`。 |
+| Sandbox 连接与分页 | 创建或重连后从 `sb.result` 读取 `sandbox_id`、`domain`、`envd_version`、`envd_access_token`。回执中的 `templateID/clientID/alias` 分别读作 `template_id/client_id/alias`。列表响应是数组，续页游标在响应头 `x-next-token`。 | `sb.result.sandbox` 包含 `sandbox_id`、`domain`、`access_token` 和可选的 `template_id`、`template_name`、`traffic_access_token`。目标连接模型没有 preview 的 `client_id`、`alias`。`sb.sandbox_id` 在两版均可直接读。列表从 JSON `sandboxes/maxResults/nextToken` 读取，SDK 分页器负责续页。 |
+| Sandbox 出站网络 | 创建时 `network.allow_internet_access` 转为旧请求的顶层开关。更新一次只提交一组网络配置。服务返回规则时，从 `info.network.rules[host][0]["transform"]["headers"]` 读取 Header 字典，目标主机和 Header 名保留原始拼写。preview 会拒绝写入 `tls_skip_verify`、`header_value_replacements`。 | 创建和更新可提交 `rules[host][0].transform`，额外支持 `tls_skip_verify`、`header_value_replacements=[{"placeholder": ..., "value": ...}]`。使用跳过 TLS 校验的选项要按合同指明 HTTPS 目标端口。读取的 `sandbox.network` 只列 `allow_public_traffic/mask_request_host/allow_internet_access/allow_out/deny_out`。写入的替换内容、秘密及完整规则无对应读属性。 |
 | Sandbox IAM / VPC / 挂载 | preview 不能以 `metadata` 保留键或 `@fc.sandbox.identity` 网络规则携带平台身份，亦不提交 `iam`、端口转发 VPC、卷或 Layer 挂载。 | `iam.managed_identity.name` 必填，可配置 `session_policy/role_domains/fail_strategy/oauth`；OAuth 的 `m2m/user_federation` 分支包含对应 provider 配置。此身份在创建时设置。`ingress_vpc_config` 用于端口转发、`egress_vpc_config` 用于出口，使用 `vpc_id/security_group_id/v_switch_ids`。`volume_mounts=[{"name": ..., "path": ...}]` 使用卷名和实例内路径；`layer_template_mounts=[{"mount_dir": ..., "layer_templates": [{"layer_template_id": ...}]}]` 使用 Layer 模板 ID。这些写入结构没有逐项出现在 Sandbox 详情中。 |
 | 治理标签与用户 metadata | preview 的 Snapshot 创建/列表筛选接收 `resource_tags=[{"key": ..., "value": ...}]`，返回的 Snapshot 标签已是 `tag_key/tag_value`。模板的旧预留输入也使用 `key/value`；Sandbox preview 不能按治理标签创建/过滤。 | 写入或筛选 Snapshot、Template、Sandbox 均使用 `[{"tag_key": "app", "tag_value": "reports"}]`，wire 为 `tagKey/tagValue`。Sandbox 的标签对象要求两个字段同时提供。Template 和 Snapshot 列表筛选的两个子字段在 schema 中均可省略。这三个列表都把整组标签编码成单个 JSON query 值。收到的条目读 `.tag_key/.tag_value`。`metadata`、`env_vars` 仍是用户自定义的字符串字典，里面的键保持原样。 |
 | 普通 Template 构建 / 镜像仓库 | 旧预留构建配置有 `acr_instance_id` 和 `registry_config.network_config`，旧步骤类型曾列出 `force`。本地配方可组成 `type/args`。 | 服务根据 `build_config.image` 解析 ACR，移除 `acr_instance_id`。创建时将构建网络放到 `build_config.vpc_config`；更新/读回则为 `build_config.network_config`。这处网络使用单个 `v_switch_id`。普通模板写入的 `registry_config` 可含 `auth_config.user_name/password`、`cert_config.insecure`；读对象没有 `registry_config`。步骤只接收 `type/args`，`os_type` 仅在创建时设定。 |
@@ -185,7 +185,19 @@ print(detail.template.name, detail.template.status.state)
 | `snapshotting`、`snapshot_failed` | 仍分别显示相应状态。 |
 | `terminated` | 现行详情返回 404，列表显式查询终态时可能可见。目标详情/列表可返回仍保留的终态记录，目标列表默认包括可见终态。两版查询均需考虑传播延迟。 |
 
-目标创建/连接返回 `Sandbox` 或 `AsyncSandbox` 管理句柄。`sb.result.sandbox` 是协议连接资源；`access_token` 用于 envd，`traffic_access_token` 用于受保护业务端口。目标合同只返回基础 `domain`，未给出真实 envd 版本和完整的服务/文件路由。请从部署方取得同一实例的可信值，再在本地绑定。禁止凭实测过的其他模板给实例写死 `0.5.2` 或 `0.6.1`。
+创建或重连后，两版都返回 `Sandbox` 或 `AsyncSandbox`。下面分别读取已有句柄的同一组标识。
+
+```python
+# preview 环境，sb 是 create 或 connect 返回的实例
+print(sb.result.sandbox_id, sb.result.template_id)
+
+# 0.0.1 环境，sb 是该版本 create 或 connect 返回的实例
+print(sb.result.sandbox.sandbox_id, sb.result.sandbox.template_id)
+```
+
+preview 按兼容服务实际返回的 `templateID` 取值。即使用目录中的模板 ID 创建，回执也可能给出 `base` 等模板名称。需要操作模板资源时，请核对同一 Team 在控制台或模板资源详情中给出的 ID。0.0.1 从 POP 响应读取 `templateId`，此字段可省略。
+
+0.0.1 连接资源的 `access_token` 用于 envd，`traffic_access_token` 用于受保护业务端口。目标合同返回基础 `domain`。绑定数据接口还需要可信来源提供的同一实例 envd 版本和完整服务、文件路由。
 
 ```python
 control = after.Sandbox.connect(team_id=team_id, sandbox_id=sandbox_id)
