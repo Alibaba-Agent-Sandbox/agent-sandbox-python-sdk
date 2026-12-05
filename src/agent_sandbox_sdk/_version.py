@@ -1,6 +1,5 @@
-"""The release branch selects one control backend for the installed distribution."""
+"""Installed Python distribution version."""
 
 from importlib.metadata import version
 
 __version__ = version("agent-sandbox-python-sdk")
-TARGET_API = False

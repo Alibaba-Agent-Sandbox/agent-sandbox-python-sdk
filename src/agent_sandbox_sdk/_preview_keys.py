@@ -57,11 +57,12 @@ class _Candidates:
 
     def add(self, items, result):
         self.page_number += 1
-        if (result.page_number != self.page_number
-                or self.total is not None and self.total != result.total
-                or len(self.ids) + len(items) > result.total):
+        envelope = result.api_metadata.envelope_fields
+        number, total = envelope.get("pageNumber"), envelope.get("total")
+        if (type(number) is not int or number != self.page_number or type(total) is not int
+                or self.total is not None and self.total != total or len(self.ids) + len(items) > total):
             raise PreviewTeamKeyError("The Team API key list changed or skipped a page; repeat the lookup")
-        self.total = result.total
+        self.total = total
         for key in items:
             usable = _usable(key, self.team_id)
             if key.api_key_id in self.ids:
@@ -141,7 +142,7 @@ class PreviewTeamKeys:
         if not isinstance(team_id, str) or not team_id.strip():
             raise ValueError("team_id is required to resolve a preview API key")
         keys = self._client.ApiKey
-        pages = keys.list(team_id=team_id, status="active", page_number=1, page_size=100,
+        pages = keys.list(team_id=team_id, status="active", max_results=100,
                           request_timeout=request_timeout)
         candidates = self._candidates(team_id)
         while pages.has_next:
@@ -149,9 +150,9 @@ class PreviewTeamKeys:
             candidates.add(items, pages.last_result)
         selected = candidates.result()
         if selected is not None:
-            return self._value(keys.get_info(selected, request_timeout=request_timeout), team_id, selected)
+            return self._value(keys.get_info(selected, team_id=team_id, request_timeout=request_timeout), team_id, selected)
         self._claim_creation(team_id)
-        response = keys.create(team_id=team_id, api_key_name="agent-sandbox-sdk-preview",
+        response = keys.create(team_id=team_id, name="agent-sandbox-sdk-preview",
                                request_timeout=request_timeout)
         return self._value(response, team_id)
 
@@ -159,7 +160,7 @@ class PreviewTeamKeys:
         if not isinstance(team_id, str) or not team_id.strip():
             raise ValueError("team_id is required to resolve a preview API key")
         keys = self._client.AsyncApiKey
-        pages = keys.list(team_id=team_id, status="active", page_number=1, page_size=100,
+        pages = keys.list(team_id=team_id, status="active", max_results=100,
                           request_timeout=request_timeout)
         candidates = self._candidates(team_id)
         while pages.has_next:
@@ -167,8 +168,8 @@ class PreviewTeamKeys:
             candidates.add(items, pages.last_result)
         selected = candidates.result()
         if selected is not None:
-            return self._value(await keys.get_info(selected, request_timeout=request_timeout), team_id, selected)
+            return self._value(await keys.get_info(selected, team_id=team_id, request_timeout=request_timeout), team_id, selected)
         self._claim_creation(team_id)
-        response = await keys.create(team_id=team_id, api_key_name="agent-sandbox-sdk-preview",
+        response = await keys.create(team_id=team_id, name="agent-sandbox-sdk-preview",
                                      request_timeout=request_timeout)
         return self._value(response, team_id)

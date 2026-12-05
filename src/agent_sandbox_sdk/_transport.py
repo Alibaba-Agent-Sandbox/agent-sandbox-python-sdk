@@ -14,9 +14,8 @@ from alibabacloud_credentials.client import Client as CredentialClient
 from alibabacloud_tea_openapi.utils import Utils, get_canonicalized_headers, signature_method
 from darabonba.request import DaraRequest
 
-from . import _version
 from ._common import UNSET
-from ._schema_data import OPERATIONS
+from ._native_schema import OPERATIONS
 
 
 _API_VERSION = "2026-08-20"
@@ -31,15 +30,12 @@ _RESERVED_HEADERS = {
     "x-acs-credentials-provider", "x-acs-zero-trust-idtoken", "x-acs-ram-auth-context",
 }
 _PREVIEW_LIMITS = {
-    **dict.fromkeys(("createSandbox", "listSandboxesV2", "getSandboxV2", "deleteSandbox",
-                     "updateSandbox", "pauseSandbox", "connectSandbox"),
-                    "set sandbox_endpoint for the current Team-key service when using a custom POP origin"),
-    "allocateSandboxL4Endpoint": "the current public contract has no equivalent POP L4 allocation operation",
-    "createTemplateV2": "the current create API cannot return the required complete template and plan",
-    "getTemplateV2": "the SDK cannot read a template and its plan with resource-level RAM authorization",
-    "listTemplatesV2": "the SDK cannot list templates and their plans with resource-level RAM authorization",
-    "deleteTemplateV2": "the current delete contract does not establish the required scoped RAM and reference checks",
-    "updateTemplateV2": "this method rejects template updates locally before sending a request",
+    "AllocateSandboxL4Endpoint": "the current service has no equivalent L4 allocation",
+    "CreateTemplate": "template creation with the required Team scope is unavailable",
+    "GetTemplate": "scoped template details are unavailable",
+    "ListTemplates": "scoped template listing is unavailable",
+    "DeleteTemplate": "scoped template deletion and its reference checks are unavailable",
+    "UpdateTemplate": "scoped template updates are unavailable",
 }
 
 
@@ -86,10 +82,7 @@ def _path_segment(value: str) -> str:
 def _query_pairs(operation_id: str, query: dict) -> list[tuple[str, str]]:
     pairs = []
     for key, value in sorted(query.items()):
-        if operation_id == "listSandboxesV2" and key == "state":
-            # OpenAPI form/explode=true. Repeating state= preserves filter values.
-            pairs.extend((key, item) for item in value)
-        elif isinstance(value, (list, dict, bool)):
+        if isinstance(value, (list, dict, bool)):
             pairs.append((key, json.dumps(value, ensure_ascii=False, separators=(",", ":"), allow_nan=False)))
         else:
             pairs.append((key, str(value)))
@@ -181,8 +174,9 @@ class Transport:
 
     def _prepare(self, operation_id, path, query, body, headers):
         operation = OPERATIONS[operation_id]
-        if not _version.TARGET_API and operation_id in _PREVIEW_LIMITS:
-            raise PreviewUnsupportedError(operation_id)
+        from ._control import validate_native_request
+
+        validate_native_request(operation_id, path, query, body)
         pathname = operation["path"].format_map({k: _path_segment(v) for k, v in path.items()})
         pairs = _query_pairs(operation_id, query)
         encoded_query = urlencode(pairs, quote_via=quote, safe="~").encode("ascii")

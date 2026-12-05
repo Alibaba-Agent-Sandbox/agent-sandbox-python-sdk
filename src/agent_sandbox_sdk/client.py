@@ -9,13 +9,13 @@ from typing import Optional
 from alibabacloud_credentials.client import Client as CredentialClient
 
 from . import _resources as resources
+from ._common import UNSET
 from ._control import CloudResponseContractError
-from ._data import AsyncSandboxData, CurrentSandboxConnection, SandboxData
+from ._data import AsyncSandboxData, SandboxData
 from ._models import SandboxConnectionResult
 from ._preview_control import CurrentSandboxApi
 from ._recipe import TemplateBuilder
 from ._transport import Transport
-from ._version import TARGET_API
 
 
 class _InstanceOperation:
@@ -69,34 +69,20 @@ class _SandboxHandle:
 
     @classmethod
     def _from_control_result(cls, result, *, team_id, sandbox_id=None, connection_data=None):
-        if result.sandbox.team_id != team_id:
-            raise CloudResponseContractError("$.sandbox.teamID", result.api_metadata)
+        if result.sandbox.team_id is not UNSET and result.sandbox.team_id != team_id:
+            raise CloudResponseContractError("$.sandbox.teamId", result.api_metadata)
         if sandbox_id is not None and result.sandbox.sandbox_id != sandbox_id:
-            raise CloudResponseContractError("$.sandbox.sandboxID", result.api_metadata)
+            raise CloudResponseContractError("$.sandbox.sandboxId", result.api_metadata)
         instance = cls.__new__(cls)
-        instance._bind_data(result, **(connection_data or {}))
+        instance._bind_data(result, control_team_id=team_id, **(connection_data or {}))
         return instance
 
 
-class _PreviewSandboxHandle(_SandboxHandle):
-    def __init__(
-        self, *, connection: SandboxConnectionResult | CurrentSandboxConnection,
-        envd_url: str, envd_version: Optional[str] = None, envd_direct_url: Optional[str] = None,
-    ) -> None:
-        if not isinstance(connection, CurrentSandboxConnection) and envd_version is None:
-            raise TypeError("envd_version is required when binding a SandboxConnectionResult")
-        self._bind_data(connection, envd_version=envd_version,
-                        envd_url=envd_url, envd_direct_url=envd_direct_url)
-
-
-_HandleBase = _SandboxHandle if TARGET_API else _PreviewSandboxHandle
-
-
-class Sandbox(_HandleBase, SandboxData, resources.Sandbox):
+class Sandbox(_SandboxHandle, SandboxData, resources.Sandbox):
     """A synchronous managed sandbox, optionally bound to an envd connection."""
 
 
-class AsyncSandbox(_HandleBase, AsyncSandboxData, resources.AsyncSandbox):
+class AsyncSandbox(_SandboxHandle, AsyncSandboxData, resources.AsyncSandbox):
     """An asynchronous managed sandbox, optionally bound to an envd connection."""
 
 

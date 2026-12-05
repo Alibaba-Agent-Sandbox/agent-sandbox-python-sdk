@@ -10,7 +10,6 @@ import pytest
 from alibabacloud_credentials.client import Client as CredentialClient
 from alibabacloud_credentials.models import Config
 
-from agent_sandbox_sdk import _version
 from agent_sandbox_sdk._common import UNSET
 from agent_sandbox_sdk._transport import PreviewUnsupportedError, Transport
 
@@ -115,25 +114,6 @@ def test_snapshot_native_route_and_json_queries(listener, use_async):
     check_signature(captures[0])
 
 
-def test_target_repeated_states_and_tags_signed_together(listener, monkeypatch):
-    monkeypatch.setattr(_version, "TARGET_API", True)
-    endpoint, replies, captures = listener
-    replies.append((200, {}, b'{"sandboxes":[]}'))
-    invoke(Transport(endpoint, credential()), "listSandboxesV2",
-           path={"teamID": "team/a"}, query={
-               "state": ["running", "paused"], "templateID": "a b",
-               "resourceTags": [{"key": "k", "value": "空格"}],
-           })
-    _, path, _, body = captures[0]
-    assert urlsplit(path).path == "/pop/2026-08-20/teams/team%2Fa/sandboxes"
-    assert parse_qs(urlsplit(path).query) == {
-        "state": ["running", "paused"], "templateID": ["a b"],
-        "resourceTags": ['[{"key":"k","value":"空格"}]'],
-    }
-    assert body == b""
-    check_signature(captures[0])
-
-
 def test_distinct_empty_bodies_and_no_automatic_redirect(listener):
     endpoint, replies, captures = listener
     transport = Transport(endpoint, credential())
@@ -151,21 +131,6 @@ def test_distinct_empty_bodies_and_no_automatic_redirect(listener):
     assert [c[3] for c in captures] == [b"", b"{}", b""]
     for request in captures:
         check_signature(request)
-
-
-def test_preview_rejects_incompatible_operations_before_authorizing_or_sending(listener, monkeypatch):
-    monkeypatch.setattr(_version, "TARGET_API", False)
-    endpoint, _, captures = listener
-    # This object cannot sign; a credential lookup here would fail the test.
-    transport = Transport(endpoint, object())
-    for operation in ("createSandbox", "listSandboxesV2", "getSandboxV2", "deleteSandbox",
-                      "updateSandbox", "pauseSandbox", "connectSandbox", "allocateSandboxL4Endpoint",
-                      "createTemplateV2", "listTemplatesV2", "deleteTemplateV2", "getTemplateV2",
-                      "updateTemplateV2"):
-        with pytest.raises(PreviewUnsupportedError) as error:
-            invoke(transport, operation)
-        assert error.value.operation_id == operation and error.value.reason
-    assert not captures
 
 
 @pytest.mark.parametrize("endpoint", [

@@ -14,7 +14,7 @@ import pytest
 from alibabacloud_credentials.client import Client as CredentialClient
 from alibabacloud_credentials.models import Config
 
-from agent_sandbox_sdk import AgentSandbox, CloudApiError
+from agent_sandbox_sdk import AgentSandbox, CloudApiError, CloudResponseContractError
 from agent_sandbox_sdk._preview_keys import PreviewTeamKeyError, PreviewTeamKeys
 
 
@@ -23,8 +23,13 @@ def row(identity="one", **fields):
 
 
 def page(*items, number=1, total=None):
-    return {"apiKeys": list(items), "pageNumber": number, "pageSize": max(1, len(items)),
+    return {"apiKeys": list(items), "pageNumber": number, "pageSize": 100,
             "total": len(items) if total is None else total}
+
+
+def full_first_page(first):
+    other_items = [row(f"inactive-{i}", status="inactive") for i in range(99)]
+    return page(first, *other_items, total=101)
 
 
 def detail(**changes):
@@ -62,8 +67,8 @@ def resolve(resolver, direction):
 
 @pytest.mark.parametrize("direction", ["sync", "async"])
 def test_scoped_key_uses_all_pages_then_validates_detail(direction):
-    client, calls = sdk(page(row("expired", expireTime="2000-01-01T00:00:00Z"), total=2),
-                        page(row(), number=2, total=2), detail())
+    client, calls = sdk(full_first_page(row("expired", expireTime="2000-01-01T00:00:00Z")),
+                        page(row(), number=2, total=101), detail())
     value = resolve(PreviewTeamKeys(client), direction)
     assert value == "e2b_local-test-only"
     assert [(mode, action) for mode, action, _ in calls] == [
@@ -78,21 +83,21 @@ def test_scoped_key_uses_all_pages_then_validates_detail(direction):
 @pytest.mark.parametrize("responses,expected", [
     ([page()], "No active"),
     ([page(row("a"), row("b"))], "Multiple active"),
-    ([page(row(teamID="unrelated"))], "requested Team"),
+    ([page(row(teamID="unrelated"))], "$.apiKey.teamID"),
     ([page(row(status="unknown"))], "active"),
     ([page(row(expireTime="2027-01-01T00:00:00"))], "expiry"),
     ([page(row(expireTime="2027-01-01T00:00Z"))], "expiry"),
     ([page(row(expireTime="2027-01-01T00:00:00+00:60"))], "expiry"),
     ([page(row(expireTime="not-a-time"))], "expiry"),
-    ([page(row(), number=2)], "changed or skipped"),
-    ([page(row("a", status="inactive"), total=2),
-      page(row("a", status="inactive"), number=2, total=2)], "repeated"),
-    ([page(row("a", status="inactive"), total=2),
-      page(row(), number=2, total=3)], "changed or skipped"),
+    ([page(row(), number=2)], "$.pagination"),
+    ([full_first_page(row("a", status="inactive")),
+      page(row("a", status="inactive"), number=2, total=101)], "repeated"),
+    ([full_first_page(row("a", status="inactive")),
+      page(row(), row("late", status="inactive"), number=2, total=102)], "changed or skipped"),
     ([page(row()), detail(apiKeyValue="e2b_demo****mask")], "usable plaintext"),
     ([page(row()), {"apiKey": row()}], "usable plaintext"),
-    ([page(row()), detail(teamID="unrelated")], "requested Team"),
-    ([page(row()), detail(apiKeyID="other")], "identity"),
+    ([page(row()), detail(teamID="unrelated")], "$.apiKey.teamID"),
+    ([page(row()), detail(apiKeyID="other")], "$.apiKey.apiKeyID"),
     ([page(row()), detail(status="inactive")], "identity"),
     ([page(row()), detail(expireTime="2000-01-01T00:00:00+00:00")], "identity"),
 ])
@@ -101,8 +106,13 @@ def test_unusable_or_ambiguous_keys_raise_without_mutation(direction, responses,
     # Even with permission to provision, invalid/masked/ambiguous existing keys
     # cannot trigger a reset, creation or a try at a different identity.
     allow_creation = expected != "No active"
-    with pytest.raises(PreviewTeamKeyError, match=expected) as error:
-        resolve(PreviewTeamKeys(client, create_if_missing=allow_creation), direction)
+    if expected.startswith("$."):
+        with pytest.raises(CloudResponseContractError) as error:
+            resolve(PreviewTeamKeys(client, create_if_missing=allow_creation), direction)
+        assert error.value.field_path == expected
+    else:
+        with pytest.raises(PreviewTeamKeyError, match=expected) as error:
+            resolve(PreviewTeamKeys(client, create_if_missing=allow_creation), direction)
     assert "e2b_" not in str(error.value)
     assert all(action in {"ListApiKeys", "DescribeApiKey"} for _, action, _ in calls)
 
@@ -142,8 +152,9 @@ def test_lifecycle_example_stops_on_another_teams_create_receipt(monkeypatch):
     client, calls = sdk(detail(teamID="other", apiKeyName="example"))
     monkeypatch.setitem(run.__globals__, "AgentSandbox", lambda **kwargs: client)
 
-    with pytest.raises(ValueError, match="incomplete creation receipt"):
+    with pytest.raises(CloudResponseContractError) as error:
         run("http://127.0.0.1", "team", "example")
+    assert error.value.field_path == "$.apiKey.teamID"
     assert [action for _, action, _ in calls] == ["CreateApiKey"]
 
 
@@ -275,8 +286,13 @@ def test_created_key_still_requires_current_identity_and_status(latest, details,
     client, calls = sdk(page(), detail(), page(latest), {"apiKey": details})
     resolver = PreviewTeamKeys(client, create_if_missing=True)
     resolver.get("team")
-    with pytest.raises(PreviewTeamKeyError, match=reason):
-        asyncio.run(resolver.get_async("team"))
+    if reason == "requested Team":
+        with pytest.raises(CloudResponseContractError) as error:
+            asyncio.run(resolver.get_async("team"))
+        assert error.value.field_path == "$.apiKey.teamID"
+    else:
+        with pytest.raises(PreviewTeamKeyError, match=reason):
+            asyncio.run(resolver.get_async("team"))
     assert [a for _, a, _ in calls].count("CreateApiKey") == 1
 
 

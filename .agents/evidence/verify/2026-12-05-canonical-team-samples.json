@@ -1,0 +1,451 @@
+{
+  "date": "2026-12-05",
+  "region": "cn-hangzhou",
+  "python": "3.12.13",
+  "package": "agent-sandbox-python-sdk==0.0.1rc0",
+  "scope": "Literal stdout from selected Python attributes; customer names and IDs in borrowed-resource lookup are replaced with angle-bracket labels. No credential value is printed. Team name and descriptions beginning with sdk-shape/Explicit SDK input describe this run’s disposable resources. Local helper object memory addresses are redacted.",
+  "preview_smoke": {
+    "wheel_sha256": "8ca453d8f50d97582c26d4f4c2e547d04dd2355632cb40b642a94c60abd379ba",
+    "sync_disposable_team": {
+      "Team.create": {
+        "code": "result = client.Team.create(name='sdk-shape-dd95e641a25f', description='Explicit SDK input and output')",
+        "expression": "print(type(result).__name__, {\"name\": result.team.name, \"description\": result.team.description, \"status\": result.team.status, \"qos\": result.team.qos})",
+        "stdout": "TeamCreateResult {'name': 'sdk-shape-dd95e641a25f', 'description': 'Explicit SDK input and output', 'status': 'active', 'qos': UNSET}",
+        "kind": "cloud"
+      },
+      "Team.get_info": {
+        "code": "result = client.Team.get_info(team_id=team_id)",
+        "expression": "print(type(result).__name__, {\"name\": result.team.name, \"description\": result.team.description, \"status\": result.team.status, \"qos\": result.team.qos})",
+        "stdout": "TeamGetResult {'name': 'sdk-shape-dd95e641a25f', 'description': 'Explicit SDK input and output', 'status': 'active', 'qos': UNSET}",
+        "kind": "cloud"
+      },
+      "Team.update": {
+        "code": "result = client.Team.update(team_id=team_id, description='Explicit SDK input and output updated')",
+        "expression": "print(type(result).__name__, {\"name\": result.team.name, \"description\": result.team.description, \"status\": result.team.status, \"qos\": result.team.qos})",
+        "stdout": "TeamUpdateResult {'name': 'sdk-shape-dd95e641a25f', 'description': 'Explicit SDK input and output updated', 'status': 'active', 'qos': UNSET}",
+        "kind": "cloud"
+      },
+      "Quota.update": {
+        "code": "result = client.Quota.update(team_id=team_id, cpu=0, memory_size=0, instance_count=0)",
+        "expression": "print(type(result).__name__, {\"cpu\": result.quota.cpu, \"memory_size\": result.quota.memory_size, \"instance_count\": result.quota.instance_count, \"usage_present\": result.usage is not UNSET})",
+        "stdout": "QuotaUpdateResult {'cpu': 0, 'memory_size': 0, 'instance_count': 0, 'usage_present': False}",
+        "kind": "cloud"
+      },
+      "Quota.get_info": {
+        "code": "result = client.Quota.get_info(team_id=team_id)",
+        "expression": "print(type(result).__name__, {\"cpu\": result.quota.cpu, \"memory_size\": result.quota.memory_size, \"instance_count\": result.quota.instance_count, \"usage_present\": result.usage is not UNSET})",
+        "stdout": "QuotaGetResult {'cpu': 0, 'memory_size': 0, 'instance_count': 0, 'usage_present': True}",
+        "kind": "cloud"
+      },
+      "Quota.delete": {
+        "code": "result = client.Quota.delete(team_id=team_id)",
+        "expression": "print(type(result).__name__, {\"http\": result.api_metadata.status_code, \"code\": result.code})",
+        "stdout": "OperationSuccessResult {'http': 200, 'code': '200'}",
+        "kind": "cloud"
+      },
+      "ApiKey.create": {
+        "code": "result = client.ApiKey.create(team_id=team_id, name=\"guide-key\")",
+        "expression": "print(type(result).__name__, {\"name\": result.api_key.name, \"status\": result.api_key.status})",
+        "stdout": "ApiKeyCreateResult {'name': 'guide-key', 'status': 'active'}",
+        "kind": "cloud"
+      },
+      "ApiKey.get_info": {
+        "code": "result = client.ApiKey.get_info(team_id=team_id, api_key_id=api_key_id)",
+        "expression": "print(type(result).__name__, {\"name\": result.api_key.name, \"status\": result.api_key.status})",
+        "stdout": "ApiKeyGetResult {'name': 'guide-key', 'status': 'active'}",
+        "kind": "cloud"
+      },
+      "ApiKey.update": {
+        "code": "result = client.ApiKey.update(team_id=team_id, api_key_id=api_key_id, name=\"guide-rotated\")",
+        "expression": "print(type(result).__name__, {\"name\": result.api_key.name, \"status\": result.api_key.status})",
+        "stdout": "ApiKeyUpdateResult {'name': 'guide-rotated', 'status': 'active'}",
+        "kind": "cloud"
+      },
+      "ApiKey.reset": {
+        "code": "result = client.ApiKey.reset(team_id=team_id, api_key_id=api_key_id)",
+        "expression": "print(type(result).__name__, {\"name\": result.api_key.name, \"status\": result.api_key.status})",
+        "stdout": "ApiKeyResetResult {'name': 'guide-rotated', 'status': 'active'}",
+        "kind": "cloud"
+      },
+      "ApiKey.delete": {
+        "code": "result = client.ApiKey.delete(team_id=team_id, api_key_id=api_key_id)",
+        "expression": "print(type(result).__name__, {\"http\": result.api_metadata.status_code, \"code\": result.code})",
+        "stdout": "OperationSuccessResult {'http': 200, 'code': '200'}",
+        "kind": "cloud"
+      },
+      "Team.delete": {
+        "code": "result = client.Team.delete(team_id=team_id)",
+        "expression": "print(type(result).__name__, {\"http\": result.api_metadata.status_code, \"code\": result.code})",
+        "stdout": "OperationSuccessResult {'http': 200, 'code': '200'}",
+        "kind": "cloud"
+      }
+    },
+    "read_only": {
+      "Team.list": {
+        "code": "pages = client.Team.list(max_results=1)\nitems = pages.next_items()",
+        "expression": "print([{\"name\": r.name, \"status\": r.status, \"qos\": r.qos} for r in items])",
+        "stdout": "[{'name': '<name>', 'status': 'active', 'qos': UNSET}]",
+        "kind": "cloud"
+      },
+      "ApiKey.list": {
+        "code": "pages = client.ApiKey.list(max_results=1, team_id=team_id)\nitems = pages.next_items()",
+        "expression": "print([{\"name\": r.name, \"status\": r.status} for r in items])",
+        "stdout": "[{'name': '<name>', 'status': 'active'}]",
+        "kind": "cloud"
+      },
+      "Quota.list": {
+        "code": "pages = client.Quota.list(max_results=1)\nitems = pages.next_items()",
+        "expression": "print([{\"cpu\": r.cpu, \"memory_size\": r.memory_size, \"instance_count\": r.instance_count} for r in items])",
+        "stdout": "[]",
+        "kind": "cloud"
+      },
+      "Sandbox.list": {
+        "code": "pages = client.Sandbox.list(max_results=1, team_id=team_id, state=['terminated'])\nitems = pages.next_items()",
+        "expression": "print([{\"state\": r.state, \"template_id\": r.template_id} for r in items])",
+        "stdout": "[{'state': 'terminated', 'template_id': 'base'}]",
+        "kind": "cloud"
+      },
+      "Volume.list": {
+        "code": "pages = client.Volume.list(max_results=1, team_id=team_id)\nitems = pages.next_items()",
+        "expression": "print([{\"name\": r.name, \"status\": r.status, \"storage_class\": r.storage_class} for r in items])",
+        "stdout": "[]",
+        "kind": "cloud"
+      },
+      "Snapshot.list": {
+        "code": "pages = client.Snapshot.list(max_results=1, team_id=team_id)\nitems = pages.next_items()",
+        "expression": "print([{\"name\": r.name, \"status\": r.status} for r in items])",
+        "stdout": "[]",
+        "kind": "cloud"
+      },
+      "TemplateCache.list": {
+        "code": "pages = client.TemplateCache.list(max_results=1, team_id=team_id)\nitems = pages.next_items()",
+        "expression": "print([{\"status\": r.status} for r in items])",
+        "stdout": "[]",
+        "kind": "cloud"
+      },
+      "WarmPool.list": {
+        "code": "pages = client.WarmPool.list(max_results=1, team_id=team_id)\nitems = pages.next_items()",
+        "expression": "print([{\"deleting\": r.deleting} for r in items])",
+        "stdout": "[]",
+        "kind": "cloud"
+      },
+      "ApiKey.get_info": {
+        "code": "result = client.ApiKey.get_info(team_id=team_id, api_key_id=api_key_id)",
+        "expression": "print(type(result).__name__, {\"name\": result.api_key.name, \"status\": result.api_key.status})",
+        "stdout": "ApiKeyGetResult {'name': '<name>', 'status': 'active'}",
+        "kind": "cloud"
+      },
+      "CloudPaginator.next_items": {
+        "code": "pages = client.Team.list(max_results=1)\nitems = pages.next_items()",
+        "expression": "print(type(result.last_result).__name__, result.last_result.max_results, result.has_next)",
+        "stdout": "TeamPage 1 True",
+        "kind": "cloud"
+      }
+    },
+    "independent_verification": [
+      "A separate installation using the existing service contract queried each new Team by its unique name and cross-checked its receipt ID and description.",
+      "For the quota write, the independent observer confirmed zero reserved CPU, memory and instances under the same Team. The configuration disappeared after delete.",
+      "The new API key was accepted on the Team-scoped Sandbox list. Reset kept the Key ID; the preceding plaintext was rejected, and the new plaintext was accepted. Deactivating the key made the new plaintext unusable.",
+      "After deleting the key, independent inventory returned no keys; after deleting the Team, the public detail returned HTTP 404 and independent filtered Team inventory was empty."
+    ]
+  },
+  "final_preview_candidate": {
+    "wheel_sha256": "917c2bffadbe7492ea1c8be2b9dca0c309d56917ff8a5144e1764f8e8e785713",
+    "async_disposable_team": {
+      "Team.create": {
+        "code": "result = await client.AsyncTeam.create(name='sdk-shape-760e63e0d932', description='Explicit SDK input and output')",
+        "expression": "print(type(result).__name__, {\"name\": result.team.name, \"description\": result.team.description, \"status\": result.team.status, \"qos\": result.team.qos})",
+        "stdout": "TeamCreateResult {'name': 'sdk-shape-760e63e0d932', 'description': 'Explicit SDK input and output', 'status': 'active', 'qos': UNSET}",
+        "kind": "cloud"
+      },
+      "Team.list": {
+        "code": "pages = client.AsyncTeam.list(name='sdk-shape-760e63e0d932', max_results=10)\nitems = [row for row in await pages.next_items() if row.team_id == team_id]",
+        "expression": "print([{\"name\": r.name, \"status\": r.status, \"qos\": r.qos} for r in items])",
+        "stdout": "[{'name': 'sdk-shape-760e63e0d932', 'status': 'active', 'qos': UNSET}]",
+        "kind": "cloud"
+      },
+      "Team.get_info": {
+        "code": "result = await client.AsyncTeam.get_info(team_id=team_id)",
+        "expression": "print(type(result).__name__, {\"name\": result.team.name, \"description\": result.team.description, \"status\": result.team.status, \"qos\": result.team.qos})",
+        "stdout": "TeamGetResult {'name': 'sdk-shape-760e63e0d932', 'description': 'Explicit SDK input and output', 'status': 'active', 'qos': UNSET}",
+        "kind": "cloud"
+      },
+      "Team.update": {
+        "code": "result = await client.AsyncTeam.update(team_id=team_id, description='Explicit SDK input and output updated')",
+        "expression": "print(type(result).__name__, {\"name\": result.team.name, \"description\": result.team.description, \"status\": result.team.status, \"qos\": result.team.qos})",
+        "stdout": "TeamUpdateResult {'name': 'sdk-shape-760e63e0d932', 'description': 'Explicit SDK input and output updated', 'status': 'active', 'qos': UNSET}",
+        "kind": "cloud"
+      },
+      "Quota.update": {
+        "code": "result = await client.AsyncQuota.update(team_id=team_id, cpu=0, memory_size=0, instance_count=0)",
+        "expression": "print(type(result).__name__, {\"cpu\": result.quota.cpu, \"memory_size\": result.quota.memory_size, \"instance_count\": result.quota.instance_count, \"usage_present\": result.usage is not UNSET})",
+        "stdout": "QuotaUpdateResult {'cpu': 0, 'memory_size': 0, 'instance_count': 0, 'usage_present': False}",
+        "kind": "cloud"
+      },
+      "Quota.get_info": {
+        "code": "result = await client.AsyncQuota.get_info(team_id=team_id)",
+        "expression": "print(type(result).__name__, {\"cpu\": result.quota.cpu, \"memory_size\": result.quota.memory_size, \"instance_count\": result.quota.instance_count, \"usage_present\": result.usage is not UNSET})",
+        "stdout": "QuotaGetResult {'cpu': 0, 'memory_size': 0, 'instance_count': 0, 'usage_present': True}",
+        "kind": "cloud"
+      },
+      "Quota.list": {
+        "code": "pages = client.AsyncQuota.list(max_results=100)\nitems = []\nwhile pages.has_next and not items:\n    items = [row for row in await pages.next_items() if row.tag_value == team_id]",
+        "expression": "print([{\"cpu\": r.cpu, \"memory_size\": r.memory_size, \"instance_count\": r.instance_count} for r in items])",
+        "stdout": "[{'cpu': 0, 'memory_size': 0, 'instance_count': 0}]",
+        "kind": "cloud"
+      },
+      "Quota.delete": {
+        "code": "result = await client.AsyncQuota.delete(team_id=team_id)",
+        "expression": "print(type(result).__name__, {\"http\": result.api_metadata.status_code, \"code\": result.code})",
+        "stdout": "OperationSuccessResult {'http': 200, 'code': '200'}",
+        "kind": "cloud"
+      },
+      "ApiKey.create": {
+        "code": "result = await client.AsyncApiKey.create(team_id=team_id, name=\"guide-key\")",
+        "expression": "print(type(result).__name__, {\"name\": result.api_key.name, \"status\": result.api_key.status})",
+        "stdout": "ApiKeyCreateResult {'name': 'guide-key', 'status': 'active'}",
+        "kind": "cloud"
+      },
+      "ApiKey.list": {
+        "code": "pages = client.AsyncApiKey.list(team_id=team_id, max_results=10)\nitems = await pages.next_items()",
+        "expression": "print([{\"name\": r.name, \"status\": r.status} for r in items])",
+        "stdout": "[{'name': 'guide-key', 'status': 'active'}]",
+        "kind": "cloud"
+      },
+      "ApiKey.get_info": {
+        "code": "result = await client.AsyncApiKey.get_info(team_id=team_id, api_key_id=api_key_id)",
+        "expression": "print(type(result).__name__, {\"name\": result.api_key.name, \"status\": result.api_key.status})",
+        "stdout": "ApiKeyGetResult {'name': 'guide-key', 'status': 'active'}",
+        "kind": "cloud"
+      },
+      "ApiKey.update": {
+        "code": "result = await client.AsyncApiKey.update(team_id=team_id, api_key_id=api_key_id, name=\"guide-rotated\")",
+        "expression": "print(type(result).__name__, {\"name\": result.api_key.name, \"status\": result.api_key.status})",
+        "stdout": "ApiKeyUpdateResult {'name': 'guide-rotated', 'status': 'active'}",
+        "kind": "cloud"
+      },
+      "ApiKey.reset": {
+        "code": "result = await client.AsyncApiKey.reset(team_id=team_id, api_key_id=api_key_id)",
+        "expression": "print(type(result).__name__, {\"name\": result.api_key.name, \"status\": result.api_key.status})",
+        "stdout": "ApiKeyResetResult {'name': 'guide-rotated', 'status': 'active'}",
+        "kind": "cloud"
+      },
+      "ApiKey.delete": {
+        "code": "result = await client.AsyncApiKey.delete(team_id=team_id, api_key_id=api_key_id)",
+        "expression": "print(type(result).__name__, {\"http\": result.api_metadata.status_code, \"code\": result.code})",
+        "stdout": "OperationSuccessResult {'http': 200, 'code': '200'}",
+        "kind": "cloud"
+      },
+      "Team.delete": {
+        "code": "result = await client.AsyncTeam.delete(team_id=team_id)",
+        "expression": "print(type(result).__name__, {\"http\": result.api_metadata.status_code, \"code\": result.code})",
+        "stdout": "OperationSuccessResult {'http': 200, 'code': '200'}",
+        "kind": "cloud"
+      }
+    },
+    "read_only": {
+      "Team.list": {
+        "code": "pages = client.Team.list(max_results=1)\nitems = pages.next_items()",
+        "expression": "print([{\"name\": r.name, \"status\": r.status, \"qos\": r.qos} for r in items])",
+        "stdout": "[{'name': '<name>', 'status': 'active', 'qos': UNSET}]",
+        "kind": "cloud"
+      },
+      "ApiKey.list": {
+        "code": "pages = client.ApiKey.list(max_results=1, team_id=team_id)\nitems = pages.next_items()",
+        "expression": "print([{\"name\": r.name, \"status\": r.status} for r in items])",
+        "stdout": "[{'name': '<name>', 'status': 'active'}]",
+        "kind": "cloud"
+      },
+      "Quota.list": {
+        "code": "pages = client.Quota.list(max_results=1)\nitems = pages.next_items()",
+        "expression": "print([{\"cpu\": r.cpu, \"memory_size\": r.memory_size, \"instance_count\": r.instance_count} for r in items])",
+        "stdout": "[]",
+        "kind": "cloud"
+      },
+      "Sandbox.list": {
+        "code": "pages = client.Sandbox.list(max_results=1, team_id=team_id, state=['terminated'])\nitems = pages.next_items()",
+        "expression": "print([{\"state\": r.state, \"template_id\": r.template_id} for r in items])",
+        "stdout": "[{'state': 'terminated', 'template_id': '<template-id>'}]",
+        "kind": "cloud"
+      },
+      "Volume.list": {
+        "code": "pages = client.Volume.list(max_results=1, team_id=team_id)\nitems = pages.next_items()",
+        "expression": "print([{\"name\": r.name, \"status\": r.status, \"storage_class\": r.storage_class} for r in items])",
+        "stdout": "[]",
+        "kind": "cloud"
+      },
+      "Snapshot.list": {
+        "code": "pages = client.Snapshot.list(max_results=1, team_id=team_id)\nitems = pages.next_items()",
+        "expression": "print([{\"name\": r.name, \"status\": r.status} for r in items])",
+        "stdout": "[]",
+        "kind": "cloud"
+      },
+      "TemplateCache.list": {
+        "code": "pages = client.TemplateCache.list(max_results=1, team_id=team_id)\nitems = pages.next_items()",
+        "expression": "print([{\"status\": r.status} for r in items])",
+        "stdout": "[{'status': 'creating'}]",
+        "kind": "cloud"
+      },
+      "WarmPool.list": {
+        "code": "pages = client.WarmPool.list(max_results=1, team_id=team_id)\nitems = pages.next_items()",
+        "expression": "print([{\"deleting\": r.deleting} for r in items])",
+        "stdout": "[]",
+        "kind": "cloud"
+      },
+      "ApiKey.get_info": {
+        "code": "result = client.ApiKey.get_info(team_id=team_id, api_key_id=api_key_id)",
+        "expression": "print(type(result).__name__, {\"name\": result.api_key.name, \"status\": result.api_key.status})",
+        "stdout": "ApiKeyGetResult {'name': '<name>', 'status': 'active'}",
+        "kind": "cloud"
+      },
+      "CloudPaginator.next_items": {
+        "code": "pages = client.Team.list(max_results=1)\nitems = pages.next_items()",
+        "expression": "print(type(result.last_result).__name__, result.last_result.max_results, result.has_next)",
+        "stdout": "TeamPage 1 True",
+        "kind": "cloud"
+      }
+    },
+    "independent_verification": [
+      "A separate installation using the existing service contract queried each new Team by its unique name and cross-checked its receipt ID and description.",
+      "For the quota write, the independent observer confirmed zero reserved CPU, memory and instances under the same Team. The configuration disappeared after delete.",
+      "The new API key was accepted on the Team-scoped Sandbox list. Reset kept the Key ID; the preceding plaintext was rejected, and the new plaintext was accepted. Deactivating the key made the new plaintext unusable.",
+      "After deleting the key, independent inventory returned no keys; after deleting the Team, the public detail returned HTTP 404 and independent filtered Team inventory was empty."
+    ],
+    "cursor": {
+      "code": "pages = client.Team.list(max_results=1)\nfirst = pages.next_items()\ntoken = pages.next_token\nsecond = pages.next_items()\nsame_page = await client.AsyncTeam.list(max_results=1, next_token=token).next_items()\ntry:\n    client.Team.list(max_results=2, next_token=token).next_items()\nexcept PreviewUnsupportedError as exc:\n    wrong = type(exc).__name__",
+      "expression": "print({\"first_count\": len(first), \"resumed_count\": len(same_page), \"same_second_item\": second[0].team_id == same_page[0].team_id, \"different_page_size\": wrong})",
+      "stdout": "{'first_count': 1, 'resumed_count': 1, 'same_second_item': True, 'different_page_size': 'PreviewUnsupportedError'}"
+    },
+    "preview_refusals": {
+      "Template.create": {
+        "code": "client.Template.create(team_id=team_id, name=\"reports\", build_config={\"image\": image})",
+        "expression": "print(type(result).__name__, result.operation_id)",
+        "stdout": "PreviewUnsupportedError CreateTemplate",
+        "kind": "local"
+      },
+      "Template.get_info": {
+        "code": "client.Template.get_info(team_id=team_id, template_id=template_id)",
+        "expression": "print(type(result).__name__, result.operation_id)",
+        "stdout": "PreviewUnsupportedError GetTemplate",
+        "kind": "local"
+      },
+      "Template.list": {
+        "code": "client.Template.list(team_id=team_id, max_results=1).next_items()",
+        "expression": "print(type(result).__name__, result.operation_id)",
+        "stdout": "PreviewUnsupportedError ListTemplates",
+        "kind": "local"
+      },
+      "Template.update": {
+        "code": "client.Template.update(team_id=team_id, template_id=template_id, qos=\"default\")",
+        "expression": "print(type(result).__name__, result.operation_id)",
+        "stdout": "PreviewUnsupportedError UpdateTemplate",
+        "kind": "local"
+      },
+      "Template.delete": {
+        "code": "client.Template.delete(team_id=team_id, template_id=template_id)",
+        "expression": "print(type(result).__name__, result.operation_id)",
+        "stdout": "PreviewUnsupportedError DeleteTemplate",
+        "kind": "local"
+      },
+      "Sandbox.allocate_l4_endpoint": {
+        "code": "client.Sandbox.allocate_l4_endpoint(team_id=team_id, sandbox_id=sandbox_id, internal_port=8080)",
+        "expression": "print(type(result).__name__, result.operation_id)",
+        "stdout": "PreviewUnsupportedError AllocateSandboxL4Endpoint",
+        "kind": "local"
+      }
+    },
+    "local_helpers": {
+      "WriteInfo.from_dict": {
+        "code": "result = WriteInfo.from_dict({\"name\": \"plan.txt\", \"path\": \"/work/plan.txt\", \"type\": \"file\"})\nprint(result)",
+        "stdout": "WriteInfo(name='plan.txt', type=<FileType.FILE: 'file'>, path='/work/plan.txt', metadata=None)",
+        "kind": "local"
+      },
+      "Template.from_image": {
+        "code": "recipe = client.Template().from_image(\"python:3.12-slim\")\nprint(recipe)",
+        "stdout": "<agent_sandbox_sdk._recipe.TemplateRecipe object at <memory-address>>",
+        "kind": "local"
+      },
+      "TemplateRecipe.run_cmd": {
+        "code": "recipe = client.Template().from_image(\"python:3.12-slim\")\nresult = recipe.run_cmd([\"python -V\", \"pwd\"], user=\"app\")\nprint(result)\nprint(result is recipe)",
+        "stdout": "<agent_sandbox_sdk._recipe.TemplateRecipe object at <memory-address>>\nTrue",
+        "kind": "local"
+      },
+      "TemplateRecipe.set_user": {
+        "code": "recipe = client.Template().from_image(\"python:3.12-slim\")\nresult = recipe.set_user(\"app\")\nprint(result)\nprint(result is recipe)",
+        "stdout": "<agent_sandbox_sdk._recipe.TemplateRecipe object at <memory-address>>\nTrue",
+        "kind": "local"
+      },
+      "TemplateRecipe.set_workdir": {
+        "code": "recipe = client.Template().from_image(\"python:3.12-slim\")\nresult = recipe.set_workdir(Path(\"/opt/app\"))\nprint(result)\nprint(result is recipe)",
+        "stdout": "<agent_sandbox_sdk._recipe.TemplateRecipe object at <memory-address>>\nTrue",
+        "kind": "local"
+      },
+      "TemplateRecipe.set_envs": {
+        "code": "recipe = client.Template().from_image(\"python:3.12-slim\")\nresult = recipe.set_envs({\"LANG\": \"C\", \"MODE\": \"test\"})\nprint(result)\nprint(result is recipe)",
+        "stdout": "<agent_sandbox_sdk._recipe.TemplateRecipe object at <memory-address>>\nTrue",
+        "kind": "local"
+      },
+      "TemplateRecipe.set_start_cmd": {
+        "code": "recipe = client.Template().from_image(\"python:3.12-slim\")\nresult = recipe.set_start_cmd(\"python -m http.server 8000\", \"curl -fsS http://localhost:8000/\")\nprint(result)\nprint(result is recipe)",
+        "stdout": "<agent_sandbox_sdk._recipe.FinalTemplateRecipe object at <memory-address>>\nFalse",
+        "kind": "local"
+      },
+      "TemplateRecipe.set_ready_cmd": {
+        "code": "recipe = client.Template().from_image(\"python:3.12-slim\")\nresult = recipe.set_ready_cmd(\"test -s /tmp/ready\")\nprint(result)\nprint(result is recipe)",
+        "stdout": "<agent_sandbox_sdk._recipe.FinalTemplateRecipe object at <memory-address>>\nFalse",
+        "kind": "local"
+      },
+      "FileContent.from_path": {
+        "code": "from tempfile import TemporaryDirectory\nwith TemporaryDirectory() as directory:\n    path = Path(directory) / \"note.txt\"\n    path.write_bytes(b\"A\\r\\n\")\n    raw = FileContent.from_path(path)\n    text = FileContent.from_path(path, encoding=\"ascii\")\nprint(repr(raw))\nprint(repr(text))",
+        "stdout": "b'A\\r\\n'\n'A\\r\\n'",
+        "kind": "local"
+      },
+      "FileContent.from_base64": {
+        "code": "raw = FileContent.from_base64(\"QQA=\")\ntext = FileContent.from_base64(b\"SGk=\", encoding=\"ascii\")\nprint(repr(raw))\nprint(repr(text))",
+        "stdout": "b'A\\x00'\n'Hi'",
+        "kind": "local"
+      },
+      "FileContent.open": {
+        "code": "from tempfile import TemporaryDirectory\nwith TemporaryDirectory() as directory:\n    path = Path(directory) / \"blob.bin\"\n    path.write_bytes(b\"A\\x00\")\n    with FileContent.open(path) as stream:\n        data = stream.read()\n        print(type(stream).__name__, repr(data), stream.closed)\nprint(stream.closed)",
+        "stdout": "BufferedReader b'A\\x00' False\nTrue",
+        "kind": "local"
+      }
+    },
+    "read_only_example_scripts": {
+      "entry": "examples/control_inventory.py",
+      "redaction": "For nonempty JSON lines only the actual property names and total are retained. The account, resource IDs and names are omitted.",
+      "cases": {
+        "teams": {
+          "first_returned_keys": [
+            "team_id",
+            "name"
+          ],
+          "output_record_count": 2
+        },
+        "keys": {
+          "first_returned_keys": [
+            "name",
+            "status"
+          ],
+          "output_record_count": 1
+        },
+        "quota": {
+          "stdout": "The selected Team has no quota configuration."
+        },
+        "volumes": {
+          "stdout": "0 records"
+        }
+      }
+    },
+    "readme_quickstart": {
+      "template": "base",
+      "readme_sources_identical": true,
+      "code": "import os\n\nfrom agent_sandbox_sdk import AgentSandbox\n\nteam_id = os.environ[\"SANDBOX_TEAM_ID\"]\nclient = AgentSandbox(\n    endpoint=\"sandbox.cn-hangzhou.aliyuncs.com\",\n    api_key=os.environ[\"SANDBOX_API_KEY\"],\n    api_key_team_id=team_id,\n)\nsandbox = client.Sandbox.create(\n    team_id=team_id,\n    template_id=os.environ.get(\"SANDBOX_TEMPLATE_ID\", \"base\"),\n    timeout=120,\n)\ntry:\n    sandbox.files.write(\"/tmp/hello.py\", 'print(\"Hello from the sandbox!\")\\n')\n    result = sandbox.commands.run(\"python3 /tmp/hello.py\")\n    print(result.stdout, end=\"\")\nfinally:\n    sandbox.kill()",
+      "command_exit_code": 0,
+      "create_http": 201,
+      "delete_http": 204,
+      "independent_detail_after_delete": 404,
+      "stdout": "Hello from the sandbox!\n"
+    }
+  }
+}

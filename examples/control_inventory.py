@@ -39,11 +39,11 @@ def main():
         client = AgentSandbox(endpoint=args.endpoint, request_timeout=15)
 
     if args.resource == "teams":
-        show_pages(client.Team.list(page_size=20), ("team_id", "team_name", "plan"))
+        show_pages(client.Team.list(max_results=20), ("team_id", "name", "qos"))
     elif args.resource == "keys":
-        show_pages(client.ApiKey.list(team_id=team_id, page_size=20), ("api_key_name", "status"))
+        show_pages(client.ApiKey.list(team_id=team_id, max_results=20), ("name", "status"))
     elif args.resource == "volumes":
-        show_pages(client.Volume.list(team_id=team_id, max_results=20), ("volume_id", "volume_name", "status"))
+        show_pages(client.Volume.list(team_id=team_id, max_results=20), ("volume_id", "name", "status"))
     elif args.resource == "snapshots":
         show_pages(client.Snapshot.list(team_id=team_id, max_results=20), ("snapshot_id", "name", "status"))
     elif args.resource == "caches":
@@ -54,7 +54,7 @@ def main():
         show_pages(client.Sandbox.list(team_id=team_id, max_results=20), ("sandbox_id", "state", "template_id"))
     elif args.resource == "quota":
         try:
-            result = client.Quota.get_info(tag_value=team_id)
+            result = client.Quota.get_info(team_id=team_id)
         except CloudApiError as exc:
             if exc.status_code == 404 and exc.code == "ResourceQuotaNotFound":
                 print("The selected Team has no quota configuration.")
@@ -62,7 +62,7 @@ def main():
             raise
         for label, details in (("quota", result.quota), ("usage", result.usage)):
             if details is not UNSET:
-                for field in ("cpu_cores", "memory_gb", "instance_count"):
+                for field in ("cpu", "memory_size", "instance_count"):
                     value = getattr(details, field)
                     if value is not UNSET:
                         print(label, field, value)

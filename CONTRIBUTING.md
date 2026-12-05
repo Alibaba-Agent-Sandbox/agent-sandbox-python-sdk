@@ -8,7 +8,7 @@ Search the existing issues for the same behavior. For an SDK bug, include the so
 
 Start preview contributions on a topic branch from `main`. Write documentation and examples for developers using the Alibaba Cloud Agent Sandbox Express service. Put user-facing guidance in `docs/`, add a regression test for a behavior change, and record the checks you actually ran under `.agents/`. [Contributor instructions](AGENTS.md) · [Engineering records](.agents/README.md) · [Definition of done](.agents/definition-of-done.md)
 
-The public checkout contains the compiled control contracts needed to build and test the SDK. Regenerating them also requires the original design and API inputs held in the design workspace. For a change to a generated contract, identify the affected operation in an issue or pull request so maintainers can reproduce the generation step. [Generator inputs](scripts/README.md)
+The public checkout includes the projected control API and generator. Run `python scripts/generate_control_sdk.py --check` to verify methods, models and stubs. The original API is needed only to verify or replace the projection. For a change to a generated contract, identify the affected operation in an issue or pull request so maintainers can reproduce the generation step. [Generator inputs](scripts/README.md)
 
 ## Run the checks
 

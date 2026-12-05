@@ -68,7 +68,7 @@ def key_fields(values, fixture_names):
     return public_fields(values, [
         ("api_key_id", (), "<key-id>"),
         ("team_id", (), "<team-id>"),
-        ("api_key_name", fixture_names, "<key-name>"),
+        ("name", fixture_names, "<key-name>"),
         ("status", ("active", "inactive", "disabled", "expired"), "<status>"),
         ("api_key_value", (), "<redacted>"),
     ])
@@ -218,7 +218,7 @@ class KeyProbe:
         if method in ("ApiKey.create", "ApiKey.reset") and output.get("api_key") is not None:
             key = result.api_key
             if method == "ApiKey.create":
-                sample.update(api_key_name=output["api_key"].get("api_key_name", UNSET),
+                sample.update(name=output["api_key"].get("name", UNSET),
                               status=output["api_key"].get("status", UNSET))
             else:
                 sample["same_key_id"] = key.api_key_id == arguments["api_key_id"]
@@ -233,18 +233,18 @@ class KeyProbe:
                     return_type=type(result).__name__, output=output, sample_stdout=printed.getvalue().rstrip("\n"))
 
     async def owned_team(self):
-        rows = await items(self.teams.list(team_name=self.name, page_size=20))
-        matches = [row for row in rows if row.team_name == self.name and row.description == self.description]
+        rows = await items(self.teams.list(name=self.name, max_results=20))
+        matches = [row for row in rows if row.name == self.name and row.description == self.description]
         if not matches:
             return None
         require(len(matches) == 1, "ambiguous test Team")
         detail = (await resolve(self.teams.get_info(matches[0].team_id))).team
-        require(detail.team_name == self.name and detail.description == self.description
+        require(detail.name == self.name and detail.description == self.description
                 and detail.team_id == matches[0].team_id, "test Team identity mismatch")
         return detail.team_id
 
     async def key_list(self):
-        rows = await items(self.keys.list(team_id=self.team_id, page_size=100))
+        rows = await items(self.keys.list(team_id=self.team_id, max_results=100))
         require(all(row.team_id == self.team_id for row in rows), "Team filter returned another Team's key")
         return rows
 
@@ -254,16 +254,16 @@ class KeyProbe:
             return None
         require(len(rows) == 1, "unexpected additional key on the exclusive Team")
         row = rows[0]
-        require(self.key_id and row.api_key_id == self.key_id and row.api_key_name in self.key_names,
+        require(self.key_id and row.api_key_id == self.key_id and row.name in self.key_names,
                 "key list did not match the actual creation receipt")
         try:
-            key = (await resolve(self.keys.get_info(row.api_key_id))).api_key
+            key = (await resolve(self.keys.get_info(row.api_key_id, team_id=self.team_id))).api_key
         except CloudApiError as error:
             if error.status_code == 404 and error.code == "ApiKeyNotFound":
                 return None
             raise
         require(key.api_key_id == row.api_key_id and key.team_id == self.team_id
-                and key.api_key_name in self.key_names, "independent key identity mismatch")
+                and key.name in self.key_names, "independent key identity mismatch")
         return key
 
     def plaintext(self, key, expected_id):
@@ -303,7 +303,7 @@ class KeyProbe:
 
     async def key_gone(self):
         try:
-            await resolve(self.keys.get_info(self.key_id))
+            await resolve(self.keys.get_info(self.key_id, team_id=self.team_id))
         except CloudApiError as error:
             if error.status_code == 404 and error.code == "ApiKeyNotFound":
                 return not await self.key_list()
@@ -315,8 +315,8 @@ class KeyProbe:
         require(key.status in ("active", "inactive"), "unsupported Key status during cleanup")
         if key.status == "active":
             self.stage = "ApiKey.update (disable)"
-            update = await resolve(self.keys.update(self.key_id, status="inactive"))
-            self.record_return("ApiKey.update", update, api_key_id=self.key_id, status="inactive")
+            update = await resolve(self.keys.update(self.key_id, team_id=self.team_id, status="inactive"))
+            self.record_return("ApiKey.update", update, api_key_id=self.key_id, team_id=self.team_id, status="inactive")
 
             async def inactive():
                 current = await self.owned_key()
@@ -330,8 +330,8 @@ class KeyProbe:
                         sandbox_http=disabled)
         self.stage = "ApiKey.delete"
         self.delete_submitted = True
-        result = await resolve(self.keys.delete(self.key_id))
-        self.record_return("ApiKey.delete", result, api_key_id=self.key_id)
+        result = await resolve(self.keys.delete(self.key_id, team_id=self.team_id))
+        self.record_return("ApiKey.delete", result, api_key_id=self.key_id, team_id=self.team_id)
         await wait_for(self.key_gone, "key deletion was not confirmed by detail and list")
         self.record("ApiKey.delete", "detail 404 ApiKeyNotFound and empty Team key list",
                     http=result.api_metadata.status_code)
@@ -347,16 +347,16 @@ class KeyProbe:
         self.stage = "ApiKey.create"
         self.key_names = {name}
         try:
-            result = await resolve(self.keys.create(team_id=self.team_id, api_key_name=name))
+            result = await resolve(self.keys.create(team_id=self.team_id, name=name))
         except CloudApiError as error:
             if error.status_code in (400, 401, 403, 404, 409, 422):
                 self.key_names.clear()
             raise
         receipt = result.api_key
-        require(receipt.team_id == self.team_id and receipt.api_key_name == name
+        require(receipt.team_id == self.team_id and receipt.name == name
                 and isinstance(receipt.api_key_id, str) and receipt.api_key_id, "invalid create receipt")
         self.key_id = receipt.api_key_id
-        self.record_return("ApiKey.create", result, team_id=self.team_id, api_key_name=name)
+        self.record_return("ApiKey.create", result, team_id=self.team_id, name=name)
         await wait_for(self.owned_key, "created key did not match the receipt in list and detail")
         first = self.plaintext(result.api_key, self.key_id)
         first_http = await self.check_access(first, True)
@@ -366,19 +366,19 @@ class KeyProbe:
         renamed = name + "-updated"
         self.stage = "ApiKey.update"
         self.key_names.add(renamed)
-        update = await resolve(self.keys.update(self.key_id, api_key_name=renamed))
-        self.record_return("ApiKey.update", update, api_key_id=self.key_id, api_key_name=renamed)
+        update = await resolve(self.keys.update(self.key_id, team_id=self.team_id, name=renamed))
+        self.record_return("ApiKey.update", update, api_key_id=self.key_id, team_id=self.team_id, name=renamed)
 
         async def renamed_key():
             detail = await self.owned_key()
-            return detail and detail.api_key_name == renamed
+            return detail and detail.name == renamed
 
         await wait_for(renamed_key, "key rename was not visible")
         self.record("ApiKey.update", "independent detail returned updated name on same ID",
                     http=update.api_metadata.status_code)
         self.stage = "ApiKey.reset"
-        reset = await resolve(self.keys.reset(self.key_id))
-        self.record_return("ApiKey.reset", reset, api_key_id=self.key_id)
+        reset = await resolve(self.keys.reset(self.key_id, team_id=self.team_id))
+        self.record_return("ApiKey.reset", reset, api_key_id=self.key_id, team_id=self.team_id)
         rotated = self.plaintext(reset.api_key, self.key_id)
         require(not hmac.compare_digest(first, rotated), "rotation returned the previous credential")
         new_http = await self.check_access(rotated, True)
@@ -540,7 +540,7 @@ class KeyProbe:
                 await resolve(self.teams.get_info(self.team_id))
             except CloudApiError as error:
                 if error.status_code == 404 and error.code in ("TeamNotFound", "ResourceNotFound.Team"):
-                    return not await items(self.teams.list(team_name=self.name, page_size=20))
+                    return not await items(self.teams.list(name=self.name, max_results=20))
                 raise
             return False
 
@@ -575,7 +575,7 @@ class KeyProbe:
         started = time.monotonic()
         self.record(self.stage, "started")
         try:
-            pages = self.teams.list(team_name=self.name, page_size=20)
+            pages = self.teams.list(name=self.name, max_results=20)
             require(not await items(pages), "test Team name in use")
             self.record(self.stage, "empty fixture-name query", http=pages.last_metadata.status_code,
                         elapsed_seconds=round(time.monotonic() - started, 3))
@@ -590,7 +590,7 @@ class KeyProbe:
         receipt_id = None
         try:
             try:
-                result = await resolve(self.teams.create(team_name=self.name, description=self.description))
+                result = await resolve(self.teams.create(name=self.name, description=self.description))
             except CloudApiError as error:
                 if error.status_code in (400, 401, 403, 404, 409, 422):
                     submitted = False

@@ -130,20 +130,20 @@ async def reads(calls):
     read_template = os.environ.get("SDK_ACCEPTANCE_READ_TEMPLATE_ID")
     if bool(read_team) != bool(read_template):
         raise ValueError("Supply both read-only fixture identities together")
-    teams = await calls.call("Team.list", page_size=1, check=valid_items("team_id"))
+    teams = await calls.call("Team.list", max_results=1, check=valid_items("team_id"))
     team_id = read_team or (teams[0].team_id if teams else None)
     if team_id:
         await calls.call("Team.get_info", team_id=team_id,
                          check=lambda r: require(r.team.team_id == team_id))
     for group, list_args, result_field, key in (
-        ("ApiKey", {"team_id": team_id, "page_size": 1}, "api_key", "api_key_id"),
-        ("Volume", {"max_results": 1}, "volume", "volume_id"),
-        ("Snapshot", {"max_results": 1}, "snapshot", "snapshot_id"),
+        ("ApiKey", {"team_id": team_id, "max_results": 1}, "api_key", "api_key_id"),
+        ("Volume", {"team_id": team_id, "max_results": 1}, "volume", "volume_id"),
+        ("Snapshot", {"team_id": team_id, "max_results": 1}, "snapshot", "snapshot_id"),
         ("TemplateCache", {"team_id": team_id, "max_results": 1}, "template_cache", "template_id"),
         ("Quota", {"max_results": 1}, "quota", "tag_value"),
         ("WarmPool", {"team_id": team_id, "max_results": 1}, "warm_pool", "template_id"),
     ):
-        if group in {"ApiKey", "WarmPool", "TemplateCache"} and not team_id:
+        if group != "Quota" and not team_id:
             continue
         items = await calls.call(f"{group}.list", check=valid_items(key), **list_args)
         if items == [] and team_id and group in {"Volume", "Snapshot", "TemplateCache", "WarmPool"}:
@@ -155,8 +155,8 @@ async def reads(calls):
         if items:
             item = items[0]
             expected = getattr(item, key)
-            arguments = {key: expected}
-            if group in {"Volume", "Snapshot", "TemplateCache", "WarmPool"}:
+            arguments = {"team_id" if group == "Quota" else key: expected}
+            if group in {"ApiKey", "Volume", "Snapshot", "TemplateCache", "WarmPool"}:
                 owner = getattr(item, "team_id", UNSET)
                 if owner is UNSET and group == "WarmPool":
                     owner = team_id
@@ -205,46 +205,46 @@ async def find_owned_quota(client, direction, team_id):
         while page.has_next:
             for item in await resolve(page.next_items()):
                 if item.tag_value == team_id:
-                    require(item.cpu_cores == 0 and item.memory_gb == 0 and item.instance_count == 0)
+                    require(item.cpu == 0 and item.memory_size == 0 and item.instance_count == 0)
                     return page.last_metadata.status_code
     raise AssertionError("the owned Team's quota was not listed")
 
 
 async def owned_team(calls):
     marker = "sdktest-" + uuid.uuid4().hex[:14]
-    before = await calls.call("Team.list", team_name=marker, page_size=10, stage="before-create",
-                              check=lambda rows: require(all(item.team_name == marker for item in rows)))
+    before = await calls.call("Team.list", name=marker, max_results=10, stage="before-create",
+                              check=lambda rows: require(all(item.name == marker for item in rows)))
     if before != []:
         raise RuntimeError("could not confirm the new Team name was unused")
     team_id = None
     quota_written = False
     try:
-        created = await calls.call("Team.create", team_name=marker, description=marker, stage="create-owned",
-                                   check=lambda r: require(r.team.team_name == marker and present(r.team.team_id)))
+        created = await calls.call("Team.create", name=marker, description=marker, stage="create-owned",
+                                   check=lambda r: require(r.team.name == marker and present(r.team.team_id)))
         if created is not None:
             team_id = created.team.team_id
         else:
             # An uncertain transport or malformed response may follow a successful create.
-            matches = await calls.call("Team.list", team_name=marker, page_size=10, stage="reconcile-create")
-            owned = [item for item in matches or [] if item.team_name == marker and item.description == marker]
+            matches = await calls.call("Team.list", name=marker, max_results=10, stage="reconcile-create")
+            owned = [item for item in matches or [] if item.name == marker and item.description == marker]
             if len(owned) != 1 or not present(owned[0].team_id):
                 raise RuntimeError("could not confirm creation of the named test Team")
             team_id = owned[0].team_id
         await calls.call("Team.get_info", team_id=team_id, stage="read-created",
-                         check=lambda r: require(r.team.team_id == team_id and r.team.team_name == marker))
+                         check=lambda r: require(r.team.team_id == team_id and r.team.name == marker))
         changed = marker + "-updated"
         await calls.call("Team.update", team_id=team_id, description=changed, stage="update-owned",
                          check=lambda r: require(r.team.team_id == team_id and r.team.description == changed))
         await calls.call("Team.get_info", team_id=team_id, stage="read-updated",
                          check=lambda r: require(r.team.team_id == team_id and r.team.description == changed))
-        await calls.call("Quota.get_info", tag_value=team_id, stage="preflight-owned-quota", want_missing=True)
+        await calls.call("Quota.get_info", team_id=team_id, stage="preflight-owned-quota", want_missing=True)
         if calls.absent:
             # Zero reserves no instance capacity from the other teams of the account.
             quota_written = True
-            await calls.call("Quota.update", tag_value=team_id, cpu_cores=0, memory_gb=0, instance_count=0,
+            await calls.call("Quota.update", team_id=team_id, cpu=0, memory_size=0, instance_count=0,
                              stage="update-owned", check=lambda r: require(
                                  r.quota.tag_value == team_id and r.quota.instance_count == 0))
-            await calls.call("Quota.get_info", tag_value=team_id, stage="read-updated", check=lambda r: require(
+            await calls.call("Quota.get_info", team_id=team_id, stage="read-updated", check=lambda r: require(
                 r.quota.tag_value == team_id and r.quota.instance_count == 0))
             status = await find_owned_quota(calls.client, calls.direction, team_id)
             calls.record("Quota.list", "PASS", "owned-zero-quota-listed", http=status)
@@ -252,13 +252,13 @@ async def owned_team(calls):
         if team_id is not None:
             try:
                 if quota_written:
-                    await calls.call("Quota.delete", tag_value=team_id, stage="delete-owned")
-                    if not await verify_absent(calls, "Quota.get_info", tag_value=team_id):
+                    await calls.call("Quota.delete", team_id=team_id, stage="delete-owned")
+                    if not await verify_absent(calls, "Quota.get_info", team_id=team_id):
                         raise RuntimeError("independent test quota deletion check failed")
             finally:
                 await calls.call("Team.delete", team_id=team_id, stage="delete-owned")
                 if not await verify_absent(calls, "Team.get_info", team_id=team_id):
-                    remaining = await calls.call("Team.list", team_name=marker, page_size=10,
+                    remaining = await calls.call("Team.list", name=marker, max_results=10,
                                                  stage="confirm-delete-list", check=lambda rows: require(rows == []))
                     if remaining != []:
                         raise RuntimeError("independent test Team deletion check failed")

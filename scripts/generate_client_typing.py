@@ -6,18 +6,6 @@ import ast
 from copy import deepcopy
 
 
-def sandbox_return_type(action, annotation, *, preview):
-    result = ast.unparse(annotation)
-    if preview:
-        if action == "getSandboxV2":
-            return "CurrentSandboxInfo"
-        if action == "listSandboxesV2":
-            return result.replace("SandboxInfo, SandboxPage", "CurrentSandboxInfo, CurrentSandboxPage")
-        if action in {"pauseSandbox", "updateSandbox"}:
-            return "EmptyOperationResult"
-    return result
-
-
 def _args(function, removed=()):
     """Retain argument kinds, names and annotations; exclude runtime-bound IDs."""
     args = deepcopy(function.args)
@@ -37,11 +25,11 @@ def _constructor_arguments(node):
     return ast.unparse(args)
 
 
-def client_stub(classes, runtime_source, *, preview):
+def client_stub(classes, runtime_source):
     nodes = {c.name: c for c in ast.parse(runtime_source).body if isinstance(c, ast.ClassDef)}
     public_handle = {
         method.name: method for action, method in classes["Sandbox"]
-        if action not in {"createSandbox", "listSandboxesV2"}
+        if action not in {"CreateSandbox", "ListSandboxes"}
     }
     basic = {"Any", "bool", "Dict", "float", "int", "List", "Literal", "Optional", "Self", "str",
              "UnsetType", "Union", "CloudPaginator", "AsyncCloudPaginator"}
@@ -62,9 +50,6 @@ def client_stub(classes, runtime_source, *, preview):
         "from ._pagination import AsyncCloudPaginator, CloudPaginator",
         "from ._recipe import TemplateBuilder",
     ]
-    if preview:
-        lines.extend(["from ._data import CurrentSandboxConnection",
-                      "from ._preview_control import CurrentSandboxInfo, CurrentSandboxPage"])
     lines += [
         "", "_R = TypeVar('_R', covariant=True)",
         "_ResourceCall = TypeVar('_ResourceCall', covariant=True)",
@@ -73,11 +58,6 @@ def client_stub(classes, runtime_source, *, preview):
         "    def __init__(self, *, connection: SandboxConnectionResult, envd_version: str, envd_url: str,",
         "                 envd_direct_url: Optional[str] = ...) -> None: ...",
     ]
-    if preview:
-        lines.insert(-2, "    @overload")
-        lines.extend(["    @overload",
-                      "    def __init__(self, *, connection: CurrentSandboxConnection, envd_url: str,",
-                      "                 envd_version: Optional[str] = ..., envd_direct_url: Optional[str] = ...) -> None: ..."])
     lines += [
         "", "class _BoundOperation(Generic[_ResourceCall, _HandleCall]):",
         "    @overload",
@@ -101,10 +81,9 @@ def client_stub(classes, runtime_source, *, preview):
 
     for public, base_data in (("Sandbox", "SandboxData"), ("AsyncSandbox", "AsyncSandboxData")):
         lines.extend(["", f"class {public}(_Handle, {base_data}):"])
-        if not preview:
-            lines.extend(["    @property", "    def result(self) -> SandboxConnectionResult: ..."])
+        lines.extend(["    @property", "    def result(self) -> SandboxConnectionResult: ..."])
         for action, method in classes[public]:
-            result = sandbox_return_type(action, method.returns, preview=preview)
+            result = ast.unparse(method.returns)
             async_call = isinstance(method, ast.AsyncFunctionDef)
             if method.name in descriptors:
                 rname, hname = descriptors[method.name]
@@ -125,13 +104,11 @@ def client_stub(classes, runtime_source, *, preview):
     return "\n".join(lines) + "\n"
 
 
-def init_stub(source, *, preview):
-    """Make the current-response adapter visible to type checkers only in preview."""
+def init_stub(source):
+    """Mirror the package’s public exports in its type stub."""
     module = ast.parse(source)
     exports = next(ast.literal_eval(n.value) for n in module.body if isinstance(n, ast.Assign)
                    and any(isinstance(t, ast.Name) and t.id == "__all__" for t in n.targets))
-    if preview:
-        exports.append("CurrentSandboxConnection")
     lines = []
     for node in ast.walk(module):
         if not isinstance(node, ast.ImportFrom):

@@ -12,13 +12,13 @@
 from agent_sandbox_sdk import AgentSandbox
 
 client = AgentSandbox(endpoint="sandbox.cn-hangzhou.aliyuncs.com", request_timeout=10)
-pages = client.Team.list(page_size=10)
+pages = client.Team.list(max_results=10)
 while pages.has_next:
     for team in pages.next_items():
-        print(team.team_id, team.team_name)
+        print(team.team_id, team.name)
 ```
 
-每行输出一个可见 Team 的 ID 和名称。当前页为空时没有记录输出。异步列表也立即返回分页器，在协程里调用 `await client.AsyncTeam.list(page_size=10).next_items()` 可读取第一页。
+每行输出一个可见 Team 的 ID 和名称。当前页为空时没有记录输出。异步列表也立即返回分页器，在协程里调用 `await client.AsyncTeam.list(max_results=10).next_items()` 可读取第一页。
 
 ## 创建实例、运行命令与清理
 
@@ -53,7 +53,7 @@ finally:
 
 资源入口按业务对象分组。`Team`、`Quota`、`ApiKey` 分别管理团队、配额和团队凭据，`Volume`、`Snapshot`、`TemplateCache`、`WarmPool` 管理存储和计算资源。异步入口使用 `Async` 前缀，如 `client.AsyncSandbox`。自定义域名、资源组、资源标签、指标和资源用量通过相应的阿里云 POP API 管理或查询。[原生 POP 操作](configuration.md#原生-pop-操作)
 
-控制参数使用 Python 的蛇形拼写。`teamName` 对应 `team_name`，`templateID` 对应 `template_id`，`volumeName` 对应 `volume_name`。原字段叫 `name` 时保留 `name`。嵌套配置也遵循此规则。分页按具体 API 使用 `page_size` 或 `max_results`。可用 `help(client.Team.create)` 查看方法签名。
+控制参数和嵌套字段保留 API 的名称和层级，Python 使用蛇形拼写。创建 Team 使用 `name`，按模板 ID 创建 Sandbox 使用 `template_id`，每页条数使用 `max_results`。用户自定义的环境变量、请求头和元数据键保留原样。可用 `help(client.Team.create)` 查看方法签名。
 
 可选业务参数按各方法的约定处理。只有允许空值的字段接受显式 `None`。例如，preview 的 `Sandbox.connect()` 省略 `timeout` 时，客户端会发送 `300`，用于设置连接后的实例时限（秒）。可从 `Sandbox.get_info()` 的结果读取服务返回的 `started_at`（实例启动时间）和 `end_at`（到期时间）。带 `Z` 后缀的时间字符串使用 UTC。
 
@@ -61,7 +61,7 @@ finally:
 
 `CloudApiError` 提供 `status_code`、`code`、`request_id` 和响应头。服务返回 `Retry-After` 时，可据此安排下一次查询。控制方法没有通用的写入幂等键，也不会自动重发写请求。写入超时后请先查询资源，确认是否已生效。
 
-在杭州查询模板缓存时，请显式传入 `team_id`。管理预热池需要为账号开通该能力，空列表只说明此次查询没有找到匹配项。
+查询模板缓存时，传入必填的 `team_id`。管理预热池需要为账号开通该能力，空列表只说明此次查询没有找到匹配项。
 
 创建卷或快照时，杭州服务可通过 HTTP 201 返回新资源。分别从 `result.volume.volume_id` 和 `result.snapshot.snapshot_id` 取 ID，`result.api_metadata.status_code` 保留服务的状态码。若创建请求超时或响应中缺少有效 ID，请先在相应 Team 中按唯一卷名，或按源实例和快照名查询，确认服务是否已创建资源。
 
