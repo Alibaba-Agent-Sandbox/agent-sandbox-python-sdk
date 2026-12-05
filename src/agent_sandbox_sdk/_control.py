@@ -135,6 +135,10 @@ def _input(value, shape, namespace, path):
             continue
         if name in props and name not in names:
             raise TypeError(f"{path} uses Python field names; expected {_snake(name)}")
+        if props and name not in names and extra is None:
+            # Structured SDK inputs accept their declared Python fields.
+            # A map (env vars, metadata, hosts, headers) owns its literal keys.
+            raise TypeError(f"{path} contains an undeclared field")
         wire = names.get(name, name)
         child = props.get(wire, extra if isinstance(extra, dict) else {})
         result[wire] = _input(item, child, namespace, f"{path}.{wire}" if wire in props else f"{path}.*")

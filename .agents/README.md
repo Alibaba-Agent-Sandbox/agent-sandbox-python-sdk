@@ -2,6 +2,7 @@
 
 | Task | Current entry |
 | --- | --- |
+| Verify shared public names and preview migration | [Decision](notes/implemented/feature/2026-12-05-canonical-migration.md), [verification](evidence/verify/2026-12-05-canonical-migration.md) |
 | Compare Python control field names, wire positions and result paths across the two API versions | [Field and migration checks](evidence/verify/2026-12-05-control-field-names.md) |
 | Native POP scope for the five service-management tasks | [Decision](notes/implemented/feature/2026-12-05-native-pop-scope.md), [December control contract checks](evidence/verify/2026-12-05-native-pop-contract.md), [earlier release branch checks](evidence/verify/2026-12-05-native-pop-branch.md) |
 | Identify the target build used by the migration guide and check native POP resource ownership | [Decision](notes/implemented/process/2026-12-04-target-migration-directory.md), [branch and wheel checks](evidence/verify/2026-12-04-target-migration-directory.md) |
