@@ -11,6 +11,8 @@ import logging
 import secrets
 import ssl
 import sys
+import traceback
+from datetime import datetime, timezone
 from importlib.metadata import version
 from pathlib import Path, PurePosixPath
 from urllib.parse import parse_qs, urlsplit
@@ -38,6 +40,14 @@ class Checks:
         self.http = httpx.Client(verify=ssl.create_default_context(), trust_env=False, timeout=10,
                                  limits=httpx.Limits(max_keepalive_connections=0))
         self.observations = {}
+        self.returned = []
+
+    def sample(self, result, expression="result", projection=None):
+        """Capture the selected value at the call site, before effect assertions."""
+        value = result if expression == "result" else projection
+        self.returned.append({"type": type(result).__name__, "expression": expression,
+                              "repr": repr(value)})
+        return result
 
     def path(self, name):
         return self.root + "/" + name
@@ -69,7 +79,7 @@ class Checks:
         raise AssertionError("owned process still listed after kill")
 
     async def D01_is_running(self):
-        assert await call(self.sb.is_running, request_timeout=7) is True
+        assert self.sample(await call(self.sb.is_running, request_timeout=7)) is True
 
     def signed(self, operation, path):
         url = operation(path, use_signature_expiration=60)
@@ -79,6 +89,7 @@ class Checks:
         query = parse_qs(parsed.query)
         assert query["path"] == [path] and query["signature"]
         assert self.source["envdAccessToken"] not in url
+        self.sample(url, "sorted(parse_qs(urlsplit(result).query))", sorted(query))
         return url
 
     async def D02_download_url(self):
@@ -110,6 +121,7 @@ class Checks:
 
     async def D04_get_host(self):
         host = self.sb.get_host(49983)
+        self.sample(host, "result.replace(sandbox_id, '<sandbox-id>')", host.replace(self.sb.sandbox_id, "<sandbox-id>"))
         assert "https://" + host == self.direct
         result = self.http.get("https://" + host + "/health",
                                headers={"X-Access-Token": self.source["envdAccessToken"]})
@@ -120,27 +132,32 @@ class Checks:
         handle = await self.command("exec sleep 23", background=True)
         try:
             rows = await call(self.sb.commands.list, request_timeout=7)
+            self.sample(rows, "[(p.pid, p.cmd, p.args) for p in result if p.pid == handle.pid]",
+                        [(p.pid, p.cmd, p.args) for p in rows if p.pid == handle.pid])
             assert any(p.pid == handle.pid and p.cmd and p.args for p in rows)
         finally:
             await call(handle.kill)
 
     async def D06_commands_kill(self):
         handle = await self.command("exec sleep 25", background=True)
-        assert await call(self.sb.commands.kill, handle.pid, request_timeout=7) is True
+        assert self.sample(await call(self.sb.commands.kill, handle.pid, request_timeout=7)) is True
         await self.stopped(handle.pid)
 
     async def D07_commands_send_stdin(self):
         handle = await self.command('read -r value; printf "pid-%s" "$value"', stdin=True, background=True)
-        await call(self.sb.commands.send_stdin, handle.pid, "method-7\n", request_timeout=7)
+        self.sample(await call(self.sb.commands.send_stdin, handle.pid, "method-7\n", request_timeout=7))
         result = await call(handle.wait)
         assert result.stdout == "pid-method-7" and result.exit_code == 0
 
     async def D08_commands_close_stdin(self):
         handle = await self.command('cat; printf "received-eof"', stdin=True, background=True)
-        await call(self.sb.commands.close_stdin, handle.pid, request_timeout=7)
+        self.sample(await call(self.sb.commands.close_stdin, handle.pid, request_timeout=7))
         assert (await call(handle.wait)).stdout == "received-eof"
 
     async def D09_commands_run(self):
+        result = await self.command("printf worked")
+        self.sample(result)
+        assert (result.stdout, result.exit_code) == ("worked", 0)
         out, err = [], []
         try:
             await self.command('printf "%s" "$CASE"; printf "stderr" >&2; exit 9',
@@ -156,26 +173,28 @@ class Checks:
                                       stdin=True, background=True)
         await call(original.disconnect)
         resumed = await call(self.sb.commands.connect, original.pid, timeout=18, request_timeout=7)
+        self.sample(resumed, "result.pid", resumed.pid)
         assert resumed.pid == original.pid
         await call(self.sb.commands.send_stdin, resumed.pid, b"10\n")
         assert (await call(resumed.wait)).stdout == "reattached-10"
 
     async def D11_pty_kill(self):
         handle = await self.terminal([])
-        assert await call(self.sb.pty.kill, handle.pid, request_timeout=7) is True
+        assert self.sample(await call(self.sb.pty.kill, handle.pid, request_timeout=7)) is True
         await self.stopped(handle.pid)
 
     async def D12_pty_send_stdin(self):
         output = []
         handle = await self.terminal(output)
-        await call(self.sb.pty.send_stdin, handle.pid, b"printf 'reply-%03d\\n' 12; exit\n",
-                   request_timeout=7)
+        self.sample(await call(self.sb.pty.send_stdin, handle.pid, b"printf 'reply-%03d\\n' 12; exit\n",
+                   request_timeout=7))
         assert (await self.wait_terminal(handle, output)).exit_code == 0
         assert b"reply-012" in b"".join(output)
 
     async def D13_pty_create(self):
         output = []
         handle = await self.terminal(output)
+        self.sample(handle, "result.pid", handle.pid)
         assert handle.pid > 0
         await call(self.sb.pty.send_stdin, handle.pid, b"stty size; exit\n")
         assert (await self.wait_terminal(handle, output)).exit_code == 0
@@ -187,6 +206,7 @@ class Checks:
         output = []
         options = {"on_data": output.append} if self.mode == "async" else {}
         resumed = await call(self.sb.pty.connect, original.pid, timeout=20, request_timeout=7, **options)
+        self.sample(resumed, "result.pid", resumed.pid)
         assert resumed.pid == original.pid
         await call(self.sb.pty.send_stdin, resumed.pid, b"printf 'connection-%03d\\n' 14; exit\n")
         assert (await self.wait_terminal(resumed, output)).exit_code == 0
@@ -195,7 +215,7 @@ class Checks:
     async def D15_pty_resize(self):
         output = []
         handle = await self.terminal(output)
-        await call(self.sb.pty.resize, handle.pid, PtySize(rows=37, cols=97), request_timeout=7)
+        self.sample(await call(self.sb.pty.resize, handle.pid, PtySize(rows=37, cols=97), request_timeout=7))
         await call(self.sb.pty.send_stdin, handle.pid, b"stty size; exit\n")
         assert (await self.wait_terminal(handle, output)).exit_code == 0
         assert b"37 97" in b"".join(output)
@@ -203,12 +223,12 @@ class Checks:
     async def D16_files_read(self):
         path = self.path("read")
         await self.command("printf 'data\\000\\377' > " + path)
-        binary = await self.read(path)
+        binary = self.sample(await self.read(path))
         assert isinstance(binary, bytearray) and binary == b"data\0\xff"
 
     async def D17_files_write(self):
         path = self.path("written")
-        info = await self.write(path, b"file\0\xff")
+        info = self.sample(await self.write(path, b"file\0\xff"))
         assert info.path == path and info.name == "written"
         assert (await self.command("od -An -tx1 " + path)).stdout.split() == ["66", "69", "6c", "65", "00", "ff"]
 
@@ -217,6 +237,7 @@ class Checks:
         values = [b"one", b"two\0\xff"]
         result = await call(self.sb.files.write_files,
                             [{"path": p, "data": v} for p, v in zip(paths, values)], request_timeout=7)
+        self.sample(result)
         assert {item.path for item in result} == set(paths) and len(result) == 2
         assert [await self.read(p) for p in paths] == values
 
@@ -224,38 +245,42 @@ class Checks:
         path = self.path("listed")
         await self.command("mkdir -p " + path + "/child; touch " + path + "/child/file")
         rows = await call(self.sb.files.list, path, depth=2, request_timeout=7)
+        self.sample(rows, "[(r.name, r.type.value) for r in result]", [(r.name, r.type.value) for r in rows])
         assert {(r.path, r.type) for r in rows} == {(path + "/child", FileType.DIR), (path + "/child/file", FileType.FILE)}
 
     async def D20_files_exists(self):
         path = self.path("exists")
-        assert await call(self.sb.files.exists, path, request_timeout=7) is False
+        assert self.sample(await call(self.sb.files.exists, path, request_timeout=7)) is False
         await self.write(path, b"x")
-        assert await call(self.sb.files.exists, path, request_timeout=7) is True
+        assert self.sample(await call(self.sb.files.exists, path, request_timeout=7)) is True
 
     async def D21_files_get_info(self):
         path = self.path("info")
         await self.write(path, b"7 bytes")
         result = await call(self.sb.files.get_info, path, request_timeout=7)
+        self.sample(result, "(result.name, result.size, result.type.value)",
+                    (result.name, result.size, result.type.value))
         assert (result.name, result.path, result.size, result.type) == ("info", path, 7, FileType.FILE)
 
     async def D22_files_remove(self):
         path = self.path("removed")
         await self.write(path, b"before")
-        assert await call(self.sb.files.remove, path, request_timeout=7) is None
+        assert self.sample(await call(self.sb.files.remove, path, request_timeout=7)) is None
         assert (await self.command("test ! -e " + path)).exit_code == 0
 
     async def D23_files_rename(self):
         before, after = self.path("before"), self.path("after")
         await self.write(before, "preserved")
         info = await call(self.sb.files.rename, before, after, request_timeout=7)
+        self.sample(info)
         assert (info.name, info.path) == ("after", after)
         assert await self.read(after) == b"preserved" and not await call(self.sb.files.exists, before)
 
     async def D24_files_make_dir(self):
         path = self.path("parent/child")
-        assert await call(self.sb.files.make_dir, path, request_timeout=7) is True
+        assert self.sample(await call(self.sb.files.make_dir, path, request_timeout=7)) is True
         assert (await self.command("test -d " + path)).exit_code == 0
-        assert await call(self.sb.files.make_dir, path, request_timeout=7) is False, "existing directory"
+        assert self.sample(await call(self.sb.files.make_dir, path, request_timeout=7)) is False, "existing directory"
 
     async def watch_event(self, section):
         path = self.path(section)
@@ -263,11 +288,17 @@ class Checks:
         events = []
         options = {"on_event": events.append, "timeout": 18} if self.mode == "async" else {}
         watcher = await call(self.sb.files.watch_dir, path, request_timeout=7, **options)
+        if section == "watch-main":
+            self.sample(watcher, "type(result).__name__", type(watcher).__name__)
         try:
             await self.write(path + "/event.txt", "watch me")
             for _ in range(45):
                 if self.mode == "sync":
-                    events.extend(watcher.get_new_events(request_timeout=7))
+                    batch = watcher.get_new_events(request_timeout=7)
+                    events.extend(batch)
+                    if section == "watch-poll" and any(e.name == "event.txt" for e in batch):
+                        self.sample(batch, "[(e.name, e.type.value) for e in result if e.name == 'event.txt']",
+                                    [(e.name, e.type.value) for e in batch if e.name == "event.txt"])
                 if any(PurePosixPath(ev.name).name == "event.txt"
                        and ev.type in (FilesystemEventType.CREATE, FilesystemEventType.WRITE) for ev in events):
                     return
@@ -281,7 +312,7 @@ class Checks:
 
     async def H01_disconnect(self):
         handle = await self.command("exec sleep 25", background=True)
-        await call(handle.disconnect)
+        self.sample(await call(handle.disconnect))
         try:
             assert any(row.pid == handle.pid for row in await call(self.sb.commands.list))
         finally:
@@ -293,21 +324,22 @@ class Checks:
         handle = await self.command("printf waiter", background=True, **options)
         options = {"on_stdout": out.append} if self.mode == "sync" else {}
         result = await call(handle.wait, **options)
+        self.sample(result)
         assert (result.stdout, result.exit_code, "".join(out)) == ("waiter", 0, "waiter")
 
     async def H03_kill(self):
         handle = await self.command("exec sleep 26", background=True)
-        assert await call(handle.kill) is True
+        assert self.sample(await call(handle.kill)) is True
         await self.stopped(handle.pid)
 
     async def H04_send_stdin(self):
         handle = await self.command('read -r value; printf "handle-%s" "$value"', stdin=True, background=True)
-        assert await call(handle.send_stdin, b"04\n", request_timeout=7) is None
+        assert self.sample(await call(handle.send_stdin, b"04\n", request_timeout=7)) is None
         assert (await call(handle.wait)).stdout == "handle-04"
 
     async def H05_close_stdin(self):
         handle = await self.command('cat; printf "handle-eof"', stdin=True, background=True)
-        assert await call(handle.close_stdin, request_timeout=7) is None
+        assert self.sample(await call(handle.close_stdin, request_timeout=7)) is None
         assert (await call(handle.wait)).stdout == "handle-eof"
 
     async def H06_watch_stop(self):
@@ -318,7 +350,7 @@ class Checks:
         watcher = await call(self.sb.files.watch_dir, path, request_timeout=7, **options)
         if self.mode == "async":
             await asyncio.sleep(0)
-        assert await call(watcher.stop) is None
+        assert self.sample(await call(watcher.stop)) is None
         if self.mode == "async":
             assert exits == [None], "async watcher did not notify clean termination"
         else:
@@ -335,7 +367,7 @@ class Checks:
         path = self.path("stream-close")
         await self.write(path, b"stream")
         stream = self.sb.files.read(path, format="stream", request_timeout=7)
-        stream.close()
+        self.sample(stream.close())
         stream.close()
         try:
             next(stream)
@@ -347,7 +379,7 @@ class Checks:
         path = self.path("stream-aclose")
         await self.write(path, b"stream")
         stream = await self.sb.files.read(path, format="stream", request_timeout=7)
-        await stream.aclose()
+        self.sample(await stream.aclose())
         await stream.aclose()
         try:
             await anext(stream)
@@ -357,6 +389,7 @@ class Checks:
 
     async def H10_write_info_from_dict(self):
         info = WriteInfo.from_dict({"name": "payload", "path": "/work/payload", "type": "file"})
+        self.sample(info)
         assert (info.path, info.name, info.type) == ("/work/payload", "payload", FileType.FILE)
         try:
             WriteInfo.from_dict({"name": "missing-path"})
@@ -367,6 +400,10 @@ class Checks:
 
 def error_detail(exc):
     detail = {"error": type(exc).__name__}
+    # A case can fail while preparing a process or while checking the effect of a
+    # successful call. Keep local test positions without copying exception text.
+    detail["case_frames"] = [f"{frame.name}:{frame.lineno}" for frame in traceback.extract_tb(exc.__traceback__)
+                             if Path(frame.filename).resolve() == Path(__file__).resolve() and frame.name != "main"]
     if type(exc) is AssertionError and exc.args and isinstance(exc.args[0], str):
         # Only constant assertion messages from this module are reportable.
         if exc.args[0] in ("envd health on resolved host", "signed upload readback", "signed download readback", "existing directory",
@@ -435,7 +472,7 @@ async def main():
     sb = sandbox_type(connection=binding, envd_version=source["envdVersion"],
                       envd_url=direct, envd_direct_url=direct)
     checks = Checks(sb, source, options.mode, direct)
-    report = {"version": installed, "mode": options.mode, "binding": method,
+    report = {"started_utc": datetime.now(timezone.utc).isoformat(timespec="seconds"), "version": installed, "mode": options.mode, "binding": method,
               "envd_version": source["envdVersion"], "observations": checks.observations,
               "methods": {item: {"status": "N/A" if item in not_applicable else "NOT_RUN"}
                           for item in selected_ids}}
@@ -450,6 +487,7 @@ async def main():
     try:
         await checks.command("mkdir -m 700 " + checks.root)
         for ident in sorted(selected_ids - not_applicable):
+            checks.returned.clear()
             try:
                 await getattr(checks, method_names[ident])()
             except (Exception, asyncio.CancelledError) as exc:
@@ -465,9 +503,13 @@ async def main():
                     row["url_only_http"] = checks.observations[key]
                     row["authorized_http"] = checks.observations[ident + "_authorized_http"]
                 report["methods"][ident] = row
+            if checks.returned:
+                report["methods"][ident]["returned"] = list(checks.returned)
             publish()
     finally:
         checks.http.close()
+    report["finished_utc"] = datetime.now(timezone.utc).isoformat(timespec="seconds")
+    publish()
     applicable = [report["methods"][item] for item in selected_ids - not_applicable]
     return int(not applicable or any(row["status"] != "PASS" for row in applicable))
 

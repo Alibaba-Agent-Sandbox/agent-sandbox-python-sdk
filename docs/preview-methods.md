@@ -282,9 +282,9 @@ print({"response_type": type(result).__name__, "status_code": result.api_metadat
 
 ### `Sandbox.allocate_l4_endpoint`
 
-现行服务缺少与此操作等价的四层端点分配接口。SDK 在发请求前抛出 `PreviewUnsupportedError`。
+此版 SDK 尚未接入四层端点分配。调用时会在提交分配请求前抛出 `PreviewUnsupportedError`。
 
-**返回类型**　`L4EndpointInfo`。
+**签名声明的返回类型**　`L4EndpointInfo`。
 
 ```python
 try:
@@ -308,11 +308,13 @@ PreviewUnsupportedError AllocateSandboxL4Endpoint
 
 ## Template
 
+在极速版控制台创建或管理云模板。要从模板创建实例，将就绪模板的 ID 传给 `client.Sandbox.create` 的 `template_id` 参数。
+
 ### `Template.create`
 
-现行服务无法按此公共接口管理模板。调用时抛出 `PreviewUnsupportedError`。云端模板可在极速版控制台管理。
+此版 SDK 的 `Template.create` 在发送创建请求前抛出 `PreviewUnsupportedError`。
 
-**返回类型**　`TemplateCreateResult`。
+**签名声明的返回类型**　`TemplateCreateResult`。
 
 ```python
 try:
@@ -340,9 +342,9 @@ PreviewUnsupportedError CreateTemplate
 
 ### `Template.list`
 
-现行服务无法按此公共接口管理模板。读取第一页时抛出 `PreviewUnsupportedError`。云端模板可在极速版控制台管理。
+调用 `list()` 会立即返回分页器。同步调用 `pages.next_items()` 或异步执行 `await pages.next_items()` 读取第一页时，此版 SDK 在发请求前抛出 `PreviewUnsupportedError`。
 
-**返回类型**　`CloudPaginator[TemplateInfo, TemplatePage]`。
+**实际返回的分页器类型**　同步为 `CloudPaginator[TemplateInfo, TemplatePage]`，异步为 `AsyncCloudPaginator[TemplateInfo, TemplatePage]`。
 
 ```python
 try:
@@ -368,9 +370,9 @@ PreviewUnsupportedError ListTemplates
 
 ### `Template.get_info`
 
-现行服务无法按此公共接口管理模板。调用时抛出 `PreviewUnsupportedError`。云端模板可在极速版控制台管理。
+此版 SDK 的 `Template.get_info` 在发送查询请求前抛出 `PreviewUnsupportedError`。
 
-**返回类型**　`TemplateGetResult`。
+**签名声明的返回类型**　`TemplateGetResult`。
 
 ```python
 try:
@@ -392,9 +394,9 @@ PreviewUnsupportedError GetTemplate
 
 ### `Template.update`
 
-现行服务无法按此公共接口管理模板。调用时抛出 `PreviewUnsupportedError`。云端模板可在极速版控制台管理。
+此版 SDK 的 `Template.update` 在发送更新请求前抛出 `PreviewUnsupportedError`。
 
-**返回类型**　`TemplateUpdateResult`。
+**签名声明的返回类型**　`TemplateUpdateResult`。
 
 ```python
 try:
@@ -419,9 +421,9 @@ PreviewUnsupportedError UpdateTemplate
 
 ### `Template.delete`
 
-现行服务无法按此公共接口管理模板。调用时抛出 `PreviewUnsupportedError`。云端模板可在极速版控制台管理。
+此版 SDK 的 `Template.delete` 在发送删除请求前抛出 `PreviewUnsupportedError`。
 
-**返回类型**　`OperationSuccessResult`。
+**签名声明的返回类型**　`OperationSuccessResult`。
 
 ```python
 try:
@@ -1222,7 +1224,7 @@ print({'type': type(result).__name__, 'http': result.api_metadata.status_code, '
 
 ### `WarmPool.get_info`
 
-通过 `result.warm_pool.target_capacity`、`ready` 和 `current_error` 核对期望容量、就绪数和失败信息。
+通过 `result.warm_pool.target_capacity` 读取当前目标容量，通过 `ready` 读取实际就绪数。计数 `0` 表示观察到的数量为零。`ready`、`preparing`、`releasing` 和 `capacity_observed_time` 的值为 `None` 时，服务显式返回了空值。可用 `value is UNSET` 判断服务是否省略了字段。`current_error` 为 `None` 表示服务未报告后台错误。
 
 **返回类型**　`WarmPoolGetResult`。
 
@@ -1236,6 +1238,21 @@ print({'type': type(result).__name__, 'http': result.api_metadata.status_code,
 
 ```text
 {'type': 'WarmPoolGetResult', 'http': 200, 'min_ready_sandboxes': 1, 'ready': 1}
+```
+
+下面的同步调用查询一个最低就绪数设为零的新预热池。
+
+```python
+result = client.WarmPool.get_info(team_id=team_id, template_id=template_id)
+print({'type': type(result).__name__, 'http': result.api_metadata.status_code,
+       'min_ready_sandboxes': result.warm_pool.capacity_policy.min_ready_sandboxes,
+       'ready': result.warm_pool.ready})
+```
+
+**杭州服务实测输出**
+
+```text
+{'type': 'WarmPoolGetResult', 'http': 200, 'min_ready_sandboxes': 0, 'ready': 0}
 ```
 
 | Python 参数 | API 字段和位置 | 类型或结构 | 传参 | 约束 |
@@ -1293,7 +1310,7 @@ print({'type': type(result).__name__, 'http': result.api_metadata.status_code})
 
 下列示例中的 `sb` 是已连接的 `Sandbox` 或 `AsyncSandbox`。异步实例在调用远端方法时使用 `await`。`get_host`、`download_url`、`upload_url` 在两种实例上都直接返回字符串。使用签名 URL 时，请求还需满足目标实例的访问策略。
 
-本节及下文原生句柄的示例取自 2026-12-04 的实际调用。杭州同地域客户端连接私有 `base` 实例的公网 envd `0.5.2`，使用 E2B 2.51.0。从工作站访问时，列进程和建立 PTY 均出现过超时。文件示例共用实例内目录 `/tmp/preview-sdk-docs`。用 `files.make_dir` 创建该目录，用 `files.write` 写入 `doc.bin`，用 `files.write_files` 写入 `first.txt` 和 `second.txt`，即可运行后续查询、重命名、删除和读取流的示例。监听示例展示了首次写入 `event.txt` 时的同一组事件，单独复现可以使用空目录。终端使用 `from e2b import PtySize`。异步读取流示例中的 `async_sb` 是连接同一实例的 `AsyncSandbox`。
+`files.make_dir` 的两组输出取自 2026-12-05 的一代和二代实例。其余数据方法及下文原生句柄的示例取自 2026-12-04，当时杭州同地域客户端使用 E2B 2.51.0，经公网连接私有 `base` 实例的 envd 0.5.2。从工作站访问时，列进程和建立 PTY 均出现过超时。文件示例共用实例内目录 `/tmp/preview-sdk-docs`。先执行 `sb.files.make_dir("/tmp/preview-sdk-docs")` 创建该目录，用 `files.write` 写入 `doc.bin`，用 `files.write_files` 写入 `first.txt` 和 `second.txt`，即可运行后续查询、重命名、删除和读取流的示例。监听示例展示了首次写入 `event.txt` 时的同一组事件，单独复现可以使用空目录。终端使用 `from e2b import PtySize`。异步读取流示例中的 `async_sb` 是连接同一实例的 `AsyncSandbox`。
 
 ### 参数和返回对象
 
@@ -1817,23 +1834,33 @@ EntryInfo(name='renamed.txt', type=<FileType.FILE: 'file'>, path='/tmp/preview-s
 
 ### `sb.files.make_dir`
 
-参数 `(path, user=None, request_timeout=None)`。返回 `bool`。
-
-**输入**
+参数 `(path, user=None, request_timeout=None)`。返回 `bool`。下面的示例为本次调用生成新的目录名，然后在同一个实例内连续创建同一路径。
 
 ```python
-print(repr(sb.files.make_dir("/tmp/preview-sdk-docs", request_timeout=8)))
-print(repr(sb.files.make_dir("/tmp/preview-sdk-docs", request_timeout=8)))
+from secrets import token_hex
+
+root = "/tmp/sdk-acceptance-" + token_hex(8)
+sb.commands.run("mkdir -m 700 " + root, timeout=18, request_timeout=7)
+path = root + "/parent/child"
+print(repr(sb.files.make_dir(path, request_timeout=7)))
+print(repr(sb.files.make_dir(path, request_timeout=7)))
 ```
 
-**运行输出**
+**杭州 base 模板（envd 0.5.2）的运行输出**
 
 ```text
 True
 True
 ```
 
-首次创建与再次创建在这个 envd 0.5.2 上都返回 `True`。已有 envd 0.6.1 实例上，第二次调用返回 `False`。
+**杭州二代 Linux 模板（envd 0.6.1）的运行输出**
+
+```text
+True
+False
+```
+
+可用 `sb.files.exists(path)` 确认目录是否存在。
 
 <a id="sb-files-watch_dir"></a>
 

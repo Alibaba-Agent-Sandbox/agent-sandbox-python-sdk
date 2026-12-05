@@ -1,0 +1,5493 @@
+{
+  "wheel": "agent_sandbox_python_sdk-0.0.1rc0-py3-none-any.whl",
+  "sha256": "07249dd985b4c722b84245f0f4c3b7bb8a78d28fb0a31cbf7e9ead811062999e",
+  "e2b": "2.51.0",
+  "region": "cn-hangzhou",
+  "reading": "The case function contains the full setup and independent effect assertions. input is the public call planned for that case. A setup failure can prevent reaching it. Each returned entry contains type(result) and the actual repr of the indicated expression captured at the call site, before the effect check. A case can fail in setup, in the method, in verification or during cleanup. Signed URLs are projected to query key names. The workstation and same-region client used the temporary instance credential and its verified public TLS origin. File and process paths are scoped to the disposable test. Local template recipe memory addresses are replaced by <memory-address>.",
+  "fixtures": {
+    "0.6.1": {
+      "started_utc": "2026-12-05T05:13:37+00:00",
+      "create_http": 201,
+      "independent_detail_http": 200,
+      "installed": {
+        "envd_version": "0.6.1",
+        "version_check_stdout": "0.0.1rc0 2.51.0 cpython 3.10.12",
+        "wheel_sha256": "07249dd985b4c722b84245f0f4c3b7bb8a78d28fb0a31cbf7e9ead811062999e"
+      },
+      "regional_complete": {
+        "envd_version": "0.6.1",
+        "version_check_stdout": "0.0.1rc0 2.51.0 cpython 3.10.12",
+        "wheel_sha256": "07249dd985b4c722b84245f0f4c3b7bb8a78d28fb0a31cbf7e9ead811062999e",
+        "workers": [
+          {
+            "errors": {},
+            "mode": "sync",
+            "returncode": 0
+          },
+          {
+            "errors": {},
+            "mode": "async",
+            "returncode": 0
+          }
+        ]
+      },
+      "full_suite_times": {
+        "sync": {
+          "Hangzhou": [
+            "2026-12-05T05:13:55+00:00",
+            "2026-12-05T05:13:57+00:00"
+          ],
+          "workstation": [
+            "2026-12-05T05:14:02+00:00",
+            "2026-12-05T05:14:30+00:00"
+          ]
+        },
+        "async": {
+          "Hangzhou": [
+            "2026-12-05T05:13:55+00:00",
+            "2026-12-05T05:13:57+00:00"
+          ],
+          "workstation": [
+            "2026-12-05T05:14:30+00:00",
+            "2026-12-05T05:14:51+00:00"
+          ]
+        }
+      },
+      "standalone_on_public_create_or_connect_handle": {
+        "standalone.sync.commands.list": {
+          "type": "list",
+          "projection": "('list', 1)"
+        },
+        "standalone.sync.commands.run": {
+          "type": "CommandResult",
+          "projection": "(0, 'isolated')"
+        },
+        "standalone.sync.files.get_info": {
+          "type": "EntryInfo",
+          "projection": "('file-helper-sync-from_path', 16)"
+        },
+        "standalone.sync.files.exists": {
+          "type": "bool",
+          "projection": "True"
+        },
+        "standalone.async.commands.list": {
+          "type": "list",
+          "projection": "('list', 1)"
+        },
+        "standalone.async.commands.run": {
+          "type": "CommandResult",
+          "projection": "(0, 'isolated')"
+        },
+        "standalone.async.files.get_info": {
+          "type": "EntryInfo",
+          "projection": "('file-helper-async-from_path', 16)"
+        },
+        "standalone.async.files.exists": {
+          "type": "bool",
+          "projection": "True"
+        }
+      },
+      "delete_http": 204,
+      "independent_detail_after_delete": 404
+    },
+    "0.5.2": {
+      "started_utc": "2026-12-05T05:15:53+00:00",
+      "create_http": 201,
+      "independent_detail_http": 200,
+      "installed": {
+        "envd_version": "0.5.2",
+        "version_check_stdout": "0.0.1rc0 2.51.0 cpython 3.13.13",
+        "wheel_sha256": "07249dd985b4c722b84245f0f4c3b7bb8a78d28fb0a31cbf7e9ead811062999e"
+      },
+      "regional_complete": {
+        "envd_version": "0.5.2",
+        "version_check_stdout": "0.0.1rc0 2.51.0 cpython 3.13.13",
+        "wheel_sha256": "07249dd985b4c722b84245f0f4c3b7bb8a78d28fb0a31cbf7e9ead811062999e",
+        "workers": [
+          {
+            "errors": {},
+            "mode": "sync",
+            "returncode": 1
+          },
+          {
+            "errors": {},
+            "mode": "async",
+            "returncode": 1
+          }
+        ]
+      },
+      "full_suite_times": {
+        "sync": {
+          "Hangzhou": [
+            "2026-12-05T05:16:15+00:00",
+            "2026-12-05T05:16:16+00:00"
+          ],
+          "workstation": [
+            "2026-12-05T05:16:23+00:00",
+            "2026-12-05T05:16:55+00:00"
+          ]
+        },
+        "async": {
+          "Hangzhou": [
+            "2026-12-05T05:16:15+00:00",
+            "2026-12-05T05:16:16+00:00"
+          ],
+          "workstation": [
+            "2026-12-05T05:16:56+00:00",
+            "2026-12-05T05:17:47+00:00"
+          ]
+        }
+      },
+      "standalone_on_public_create_or_connect_handle": {
+        "standalone.sync.commands.list": {
+          "type": "list",
+          "projection": "('list', 0)"
+        },
+        "standalone.sync.commands.run": {
+          "type": "CommandResult",
+          "projection": "(0, 'isolated')"
+        },
+        "standalone.sync.files.get_info": {
+          "type": "EntryInfo",
+          "projection": "('file-helper-sync-from_path', 16)"
+        },
+        "standalone.sync.files.exists": {
+          "type": "bool",
+          "projection": "True"
+        },
+        "standalone.async.commands.list": {
+          "type": "list",
+          "projection": "('list', 0)"
+        },
+        "standalone.async.commands.run": {
+          "type": "CommandResult",
+          "projection": "(0, 'isolated')"
+        },
+        "standalone.async.files.get_info": {
+          "type": "EntryInfo",
+          "projection": "('file-helper-async-from_path', 16)"
+        },
+        "standalone.async.files.exists": {
+          "type": "bool",
+          "projection": "True"
+        }
+      },
+      "delete_http": 204,
+      "independent_detail_after_delete": 404,
+      "additional_stream_protocols": {
+        "async_with_async_for": {
+          "after_exit": "None",
+          "chunks": "[b'\\x00stream\\xff\\r\\n']",
+          "returned": "AsyncFileStreamReader"
+        },
+        "command_for": {
+          "items": "[(None, 'std-err', None), ('std-out', None, None)]",
+          "returned": "CommandHandle"
+        },
+        "with_and_iter": {
+          "after_exit": "None",
+          "chunks": "[b'\\x00stream\\xff\\r\\n']",
+          "returned": "FileStreamReader"
+        }
+      }
+    }
+  },
+  "methods": {
+    "sb.is_running": {
+      "probe": "D01",
+      "case": "tests/live/envd_methods.py:81 (D01_is_running)",
+      "modes": {
+        "sync": {
+          "input": "sb.is_running(request_timeout=7)",
+          "envd": {
+            "0.6.1": {
+              "Hangzhou": {
+                "returned": [
+                  {
+                    "expression": "result",
+                    "repr": "True",
+                    "type": "bool"
+                  }
+                ],
+                "status": "PASS"
+              },
+              "workstation_shared_client": {
+                "returned": [
+                  {
+                    "expression": "result",
+                    "repr": "True",
+                    "type": "bool"
+                  }
+                ],
+                "status": "PASS"
+              },
+              "workstation_fresh_process": {
+                "returned": [
+                  {
+                    "expression": "result",
+                    "repr": "True",
+                    "type": "bool"
+                  }
+                ],
+                "status": "PASS"
+              }
+            },
+            "0.5.2": {
+              "Hangzhou": {
+                "returned": [
+                  {
+                    "expression": "result",
+                    "repr": "True",
+                    "type": "bool"
+                  }
+                ],
+                "status": "PASS"
+              },
+              "workstation_shared_client": {
+                "returned": [
+                  {
+                    "expression": "result",
+                    "repr": "True",
+                    "type": "bool"
+                  }
+                ],
+                "status": "PASS"
+              }
+            }
+          }
+        },
+        "async": {
+          "input": "await sb.is_running(request_timeout=7)",
+          "envd": {
+            "0.6.1": {
+              "Hangzhou": {
+                "returned": [
+                  {
+                    "expression": "result",
+                    "repr": "True",
+                    "type": "bool"
+                  }
+                ],
+                "status": "PASS"
+              },
+              "workstation_shared_client": {
+                "returned": [
+                  {
+                    "expression": "result",
+                    "repr": "True",
+                    "type": "bool"
+                  }
+                ],
+                "status": "PASS"
+              },
+              "workstation_fresh_process": {
+                "returned": [
+                  {
+                    "expression": "result",
+                    "repr": "True",
+                    "type": "bool"
+                  }
+                ],
+                "status": "PASS"
+              }
+            },
+            "0.5.2": {
+              "Hangzhou": {
+                "returned": [
+                  {
+                    "expression": "result",
+                    "repr": "True",
+                    "type": "bool"
+                  }
+                ],
+                "status": "PASS"
+              },
+              "workstation_shared_client": {
+                "returned": [
+                  {
+                    "expression": "result",
+                    "repr": "True",
+                    "type": "bool"
+                  }
+                ],
+                "status": "PASS"
+              }
+            }
+          }
+        }
+      }
+    },
+    "sb.download_url": {
+      "probe": "D02",
+      "case": "tests/live/envd_methods.py:95 (D02_download_url)",
+      "modes": {
+        "sync": {
+          "input": "sb.download_url(path, use_signature_expiration=60)",
+          "envd": {
+            "0.6.1": {
+              "Hangzhou": {
+                "authorized_http": 200,
+                "returned": [
+                  {
+                    "expression": "sorted(parse_qs(urlsplit(result).query))",
+                    "repr": "['path', 'signature', 'signature_expiration']",
+                    "type": "str"
+                  }
+                ],
+                "status": "PASS",
+                "url_only_http": 403
+              },
+              "workstation_shared_client": {
+                "authorized_http": 200,
+                "returned": [
+                  {
+                    "expression": "sorted(parse_qs(urlsplit(result).query))",
+                    "repr": "['path', 'signature', 'signature_expiration']",
+                    "type": "str"
+                  }
+                ],
+                "status": "PASS",
+                "url_only_http": 403
+              },
+              "workstation_fresh_process": {
+                "authorized_http": 200,
+                "returned": [
+                  {
+                    "expression": "sorted(parse_qs(urlsplit(result).query))",
+                    "repr": "['path', 'signature', 'signature_expiration']",
+                    "type": "str"
+                  }
+                ],
+                "status": "PASS",
+                "url_only_http": 403
+              }
+            },
+            "0.5.2": {
+              "Hangzhou": {
+                "authorized_http": 200,
+                "returned": [
+                  {
+                    "expression": "sorted(parse_qs(urlsplit(result).query))",
+                    "repr": "['path', 'signature', 'signature_expiration']",
+                    "type": "str"
+                  }
+                ],
+                "status": "PASS",
+                "url_only_http": 403
+              },
+              "workstation_shared_client": {
+                "authorized_http": 200,
+                "returned": [
+                  {
+                    "expression": "sorted(parse_qs(urlsplit(result).query))",
+                    "repr": "['path', 'signature', 'signature_expiration']",
+                    "type": "str"
+                  }
+                ],
+                "status": "PASS",
+                "url_only_http": 403
+              }
+            }
+          }
+        },
+        "async": {
+          "input": "sb.download_url(path, use_signature_expiration=60)",
+          "envd": {
+            "0.6.1": {
+              "Hangzhou": {
+                "authorized_http": 200,
+                "returned": [
+                  {
+                    "expression": "sorted(parse_qs(urlsplit(result).query))",
+                    "repr": "['path', 'signature', 'signature_expiration']",
+                    "type": "str"
+                  }
+                ],
+                "status": "PASS",
+                "url_only_http": 403
+              },
+              "workstation_shared_client": {
+                "authorized_http": 200,
+                "returned": [
+                  {
+                    "expression": "sorted(parse_qs(urlsplit(result).query))",
+                    "repr": "['path', 'signature', 'signature_expiration']",
+                    "type": "str"
+                  }
+                ],
+                "status": "PASS",
+                "url_only_http": 403
+              },
+              "workstation_fresh_process": {
+                "authorized_http": 200,
+                "returned": [
+                  {
+                    "expression": "sorted(parse_qs(urlsplit(result).query))",
+                    "repr": "['path', 'signature', 'signature_expiration']",
+                    "type": "str"
+                  }
+                ],
+                "status": "PASS",
+                "url_only_http": 403
+              }
+            },
+            "0.5.2": {
+              "Hangzhou": {
+                "authorized_http": 200,
+                "returned": [
+                  {
+                    "expression": "sorted(parse_qs(urlsplit(result).query))",
+                    "repr": "['path', 'signature', 'signature_expiration']",
+                    "type": "str"
+                  }
+                ],
+                "status": "PASS",
+                "url_only_http": 403
+              },
+              "workstation_shared_client": {
+                "authorized_http": 200,
+                "returned": [
+                  {
+                    "expression": "sorted(parse_qs(urlsplit(result).query))",
+                    "repr": "['path', 'signature', 'signature_expiration']",
+                    "type": "str"
+                  }
+                ],
+                "status": "PASS",
+                "url_only_http": 403
+              }
+            }
+          }
+        }
+      }
+    },
+    "sb.upload_url": {
+      "probe": "D03",
+      "case": "tests/live/envd_methods.py:106 (D03_upload_url)",
+      "modes": {
+        "sync": {
+          "input": "sb.upload_url(path, use_signature_expiration=60)",
+          "envd": {
+            "0.6.1": {
+              "Hangzhou": {
+                "authorized_http": 200,
+                "returned": [
+                  {
+                    "expression": "sorted(parse_qs(urlsplit(result).query))",
+                    "repr": "['path', 'signature', 'signature_expiration']",
+                    "type": "str"
+                  }
+                ],
+                "status": "PASS",
+                "url_only_http": 403
+              },
+              "workstation_shared_client": {
+                "authorized_http": 200,
+                "returned": [
+                  {
+                    "expression": "sorted(parse_qs(urlsplit(result).query))",
+                    "repr": "['path', 'signature', 'signature_expiration']",
+                    "type": "str"
+                  }
+                ],
+                "status": "PASS",
+                "url_only_http": 403
+              },
+              "workstation_fresh_process": {
+                "authorized_http": 200,
+                "returned": [
+                  {
+                    "expression": "sorted(parse_qs(urlsplit(result).query))",
+                    "repr": "['path', 'signature', 'signature_expiration']",
+                    "type": "str"
+                  }
+                ],
+                "status": "PASS",
+                "url_only_http": 403
+              }
+            },
+            "0.5.2": {
+              "Hangzhou": {
+                "authorized_http": 201,
+                "returned": [
+                  {
+                    "expression": "sorted(parse_qs(urlsplit(result).query))",
+                    "repr": "['path', 'signature', 'signature_expiration']",
+                    "type": "str"
+                  }
+                ],
+                "status": "PASS",
+                "url_only_http": 403
+              },
+              "workstation_shared_client": {
+                "authorized_http": 201,
+                "returned": [
+                  {
+                    "expression": "sorted(parse_qs(urlsplit(result).query))",
+                    "repr": "['path', 'signature', 'signature_expiration']",
+                    "type": "str"
+                  }
+                ],
+                "status": "PASS",
+                "url_only_http": 403
+              }
+            }
+          }
+        },
+        "async": {
+          "input": "sb.upload_url(path, use_signature_expiration=60)",
+          "envd": {
+            "0.6.1": {
+              "Hangzhou": {
+                "authorized_http": 200,
+                "returned": [
+                  {
+                    "expression": "sorted(parse_qs(urlsplit(result).query))",
+                    "repr": "['path', 'signature', 'signature_expiration']",
+                    "type": "str"
+                  }
+                ],
+                "status": "PASS",
+                "url_only_http": 403
+              },
+              "workstation_shared_client": {
+                "authorized_http": 200,
+                "returned": [
+                  {
+                    "expression": "sorted(parse_qs(urlsplit(result).query))",
+                    "repr": "['path', 'signature', 'signature_expiration']",
+                    "type": "str"
+                  }
+                ],
+                "status": "PASS",
+                "url_only_http": 403
+              },
+              "workstation_fresh_process": {
+                "authorized_http": 200,
+                "returned": [
+                  {
+                    "expression": "sorted(parse_qs(urlsplit(result).query))",
+                    "repr": "['path', 'signature', 'signature_expiration']",
+                    "type": "str"
+                  }
+                ],
+                "status": "PASS",
+                "url_only_http": 403
+              }
+            },
+            "0.5.2": {
+              "Hangzhou": {
+                "authorized_http": 201,
+                "returned": [
+                  {
+                    "expression": "sorted(parse_qs(urlsplit(result).query))",
+                    "repr": "['path', 'signature', 'signature_expiration']",
+                    "type": "str"
+                  }
+                ],
+                "status": "PASS",
+                "url_only_http": 403
+              },
+              "workstation_shared_client": {
+                "authorized_http": 201,
+                "returned": [
+                  {
+                    "expression": "sorted(parse_qs(urlsplit(result).query))",
+                    "repr": "['path', 'signature', 'signature_expiration']",
+                    "type": "str"
+                  }
+                ],
+                "status": "PASS",
+                "url_only_http": 403
+              }
+            }
+          }
+        }
+      }
+    },
+    "sb.get_host": {
+      "probe": "D04",
+      "case": "tests/live/envd_methods.py:122 (D04_get_host)",
+      "modes": {
+        "sync": {
+          "input": "sb.get_host(49983)",
+          "envd": {
+            "0.6.1": {
+              "Hangzhou": {
+                "health_http": 204,
+                "returned": [
+                  {
+                    "expression": "result.replace(sandbox_id, '<sandbox-id>')",
+                    "repr": "'49983-<sandbox-id>.cn-hangzhou.e2b.fc.aliyuncs.com'",
+                    "type": "str"
+                  }
+                ],
+                "status": "PASS"
+              },
+              "workstation_shared_client": {
+                "health_http": 204,
+                "returned": [
+                  {
+                    "expression": "result.replace(sandbox_id, '<sandbox-id>')",
+                    "repr": "'49983-<sandbox-id>.cn-hangzhou.e2b.fc.aliyuncs.com'",
+                    "type": "str"
+                  }
+                ],
+                "status": "PASS"
+              },
+              "workstation_fresh_process": {
+                "health_http": 204,
+                "returned": [
+                  {
+                    "expression": "result.replace(sandbox_id, '<sandbox-id>')",
+                    "repr": "'49983-<sandbox-id>.cn-hangzhou.e2b.fc.aliyuncs.com'",
+                    "type": "str"
+                  }
+                ],
+                "status": "PASS"
+              }
+            },
+            "0.5.2": {
+              "Hangzhou": {
+                "health_http": 200,
+                "returned": [
+                  {
+                    "expression": "result.replace(sandbox_id, '<sandbox-id>')",
+                    "repr": "'49983-<sandbox-id>.cn-hangzhou.e2b.fc.aliyuncs.com'",
+                    "type": "str"
+                  }
+                ],
+                "status": "PASS"
+              },
+              "workstation_shared_client": {
+                "health_http": 200,
+                "returned": [
+                  {
+                    "expression": "result.replace(sandbox_id, '<sandbox-id>')",
+                    "repr": "'49983-<sandbox-id>.cn-hangzhou.e2b.fc.aliyuncs.com'",
+                    "type": "str"
+                  }
+                ],
+                "status": "PASS"
+              }
+            }
+          }
+        },
+        "async": {
+          "input": "sb.get_host(49983)",
+          "envd": {
+            "0.6.1": {
+              "Hangzhou": {
+                "health_http": 204,
+                "returned": [
+                  {
+                    "expression": "result.replace(sandbox_id, '<sandbox-id>')",
+                    "repr": "'49983-<sandbox-id>.cn-hangzhou.e2b.fc.aliyuncs.com'",
+                    "type": "str"
+                  }
+                ],
+                "status": "PASS"
+              },
+              "workstation_shared_client": {
+                "health_http": 204,
+                "returned": [
+                  {
+                    "expression": "result.replace(sandbox_id, '<sandbox-id>')",
+                    "repr": "'49983-<sandbox-id>.cn-hangzhou.e2b.fc.aliyuncs.com'",
+                    "type": "str"
+                  }
+                ],
+                "status": "PASS"
+              },
+              "workstation_fresh_process": {
+                "health_http": 204,
+                "returned": [
+                  {
+                    "expression": "result.replace(sandbox_id, '<sandbox-id>')",
+                    "repr": "'49983-<sandbox-id>.cn-hangzhou.e2b.fc.aliyuncs.com'",
+                    "type": "str"
+                  }
+                ],
+                "status": "PASS"
+              }
+            },
+            "0.5.2": {
+              "Hangzhou": {
+                "health_http": 200,
+                "returned": [
+                  {
+                    "expression": "result.replace(sandbox_id, '<sandbox-id>')",
+                    "repr": "'49983-<sandbox-id>.cn-hangzhou.e2b.fc.aliyuncs.com'",
+                    "type": "str"
+                  }
+                ],
+                "status": "PASS"
+              },
+              "workstation_shared_client": {
+                "health_http": 200,
+                "returned": [
+                  {
+                    "expression": "result.replace(sandbox_id, '<sandbox-id>')",
+                    "repr": "'49983-<sandbox-id>.cn-hangzhou.e2b.fc.aliyuncs.com'",
+                    "type": "str"
+                  }
+                ],
+                "status": "PASS"
+              }
+            }
+          }
+        }
+      }
+    },
+    "sb.commands.list": {
+      "probe": "D05",
+      "case": "tests/live/envd_methods.py:131 (D05_commands_list)",
+      "modes": {
+        "sync": {
+          "input": "sb.commands.list(request_timeout=7)",
+          "envd": {
+            "0.6.1": {
+              "Hangzhou": {
+                "returned": [
+                  {
+                    "expression": "[(p.pid, p.cmd, p.args) for p in result if p.pid == handle.pid]",
+                    "repr": "[(615, '/bin/bash', ['-l', '-c', 'exec sleep 23'])]",
+                    "type": "list"
+                  }
+                ],
+                "status": "PASS"
+              },
+              "workstation_shared_client": {
+                "case_frames": [
+                  "D05_commands_list:134",
+                  "call:29"
+                ],
+                "category": "timed out",
+                "error": "TimeoutException",
+                "status": "FAIL"
+              },
+              "workstation_fresh_process": {
+                "case_frames": [
+                  "D05_commands_list:134",
+                  "call:29"
+                ],
+                "category": "timed out",
+                "error": "TimeoutException",
+                "status": "FAIL"
+              }
+            },
+            "0.5.2": {
+              "Hangzhou": {
+                "returned": [
+                  {
+                    "expression": "[(p.pid, p.cmd, p.args) for p in result if p.pid == handle.pid]",
+                    "repr": "[(14, '/bin/bash', ['-l', '-c', 'exec sleep 23'])]",
+                    "type": "list"
+                  }
+                ],
+                "status": "PASS"
+              },
+              "workstation_shared_client": {
+                "case_frames": [
+                  "D05_commands_list:134",
+                  "call:29"
+                ],
+                "category": "timed out",
+                "error": "TimeoutException",
+                "status": "FAIL"
+              },
+              "workstation_fresh_process": {
+                "case_frames": [
+                  "D05_commands_list:134",
+                  "call:29"
+                ],
+                "category": "timed out",
+                "error": "TimeoutException",
+                "status": "FAIL"
+              }
+            }
+          }
+        },
+        "async": {
+          "input": "await sb.commands.list(request_timeout=7)",
+          "envd": {
+            "0.6.1": {
+              "Hangzhou": {
+                "returned": [
+                  {
+                    "expression": "[(p.pid, p.cmd, p.args) for p in result if p.pid == handle.pid]",
+                    "repr": "[(613, '/bin/bash', ['-l', '-c', 'exec sleep 23'])]",
+                    "type": "list"
+                  }
+                ],
+                "status": "PASS"
+              },
+              "workstation_shared_client": {
+                "case_frames": [
+                  "D05_commands_list:139",
+                  "call:30"
+                ],
+                "error": "CancelledError",
+                "status": "FAIL"
+              },
+              "workstation_fresh_process": {
+                "case_frames": [
+                  "D05_commands_list:139",
+                  "call:30"
+                ],
+                "error": "CancelledError",
+                "status": "FAIL"
+              }
+            },
+            "0.5.2": {
+              "Hangzhou": {
+                "returned": [
+                  {
+                    "expression": "[(p.pid, p.cmd, p.args) for p in result if p.pid == handle.pid]",
+                    "repr": "[(13, '/bin/bash', ['-l', '-c', 'exec sleep 23'])]",
+                    "type": "list"
+                  }
+                ],
+                "status": "PASS"
+              },
+              "workstation_shared_client": {
+                "case_frames": [
+                  "D05_commands_list:139",
+                  "call:30"
+                ],
+                "error": "CancelledError",
+                "status": "FAIL"
+              },
+              "workstation_fresh_process": {
+                "case_frames": [
+                  "D05_commands_list:139",
+                  "call:30"
+                ],
+                "error": "CancelledError",
+                "status": "FAIL"
+              }
+            }
+          }
+        }
+      }
+    },
+    "sb.commands.kill": {
+      "probe": "D06",
+      "case": "tests/live/envd_methods.py:141 (D06_commands_kill)",
+      "modes": {
+        "sync": {
+          "input": "sb.commands.kill(handle.pid, request_timeout=7)",
+          "envd": {
+            "0.6.1": {
+              "Hangzhou": {
+                "returned": [
+                  {
+                    "expression": "result",
+                    "repr": "True",
+                    "type": "bool"
+                  }
+                ],
+                "status": "PASS"
+              },
+              "workstation_shared_client": {
+                "case_frames": [
+                  "D06_commands_kill:143",
+                  "call:29"
+                ],
+                "category": "timed out",
+                "error": "TimeoutException",
+                "status": "FAIL"
+              },
+              "workstation_fresh_process": {
+                "case_frames": [
+                  "D06_commands_kill:143",
+                  "call:29"
+                ],
+                "category": "timed out",
+                "error": "TimeoutException",
+                "status": "FAIL"
+              }
+            },
+            "0.5.2": {
+              "Hangzhou": {
+                "returned": [
+                  {
+                    "expression": "result",
+                    "repr": "True",
+                    "type": "bool"
+                  }
+                ],
+                "status": "PASS"
+              },
+              "workstation_shared_client": {
+                "case_frames": [
+                  "D06_commands_kill:143",
+                  "call:29"
+                ],
+                "category": "timed out",
+                "error": "TimeoutException",
+                "status": "FAIL"
+              }
+            }
+          }
+        },
+        "async": {
+          "input": "await sb.commands.kill(handle.pid, request_timeout=7)",
+          "envd": {
+            "0.6.1": {
+              "Hangzhou": {
+                "returned": [
+                  {
+                    "expression": "result",
+                    "repr": "True",
+                    "type": "bool"
+                  }
+                ],
+                "status": "PASS"
+              },
+              "workstation_shared_client": {
+                "case_frames": [
+                  "D06_commands_kill:142",
+                  "command:62",
+                  "call:30"
+                ],
+                "error": "ConnectError",
+                "rpc_code": "INTERNAL",
+                "status": "FAIL"
+              },
+              "workstation_fresh_process": {
+                "case_frames": [
+                  "D06_commands_kill:143",
+                  "call:30"
+                ],
+                "category": "timed out",
+                "error": "TimeoutException",
+                "status": "FAIL"
+              }
+            },
+            "0.5.2": {
+              "Hangzhou": {
+                "returned": [
+                  {
+                    "expression": "result",
+                    "repr": "True",
+                    "type": "bool"
+                  }
+                ],
+                "status": "PASS"
+              },
+              "workstation_shared_client": {
+                "case_frames": [
+                  "D06_commands_kill:143",
+                  "call:30"
+                ],
+                "category": "timed out",
+                "error": "TimeoutException",
+                "status": "FAIL"
+              }
+            }
+          }
+        }
+      }
+    },
+    "sb.commands.send_stdin": {
+      "probe": "D07",
+      "case": "tests/live/envd_methods.py:146 (D07_commands_send_stdin)",
+      "modes": {
+        "sync": {
+          "input": "sb.commands.send_stdin(handle.pid, \"method-7\\n\", request_timeout=7)",
+          "envd": {
+            "0.6.1": {
+              "Hangzhou": {
+                "returned": [
+                  {
+                    "expression": "result",
+                    "repr": "None",
+                    "type": "NoneType"
+                  }
+                ],
+                "status": "PASS"
+              },
+              "workstation_shared_client": {
+                "case_frames": [
+                  "D07_commands_send_stdin:147",
+                  "command:62",
+                  "call:29"
+                ],
+                "error": "ConnectError",
+                "rpc_code": "INTERNAL",
+                "status": "FAIL"
+              },
+              "workstation_fresh_process": {
+                "case_frames": [
+                  "D07_commands_send_stdin:148",
+                  "call:29"
+                ],
+                "category": "timed out",
+                "error": "TimeoutException",
+                "status": "FAIL"
+              }
+            },
+            "0.5.2": {
+              "Hangzhou": {
+                "returned": [
+                  {
+                    "expression": "result",
+                    "repr": "None",
+                    "type": "NoneType"
+                  }
+                ],
+                "status": "PASS"
+              },
+              "workstation_shared_client": {
+                "case_frames": [
+                  "D07_commands_send_stdin:147",
+                  "command:62",
+                  "call:29"
+                ],
+                "error": "ConnectError",
+                "rpc_code": "INTERNAL",
+                "status": "FAIL"
+              }
+            }
+          }
+        },
+        "async": {
+          "input": "await sb.commands.send_stdin(handle.pid, \"method-7\\n\", request_timeout=7)",
+          "envd": {
+            "0.6.1": {
+              "Hangzhou": {
+                "returned": [
+                  {
+                    "expression": "result",
+                    "repr": "None",
+                    "type": "NoneType"
+                  }
+                ],
+                "status": "PASS"
+              },
+              "workstation_shared_client": {
+                "case_frames": [
+                  "D07_commands_send_stdin:147",
+                  "command:62",
+                  "call:30"
+                ],
+                "error": "ConnectError",
+                "rpc_code": "INTERNAL",
+                "status": "FAIL"
+              },
+              "workstation_fresh_process": {
+                "case_frames": [
+                  "D07_commands_send_stdin:148",
+                  "call:30"
+                ],
+                "category": "timed out",
+                "error": "TimeoutException",
+                "status": "FAIL"
+              }
+            },
+            "0.5.2": {
+              "Hangzhou": {
+                "returned": [
+                  {
+                    "expression": "result",
+                    "repr": "None",
+                    "type": "NoneType"
+                  }
+                ],
+                "status": "PASS"
+              },
+              "workstation_shared_client": {
+                "case_frames": [
+                  "D07_commands_send_stdin:147",
+                  "command:62",
+                  "call:30"
+                ],
+                "error": "CancelledError",
+                "status": "FAIL"
+              }
+            }
+          }
+        }
+      }
+    },
+    "sb.commands.close_stdin": {
+      "probe": "D08",
+      "case": "tests/live/envd_methods.py:152 (D08_commands_close_stdin)",
+      "modes": {
+        "sync": {
+          "input": "sb.commands.close_stdin(handle.pid, request_timeout=7)",
+          "envd": {
+            "0.6.1": {
+              "Hangzhou": {
+                "returned": [
+                  {
+                    "expression": "result",
+                    "repr": "None",
+                    "type": "NoneType"
+                  }
+                ],
+                "status": "PASS"
+              },
+              "workstation_shared_client": {
+                "case_frames": [
+                  "D08_commands_close_stdin:153",
+                  "command:62",
+                  "call:29"
+                ],
+                "error": "ConnectError",
+                "rpc_code": "INTERNAL",
+                "status": "FAIL"
+              },
+              "workstation_fresh_process": {
+                "case_frames": [
+                  "D08_commands_close_stdin:154",
+                  "call:29"
+                ],
+                "category": "timed out",
+                "error": "TimeoutException",
+                "status": "FAIL"
+              }
+            },
+            "0.5.2": {
+              "Hangzhou": {
+                "returned": [
+                  {
+                    "expression": "result",
+                    "repr": "None",
+                    "type": "NoneType"
+                  }
+                ],
+                "status": "PASS"
+              },
+              "workstation_shared_client": {
+                "case_frames": [
+                  "D08_commands_close_stdin:153",
+                  "command:62",
+                  "call:29"
+                ],
+                "error": "ConnectError",
+                "rpc_code": "INTERNAL",
+                "status": "FAIL"
+              }
+            }
+          }
+        },
+        "async": {
+          "input": "await sb.commands.close_stdin(handle.pid, request_timeout=7)",
+          "envd": {
+            "0.6.1": {
+              "Hangzhou": {
+                "returned": [
+                  {
+                    "expression": "result",
+                    "repr": "None",
+                    "type": "NoneType"
+                  }
+                ],
+                "status": "PASS"
+              },
+              "workstation_shared_client": {
+                "case_frames": [
+                  "D08_commands_close_stdin:153",
+                  "command:62",
+                  "call:30"
+                ],
+                "error": "ConnectError",
+                "rpc_code": "INTERNAL",
+                "status": "FAIL"
+              },
+              "workstation_fresh_process": {
+                "case_frames": [
+                  "D08_commands_close_stdin:154",
+                  "call:30"
+                ],
+                "category": "timed out",
+                "error": "TimeoutException",
+                "status": "FAIL"
+              }
+            },
+            "0.5.2": {
+              "Hangzhou": {
+                "returned": [
+                  {
+                    "expression": "result",
+                    "repr": "None",
+                    "type": "NoneType"
+                  }
+                ],
+                "status": "PASS"
+              },
+              "workstation_shared_client": {
+                "case_frames": [
+                  "D08_commands_close_stdin:153",
+                  "command:62",
+                  "call:30"
+                ],
+                "error": "CancelledError",
+                "status": "FAIL"
+              }
+            }
+          }
+        }
+      }
+    },
+    "sb.commands.run": {
+      "probe": "D09",
+      "case": "tests/live/envd_methods.py:157 (D09_commands_run)",
+      "modes": {
+        "sync": {
+          "input": "sb.commands.run(\"printf worked\", timeout=18, request_timeout=7)",
+          "envd": {
+            "0.6.1": {
+              "Hangzhou": {
+                "returned": [
+                  {
+                    "expression": "result",
+                    "repr": "CommandResult(stderr='', stdout='worked', exit_code=0, error=None)",
+                    "type": "CommandResult"
+                  }
+                ],
+                "status": "PASS"
+              },
+              "workstation_shared_client": {
+                "case_frames": [
+                  "D09_commands_run:158",
+                  "command:62",
+                  "call:29"
+                ],
+                "error": "ConnectError",
+                "rpc_code": "INTERNAL",
+                "status": "FAIL"
+              },
+              "workstation_fresh_process": {
+                "returned": [
+                  {
+                    "expression": "result",
+                    "repr": "CommandResult(stderr='', stdout='worked', exit_code=0, error=None)",
+                    "type": "CommandResult"
+                  }
+                ],
+                "status": "PASS"
+              }
+            },
+            "0.5.2": {
+              "Hangzhou": {
+                "returned": [
+                  {
+                    "expression": "result",
+                    "repr": "CommandResult(stderr='', stdout='worked', exit_code=0, error=None)",
+                    "type": "CommandResult"
+                  }
+                ],
+                "status": "PASS"
+              },
+              "workstation_shared_client": {
+                "case_frames": [
+                  "D09_commands_run:158",
+                  "command:62",
+                  "call:29"
+                ],
+                "error": "ConnectError",
+                "rpc_code": "INTERNAL",
+                "status": "FAIL"
+              },
+              "workstation_fresh_process": {
+                "returned": [
+                  {
+                    "expression": "result",
+                    "repr": "CommandResult(stderr='', stdout='worked', exit_code=0, error=None)",
+                    "type": "CommandResult"
+                  }
+                ],
+                "status": "PASS"
+              }
+            }
+          }
+        },
+        "async": {
+          "input": "await sb.commands.run(\"printf worked\", timeout=18, request_timeout=7)",
+          "envd": {
+            "0.6.1": {
+              "Hangzhou": {
+                "returned": [
+                  {
+                    "expression": "result",
+                    "repr": "CommandResult(stderr='', stdout='worked', exit_code=0, error=None)",
+                    "type": "CommandResult"
+                  }
+                ],
+                "status": "PASS"
+              },
+              "workstation_shared_client": {
+                "case_frames": [
+                  "D09_commands_run:158",
+                  "command:62",
+                  "call:30"
+                ],
+                "error": "ConnectError",
+                "rpc_code": "INTERNAL",
+                "status": "FAIL"
+              },
+              "workstation_fresh_process": {
+                "returned": [
+                  {
+                    "expression": "result",
+                    "repr": "CommandResult(stderr='', stdout='worked', exit_code=0, error=None)",
+                    "type": "CommandResult"
+                  }
+                ],
+                "status": "PASS"
+              }
+            },
+            "0.5.2": {
+              "Hangzhou": {
+                "returned": [
+                  {
+                    "expression": "result",
+                    "repr": "CommandResult(stderr='', stdout='worked', exit_code=0, error=None)",
+                    "type": "CommandResult"
+                  }
+                ],
+                "status": "PASS"
+              },
+              "workstation_shared_client": {
+                "returned": [
+                  {
+                    "expression": "result",
+                    "repr": "CommandResult(stderr='', stdout='worked', exit_code=0, error=None)",
+                    "type": "CommandResult"
+                  }
+                ],
+                "status": "PASS"
+              },
+              "workstation_fresh_process": {
+                "returned": [
+                  {
+                    "expression": "result",
+                    "repr": "CommandResult(stderr='', stdout='worked', exit_code=0, error=None)",
+                    "type": "CommandResult"
+                  }
+                ],
+                "status": "PASS"
+              }
+            }
+          }
+        }
+      }
+    },
+    "sb.commands.connect": {
+      "probe": "D10",
+      "case": "tests/live/envd_methods.py:171 (D10_commands_connect)",
+      "modes": {
+        "sync": {
+          "input": "sb.commands.connect(original.pid, timeout=18, request_timeout=7)",
+          "envd": {
+            "0.6.1": {
+              "Hangzhou": {
+                "returned": [
+                  {
+                    "expression": "result.pid",
+                    "repr": "644",
+                    "type": "CommandHandle"
+                  }
+                ],
+                "status": "PASS"
+              },
+              "workstation_shared_client": {
+                "case_frames": [
+                  "D10_commands_connect:172",
+                  "command:62",
+                  "call:29"
+                ],
+                "error": "ConnectError",
+                "rpc_code": "INTERNAL",
+                "status": "FAIL"
+              },
+              "workstation_fresh_process": {
+                "case_frames": [
+                  "D10_commands_connect:175",
+                  "call:29"
+                ],
+                "error": "ConnectError",
+                "rpc_code": "INTERNAL",
+                "status": "FAIL"
+              }
+            },
+            "0.5.2": {
+              "Hangzhou": {
+                "returned": [
+                  {
+                    "expression": "result.pid",
+                    "repr": "26",
+                    "type": "CommandHandle"
+                  }
+                ],
+                "status": "PASS"
+              },
+              "workstation_shared_client": {
+                "case_frames": [
+                  "D10_commands_connect:172",
+                  "command:62",
+                  "call:29"
+                ],
+                "error": "ConnectError",
+                "rpc_code": "INTERNAL",
+                "status": "FAIL"
+              }
+            }
+          }
+        },
+        "async": {
+          "input": "await sb.commands.connect(original.pid, timeout=18, request_timeout=7)",
+          "envd": {
+            "0.6.1": {
+              "Hangzhou": {
+                "returned": [
+                  {
+                    "expression": "result.pid",
+                    "repr": "643",
+                    "type": "AsyncCommandHandle"
+                  }
+                ],
+                "status": "PASS"
+              },
+              "workstation_shared_client": {
+                "case_frames": [
+                  "D10_commands_connect:172",
+                  "command:62",
+                  "call:30"
+                ],
+                "error": "ConnectError",
+                "rpc_code": "INTERNAL",
+                "status": "FAIL"
+              },
+              "workstation_fresh_process": {
+                "case_frames": [
+                  "D10_commands_connect:175",
+                  "call:30"
+                ],
+                "error": "ConnectError",
+                "rpc_code": "INTERNAL",
+                "status": "FAIL"
+              }
+            },
+            "0.5.2": {
+              "Hangzhou": {
+                "returned": [
+                  {
+                    "expression": "result.pid",
+                    "repr": "25",
+                    "type": "AsyncCommandHandle"
+                  }
+                ],
+                "status": "PASS"
+              },
+              "workstation_shared_client": {
+                "case_frames": [
+                  "D10_commands_connect:175",
+                  "call:30"
+                ],
+                "error": "ConnectError",
+                "rpc_code": "INTERNAL",
+                "status": "FAIL"
+              }
+            }
+          }
+        }
+      }
+    },
+    "sb.pty.kill": {
+      "probe": "D11",
+      "case": "tests/live/envd_methods.py:181 (D11_pty_kill)",
+      "modes": {
+        "sync": {
+          "input": "sb.pty.kill(handle.pid, request_timeout=7)",
+          "envd": {
+            "0.6.1": {
+              "Hangzhou": {
+                "returned": [
+                  {
+                    "expression": "result",
+                    "repr": "True",
+                    "type": "bool"
+                  }
+                ],
+                "status": "PASS"
+              },
+              "workstation_shared_client": {
+                "case_frames": [
+                  "D11_pty_kill:182",
+                  "terminal:66",
+                  "call:29"
+                ],
+                "error": "ConnectError",
+                "rpc_code": "INTERNAL",
+                "status": "FAIL"
+              },
+              "workstation_fresh_process": {
+                "case_frames": [
+                  "D11_pty_kill:183",
+                  "call:29"
+                ],
+                "category": "timed out",
+                "error": "TimeoutException",
+                "status": "FAIL"
+              }
+            },
+            "0.5.2": {
+              "Hangzhou": {
+                "returned": [
+                  {
+                    "expression": "result",
+                    "repr": "True",
+                    "type": "bool"
+                  }
+                ],
+                "status": "PASS"
+              },
+              "workstation_shared_client": {
+                "case_frames": [
+                  "D11_pty_kill:182",
+                  "terminal:66",
+                  "call:29"
+                ],
+                "error": "ConnectError",
+                "rpc_code": "INTERNAL",
+                "status": "FAIL"
+              }
+            }
+          }
+        },
+        "async": {
+          "input": "await sb.pty.kill(handle.pid, request_timeout=7)",
+          "envd": {
+            "0.6.1": {
+              "Hangzhou": {
+                "returned": [
+                  {
+                    "expression": "result",
+                    "repr": "True",
+                    "type": "bool"
+                  }
+                ],
+                "status": "PASS"
+              },
+              "workstation_shared_client": {
+                "case_frames": [
+                  "D11_pty_kill:182",
+                  "terminal:66",
+                  "call:30"
+                ],
+                "error": "ConnectError",
+                "rpc_code": "INTERNAL",
+                "status": "FAIL"
+              },
+              "workstation_fresh_process": {
+                "case_frames": [
+                  "D11_pty_kill:183",
+                  "call:30"
+                ],
+                "category": "timed out",
+                "error": "TimeoutException",
+                "status": "FAIL"
+              }
+            },
+            "0.5.2": {
+              "Hangzhou": {
+                "returned": [
+                  {
+                    "expression": "result",
+                    "repr": "True",
+                    "type": "bool"
+                  }
+                ],
+                "status": "PASS"
+              },
+              "workstation_shared_client": {
+                "case_frames": [
+                  "D11_pty_kill:182",
+                  "terminal:66",
+                  "call:30"
+                ],
+                "error": "ConnectError",
+                "rpc_code": "INTERNAL",
+                "status": "FAIL"
+              }
+            }
+          }
+        }
+      }
+    },
+    "sb.pty.send_stdin": {
+      "probe": "D12",
+      "case": "tests/live/envd_methods.py:186 (D12_pty_send_stdin)",
+      "modes": {
+        "sync": {
+          "input": "sb.pty.send_stdin(handle.pid, b\"printf 'reply-%03d\\\\n' 12; exit\\n\", request_timeout=7)",
+          "envd": {
+            "0.6.1": {
+              "Hangzhou": {
+                "returned": [
+                  {
+                    "expression": "result",
+                    "repr": "None",
+                    "type": "NoneType"
+                  }
+                ],
+                "status": "PASS"
+              },
+              "workstation_shared_client": {
+                "case_frames": [
+                  "D12_pty_send_stdin:188",
+                  "terminal:66",
+                  "call:29"
+                ],
+                "error": "ConnectError",
+                "rpc_code": "INTERNAL",
+                "status": "FAIL"
+              },
+              "workstation_fresh_process": {
+                "case_frames": [
+                  "D12_pty_send_stdin:189",
+                  "call:29"
+                ],
+                "category": "timed out",
+                "error": "TimeoutException",
+                "status": "FAIL"
+              }
+            },
+            "0.5.2": {
+              "Hangzhou": {
+                "returned": [
+                  {
+                    "expression": "result",
+                    "repr": "None",
+                    "type": "NoneType"
+                  }
+                ],
+                "status": "PASS"
+              },
+              "workstation_shared_client": {
+                "case_frames": [
+                  "D12_pty_send_stdin:188",
+                  "terminal:66",
+                  "call:29"
+                ],
+                "error": "ConnectError",
+                "rpc_code": "INTERNAL",
+                "status": "FAIL"
+              }
+            }
+          }
+        },
+        "async": {
+          "input": "await sb.pty.send_stdin(handle.pid, b\"printf 'reply-%03d\\\\n' 12; exit\\n\", request_timeout=7)",
+          "envd": {
+            "0.6.1": {
+              "Hangzhou": {
+                "returned": [
+                  {
+                    "expression": "result",
+                    "repr": "None",
+                    "type": "NoneType"
+                  }
+                ],
+                "status": "PASS"
+              },
+              "workstation_shared_client": {
+                "case_frames": [
+                  "D12_pty_send_stdin:188",
+                  "terminal:66",
+                  "call:30"
+                ],
+                "error": "ConnectError",
+                "rpc_code": "INTERNAL",
+                "status": "FAIL"
+              },
+              "workstation_fresh_process": {
+                "case_frames": [
+                  "D12_pty_send_stdin:189",
+                  "call:30"
+                ],
+                "category": "timed out",
+                "error": "TimeoutException",
+                "status": "FAIL"
+              }
+            },
+            "0.5.2": {
+              "Hangzhou": {
+                "returned": [
+                  {
+                    "expression": "result",
+                    "repr": "None",
+                    "type": "NoneType"
+                  }
+                ],
+                "status": "PASS"
+              },
+              "workstation_shared_client": {
+                "case_frames": [
+                  "D12_pty_send_stdin:188",
+                  "terminal:66",
+                  "call:30"
+                ],
+                "error": "ConnectError",
+                "rpc_code": "INTERNAL",
+                "status": "FAIL"
+              }
+            }
+          }
+        }
+      }
+    },
+    "sb.pty.create": {
+      "probe": "D13",
+      "case": "tests/live/envd_methods.py:194 (D13_pty_create)",
+      "modes": {
+        "sync": {
+          "input": "sb.pty.create(PtySize(rows=28, cols=82), timeout=22, request_timeout=7)",
+          "envd": {
+            "0.6.1": {
+              "Hangzhou": {
+                "returned": [
+                  {
+                    "expression": "result.pid",
+                    "repr": "731",
+                    "type": "CommandHandle"
+                  }
+                ],
+                "status": "PASS"
+              },
+              "workstation_shared_client": {
+                "case_frames": [
+                  "D13_pty_create:196",
+                  "terminal:66",
+                  "call:29"
+                ],
+                "error": "ConnectError",
+                "rpc_code": "INTERNAL",
+                "status": "FAIL"
+              },
+              "workstation_fresh_process": {
+                "case_frames": [
+                  "D13_pty_create:199",
+                  "call:29"
+                ],
+                "category": "not found",
+                "error": "NotFoundException",
+                "returned": [
+                  {
+                    "expression": "result.pid",
+                    "repr": "750",
+                    "type": "CommandHandle"
+                  }
+                ],
+                "status": "FAIL"
+              }
+            },
+            "0.5.2": {
+              "Hangzhou": {
+                "returned": [
+                  {
+                    "expression": "result.pid",
+                    "repr": "32",
+                    "type": "CommandHandle"
+                  }
+                ],
+                "status": "PASS"
+              },
+              "workstation_shared_client": {
+                "case_frames": [
+                  "D13_pty_create:196",
+                  "terminal:66",
+                  "call:29"
+                ],
+                "error": "ConnectError",
+                "rpc_code": "INTERNAL",
+                "status": "FAIL"
+              }
+            }
+          }
+        },
+        "async": {
+          "input": "await sb.pty.create(PtySize(rows=28, cols=82), timeout=22, request_timeout=7, on_data=output.append)",
+          "envd": {
+            "0.6.1": {
+              "Hangzhou": {
+                "returned": [
+                  {
+                    "expression": "result.pid",
+                    "repr": "712",
+                    "type": "AsyncCommandHandle"
+                  }
+                ],
+                "status": "PASS"
+              },
+              "workstation_shared_client": {
+                "case_frames": [
+                  "D13_pty_create:196",
+                  "terminal:66",
+                  "call:30"
+                ],
+                "error": "ConnectError",
+                "rpc_code": "INTERNAL",
+                "status": "FAIL"
+              },
+              "workstation_fresh_process": {
+                "case_frames": [
+                  "D13_pty_create:199",
+                  "call:30"
+                ],
+                "error": "CancelledError",
+                "returned": [
+                  {
+                    "expression": "result.pid",
+                    "repr": "731",
+                    "type": "AsyncCommandHandle"
+                  }
+                ],
+                "status": "FAIL"
+              }
+            },
+            "0.5.2": {
+              "Hangzhou": {
+                "returned": [
+                  {
+                    "expression": "result.pid",
+                    "repr": "31",
+                    "type": "AsyncCommandHandle"
+                  }
+                ],
+                "status": "PASS"
+              },
+              "workstation_shared_client": {
+                "case_frames": [
+                  "D13_pty_create:196",
+                  "terminal:66",
+                  "call:30"
+                ],
+                "error": "ConnectError",
+                "rpc_code": "INTERNAL",
+                "status": "FAIL"
+              }
+            }
+          }
+        }
+      }
+    },
+    "sb.pty.connect": {
+      "probe": "D14",
+      "case": "tests/live/envd_methods.py:203 (D14_pty_connect)",
+      "modes": {
+        "sync": {
+          "input": "sb.pty.connect(original.pid, timeout=20, request_timeout=7)",
+          "envd": {
+            "0.6.1": {
+              "Hangzhou": {
+                "returned": [
+                  {
+                    "expression": "result.pid",
+                    "repr": "757",
+                    "type": "CommandHandle"
+                  }
+                ],
+                "status": "PASS"
+              },
+              "workstation_shared_client": {
+                "case_frames": [
+                  "D14_pty_connect:204",
+                  "terminal:66",
+                  "call:29"
+                ],
+                "error": "ConnectError",
+                "rpc_code": "INTERNAL",
+                "status": "FAIL"
+              },
+              "workstation_fresh_process": {
+                "case_frames": [
+                  "D14_pty_connect:208",
+                  "call:29"
+                ],
+                "error": "ConnectError",
+                "rpc_code": "INTERNAL",
+                "status": "FAIL"
+              }
+            },
+            "0.5.2": {
+              "Hangzhou": {
+                "returned": [
+                  {
+                    "expression": "result.pid",
+                    "repr": "34",
+                    "type": "CommandHandle"
+                  }
+                ],
+                "status": "PASS"
+              },
+              "workstation_shared_client": {
+                "case_frames": [
+                  "D14_pty_connect:204",
+                  "terminal:66",
+                  "call:29"
+                ],
+                "error": "ConnectError",
+                "rpc_code": "INTERNAL",
+                "status": "FAIL"
+              }
+            }
+          }
+        },
+        "async": {
+          "input": "await sb.pty.connect(original.pid, timeout=20, request_timeout=7, on_data=output.append)",
+          "envd": {
+            "0.6.1": {
+              "Hangzhou": {
+                "returned": [
+                  {
+                    "expression": "result.pid",
+                    "repr": "754",
+                    "type": "AsyncCommandHandle"
+                  }
+                ],
+                "status": "PASS"
+              },
+              "workstation_shared_client": {
+                "case_frames": [
+                  "D14_pty_connect:204",
+                  "terminal:66",
+                  "call:30"
+                ],
+                "error": "ConnectError",
+                "rpc_code": "INTERNAL",
+                "status": "FAIL"
+              },
+              "workstation_fresh_process": {
+                "case_frames": [
+                  "D14_pty_connect:208",
+                  "call:30"
+                ],
+                "error": "ConnectError",
+                "rpc_code": "INTERNAL",
+                "status": "FAIL"
+              }
+            },
+            "0.5.2": {
+              "Hangzhou": {
+                "returned": [
+                  {
+                    "expression": "result.pid",
+                    "repr": "33",
+                    "type": "AsyncCommandHandle"
+                  }
+                ],
+                "status": "PASS"
+              },
+              "workstation_shared_client": {
+                "case_frames": [
+                  "D14_pty_connect:204",
+                  "terminal:66",
+                  "call:30"
+                ],
+                "error": "ConnectError",
+                "rpc_code": "INTERNAL",
+                "status": "FAIL"
+              }
+            }
+          }
+        }
+      }
+    },
+    "sb.pty.resize": {
+      "probe": "D15",
+      "case": "tests/live/envd_methods.py:215 (D15_pty_resize)",
+      "modes": {
+        "sync": {
+          "input": "sb.pty.resize(handle.pid, PtySize(rows=37, cols=97), request_timeout=7)",
+          "envd": {
+            "0.6.1": {
+              "Hangzhou": {
+                "returned": [
+                  {
+                    "expression": "result",
+                    "repr": "None",
+                    "type": "NoneType"
+                  }
+                ],
+                "status": "PASS"
+              },
+              "workstation_shared_client": {
+                "case_frames": [
+                  "D15_pty_resize:217",
+                  "terminal:66",
+                  "call:29"
+                ],
+                "error": "ConnectError",
+                "rpc_code": "INTERNAL",
+                "status": "FAIL"
+              },
+              "workstation_fresh_process": {
+                "case_frames": [
+                  "D15_pty_resize:218",
+                  "call:29"
+                ],
+                "category": "timed out",
+                "error": "TimeoutException",
+                "status": "FAIL"
+              }
+            },
+            "0.5.2": {
+              "Hangzhou": {
+                "returned": [
+                  {
+                    "expression": "result",
+                    "repr": "None",
+                    "type": "NoneType"
+                  }
+                ],
+                "status": "PASS"
+              },
+              "workstation_shared_client": {
+                "case_frames": [
+                  "D15_pty_resize:217",
+                  "terminal:66",
+                  "call:29"
+                ],
+                "error": "ConnectError",
+                "rpc_code": "INTERNAL",
+                "status": "FAIL"
+              }
+            }
+          }
+        },
+        "async": {
+          "input": "await sb.pty.resize(handle.pid, PtySize(rows=37, cols=97), request_timeout=7)",
+          "envd": {
+            "0.6.1": {
+              "Hangzhou": {
+                "returned": [
+                  {
+                    "expression": "result",
+                    "repr": "None",
+                    "type": "NoneType"
+                  }
+                ],
+                "status": "PASS"
+              },
+              "workstation_shared_client": {
+                "case_frames": [
+                  "D15_pty_resize:217",
+                  "terminal:66",
+                  "call:30"
+                ],
+                "error": "ConnectError",
+                "rpc_code": "INTERNAL",
+                "status": "FAIL"
+              },
+              "workstation_fresh_process": {
+                "case_frames": [
+                  "D15_pty_resize:218",
+                  "call:30"
+                ],
+                "category": "timed out",
+                "error": "TimeoutException",
+                "status": "FAIL"
+              }
+            },
+            "0.5.2": {
+              "Hangzhou": {
+                "returned": [
+                  {
+                    "expression": "result",
+                    "repr": "None",
+                    "type": "NoneType"
+                  }
+                ],
+                "status": "PASS"
+              },
+              "workstation_shared_client": {
+                "case_frames": [
+                  "D15_pty_resize:217",
+                  "terminal:66",
+                  "call:30"
+                ],
+                "error": "ConnectError",
+                "rpc_code": "INTERNAL",
+                "status": "FAIL"
+              }
+            }
+          }
+        }
+      }
+    },
+    "sb.files.read": {
+      "probe": "D16",
+      "case": "tests/live/envd_methods.py:223 (D16_files_read)",
+      "modes": {
+        "sync": {
+          "input": "sb.files.read(path, format=\"bytes\", request_timeout=7)",
+          "envd": {
+            "0.6.1": {
+              "Hangzhou": {
+                "returned": [
+                  {
+                    "expression": "result",
+                    "repr": "bytearray(b'data\\x00\\xff')",
+                    "type": "bytearray"
+                  }
+                ],
+                "status": "PASS"
+              },
+              "workstation_shared_client": {
+                "case_frames": [
+                  "D16_files_read:225",
+                  "command:62",
+                  "call:29"
+                ],
+                "error": "ConnectError",
+                "rpc_code": "INTERNAL",
+                "status": "FAIL"
+              },
+              "workstation_fresh_process": {
+                "returned": [
+                  {
+                    "expression": "result",
+                    "repr": "bytearray(b'data\\x00\\xff')",
+                    "type": "bytearray"
+                  }
+                ],
+                "status": "PASS"
+              }
+            },
+            "0.5.2": {
+              "Hangzhou": {
+                "returned": [
+                  {
+                    "expression": "result",
+                    "repr": "bytearray(b'data\\x00\\xff')",
+                    "type": "bytearray"
+                  }
+                ],
+                "status": "PASS"
+              },
+              "workstation_shared_client": {
+                "case_frames": [
+                  "D16_files_read:225",
+                  "command:62",
+                  "call:29"
+                ],
+                "error": "ConnectError",
+                "rpc_code": "INTERNAL",
+                "status": "FAIL"
+              }
+            }
+          }
+        },
+        "async": {
+          "input": "await sb.files.read(path, format=\"bytes\", request_timeout=7)",
+          "envd": {
+            "0.6.1": {
+              "Hangzhou": {
+                "returned": [
+                  {
+                    "expression": "result",
+                    "repr": "bytearray(b'data\\x00\\xff')",
+                    "type": "bytearray"
+                  }
+                ],
+                "status": "PASS"
+              },
+              "workstation_shared_client": {
+                "case_frames": [
+                  "D16_files_read:225",
+                  "command:62",
+                  "call:30"
+                ],
+                "error": "ConnectError",
+                "rpc_code": "INTERNAL",
+                "status": "FAIL"
+              },
+              "workstation_fresh_process": {
+                "returned": [
+                  {
+                    "expression": "result",
+                    "repr": "bytearray(b'data\\x00\\xff')",
+                    "type": "bytearray"
+                  }
+                ],
+                "status": "PASS"
+              }
+            },
+            "0.5.2": {
+              "Hangzhou": {
+                "returned": [
+                  {
+                    "expression": "result",
+                    "repr": "bytearray(b'data\\x00\\xff')",
+                    "type": "bytearray"
+                  }
+                ],
+                "status": "PASS"
+              },
+              "workstation_shared_client": {
+                "case_frames": [
+                  "D16_files_read:225",
+                  "command:62",
+                  "call:30"
+                ],
+                "error": "ConnectError",
+                "rpc_code": "INTERNAL",
+                "status": "FAIL"
+              }
+            }
+          }
+        }
+      }
+    },
+    "sb.files.write": {
+      "probe": "D17",
+      "case": "tests/live/envd_methods.py:229 (D17_files_write)",
+      "modes": {
+        "sync": {
+          "input": "sb.files.write(path, b\"file\\0\\xff\", request_timeout=7)",
+          "envd": {
+            "0.6.1": {
+              "Hangzhou": {
+                "returned": [
+                  {
+                    "expression": "result",
+                    "repr": "WriteInfo(name='written', type=<FileType.FILE: 'file'>, path='/tmp/sdk-acceptance-a25f4f39d7021a20/written', metadata=None)",
+                    "type": "WriteInfo"
+                  }
+                ],
+                "status": "PASS"
+              },
+              "workstation_shared_client": {
+                "case_frames": [
+                  "D17_files_write:231",
+                  "write:59",
+                  "call:29"
+                ],
+                "error": "RemoteProtocolError",
+                "status": "FAIL"
+              },
+              "workstation_fresh_process": {
+                "returned": [
+                  {
+                    "expression": "result",
+                    "repr": "WriteInfo(name='written', type=<FileType.FILE: 'file'>, path='/tmp/sdk-acceptance-d2624e6f21fe8f1a/written', metadata=None)",
+                    "type": "WriteInfo"
+                  }
+                ],
+                "status": "PASS"
+              }
+            },
+            "0.5.2": {
+              "Hangzhou": {
+                "returned": [
+                  {
+                    "expression": "result",
+                    "repr": "WriteInfo(name='written', type=None, path='/tmp/sdk-acceptance-4dc96ef5a748d4a7/written', metadata=None)",
+                    "type": "WriteInfo"
+                  }
+                ],
+                "status": "PASS"
+              },
+              "workstation_shared_client": {
+                "case_frames": [
+                  "D17_files_write:231",
+                  "write:59",
+                  "call:29"
+                ],
+                "error": "RemoteProtocolError",
+                "status": "FAIL"
+              },
+              "workstation_fresh_process": {
+                "returned": [
+                  {
+                    "expression": "result",
+                    "repr": "WriteInfo(name='written', type=None, path='/tmp/sdk-acceptance-595747834bd7718d/written', metadata=None)",
+                    "type": "WriteInfo"
+                  }
+                ],
+                "status": "PASS"
+              }
+            }
+          }
+        },
+        "async": {
+          "input": "await sb.files.write(path, b\"file\\0\\xff\", request_timeout=7)",
+          "envd": {
+            "0.6.1": {
+              "Hangzhou": {
+                "returned": [
+                  {
+                    "expression": "result",
+                    "repr": "WriteInfo(name='written', type=<FileType.FILE: 'file'>, path='/tmp/sdk-acceptance-cd5c6b8b30647f30/written', metadata=None)",
+                    "type": "WriteInfo"
+                  }
+                ],
+                "status": "PASS"
+              },
+              "workstation_shared_client": {
+                "case_frames": [
+                  "D17_files_write:231",
+                  "write:59",
+                  "call:30"
+                ],
+                "error": "RemoteProtocolError",
+                "status": "FAIL"
+              },
+              "workstation_fresh_process": {
+                "returned": [
+                  {
+                    "expression": "result",
+                    "repr": "WriteInfo(name='written', type=<FileType.FILE: 'file'>, path='/tmp/sdk-acceptance-4b0647adf6258cb8/written', metadata=None)",
+                    "type": "WriteInfo"
+                  }
+                ],
+                "status": "PASS"
+              }
+            },
+            "0.5.2": {
+              "Hangzhou": {
+                "returned": [
+                  {
+                    "expression": "result",
+                    "repr": "WriteInfo(name='written', type=None, path='/tmp/sdk-acceptance-91d0342a0e16050a/written', metadata=None)",
+                    "type": "WriteInfo"
+                  }
+                ],
+                "status": "PASS"
+              },
+              "workstation_shared_client": {
+                "case_frames": [
+                  "D17_files_write:231",
+                  "write:59",
+                  "call:30"
+                ],
+                "error": "RemoteProtocolError",
+                "status": "FAIL"
+              },
+              "workstation_fresh_process": {
+                "returned": [
+                  {
+                    "expression": "result",
+                    "repr": "WriteInfo(name='written', type=None, path='/tmp/sdk-acceptance-6f2d08362f7b2c41/written', metadata=None)",
+                    "type": "WriteInfo"
+                  }
+                ],
+                "status": "PASS"
+              }
+            }
+          }
+        }
+      }
+    },
+    "sb.files.write_files": {
+      "probe": "D18",
+      "case": "tests/live/envd_methods.py:235 (D18_files_write_files)",
+      "modes": {
+        "sync": {
+          "input": "sb.files.write_files([{\"path\": p, \"data\": v} for p, v in zip(paths, [b\"one\", b\"two\\0\\xff\"])], request_timeout=7)",
+          "envd": {
+            "0.6.1": {
+              "Hangzhou": {
+                "returned": [
+                  {
+                    "expression": "result",
+                    "repr": "[WriteInfo(name='batch1', type=<FileType.FILE: 'file'>, path='/tmp/sdk-acceptance-a25f4f39d7021a20/batch1', metadata=None), WriteInfo(name='batch2', type=<FileType.FILE: 'file'>, path='/tmp/sdk-acceptance-a25f4f39d7021a20/batch2', metadata=None)]",
+                    "type": "list"
+                  }
+                ],
+                "status": "PASS"
+              },
+              "workstation_shared_client": {
+                "case_frames": [
+                  "D18_files_write_files:238",
+                  "call:29"
+                ],
+                "error": "RemoteProtocolError",
+                "status": "FAIL"
+              },
+              "workstation_fresh_process": {
+                "returned": [
+                  {
+                    "expression": "result",
+                    "repr": "[WriteInfo(name='batch1', type=<FileType.FILE: 'file'>, path='/tmp/sdk-acceptance-10e6f57d92773a3b/batch1', metadata=None), WriteInfo(name='batch2', type=<FileType.FILE: 'file'>, path='/tmp/sdk-acceptance-10e6f57d92773a3b/batch2', metadata=None)]",
+                    "type": "list"
+                  }
+                ],
+                "status": "PASS"
+              }
+            },
+            "0.5.2": {
+              "Hangzhou": {
+                "returned": [
+                  {
+                    "expression": "result",
+                    "repr": "[WriteInfo(name='batch1', type=None, path='/tmp/sdk-acceptance-4dc96ef5a748d4a7/batch1', metadata=None), WriteInfo(name='batch2', type=None, path='/tmp/sdk-acceptance-4dc96ef5a748d4a7/batch2', metadata=None)]",
+                    "type": "list"
+                  }
+                ],
+                "status": "PASS"
+              },
+              "workstation_shared_client": {
+                "case_frames": [
+                  "D18_files_write_files:238",
+                  "call:29"
+                ],
+                "error": "RemoteProtocolError",
+                "status": "FAIL"
+              }
+            }
+          }
+        },
+        "async": {
+          "input": "await sb.files.write_files([{\"path\": p, \"data\": v} for p, v in zip(paths, [b\"one\", b\"two\\0\\xff\"])], request_timeout=7)",
+          "envd": {
+            "0.6.1": {
+              "Hangzhou": {
+                "returned": [
+                  {
+                    "expression": "result",
+                    "repr": "[WriteInfo(name='batch1', type=<FileType.FILE: 'file'>, path='/tmp/sdk-acceptance-cd5c6b8b30647f30/batch1', metadata=None), WriteInfo(name='batch2', type=<FileType.FILE: 'file'>, path='/tmp/sdk-acceptance-cd5c6b8b30647f30/batch2', metadata=None)]",
+                    "type": "list"
+                  }
+                ],
+                "status": "PASS"
+              },
+              "workstation_shared_client": {
+                "case_frames": [
+                  "D18_files_write_files:238",
+                  "call:30"
+                ],
+                "error": "RemoteProtocolError",
+                "status": "FAIL"
+              },
+              "workstation_fresh_process": {
+                "returned": [
+                  {
+                    "expression": "result",
+                    "repr": "[WriteInfo(name='batch1', type=<FileType.FILE: 'file'>, path='/tmp/sdk-acceptance-9b7f7c2fcfcd7178/batch1', metadata=None), WriteInfo(name='batch2', type=<FileType.FILE: 'file'>, path='/tmp/sdk-acceptance-9b7f7c2fcfcd7178/batch2', metadata=None)]",
+                    "type": "list"
+                  }
+                ],
+                "status": "PASS"
+              }
+            },
+            "0.5.2": {
+              "Hangzhou": {
+                "returned": [
+                  {
+                    "expression": "result",
+                    "repr": "[WriteInfo(name='batch1', type=None, path='/tmp/sdk-acceptance-91d0342a0e16050a/batch1', metadata=None), WriteInfo(name='batch2', type=None, path='/tmp/sdk-acceptance-91d0342a0e16050a/batch2', metadata=None)]",
+                    "type": "list"
+                  }
+                ],
+                "status": "PASS"
+              },
+              "workstation_shared_client": {
+                "case_frames": [
+                  "D18_files_write_files:238",
+                  "call:30"
+                ],
+                "error": "RemoteProtocolError",
+                "status": "FAIL"
+              }
+            }
+          }
+        }
+      }
+    },
+    "sb.files.list": {
+      "probe": "D19",
+      "case": "tests/live/envd_methods.py:244 (D19_files_list)",
+      "modes": {
+        "sync": {
+          "input": "sb.files.list(path, depth=2, request_timeout=7)",
+          "envd": {
+            "0.6.1": {
+              "Hangzhou": {
+                "returned": [
+                  {
+                    "expression": "[(r.name, r.type.value) for r in result]",
+                    "repr": "[('child', 'dir'), ('file', 'file')]",
+                    "type": "list"
+                  }
+                ],
+                "status": "PASS"
+              },
+              "workstation_shared_client": {
+                "case_frames": [
+                  "D19_files_list:246",
+                  "command:62",
+                  "call:29"
+                ],
+                "error": "ConnectError",
+                "rpc_code": "INTERNAL",
+                "status": "FAIL"
+              },
+              "workstation_fresh_process": {
+                "returned": [
+                  {
+                    "expression": "[(r.name, r.type.value) for r in result]",
+                    "repr": "[('child', 'dir'), ('file', 'file')]",
+                    "type": "list"
+                  }
+                ],
+                "status": "PASS"
+              }
+            },
+            "0.5.2": {
+              "Hangzhou": {
+                "returned": [
+                  {
+                    "expression": "[(r.name, r.type.value) for r in result]",
+                    "repr": "[('child', 'dir'), ('file', 'file')]",
+                    "type": "list"
+                  }
+                ],
+                "status": "PASS"
+              },
+              "workstation_shared_client": {
+                "case_frames": [
+                  "D19_files_list:246",
+                  "command:62",
+                  "call:29"
+                ],
+                "error": "ConnectError",
+                "rpc_code": "INTERNAL",
+                "status": "FAIL"
+              }
+            }
+          }
+        },
+        "async": {
+          "input": "await sb.files.list(path, depth=2, request_timeout=7)",
+          "envd": {
+            "0.6.1": {
+              "Hangzhou": {
+                "returned": [
+                  {
+                    "expression": "[(r.name, r.type.value) for r in result]",
+                    "repr": "[('child', 'dir'), ('file', 'file')]",
+                    "type": "list"
+                  }
+                ],
+                "status": "PASS"
+              },
+              "workstation_shared_client": {
+                "case_frames": [
+                  "D19_files_list:246",
+                  "command:62",
+                  "call:30"
+                ],
+                "error": "ConnectError",
+                "rpc_code": "INTERNAL",
+                "status": "FAIL"
+              },
+              "workstation_fresh_process": {
+                "returned": [
+                  {
+                    "expression": "[(r.name, r.type.value) for r in result]",
+                    "repr": "[('child', 'dir'), ('file', 'file')]",
+                    "type": "list"
+                  }
+                ],
+                "status": "PASS"
+              }
+            },
+            "0.5.2": {
+              "Hangzhou": {
+                "returned": [
+                  {
+                    "expression": "[(r.name, r.type.value) for r in result]",
+                    "repr": "[('child', 'dir'), ('file', 'file')]",
+                    "type": "list"
+                  }
+                ],
+                "status": "PASS"
+              },
+              "workstation_shared_client": {
+                "case_frames": [
+                  "D19_files_list:246",
+                  "command:62",
+                  "call:30"
+                ],
+                "error": "ConnectError",
+                "rpc_code": "INTERNAL",
+                "status": "FAIL"
+              }
+            }
+          }
+        }
+      }
+    },
+    "sb.files.exists": {
+      "probe": "D20",
+      "case": "tests/live/envd_methods.py:251 (D20_files_exists)",
+      "modes": {
+        "sync": {
+          "input": "sb.files.exists(path, request_timeout=7)",
+          "envd": {
+            "0.6.1": {
+              "Hangzhou": {
+                "returned": [
+                  {
+                    "expression": "result",
+                    "repr": "False",
+                    "type": "bool"
+                  },
+                  {
+                    "expression": "result",
+                    "repr": "True",
+                    "type": "bool"
+                  }
+                ],
+                "status": "PASS"
+              },
+              "workstation_shared_client": {
+                "case_frames": [
+                  "D20_files_exists:253",
+                  "call:29"
+                ],
+                "error": "ConnectError",
+                "rpc_code": "UNAVAILABLE",
+                "status": "FAIL"
+              },
+              "workstation_fresh_process": {
+                "returned": [
+                  {
+                    "expression": "result",
+                    "repr": "False",
+                    "type": "bool"
+                  },
+                  {
+                    "expression": "result",
+                    "repr": "True",
+                    "type": "bool"
+                  }
+                ],
+                "status": "PASS"
+              }
+            },
+            "0.5.2": {
+              "Hangzhou": {
+                "returned": [
+                  {
+                    "expression": "result",
+                    "repr": "False",
+                    "type": "bool"
+                  },
+                  {
+                    "expression": "result",
+                    "repr": "True",
+                    "type": "bool"
+                  }
+                ],
+                "status": "PASS"
+              },
+              "workstation_shared_client": {
+                "case_frames": [
+                  "D20_files_exists:253",
+                  "call:29"
+                ],
+                "error": "ConnectError",
+                "rpc_code": "UNAVAILABLE",
+                "status": "FAIL"
+              }
+            }
+          }
+        },
+        "async": {
+          "input": "await sb.files.exists(path, request_timeout=7)",
+          "envd": {
+            "0.6.1": {
+              "Hangzhou": {
+                "returned": [
+                  {
+                    "expression": "result",
+                    "repr": "False",
+                    "type": "bool"
+                  },
+                  {
+                    "expression": "result",
+                    "repr": "True",
+                    "type": "bool"
+                  }
+                ],
+                "status": "PASS"
+              },
+              "workstation_shared_client": {
+                "case_frames": [
+                  "D20_files_exists:253",
+                  "call:30"
+                ],
+                "error": "ConnectError",
+                "rpc_code": "UNAVAILABLE",
+                "status": "FAIL"
+              },
+              "workstation_fresh_process": {
+                "returned": [
+                  {
+                    "expression": "result",
+                    "repr": "False",
+                    "type": "bool"
+                  },
+                  {
+                    "expression": "result",
+                    "repr": "True",
+                    "type": "bool"
+                  }
+                ],
+                "status": "PASS"
+              }
+            },
+            "0.5.2": {
+              "Hangzhou": {
+                "returned": [
+                  {
+                    "expression": "result",
+                    "repr": "False",
+                    "type": "bool"
+                  },
+                  {
+                    "expression": "result",
+                    "repr": "True",
+                    "type": "bool"
+                  }
+                ],
+                "status": "PASS"
+              },
+              "workstation_shared_client": {
+                "case_frames": [
+                  "D20_files_exists:253",
+                  "call:30"
+                ],
+                "error": "ConnectError",
+                "rpc_code": "UNAVAILABLE",
+                "status": "FAIL"
+              }
+            }
+          }
+        }
+      }
+    },
+    "sb.files.get_info": {
+      "probe": "D21",
+      "case": "tests/live/envd_methods.py:257 (D21_files_get_info)",
+      "modes": {
+        "sync": {
+          "input": "sb.files.get_info(path, request_timeout=7)",
+          "envd": {
+            "0.6.1": {
+              "Hangzhou": {
+                "returned": [
+                  {
+                    "expression": "(result.name, result.size, result.type.value)",
+                    "repr": "('info', 7, 'file')",
+                    "type": "EntryInfo"
+                  }
+                ],
+                "status": "PASS"
+              },
+              "workstation_shared_client": {
+                "case_frames": [
+                  "D21_files_get_info:259",
+                  "write:59",
+                  "call:29"
+                ],
+                "error": "RemoteProtocolError",
+                "status": "FAIL"
+              },
+              "workstation_fresh_process": {
+                "returned": [
+                  {
+                    "expression": "(result.name, result.size, result.type.value)",
+                    "repr": "('info', 7, 'file')",
+                    "type": "EntryInfo"
+                  }
+                ],
+                "status": "PASS"
+              }
+            },
+            "0.5.2": {
+              "Hangzhou": {
+                "returned": [
+                  {
+                    "expression": "(result.name, result.size, result.type.value)",
+                    "repr": "('info', 7, 'file')",
+                    "type": "EntryInfo"
+                  }
+                ],
+                "status": "PASS"
+              },
+              "workstation_shared_client": {
+                "case_frames": [
+                  "D21_files_get_info:259",
+                  "write:59",
+                  "call:29"
+                ],
+                "error": "RemoteProtocolError",
+                "status": "FAIL"
+              },
+              "workstation_fresh_process": {
+                "returned": [
+                  {
+                    "expression": "(result.name, result.size, result.type.value)",
+                    "repr": "('info', 7, 'file')",
+                    "type": "EntryInfo"
+                  }
+                ],
+                "status": "PASS"
+              }
+            }
+          }
+        },
+        "async": {
+          "input": "await sb.files.get_info(path, request_timeout=7)",
+          "envd": {
+            "0.6.1": {
+              "Hangzhou": {
+                "returned": [
+                  {
+                    "expression": "(result.name, result.size, result.type.value)",
+                    "repr": "('info', 7, 'file')",
+                    "type": "EntryInfo"
+                  }
+                ],
+                "status": "PASS"
+              },
+              "workstation_shared_client": {
+                "case_frames": [
+                  "D21_files_get_info:259",
+                  "write:59",
+                  "call:30"
+                ],
+                "error": "RemoteProtocolError",
+                "status": "FAIL"
+              },
+              "workstation_fresh_process": {
+                "returned": [
+                  {
+                    "expression": "(result.name, result.size, result.type.value)",
+                    "repr": "('info', 7, 'file')",
+                    "type": "EntryInfo"
+                  }
+                ],
+                "status": "PASS"
+              }
+            },
+            "0.5.2": {
+              "Hangzhou": {
+                "returned": [
+                  {
+                    "expression": "(result.name, result.size, result.type.value)",
+                    "repr": "('info', 7, 'file')",
+                    "type": "EntryInfo"
+                  }
+                ],
+                "status": "PASS"
+              },
+              "workstation_shared_client": {
+                "case_frames": [
+                  "D21_files_get_info:259",
+                  "write:59",
+                  "call:30"
+                ],
+                "error": "RemoteProtocolError",
+                "status": "FAIL"
+              },
+              "workstation_fresh_process": {
+                "returned": [
+                  {
+                    "expression": "(result.name, result.size, result.type.value)",
+                    "repr": "('info', 7, 'file')",
+                    "type": "EntryInfo"
+                  }
+                ],
+                "status": "PASS"
+              }
+            }
+          }
+        }
+      }
+    },
+    "sb.files.remove": {
+      "probe": "D22",
+      "case": "tests/live/envd_methods.py:265 (D22_files_remove)",
+      "modes": {
+        "sync": {
+          "input": "sb.files.remove(path, request_timeout=7)",
+          "envd": {
+            "0.6.1": {
+              "Hangzhou": {
+                "returned": [
+                  {
+                    "expression": "result",
+                    "repr": "None",
+                    "type": "NoneType"
+                  }
+                ],
+                "status": "PASS"
+              },
+              "workstation_shared_client": {
+                "case_frames": [
+                  "D22_files_remove:267",
+                  "write:59",
+                  "call:29"
+                ],
+                "error": "RemoteProtocolError",
+                "status": "FAIL"
+              },
+              "workstation_fresh_process": {
+                "returned": [
+                  {
+                    "expression": "result",
+                    "repr": "None",
+                    "type": "NoneType"
+                  }
+                ],
+                "status": "PASS"
+              }
+            },
+            "0.5.2": {
+              "Hangzhou": {
+                "returned": [
+                  {
+                    "expression": "result",
+                    "repr": "None",
+                    "type": "NoneType"
+                  }
+                ],
+                "status": "PASS"
+              },
+              "workstation_shared_client": {
+                "case_frames": [
+                  "D22_files_remove:267",
+                  "write:59",
+                  "call:29"
+                ],
+                "error": "RemoteProtocolError",
+                "status": "FAIL"
+              }
+            }
+          }
+        },
+        "async": {
+          "input": "await sb.files.remove(path, request_timeout=7)",
+          "envd": {
+            "0.6.1": {
+              "Hangzhou": {
+                "returned": [
+                  {
+                    "expression": "result",
+                    "repr": "None",
+                    "type": "NoneType"
+                  }
+                ],
+                "status": "PASS"
+              },
+              "workstation_shared_client": {
+                "case_frames": [
+                  "D22_files_remove:267",
+                  "write:59",
+                  "call:30"
+                ],
+                "error": "RemoteProtocolError",
+                "status": "FAIL"
+              },
+              "workstation_fresh_process": {
+                "returned": [
+                  {
+                    "expression": "result",
+                    "repr": "None",
+                    "type": "NoneType"
+                  }
+                ],
+                "status": "PASS"
+              }
+            },
+            "0.5.2": {
+              "Hangzhou": {
+                "returned": [
+                  {
+                    "expression": "result",
+                    "repr": "None",
+                    "type": "NoneType"
+                  }
+                ],
+                "status": "PASS"
+              },
+              "workstation_shared_client": {
+                "case_frames": [
+                  "D22_files_remove:267",
+                  "write:59",
+                  "call:30"
+                ],
+                "error": "RemoteProtocolError",
+                "status": "FAIL"
+              }
+            }
+          }
+        }
+      }
+    },
+    "sb.files.rename": {
+      "probe": "D23",
+      "case": "tests/live/envd_methods.py:271 (D23_files_rename)",
+      "modes": {
+        "sync": {
+          "input": "sb.files.rename(before, after, request_timeout=7)",
+          "envd": {
+            "0.6.1": {
+              "Hangzhou": {
+                "returned": [
+                  {
+                    "expression": "result",
+                    "repr": "EntryInfo(name='after', type=<FileType.FILE: 'file'>, path='/tmp/sdk-acceptance-a25f4f39d7021a20/after', metadata=None, size=9, mode=420, permissions='-rw-r--r--', owner='user', group='user', modified_time=datetime.datetime(2026, 12, 5, 5, 13, 56, 524664, tzinfo=datetime.timezone.utc), symlink_target=None)",
+                    "type": "EntryInfo"
+                  }
+                ],
+                "status": "PASS"
+              },
+              "workstation_shared_client": {
+                "case_frames": [
+                  "D23_files_rename:273",
+                  "write:59",
+                  "call:29"
+                ],
+                "error": "RemoteProtocolError",
+                "status": "FAIL"
+              },
+              "workstation_fresh_process": {
+                "returned": [
+                  {
+                    "expression": "result",
+                    "repr": "EntryInfo(name='after', type=<FileType.FILE: 'file'>, path='/tmp/sdk-acceptance-9f9d7a7776777eb0/after', metadata=None, size=9, mode=420, permissions='-rw-r--r--', owner='user', group='user', modified_time=datetime.datetime(2026, 12, 5, 5, 21, 30, 251320, tzinfo=datetime.timezone.utc), symlink_target=None)",
+                    "type": "EntryInfo"
+                  }
+                ],
+                "status": "PASS"
+              }
+            },
+            "0.5.2": {
+              "Hangzhou": {
+                "returned": [
+                  {
+                    "expression": "result",
+                    "repr": "EntryInfo(name='after', type=<FileType.FILE: 'file'>, path='/tmp/sdk-acceptance-4dc96ef5a748d4a7/after', metadata=None, size=9, mode=420, permissions='-rw-r--r--', owner='1000', group='1000', modified_time=datetime.datetime(2026, 12, 5, 5, 16, 16, tzinfo=datetime.timezone.utc), symlink_target=None)",
+                    "type": "EntryInfo"
+                  }
+                ],
+                "status": "PASS"
+              },
+              "workstation_shared_client": {
+                "case_frames": [
+                  "D23_files_rename:273",
+                  "write:59",
+                  "call:29"
+                ],
+                "error": "RemoteProtocolError",
+                "status": "FAIL"
+              }
+            }
+          }
+        },
+        "async": {
+          "input": "await sb.files.rename(before, after, request_timeout=7)",
+          "envd": {
+            "0.6.1": {
+              "Hangzhou": {
+                "returned": [
+                  {
+                    "expression": "result",
+                    "repr": "EntryInfo(name='after', type=<FileType.FILE: 'file'>, path='/tmp/sdk-acceptance-cd5c6b8b30647f30/after', metadata=None, size=9, mode=420, permissions='-rw-r--r--', owner='user', group='user', modified_time=datetime.datetime(2026, 12, 5, 5, 13, 56, 541664, tzinfo=datetime.timezone.utc), symlink_target=None)",
+                    "type": "EntryInfo"
+                  }
+                ],
+                "status": "PASS"
+              },
+              "workstation_shared_client": {
+                "case_frames": [
+                  "D23_files_rename:273",
+                  "write:59",
+                  "call:30"
+                ],
+                "error": "RemoteProtocolError",
+                "status": "FAIL"
+              },
+              "workstation_fresh_process": {
+                "returned": [
+                  {
+                    "expression": "result",
+                    "repr": "EntryInfo(name='after', type=<FileType.FILE: 'file'>, path='/tmp/sdk-acceptance-9ead996c62650ef8/after', metadata=None, size=9, mode=420, permissions='-rw-r--r--', owner='user', group='user', modified_time=datetime.datetime(2026, 12, 5, 5, 21, 30, 332320, tzinfo=datetime.timezone.utc), symlink_target=None)",
+                    "type": "EntryInfo"
+                  }
+                ],
+                "status": "PASS"
+              }
+            },
+            "0.5.2": {
+              "Hangzhou": {
+                "returned": [
+                  {
+                    "expression": "result",
+                    "repr": "EntryInfo(name='after', type=<FileType.FILE: 'file'>, path='/tmp/sdk-acceptance-91d0342a0e16050a/after', metadata=None, size=9, mode=420, permissions='-rw-r--r--', owner='1000', group='1000', modified_time=datetime.datetime(2026, 12, 5, 5, 16, 16, tzinfo=datetime.timezone.utc), symlink_target=None)",
+                    "type": "EntryInfo"
+                  }
+                ],
+                "status": "PASS"
+              },
+              "workstation_shared_client": {
+                "case_frames": [
+                  "D23_files_rename:273",
+                  "write:59",
+                  "call:30"
+                ],
+                "error": "RemoteProtocolError",
+                "status": "FAIL"
+              }
+            }
+          }
+        }
+      }
+    },
+    "sb.files.make_dir": {
+      "probe": "D24",
+      "case": "tests/live/envd_methods.py:279 (D24_files_make_dir)",
+      "modes": {
+        "sync": {
+          "input": "sb.files.make_dir(path, request_timeout=7)",
+          "envd": {
+            "0.6.1": {
+              "Hangzhou": {
+                "returned": [
+                  {
+                    "expression": "result",
+                    "repr": "True",
+                    "type": "bool"
+                  },
+                  {
+                    "expression": "result",
+                    "repr": "False",
+                    "type": "bool"
+                  }
+                ],
+                "status": "PASS"
+              },
+              "workstation_shared_client": {
+                "case_frames": [
+                  "D24_files_make_dir:281",
+                  "call:29"
+                ],
+                "error": "ConnectError",
+                "rpc_code": "UNAVAILABLE",
+                "status": "FAIL"
+              },
+              "workstation_fresh_process": {
+                "returned": [
+                  {
+                    "expression": "result",
+                    "repr": "True",
+                    "type": "bool"
+                  },
+                  {
+                    "expression": "result",
+                    "repr": "False",
+                    "type": "bool"
+                  }
+                ],
+                "status": "PASS"
+              }
+            },
+            "0.5.2": {
+              "Hangzhou": {
+                "assertion": "existing directory",
+                "case_frames": [
+                  "D24_files_make_dir:283"
+                ],
+                "error": "AssertionError",
+                "returned": [
+                  {
+                    "expression": "result",
+                    "repr": "True",
+                    "type": "bool"
+                  },
+                  {
+                    "expression": "result",
+                    "repr": "True",
+                    "type": "bool"
+                  }
+                ],
+                "status": "FAIL"
+              },
+              "workstation_shared_client": {
+                "case_frames": [
+                  "D24_files_make_dir:281",
+                  "call:29"
+                ],
+                "error": "ConnectError",
+                "rpc_code": "UNAVAILABLE",
+                "status": "FAIL"
+              },
+              "workstation_fresh_process": {
+                "assertion": "existing directory",
+                "case_frames": [
+                  "D24_files_make_dir:283"
+                ],
+                "error": "AssertionError",
+                "returned": [
+                  {
+                    "expression": "result",
+                    "repr": "True",
+                    "type": "bool"
+                  },
+                  {
+                    "expression": "result",
+                    "repr": "True",
+                    "type": "bool"
+                  }
+                ],
+                "status": "FAIL"
+              }
+            }
+          }
+        },
+        "async": {
+          "input": "await sb.files.make_dir(path, request_timeout=7)",
+          "envd": {
+            "0.6.1": {
+              "Hangzhou": {
+                "returned": [
+                  {
+                    "expression": "result",
+                    "repr": "True",
+                    "type": "bool"
+                  },
+                  {
+                    "expression": "result",
+                    "repr": "False",
+                    "type": "bool"
+                  }
+                ],
+                "status": "PASS"
+              },
+              "workstation_shared_client": {
+                "case_frames": [
+                  "D24_files_make_dir:281",
+                  "call:30"
+                ],
+                "error": "ConnectError",
+                "rpc_code": "UNAVAILABLE",
+                "status": "FAIL"
+              },
+              "workstation_fresh_process": {
+                "returned": [
+                  {
+                    "expression": "result",
+                    "repr": "True",
+                    "type": "bool"
+                  },
+                  {
+                    "expression": "result",
+                    "repr": "False",
+                    "type": "bool"
+                  }
+                ],
+                "status": "PASS"
+              }
+            },
+            "0.5.2": {
+              "Hangzhou": {
+                "assertion": "existing directory",
+                "case_frames": [
+                  "D24_files_make_dir:283"
+                ],
+                "error": "AssertionError",
+                "returned": [
+                  {
+                    "expression": "result",
+                    "repr": "True",
+                    "type": "bool"
+                  },
+                  {
+                    "expression": "result",
+                    "repr": "True",
+                    "type": "bool"
+                  }
+                ],
+                "status": "FAIL"
+              },
+              "workstation_shared_client": {
+                "case_frames": [
+                  "D24_files_make_dir:281",
+                  "call:30"
+                ],
+                "error": "ConnectError",
+                "rpc_code": "UNAVAILABLE",
+                "status": "FAIL"
+              },
+              "workstation_fresh_process": {
+                "assertion": "existing directory",
+                "case_frames": [
+                  "D24_files_make_dir:283"
+                ],
+                "error": "AssertionError",
+                "returned": [
+                  {
+                    "expression": "result",
+                    "repr": "True",
+                    "type": "bool"
+                  },
+                  {
+                    "expression": "result",
+                    "repr": "True",
+                    "type": "bool"
+                  }
+                ],
+                "status": "FAIL"
+              }
+            }
+          }
+        }
+      }
+    },
+    "sb.files.watch_dir": {
+      "probe": "D25",
+      "case": "tests/live/envd_methods.py:310 (D25_files_watch_dir)",
+      "modes": {
+        "sync": {
+          "input": "sb.files.watch_dir(path, request_timeout=7)",
+          "envd": {
+            "0.6.1": {
+              "Hangzhou": {
+                "returned": [
+                  {
+                    "expression": "type(result).__name__",
+                    "repr": "'WatchHandle'",
+                    "type": "WatchHandle"
+                  }
+                ],
+                "status": "PASS"
+              },
+              "workstation_shared_client": {
+                "case_frames": [
+                  "D25_files_watch_dir:311",
+                  "watch_event:287",
+                  "call:29"
+                ],
+                "error": "ConnectError",
+                "rpc_code": "UNAVAILABLE",
+                "status": "FAIL"
+              },
+              "workstation_fresh_process": {
+                "returned": [
+                  {
+                    "expression": "type(result).__name__",
+                    "repr": "'WatchHandle'",
+                    "type": "WatchHandle"
+                  }
+                ],
+                "status": "PASS"
+              }
+            },
+            "0.5.2": {
+              "Hangzhou": {
+                "returned": [
+                  {
+                    "expression": "type(result).__name__",
+                    "repr": "'WatchHandle'",
+                    "type": "WatchHandle"
+                  }
+                ],
+                "status": "PASS"
+              },
+              "workstation_shared_client": {
+                "case_frames": [
+                  "D25_files_watch_dir:311",
+                  "watch_event:287",
+                  "call:29"
+                ],
+                "error": "ConnectError",
+                "rpc_code": "UNAVAILABLE",
+                "status": "FAIL"
+              }
+            }
+          }
+        },
+        "async": {
+          "input": "await sb.files.watch_dir(path, request_timeout=7, on_event=events.append, timeout=18)",
+          "envd": {
+            "0.6.1": {
+              "Hangzhou": {
+                "returned": [
+                  {
+                    "expression": "type(result).__name__",
+                    "repr": "'AsyncWatchHandle'",
+                    "type": "AsyncWatchHandle"
+                  }
+                ],
+                "status": "PASS"
+              },
+              "workstation_shared_client": {
+                "case_frames": [
+                  "D25_files_watch_dir:311",
+                  "watch_event:287",
+                  "call:30"
+                ],
+                "error": "ConnectError",
+                "rpc_code": "UNAVAILABLE",
+                "status": "FAIL"
+              },
+              "workstation_fresh_process": {
+                "case_frames": [
+                  "D25_files_watch_dir:311",
+                  "watch_event:294",
+                  "write:59",
+                  "call:30"
+                ],
+                "category": "timed out",
+                "error": "ReadTimeout",
+                "returned": [
+                  {
+                    "expression": "type(result).__name__",
+                    "repr": "'AsyncWatchHandle'",
+                    "type": "AsyncWatchHandle"
+                  }
+                ],
+                "status": "FAIL"
+              }
+            },
+            "0.5.2": {
+              "Hangzhou": {
+                "returned": [
+                  {
+                    "expression": "type(result).__name__",
+                    "repr": "'AsyncWatchHandle'",
+                    "type": "AsyncWatchHandle"
+                  }
+                ],
+                "status": "PASS"
+              },
+              "workstation_shared_client": {
+                "case_frames": [
+                  "D25_files_watch_dir:311",
+                  "watch_event:287",
+                  "call:30"
+                ],
+                "error": "ConnectError",
+                "rpc_code": "UNAVAILABLE",
+                "status": "FAIL"
+              }
+            }
+          }
+        }
+      }
+    },
+    "CommandHandle.disconnect": {
+      "probe": "H01",
+      "case": "tests/live/envd_methods.py:313 (H01_disconnect)",
+      "modes": {
+        "sync": {
+          "input": "handle.disconnect()",
+          "envd": {
+            "0.6.1": {
+              "Hangzhou": {
+                "returned": [
+                  {
+                    "expression": "result",
+                    "repr": "None",
+                    "type": "NoneType"
+                  }
+                ],
+                "status": "PASS"
+              },
+              "workstation_shared_client": {
+                "case_frames": [
+                  "H01_disconnect:314",
+                  "command:62",
+                  "call:29"
+                ],
+                "error": "ConnectError",
+                "rpc_code": "INTERNAL",
+                "status": "FAIL"
+              }
+            },
+            "0.5.2": {
+              "Hangzhou": {
+                "returned": [
+                  {
+                    "expression": "result",
+                    "repr": "None",
+                    "type": "NoneType"
+                  }
+                ],
+                "status": "PASS"
+              },
+              "workstation_shared_client": {
+                "case_frames": [
+                  "H01_disconnect:314",
+                  "command:62",
+                  "call:29"
+                ],
+                "error": "ConnectError",
+                "rpc_code": "INTERNAL",
+                "status": "FAIL"
+              }
+            }
+          }
+        },
+        "async": {
+          "input": "await handle.disconnect()",
+          "envd": {
+            "0.6.1": {
+              "Hangzhou": {
+                "returned": [
+                  {
+                    "expression": "result",
+                    "repr": "None",
+                    "type": "NoneType"
+                  }
+                ],
+                "status": "PASS"
+              },
+              "workstation_shared_client": {
+                "case_frames": [
+                  "H01_disconnect:314",
+                  "command:62",
+                  "call:30"
+                ],
+                "error": "ConnectError",
+                "rpc_code": "INTERNAL",
+                "status": "FAIL"
+              }
+            },
+            "0.5.2": {
+              "Hangzhou": {
+                "returned": [
+                  {
+                    "expression": "result",
+                    "repr": "None",
+                    "type": "NoneType"
+                  }
+                ],
+                "status": "PASS"
+              },
+              "workstation_shared_client": {
+                "case_frames": [
+                  "H01_disconnect:314",
+                  "command:62",
+                  "call:30"
+                ],
+                "error": "ConnectError",
+                "rpc_code": "INTERNAL",
+                "status": "FAIL"
+              }
+            }
+          }
+        }
+      }
+    },
+    "CommandHandle.wait": {
+      "probe": "H02",
+      "case": "tests/live/envd_methods.py:321 (H02_wait)",
+      "modes": {
+        "sync": {
+          "input": "handle.wait(on_stdout=out.append)",
+          "envd": {
+            "0.6.1": {
+              "Hangzhou": {
+                "returned": [
+                  {
+                    "expression": "result",
+                    "repr": "CommandResult(stderr='', stdout='waiter', exit_code=0, error=None)",
+                    "type": "CommandResult"
+                  }
+                ],
+                "status": "PASS"
+              },
+              "workstation_shared_client": {
+                "case_frames": [
+                  "H02_wait:324",
+                  "command:62",
+                  "call:29"
+                ],
+                "error": "ConnectError",
+                "rpc_code": "INTERNAL",
+                "status": "FAIL"
+              }
+            },
+            "0.5.2": {
+              "Hangzhou": {
+                "returned": [
+                  {
+                    "expression": "result",
+                    "repr": "CommandResult(stderr='', stdout='waiter', exit_code=0, error=None)",
+                    "type": "CommandResult"
+                  }
+                ],
+                "status": "PASS"
+              },
+              "workstation_shared_client": {
+                "case_frames": [
+                  "H02_wait:324",
+                  "command:62",
+                  "call:29"
+                ],
+                "error": "ConnectError",
+                "rpc_code": "INTERNAL",
+                "status": "FAIL"
+              }
+            }
+          }
+        },
+        "async": {
+          "input": "await handle.wait()",
+          "envd": {
+            "0.6.1": {
+              "Hangzhou": {
+                "returned": [
+                  {
+                    "expression": "result",
+                    "repr": "CommandResult(stderr='', stdout='waiter', exit_code=0, error=None)",
+                    "type": "CommandResult"
+                  }
+                ],
+                "status": "PASS"
+              },
+              "workstation_shared_client": {
+                "case_frames": [
+                  "H02_wait:324",
+                  "command:62",
+                  "call:30"
+                ],
+                "error": "ConnectError",
+                "rpc_code": "INTERNAL",
+                "status": "FAIL"
+              }
+            },
+            "0.5.2": {
+              "Hangzhou": {
+                "returned": [
+                  {
+                    "expression": "result",
+                    "repr": "CommandResult(stderr='', stdout='waiter', exit_code=0, error=None)",
+                    "type": "CommandResult"
+                  }
+                ],
+                "status": "PASS"
+              },
+              "workstation_shared_client": {
+                "case_frames": [
+                  "H02_wait:324",
+                  "command:62",
+                  "call:30"
+                ],
+                "error": "ConnectError",
+                "rpc_code": "INTERNAL",
+                "status": "FAIL"
+              }
+            }
+          }
+        }
+      }
+    },
+    "CommandHandle.kill": {
+      "probe": "H03",
+      "case": "tests/live/envd_methods.py:330 (H03_kill)",
+      "modes": {
+        "sync": {
+          "input": "handle.kill()",
+          "envd": {
+            "0.6.1": {
+              "Hangzhou": {
+                "returned": [
+                  {
+                    "expression": "result",
+                    "repr": "True",
+                    "type": "bool"
+                  }
+                ],
+                "status": "PASS"
+              },
+              "workstation_shared_client": {
+                "case_frames": [
+                  "H03_kill:331",
+                  "command:62",
+                  "call:29"
+                ],
+                "error": "ConnectError",
+                "rpc_code": "INTERNAL",
+                "status": "FAIL"
+              }
+            },
+            "0.5.2": {
+              "Hangzhou": {
+                "returned": [
+                  {
+                    "expression": "result",
+                    "repr": "True",
+                    "type": "bool"
+                  }
+                ],
+                "status": "PASS"
+              },
+              "workstation_shared_client": {
+                "case_frames": [
+                  "H03_kill:331",
+                  "command:62",
+                  "call:29"
+                ],
+                "error": "ConnectError",
+                "rpc_code": "INTERNAL",
+                "status": "FAIL"
+              }
+            }
+          }
+        },
+        "async": {
+          "input": "await handle.kill()",
+          "envd": {
+            "0.6.1": {
+              "Hangzhou": {
+                "returned": [
+                  {
+                    "expression": "result",
+                    "repr": "True",
+                    "type": "bool"
+                  }
+                ],
+                "status": "PASS"
+              },
+              "workstation_shared_client": {
+                "case_frames": [
+                  "H03_kill:331",
+                  "command:62",
+                  "call:30"
+                ],
+                "error": "ConnectError",
+                "rpc_code": "INTERNAL",
+                "status": "FAIL"
+              }
+            },
+            "0.5.2": {
+              "Hangzhou": {
+                "returned": [
+                  {
+                    "expression": "result",
+                    "repr": "True",
+                    "type": "bool"
+                  }
+                ],
+                "status": "PASS"
+              },
+              "workstation_shared_client": {
+                "case_frames": [
+                  "H03_kill:331",
+                  "command:62",
+                  "call:30"
+                ],
+                "error": "ConnectError",
+                "rpc_code": "INTERNAL",
+                "status": "FAIL"
+              }
+            }
+          }
+        }
+      }
+    },
+    "CommandHandle.send_stdin": {
+      "probe": "H04",
+      "case": "tests/live/envd_methods.py:335 (H04_send_stdin)",
+      "modes": {
+        "sync": {
+          "input": "handle.send_stdin(b\"04\\n\", request_timeout=7)",
+          "envd": {
+            "0.6.1": {
+              "Hangzhou": {
+                "returned": [
+                  {
+                    "expression": "result",
+                    "repr": "None",
+                    "type": "NoneType"
+                  }
+                ],
+                "status": "PASS"
+              },
+              "workstation_shared_client": {
+                "case_frames": [
+                  "H04_send_stdin:336",
+                  "command:62",
+                  "call:29"
+                ],
+                "error": "ConnectError",
+                "rpc_code": "INTERNAL",
+                "status": "FAIL"
+              }
+            },
+            "0.5.2": {
+              "Hangzhou": {
+                "returned": [
+                  {
+                    "expression": "result",
+                    "repr": "None",
+                    "type": "NoneType"
+                  }
+                ],
+                "status": "PASS"
+              },
+              "workstation_shared_client": {
+                "case_frames": [
+                  "H04_send_stdin:336",
+                  "command:62",
+                  "call:29"
+                ],
+                "error": "ConnectError",
+                "rpc_code": "INTERNAL",
+                "status": "FAIL"
+              }
+            }
+          }
+        },
+        "async": {
+          "input": "await handle.send_stdin(b\"04\\n\", request_timeout=7)",
+          "envd": {
+            "0.6.1": {
+              "Hangzhou": {
+                "returned": [
+                  {
+                    "expression": "result",
+                    "repr": "None",
+                    "type": "NoneType"
+                  }
+                ],
+                "status": "PASS"
+              },
+              "workstation_shared_client": {
+                "case_frames": [
+                  "H04_send_stdin:336",
+                  "command:62",
+                  "call:30"
+                ],
+                "error": "ConnectError",
+                "rpc_code": "INTERNAL",
+                "status": "FAIL"
+              }
+            },
+            "0.5.2": {
+              "Hangzhou": {
+                "returned": [
+                  {
+                    "expression": "result",
+                    "repr": "None",
+                    "type": "NoneType"
+                  }
+                ],
+                "status": "PASS"
+              },
+              "workstation_shared_client": {
+                "case_frames": [
+                  "H04_send_stdin:336",
+                  "command:62",
+                  "call:30"
+                ],
+                "error": "ConnectError",
+                "rpc_code": "INTERNAL",
+                "status": "FAIL"
+              }
+            }
+          }
+        }
+      }
+    },
+    "CommandHandle.close_stdin": {
+      "probe": "H05",
+      "case": "tests/live/envd_methods.py:340 (H05_close_stdin)",
+      "modes": {
+        "sync": {
+          "input": "handle.close_stdin(request_timeout=7)",
+          "envd": {
+            "0.6.1": {
+              "Hangzhou": {
+                "returned": [
+                  {
+                    "expression": "result",
+                    "repr": "None",
+                    "type": "NoneType"
+                  }
+                ],
+                "status": "PASS"
+              },
+              "workstation_shared_client": {
+                "case_frames": [
+                  "H05_close_stdin:341",
+                  "command:62",
+                  "call:29"
+                ],
+                "error": "ConnectError",
+                "rpc_code": "INTERNAL",
+                "status": "FAIL"
+              }
+            },
+            "0.5.2": {
+              "Hangzhou": {
+                "returned": [
+                  {
+                    "expression": "result",
+                    "repr": "None",
+                    "type": "NoneType"
+                  }
+                ],
+                "status": "PASS"
+              },
+              "workstation_shared_client": {
+                "case_frames": [
+                  "H05_close_stdin:341",
+                  "command:62",
+                  "call:29"
+                ],
+                "error": "ConnectError",
+                "rpc_code": "INTERNAL",
+                "status": "FAIL"
+              }
+            }
+          }
+        },
+        "async": {
+          "input": "await handle.close_stdin(request_timeout=7)",
+          "envd": {
+            "0.6.1": {
+              "Hangzhou": {
+                "returned": [
+                  {
+                    "expression": "result",
+                    "repr": "None",
+                    "type": "NoneType"
+                  }
+                ],
+                "status": "PASS"
+              },
+              "workstation_shared_client": {
+                "case_frames": [
+                  "H05_close_stdin:341",
+                  "command:62",
+                  "call:30"
+                ],
+                "error": "ConnectError",
+                "rpc_code": "INTERNAL",
+                "status": "FAIL"
+              }
+            },
+            "0.5.2": {
+              "Hangzhou": {
+                "returned": [
+                  {
+                    "expression": "result",
+                    "repr": "None",
+                    "type": "NoneType"
+                  }
+                ],
+                "status": "PASS"
+              },
+              "workstation_shared_client": {
+                "case_frames": [
+                  "H05_close_stdin:341",
+                  "command:62",
+                  "call:30"
+                ],
+                "error": "ConnectError",
+                "rpc_code": "INTERNAL",
+                "status": "FAIL"
+              }
+            }
+          }
+        }
+      }
+    },
+    "WatchHandle.stop": {
+      "probe": "H06",
+      "case": "tests/live/envd_methods.py:345 (H06_watch_stop)",
+      "modes": {
+        "sync": {
+          "input": "watcher.stop()",
+          "envd": {
+            "0.6.1": {
+              "Hangzhou": {
+                "returned": [
+                  {
+                    "expression": "result",
+                    "repr": "None",
+                    "type": "NoneType"
+                  }
+                ],
+                "status": "PASS"
+              },
+              "workstation_shared_client": {
+                "case_frames": [
+                  "H06_watch_stop:348",
+                  "call:29"
+                ],
+                "error": "ConnectError",
+                "rpc_code": "UNAVAILABLE",
+                "status": "FAIL"
+              }
+            },
+            "0.5.2": {
+              "Hangzhou": {
+                "returned": [
+                  {
+                    "expression": "result",
+                    "repr": "None",
+                    "type": "NoneType"
+                  }
+                ],
+                "status": "PASS"
+              },
+              "workstation_shared_client": {
+                "case_frames": [
+                  "H06_watch_stop:348",
+                  "call:29"
+                ],
+                "error": "ConnectError",
+                "rpc_code": "UNAVAILABLE",
+                "status": "FAIL"
+              }
+            }
+          }
+        },
+        "async": {
+          "input": "await watcher.stop()",
+          "envd": {
+            "0.6.1": {
+              "Hangzhou": {
+                "returned": [
+                  {
+                    "expression": "result",
+                    "repr": "None",
+                    "type": "NoneType"
+                  }
+                ],
+                "status": "PASS"
+              },
+              "workstation_shared_client": {
+                "case_frames": [
+                  "H06_watch_stop:348",
+                  "call:30"
+                ],
+                "error": "ConnectError",
+                "rpc_code": "UNAVAILABLE",
+                "status": "FAIL"
+              }
+            },
+            "0.5.2": {
+              "Hangzhou": {
+                "returned": [
+                  {
+                    "expression": "result",
+                    "repr": "None",
+                    "type": "NoneType"
+                  }
+                ],
+                "status": "PASS"
+              },
+              "workstation_shared_client": {
+                "case_frames": [
+                  "H06_watch_stop:348",
+                  "call:30"
+                ],
+                "error": "ConnectError",
+                "rpc_code": "UNAVAILABLE",
+                "status": "FAIL"
+              }
+            }
+          }
+        }
+      }
+    },
+    "WatchHandle.get_new_events": {
+      "probe": "H07",
+      "case": "tests/live/envd_methods.py:363 (H07_watch_get_new_events)",
+      "modes": {
+        "sync": {
+          "input": "watcher.get_new_events(request_timeout=7)",
+          "envd": {
+            "0.6.1": {
+              "Hangzhou": {
+                "returned": [
+                  {
+                    "expression": "[(e.name, e.type.value) for e in result if e.name == 'event.txt']",
+                    "repr": "[('event.txt', 'create'), ('event.txt', 'chmod'), ('event.txt', 'write')]",
+                    "type": "list"
+                  }
+                ],
+                "status": "PASS"
+              },
+              "workstation_shared_client": {
+                "case_frames": [
+                  "H07_watch_get_new_events:364",
+                  "watch_event:287",
+                  "call:29"
+                ],
+                "error": "ConnectError",
+                "rpc_code": "UNAVAILABLE",
+                "status": "FAIL"
+              }
+            },
+            "0.5.2": {
+              "Hangzhou": {
+                "returned": [
+                  {
+                    "expression": "[(e.name, e.type.value) for e in result if e.name == 'event.txt']",
+                    "repr": "[('event.txt', 'create'), ('event.txt', 'write'), ('event.txt', 'chmod')]",
+                    "type": "list"
+                  }
+                ],
+                "status": "PASS"
+              },
+              "workstation_shared_client": {
+                "case_frames": [
+                  "H07_watch_get_new_events:364",
+                  "watch_event:287",
+                  "call:29"
+                ],
+                "error": "ConnectError",
+                "rpc_code": "UNAVAILABLE",
+                "status": "FAIL"
+              }
+            }
+          }
+        }
+      }
+    },
+    "FileStreamReader.close": {
+      "probe": "H08",
+      "case": "tests/live/envd_methods.py:366 (H08_stream_close)",
+      "modes": {
+        "sync": {
+          "input": "stream.close()",
+          "envd": {
+            "0.6.1": {
+              "Hangzhou": {
+                "returned": [
+                  {
+                    "expression": "result",
+                    "repr": "None",
+                    "type": "NoneType"
+                  }
+                ],
+                "status": "PASS"
+              },
+              "workstation_shared_client": {
+                "case_frames": [
+                  "H08_stream_close:368",
+                  "write:59",
+                  "call:29"
+                ],
+                "error": "RemoteProtocolError",
+                "status": "FAIL"
+              }
+            },
+            "0.5.2": {
+              "Hangzhou": {
+                "returned": [
+                  {
+                    "expression": "result",
+                    "repr": "None",
+                    "type": "NoneType"
+                  }
+                ],
+                "status": "PASS"
+              },
+              "workstation_shared_client": {
+                "case_frames": [
+                  "H08_stream_close:368",
+                  "write:59",
+                  "call:29"
+                ],
+                "error": "RemoteProtocolError",
+                "status": "FAIL"
+              }
+            }
+          }
+        }
+      }
+    },
+    "AsyncFileStreamReader.aclose": {
+      "probe": "H09",
+      "case": "tests/live/envd_methods.py:378 (H09_stream_aclose)",
+      "modes": {
+        "async": {
+          "input": "await stream.aclose()",
+          "envd": {
+            "0.6.1": {
+              "Hangzhou": {
+                "returned": [
+                  {
+                    "expression": "result",
+                    "repr": "None",
+                    "type": "NoneType"
+                  }
+                ],
+                "status": "PASS"
+              },
+              "workstation_shared_client": {
+                "case_frames": [
+                  "H09_stream_aclose:380",
+                  "write:59",
+                  "call:30"
+                ],
+                "error": "RemoteProtocolError",
+                "status": "FAIL"
+              }
+            },
+            "0.5.2": {
+              "Hangzhou": {
+                "returned": [
+                  {
+                    "expression": "result",
+                    "repr": "None",
+                    "type": "NoneType"
+                  }
+                ],
+                "status": "PASS"
+              },
+              "workstation_shared_client": {
+                "case_frames": [
+                  "H09_stream_aclose:380",
+                  "write:59",
+                  "call:30"
+                ],
+                "error": "RemoteProtocolError",
+                "status": "FAIL"
+              }
+            }
+          }
+        }
+      }
+    },
+    "WriteInfo.from_dict": {
+      "probe": "H10",
+      "case": "tests/live/envd_methods.py:390 (H10_write_info_from_dict)",
+      "modes": {
+        "sync": {
+          "input": "WriteInfo.from_dict({\"name\": \"payload\", \"path\": \"/work/payload\", \"type\": \"file\"})",
+          "envd": {
+            "0.6.1": {
+              "Hangzhou": {
+                "returned": [
+                  {
+                    "expression": "result",
+                    "repr": "WriteInfo(name='payload', type=<FileType.FILE: 'file'>, path='/work/payload', metadata=None)",
+                    "type": "WriteInfo"
+                  }
+                ],
+                "scope": "local-output-model",
+                "status": "PASS"
+              },
+              "workstation_shared_client": {
+                "returned": [
+                  {
+                    "expression": "result",
+                    "repr": "WriteInfo(name='payload', type=<FileType.FILE: 'file'>, path='/work/payload', metadata=None)",
+                    "type": "WriteInfo"
+                  }
+                ],
+                "scope": "local-output-model",
+                "status": "PASS"
+              }
+            },
+            "0.5.2": {
+              "Hangzhou": {
+                "returned": [
+                  {
+                    "expression": "result",
+                    "repr": "WriteInfo(name='payload', type=<FileType.FILE: 'file'>, path='/work/payload', metadata=None)",
+                    "type": "WriteInfo"
+                  }
+                ],
+                "scope": "local-output-model",
+                "status": "PASS"
+              },
+              "workstation_shared_client": {
+                "returned": [
+                  {
+                    "expression": "result",
+                    "repr": "WriteInfo(name='payload', type=<FileType.FILE: 'file'>, path='/work/payload', metadata=None)",
+                    "type": "WriteInfo"
+                  }
+                ],
+                "scope": "local-output-model",
+                "status": "PASS"
+              }
+            }
+          }
+        },
+        "async": {
+          "input": "WriteInfo.from_dict({\"name\": \"payload\", \"path\": \"/work/payload\", \"type\": \"file\"})",
+          "envd": {
+            "0.6.1": {
+              "Hangzhou": {
+                "returned": [
+                  {
+                    "expression": "result",
+                    "repr": "WriteInfo(name='payload', type=<FileType.FILE: 'file'>, path='/work/payload', metadata=None)",
+                    "type": "WriteInfo"
+                  }
+                ],
+                "scope": "local-output-model",
+                "status": "PASS"
+              },
+              "workstation_shared_client": {
+                "returned": [
+                  {
+                    "expression": "result",
+                    "repr": "WriteInfo(name='payload', type=<FileType.FILE: 'file'>, path='/work/payload', metadata=None)",
+                    "type": "WriteInfo"
+                  }
+                ],
+                "scope": "local-output-model",
+                "status": "PASS"
+              }
+            },
+            "0.5.2": {
+              "Hangzhou": {
+                "returned": [
+                  {
+                    "expression": "result",
+                    "repr": "WriteInfo(name='payload', type=<FileType.FILE: 'file'>, path='/work/payload', metadata=None)",
+                    "type": "WriteInfo"
+                  }
+                ],
+                "scope": "local-output-model",
+                "status": "PASS"
+              },
+              "workstation_shared_client": {
+                "returned": [
+                  {
+                    "expression": "result",
+                    "repr": "WriteInfo(name='payload', type=<FileType.FILE: 'file'>, path='/work/payload', metadata=None)",
+                    "type": "WriteInfo"
+                  }
+                ],
+                "scope": "local-output-model",
+                "status": "PASS"
+              }
+            }
+          }
+        }
+      },
+      "documented_example": {
+        "local": {
+          "python": "result = WriteInfo.from_dict({\"name\": \"plan.txt\", \"path\": \"/work/plan.txt\", \"type\": \"file\"})\nprint(result)",
+          "stdout": "WriteInfo(name='plan.txt', type=<FileType.FILE: 'file'>, path='/work/plan.txt', metadata=None)\n",
+          "scope": "local call",
+          "utc": "2026-12-05T05:19:03+00:00"
+        }
+      }
+    },
+    "Template.from_image": {
+      "modes": {
+        "sync": {
+          "python": "recipe = client.Template().from_image(\"python:3.12-slim\")\nprint(recipe)",
+          "stdout": "<agent_sandbox_sdk._recipe.TemplateRecipe object at <memory-address>>\n",
+          "scope": "local call",
+          "utc": "2026-12-05T05:19:03+00:00"
+        },
+        "async": {
+          "python": "recipe = client.AsyncTemplate().from_image(\"python:3.12-slim\")\nprint(recipe)",
+          "stdout": "<agent_sandbox_sdk._recipe.TemplateRecipe object at <memory-address>>\n",
+          "scope": "local call",
+          "utc": "2026-12-05T05:19:03+00:00"
+        }
+      }
+    },
+    "TemplateRecipe.run_cmd": {
+      "modes": {
+        "sync": {
+          "python": "recipe = client.Template().from_image(\"python:3.12-slim\")\nresult = recipe.run_cmd([\"python -V\", \"pwd\"], user=\"app\")\nprint(result)\nprint(result is recipe)",
+          "stdout": "<agent_sandbox_sdk._recipe.TemplateRecipe object at <memory-address>>\nTrue\n",
+          "scope": "local call",
+          "utc": "2026-12-05T05:19:03+00:00"
+        },
+        "async": {
+          "python": "recipe = client.AsyncTemplate().from_image(\"python:3.12-slim\")\nresult = recipe.run_cmd([\"python -V\", \"pwd\"], user=\"app\")\nprint(result)\nprint(result is recipe)",
+          "stdout": "<agent_sandbox_sdk._recipe.TemplateRecipe object at <memory-address>>\nTrue\n",
+          "scope": "local call",
+          "utc": "2026-12-05T05:19:03+00:00"
+        }
+      }
+    },
+    "TemplateRecipe.set_user": {
+      "modes": {
+        "sync": {
+          "python": "recipe = client.Template().from_image(\"python:3.12-slim\")\nresult = recipe.set_user(\"app\")\nprint(result)\nprint(result is recipe)",
+          "stdout": "<agent_sandbox_sdk._recipe.TemplateRecipe object at <memory-address>>\nTrue\n",
+          "scope": "local call",
+          "utc": "2026-12-05T05:19:03+00:00"
+        },
+        "async": {
+          "python": "recipe = client.AsyncTemplate().from_image(\"python:3.12-slim\")\nresult = recipe.set_user(\"app\")\nprint(result)\nprint(result is recipe)",
+          "stdout": "<agent_sandbox_sdk._recipe.TemplateRecipe object at <memory-address>>\nTrue\n",
+          "scope": "local call",
+          "utc": "2026-12-05T05:19:03+00:00"
+        }
+      }
+    },
+    "TemplateRecipe.set_workdir": {
+      "modes": {
+        "sync": {
+          "python": "recipe = client.Template().from_image(\"python:3.12-slim\")\nresult = recipe.set_workdir(Path(\"/opt/app\"))\nprint(result)\nprint(result is recipe)",
+          "stdout": "<agent_sandbox_sdk._recipe.TemplateRecipe object at <memory-address>>\nTrue\n",
+          "scope": "local call",
+          "utc": "2026-12-05T05:19:03+00:00"
+        },
+        "async": {
+          "python": "recipe = client.AsyncTemplate().from_image(\"python:3.12-slim\")\nresult = recipe.set_workdir(Path(\"/opt/app\"))\nprint(result)\nprint(result is recipe)",
+          "stdout": "<agent_sandbox_sdk._recipe.TemplateRecipe object at <memory-address>>\nTrue\n",
+          "scope": "local call",
+          "utc": "2026-12-05T05:19:03+00:00"
+        }
+      }
+    },
+    "TemplateRecipe.set_envs": {
+      "modes": {
+        "sync": {
+          "python": "recipe = client.Template().from_image(\"python:3.12-slim\")\nresult = recipe.set_envs({\"LANG\": \"C\", \"MODE\": \"test\"})\nprint(result)\nprint(result is recipe)",
+          "stdout": "<agent_sandbox_sdk._recipe.TemplateRecipe object at <memory-address>>\nTrue\n",
+          "scope": "local call",
+          "utc": "2026-12-05T05:19:03+00:00"
+        },
+        "async": {
+          "python": "recipe = client.AsyncTemplate().from_image(\"python:3.12-slim\")\nresult = recipe.set_envs({\"LANG\": \"C\", \"MODE\": \"test\"})\nprint(result)\nprint(result is recipe)",
+          "stdout": "<agent_sandbox_sdk._recipe.TemplateRecipe object at <memory-address>>\nTrue\n",
+          "scope": "local call",
+          "utc": "2026-12-05T05:19:03+00:00"
+        }
+      }
+    },
+    "TemplateRecipe.set_start_cmd": {
+      "modes": {
+        "sync": {
+          "python": "recipe = client.Template().from_image(\"python:3.12-slim\")\nresult = recipe.set_start_cmd(\"python -m http.server 8000\", \"curl -fsS http://localhost:8000/\")\nprint(result)\nprint(result is recipe)",
+          "stdout": "<agent_sandbox_sdk._recipe.FinalTemplateRecipe object at <memory-address>>\nFalse\n",
+          "scope": "local call",
+          "utc": "2026-12-05T05:19:03+00:00"
+        },
+        "async": {
+          "python": "recipe = client.AsyncTemplate().from_image(\"python:3.12-slim\")\nresult = recipe.set_start_cmd(\"python -m http.server 8000\", \"curl -fsS http://localhost:8000/\")\nprint(result)\nprint(result is recipe)",
+          "stdout": "<agent_sandbox_sdk._recipe.FinalTemplateRecipe object at <memory-address>>\nFalse\n",
+          "scope": "local call",
+          "utc": "2026-12-05T05:19:03+00:00"
+        }
+      }
+    },
+    "TemplateRecipe.set_ready_cmd": {
+      "modes": {
+        "sync": {
+          "python": "recipe = client.Template().from_image(\"python:3.12-slim\")\nresult = recipe.set_ready_cmd(\"test -s /tmp/ready\")\nprint(result)\nprint(result is recipe)",
+          "stdout": "<agent_sandbox_sdk._recipe.FinalTemplateRecipe object at <memory-address>>\nFalse\n",
+          "scope": "local call",
+          "utc": "2026-12-05T05:19:03+00:00"
+        },
+        "async": {
+          "python": "recipe = client.AsyncTemplate().from_image(\"python:3.12-slim\")\nresult = recipe.set_ready_cmd(\"test -s /tmp/ready\")\nprint(result)\nprint(result is recipe)",
+          "stdout": "<agent_sandbox_sdk._recipe.FinalTemplateRecipe object at <memory-address>>\nFalse\n",
+          "scope": "local call",
+          "utc": "2026-12-05T05:19:03+00:00"
+        }
+      }
+    },
+    "FileContent.from_path": {
+      "modes": {
+        "local": {
+          "python": "from tempfile import TemporaryDirectory\nwith TemporaryDirectory() as directory:\n    path = Path(directory) / \"note.txt\"\n    path.write_bytes(b\"A\\r\\n\")\n    raw = FileContent.from_path(path)\n    text = FileContent.from_path(path, encoding=\"ascii\")\nprint(repr(raw))\nprint(repr(text))",
+          "stdout": "b'A\\r\\n'\n'A\\r\\n'\n",
+          "scope": "local call",
+          "utc": "2026-12-05T05:19:03+00:00"
+        }
+      },
+      "combined_with_files_write_and_read": {
+        "local_call": "FileContent.from_path(local)",
+        "payload": "b'preview-file\\x00\\xff\\r\\n'",
+        "effect": "Write the converted input with sb.files.write and read the result using format=\"bytes\"; FileContent.open is entered as a context manager.",
+        "workstation_client_to_hangzhou_instances": {
+          "0.6.1": {
+            "sync": {
+              "helper_type": "bytes",
+              "result_type": "WriteInfo",
+              "result.path": "/tmp/file-helper-sync-from_path",
+              "readback": "bytearray(b'preview-file\\x00\\xff\\r\\n')",
+              "stream_closed": null
+            },
+            "async": {
+              "helper_type": "bytes",
+              "result_type": "WriteInfo",
+              "result.path": "/tmp/file-helper-async-from_path",
+              "readback": "bytearray(b'preview-file\\x00\\xff\\r\\n')",
+              "stream_closed": null
+            }
+          },
+          "0.5.2": {
+            "sync": {
+              "helper_type": "bytes",
+              "result_type": "WriteInfo",
+              "result.path": "/tmp/file-helper-sync-from_path",
+              "readback": "bytearray(b'preview-file\\x00\\xff\\r\\n')",
+              "stream_closed": null
+            },
+            "async": {
+              "helper_type": "bytes",
+              "result_type": "WriteInfo",
+              "result.path": "/tmp/file-helper-async-from_path",
+              "readback": "bytearray(b'preview-file\\x00\\xff\\r\\n')",
+              "stream_closed": null
+            }
+          }
+        }
+      }
+    },
+    "FileContent.from_base64": {
+      "modes": {
+        "local": {
+          "python": "raw = FileContent.from_base64(\"QQA=\")\ntext = FileContent.from_base64(b\"SGk=\", encoding=\"ascii\")\nprint(repr(raw))\nprint(repr(text))",
+          "stdout": "b'A\\x00'\n'Hi'\n",
+          "scope": "local call",
+          "utc": "2026-12-05T05:19:03+00:00"
+        }
+      },
+      "combined_with_files_write_and_read": {
+        "local_call": "FileContent.from_base64(base64.b64encode(payload))",
+        "payload": "b'preview-file\\x00\\xff\\r\\n'",
+        "effect": "Write the converted input with sb.files.write and read the result using format=\"bytes\"; FileContent.open is entered as a context manager.",
+        "workstation_client_to_hangzhou_instances": {
+          "0.6.1": {
+            "sync": {
+              "helper_type": "bytes",
+              "result_type": "WriteInfo",
+              "result.path": "/tmp/file-helper-sync-from_base64",
+              "readback": "bytearray(b'preview-file\\x00\\xff\\r\\n')",
+              "stream_closed": null
+            },
+            "async": {
+              "helper_type": "bytes",
+              "result_type": "WriteInfo",
+              "result.path": "/tmp/file-helper-async-from_base64",
+              "readback": "bytearray(b'preview-file\\x00\\xff\\r\\n')",
+              "stream_closed": null
+            }
+          },
+          "0.5.2": {
+            "sync": {
+              "helper_type": "bytes",
+              "result_type": "WriteInfo",
+              "result.path": "/tmp/file-helper-sync-from_base64",
+              "readback": "bytearray(b'preview-file\\x00\\xff\\r\\n')",
+              "stream_closed": null
+            },
+            "async": {
+              "helper_type": "bytes",
+              "result_type": "WriteInfo",
+              "result.path": "/tmp/file-helper-async-from_base64",
+              "readback": "bytearray(b'preview-file\\x00\\xff\\r\\n')",
+              "stream_closed": null
+            }
+          }
+        }
+      }
+    },
+    "FileContent.open": {
+      "modes": {
+        "local": {
+          "python": "from tempfile import TemporaryDirectory\nwith TemporaryDirectory() as directory:\n    path = Path(directory) / \"blob.bin\"\n    path.write_bytes(b\"A\\x00\")\n    with FileContent.open(path) as stream:\n        data = stream.read()\n        print(type(stream).__name__, repr(data), stream.closed)\nprint(stream.closed)",
+          "stdout": "BufferedReader b'A\\x00' False\nTrue\n",
+          "scope": "local call",
+          "utc": "2026-12-05T05:19:03+00:00"
+        }
+      },
+      "combined_with_files_write_and_read": {
+        "local_call": "FileContent.open(local)",
+        "payload": "b'preview-file\\x00\\xff\\r\\n'",
+        "effect": "Write the converted input with sb.files.write and read the result using format=\"bytes\"; FileContent.open is entered as a context manager.",
+        "workstation_client_to_hangzhou_instances": {
+          "0.6.1": {
+            "sync": {
+              "helper_type": "_GeneratorContextManager",
+              "result_type": "WriteInfo",
+              "result.path": "/tmp/file-helper-sync-open",
+              "readback": "bytearray(b'preview-file\\x00\\xff\\r\\n')",
+              "stream_closed": true
+            },
+            "async": {
+              "helper_type": "_GeneratorContextManager",
+              "result_type": "WriteInfo",
+              "result.path": "/tmp/file-helper-async-open",
+              "readback": "bytearray(b'preview-file\\x00\\xff\\r\\n')",
+              "stream_closed": true
+            }
+          },
+          "0.5.2": {
+            "sync": {
+              "helper_type": "_GeneratorContextManager",
+              "result_type": "WriteInfo",
+              "result.path": "/tmp/file-helper-sync-open",
+              "readback": "bytearray(b'preview-file\\x00\\xff\\r\\n')",
+              "stream_closed": true
+            },
+            "async": {
+              "helper_type": "_GeneratorContextManager",
+              "result_type": "WriteInfo",
+              "result.path": "/tmp/file-helper-async-open",
+              "readback": "bytearray(b'preview-file\\x00\\xff\\r\\n')",
+              "stream_closed": true
+            }
+          }
+        }
+      }
+    },
+    "CloudPaginator.next_items": {
+      "modes": {
+        "sync": {
+          "python": "pages = client.Team.list(max_results=1)\nitems = pages.next_items()\nprint({'pager': type(pages).__name__, 'page': type(pages.last_result).__name__, 'items': [(type(item).__name__, item.status) for item in items]})",
+          "stdout": "{'pager': 'CloudPaginator', 'page': 'TeamPage', 'items': [('TeamInfo', 'active')]}\n",
+          "http": 200,
+          "result_type": "list",
+          "utc": "2026-12-05T05:19:03+00:00"
+        },
+        "async": {
+          "python": "pages = client.AsyncTeam.list(max_results=1)\nitems = await pages.next_items()\nprint({'pager': type(pages).__name__, 'page': type(pages.last_result).__name__, 'items': [(type(item).__name__, item.status) for item in items]})",
+          "stdout": "{'pager': 'AsyncCloudPaginator', 'page': 'TeamPage', 'items': [('TeamInfo', 'active')]}\n",
+          "http": 200,
+          "result_type": "list",
+          "utc": "2026-12-05T05:19:03+00:00"
+        }
+      }
+    }
+  },
+  "workstation_stream_diagnostic": {
+    "fixture": {
+      "wheel_sha256": "07249dd985b4c722b84245f0f4c3b7bb8a78d28fb0a31cbf7e9ead811062999e",
+      "python": "3.12.13",
+      "region": "cn-hangzhou",
+      "started": "2026-12-05T05:19:26.622711+00:00",
+      "method_driver_sha256": "4eee6283328bbb567eebb96405f30eea4f44c81b6596ed7e559535c45bf92f58",
+      "cloud_scoped_credentials_in_worker_environment": false,
+      "sdk_create_http": 201,
+      "envd_version": "0.6.1",
+      "ab_sync": {
+        "baseline_list": "return",
+        "baseline_foreground": "return",
+        "background_start": "return",
+        "active_list_same_process": "raise",
+        "active_list_fresh_process": "return",
+        "disconnect_stream": "return",
+        "disconnected_list_same_process": "raise",
+        "disconnected_list_fresh_process": "return",
+        "kill_owned_pid": "raise",
+        "after_kill_foreground": "raise"
+      },
+      "ab_async": {
+        "baseline_list": "return",
+        "baseline_foreground": "return",
+        "background_start": "return",
+        "active_list_same_process": "raise",
+        "active_list_fresh_process": "return",
+        "disconnect_stream": "return",
+        "disconnected_list_same_process": "raise",
+        "disconnected_list_fresh_process": "return",
+        "kill_owned_pid": "raise",
+        "after_kill_foreground": "raise"
+      },
+      "sync": {
+        "passed": 15,
+        "failed": {
+          "D05": "TimeoutException",
+          "D06": "TimeoutException",
+          "D07": "TimeoutException",
+          "D08": "TimeoutException",
+          "D10": "ConnectError",
+          "D11": "TimeoutException",
+          "D12": "TimeoutException",
+          "D13": "NotFoundException",
+          "D14": "ConnectError",
+          "D15": "TimeoutException"
+        },
+        "total": 25
+      },
+      "async": {
+        "passed": 14,
+        "failed": {
+          "D05": "CancelledError",
+          "D06": "TimeoutException",
+          "D07": "TimeoutException",
+          "D08": "TimeoutException",
+          "D10": "ConnectError",
+          "D11": "TimeoutException",
+          "D12": "TimeoutException",
+          "D13": "CancelledError",
+          "D14": "ConnectError",
+          "D15": "TimeoutException",
+          "D25": "ReadTimeout"
+        },
+        "total": 25
+      },
+      "sdk_delete_http": 204,
+      "raw_get_after_delete": 404,
+      "finished": "2026-12-05T05:22:31.004315+00:00"
+    },
+    "calls": {
+      "baseline_list": "sb.commands.list(request_timeout=5)",
+      "baseline_foreground": "sb.commands.run('printf workstation', timeout=15, request_timeout=6)",
+      "background_start": "sb.commands.run('exec sleep 55', background=True, timeout=65, request_timeout=7)",
+      "active_list_same_process": "sb.commands.list(request_timeout=5)",
+      "active_list_fresh_process": "fresh.commands.list(request_timeout=5)",
+      "disconnect_stream": "handle.disconnect()",
+      "disconnect_before_any_parallel_list": "handle.disconnect()",
+      "disconnected_list_same_process": "sb.commands.list(request_timeout=5)",
+      "disconnected_list_fresh_process": "fresh.commands.list(request_timeout=5)",
+      "kill_owned_pid": "sb.commands.kill(handle.pid, request_timeout=4)",
+      "after_kill_foreground": "sb.commands.run('printf workstation', timeout=15, request_timeout=6)"
+    },
+    "results": {
+      "ab-sync": {
+        "mode": "sync",
+        "role": "own",
+        "started": "2026-12-05T05:19:28.193829+00:00",
+        "stages": {
+          "baseline_list": {
+            "outcome": "return",
+            "type": "list",
+            "value": {
+              "list_type": "list"
+            },
+            "seconds": 0.355
+          },
+          "baseline_foreground": {
+            "outcome": "return",
+            "type": "CommandResult",
+            "value": {
+              "stdout": "workstation",
+              "exit_code": 0
+            },
+            "seconds": 0.198
+          },
+          "background_start": {
+            "outcome": "return",
+            "type": "CommandHandle",
+            "value": {
+              "has_pid": true
+            },
+            "seconds": 0.084
+          },
+          "active_list_same_process": {
+            "outcome": "raise",
+            "chain": [
+              {
+                "type": "TimeoutException",
+                "rpc_code": null,
+                "categories": [
+                  "timed out"
+                ]
+              },
+              {
+                "type": "ConnectError",
+                "rpc_code": "DEADLINE_EXCEEDED",
+                "categories": [
+                  "timed out"
+                ]
+              },
+              {
+                "type": "TimeoutError",
+                "rpc_code": null,
+                "categories": [
+                  "timed out",
+                  "error sending request"
+                ]
+              }
+            ],
+            "seconds": 5.002
+          },
+          "active_list_fresh_process": {
+            "list": {
+              "outcome": "return",
+              "type": "list",
+              "value": {
+                "list_type": "list",
+                "owned_pid_present": true
+              },
+              "seconds": 0.316
+            }
+          },
+          "disconnect_stream": {
+            "outcome": "return",
+            "type": "NoneType",
+            "value": null,
+            "seconds": 0.0
+          },
+          "disconnected_list_same_process": {
+            "outcome": "raise",
+            "chain": [
+              {
+                "type": "ConnectError",
+                "rpc_code": "UNAVAILABLE",
+                "categories": []
+              },
+              {
+                "type": "StreamError",
+                "rpc_code": "INTERNAL_ERROR",
+                "categories": []
+              }
+            ],
+            "seconds": 0.002
+          },
+          "disconnected_list_fresh_process": {
+            "list": {
+              "outcome": "return",
+              "type": "list",
+              "value": {
+                "list_type": "list",
+                "owned_pid_present": true
+              },
+              "seconds": 0.28
+            }
+          },
+          "kill_owned_pid": {
+            "outcome": "raise",
+            "chain": [
+              {
+                "type": "ConnectError",
+                "rpc_code": "UNAVAILABLE",
+                "categories": []
+              },
+              {
+                "type": "StreamError",
+                "rpc_code": "INTERNAL_ERROR",
+                "categories": []
+              }
+            ],
+            "seconds": 0.002
+          },
+          "after_kill_foreground": {
+            "outcome": "raise",
+            "chain": [
+              {
+                "type": "ConnectError",
+                "rpc_code": "INTERNAL",
+                "categories": []
+              },
+              {
+                "type": "StreamError",
+                "rpc_code": "INTERNAL_ERROR",
+                "categories": []
+              }
+            ],
+            "seconds": 0.001
+          }
+        },
+        "finished": "2026-12-05T05:19:34.652642+00:00"
+      },
+      "early-disconnect-sync": {
+        "mode": "sync",
+        "role": "early",
+        "started": "2026-12-05T05:21:24.465499+00:00",
+        "stages": {
+          "baseline_list": {
+            "outcome": "return",
+            "type": "list",
+            "value": {
+              "list_type": "list"
+            },
+            "seconds": 0.3
+          },
+          "baseline_foreground": {
+            "outcome": "return",
+            "type": "CommandResult",
+            "value": {
+              "stdout": "workstation",
+              "exit_code": 0
+            },
+            "seconds": 0.234
+          },
+          "background_start": {
+            "outcome": "return",
+            "type": "CommandHandle",
+            "value": {
+              "has_pid": true
+            },
+            "seconds": 0.153
+          },
+          "disconnect_before_any_parallel_list": {
+            "outcome": "return",
+            "type": "NoneType",
+            "value": null,
+            "seconds": 0.0
+          },
+          "disconnected_list_same_process": {
+            "outcome": "raise",
+            "chain": [
+              {
+                "type": "ConnectError",
+                "rpc_code": "UNAVAILABLE",
+                "categories": []
+              },
+              {
+                "type": "StreamError",
+                "rpc_code": "INTERNAL_ERROR",
+                "categories": []
+              }
+            ],
+            "seconds": 0.001
+          },
+          "disconnected_list_fresh_process": {
+            "list": {
+              "outcome": "return",
+              "type": "list",
+              "value": {
+                "list_type": "list",
+                "owned_pid_present": true
+              },
+              "seconds": 0.323
+            }
+          },
+          "kill_owned_pid": {
+            "outcome": "raise",
+            "chain": [
+              {
+                "type": "ConnectError",
+                "rpc_code": "UNAVAILABLE",
+                "categories": []
+              },
+              {
+                "type": "StreamError",
+                "rpc_code": "INTERNAL_ERROR",
+                "categories": []
+              }
+            ],
+            "seconds": 0.002
+          }
+        },
+        "finished": "2026-12-05T05:21:26.071846+00:00"
+      },
+      "upstream-sync": {
+        "mode": "sync",
+        "role": "upstream",
+        "native_upstream_config": {
+          "version": "2.51.0",
+          "native_module": "e2b.sandbox_sync.main",
+          "configured_origin_matches_sdk": true,
+          "same_direct_origin": true,
+          "default_origin_matches_sdk": true,
+          "bound_headers_match": true
+        },
+        "started": "2026-12-05T05:22:23.052928+00:00",
+        "stages": {
+          "baseline_list": {
+            "outcome": "return",
+            "type": "list",
+            "value": {
+              "list_type": "list"
+            },
+            "seconds": 0.314
+          },
+          "baseline_foreground": {
+            "outcome": "return",
+            "type": "CommandResult",
+            "value": {
+              "stdout": "workstation",
+              "exit_code": 0
+            },
+            "seconds": 0.198
+          },
+          "background_start": {
+            "outcome": "return",
+            "type": "CommandHandle",
+            "value": {
+              "has_pid": true
+            },
+            "seconds": 0.146
+          },
+          "active_list_same_process": {
+            "outcome": "raise",
+            "chain": [
+              {
+                "type": "TimeoutException",
+                "rpc_code": null,
+                "categories": [
+                  "timed out"
+                ]
+              },
+              {
+                "type": "ConnectError",
+                "rpc_code": "DEADLINE_EXCEEDED",
+                "categories": [
+                  "timed out"
+                ]
+              },
+              {
+                "type": "TimeoutError",
+                "rpc_code": null,
+                "categories": [
+                  "timed out",
+                  "error sending request"
+                ]
+              }
+            ],
+            "seconds": 5.002
+          },
+          "active_list_fresh_process": {
+            "list": {
+              "outcome": "return",
+              "type": "list",
+              "value": {
+                "list_type": "list",
+                "owned_pid_present": true
+              },
+              "seconds": 0.32
+            }
+          },
+          "disconnect_stream": {
+            "outcome": "return",
+            "type": "NoneType",
+            "value": null,
+            "seconds": 0.0
+          },
+          "disconnected_list_same_process": {
+            "outcome": "raise",
+            "chain": [
+              {
+                "type": "ConnectError",
+                "rpc_code": "UNAVAILABLE",
+                "categories": []
+              },
+              {
+                "type": "StreamError",
+                "rpc_code": "INTERNAL_ERROR",
+                "categories": []
+              }
+            ],
+            "seconds": 0.002
+          },
+          "disconnected_list_fresh_process": {
+            "list": {
+              "outcome": "return",
+              "type": "list",
+              "value": {
+                "list_type": "list",
+                "owned_pid_present": true
+              },
+              "seconds": 0.333
+            }
+          },
+          "kill_owned_pid": {
+            "outcome": "raise",
+            "chain": [
+              {
+                "type": "ConnectError",
+                "rpc_code": "UNAVAILABLE",
+                "categories": []
+              },
+              {
+                "type": "StreamError",
+                "rpc_code": "INTERNAL_ERROR",
+                "categories": []
+              }
+            ],
+            "seconds": 0.002
+          },
+          "after_kill_foreground": {
+            "outcome": "raise",
+            "chain": [
+              {
+                "type": "ConnectError",
+                "rpc_code": "INTERNAL",
+                "categories": []
+              },
+              {
+                "type": "StreamError",
+                "rpc_code": "INTERNAL_ERROR",
+                "categories": []
+              }
+            ],
+            "seconds": 0.001
+          }
+        },
+        "finished": "2026-12-05T05:22:29.583238+00:00"
+      },
+      "ab-async": {
+        "mode": "async",
+        "role": "own",
+        "started": "2026-12-05T05:19:35.199767+00:00",
+        "stages": {
+          "baseline_list": {
+            "outcome": "return",
+            "type": "list",
+            "value": {
+              "list_type": "list"
+            },
+            "seconds": 0.337
+          },
+          "baseline_foreground": {
+            "outcome": "return",
+            "type": "CommandResult",
+            "value": {
+              "stdout": "workstation",
+              "exit_code": 0
+            },
+            "seconds": 0.203
+          },
+          "background_start": {
+            "outcome": "return",
+            "type": "AsyncCommandHandle",
+            "value": {
+              "has_pid": true
+            },
+            "seconds": 0.082
+          },
+          "active_list_same_process": {
+            "outcome": "raise",
+            "chain": [
+              {
+                "type": "TimeoutException",
+                "rpc_code": null,
+                "categories": [
+                  "timed out"
+                ]
+              },
+              {
+                "type": "ConnectError",
+                "rpc_code": "DEADLINE_EXCEEDED",
+                "categories": [
+                  "timed out"
+                ]
+              },
+              {
+                "type": "TimeoutError",
+                "rpc_code": null,
+                "categories": []
+              },
+              {
+                "type": "CancelledError",
+                "rpc_code": null,
+                "categories": []
+              }
+            ],
+            "seconds": 5.005
+          },
+          "active_list_fresh_process": {
+            "list": {
+              "outcome": "return",
+              "type": "list",
+              "value": {
+                "list_type": "list",
+                "owned_pid_present": true
+              },
+              "seconds": 0.3
+            }
+          },
+          "disconnect_stream": {
+            "outcome": "return",
+            "type": "NoneType",
+            "value": null,
+            "seconds": 0.0
+          },
+          "disconnected_list_same_process": {
+            "outcome": "raise",
+            "chain": [
+              {
+                "type": "ConnectError",
+                "rpc_code": "UNAVAILABLE",
+                "categories": []
+              },
+              {
+                "type": "StreamError",
+                "rpc_code": "INTERNAL_ERROR",
+                "categories": []
+              }
+            ],
+            "seconds": 0.002
+          },
+          "disconnected_list_fresh_process": {
+            "list": {
+              "outcome": "return",
+              "type": "list",
+              "value": {
+                "list_type": "list",
+                "owned_pid_present": true
+              },
+              "seconds": 0.332
+            }
+          },
+          "kill_owned_pid": {
+            "outcome": "raise",
+            "chain": [
+              {
+                "type": "ConnectError",
+                "rpc_code": "UNAVAILABLE",
+                "categories": []
+              },
+              {
+                "type": "StreamError",
+                "rpc_code": "INTERNAL_ERROR",
+                "categories": []
+              }
+            ],
+            "seconds": 0.002
+          },
+          "after_kill_foreground": {
+            "outcome": "raise",
+            "chain": [
+              {
+                "type": "ConnectError",
+                "rpc_code": "INTERNAL",
+                "categories": []
+              },
+              {
+                "type": "StreamError",
+                "rpc_code": "INTERNAL_ERROR",
+                "categories": []
+              }
+            ],
+            "seconds": 0.002
+          }
+        },
+        "finished": "2026-12-05T05:19:41.699062+00:00"
+      },
+      "early-disconnect-async": {
+        "mode": "async",
+        "role": "early",
+        "started": "2026-12-05T05:21:24.468248+00:00",
+        "stages": {
+          "baseline_list": {
+            "outcome": "return",
+            "type": "list",
+            "value": {
+              "list_type": "list"
+            },
+            "seconds": 0.403
+          },
+          "baseline_foreground": {
+            "outcome": "return",
+            "type": "CommandResult",
+            "value": {
+              "stdout": "workstation",
+              "exit_code": 0
+            },
+            "seconds": 0.086
+          },
+          "background_start": {
+            "outcome": "return",
+            "type": "AsyncCommandHandle",
+            "value": {
+              "has_pid": true
+            },
+            "seconds": 0.192
+          },
+          "disconnect_before_any_parallel_list": {
+            "outcome": "return",
+            "type": "NoneType",
+            "value": null,
+            "seconds": 0.0
+          },
+          "disconnected_list_same_process": {
+            "outcome": "raise",
+            "chain": [
+              {
+                "type": "ConnectError",
+                "rpc_code": "UNAVAILABLE",
+                "categories": []
+              },
+              {
+                "type": "StreamError",
+                "rpc_code": "INTERNAL_ERROR",
+                "categories": []
+              }
+            ],
+            "seconds": 0.002
+          },
+          "disconnected_list_fresh_process": {
+            "list": {
+              "outcome": "return",
+              "type": "list",
+              "value": {
+                "list_type": "list",
+                "owned_pid_present": true
+              },
+              "seconds": 0.304
+            }
+          },
+          "kill_owned_pid": {
+            "outcome": "raise",
+            "chain": [
+              {
+                "type": "ConnectError",
+                "rpc_code": "UNAVAILABLE",
+                "categories": []
+              },
+              {
+                "type": "StreamError",
+                "rpc_code": "INTERNAL_ERROR",
+                "categories": []
+              }
+            ],
+            "seconds": 0.005
+          }
+        },
+        "finished": "2026-12-05T05:21:26.020874+00:00"
+      },
+      "upstream-async": {
+        "mode": "async",
+        "role": "upstream",
+        "native_upstream_config": {
+          "version": "2.51.0",
+          "native_module": "e2b.sandbox_async.main",
+          "configured_origin_matches_sdk": true,
+          "same_direct_origin": true,
+          "default_origin_matches_sdk": true,
+          "bound_headers_match": true
+        },
+        "started": "2026-12-05T05:22:23.051973+00:00",
+        "stages": {
+          "baseline_list": {
+            "outcome": "return",
+            "type": "list",
+            "value": {
+              "list_type": "list"
+            },
+            "seconds": 0.319
+          },
+          "baseline_foreground": {
+            "outcome": "return",
+            "type": "CommandResult",
+            "value": {
+              "stdout": "workstation",
+              "exit_code": 0
+            },
+            "seconds": 0.185
+          },
+          "background_start": {
+            "outcome": "return",
+            "type": "AsyncCommandHandle",
+            "value": {
+              "has_pid": true
+            },
+            "seconds": 0.185
+          },
+          "active_list_same_process": {
+            "outcome": "raise",
+            "chain": [
+              {
+                "type": "TimeoutException",
+                "rpc_code": null,
+                "categories": [
+                  "timed out"
+                ]
+              },
+              {
+                "type": "ConnectError",
+                "rpc_code": "DEADLINE_EXCEEDED",
+                "categories": [
+                  "timed out"
+                ]
+              },
+              {
+                "type": "TimeoutError",
+                "rpc_code": null,
+                "categories": []
+              },
+              {
+                "type": "CancelledError",
+                "rpc_code": null,
+                "categories": []
+              }
+            ],
+            "seconds": 5.005
+          },
+          "active_list_fresh_process": {
+            "list": {
+              "outcome": "return",
+              "type": "list",
+              "value": {
+                "list_type": "list",
+                "owned_pid_present": true
+              },
+              "seconds": 0.296
+            }
+          },
+          "disconnect_stream": {
+            "outcome": "return",
+            "type": "NoneType",
+            "value": null,
+            "seconds": 0.0
+          },
+          "disconnected_list_same_process": {
+            "outcome": "raise",
+            "chain": [
+              {
+                "type": "ConnectError",
+                "rpc_code": "UNAVAILABLE",
+                "categories": []
+              },
+              {
+                "type": "StreamError",
+                "rpc_code": "INTERNAL_ERROR",
+                "categories": []
+              }
+            ],
+            "seconds": 0.002
+          },
+          "disconnected_list_fresh_process": {
+            "list": {
+              "outcome": "return",
+              "type": "list",
+              "value": {
+                "list_type": "list",
+                "owned_pid_present": true
+              },
+              "seconds": 0.326
+            }
+          },
+          "kill_owned_pid": {
+            "outcome": "raise",
+            "chain": [
+              {
+                "type": "ConnectError",
+                "rpc_code": "UNAVAILABLE",
+                "categories": []
+              },
+              {
+                "type": "StreamError",
+                "rpc_code": "INTERNAL_ERROR",
+                "categories": []
+              }
+            ],
+            "seconds": 0.002
+          },
+          "after_kill_foreground": {
+            "outcome": "raise",
+            "chain": [
+              {
+                "type": "ConnectError",
+                "rpc_code": "INTERNAL",
+                "categories": []
+              },
+              {
+                "type": "StreamError",
+                "rpc_code": "INTERNAL_ERROR",
+                "categories": []
+              }
+            ],
+            "seconds": 0.002
+          }
+        },
+        "finished": "2026-12-05T05:22:29.617741+00:00"
+      }
+    },
+    "interpretation": {
+      "process_isolation": "Each D number launches the repository test driver in a new process from the same wheel. Failed assertions, preparation calls and successful returns preceding later errors are preserved. Running sync and async modes in parallel does not share process-global connection pools.",
+      "upstream_control": "Fixed official e2b==2.51.0 Sandbox/AsyncSandbox constructors and ConnectionConfig using live instance-scoped fields. The optional explicit sandbox URL, native computed default and application URL match for this instance. Controls did not perform an upstream cloud create.",
+      "credential_scope": "Each worker received only the owned instance data-plane credential via stdin, the instance URL fields and public metadata. Its environment retained PATH, HOME, LANG and available SSL certificate paths. It did not receive the Team API Key or Alibaba Cloud management credentials in the environment or the packet.",
+      "output_scope": "Methods store the installed SDK object type and repr of the result or selected fields at the call site; projections and primary failures retain the original test code identifiers. Stream controls store the JSON printed by their probe, which reports selected actual fields or exception types, not resource IDs."
+    }
+  }
+}
