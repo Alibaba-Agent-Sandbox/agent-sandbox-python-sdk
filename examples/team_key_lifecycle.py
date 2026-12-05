@@ -49,21 +49,21 @@ def check_access(endpoint, team_id, value, *, allowed, label):
 def run(endpoint, team_id, name):
     keys = AgentSandbox(endpoint=endpoint, request_timeout=8).ApiKey
     renamed = name + "-renamed"
-    created = keys.create(team_id=team_id, api_key_name=name)
+    created = keys.create(team_id=team_id, name=name)
     key = created.api_key
     key_id = key.api_key_id
-    if key.team_id != team_id or key.api_key_name != name or not isinstance(key_id, str) or not key_id:
+    if key.team_id != team_id or key.name != name or not isinstance(key_id, str) or not key_id:
         raise ValueError("incomplete creation receipt")
     def owned_key(*, wanted_name=None, wanted_status=None):
         try:
-            info = keys.get_info(key_id).api_key
+            info = keys.get_info(key_id, team_id=team_id).api_key
         except CloudApiError as error:
             if error.status_code == 404 and error.code == "ApiKeyNotFound":
                 return None
             raise
-        if info.api_key_id != key_id or info.team_id != team_id or info.api_key_name not in (name, renamed):
+        if info.api_key_id != key_id or info.team_id != team_id or info.name not in (name, renamed):
             raise ValueError("key identity differs from the receipt")
-        if wanted_name is not None and info.api_key_name != wanted_name:
+        if wanted_name is not None and info.name != wanted_name:
             return None
         if wanted_status is not None and info.status != wanted_status:
             return None
@@ -74,10 +74,10 @@ def run(endpoint, team_id, name):
         wait_for(owned_key, "created key to appear")
         first = key.api_key_value
         check_access(endpoint, team_id, first, allowed=True, label="created key")
-        show("ApiKey.update", keys.update(key_id, api_key_name=renamed))
+        show("ApiKey.update", keys.update(key_id, team_id=team_id, name=renamed))
         wait_for(lambda: owned_key(wanted_name=renamed), "updated name")
 
-        reset = keys.reset(key_id)
+        reset = keys.reset(key_id, team_id=team_id)
         show("ApiKey.reset", reset)
         if reset.api_key.api_key_id != key_id or reset.api_key.team_id != team_id:
             raise ValueError("rotation receipt refers to a different key")
@@ -89,11 +89,11 @@ def run(endpoint, team_id, name):
     finally:
         current = wait_for(owned_key, "owned key before cleanup")
         if current.status == "active":
-            show("ApiKey.update", keys.update(key_id, status="inactive"))
+            show("ApiKey.update", keys.update(key_id, team_id=team_id, status="inactive"))
             current = wait_for(lambda: owned_key(wanted_status="inactive"), "inactive key")
         if current.status != "inactive":
             raise ValueError("key status could not be confirmed before deletion")
-        show("ApiKey.delete", keys.delete(key_id))
+        show("ApiKey.delete", keys.delete(key_id, team_id=team_id))
         wait_for(lambda: owned_key() is None, "deleted key to disappear")
 
     check_access(endpoint, team_id, rotated, allowed=False, label="deleted key")

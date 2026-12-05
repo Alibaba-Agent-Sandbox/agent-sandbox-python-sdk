@@ -32,11 +32,11 @@ async def exercise(endpoint, direction):
         print(json.dumps({"direction": direction, "method": method, "effect": effect, "http": http}), flush=True)
 
     async def matches():
-        page = volume.list(team_id=team, volume_name=name, max_results=20)
+        page = volume.list(team_id=team, name=name, max_results=20)
         found = []
         while page.has_next:
             found.extend(item for item in await resolve(page.next_items())
-                         if item.team_id == team and item.volume_name == name)
+                         if item.team_id == team and item.name == name)
         return found, page.last_metadata.status_code
 
     async def wait_for_listing(expected_ids):
@@ -50,7 +50,7 @@ async def exercise(endpoint, direction):
 
     def check(item, expected_config):
         assert isinstance(item.volume_id, str) and item.volume_id
-        assert (item.team_id, item.volume_name, item.storage_class) == (team, name, "OSS")
+        assert (item.team_id, item.name, item.storage_class) == (team, name, "OSS")
         actual = item.oss_volume_config
         assert actual.bucket_name == bucket and actual.read_only is True and actual.endpoint == config["endpoint"]
         assert actual.bucket_path == expected_config["bucket_path"]
@@ -66,7 +66,7 @@ async def exercise(endpoint, direction):
             rejected = isinstance(error.status_code, int) and 400 <= error.status_code < 500
             raise
         item = created.volume
-        if item.team_id == team and item.volume_name == name and isinstance(item.volume_id, str) and item.volume_id:
+        if item.team_id == team and item.name == name and isinstance(item.volume_id, str) and item.volume_id:
             identity = item.volume_id
         check(created.volume, config)
         record("Volume.create", "created_with_identity_and_configuration", created.api_metadata.status_code)
@@ -100,7 +100,7 @@ async def exercise(endpoint, direction):
                 raise RuntimeError("Volume create outcome and cleanup could not be confirmed")
         if identity:
             owned = (await resolve(volume.get_info(identity, team_id=team))).volume
-            assert (owned.volume_id, owned.team_id, owned.volume_name) == (identity, team, name)
+            assert (owned.volume_id, owned.team_id, owned.name) == (identity, team, name)
             assert owned.oss_volume_config.bucket_name == bucket
             deleted = await resolve(volume.delete(identity, team_id=team))
             for delay in (0, 1, 2, 4, 8, 12):

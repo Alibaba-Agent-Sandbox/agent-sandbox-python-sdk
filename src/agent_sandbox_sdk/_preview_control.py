@@ -1,18 +1,15 @@
 """Current Express Sandbox operations for the preview distribution."""
 from __future__ import annotations
 
-from dataclasses import dataclass
+from dataclasses import replace
 import re
-from typing import Union
 
 import httpx
-from e2b.sandbox.sandbox_api import SandboxEgressProxyInfo, SandboxNetworkRuleInfo
-from jsonschema import Draft4Validator
 
-from ._common import UNSET, UnsetType
-from ._control import CloudApiError, CloudResponseContractError, _metadata, _snake
-from ._data import CurrentSandboxConnection, _header_text
-from ._model_base import CloudInfo, EmptyOperationResult
+from . import _models as models
+from ._common import UNSET
+from ._control import CloudApiError, CloudResponseContractError, _metadata, _snake, preview_model
+from ._data import _header_text
 from ._preview_keys import PreviewTeamKeys
 from ._transport import PreviewUnsupportedError, _client_timeout, _endpoint_url, _headers, _path_segment, _result
 
@@ -20,199 +17,98 @@ from ._transport import PreviewUnsupportedError, _client_timeout, _endpoint_url,
 _DOMAIN = re.compile(r"([a-z0-9-]+)\.(?:e2b\.fc|sandbox)\.aliyuncs\.com")
 _ID = re.compile(r"[a-zA-Z0-9](?:[a-zA-Z0-9-]{0,61}[a-zA-Z0-9])?")
 _ACTIONS = {
-    "createSandbox", "getSandboxV2", "deleteSandbox", "updateSandbox",
-    "listSandboxesV2", "pauseSandbox", "connectSandbox",
+    "CreateSandbox", "GetSandbox", "DeleteSandbox", "UpdateSandbox",
+    "ListSandboxes", "PauseSandbox", "ConnectSandbox",
 }
-_LIST_STATES = {"running", "paused", "snapshotting", "snapshot_failed", "terminated"}
-
-_TEXT = {"type": "string"}
-_OPTIONAL_TEXT = {"type": ["string", "null"]}
-_OPTIONAL_BOOL = {"type": ["boolean", "null"]}
-_STRING_LIST = {"type": ["array", "null"], "items": _TEXT}
-_PROXY_FIELDS = {"address": _TEXT, "username": _TEXT}
-_RULE = {"type": "object", "properties": {"transform": {"type": "object", "properties": {
-    "headers": {"type": "object", "additionalProperties": _TEXT},
-}}}}
-_NETWORK_FIELDS = {
-    "allowPublicTraffic": _OPTIONAL_BOOL, "allowOut": _STRING_LIST, "denyOut": _STRING_LIST,
-    "maskRequestHost": _OPTIONAL_TEXT, "httpsPorts": {"type": ["array", "null"], "items": {"type": "integer"}},
-    "egressProxy": {"type": ["object", "null"], "required": ["address"], "properties": _PROXY_FIELDS},
-    "rules": {"type": ["object", "null"], "additionalProperties": {"type": "array", "items": _RULE}},
-}
-_LIFECYCLE_FIELDS = {"autoResume": _OPTIONAL_BOOL, "onTimeout": _OPTIONAL_TEXT}
-_MOUNT_FIELDS = {"name": _OPTIONAL_TEXT, "path": _OPTIONAL_TEXT}
-# This validator's integer checker accepts Python ints and rejects booleans and floats.
-_INFO_VALIDATORS = {wire: Draft4Validator(shape) for wire, shape in {
-    **dict.fromkeys(("clientID", "alias", "domain", "envdAccessToken"), _OPTIONAL_TEXT),
-    **dict.fromkeys(("cpuCount", "memoryMB", "diskSizeMB"), {"type": ["integer", "null"]}),
-    "allowInternetAccess": _OPTIONAL_BOOL,
-    "network": {"type": ["object", "null"], "properties": _NETWORK_FIELDS},
-    "lifecycle": {"type": ["object", "null"], "properties": _LIFECYCLE_FIELDS},
-    "volumeMounts": {"type": ["array", "null"], "items": {"type": "object", "properties": _MOUNT_FIELDS}},
-}.items()}
+_LIST_STATES = ("running", "paused", "snapshotting", "snapshot_failed", "terminated")
 
 
-@dataclass(frozen=True, kw_only=True, repr=False)
-class CurrentSandboxNetwork(CloudInfo):
-    allow_public_traffic: bool | None | UnsetType = UNSET
-    allow_out: list[str] | None | UnsetType = UNSET
-    deny_out: list[str] | None | UnsetType = UNSET
-    egress_proxy: SandboxEgressProxyInfo | None | UnsetType = UNSET
-    mask_request_host: str | None | UnsetType = UNSET
-    https_ports: list[int] | None | UnsetType = UNSET
-    rules: dict[str, list[SandboxNetworkRuleInfo]] | None | UnsetType = UNSET
-
-
-@dataclass(frozen=True, kw_only=True, repr=False)
-class CurrentSandboxLifecycle(CloudInfo):
-    auto_resume: bool | None | UnsetType = UNSET
-    on_timeout: str | None | UnsetType = UNSET
-
-
-@dataclass(frozen=True, kw_only=True, repr=False)
-class CurrentSandboxVolumeMount(CloudInfo):
-    name: str | None | UnsetType = UNSET
-    path: str | None | UnsetType = UNSET
-
-
-def _current_object(value, model, wire_fields, metadata):
-    if not isinstance(value, dict):
-        return value
-    known = {_snake(key): value[key] for key in wire_fields if key in value}
-    extra = {key: item for key, item in value.items() if key not in wire_fields}
-    return model(api_metadata=metadata, extra_fields=extra, **known)
-
-
-def _response_field_path(wire, schema, error):
-    path = "$." + wire
-    for part in error.path:
-        if isinstance(part, int):
-            path += f"[{part}]"
-            schema = schema["items"]
-        elif part in schema.get("properties", {}):
-            path += "." + part
-            schema = schema["properties"][part]
-        else:
-            # Hostnames and HTTP header names are caller-owned dictionary keys.
-            path += ".*"
-            schema = schema["additionalProperties"]
-    if error.validator == "required":
-        path += "." + next(name for name in error.validator_value if name not in error.instance)
-    return path
-
-
-@dataclass(frozen=True, kw_only=True, repr=False)
-class CurrentSandboxInfo(CloudInfo):
-    """Current detail or list item. Existing extra_fields keys retain their wire spelling."""
-
-    sandbox_id: str
-    state: str
-    template_id: Union[str, UnsetType] = UNSET
-    started_at: Union[str, UnsetType] = UNSET
-    end_at: Union[str, UnsetType] = UNSET
-    envd_version: Union[str, UnsetType] = UNSET
-    metadata: Union[dict[str, str], None, UnsetType] = UNSET
-
-    def _field(self, wire):
-        value = self.extra_fields.get(wire, UNSET)
-        if value is not UNSET:
-            validator = _INFO_VALIDATORS[wire]
-            error = next(validator.iter_errors(value), None)
-            if error is not None:
-                raise CloudResponseContractError(_response_field_path(wire, validator.schema, error), self.api_metadata)
-        return value
-
-    @property
-    def client_id(self) -> str | None | UnsetType:
-        return self._field("clientID")
-
-    @property
-    def alias(self) -> str | None | UnsetType:
-        return self._field("alias")
-
-    @property
-    def cpu_count(self) -> int | None | UnsetType:
-        return self._field("cpuCount")
-
-    @property
-    def memory_mb(self) -> int | None | UnsetType:
-        return self._field("memoryMB")
-
-    @property
-    def disk_size_mb(self) -> int | None | UnsetType:
-        return self._field("diskSizeMB")
-
-    @property
-    def domain(self) -> str | None | UnsetType:
-        return self._field("domain")
-
-    @property
-    def envd_access_token(self) -> str | None | UnsetType:
-        return self._field("envdAccessToken")
-
-    @property
-    def allow_internet_access(self) -> bool | None | UnsetType:
-        return self._field("allowInternetAccess")
-
-    @property
-    def network(self) -> CurrentSandboxNetwork | None | UnsetType:
-        network = self._field("network")
-        if isinstance(network, dict) and isinstance(proxy := network.get("egressProxy"), dict):
-            # The E2B proxy info result exposes address and username. Keep its raw response separately.
-            network = {**network, "egressProxy": {name: proxy[name] for name in _PROXY_FIELDS if name in proxy}}
-        return _current_object(network, CurrentSandboxNetwork, _NETWORK_FIELDS, self.api_metadata)
-
-    @property
-    def lifecycle(self) -> CurrentSandboxLifecycle | None | UnsetType:
-        return _current_object(self._field("lifecycle"), CurrentSandboxLifecycle, _LIFECYCLE_FIELDS, self.api_metadata)
-
-    @property
-    def volume_mounts(self) -> list[CurrentSandboxVolumeMount] | None | UnsetType:
-        mounts = self._field("volumeMounts")
-        if not isinstance(mounts, list):
-            return mounts
-        return [_current_object(mount, CurrentSandboxVolumeMount, _MOUNT_FIELDS, self.api_metadata)
-                for mount in mounts]
-
-
-@dataclass(frozen=True, kw_only=True, repr=False)
-class CurrentSandboxPage(CloudInfo):
-    sandboxes: list[CurrentSandboxInfo]
-    next_token: Union[str, UnsetType] = UNSET
-
-
-def _info(data, metadata, *, expected_id=None):
+def _sandbox_fields(data, meta, *, expected_id, team, connection=False):
+    """Translate fields from this receipt. Team routing and method arguments are separate."""
     if not isinstance(data, dict):
-        raise CloudResponseContractError("$", metadata)
-    values = dict(data)
-    sid = values.pop("sandboxID", None)
-    state = values.pop("state", None)
-    if not isinstance(sid, str) or not sid or (expected_id is not None and sid != expected_id):
-        raise CloudResponseContractError("$.sandboxID", metadata)
-    if not isinstance(state, str) or not state:
-        raise CloudResponseContractError("$.state", metadata)
-    optional = {}
-    for wire, name in (("templateID", "template_id"), ("startedAt", "started_at"),
-                       ("endAt", "end_at"), ("envdVersion", "envd_version")):
-        if wire in values:
-            value = values.pop(wire)
-            if not isinstance(value, str):
-                raise CloudResponseContractError("$." + wire, metadata)
-            optional[name] = value
-    if "metadata" in values:
-        tags = values.pop("metadata")
-        if tags is not None and (not isinstance(tags, dict) or not all(
-            isinstance(k, str) and isinstance(v, str) for k, v in tags.items()
-        )):
-            raise CloudResponseContractError("$.metadata", metadata)
-        optional["metadata"] = tags
-    return CurrentSandboxInfo(sandbox_id=sid, state=state, api_metadata=metadata, extra_fields=values, **optional)
+        raise CloudResponseContractError("$", meta)
+    sid = data.get("sandboxID")
+    if not isinstance(sid, str) or not _ID.fullmatch(sid) or (expected_id is not None and sid != expected_id):
+        raise CloudResponseContractError("$.sandboxID", meta)
+    result = {"sandboxId": sid}
+    for spelling in ("teamID", "teamId"):
+        if data.get(spelling) is not None:
+            if data[spelling] != team:
+                raise CloudResponseContractError("$." + spelling, meta)
+            result["teamId"] = data[spelling]
+    if not connection and (not isinstance(data.get("state"), str) or not data["state"]):
+        raise CloudResponseContractError("$.state", meta)
+    for name in ("state", "startedAt", "endAt"):
+        if data.get(name) is not None:
+            result[name] = data[name]
+    template = data.get("templateID")
+    if isinstance(template, str):
+        result["templateId"] = template
+    elif not connection and template is not None:
+        raise CloudResponseContractError("$.templateID", meta)
+
+    metadata = data.get("metadata")
+    if metadata is not None:
+        if not isinstance(metadata, dict):
+            raise CloudResponseContractError("$.metadata", meta)
+        result["metadata"] = {key: value for key, value in metadata.items()
+                              if not key.startswith("fc.sandbox.") and key != "layerTemplateMounts"}
+
+    if data.get("cpuCount") is not None:
+        if type(data["cpuCount"]) is not int:
+            raise CloudResponseContractError("$.cpuCount", meta)
+        result["cpu"] = data["cpuCount"]
+    for old, new in (("memoryMB", "memorySize"), ("diskSizeMB", "diskSize")):
+        if data.get(old) is None:
+            continue
+        mib = data[old]
+        if type(mib) is not int or mib < 0:
+            raise CloudResponseContractError("$." + old, meta)
+        # E2B declares MiB, while the public model accepts integral MB only.
+        megabytes, remainder = divmod(mib * 1_048_576, 1_000_000)
+        if not remainder and megabytes < 2**31:
+            result[new] = megabytes
+
+    network = data.get("network")
+    if network is not None and not isinstance(network, dict):
+        raise CloudResponseContractError("$.network", meta)
+    values = {key: value for key, value in (network or {}).items()
+              if key in {"allowPublicTraffic", "maskRequestHost", "allowOut", "denyOut"} and value is not None}
+    if data.get("allowInternetAccess") is not None:
+        values["allowInternetAccess"] = data["allowInternetAccess"]
+    if values:
+        result["network"] = values
+    lifecycle = data.get("lifecycle")
+    if lifecycle is not None:
+        if not isinstance(lifecycle, dict):
+            raise CloudResponseContractError("$.lifecycle", meta)
+        for key in ("onTimeout", "autoResume"):
+            if lifecycle.get(key) is not None:
+                result[key] = lifecycle[key]
+    if connection:
+        for old, new in (("domain", "domain"), ("envdAccessToken", "accessToken")):
+            if not _header_text(data.get(old)):
+                raise CloudResponseContractError("$." + old, meta)
+            result[new] = data[old]
+        if data.get("trafficAccessToken") is not None:
+            result["trafficAccessToken"] = data["trafficAccessToken"]
+    return result
+
+
+def _receipt_fields(data):
+    # Preserve useful old units and runtime metadata without exposing raw credentials or header rules.
+    return {key: data[key] for key in ("clientID", "alias", "envdVersion", "memoryMB", "diskSizeMB")
+            if key in data and type(data[key]) in (str, int, type(None))}
+
+
+def _envelope(meta):
+    return {"requestId": meta.request_id} if isinstance(meta.request_id, str) else {}
 
 
 def _only(action, values, allowed):
     unknown = sorted(set(values) - set(allowed))
     if unknown:
-        raise PreviewUnsupportedError(action, "unsupported current API fields: " + ", ".join(unknown))
+        raise PreviewUnsupportedError(action, "unsupported current API fields: " + ", ".join(_snake(key) for key in unknown))
 
 
 def _network(action, values, *, creation):
@@ -235,27 +131,33 @@ def _network(action, values, *, creation):
 def _request(action, path, query, body):
     """Convert a validated target input before any key lookup or request."""
     body = {} if body is UNSET else dict(body)
+    if "timeout" in body:
+        if action == "CreateSandbox" and body["timeout"] == 0:
+            del body["timeout"]  # Zero selects the same service default as omission.
+        else:
+            body["timeout"] = max(60, body["timeout"])
     suffix = "/sandboxes"
-    if "sandboxID" in path:
-        sid = path["sandboxID"]
+    if "sandboxId" in path:
+        sid = path["sandboxId"]
         if sid in (".", ".."):
             raise ValueError("invalid sandbox_id")
         suffix += "/" + _path_segment(sid)
-    if action == "listSandboxesV2":
+    if action == "ListSandboxes":
         _only(action, query, {"nextToken", "state", "maxResults"})
-        names = {"maxResults": "limit"}
-        params = {names.get(k, k): v for k, v in query.items()}
-        if "state" in params:
-            if not params["state"] or not set(params["state"]).issubset(_LIST_STATES):
-                raise PreviewUnsupportedError(action, "the current state filter accepts the five E2B list states")
-            params["state"] = ",".join(params["state"])
+        states = query.get("state", _LIST_STATES)
+        if not states or not set(states).issubset(_LIST_STATES):
+            raise PreviewUnsupportedError(action, "the current state filter accepts the five E2B list states")
+        params = {"limit": query.get("maxResults", 20), "state": ",".join(states)}
+        if query.get("nextToken") is not None:
+            params["nextToken"] = query["nextToken"]
         return "GET", "/v2/sandboxes", params, None
-    if action == "createSandbox":
-        _only(action, body, {"templateID", "timeout", "metadata", "envVars", "network"})
-        if not body.get("templateID"):
+    if action == "CreateSandbox":
+        _only(action, body, {"templateId", "timeout", "metadata", "envVars", "network"})
+        if not body.get("templateId"):
             raise PreviewUnsupportedError(action, "the current create operation requires template_id")
         if any(k.startswith("fc.sandbox.") or k == "layerTemplateMounts" for k in body.get("metadata", {})):
             raise PreviewUnsupportedError(action, "metadata cannot carry reserved Sandbox configuration")
+        body["templateID"] = body.pop("templateId")
         body["secure"] = True
         if "network" in body:
             network = _network(action, body["network"], creation=True)
@@ -263,15 +165,15 @@ def _request(action, path, query, body):
                 body["allow_internet_access"] = network.pop("allow_internet_access")
             body["network"] = network
         return "POST", suffix, {}, body
-    if action == "getSandboxV2":
+    if action == "GetSandbox":
         return "GET", suffix, {}, None
-    if action == "deleteSandbox":
+    if action == "DeleteSandbox":
         return "DELETE", suffix, {}, None
-    if action in ("pauseSandbox", "connectSandbox") and body.get("memory") is False:
+    if action in ("PauseSandbox", "ConnectSandbox") and body.get("memory") is False:
         raise PreviewUnsupportedError(action, "the current Express service does not support filesystem-only pause or resume")
-    if action == "pauseSandbox":
+    if action == "PauseSandbox":
         return "POST", suffix + "/pause", {}, body
-    if action == "connectSandbox":
+    if action == "ConnectSandbox":
         return "POST", suffix + "/connect", {}, {"timeout": 300, **body}
     if set(body) == {"timeout"}:
         return "POST", suffix + "/timeout", {}, body
@@ -307,10 +209,12 @@ class CurrentSandboxApi:
         self._keys = PreviewTeamKeys(owner, create_if_missing=create_if_missing)
 
     def handles(self, action):
-        return self.endpoint is not None and action in _ACTIONS
+        return action in _ACTIONS
 
     def _prepare(self, action, options):
-        team = options["path"]["teamID"]
+        if self.endpoint is None:
+            raise PreviewUnsupportedError(action, "set sandbox_endpoint for the current Team-key service with a custom POP origin")
+        team = options["path"]["teamId"]
         if self._key is not None and team != self._team_id:
             raise ValueError("team_id differs from the configured api_key_team_id")
         method, path, query, body = _request(action, options["path"], options["query"], options["body"])
@@ -341,38 +245,53 @@ class CurrentSandboxApi:
             error = payload if isinstance(payload, dict) else {}
             raise CloudApiError(status_code=status, code=error.get("code", UNSET),
                                 message=error.get("message", ""), request_id=meta.request_id, headers=headers)
-        if action in ("createSandbox", "connectSandbox"):
-            accepted = (201,) if action == "createSandbox" else (200, 201)
+        if action in ("CreateSandbox", "ConnectSandbox"):
+            accepted = (201,) if action == "CreateSandbox" else (200, 201)
             if status not in accepted:
                 raise CloudResponseContractError("$.status", meta)
             sid = payload.get("sandboxID") if isinstance(payload, dict) else None
-            if not isinstance(sid, str) or not _ID.fullmatch(sid) or sid != path.get("sandboxID", sid):
-                raise CloudResponseContractError("$.sandboxID", meta)
             try:
-                connection = CurrentSandboxConnection.from_response(payload)
-                domain = connection.domain
+                fields = _sandbox_fields(payload, meta, expected_id=path.get("sandboxId"),
+                                         team=path["teamId"], connection=True)
+                version = payload.get("envdVersion")
+                if not _header_text(version):
+                    raise CloudResponseContractError("$.envdVersion", meta)
+                result = preview_model(models.SandboxConnectionResult, {**_envelope(meta), "sandbox": fields}, meta)
+                result = replace(result, sandbox=replace(result.sandbox, extra_fields=_receipt_fields(payload)))
                 origin = None
-                # Only an official regional control origin may establish this implicit instance route.
-                issued = _DOMAIN.fullmatch(domain)
+                issued = _DOMAIN.fullmatch(result.sandbox.domain)
                 if issued and issued[1] == self._region:
-                    origin = f"https://49983-{sid}.{domain}"
-                instance = cls.__new__(cls)
-                instance._bind_data(connection, envd_url=origin, envd_direct_url=origin)
-                instance._control_team_id = path["teamID"]
-            except (ValueError, TypeError):
-                error = CloudResponseContractError("$.connection", meta)
-                error.sandbox_id = sid  # A successful write can require cleanup even with a malformed binding.
+                    origin = f"https://49983-{sid}.{result.sandbox.domain}"
+                return cls._from_control_result(
+                    result, team_id=path["teamId"], sandbox_id=path.get("sandboxId"),
+                    connection_data={"envd_version": version, "envd_url": origin, "envd_direct_url": origin},
+                )
+            except (CloudResponseContractError, ValueError, TypeError) as cause:
+                error = cause if isinstance(cause, CloudResponseContractError) else CloudResponseContractError("$.connection", meta)
+                if (action == "CreateSandbox" and isinstance(sid, str) and _ID.fullmatch(sid)
+                        and all(payload.get(key) in (None, path["teamId"]) for key in ("teamID", "teamId"))):
+                    # Never identify another Team's resource as a cleanup candidate.
+                    error.sandbox_id = sid
                 raise error from None
-            return instance
-        if action in ("getSandboxV2", "listSandboxesV2"):
+        if action in ("GetSandbox", "ListSandboxes"):
             if status != 200:
                 raise CloudResponseContractError("$.status", meta)
-            if action == "getSandboxV2":
-                return _info(payload, meta, expected_id=path["sandboxID"])
+            if action == "GetSandbox":
+                fields = _sandbox_fields(payload, meta, expected_id=path["sandboxId"], team=path["teamId"])
+                return replace(preview_model(models.SandboxInfo, fields, meta), extra_fields=_receipt_fields(payload))
             if not isinstance(payload, list):
                 raise CloudResponseContractError("$", meta)
-            return CurrentSandboxPage(sandboxes=[_info(row, meta) for row in payload], api_metadata=meta,
-                                      next_token=response.headers.get("x-next-token", UNSET))
+            page = {**_envelope(meta), "sandboxes": [
+                _sandbox_fields(row, meta, expected_id=None, team=path["teamId"]) for row in payload
+            ]}
+            if response.headers.get("x-next-token"):
+                page["nextToken"] = response.headers["x-next-token"]
+            result = preview_model(models.SandboxPage, page, meta)
+            return replace(result, sandboxes=[
+                replace(item, extra_fields=_receipt_fields(row)) for item, row in zip(result.sandboxes, payload)
+            ])
         if status != 204 or payload is not UNSET:
             raise CloudResponseContractError("$.status" if status != 204 else "$", meta)
-        return EmptyOperationResult(api_metadata=meta)
+        if action == "UpdateSandbox":
+            return preview_model(models.SandboxInfo, {}, meta)
+        return preview_model(models.OperationSuccessResult, _envelope(meta), meta)

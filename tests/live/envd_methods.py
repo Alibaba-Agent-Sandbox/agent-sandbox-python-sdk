@@ -411,8 +411,12 @@ async def main():
     client = AgentSandbox(endpoint="sandbox." + source["region"] + ".aliyuncs.com")
     direct = "https://49983-" + source["sandboxID"] + "." + source["domain"]
     if installed == "0.0.1rc0":
-        from agent_sandbox_sdk import CurrentSandboxConnection
-        binding = CurrentSandboxConnection.from_response(source)
+        meta = models.ApiMetadata(status_code=source["http_status"], headers={})
+        sandbox = models.SandboxConnectionInfo(
+            api_metadata=meta, sandbox_id=source["sandboxID"], domain=source["domain"],
+            access_token=source["envdAccessToken"],
+        )
+        binding = models.SandboxConnectionResult(api_metadata=meta, sandbox=sandbox)
         method = "current-response"
     elif installed == "0.0.1":
         # Only these per-instance data fields come from the actual service. The

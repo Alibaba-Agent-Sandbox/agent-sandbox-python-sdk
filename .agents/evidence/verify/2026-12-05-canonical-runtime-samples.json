@@ -1,0 +1,1211 @@
+{
+  "date": "2026-12-05",
+  "region": "cn-hangzhou",
+  "preview_wheel_sha256": "917c2bffadbe7492ea1c8be2b9dca0c309d56917ff8a5144e1764f8e8e785713",
+  "scope": "Printed or selected values from the actual Hangzhou calls. Private identifiers in stdout are replaced with role labels. Fixture template ownership was confirmed using the actual IDs before deletion.",
+  "python_control_stdout": {
+    "Sandbox.create": {
+      "output": "{'response_type': 'SandboxConnectionResult', 'status_code': 201, 'sandbox_type': 'Sandbox', 'template_id': 'python-hello-gen2', 'sandbox_id': '<sandbox-id>'}"
+    },
+    "Sandbox.get_info": {
+      "output": "{'response_type': 'SandboxInfo', 'status_code': 200, 'state': 'running', 'cpu': 2, 'memory_size': UNSET, 'disk_size': UNSET, 'team_id': UNSET}"
+    },
+    "Sandbox.connect": {
+      "output": "{'response_type': 'SandboxConnectionResult', 'status_code': 200, 'same_instance': True}"
+    },
+    "Sandbox.files.read": {
+      "output": "b'canonical preview\\n'"
+    },
+    "Sandbox.commands.run": {
+      "output": "{'exit_code': 0, 'stdout': 'canonical preview\\n'}"
+    },
+    "Sandbox.list": {
+      "output": "{'page_type': 'SandboxPage', 'entry_type': 'SandboxInfo', 'sandbox_id': '<sandbox-id>', 'state': 'running'}"
+    },
+    "Sandbox.update": {
+      "output": "{'response_type': 'SandboxInfo', 'status_code': 204, 'sandbox_id': UNSET, 'timeout': UNSET}"
+    },
+    "Snapshot.create": {
+      "output": "{'response_type': 'SnapshotCreateResult', 'status_code': 201, 'same_source': True, 'snapshot_id': '<snapshot-id>', 'status': 'Available'}"
+    },
+    "Snapshot.get_info": {
+      "output": "{'response_type': 'SnapshotGetResult', 'status_code': 200, 'snapshot_id': '<snapshot-id>', 'status': 'Available'}"
+    },
+    "Snapshot.list.sandbox_id": {
+      "output": "{'found': True, 'pages': [{'status': 200, 'query_keys': ['maxResults', 'sandboxID', 'teamID'], 'sandbox_filter_matches_source': True, 'filter_team_matches': True, 'raw_count': 0, 'raw_own_snapshot': 0, 'raw_own_source': 0, 'raw_next_token': False, 'raw_entry_keys': [], 'raw_source_expected_if_present': None, 'attempt': 1, 'page': 1, 'public_count': 0, 'public_type': 'SnapshotPage', 'public_own_snapshot': 0, 'public_source_matches': 0}, {'status': 200, 'query_keys': ['maxResults', 'sandboxID', 'teamID'], 'sandbox_filter_matches_source': True, 'filter_team_matches': True, 'raw_count': 1, 'raw_own_snapshot': 1, 'raw_own_source': 1, 'raw_next_token': False, 'raw_entry_keys': ['cpuCount', 'createdTime', 'expiredTime', 'memoryMB', 'name', 'resourceGroupID', 'resourceTags', 'snapshotID', 'sourceSandboxID', 'status', 'tag', 'teamID', 'teamName', 'userID'], 'raw_source_expected_if_present': True, 'attempt': 2, 'page': 1, 'public_count': 1, 'public_type': 'SnapshotPage', 'public_own_snapshot': 1, 'public_source_matches': 1, 'projection': {'type': 'SnapshotInfo', 'status': 'Available', 'same_source': True, 'same_name': True}}]}"
+    },
+    "Snapshot.list.name": {
+      "output": "{'found': True, 'pages': [{'status': 200, 'query_keys': ['maxResults', 'name', 'teamID'], 'sandbox_filter_matches_source': False, 'filter_team_matches': True, 'raw_count': 1, 'raw_own_snapshot': 1, 'raw_own_source': 1, 'raw_next_token': False, 'raw_entry_keys': ['cpuCount', 'createdTime', 'expiredTime', 'memoryMB', 'name', 'resourceGroupID', 'resourceTags', 'snapshotID', 'sourceSandboxID', 'status', 'tag', 'teamID', 'teamName', 'userID'], 'raw_source_expected_if_present': True, 'attempt': 1, 'page': 1, 'public_count': 1, 'public_type': 'SnapshotPage', 'public_own_snapshot': 1, 'public_source_matches': 1, 'projection': {'type': 'SnapshotInfo', 'status': 'Available', 'same_source': True, 'same_name': True}}]}"
+    },
+    "Snapshot.delete": {
+      "output": "{'response_type': 'OperationSuccessResult', 'status_code': 200, 'get_after_delete': 404}"
+    },
+    "envd.sync.worker": {
+      "output": "{'returncode': 1, 'envd_version': '0.6.1'}"
+    },
+    "envd.async.worker": {
+      "output": "{'returncode': 1, 'envd_version': '0.6.1'}"
+    },
+    "envd.sync": {
+      "output": "{'passed': 4, 'failed': ['D05', 'D06', 'D07', 'D08', 'D09', 'D10', 'D11', 'D12', 'D13', 'D14', 'D15', 'D16', 'D17', 'D18', 'D19', 'D20', 'D21', 'D22', 'D23', 'D24', 'D25', 'H01', 'H02', 'H03', 'H04', 'H05', 'H06', 'H07', 'H08']}"
+    },
+    "envd.async": {
+      "output": "{'passed': 4, 'failed': ['D05', 'D06', 'D07', 'D08', 'D09', 'D10', 'D11', 'D12', 'D13', 'D14', 'D15', 'D16', 'D17', 'D18', 'D19', 'D20', 'D21', 'D22', 'D23', 'D24', 'D25', 'H01', 'H02', 'H03', 'H04', 'H05', 'H06', 'H09']}"
+    },
+    "Sandbox.pause": {
+      "output": "{'response_type': 'OperationSuccessResult', 'status_code': 204}"
+    },
+    "Sandbox.paused_reconnect": {
+      "output": "{'identity_equal': True, 'state_before': 'paused', 'connection_status': 200}"
+    },
+    "Sandbox.resume": {
+      "output": "{'state': 'running', 'bytes': \"b'canonical preview\\\\n'\"}"
+    },
+    "Sandbox.kill": {
+      "output": "{'response_type': 'OperationSuccessResult', 'status_code': 204}"
+    },
+    "Sandbox.cleanup": {
+      "output": "404"
+    }
+  },
+  "default_query_and_local_refusals": {
+    "wheel_sha256": "917c2bffadbe7492ea1c8be2b9dca0c309d56917ff8a5144e1764f8e8e785713",
+    "python": "3.12.13",
+    "package": "0.0.1rc0",
+    "identical_installed_wheel_source_files": 22,
+    "preview_refusals": {
+      "sync": {
+        "Template.create": [
+          "PreviewUnsupportedError",
+          "CreateTemplate"
+        ],
+        "Template.list": [
+          "PreviewUnsupportedError",
+          "ListTemplates"
+        ],
+        "Template.get_info": [
+          "PreviewUnsupportedError",
+          "GetTemplate"
+        ],
+        "Template.update": [
+          "PreviewUnsupportedError",
+          "UpdateTemplate"
+        ],
+        "Template.delete": [
+          "PreviewUnsupportedError",
+          "DeleteTemplate"
+        ],
+        "Sandbox.allocate_l4_endpoint": [
+          "PreviewUnsupportedError",
+          "AllocateSandboxL4Endpoint"
+        ]
+      },
+      "async": {
+        "Template.create": [
+          "PreviewUnsupportedError",
+          "CreateTemplate"
+        ],
+        "Template.list": [
+          "PreviewUnsupportedError",
+          "ListTemplates"
+        ],
+        "Template.get_info": [
+          "PreviewUnsupportedError",
+          "GetTemplate"
+        ],
+        "Template.update": [
+          "PreviewUnsupportedError",
+          "UpdateTemplate"
+        ],
+        "Template.delete": [
+          "PreviewUnsupportedError",
+          "DeleteTemplate"
+        ],
+        "Sandbox.allocate_l4_endpoint": [
+          "PreviewUnsupportedError",
+          "AllocateSandboxL4Endpoint"
+        ]
+      }
+    },
+    "refusal_local_server_requests": 0,
+    "hangzhou_real_default_list": {
+      "sync": [
+        {
+          "python_stdout": "SandboxPage SandboxInfo 20 terminated True\n",
+          "status": 200,
+          "page": "SandboxPage",
+          "items": 20,
+          "item_type": "SandboxInfo",
+          "state_counts": {
+            "terminated": 20
+          },
+          "next_available": true,
+          "max_results": "UnsetType.UNSET",
+          "wire_limit": "20",
+          "same_response_ids_states_and_next_token_match": true
+        },
+        {
+          "python_stdout": "SandboxPage SandboxInfo 20 terminated True\n",
+          "status": 200,
+          "page": "SandboxPage",
+          "items": 20,
+          "item_type": "SandboxInfo",
+          "state_counts": {
+            "terminated": 20
+          },
+          "next_available": true,
+          "max_results": "UnsetType.UNSET",
+          "wire_limit": "20",
+          "same_response_ids_states_and_next_token_match": true
+        }
+      ],
+      "async": [
+        {
+          "python_stdout": "SandboxPage SandboxInfo 20 terminated True\n",
+          "status": 200,
+          "page": "SandboxPage",
+          "items": 20,
+          "item_type": "SandboxInfo",
+          "state_counts": {
+            "terminated": 20
+          },
+          "next_available": true,
+          "max_results": "UnsetType.UNSET",
+          "wire_limit": "20",
+          "same_response_ids_states_and_next_token_match": true
+        },
+        {
+          "python_stdout": "SandboxPage SandboxInfo 20 terminated True\n",
+          "status": 200,
+          "page": "SandboxPage",
+          "items": 20,
+          "item_type": "SandboxInfo",
+          "state_counts": {
+            "terminated": 20
+          },
+          "next_available": true,
+          "max_results": "UnsetType.UNSET",
+          "wire_limit": "20",
+          "same_response_ids_states_and_next_token_match": true
+        }
+      ]
+    },
+    "observed_utc": "2026-12-05T04:39:08+00:00"
+  },
+  "current_pop": {
+    "volume": {
+      "method_checks": [
+        {
+          "direction": "async",
+          "method": "Volume.create",
+          "effect": "created_with_identity_and_configuration",
+          "http": 201
+        },
+        {
+          "direction": "async",
+          "method": "Volume.list",
+          "effect": "filtered_page_contains_owned_id",
+          "http": 200
+        },
+        {
+          "direction": "async",
+          "method": "Volume.get_info",
+          "effect": "identity_and_initial_configuration_match",
+          "http": 200
+        },
+        {
+          "direction": "async",
+          "method": "Volume.update",
+          "effect": "changed_path_independently_read_back",
+          "http": 200
+        },
+        {
+          "direction": "async",
+          "method": "Volume.delete",
+          "effect": "detail_is_VolumeNotFound_and_filtered_list_is_empty",
+          "http": 200
+        }
+      ],
+      "distinct_observed_projections": [
+        {
+          "action": "ListVolumes",
+          "expr": "{'type': type(result).__name__, 'http': result.api_metadata.status_code, 'count': len(result.volumes)}",
+          "stdout": "{'type': 'VolumePage', 'http': 200, 'count': 0}"
+        },
+        {
+          "action": "CreateVolume",
+          "expr": "{'type': type(result).__name__, 'http': result.api_metadata.status_code, 'bucket_path': result.volume.oss_volume_config.bucket_path, 'read_only': result.volume.oss_volume_config.read_only}",
+          "stdout": "{'type': 'VolumeCreateResult', 'http': 201, 'bucket_path': '/input/', 'read_only': True}"
+        },
+        {
+          "action": "ListVolumes",
+          "expr": "{'type': type(result).__name__, 'http': result.api_metadata.status_code, 'count': len(result.volumes)}",
+          "stdout": "{'type': 'VolumePage', 'http': 200, 'count': 1}"
+        },
+        {
+          "action": "GetVolume",
+          "expr": "{'type': type(result).__name__, 'http': result.api_metadata.status_code, 'bucket_path': result.volume.oss_volume_config.bucket_path, 'read_only': result.volume.oss_volume_config.read_only}",
+          "stdout": "{'type': 'VolumeGetResult', 'http': 200, 'bucket_path': '/input/', 'read_only': True}"
+        },
+        {
+          "action": "UpdateVolume",
+          "expr": "{'type': type(result).__name__, 'http': result.api_metadata.status_code, 'bucket_path': result.volume.oss_volume_config.bucket_path, 'read_only': result.volume.oss_volume_config.read_only}",
+          "stdout": "{'type': 'VolumeUpdateResult', 'http': 200, 'bucket_path': '/output/', 'read_only': True}"
+        },
+        {
+          "action": "GetVolume",
+          "expr": "{'type': type(result).__name__, 'http': result.api_metadata.status_code, 'bucket_path': result.volume.oss_volume_config.bucket_path, 'read_only': result.volume.oss_volume_config.read_only}",
+          "stdout": "{'type': 'VolumeGetResult', 'http': 200, 'bucket_path': '/output/', 'read_only': True}"
+        },
+        {
+          "action": "DeleteVolume",
+          "expr": "{'type': type(result).__name__, 'http': result.api_metadata.status_code}",
+          "stdout": "{'type': 'OperationSuccessResult', 'http': 200}"
+        }
+      ],
+      "cleanup": "Independent detail 404 and filtered list empty. The borrowed bucket was not changed."
+    },
+    "warm": {
+      "method_checks": [
+        {
+          "method": "WarmPool.create",
+          "mode": "async",
+          "stage": "owned resource returned",
+          "http": 200
+        },
+        {
+          "method": "WarmPool.get_info",
+          "mode": "async",
+          "stage": "initial capacity",
+          "http": 200,
+          "min_ready_sandboxes": 0
+        },
+        {
+          "method": "WarmPool.list",
+          "mode": "async",
+          "stage": "matched Team and template",
+          "http": 200,
+          "matches": 1,
+          "min_ready_sandboxes": 0
+        },
+        {
+          "method": "WarmPool.update",
+          "mode": "async",
+          "stage": "update accepted",
+          "http": 200
+        },
+        {
+          "method": "WarmPool.get_info",
+          "mode": "async",
+          "stage": "capacity read back",
+          "http": 200,
+          "min_ready_sandboxes": 1
+        },
+        {
+          "method": "WarmPool.get_info",
+          "mode": "async",
+          "stage": "one ready sandbox",
+          "http": 200,
+          "target": 1,
+          "ready": 1
+        },
+        {
+          "method": "WarmPool.delete",
+          "mode": "async",
+          "stage": "delete accepted",
+          "http": 202
+        },
+        {
+          "method": "WarmPool.delete",
+          "mode": "async",
+          "stage": "independent detail and list",
+          "detail_http": 404,
+          "list_absent": true
+        }
+      ],
+      "distinct_observed_projections": [
+        {
+          "action": "ListWarmPools",
+          "expr": "{'type': type(result).__name__, 'http': result.api_metadata.status_code, 'count': len(result.warm_pools)}",
+          "stdout": "{'type': 'WarmPoolPage', 'http': 200, 'count': 0}"
+        },
+        {
+          "action": "CreateWarmPool",
+          "expr": "{'type': type(result).__name__, 'http': result.api_metadata.status_code, 'min_ready_sandboxes': result.warm_pool.capacity_policy.min_ready_sandboxes, 'ready': result.warm_pool.ready}",
+          "stdout": "{'type': 'WarmPoolCreateResult', 'http': 200, 'min_ready_sandboxes': 0, 'ready': UNSET}"
+        },
+        {
+          "action": "DescribeWarmPool",
+          "expr": "{'type': type(result).__name__, 'http': result.api_metadata.status_code, 'min_ready_sandboxes': result.warm_pool.capacity_policy.min_ready_sandboxes, 'ready': result.warm_pool.ready}",
+          "stdout": "{'type': 'WarmPoolGetResult', 'http': 200, 'min_ready_sandboxes': 0, 'ready': 0}"
+        },
+        {
+          "action": "ListWarmPools",
+          "expr": "{'type': type(result).__name__, 'http': result.api_metadata.status_code, 'count': len(result.warm_pools)}",
+          "stdout": "{'type': 'WarmPoolPage', 'http': 200, 'count': 1}"
+        },
+        {
+          "action": "UpdateWarmPool",
+          "expr": "{'type': type(result).__name__, 'http': result.api_metadata.status_code, 'min_ready_sandboxes': result.warm_pool.capacity_policy.min_ready_sandboxes, 'ready': result.warm_pool.ready}",
+          "stdout": "{'type': 'WarmPoolUpdateResult', 'http': 200, 'min_ready_sandboxes': 1, 'ready': UNSET}"
+        },
+        {
+          "action": "DescribeWarmPool",
+          "expr": "{'type': type(result).__name__, 'http': result.api_metadata.status_code, 'min_ready_sandboxes': result.warm_pool.capacity_policy.min_ready_sandboxes, 'ready': result.warm_pool.ready}",
+          "stdout": "{'type': 'WarmPoolGetResult', 'http': 200, 'min_ready_sandboxes': 1, 'ready': 0}"
+        },
+        {
+          "action": "DescribeWarmPool",
+          "expr": "{'type': type(result).__name__, 'http': result.api_metadata.status_code, 'min_ready_sandboxes': result.warm_pool.capacity_policy.min_ready_sandboxes, 'ready': result.warm_pool.ready}",
+          "stdout": "{'type': 'WarmPoolGetResult', 'http': 200, 'min_ready_sandboxes': 1, 'ready': 1}"
+        },
+        {
+          "action": "DeleteWarmPool",
+          "expr": "{'type': type(result).__name__, 'http': result.api_metadata.status_code}",
+          "stdout": "{'type': 'OperationSuccessResult', 'http': 202}"
+        }
+      ],
+      "template_cleanup": "Dedicated fixture template removed, subsequent detail 404 and absent from independently paged Team list."
+    },
+    "cache": {
+      "method_checks": [
+        {
+          "method": "TemplateCache.create",
+          "mode": "sync",
+          "stage": "owned resource returned",
+          "http": 200
+        },
+        {
+          "method": "TemplateCache.get_info",
+          "mode": "sync",
+          "stage": "failed",
+          "error": "TimeoutError"
+        },
+        {
+          "method": "TemplateCache.delete",
+          "mode": "sync",
+          "stage": "delete accepted",
+          "http": 200
+        },
+        {
+          "method": "TemplateCache.delete",
+          "mode": "sync",
+          "stage": "independent detail and list",
+          "detail_http": 404,
+          "list_absent": true
+        }
+      ],
+      "distinct_observed_projections": [
+        {
+          "action": "ListTemplateCache",
+          "expr": "{'type': type(result).__name__, 'http': result.api_metadata.status_code, 'count': len(result.template_caches)}",
+          "stdout": "{'type': 'TemplateCachePage', 'http': 200, 'count': 0}"
+        },
+        {
+          "action": "CreateTemplateCache",
+          "expr": "{'type': type(result).__name__, 'http': result.api_metadata.status_code, 'status': result.template_cache.status, 'progress': result.template_cache.progress}",
+          "stdout": "{'type': 'TemplateCacheCreateResult', 'http': 200, 'status': 'creating', 'progress': 0}"
+        },
+        {
+          "action": "DescribeTemplateCache",
+          "expr": "{'type': type(result).__name__, 'http': result.api_metadata.status_code, 'status': result.template_cache.status, 'progress': result.template_cache.progress}",
+          "stdout": "{'type': 'TemplateCacheGetResult', 'http': 200, 'status': 'creating', 'progress': 0}"
+        },
+        {
+          "action": "DeleteTemplateCache",
+          "expr": "{'type': type(result).__name__, 'http': result.api_metadata.status_code}",
+          "stdout": "{'type': 'OperationSuccessResult', 'http': 200}"
+        }
+      ],
+      "readiness_recheck": {
+        "separate_run": true,
+        "elapsed_seconds_ready_observed": 381,
+        "distinct_observed_projections": [
+          {
+            "action": "CreateTemplateCache",
+            "expr": "{'type': type(result).__name__, 'http': result.api_metadata.status_code, 'status': result.template_cache.status, 'progress': result.template_cache.progress}",
+            "stdout": "{'type': 'TemplateCacheCreateResult', 'http': 200, 'status': 'creating', 'progress': 0}"
+          },
+          {
+            "action": "DescribeTemplateCache",
+            "expr": "{'type': type(result).__name__, 'http': result.api_metadata.status_code, 'status': result.template_cache.status, 'progress': result.template_cache.progress}",
+            "stdout": "{'type': 'TemplateCacheGetResult', 'http': 200, 'status': 'creating', 'progress': 0}"
+          },
+          {
+            "action": "ListTemplateCache",
+            "expr": "{'type': type(rows).__name__, 'items': [{'type': type(item).__name__, 'status': item.status, 'progress': item.progress} for item in rows]}",
+            "stdout": "{'type': 'list', 'items': [{'type': 'TemplateCacheInfo', 'status': 'creating', 'progress': 0}]}"
+          },
+          {
+            "action": "AsyncDescribeTemplateCache",
+            "expr": "{'type': type(result).__name__, 'http': result.api_metadata.status_code, 'status': result.template_cache.status, 'progress': result.template_cache.progress}",
+            "stdout": "{'type': 'TemplateCacheGetResult', 'http': 200, 'status': 'creating', 'progress': 0}"
+          },
+          {
+            "action": "AsyncListTemplateCache",
+            "expr": "{'type': type(page).__name__, 'http': page.api_metadata.status_code, 'items': [{'type': type(item).__name__, 'status': item.status, 'progress': item.progress} for item in page.template_caches]}",
+            "stdout": "{'type': 'TemplateCachePage', 'http': 200, 'items': [{'type': 'TemplateCacheInfo', 'status': 'creating', 'progress': 0}]}"
+          },
+          {
+            "action": "AsyncListTemplateCache",
+            "expr": "{'type': type(page).__name__, 'http': page.api_metadata.status_code, 'items': [{'type': type(item).__name__, 'status': item.status, 'progress': item.progress} for item in page.template_caches]}",
+            "stdout": "{'type': 'TemplateCachePage', 'http': 200, 'items': []}"
+          },
+          {
+            "action": "DescribeTemplateCache",
+            "expr": "{'type': type(result).__name__, 'http': result.api_metadata.status_code, 'status': result.template_cache.status, 'progress': result.template_cache.progress, 'image_size_mb': result.template_cache.image_size_mb, 'status_reason': result.template_cache.status_reason}",
+            "stdout": "{'type': 'TemplateCacheGetResult', 'http': 200, 'status': 'creating', 'progress': 0, 'image_size_mb': 59, 'status_reason': 'The task is waiting for concurrency to become available.'}"
+          },
+          {
+            "action": "DescribeTemplateCache",
+            "expr": "{'type': type(result).__name__, 'http': result.api_metadata.status_code, 'status': result.template_cache.status, 'progress': result.template_cache.progress}",
+            "stdout": "{'type': 'TemplateCacheGetResult', 'http': 200, 'status': 'ready', 'progress': 100}"
+          },
+          {
+            "action": "ListTemplateCache",
+            "expr": "{'type': type(rows).__name__, 'items': [{'type': type(item).__name__, 'status': item.status, 'progress': item.progress} for item in rows]}",
+            "stdout": "{'type': 'list', 'items': [{'type': 'TemplateCacheInfo', 'status': 'ready', 'progress': 100}]}"
+          },
+          {
+            "action": "DeleteTemplateCache",
+            "expr": "{'type': type(result).__name__, 'http': result.api_metadata.status_code}",
+            "stdout": "{'type': 'OperationSuccessResult', 'http': 200}"
+          }
+        ],
+        "cleanup": "cache DELETE 200, independent detail 404 and filtered list empty; dedicated template DELETE 200, detail 404 and full Team list absent"
+      }
+    }
+  },
+  "workstation_to_generation_two_envd": {
+    "sync": {
+      "binding": "current-response",
+      "envd_version": "0.6.1",
+      "methods": {
+        "D01": {
+          "status": "PASS"
+        },
+        "D02": {
+          "authorized_http": 200,
+          "status": "PASS",
+          "url_only_http": 403
+        },
+        "D03": {
+          "authorized_http": 200,
+          "status": "PASS",
+          "url_only_http": 403
+        },
+        "D04": {
+          "health_http": 204,
+          "status": "PASS"
+        },
+        "D05": {
+          "category": "timed out",
+          "error": "TimeoutException",
+          "status": "FAIL"
+        },
+        "D06": {
+          "category": "timed out",
+          "error": "TimeoutException",
+          "status": "FAIL"
+        },
+        "D07": {
+          "error": "ConnectError",
+          "rpc_code": "INTERNAL",
+          "status": "FAIL"
+        },
+        "D08": {
+          "error": "ConnectError",
+          "rpc_code": "INTERNAL",
+          "status": "FAIL"
+        },
+        "D09": {
+          "error": "ConnectError",
+          "rpc_code": "INTERNAL",
+          "status": "FAIL"
+        },
+        "D10": {
+          "error": "ConnectError",
+          "rpc_code": "INTERNAL",
+          "status": "FAIL"
+        },
+        "D11": {
+          "error": "ConnectError",
+          "rpc_code": "INTERNAL",
+          "status": "FAIL"
+        },
+        "D12": {
+          "error": "ConnectError",
+          "rpc_code": "INTERNAL",
+          "status": "FAIL"
+        },
+        "D13": {
+          "error": "ConnectError",
+          "rpc_code": "INTERNAL",
+          "status": "FAIL"
+        },
+        "D14": {
+          "error": "ConnectError",
+          "rpc_code": "INTERNAL",
+          "status": "FAIL"
+        },
+        "D15": {
+          "error": "ConnectError",
+          "rpc_code": "INTERNAL",
+          "status": "FAIL"
+        },
+        "D16": {
+          "error": "ConnectError",
+          "rpc_code": "INTERNAL",
+          "status": "FAIL"
+        },
+        "D17": {
+          "error": "RemoteProtocolError",
+          "status": "FAIL"
+        },
+        "D18": {
+          "error": "RemoteProtocolError",
+          "status": "FAIL"
+        },
+        "D19": {
+          "error": "ConnectError",
+          "rpc_code": "INTERNAL",
+          "status": "FAIL"
+        },
+        "D20": {
+          "error": "ConnectError",
+          "rpc_code": "UNAVAILABLE",
+          "status": "FAIL"
+        },
+        "D21": {
+          "error": "RemoteProtocolError",
+          "status": "FAIL"
+        },
+        "D22": {
+          "error": "RemoteProtocolError",
+          "status": "FAIL"
+        },
+        "D23": {
+          "error": "RemoteProtocolError",
+          "status": "FAIL"
+        },
+        "D24": {
+          "error": "ConnectError",
+          "rpc_code": "UNAVAILABLE",
+          "status": "FAIL"
+        },
+        "D25": {
+          "error": "ConnectError",
+          "rpc_code": "UNAVAILABLE",
+          "status": "FAIL"
+        },
+        "H01": {
+          "error": "ConnectError",
+          "rpc_code": "INTERNAL",
+          "status": "FAIL"
+        },
+        "H02": {
+          "error": "ConnectError",
+          "rpc_code": "INTERNAL",
+          "status": "FAIL"
+        },
+        "H03": {
+          "error": "ConnectError",
+          "rpc_code": "INTERNAL",
+          "status": "FAIL"
+        },
+        "H04": {
+          "error": "ConnectError",
+          "rpc_code": "INTERNAL",
+          "status": "FAIL"
+        },
+        "H05": {
+          "error": "ConnectError",
+          "rpc_code": "INTERNAL",
+          "status": "FAIL"
+        },
+        "H06": {
+          "error": "ConnectError",
+          "rpc_code": "UNAVAILABLE",
+          "status": "FAIL"
+        },
+        "H07": {
+          "error": "ConnectError",
+          "rpc_code": "UNAVAILABLE",
+          "status": "FAIL"
+        },
+        "H08": {
+          "error": "RemoteProtocolError",
+          "status": "FAIL"
+        },
+        "H09": {
+          "status": "N/A"
+        },
+        "H10": {
+          "scope": "local-output-model",
+          "status": "PASS"
+        }
+      },
+      "mode": "sync",
+      "observations": {
+        "D02_authorized_http": 200,
+        "D02_url_only_http": 403,
+        "D03_authorized_http": 200,
+        "D03_stage": "url-with-instance-header",
+        "D03_url_only_http": 403,
+        "D04_health_http": 204
+      },
+      "version": "0.0.1rc0"
+    },
+    "async": {
+      "binding": "current-response",
+      "envd_version": "0.6.1",
+      "methods": {
+        "D01": {
+          "status": "PASS"
+        },
+        "D02": {
+          "authorized_http": 200,
+          "status": "PASS",
+          "url_only_http": 403
+        },
+        "D03": {
+          "authorized_http": 200,
+          "status": "PASS",
+          "url_only_http": 403
+        },
+        "D04": {
+          "health_http": 204,
+          "status": "PASS"
+        },
+        "D05": {
+          "error": "CancelledError",
+          "status": "FAIL"
+        },
+        "D06": {
+          "category": "timed out",
+          "error": "TimeoutException",
+          "status": "FAIL"
+        },
+        "D07": {
+          "category": "timed out",
+          "error": "TimeoutException",
+          "status": "FAIL"
+        },
+        "D08": {
+          "error": "CancelledError",
+          "status": "FAIL"
+        },
+        "D09": {
+          "error": "ConnectError",
+          "rpc_code": "INTERNAL",
+          "status": "FAIL"
+        },
+        "D10": {
+          "error": "ConnectError",
+          "rpc_code": "INTERNAL",
+          "status": "FAIL"
+        },
+        "D11": {
+          "error": "ConnectError",
+          "rpc_code": "INTERNAL",
+          "status": "FAIL"
+        },
+        "D12": {
+          "error": "ConnectError",
+          "rpc_code": "INTERNAL",
+          "status": "FAIL"
+        },
+        "D13": {
+          "error": "ConnectError",
+          "rpc_code": "INTERNAL",
+          "status": "FAIL"
+        },
+        "D14": {
+          "error": "ConnectError",
+          "rpc_code": "INTERNAL",
+          "status": "FAIL"
+        },
+        "D15": {
+          "error": "ConnectError",
+          "rpc_code": "INTERNAL",
+          "status": "FAIL"
+        },
+        "D16": {
+          "error": "ConnectError",
+          "rpc_code": "INTERNAL",
+          "status": "FAIL"
+        },
+        "D17": {
+          "error": "RemoteProtocolError",
+          "status": "FAIL"
+        },
+        "D18": {
+          "error": "RemoteProtocolError",
+          "status": "FAIL"
+        },
+        "D19": {
+          "error": "ConnectError",
+          "rpc_code": "INTERNAL",
+          "status": "FAIL"
+        },
+        "D20": {
+          "error": "ConnectError",
+          "rpc_code": "UNAVAILABLE",
+          "status": "FAIL"
+        },
+        "D21": {
+          "error": "RemoteProtocolError",
+          "status": "FAIL"
+        },
+        "D22": {
+          "error": "RemoteProtocolError",
+          "status": "FAIL"
+        },
+        "D23": {
+          "error": "RemoteProtocolError",
+          "status": "FAIL"
+        },
+        "D24": {
+          "error": "ConnectError",
+          "rpc_code": "UNAVAILABLE",
+          "status": "FAIL"
+        },
+        "D25": {
+          "error": "ConnectError",
+          "rpc_code": "UNAVAILABLE",
+          "status": "FAIL"
+        },
+        "H01": {
+          "error": "ConnectError",
+          "rpc_code": "INTERNAL",
+          "status": "FAIL"
+        },
+        "H02": {
+          "error": "ConnectError",
+          "rpc_code": "INTERNAL",
+          "status": "FAIL"
+        },
+        "H03": {
+          "error": "ConnectError",
+          "rpc_code": "INTERNAL",
+          "status": "FAIL"
+        },
+        "H04": {
+          "error": "ConnectError",
+          "rpc_code": "INTERNAL",
+          "status": "FAIL"
+        },
+        "H05": {
+          "error": "ConnectError",
+          "rpc_code": "INTERNAL",
+          "status": "FAIL"
+        },
+        "H06": {
+          "error": "ConnectError",
+          "rpc_code": "UNAVAILABLE",
+          "status": "FAIL"
+        },
+        "H07": {
+          "status": "N/A"
+        },
+        "H08": {
+          "status": "N/A"
+        },
+        "H09": {
+          "error": "RemoteProtocolError",
+          "status": "FAIL"
+        },
+        "H10": {
+          "scope": "local-output-model",
+          "status": "PASS"
+        }
+      },
+      "mode": "async",
+      "observations": {
+        "D02_authorized_http": 200,
+        "D02_url_only_http": 403,
+        "D03_authorized_http": 200,
+        "D03_stage": "url-with-instance-header",
+        "D03_url_only_http": 403,
+        "D04_health_http": 204
+      },
+      "version": "0.0.1rc0"
+    }
+  },
+  "same_region_to_generation_two_envd": {
+    "location": "Hangzhou, client inside a dedicated generation-two instance, via its public TLS gateway",
+    "run": {
+      "region": "cn-hangzhou",
+      "location": "inside temporary Express instance using its verified public TLS gateway",
+      "time": "2026-12-05T04:49:43+00:00",
+      "owned_instance": {
+        "create": 201,
+        "independent_get": 200,
+        "envd": "0.6.1"
+      },
+      "guest_preflight_stdout": "x86_64 3.10.12",
+      "uploaded.dependencies.zip": {
+        "bytes": 20059248,
+        "chunks": 39,
+        "sha256": "3388fb245448fd71e89fdcfd45540716a284089e06ce127b2e408c0b41e240e7"
+      },
+      "uploaded.region-runner.py": {
+        "bytes": 2934,
+        "chunks": 1,
+        "sha256": "70d2452d093dc13bd24751bf541463e8a1622ff1708be6faff2c9cab7ca9f16d"
+      },
+      "uploaded.envd_methods.py": {
+        "bytes": 23107,
+        "chunks": 1,
+        "sha256": "ada4878ce592250be6b697b9e17ea2f9a19d5241dea9d9d3d017b66802b0b040"
+      },
+      "uploaded.agent_sandbox_python_sdk-0.0.1rc0-py3-none-any.whl": {
+        "bytes": 72226,
+        "chunks": 1,
+        "sha256": "917c2bffadbe7492ea1c8be2b9dca0c309d56917ff8a5144e1764f8e8e785713"
+      },
+      "uploaded.checksums.json": {
+        "bytes": 385,
+        "chunks": 1,
+        "sha256": "6e74ccf97452f2df336641848b80ce5f98cae2a34bf59550e70d99249602a58f"
+      },
+      "started.json": {
+        "envd_version": "0.6.1",
+        "version_check_stdout": "0.0.1rc0 2.51.0 cpython 3.10.12",
+        "wheel_sha256": "917c2bffadbe7492ea1c8be2b9dca0c309d56917ff8a5144e1764f8e8e785713"
+      },
+      "final.json": {
+        "envd_version": "0.6.1",
+        "version_check_stdout": "0.0.1rc0 2.51.0 cpython 3.10.12",
+        "wheel_sha256": "917c2bffadbe7492ea1c8be2b9dca0c309d56917ff8a5144e1764f8e8e785713",
+        "workers": [
+          {
+            "errors": {},
+            "mode": "sync",
+            "returncode": 0
+          },
+          {
+            "errors": {},
+            "mode": "async",
+            "returncode": 0
+          }
+        ]
+      },
+      "envd.sync": {
+        "data_pass": 25,
+        "data_total": 25,
+        "helper_pass": 9,
+        "nonpasses": {},
+        "observations": {
+          "D02_authorized_http": 200,
+          "D02_url_only_http": 403,
+          "D03_authorized_http": 200,
+          "D03_stage": "url-with-instance-header",
+          "D03_url_only_http": 403,
+          "D04_health_http": 204
+        }
+      },
+      "envd.async": {
+        "data_pass": 25,
+        "data_total": 25,
+        "helper_pass": 8,
+        "nonpasses": {},
+        "observations": {
+          "D02_authorized_http": 200,
+          "D02_url_only_http": 403,
+          "D03_authorized_http": 200,
+          "D03_stage": "url-with-instance-header",
+          "D03_url_only_http": 403,
+          "D04_health_http": 204
+        }
+      },
+      "delete": 204,
+      "independent_cleanup_get": 404
+    },
+    "methods": {
+      "sync": {
+        "binding": "current-response",
+        "envd_version": "0.6.1",
+        "methods": {
+          "D01": {
+            "status": "PASS"
+          },
+          "D02": {
+            "authorized_http": 200,
+            "status": "PASS",
+            "url_only_http": 403
+          },
+          "D03": {
+            "authorized_http": 200,
+            "status": "PASS",
+            "url_only_http": 403
+          },
+          "D04": {
+            "health_http": 204,
+            "status": "PASS"
+          },
+          "D05": {
+            "status": "PASS"
+          },
+          "D06": {
+            "status": "PASS"
+          },
+          "D07": {
+            "status": "PASS"
+          },
+          "D08": {
+            "status": "PASS"
+          },
+          "D09": {
+            "status": "PASS"
+          },
+          "D10": {
+            "status": "PASS"
+          },
+          "D11": {
+            "status": "PASS"
+          },
+          "D12": {
+            "status": "PASS"
+          },
+          "D13": {
+            "status": "PASS"
+          },
+          "D14": {
+            "status": "PASS"
+          },
+          "D15": {
+            "status": "PASS"
+          },
+          "D16": {
+            "status": "PASS"
+          },
+          "D17": {
+            "status": "PASS"
+          },
+          "D18": {
+            "status": "PASS"
+          },
+          "D19": {
+            "status": "PASS"
+          },
+          "D20": {
+            "status": "PASS"
+          },
+          "D21": {
+            "status": "PASS"
+          },
+          "D22": {
+            "status": "PASS"
+          },
+          "D23": {
+            "status": "PASS"
+          },
+          "D24": {
+            "status": "PASS"
+          },
+          "D25": {
+            "status": "PASS"
+          },
+          "H01": {
+            "status": "PASS"
+          },
+          "H02": {
+            "status": "PASS"
+          },
+          "H03": {
+            "status": "PASS"
+          },
+          "H04": {
+            "status": "PASS"
+          },
+          "H05": {
+            "status": "PASS"
+          },
+          "H06": {
+            "status": "PASS"
+          },
+          "H07": {
+            "status": "PASS"
+          },
+          "H08": {
+            "status": "PASS"
+          },
+          "H09": {
+            "status": "N/A"
+          },
+          "H10": {
+            "scope": "local-output-model",
+            "status": "PASS"
+          }
+        },
+        "mode": "sync",
+        "observations": {
+          "D02_authorized_http": 200,
+          "D02_url_only_http": 403,
+          "D03_authorized_http": 200,
+          "D03_stage": "url-with-instance-header",
+          "D03_url_only_http": 403,
+          "D04_health_http": 204
+        },
+        "version": "0.0.1rc0"
+      },
+      "async": {
+        "binding": "current-response",
+        "envd_version": "0.6.1",
+        "methods": {
+          "D01": {
+            "status": "PASS"
+          },
+          "D02": {
+            "authorized_http": 200,
+            "status": "PASS",
+            "url_only_http": 403
+          },
+          "D03": {
+            "authorized_http": 200,
+            "status": "PASS",
+            "url_only_http": 403
+          },
+          "D04": {
+            "health_http": 204,
+            "status": "PASS"
+          },
+          "D05": {
+            "status": "PASS"
+          },
+          "D06": {
+            "status": "PASS"
+          },
+          "D07": {
+            "status": "PASS"
+          },
+          "D08": {
+            "status": "PASS"
+          },
+          "D09": {
+            "status": "PASS"
+          },
+          "D10": {
+            "status": "PASS"
+          },
+          "D11": {
+            "status": "PASS"
+          },
+          "D12": {
+            "status": "PASS"
+          },
+          "D13": {
+            "status": "PASS"
+          },
+          "D14": {
+            "status": "PASS"
+          },
+          "D15": {
+            "status": "PASS"
+          },
+          "D16": {
+            "status": "PASS"
+          },
+          "D17": {
+            "status": "PASS"
+          },
+          "D18": {
+            "status": "PASS"
+          },
+          "D19": {
+            "status": "PASS"
+          },
+          "D20": {
+            "status": "PASS"
+          },
+          "D21": {
+            "status": "PASS"
+          },
+          "D22": {
+            "status": "PASS"
+          },
+          "D23": {
+            "status": "PASS"
+          },
+          "D24": {
+            "status": "PASS"
+          },
+          "D25": {
+            "status": "PASS"
+          },
+          "H01": {
+            "status": "PASS"
+          },
+          "H02": {
+            "status": "PASS"
+          },
+          "H03": {
+            "status": "PASS"
+          },
+          "H04": {
+            "status": "PASS"
+          },
+          "H05": {
+            "status": "PASS"
+          },
+          "H06": {
+            "status": "PASS"
+          },
+          "H07": {
+            "status": "N/A"
+          },
+          "H08": {
+            "status": "N/A"
+          },
+          "H09": {
+            "status": "PASS"
+          },
+          "H10": {
+            "scope": "local-output-model",
+            "status": "PASS"
+          }
+        },
+        "mode": "async",
+        "observations": {
+          "D02_authorized_http": 200,
+          "D02_url_only_http": 403,
+          "D03_authorized_http": 200,
+          "D03_stage": "url-with-instance-header",
+          "D03_url_only_http": 403,
+          "D04_health_http": 204
+        },
+        "version": "0.0.1rc0"
+      }
+    },
+    "earlier_transfer_failure_and_cleanup": {
+      "region": "cn-hangzhou",
+      "location": "inside temporary Express instance using its verified public TLS gateway",
+      "time": "2026-12-05T04:48:00+00:00",
+      "owned_instance": {
+        "create": 201,
+        "independent_get": 200,
+        "envd": "0.6.1"
+      },
+      "guest_preflight_stdout": "x86_64 3.10.12",
+      "error": {
+        "type": "ConnectError",
+        "status": null,
+        "frames": [
+          "_client.py:1014",
+          "default.py:249",
+          "contextlib.py:158",
+          "default.py:118"
+        ]
+      },
+      "delete": 204,
+      "independent_cleanup_get": 404
+    }
+  },
+  "same_identity_signed_Team_list_stdout": [
+    "0.0.1 sync 400 InvalidVersion",
+    "0.0.1 async 400 InvalidVersion",
+    "0.0.1rc0 sync 200 TeamPage 1",
+    "0.0.1rc0 async 200 TeamPage 1"
+  ]
+}

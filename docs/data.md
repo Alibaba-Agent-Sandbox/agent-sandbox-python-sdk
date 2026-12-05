@@ -15,14 +15,12 @@ def read_workdir(client, sandbox_id, team_id):
 异步使用 `await client.AsyncSandbox.connect(sandbox_id, team_id=team_id)` 和 `await sb.commands.run("pwd")`。如果 SDK 无法从当前端点和响应域名确认路由，请向平台取得该实例可信的 envd 地址。也可在已取得创建或连接响应时直接绑定，整个绑定过程在本地完成。
 
 ```python
-from agent_sandbox_sdk import CurrentSandboxConnection
-
-def bind_existing(client, current_response, envd_url):
-    current = CurrentSandboxConnection.from_response(current_response)
-    return client.Sandbox(connection=current, envd_url=envd_url)
+def bind_existing(client, connection, envd_version, envd_url, direct_url):
+    return client.Sandbox(connection=connection, envd_version=envd_version,
+                          envd_url=envd_url, envd_direct_url=direct_url)
 ```
 
-`current_response` 可以是现行服务的响应 JSON 字典，或 E2B 的 `Sandbox`／`SandboxDetail` 响应模型。它需包含 `sandboxID`、`domain`、`envdVersion` 和 `envdAccessToken`。手动绑定时，使用签名文件 URL 还需传入已确认的实例专属 `envd_direct_url`。现行响应本身不含管理所需的 Team 身份，如需清理自己创建的实例，可通过有该 Team 权限的客户端调用 `client.Sandbox.kill(sandbox_id, team_id=team_id)`。
+`connection` 传创建或连接实例取得的 `sb.result`，类型是 `SandboxConnectionResult`。实例 ID 和数据令牌分别从 `connection.sandbox.sandbox_id` 和 `connection.sandbox.access_token` 读取。`envd_version` 使用实例实际报告的版本。手动绑定时，使用签名文件 URL 还需传入已确认的实例专属 `envd_direct_url`。现行响应本身不含管理所需的 Team 身份，如需清理自己创建的实例，可通过有该 Team 权限的客户端调用 `client.Sandbox.kill(sandbox_id, team_id=team_id)`。
 
 两个独立的 Python 进程可以协作使用同一实例。创建方先用 `sb.files.write(path, data)` 写入文件，将 Team ID、实例 ID 和实例内路径交给协作者。协作者用自己的已授权客户端调用 `client.Sandbox.connect(sandbox_id, team_id=team_id)`，随后读取文件、处理数据并写回结果。创建方可用原句柄回读结果，并在所有协作者结束后调用 `sb.kill()`。每个进程分别取得该实例的数据连接。
 

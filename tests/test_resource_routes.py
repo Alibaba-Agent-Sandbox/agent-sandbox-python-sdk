@@ -21,9 +21,8 @@ from urllib.parse import parse_qs, urlsplit
 import pytest
 from alibabacloud_credentials.client import Client as CredentialClient
 from alibabacloud_credentials.models import Config
-from packaging.version import Version
 
-from agent_sandbox_sdk import AgentSandbox, CloudApiError, PreviewUnsupportedError, __version__, models
+from agent_sandbox_sdk import AgentSandbox, CloudApiError, PreviewUnsupportedError, models
 
 
 with (Path(__file__).parent / "fixtures" / "control_routes.tsv").open(encoding="utf-8") as stream:
@@ -31,8 +30,8 @@ with (Path(__file__).parent / "fixtures" / "control_routes.tsv").open(encoding="
 
 RESULTS = json.loads((Path(__file__).parent / "fixtures" / "control_results.json").read_text(encoding="utf-8"))
 CASES_BY_ACTION = {case["action"]: case for case in CASES}
-INSTANCE_OPERATIONS = {"getSandboxV2", "deleteSandbox", "updateSandbox", "pauseSandbox",
-                       "connectSandbox", "allocateSandboxL4Endpoint"}
+INSTANCE_OPERATIONS = {"GetSandbox", "DeleteSandbox", "UpdateSandbox", "PauseSandbox",
+                       "ConnectSandbox", "AllocateSandboxL4Endpoint"}
 
 
 @pytest.fixture(scope="module")
@@ -163,20 +162,23 @@ def test_public_operation_reaches_its_signed_route(case, use_async, gateway, mon
     bound = getattr(client, ("Async" if use_async else "") + resource)
     arguments = json.loads(case["arguments"])
     before = len(captures)
-    if Version(__version__) == Version("0.0.1-preview") and case["service"] == "target":
+    if case["service"] == "target":
         with pytest.raises(PreviewUnsupportedError) as error:
             asyncio.run(run_operation(bound, case, arguments, use_async, captures))
         assert error.value.operation_id == case["action"] and error.value.reason
         assert len(captures) == before
         return
     asyncio.run(run_operation(bound, case, arguments, use_async, captures))
-    assert len(captures) == before + 1
+    preflight = case["action"] in {"DeleteApiKey", "ResetApiKey", "UpdateApiKey"}
+    assert len(captures) == before + 1 + preflight
+    if preflight:
+        verify_signed_route(CASES_BY_ACTION["DescribeApiKey"], captures[before])
     verify_signed_route(case, captures[-1])
     with pytest.raises(CloudApiError) as err:
         asyncio.run(run_operation(bound, case, arguments, use_async, captures, denied=True))
     assert (err.value.status_code, err.value.code, err.value.request_id) == (403, "Forbidden", "denied-request")
-    assert len(captures) == before + 2
-    verify_signed_route(case, captures[-1])
+    assert len(captures) == before + 2 + preflight
+    verify_signed_route(CASES_BY_ACTION["DescribeApiKey"] if preflight else case, captures[-1])
 
 
 def bound_handle(cls):
@@ -187,7 +189,7 @@ def bound_handle(cls):
         api_metadata=metadata,
         sandbox_id="s", team_id="t", state="running", on_timeout="kill", auto_resume=False,
         domain="example.test", access_token="synthetic",
-    ), api_metadata=metadata, success=True, http_status_code=200, code="200", message="success",
+    ), api_metadata=metadata, code="200", message="success",
         request_id="body-request")
     return cls(connection=connection, envd_version="0.5.2", envd_url="http://127.0.0.1:1")
 
@@ -204,14 +206,9 @@ def test_instance_control_uses_bound_identity(action, use_async, gateway, monkey
     del args["sandbox_id"], args["team_id"]
     handle = bound_handle(cls)
     before = len(captures)
-    if Version(__version__) == Version("0.0.1-preview"):
-        with pytest.raises(PreviewUnsupportedError) as err:
-            asyncio.run(run_operation(handle, case, args, use_async, captures))
-        assert err.value.operation_id == action and len(captures) == before
-        return
-    asyncio.run(run_operation(handle, case, args, use_async, captures))
-    assert len(captures) == before + 1
-    verify_signed_route(case, captures[-1])
+    with pytest.raises(PreviewUnsupportedError) as err:
+        asyncio.run(run_operation(handle, case, args, use_async, captures))
+    assert err.value.operation_id == action and len(captures) == before
 
 
 def test_contract_cases_cover_the_public_cloud_methods_and_instance_bindings(gateway):

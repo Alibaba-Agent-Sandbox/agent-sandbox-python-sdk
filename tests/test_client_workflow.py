@@ -80,12 +80,12 @@ class Service(BaseHTTPRequestHandler):
             self.server.queries.append(query)
             assert query["teamID"] == ["team"] and query["maxResults"] == ["1"]
             if "nextToken" not in query:
-                return self.reply(200, {"snapshots": [{"snapshotID": "one"}], "nextToken": "b+c"})
+                return self.reply(200, {"snapshots": [{"snapshotID": "one", "teamID": "team"}], "nextToken": "b+c"})
             assert query["nextToken"] == ["b+c"]
             if self.server.fail_page:
                 self.server.fail_page = False
                 return self.reply(503, {"Code": "ServiceUnavailable"})
-            return self.reply(200, {"snapshots": [{"snapshotID": "two"}]})
+            return self.reply(200, {"snapshots": [{"snapshotID": "two", "teamID": "team"}]})
         if action == "ListTeams":
             return self.reply(200, {"pageNumber": 1, "pageSize": 1, "total": 1, "teams": [{"teamID":"team", "teamName":"example"}]})
         if action in ("createSandbox", "connectSandbox"):
@@ -125,8 +125,8 @@ def service():
 
 def test_bound_tasks_and_file_sources(service, tmp_path):
     _, _, client = service
-    assert client.Team.list(page_size=1).next_items()[0].team_name == "example"
-    assert asyncio.run(client.AsyncTeam.list(page_size=1).next_items())[0].team_id == "team"
+    assert client.Team.list(max_results=1).next_items()[0].name == "example"
+    assert asyncio.run(client.AsyncTeam.list(max_results=1).next_items())[0].team_id == "team"
     assert {key for key in vars(client) if "Sandbox" in key} == {"Sandbox", "AsyncSandbox"}
     for cls in (client.Sandbox, client.AsyncSandbox):
         assert not hasattr(cls, "run_code")
@@ -191,24 +191,10 @@ def test_recipe_submission_and_terminal_branches(service, async_resource):
             result = template.create("demo", team_id="team", build_config=item)
             return asyncio.run(result) if async_resource else result
 
-        if __version__ == "0.0.1rc0":
-            with pytest.raises(PreviewUnsupportedError) as error:
-                submit()
-            assert error.value.operation_id == "createTemplateV2"
-        else:
-            assert submit().template_id == "tpl"
-    if __version__ == "0.0.1rc0":
-        assert server.calls == []
-    else:
-        base = {"image": "repo/image", "registryConfig": {"authConfig": {
-            "userName": "reader", "password": "test-only",
-        }}}
-        assert [data["buildConfig"] for _, _, data in server.calls] == [
-            {**base, "steps": early_steps, "readyCommand": "check-early"},
-            {**base, "steps": early_steps + [{"type": "RUN", "args": ["three"]}],
-             "startCommand": "serve", "readyCommand": wait_for_port(8000).get_cmd()},
-            {"image": "repo/other"},
-        ]
+        with pytest.raises(PreviewUnsupportedError) as error:
+            submit()
+        assert error.value.operation_id == "CreateTemplate"
+    assert server.calls == []
 
 
 def test_file_content_closes_stream_on_error(tmp_path):
@@ -255,7 +241,7 @@ def test_warm_pool_last_page_preserves_null_and_omitted_cursor(service, async_re
     resource = client.AsyncWarmPool if async_resource else client.WarmPool
 
     async def read():
-        for cursor, rows in ((None, []), (None, [{"templateID": "tpl"}]), (UNSET, []), (42, [])):
+        for cursor, rows in ((None, []), (None, [{"templateID": "tpl", "teamID": "team"}]), (UNSET, []), (42, [])):
             server.warm_pool_page = {"warmPools": rows, "maxResults": 10}
             if cursor is not UNSET:
                 server.warm_pool_page["nextToken"] = cursor
@@ -271,61 +257,19 @@ def test_warm_pool_last_page_preserves_null_and_omitted_cursor(service, async_re
             result = await pager.next_items() if async_resource else pager.next_items()
             assert [item.template_id for item in result] == [row["templateID"] for row in rows]
             assert not pager.has_next and pager.last_result.next_token is cursor
-        with pytest.raises(ValueError):
-            resource.list(team_id="team", next_token=None)
+        server.warm_pool_page = {"warmPools": [], "nextToken": None}
+        first = resource.list(team_id="team", next_token=None)
+        assert (await first.next_items() if async_resource else first.next_items()) == []
     asyncio.run(read())
 
 
-def test_branch_control_contract(service):
-    server, url, client = service
-    if __version__ == "0.0.1rc0":
-        with pytest.raises(PreviewUnsupportedError) as exc:
-            client.Sandbox.create(template_id="template", team_id="team")
-        assert exc.value.operation_id == "createSandbox" and server.calls == []
-        return
-    assert __version__ == "0.0.1"
-    sb = client.Sandbox.create(template_id="template", team_id="team", env_vars={"LANG":"C"})
-    try:
-        assert isinstance(sb, client.Sandbox) and sb.sandbox_id == "instance"
-        with pytest.raises(DataConnectionUnavailable):
-            _ = sb.files
-        bound = client.Sandbox(connection=sb.result, envd_url=url, envd_version="0.6.1")
-        old_files = bound.files
-        old_files.write("/work/item", FileContent.from_base64("AAEC"))
-        assert bytes(old_files.read("/work/item", format="bytes")) == b"\x00\x01\x02"
-        previous = bound.result
-        server.wrong_team = True
-        with pytest.raises(CloudResponseContractError):
-            bound.connect()
-        assert bound.result is previous and bound.files is old_files
-        server.wrong_team = False
-        assert bound.connect() is bound and bound.result is not previous
-        with pytest.raises(DataConnectionUnavailable):
-            _ = bound.files
-        assert bytes(old_files.read("/work/item", format="bytes")) == b"\x00\x01\x02"
-        with pytest.raises(TypeError):
-            sb.kill(team_id="other")
-        assert "team_id" not in inspect.signature(sb.kill).parameters
-    finally:
-        sb.kill()
-    assert [action for action, _, _ in server.calls] == ["createSandbox","connectSandbox","connectSandbox","deleteSandbox"]
-
-
-def test_async_target_handle(service):
-    _, url, client = service
-    if __version__ == "0.0.1rc0":
-        with pytest.raises(PreviewUnsupportedError):
+@pytest.mark.parametrize("async_mode", [False, True])
+def test_custom_pop_origin_needs_a_sandbox_endpoint(service, async_mode):
+    server, _, client = service
+    with pytest.raises(PreviewUnsupportedError) as error:
+        if async_mode:
             asyncio.run(client.AsyncSandbox.connect("instance", team_id="team"))
-        return
-
-    async def use():
-        sb = await client.AsyncSandbox.connect("instance", team_id="team")
-        assert isinstance(sb, client.AsyncSandbox)
-        bound = client.AsyncSandbox(connection=sb.result, envd_url=url, envd_version="0.6.1")
-        await bound.files.write("/async", b"data")
-        assert bytes(await bound.files.read("/async", format="bytes")) == b"data"
-        assert await bound.connect() is bound
-        with pytest.raises(DataConnectionUnavailable):
-            _ = bound.commands
-        await sb.kill()
-    asyncio.run(use())
+        else:
+            client.Sandbox.create(template_id="template", team_id="team")
+    assert error.value.operation_id == ("ConnectSandbox" if async_mode else "CreateSandbox")
+    assert server.calls == []

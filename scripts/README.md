@@ -1,7 +1,7 @@
 # SDK contract tooling
 
-`python scripts/check_docs.py` checks maintained navigation and tooling. In the full design workspace it additionally checks historical reproducibility, the independently maintained third design, and the generated Python resource/model definitions.
+Run `python scripts/generate_control_sdk.py --check` to compare the public resource classes, models and typing stubs to the checked-in [control projection](../specs/control-2026-12-15.json). To regenerate, omit `--check`. With the original file available, `python scripts/project_control_contract.py '/path/to/openapi (3).json' --check` verifies the complete projection and its source identity.
 
-`python scripts/generate_control_sdk.py --check` compares the checked-in runtime files with the revised design, native metadata and supplied target OpenAPI. Without `--check` it regenerates the control sources. The inputs are `design/Python-SDK统一E2B风格设计.md`, `.agents/research/2026-11-30-pop-e2b/sources/sandbox-api.json` and `.agents/research/2026-11-30-preview-api/sources/openapi.json`. The design workspace retains these original materials. A clean runtime checkout needs none of them to build or to execute its tests.
+The public projection governs Python method signatures and structures. The SDK sends current Sandbox and POP requests through their private adapters. See the [contract sources](../specs/README.md) for the native wire schema used to validate them.
 
-`python scripts/check_e2b_style_design.py --check` verifies the original design's 53 operations and 214 root parameters, its E2B data signatures and envd wire inventory. The preview generator selects the 46 control methods in the [current SDK scope](../specs/README.md). Historical proposal renderers and archived source evidence remain in the design workspace.
+`python scripts/check_docs.py` verifies maintained links and regenerates the public interface in check mode. Additional historical design comparisons run when the original research pack is present. The distribution runs independently of these scripts and research files.

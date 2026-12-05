@@ -69,11 +69,11 @@ ASSERTIONS = {"Team key match", "current bound handle", "owned identity and meta
 
 
 def validate_team(client, team, reference):
-    pages = client.ApiKey.list(team_id=team, status="active", page_size=100)
+    pages = client.ApiKey.list(team_id=team, status="active", max_results=100)
     while pages.has_next:
         for item in pages.next_items():
             require(item.team_id == team, "Team key match")
-            detail = client.ApiKey.get_info(item.api_key_id).api_key
+            detail = client.ApiKey.get_info(item.api_key_id, team_id=team).api_key
             require(detail.team_id == team and detail.api_key_id == item.api_key_id, "Team key match")
             if detail.status == "active" and isinstance(detail.api_key_value, str) and compare_digest(detail.api_key_value, reference):
                 return
@@ -100,10 +100,16 @@ class Checks:
             return None
 
 
-def empty(value):
-    require(isinstance(value, models.EmptyOperationResult) and value.api_metadata.status_code == 204,
+def accepted(value):
+    require(isinstance(value, models.OperationSuccessResult) and value.api_metadata.status_code == 204,
             "current empty mutation result")
-    return {"http": 204}
+    return {"http": value.api_metadata.status_code}
+
+
+def updated(value):
+    require(isinstance(value, models.SandboxInfo) and value.api_metadata.status_code == 204,
+            "current empty mutation result")
+    return {"http": value.api_metadata.status_code}
 
 
 def find_marker(control, marker):
@@ -190,13 +196,13 @@ async def verify_egress(sb, steps):
     steps.record("egress_before", "PASS" if successful(baseline) else "FAIL", observations=baseline)
     require(successful(baseline), "egress baseline")
     try:
-        disabled = await steps.run("update_network", lambda: sb.update(network={"allow_internet_access": False}), empty)
+        disabled = await steps.run("update_network", lambda: sb.update(network={"allow_internet_access": False}), updated)
         deny_start = time.monotonic()
         if disabled is not None:
             await asyncio.sleep(18)
     finally:
         deny_end = time.monotonic()
-        restored = await steps.run("restore_network", lambda: sb.update(network={"allow_internet_access": True}), empty)
+        restored = await steps.run("restore_network", lambda: sb.update(network={"allow_internet_access": True}), updated)
         restore_start = time.monotonic()
     require(disabled is not None and restored is not None, "current empty mutation result")
 
@@ -308,9 +314,9 @@ async def scenario(mode, pop, team, ref_key, raw, steps, current_info):
         remote = raw_detail()
         owned = True
         require(isinstance(sb, cls) and sb.team_id == team and sb.sandbox_domain == raw.base_url.host[4:]
-                and sb.result.envd_version == remote.get("envdVersion") and sb.result.envd_access_token,
+                and sb.result.sandbox.access_token and sb.result.sandbox.sandbox_id == remote.get("sandboxID"),
                 "current bound handle")
-        steps.record("create", "PASS", independently_confirmed=200, envd_version=sb.result.envd_version)
+        steps.record("create", "PASS", independently_confirmed=200, envd_version=remote.get("envdVersion"))
         await steps.run("get_info", sb.get_info, lambda obj: detail(obj, "running"))
         await steps.run("list_running", lambda: list_state("running"), lambda facts: facts)
         await steps.run("envd_health", readiness, lambda facts: facts)
@@ -319,8 +325,8 @@ async def scenario(mode, pop, team, ref_key, raw, steps, current_info):
             require(result.exit_code == 0 and result.stdout == "preview-sdk-ok", "command output")
 
         await steps.run("commands_run", lambda: sb.commands.run("printf preview-sdk-ok", timeout=12), output_ok)
-        updated = await steps.run("update_timeout", lambda: sb.update(timeout=285), empty)
-        if updated is not None:
+        timeout_result = await steps.run("update_timeout", lambda: sb.update(timeout=285), updated)
+        if timeout_result is not None:
             def check_timeout():
                 from datetime import datetime, timezone
                 info = raw_detail()
@@ -328,7 +334,7 @@ async def scenario(mode, pop, team, ref_key, raw, steps, current_info):
                 remaining = (expiry - datetime.now(timezone.utc)).total_seconds()
                 require(250 <= remaining <= 300, "timeout reflected")
             await steps.run("update_timeout_readback", check_timeout)
-        paused = await steps.run("pause", lambda: sb.pause(request_timeout=70), empty)
+        paused = await steps.run("pause", lambda: sb.pause(request_timeout=70), accepted)
         if paused is not None:
             await steps.run("get_after_pause", lambda: await_detail("paused", 45), lambda facts: facts)
             await steps.run("list_paused", lambda: list_state("paused"), lambda facts: facts)
@@ -345,16 +351,16 @@ async def scenario(mode, pop, team, ref_key, raw, steps, current_info):
         if connected_sb is not None:
             try:
                 alternate = await resolve(sb.pause(memory=False, request_timeout=40))
-                facts = empty(alternate)
+                facts = accepted(alternate)
                 steps.record("pause_filesystem_only", "FAIL", unexpected="remote_acceptance", **facts)
                 await steps.run("connect_after_filesystem_pause", lambda: sb.connect(timeout=180), connected)
             except PreviewUnsupportedError as exc:
-                verdict = "LOCAL_REFUSAL" if exc.operation_id == "pauseSandbox" else "FAIL"
+                verdict = "LOCAL_REFUSAL" if exc.operation_id == "PauseSandbox" else "FAIL"
                 steps.record("pause_filesystem_only", verdict, **safe_error(exc))
             except Exception as exc:
                 steps.record("pause_filesystem_only", "FAIL", **safe_error(exc))
         await steps.run("network_effect", lambda: verify_egress(sb, steps))
-        await steps.run("kill", sb.kill, empty)
+        await steps.run("kill", sb.kill, accepted)
         await steps.run("get_after_kill", missing, lambda facts: facts)
         await steps.run("list_terminated", lambda: list_state("terminated"), lambda facts: facts)
     except Exception as exc:
@@ -408,7 +414,7 @@ def main():
         persist()
         return 2
     pop = f"sandbox.{args.region}.aliyuncs.com"
-    from agent_sandbox_sdk import CurrentSandboxInfo
+    from agent_sandbox_sdk.models import SandboxInfo
     try:
         validate_team(AgentSandbox(endpoint=pop, request_timeout=15), team, ref_key)
         report["preflight"] = {"status": "PASS", "configured_team_and_key_matched_via_pop": True}
@@ -418,7 +424,7 @@ def main():
                           trust_env=False, timeout=20, follow_redirects=False) as raw:
             for mode in (("explicit-sync", "auto-async") if args.mode == "both" else (args.mode,)):
                 steps = Checks(report["modes"].setdefault(mode, {}), persist)
-                asyncio.run(scenario(mode, pop, team, ref_key, raw, steps, CurrentSandboxInfo))
+                asyncio.run(scenario(mode, pop, team, ref_key, raw, steps, SandboxInfo))
     except Exception as exc:
         report["error"] = safe_error(exc)
         persist()

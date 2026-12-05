@@ -14,7 +14,7 @@
     "fields": {
       "api_metadata.request_id": "body-request",
       "volume.volume_id": "vol",
-      "volume.volume_name": "from-server",
+      "volume.name": "from-server",
       "volume.storage_class": "OSS",
       "volume.oss_volume_config.bucket_name": "sample",
       "volume.oss_volume_config.read_only": false
@@ -30,7 +30,7 @@
     "fields": {
       "api_metadata.request_id": "body-request",
       "team.team_id": "t",
-      "team.team_name": "from-server",
+      "team.name": "from-server",
       "team.read_only": false
     }
   },
@@ -102,7 +102,7 @@
     "fields": {
       "api_metadata.request_id": "body-request",
       "quota.tag_value": "t",
-      "quota.cpu_cores": 2,
+      "quota.cpu": 2,
       "quota.instance_count": 0
     }
   },
@@ -137,6 +137,7 @@
       "requestId": "body-request",
       "apiKey": {
         "apiKeyID": "key",
+        "teamID": "t",
         "apiKeyName": "from-server",
         "apiKeyMask": "masked",
         "vpcBindings": ["vpc-one"]
@@ -147,11 +148,11 @@
     "fields": {
       "api_metadata.request_id": "body-request",
       "api_key.api_key_id": "key",
-      "api_key.api_key_name": "from-server",
+      "api_key.name": "from-server",
       "api_key.api_key_mask": "masked",
-      "api_key.vpc_bindings": ["vpc-one"],
-      "ip_whitelist.0.ip_address": "192.0.2.7/32",
-      "ip_blacklist": []
+      "api_key.allowed_vpcs": ["vpc-one"],
+      "api_key.ip_whitelist.0.ip_address": "192.0.2.7/32",
+      "api_key.ip_blacklist": []
     }
   },
   "QuotaUsage": {
@@ -165,10 +166,10 @@
     "fields": {
       "api_metadata.request_id": "body-request",
       "quota.tag_value": "t",
-      "quota.cpu_cores": 2,
+      "quota.cpu": 2,
       "quota.instance_count": 0,
       "usage.instance_count": 1,
-      "usage.cpu_cores": 0.5
+      "usage.cpu": 0.5
     }
   },
   "Acknowledgement": {
@@ -309,6 +310,7 @@
       "apiKeys": [
         {
           "apiKeyID": "key",
+          "teamID": "t",
           "apiKeyName": "from-server",
           "apiKeyMask": "masked",
           "vpcBindings": ["vpc-one"]
@@ -321,9 +323,9 @@
     "fields": {
       "api_metadata.request_id": "body-request",
       "api_keys.0.api_key_id": "key",
-      "api_keys.0.api_key_name": "from-server",
+      "api_keys.0.name": "from-server",
       "api_keys.0.api_key_mask": "masked",
-      "api_keys.0.vpc_bindings": ["vpc-one"]
+      "api_keys.0.allowed_vpcs": ["vpc-one"]
     },
     "items": "api_keys"
   },
@@ -337,7 +339,7 @@
     "fields": {
       "api_metadata.request_id": "body-request",
       "quotas.0.tag_value": "t",
-      "quotas.0.cpu_cores": 2,
+      "quotas.0.cpu": 2,
       "quotas.0.instance_count": 0
     },
     "items": "quotas"
@@ -347,7 +349,7 @@
       "code": "200",
       "message": "success",
       "requestId": "body-request",
-      "snapshots": [{"snapshotID": "snap", "status": "Available", "sourceSandboxID": "s", "cpuCount": 0.5}]
+      "snapshots": [{"teamID": "t", "snapshotID": "snap", "status": "Available", "sourceSandboxID": "s", "cpuCount": 0.5}]
     },
     "fields": {
       "api_metadata.request_id": "body-request",
@@ -371,7 +373,7 @@
     "fields": {
       "api_metadata.request_id": "body-request",
       "teams.0.team_id": "t",
-      "teams.0.team_name": "from-server",
+      "teams.0.name": "from-server",
       "teams.0.read_only": false
     },
     "items": "teams"
@@ -400,6 +402,7 @@
       "volumes": [
         {
           "volumeID": "vol",
+          "teamID": "t",
           "volumeName": "from-server",
           "storageClass": "OSS",
           "ossVolumeConfig": {"bucketName": "sample", "readOnly": false}
@@ -409,7 +412,7 @@
     "fields": {
       "api_metadata.request_id": "body-request",
       "volumes.0.volume_id": "vol",
-      "volumes.0.volume_name": "from-server",
+      "volumes.0.name": "from-server",
       "volumes.0.storage_class": "OSS",
       "volumes.0.oss_volume_config.bucket_name": "sample",
       "volumes.0.oss_volume_config.read_only": false

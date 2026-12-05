@@ -7,8 +7,7 @@ import httpx
 import pytest
 
 from agent_sandbox_sdk import (
-    AgentSandbox, CloudApiError, CloudResponseContractError, CurrentSandboxConnection,
-    CurrentSandboxInfo, CurrentSandboxPage, DataConnectionUnavailable, PreviewUnsupportedError,
+    AgentSandbox, CloudApiError, CloudResponseContractError, DataConnectionUnavailable, PreviewUnsupportedError,
     UNSET, models,
 )
 from agent_sandbox_sdk import _preview_control
@@ -70,20 +69,23 @@ def test_current_sandbox_lifecycle_uses_only_team_key_and_actual_responses(wire,
         args_sent(wire.sent[-1], method="POST", path="/sandboxes", json_value={
             "templateID": "base", "timeout": 120, "metadata": {"tag": "sample"}, "envVars": {"CASE": "value"},
             "secure": True, "network": {"allowPublicTraffic": False}, "allow_internet_access": False})
-        assert isinstance(sb.result, CurrentSandboxConnection) and sb.team_id == TEAM
-        assert not hasattr(sb.result, "team_id") and sb.result.sandbox_id == "owned"
+        assert type(sb.result) is models.SandboxConnectionResult and sb.team_id == TEAM
+        assert sb.result.sandbox.team_id is UNSET and sb.result.sandbox.sandbox_id == "owned"
+        assert sb.result.sandbox.state is sb.result.sandbox.on_timeout is sb.result.sandbox.auto_resume is UNSET
+        assert sb.result.code is sb.result.message is sb.result.request_id is UNSET
         assert sb.envd_api_url == "https://49983-owned." + DOMAIN and sb.files is not None
         wire.add(200, {"sandboxID": "owned", "state": "snapshot_failed", "metadata": {"tag": "sample"},
                        "clientID": "original", "newField": 7, "templateID": "base"})
         info = await result(sb.get_info(api_headers={"x-request-id": "trace"}))
         args_sent(wire.sent[-1], method="GET", path="/sandboxes/owned")
         assert wire.sent[-1].headers["x-request-id"] == "trace"
-        assert isinstance(info, CurrentSandboxInfo) and info.state == "snapshot_failed" and info.envd_version is UNSET
-        assert (info.extra_fields, info.template_id) == ({"clientID":"original", "newField":7}, "base")
+        assert type(info) is models.SandboxInfo and info.state == "snapshot_failed" and info.team_id is UNSET
+        assert (info.extra_fields, info.template_id) == ({"clientID":"original"}, "base")
         wire.add(204)
         updated = await result(sb.update(timeout=250))
         args_sent(wire.sent[-1], method="POST", path="/sandboxes/owned/timeout", json_value={"timeout": 250})
-        assert isinstance(updated, models.EmptyOperationResult) and updated.api_metadata.status_code == 204
+        assert type(updated) is models.SandboxInfo and updated.api_metadata.status_code == 204
+        assert updated.sandbox_id is updated.timeout is updated.state is UNSET
         wire.add(204)
         rules = {"example.org": [{"transform": {"headers": {"X-Example": "abc"}}}]}
         await result(sb.update(network={"allow_internet_access": False, "allow_out": ["example.org"], "rules": rules}))
@@ -92,12 +94,14 @@ def test_current_sandbox_lifecycle_uses_only_team_key_and_actual_responses(wire,
         wire.add(204)
         paused = await result(sb.pause(memory=True))
         args_sent(wire.sent[-1], method="POST", path="/sandboxes/owned/pause", json_value={"memory": True})
-        assert isinstance(paused, models.EmptyOperationResult)
+        assert type(paused) is models.OperationSuccessResult and paused.code is paused.message is UNSET
         wire.add(201, {**CONNECTED, "envdAccessToken": "refreshed"})
-        assert await result(sb.connect()) is sb and sb.result.envd_access_token == "refreshed"
+        assert await result(sb.connect()) is sb and sb.result.sandbox.access_token == "refreshed"
         args_sent(wire.sent[-1], method="POST", path="/sandboxes/owned/connect", json_value={"timeout":300})
-        wire.add(204)
-        assert isinstance(await result(sb.kill()), models.EmptyOperationResult)
+        wire.add(204, **{"X-Request-Id": "delete-id"})
+        deleted = await result(sb.kill())
+        assert type(deleted) is models.OperationSuccessResult
+        assert deleted.code is deleted.message is UNSET and deleted.request_id == "delete-id"
         args_sent(wire.sent[-1], method="DELETE", path="/sandboxes/owned")
         wire.add(404, {"code": "SandboxExpired", "message": "ended"})
         with pytest.raises(CloudApiError) as exc:
@@ -109,7 +113,7 @@ def test_current_sandbox_lifecycle_uses_only_team_key_and_actual_responses(wire,
         items = await result(page.next_items())
         args_sent(wire.sent[-1], method="GET", path="/v2/sandboxes",
                   query={"state":"snapshotting,terminated", "limit":"8"})
-        assert isinstance(page.last_result, CurrentSandboxPage) and items[0].state == "terminated"
+        assert type(page.last_result) is models.SandboxPage and items[0].state == "terminated"
         wire.add(200, [])
         assert await result(page.next_items()) == [] and not page.has_next
         assert wire.sent[-1].url.params["nextToken"] == "cursor+/=" and len(wire.sent) == 10
@@ -122,11 +126,12 @@ def test_preview_invalid_or_unsupported_inputs_cannot_resolve_a_key_or_send(wire
     resource = cloud.AsyncSandbox if asynchronous else cloud.Sandbox
     for name, positional, kwargs in (
         ("create", ("base",), {"metadata": {"fc.sandbox.id": "other"}}),
+        ("create", ("base",), {"client_token": "once"}),
         ("create", (), {"template_name": "base"}), ("create", ("base",), {"auto_resume": False}),
         ("create", ("base",), {"network": {"rules": {"example.org": [{"transform": {"tls_skip_verify": True}}]}}}), ("update", ("owned",), {"idle_timeout": None}),
         ("update", ("owned",), {"timeout": 200, "network": {"deny_out": []}}),
         ("list", (), {"template_id": "absent"}), ("pause", ("owned",), {"memory": False}),
-        ("connect", ("owned",), {"memory": False}), ("list", (), {"state": ["resuming"]}), ("list", (), {"resource_tags":[{"key":"env","value":"qa"}]}),
+        ("connect", ("owned",), {"memory": False}), ("list", (), {"state": ["resuming"]}), ("list", (), {"resource_tags":[{"tag_key":"env","tag_value":"qa"}]}),
         ("allocate_l4_endpoint", ("owned",), {"internal_port": 8080}),
     ):
         with pytest.raises((PreviewUnsupportedError, ValueError)):
@@ -169,7 +174,7 @@ def test_current_connection_never_infers_data_origin_from_another_host(wire):
     with pytest.raises(CloudResponseContractError) as exc:
         c.Sandbox.create("base", team_id=TEAM)
     assert exc.value.sandbox_id == "created-id"
-    assert handle.result.sandbox_id == "owned"
+    assert handle.result.sandbox.sandbox_id == "owned"
 
 
 def test_direct_key_configuration_requires_its_team_and_single_destination(wire):
@@ -187,112 +192,146 @@ def test_preview_runtime_types_follow_the_current_response():
     from typing import get_args, get_type_hints
     c = client()
     for resource in (c.Sandbox, c.AsyncSandbox):
-        assert get_type_hints(resource.get_info)["return"] is CurrentSandboxInfo
-        assert get_type_hints(resource.update)["return"] is models.EmptyOperationResult
-        assert get_type_hints(resource.pause)["return"] is models.EmptyOperationResult
-        assert get_args(get_type_hints(resource.list)["return"]) == (CurrentSandboxInfo, CurrentSandboxPage)
+        assert get_type_hints(resource.get_info)["return"] is models.SandboxInfo
+        assert get_type_hints(resource.update)["return"] is models.SandboxInfo
+        assert get_type_hints(resource.pause)["return"] is models.OperationSuccessResult
+        assert get_args(get_type_hints(resource.list)["return"]) == (models.SandboxInfo, models.SandboxPage)
 
 
 @pytest.mark.parametrize("asynchronous", [False, True], ids=["sync", "async"])
-def test_current_details_and_list_items_preserve_wire_fields(wire, asynchronous):
-    async def workflow():
-        cloud = client()
-        resource = cloud.AsyncSandbox if asynchronous else cloud.Sandbox
-        headers = {"X-Custom-Header": "sample-header-value"}
-        extra = {
-            "clientID": "client-id", "alias": "demo", "cpuCount": 2, "memoryMB": 2048,
-            "diskSizeMB": 10240, "domain": DOMAIN, "envdAccessToken": "sample-envd-value",
-            "allowInternetAccess": False,
-            "network": {
-                "allowPublicTraffic": False, "httpsPorts": [443], "maskRequestHost": "example.org",
-                "allowOut": ["one.example"], "denyOut": ["192.0.2.1"],
-                "egressProxy": {"address": "proxy.example:1080", "username": "reader"},
-                "rules": {"API.Example": [{"transform": {"headers": headers}}]},
-                "unrecognizedKey": "extension",
-            },
-            "lifecycle": {"autoResume": False, "onTimeout": "future-policy"},
-            "volumeMounts": [{"name": "reports", "path": "/work", "futureFlag": True}],
-        }
-        row = {"sandboxID": "owned", "state": "running", "templateID": "returned", **extra}
+def test_current_receipt_projects_the_canonical_fields(wire, asynchronous):
+    async def run(value):
+        return await value if asynchronous else value
+
+    async def exercise():
+        resource = client().AsyncSandbox if asynchronous else client().Sandbox
+        wire.add(201, {**CONNECTED, "templateID": "returned", "alias": "only-alias", "clientID": "client-id"},
+                 **{"x-request-id": "create-request"})
+        handle = await run(resource.create("requested", team_id=TEAM))
+        receipt = handle.result
+        assert type(receipt) is models.SandboxConnectionResult
+        assert receipt.request_id == receipt.api_metadata.request_id == "create-request"
+        assert receipt.message is receipt.code is UNSET
+        assert receipt.sandbox.template_id == "returned"
+        assert receipt.sandbox.team_id is UNSET and handle.team_id == TEAM
+        assert receipt.sandbox.extra_fields == {"clientID": "client-id", "alias": "only-alias", "envdVersion": "0.5.2"}
+        assert receipt.sandbox.access_token == "instance-token" and handle.traffic_access_token == "traffic-token"
+        assert not hasattr(receipt, "template_id") and not hasattr(receipt.sandbox, "envd_access_token")
+        assert not hasattr(receipt.sandbox, "alias")
+
+        row = {"sandboxID": "owned", "teamID": TEAM, "state": "running", "templateID": "returned",
+               "allowInternetAccess": False, "diskSizeMB": 15_625, "memoryMB": 2_048, "cpuCount": 2,
+               "network": {"allowOut": [], "allowPublicTraffic": False, "maskRequestHost": None,
+                           "rules": {"host": [{"transform": {"headers": {"Authorization": "private-value"}}}]},
+                           "egressProxy": {"password": "private-value"}},
+               "lifecycle": {"onTimeout": "pause", "autoResume": False},
+               "metadata": {"UPPER_key": "zero", "fc.sandbox.private": "hidden"},
+               "envdAccessToken": "no-detail-token"}
         wire.add(200, row)
-        call = resource.get_info("owned", team_id=TEAM)
-        info = await call if asynchronous else call
-        assert info.template_id == "returned"
-        assert (info.client_id, info.alias, info.cpu_count) == ("client-id", "demo", 2)
-        assert (info.memory_mb, info.disk_size_mb) == (2048, 10240)
-        assert info.domain == DOMAIN and info.envd_access_token == "sample-envd-value"
-        assert info.allow_internet_access is False
-        assert info.network.allow_public_traffic is False and info.network.https_ports == [443]
-        assert info.network.mask_request_host == "example.org"
-        assert (info.network.allow_out, info.network.deny_out) == (["one.example"], ["192.0.2.1"])
-        assert info.network.egress_proxy == {"address": "proxy.example:1080", "username": "reader"}
-        assert info.network.rules["API.Example"][0]["transform"]["headers"] == headers
-        assert info.network.extra_fields == {"unrecognizedKey": "extension"}
-        assert info.lifecycle.auto_resume is False and info.lifecycle.on_timeout == "future-policy"
-        assert (info.volume_mounts[0].name, info.volume_mounts[0].path) == ("reports", "/work")
-        assert info.extra_fields == extra
-        assert "sample-envd-value" not in repr(info)
-        assert "sample-header-value" not in repr(info.network)
+        info = await run(handle.get_info())
+        pages = resource.list(team_id=TEAM, next_token=None)
+        wire.add(200, [row])
+        (listed,) = await run(pages.next_items())
+        assert wire.sent[-1].url.params["limit"] == "20"
+        assert set(wire.sent[-1].url.params["state"].split(",")) == {
+            "running", "paused", "snapshotting", "snapshot_failed", "terminated",
+        }
+        assert "nextToken" not in wire.sent[-1].url.params
+        assert pages.last_result.max_results is UNSET
+        for item in (info, listed):
+            assert type(item) is models.SandboxInfo
+            assert (item.sandbox_id, item.team_id, item.template_id, item.state) == ("owned", TEAM, "returned", "running")
+            assert item.cpu == 2 and item.disk_size == 16_384 and item.memory_size is UNSET
+            assert item.extra_fields["memoryMB"] == 2048
+            assert not hasattr(item, "cpu_count") and not hasattr(item, "memory_mb")
+            assert item.network.allow_public_traffic is item.network.allow_internet_access is False
+            assert item.network.mask_request_host is UNSET and item.network.allow_out == []
+            assert item.network.extra_fields == {} and "network" not in item.extra_fields
+            assert item.on_timeout == "pause" and item.auto_resume is False
+            assert item.metadata == {"UPPER_key": "zero"} and "envdAccessToken" not in item.extra_fields
+        wire.add(200, [{"sandboxID": "partial", "state": "future_success", "network": None,
+                        "lifecycle": None, "metadata": None, "cpuCount": 0, "memoryMB": 0}])
+        (partial,) = await run(resource.list(team_id=TEAM).next_items())
+        assert partial.state == "future_success"
+        assert partial.network is partial.team_id is partial.metadata is partial.on_timeout is UNSET
+        assert partial.cpu == partial.memory_size == 0
 
-        page = resource.list(team_id=TEAM)
-        wire.add(200, [
-            {"sandboxID": "listed", "state": "terminated", "cpuCount": 0, "volumeMounts": []},
-            {"sandboxID": "partial", "state": "paused", "domain": None,
-             "allowInternetAccess": None, "network": None, "volumeMounts": None,
-             "lifecycle": {"futureField": 1}},
-        ])
-        items = await page.next_items() if asynchronous else page.next_items()
-        listed, partial = items
-        assert listed.cpu_count == 0 and listed.volume_mounts == []
-        assert listed.client_id is listed.alias is listed.network is listed.lifecycle is UNSET
-        assert partial.domain is partial.allow_internet_access is partial.network is partial.volume_mounts is None
-        assert partial.lifecycle.on_timeout is partial.lifecycle.auto_resume is UNSET
-        assert partial.lifecycle.extra_fields == {"futureField": 1}
-
-    asyncio.run(workflow())
+    asyncio.run(exercise())
 
 
-@pytest.mark.parametrize("wire_name,field,value,error_path", [
-    ("memoryMB", "memory_mb", "sensitive-value", "$.memoryMB"),
-    ("cpuCount", "cpu_count", True, "$.cpuCount"),
-    ("diskSizeMB", "disk_size_mb", 1.0, "$.diskSizeMB"),
-    ("allowInternetAccess", "allow_internet_access", 1, "$.allowInternetAccess"),
-    ("network", "network", "sensitive-value", "$.network"),
-    ("network", "network", {"httpsPorts": [True]}, "$.network.httpsPorts[0]"),
-    ("network", "network", {"allowOut": [False]}, "$.network.allowOut[0]"),
-    ("network", "network", {"egressProxy": {"username": "sensitive-value"}}, "$.network.egressProxy.address"),
-    ("network", "network", {"rules": {"private-host": [{"transform": {"headers": {"private-header": 0}}}]}},
-     "$.network.rules.*[0].transform.headers.*"),
-    ("lifecycle", "lifecycle", {"autoResume": "sensitive-value"}, "$.lifecycle.autoResume"),
-    ("volumeMounts", "volume_mounts", ["sensitive-value"], "$.volumeMounts[0]"),
-    ("volumeMounts", "volume_mounts", [{"path": []}], "$.volumeMounts[0].path"),
+@pytest.mark.parametrize("wire_field,value", [
+    ("memoryMB", "private-value"), ("cpuCount", True), ("diskSizeMB", 1.0),
+    ("allowInternetAccess", 1), ("network", "private-value"), ("network", {"allowOut": [False]}),
+    ("lifecycle", {"autoResume": "private-value"}), ("teamID", "other"), ("state", None),
 ])
-def test_invalid_optional_view_only_fails_when_read(wire, wire_name, field, value, error_path):
-    resource = client().Sandbox
-    row = {"sandboxID": "owned", "state": "running", "templateID": "base",
-           "alias": "readable", wire_name: value}
+def test_invalid_present_fields_cannot_become_a_valid_public_sandbox(wire, wire_field, value):
+    row = {"sandboxID": "owned", "state": "running", wire_field: value}
     wire.add(200, row)
-    info = resource.get_info("owned", team_id=TEAM)
-    wire.add(200, [row, {"sandboxID": "second", "state": "paused"}])
-    first, second = resource.list(team_id=TEAM).next_items()
-    assert second.sandbox_id == "second"
-    for item in (info, first):
-        assert item.template_id == "base" and item.alias == "readable"
-        assert item.extra_fields[wire_name] == value
-        with pytest.raises(CloudResponseContractError) as failure:
-            getattr(item, field)
-        assert failure.value.field_path == error_path
-        assert all(secret not in str(failure.value) for secret in ("sensitive-value", "private-host", "private-header"))
+    with pytest.raises(CloudResponseContractError) as caught:
+        client().Sandbox.get_info("owned", team_id=TEAM)
+    assert "private-value" not in str(caught.value)
 
 
-def test_network_proxy_projects_only_returned_address_and_username(wire):
-    proxy = {"address": "proxy.example:1080", "password": "private-password", "futureSecret": "private-extension"}
-    proxies = [proxy, {**proxy, "username": "reader"}]
-    wire.add(200, [{"sandboxID": "owned", "state": "running", "network": {"egressProxy": item}}
-                   for item in proxies])
-    items = client().Sandbox.list(team_id=TEAM).next_items()
-    assert [item.network.egress_proxy for item in items] == [
-        {"address": "proxy.example:1080"},
-        {"address": "proxy.example:1080", "username": "reader"},
-    ]
-    assert [item.extra_fields["network"]["egressProxy"] for item in items] == proxies
+@pytest.mark.parametrize("missing", ["domain", "envdVersion", "envdAccessToken"])
+def test_malformed_create_retains_the_service_id_for_cleanup(wire, missing):
+    response = dict(CONNECTED)
+    del response[missing]
+    wire.add(201, response)
+    with pytest.raises(CloudResponseContractError) as caught:
+        client().Sandbox.create("base", team_id=TEAM)
+    assert caught.value.sandbox_id == "owned" and caught.value.field_path == "$." + missing
+    wire.add(204)
+    assert client().Sandbox.kill(caught.value.sandbox_id, team_id=TEAM).api_metadata.status_code == 204
+
+
+def test_optional_descriptive_fields_do_not_block_cleanup(wire):
+    resource = client().Sandbox
+    wire.add(201, {**CONNECTED, "templateID": {"malformed": "private-value"}, "alias": None})
+    handle = resource.create("base", team_id=TEAM)
+    assert handle.result.sandbox.template_id is UNSET and handle.result.sandbox.extra_fields["alias"] is None
+    wire.add(204)
+    assert handle.kill().api_metadata.status_code == 204
+
+
+@pytest.mark.parametrize("mode", ["Sandbox", "AsyncSandbox"])
+def test_missing_current_gateway_cannot_fall_back_to_pop(mode):
+    cloud = AgentSandbox(endpoint="https://custom.example.test", credential=Mock())
+    resource = getattr(cloud, mode)
+    with pytest.raises(PreviewUnsupportedError, match="sandbox_endpoint"):
+        result = resource.get_info("s", team_id=TEAM)
+        if mode == "AsyncSandbox":
+            asyncio.run(result)
+    assert not cloud._transport._credential.mock_calls
+
+
+@pytest.mark.parametrize("spelling", ["teamID", "teamId"])
+def test_another_teams_create_receipt_does_not_offer_a_cleanup_id(wire, spelling):
+    wire.add(201, {**CONNECTED, spelling: "elsewhere"})
+    with pytest.raises(CloudResponseContractError) as caught:
+        client().Sandbox.create("base", team_id=TEAM)
+    assert caught.value.field_path == "$." + spelling
+    assert not hasattr(caught.value, "sandbox_id")
+    assert len(wire.sent) == 1
+
+
+@pytest.mark.parametrize("asynchronous", [True, False])
+def test_minimum_and_default_timeout_are_preserved_on_current_service(wire, asynchronous):
+    async def run(call):
+        return await call if asynchronous else call
+
+    async def exercise():
+        resource = client().AsyncSandbox if asynchronous else client().Sandbox
+        for timeout, body in ((0, {}), (1, {"timeout": 60}), (59, {"timeout": 60}), (61, {"timeout": 61})):
+            wire.add(201, CONNECTED)
+            sb = await run(resource.create("base", team_id=TEAM, timeout=timeout))
+            args_sent(wire.sent[-1], method="POST", path="/sandboxes", json_value={
+                "templateID": "base", "secure": True, **body,
+            })
+        wire.add(204)
+        await run(sb.update(timeout=5))
+        args_sent(wire.sent[-1], method="POST", path="/sandboxes/owned/timeout", json_value={"timeout": 60})
+        wire.add(200, CONNECTED)
+        await run(sb.connect(timeout=3))
+        args_sent(wire.sent[-1], method="POST", path="/sandboxes/owned/connect", json_value={"timeout": 60})
+
+    asyncio.run(exercise())
