@@ -2,6 +2,7 @@
 
 | Task | Current entry |
 | --- | --- |
+| Python names for Sandbox connection, detail and list fields | [Decision](notes/implemented/feature/2026-12-05-preview-sandbox-response-names.md), [contract and cloud checks](evidence/verify/2026-12-05-preview-sandbox-response-names.md) |
 | Find a preview method by task or Python object | [Index decision](notes/implemented/process/2026-12-04-preview-method-directory.md), [method and anchor checks](evidence/verify/2026-12-04-preview-method-directory.md) |
 | Run Python in a sandbox from the preview README | [Quickstart decision](notes/implemented/process/2026-12-04-preview-sandbox-quickstart.md), [live output and cleanup](evidence/verify/2026-12-04-preview-sandbox-quickstart.md) |
 | Preview public guides, status filters and distribution descriptions | [Decision](notes/implemented/process/2026-12-04-preview-public-guides.md), [package, navigation and service checks](evidence/verify/2026-12-04-preview-public-guides.md) |

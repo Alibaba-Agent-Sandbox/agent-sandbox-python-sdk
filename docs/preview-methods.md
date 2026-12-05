@@ -106,7 +106,7 @@ print({"sandbox_id": sb.sandbox_id, "domain": sb.result.domain, "envd_version": 
 {'sandbox_id': '<sandbox-id>', 'domain': 'cn-hangzhou.e2b.fc.aliyuncs.com', 'envd_version': '0.6.1'}
 ```
 
-示例使用测试 Team 可访问、支持暂停的二代模板 `python-hello-gen2`。请将 `template_id` 换成你的 Team 可用的模板标识。返回的是绑定该实例的 `Sandbox`。可以直接用 `sb.files` 读写文件。异步创建返回 `AsyncSandbox`。
+示例使用测试 Team 可访问、支持暂停的二代模板 `python-hello-gen2`。请将 `template_id` 换成你的 Team 可用的模板标识。通过 `sb.result.template_id` 可以读取创建响应中的 `templateID`。服务可能在这个字段返回 `base` 等模板标识。返回的实例可直接用 `sb.files` 读写文件。异步创建返回 `AsyncSandbox`。
 
 服务调用 `POST /sandboxes`。返回类型为 `Sandbox / AsyncSandbox`。
 
@@ -310,7 +310,7 @@ print({"sandbox_id": connected.sandbox_id, "envd_version": connected.result.envd
 {'sandbox_id': '<sandbox-id>', 'envd_version': '0.6.1', 'same_object': True}
 ```
 
-同一实例恢复后，`get_info().state` 为 `running`，并读回了暂停前写入的文件内容 `preview-data`。
+同一实例恢复后，`get_info().state` 为 `running`，并读回了暂停前写入的文件内容 `preview-data`。按 ID 重连时也可从 `connected.result.template_id` 读取本次连接响应的模板标识。
 
 服务调用 `POST /sandboxes/{sandboxID}/connect`。返回类型为 `Sandbox / AsyncSandbox`。
 
@@ -3096,7 +3096,7 @@ print({"sandbox_id": connection.sandbox_id, "domain": connection.domain,
 {'sandbox_id': '<sandbox-id>', 'domain': 'cn-hangzhou.e2b.fc.aliyuncs.com', 'envd_version': '0.6.1'}
 ```
 
-`response_json` 是现行服务返回的同一实例的创建、详情或连接响应，需要包含 `sandboxID`、`domain`、`envdVersion` 和 `envdAccessToken`。本例取自实际控制响应；打印的字段不含令牌。
+`response_json` 是现行服务返回的同一实例的创建、详情或连接响应，需要包含 `sandboxID`、`domain`、`envdVersion` 和 `envdAccessToken`。用 `connection.template_id`、`connection.client_id` 和 `connection.alias` 可读取同一响应中的 `templateID`、`clientID` 和 `alias`。这三项缺失时为 `UNSET`，显式 JSON 空值为 `None`。
 
 ## 嵌套输入字段
 
@@ -3167,7 +3167,24 @@ print({"sandbox_id": connection.sandbox_id, "domain": connection.domain,
 
 | 类型 | 读取方式与字段 |
 | --- | --- |
-| `CurrentSandboxInfo` | `client.Sandbox.get_info(sandbox_id, team_id=team_id)` 返回一条详情，`pages.next_items()` 返回这类条目的列表。`sandbox_id`、`state` 均为 `str`。`template_id`、`started_at`、`end_at`、`envd_version` 在服务返回时为 `str`。`metadata` 可以是 `dict[str, str]` 或显式 `None`。这些可选字段缺失时为 `UNSET`。 |
+| `CurrentSandboxInfo` | `client.Sandbox.get_info(sandbox_id, team_id=team_id)` 返回一条详情，`pages.next_items()` 返回这类条目的列表。`sandbox_id`、`state` 均为 `str`。可按服务返回的内容读取 `template_id`、`client_id`、`alias`、`started_at`、`end_at`、`envd_version`、`metadata`，以及整数 `cpu_count`、`memory_mb`、`disk_size_mb`。若有挂载，`volume_mounts` 的每项可读 `name` 和 `path`。 |
+| 详情中的连接和策略字段 | 按服务实际返回读取 `domain`、`envd_access_token`、`allow_internet_access`、`network` 和 `lifecycle`。例如 `info.network.allow_public_traffic`、`info.lifecycle.on_timeout`。可选字段缺失时为 `UNSET`。网络规则的域名和 HTTP Header 保留原始拼写。 |
 | `CurrentSandboxPage` | 取页后用 `pages.last_result` 读取整页。`sandboxes` 为 `list[CurrentSandboxInfo]`。`next_token` 保存服务响应头 `x-next-token` 的字符串值，缺少该头时为 `UNSET`。后续取页由分页器处理。 |
 
-两个结果类型均提供 `api_metadata`，可读取 HTTP `status_code`、`headers` 和可选的 `request_id`。条目中超出上述字段的服务属性保存在 `extra_fields`，键保留服务原始拼写。
+E2B 2.51.0 将 `memoryMB` 和 `diskSizeMB` 的单位定义为 MiB。SDK 原样返回这两个整数。两个结果类型均提供 `api_metadata`，可读取 HTTP `status_code`、`headers` 和可选的 `request_id`。服务扩展字段及以前通过 `extra_fields` 读取的值继续使用原始拼写，例如 `info.extra_fields["cpuCount"]`。
+
+在杭州使用 `template_id="base"` 创建实例后，读取创建回执和同一实例的详情。
+
+```python
+print(sb.result.template_id)
+info = client.Sandbox.get_info(sandbox_id=sb.sandbox_id, team_id=team_id)
+print({"template_id": info.template_id, "cpu_count": info.cpu_count,
+       "memory_mb": info.memory_mb, "disk_size_mb": info.disk_size_mb})
+```
+
+本次运行输出
+
+```text
+base
+{'template_id': 'base', 'cpu_count': 2, 'memory_mb': 2048, 'disk_size_mb': 10240}
+```

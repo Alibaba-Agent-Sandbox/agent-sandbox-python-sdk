@@ -191,3 +191,108 @@ def test_preview_runtime_types_follow_the_current_response():
         assert get_type_hints(resource.update)["return"] is models.EmptyOperationResult
         assert get_type_hints(resource.pause)["return"] is models.EmptyOperationResult
         assert get_args(get_type_hints(resource.list)["return"]) == (CurrentSandboxInfo, CurrentSandboxPage)
+
+
+@pytest.mark.parametrize("asynchronous", [False, True], ids=["sync", "async"])
+def test_current_details_and_list_items_preserve_wire_fields(wire, asynchronous):
+    async def workflow():
+        cloud = client()
+        resource = cloud.AsyncSandbox if asynchronous else cloud.Sandbox
+        headers = {"X-Custom-Header": "sample-header-value"}
+        extra = {
+            "clientID": "client-id", "alias": "demo", "cpuCount": 2, "memoryMB": 2048,
+            "diskSizeMB": 10240, "domain": DOMAIN, "envdAccessToken": "sample-envd-value",
+            "allowInternetAccess": False,
+            "network": {
+                "allowPublicTraffic": False, "httpsPorts": [443], "maskRequestHost": "example.org",
+                "allowOut": ["one.example"], "denyOut": ["192.0.2.1"],
+                "egressProxy": {"address": "proxy.example:1080", "username": "reader"},
+                "rules": {"API.Example": [{"transform": {"headers": headers}}]},
+                "unrecognizedKey": "extension",
+            },
+            "lifecycle": {"autoResume": False, "onTimeout": "future-policy"},
+            "volumeMounts": [{"name": "reports", "path": "/work", "futureFlag": True}],
+        }
+        row = {"sandboxID": "owned", "state": "running", "templateID": "returned", **extra}
+        wire.add(200, row)
+        call = resource.get_info("owned", team_id=TEAM)
+        info = await call if asynchronous else call
+        assert info.template_id == "returned"
+        assert (info.client_id, info.alias, info.cpu_count) == ("client-id", "demo", 2)
+        assert (info.memory_mb, info.disk_size_mb) == (2048, 10240)
+        assert info.domain == DOMAIN and info.envd_access_token == "sample-envd-value"
+        assert info.allow_internet_access is False
+        assert info.network.allow_public_traffic is False and info.network.https_ports == [443]
+        assert info.network.mask_request_host == "example.org"
+        assert (info.network.allow_out, info.network.deny_out) == (["one.example"], ["192.0.2.1"])
+        assert info.network.egress_proxy == {"address": "proxy.example:1080", "username": "reader"}
+        assert info.network.rules["API.Example"][0]["transform"]["headers"] == headers
+        assert info.network.extra_fields == {"unrecognizedKey": "extension"}
+        assert info.lifecycle.auto_resume is False and info.lifecycle.on_timeout == "future-policy"
+        assert (info.volume_mounts[0].name, info.volume_mounts[0].path) == ("reports", "/work")
+        assert info.extra_fields == extra
+        assert "sample-envd-value" not in repr(info)
+        assert "sample-header-value" not in repr(info.network)
+
+        page = resource.list(team_id=TEAM)
+        wire.add(200, [
+            {"sandboxID": "listed", "state": "terminated", "cpuCount": 0, "volumeMounts": []},
+            {"sandboxID": "partial", "state": "paused", "domain": None,
+             "allowInternetAccess": None, "network": None, "volumeMounts": None,
+             "lifecycle": {"futureField": 1}},
+        ])
+        items = await page.next_items() if asynchronous else page.next_items()
+        listed, partial = items
+        assert listed.cpu_count == 0 and listed.volume_mounts == []
+        assert listed.client_id is listed.alias is listed.network is listed.lifecycle is UNSET
+        assert partial.domain is partial.allow_internet_access is partial.network is partial.volume_mounts is None
+        assert partial.lifecycle.on_timeout is partial.lifecycle.auto_resume is UNSET
+        assert partial.lifecycle.extra_fields == {"futureField": 1}
+
+    asyncio.run(workflow())
+
+
+@pytest.mark.parametrize("wire_name,field,value,error_path", [
+    ("memoryMB", "memory_mb", "sensitive-value", "$.memoryMB"),
+    ("cpuCount", "cpu_count", True, "$.cpuCount"),
+    ("diskSizeMB", "disk_size_mb", 1.0, "$.diskSizeMB"),
+    ("allowInternetAccess", "allow_internet_access", 1, "$.allowInternetAccess"),
+    ("network", "network", "sensitive-value", "$.network"),
+    ("network", "network", {"httpsPorts": [True]}, "$.network.httpsPorts[0]"),
+    ("network", "network", {"allowOut": [False]}, "$.network.allowOut[0]"),
+    ("network", "network", {"egressProxy": {"username": "sensitive-value"}}, "$.network.egressProxy.address"),
+    ("network", "network", {"rules": {"private-host": [{"transform": {"headers": {"private-header": 0}}}]}},
+     "$.network.rules.*[0].transform.headers.*"),
+    ("lifecycle", "lifecycle", {"autoResume": "sensitive-value"}, "$.lifecycle.autoResume"),
+    ("volumeMounts", "volume_mounts", ["sensitive-value"], "$.volumeMounts[0]"),
+    ("volumeMounts", "volume_mounts", [{"path": []}], "$.volumeMounts[0].path"),
+])
+def test_invalid_optional_view_only_fails_when_read(wire, wire_name, field, value, error_path):
+    resource = client().Sandbox
+    row = {"sandboxID": "owned", "state": "running", "templateID": "base",
+           "alias": "readable", wire_name: value}
+    wire.add(200, row)
+    info = resource.get_info("owned", team_id=TEAM)
+    wire.add(200, [row, {"sandboxID": "second", "state": "paused"}])
+    first, second = resource.list(team_id=TEAM).next_items()
+    assert second.sandbox_id == "second"
+    for item in (info, first):
+        assert item.template_id == "base" and item.alias == "readable"
+        assert item.extra_fields[wire_name] == value
+        with pytest.raises(CloudResponseContractError) as failure:
+            getattr(item, field)
+        assert failure.value.field_path == error_path
+        assert all(secret not in str(failure.value) for secret in ("sensitive-value", "private-host", "private-header"))
+
+
+def test_network_proxy_projects_only_returned_address_and_username(wire):
+    proxy = {"address": "proxy.example:1080", "password": "private-password", "futureSecret": "private-extension"}
+    proxies = [proxy, {**proxy, "username": "reader"}]
+    wire.add(200, [{"sandboxID": "owned", "state": "running", "network": {"egressProxy": item}}
+                   for item in proxies])
+    items = client().Sandbox.list(team_id=TEAM).next_items()
+    assert [item.network.egress_proxy for item in items] == [
+        {"address": "proxy.example:1080"},
+        {"address": "proxy.example:1080", "username": "reader"},
+    ]
+    assert [item.extra_fields["network"]["egressProxy"] for item in items] == proxies

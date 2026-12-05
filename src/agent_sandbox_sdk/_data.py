@@ -1,7 +1,7 @@
 """Bind E2B's data clients locally to a single verified Sandbox connection."""
 
 import re
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from ipaddress import ip_address
 from typing import Generic, Mapping, Optional, TypeVar, Union
 from urllib.parse import urlsplit
@@ -20,7 +20,11 @@ from e2b.sandbox_sync.filesystem.filesystem import Filesystem
 from packaging.version import InvalidVersion, Version
 
 from . import _version
+from ._common import UNSET, UnsetType
 from ._models import SandboxConnectionInfo, SandboxConnectionResult
+
+
+_INVALID_IDENTITY = object()
 
 
 class DataConnectionUnavailable(Exception):
@@ -96,13 +100,32 @@ def _check_routing(origin: Optional[str], direct: Optional[str], sandbox_id: str
 
 @dataclass(frozen=True, kw_only=True, repr=False)
 class CurrentSandboxConnection:
-    """Data credentials issued by the current Express control API (preview only)."""
+    """Instance connection and identity fields returned by the current Express control API."""
 
     sandbox_id: str
     domain: str
     envd_version: str
     envd_access_token: str
     traffic_access_token: Optional[str] = None
+    _identity: dict[str, object] = field(default_factory=dict, init=False, compare=False)
+
+    def _identity_text(self, wire: str) -> Union[str, None, UnsetType]:
+        value = self._identity.get(wire, UNSET)
+        if isinstance(value, (str, UnsetType)) or value is None:
+            return value
+        raise ValueError(f"invalid current Sandbox response field: {wire}")
+
+    @property
+    def template_id(self) -> Union[str, None, UnsetType]:
+        return self._identity_text("templateID")
+
+    @property
+    def client_id(self) -> Union[str, None, UnsetType]:
+        return self._identity_text("clientID")
+
+    @property
+    def alias(self) -> Union[str, None, UnsetType]:
+        return self._identity_text("alias")
 
     @classmethod
     def from_response(
@@ -122,9 +145,15 @@ class CurrentSandboxConnection:
         traffic = response.get("trafficAccessToken")
         if traffic is not None and not isinstance(traffic, str):
             raise ValueError("invalid current Sandbox response field: trafficAccessToken")
-        return cls(sandbox_id=values["sandboxID"], domain=values["domain"],
-                   envd_version=values["envdVersion"], envd_access_token=values["envdAccessToken"],
-                   traffic_access_token=traffic)
+        connection = cls(sandbox_id=values["sandboxID"], domain=values["domain"],
+                         envd_version=values["envdVersion"], envd_access_token=values["envdAccessToken"],
+                         traffic_access_token=traffic)
+        # A malformed descriptive field must still leave the created instance usable for cleanup.
+        for wire in ("templateID", "clientID", "alias"):
+            if wire in response:
+                value = response[wire]
+                connection._identity[wire] = value if isinstance(value, str) or value is None else _INVALID_IDENTITY
+        return connection
 
 
 class _DataConfig(ConnectionConfig):
