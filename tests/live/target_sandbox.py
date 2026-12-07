@@ -1,7 +1,8 @@
 """Exercise a disposable 0.0.1 POP sandbox and its native envd data plane.
 
-Use a Team and template permitted for testing. Supply the verified envd version
-and route pattern for that template/deployment. Each run creates one instance.
+Use a Team and template permitted for testing. The default exercises data
+methods directly on the created and reconnected handles. For a custom route,
+supply its verified envd version and origin together. Each run creates one instance.
 No API keys, envd tokens, signed URLs or customer identifiers are logged.
 """
 import argparse
@@ -53,8 +54,17 @@ async def confirm_deleted(resource, team, sandbox_id):
 async def main(args):
     if not __debug__:
         raise ValueError("run without Python optimization")
+    if bool(args.envd_version) != bool(args.envd_origin):
+        raise ValueError("--envd-version and --envd-origin must be supplied together")
     client = AgentSandbox(endpoint=args.endpoint, request_timeout=30)
     resource = client.Sandbox if args.mode == "sync" else client.AsyncSandbox
+
+    def data_handle(sandbox):
+        if not args.envd_origin:
+            return sandbox
+        origin = args.envd_origin.format(sandbox_id=sandbox.sandbox_id)
+        return resource(connection=sandbox.result, envd_version=args.envd_version, envd_url=origin)
+
     marker = uuid4().hex
     # Confirm the target has the requested revision and permits reads before a write.
     await resolve(resource.list(team_id=args.team_id, max_results=1).next_items())
@@ -76,13 +86,12 @@ async def main(args):
         info = await resolve(sb.get_info())
         assert info.sandbox_id == sb.sandbox_id and info.team_id == args.team_id and info.metadata["sdk_test"] == marker
         owned = info.sandbox_id
-        connected = await resolve(sb.connect(timeout=240))
-        assert connected is sb and sb.result.sandbox.sandbox_id == owned
-        origin = args.envd_origin.format(sandbox_id=owned)
-        data = resource(connection=sb.result, envd_version=args.envd_version, envd_url=origin)
         path = "/tmp/sdk-test-" + marker
         expected = b"target-sdk\n"
-        await resolve(data.files.write(path, expected))
+        await resolve(data_handle(sb).files.write(path, expected))
+        connected = await resolve(sb.connect(timeout=240))
+        assert connected is sb and sb.result.sandbox.sandbox_id == owned
+        data = data_handle(connected)
         actual = await resolve(data.files.read(path, format="bytes"))
         assert bytes(actual) == expected
         command = await resolve(data.commands.run("printf agent-sandbox-sdk", timeout=10))
@@ -113,9 +122,8 @@ if __name__ == "__main__":
     parser.add_argument("--endpoint", required=True)
     parser.add_argument("--team-id", required=True)
     parser.add_argument("--template-id", required=True)
-    parser.add_argument("--envd-version", required=True)
-    parser.add_argument("--envd-origin", required=True,
-                        help="verified HTTPS gateway origin, optionally containing {sandbox_id}")
+    parser.add_argument("--envd-version", help="confirmed envd version for an explicit origin")
+    parser.add_argument("--envd-origin", help="verified envd origin, optionally containing {sandbox_id}")
     parser.add_argument("--mode", choices=("sync", "async"), required=True)
     try:
         asyncio.run(main(parser.parse_args()))

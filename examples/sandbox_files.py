@@ -1,4 +1,4 @@
-"""Round-trip a local file through an existing sandbox using verified envd connection details."""
+"""Round-trip a local file through an existing sandbox using its Sandbox ID."""
 
 import argparse
 import os
@@ -14,13 +14,8 @@ def main() -> None:
     parser.add_argument("destination", type=Path, help="New local file for the download")
     args = parser.parse_args()
     client = AgentSandbox(endpoint=os.environ["SANDBOX_POP_ENDPOINT"])
-    control = client.Sandbox.connect(
+    sb = client.Sandbox.connect(
         sandbox_id=os.environ["SANDBOX_ID"], team_id=os.environ["SANDBOX_TEAM_ID"]
-    )
-    sb = client.Sandbox(
-        connection=control.result,
-        envd_version=os.environ["SANDBOX_ENVD_VERSION"],
-        envd_url=os.environ["SANDBOX_ENVD_URL"],
     )
     with FileContent.open(args.source) as source:
         uploaded = sb.files.write(args.remote, source)

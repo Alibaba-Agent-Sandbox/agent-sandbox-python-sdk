@@ -377,13 +377,13 @@ def _arguments(client, action, arguments):
     return {**_prepare(action, arguments), "request_timeout": timeout, "headers": headers}
 
 
-def _finish(cls, action, arguments, response):
-    result = _result(action, response)
-    if action in {"CreateSandbox", "ConnectSandbox"}:
-        sandbox_id = arguments.get("sandbox_id", UNSET)
-        return cls._from_control_result(result, team_id=arguments["team_id"],
-                                        sandbox_id=None if sandbox_id is UNSET else sandbox_id)
-    return result
+_SANDBOX_CONNECTION_ACTIONS = {"CreateSandbox", "ConnectSandbox"}
+
+
+def _sandbox_handle(cls, arguments, result):
+    sandbox_id = arguments.get("sandbox_id", UNSET)
+    return cls._from_control_result(result, team_id=arguments["team_id"],
+                                    sandbox_id=None if sandbox_id is UNSET else sandbox_id)
 
 
 def invoke(cls, action, arguments):
@@ -393,7 +393,12 @@ def invoke(cls, action, arguments):
         response = client._transport.request(action, **options)
     except httpx.TransportError as error:
         raise CloudApiError(message="Cloud request transport failed", cause=error) from None
-    return _finish(cls, action, arguments, response)
+    result = _result(action, response)
+    if action in _SANDBOX_CONNECTION_ACTIONS:
+        sandbox = _sandbox_handle(cls, arguments, result)
+        sandbox._discover_envd_version(options["request_timeout"])
+        return sandbox
+    return result
 
 
 async def invoke_async(cls, action, arguments):
@@ -403,7 +408,12 @@ async def invoke_async(cls, action, arguments):
         response = await client._transport.request_async(action, **options)
     except httpx.TransportError as error:
         raise CloudApiError(message="Cloud request transport failed", cause=error) from None
-    return _finish(cls, action, arguments, response)
+    result = _result(action, response)
+    if action in _SANDBOX_CONNECTION_ACTIONS:
+        sandbox = _sandbox_handle(cls, arguments, result)
+        await sandbox._discover_envd_version(options["request_timeout"])
+        return sandbox
+    return result
 
 
 def paginator(cls, action, arguments, *, asynchronous):

@@ -2,6 +2,7 @@
 
 | Task | Current entry |
 | --- | --- |
+| Regional Sandbox data binding, user guides and readiness | [Decision](notes/implemented/feature/2026-12-07-gen2-candidate-connection.md), [actual candidate scope and results](evidence/verify/2026-12-07-gen2-candidate-connection.md) |
 | Decode created resource representations and clarify snapshot eligibility | [Decision](notes/implemented/feature/2026-12-07-created-resource-receipts.md), [installed-wheel tests and regional reads](evidence/verify/2026-12-07-created-resource-receipts.md) |
 | Second-generation templates, snapshot eligibility, pause receipts and terminal checks | [Decision](notes/implemented/process/2026-12-07-generation-two-migration.md), [installed SDK examples](evidence/verify/2026-12-07-generation-two-migration.md) |
 | Migrate from the tested preview to the December control API | [Decision](notes/implemented/process/2026-12-05-preview-migration-retest.md), [verification](evidence/verify/2026-12-05-preview-migration-retest.md) |

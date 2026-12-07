@@ -1,0 +1,374 @@
+{
+  "scope": "real current control and guest; target POP envelope supplied in memory",
+  "region": "cn-hangzhou",
+  "worker_credentials": "only the owned instance access token",
+  "modes": {
+    "sync": [
+      {
+        "observed": "first",
+        "return_type": "Sandbox",
+        "commands_type": "Commands",
+        "files_type": "Filesystem",
+        "healthy": true
+      },
+      {
+        "observed": "files.write",
+        "type": "WriteInfo",
+        "path": "/tmp/target-sdk-bridge-sync"
+      },
+      {
+        "current_connect_http": 200,
+        "same_token_value": true
+      },
+      {
+        "observed": "files.read_after_connect",
+        "type": "bytearray",
+        "hex": "66726f6d2073796e6300ff0a"
+      },
+      {
+        "observed": "commands.run",
+        "type": "CommandResult",
+        "stdout": "bridge-sync",
+        "stderr": "",
+        "exit_code": 0
+      },
+      {
+        "worker_exit": 0
+      }
+    ],
+    "async": [
+      {
+        "current_connect_http": 200,
+        "same_token_value": true
+      },
+      {
+        "observed": "first",
+        "return_type": "AsyncSandbox",
+        "commands_type": "Commands",
+        "files_type": "Filesystem",
+        "healthy": true
+      },
+      {
+        "observed": "other_process_file",
+        "type": "bytearray",
+        "hex": "66726f6d2073796e6300ff0a"
+      },
+      {
+        "observed": "files.write",
+        "type": "WriteInfo",
+        "path": "/tmp/target-sdk-bridge-async"
+      },
+      {
+        "current_connect_http": 200,
+        "same_token_value": true
+      },
+      {
+        "observed": "files.read_after_connect",
+        "type": "bytearray",
+        "hex": "66726f6d206173796e6300ff0a"
+      },
+      {
+        "observed": "commands.run",
+        "type": "CommandResult",
+        "stdout": "bridge-async",
+        "stderr": "",
+        "exit_code": 0
+      },
+      {
+        "worker_exit": 0
+      }
+    ]
+  },
+  "current_create_http": 201,
+  "independent_detail_http": 200,
+  "current_envd_version": "0.6.1",
+  "delete_http": 204,
+  "independent_post_delete": 404,
+  "wheel_sha256": "6639278f43d23e43f561f40b240d585a86e2e5b6bad4dbeab15e369c6249d063",
+  "target_pop_reads": {
+    "sync": [
+      {
+        "action": "ListTeams",
+        "code": "InvalidVersion",
+        "direction": "sync",
+        "http": 400,
+        "method": "Team.list",
+        "stage": "read",
+        "verdict": "CLOUD_ERROR",
+        "version": "0.0.1"
+      },
+      {
+        "action": "GetTeam",
+        "code": "InvalidVersion",
+        "direction": "sync",
+        "http": 400,
+        "method": "Team.get_info",
+        "stage": "read",
+        "verdict": "CLOUD_ERROR",
+        "version": "0.0.1"
+      },
+      {
+        "action": "ListQuota",
+        "code": "InvalidVersion",
+        "direction": "sync",
+        "http": 400,
+        "method": "Quota.list",
+        "stage": "read",
+        "verdict": "CLOUD_ERROR",
+        "version": "0.0.1"
+      },
+      {
+        "action": "GetTeamQuota",
+        "code": "InvalidVersion",
+        "direction": "sync",
+        "http": 400,
+        "method": "Quota.get_info",
+        "stage": "read",
+        "verdict": "CLOUD_ERROR",
+        "version": "0.0.1"
+      },
+      {
+        "action": "ListApiKeys",
+        "code": "InvalidVersion",
+        "direction": "sync",
+        "http": 400,
+        "method": "ApiKey.list",
+        "stage": "read",
+        "verdict": "CLOUD_ERROR",
+        "version": "0.0.1"
+      },
+      {
+        "action": "ListVolumes",
+        "code": "InvalidVersion",
+        "direction": "sync",
+        "http": 400,
+        "method": "Volume.list",
+        "stage": "read",
+        "verdict": "CLOUD_ERROR",
+        "version": "0.0.1"
+      },
+      {
+        "action": "ListSnapshots",
+        "code": "InvalidVersion",
+        "direction": "sync",
+        "http": 400,
+        "method": "Snapshot.list",
+        "stage": "read",
+        "verdict": "CLOUD_ERROR",
+        "version": "0.0.1"
+      },
+      {
+        "action": "ListTemplateCache",
+        "code": "InvalidVersion",
+        "direction": "sync",
+        "http": 400,
+        "method": "TemplateCache.list",
+        "stage": "read",
+        "verdict": "CLOUD_ERROR",
+        "version": "0.0.1"
+      },
+      {
+        "action": "ListWarmPools",
+        "code": "InvalidVersion",
+        "direction": "sync",
+        "http": 400,
+        "method": "WarmPool.list",
+        "stage": "read",
+        "verdict": "CLOUD_ERROR",
+        "version": "0.0.1"
+      },
+      {
+        "action": "ListTemplates",
+        "code": "InvalidVersion",
+        "direction": "sync",
+        "http": 400,
+        "method": "Template.list",
+        "stage": "read",
+        "verdict": "CLOUD_ERROR",
+        "version": "0.0.1"
+      },
+      {
+        "action": "ListSandboxes",
+        "code": "InvalidVersion",
+        "direction": "sync",
+        "http": 400,
+        "method": "Sandbox.list",
+        "stage": "read",
+        "verdict": "CLOUD_ERROR",
+        "version": "0.0.1"
+      },
+      {
+        "action": "GetTemplate",
+        "code": "InvalidVersion",
+        "direction": "sync",
+        "http": 400,
+        "method": "Template.get_info",
+        "stage": "known-template-read",
+        "verdict": "CLOUD_ERROR",
+        "version": "0.0.1"
+      },
+      {
+        "action": "DescribeTemplateCache",
+        "code": "InvalidVersion",
+        "direction": "sync",
+        "http": 400,
+        "method": "TemplateCache.get_info",
+        "stage": "known-template-read",
+        "verdict": "CLOUD_ERROR",
+        "version": "0.0.1"
+      },
+      {
+        "action": "DescribeWarmPool",
+        "code": "InvalidVersion",
+        "direction": "sync",
+        "http": 400,
+        "method": "WarmPool.get_info",
+        "stage": "known-template-read",
+        "verdict": "CLOUD_ERROR",
+        "version": "0.0.1"
+      }
+    ],
+    "async": [
+      {
+        "action": "ListTeams",
+        "code": "InvalidVersion",
+        "direction": "async",
+        "http": 400,
+        "method": "Team.list",
+        "stage": "read",
+        "verdict": "CLOUD_ERROR",
+        "version": "0.0.1"
+      },
+      {
+        "action": "GetTeam",
+        "code": "InvalidVersion",
+        "direction": "async",
+        "http": 400,
+        "method": "Team.get_info",
+        "stage": "read",
+        "verdict": "CLOUD_ERROR",
+        "version": "0.0.1"
+      },
+      {
+        "action": "ListQuota",
+        "code": "InvalidVersion",
+        "direction": "async",
+        "http": 400,
+        "method": "Quota.list",
+        "stage": "read",
+        "verdict": "CLOUD_ERROR",
+        "version": "0.0.1"
+      },
+      {
+        "action": "GetTeamQuota",
+        "code": "InvalidVersion",
+        "direction": "async",
+        "http": 400,
+        "method": "Quota.get_info",
+        "stage": "read",
+        "verdict": "CLOUD_ERROR",
+        "version": "0.0.1"
+      },
+      {
+        "action": "ListApiKeys",
+        "code": "InvalidVersion",
+        "direction": "async",
+        "http": 400,
+        "method": "ApiKey.list",
+        "stage": "read",
+        "verdict": "CLOUD_ERROR",
+        "version": "0.0.1"
+      },
+      {
+        "action": "ListVolumes",
+        "code": "InvalidVersion",
+        "direction": "async",
+        "http": 400,
+        "method": "Volume.list",
+        "stage": "read",
+        "verdict": "CLOUD_ERROR",
+        "version": "0.0.1"
+      },
+      {
+        "action": "ListSnapshots",
+        "code": "InvalidVersion",
+        "direction": "async",
+        "http": 400,
+        "method": "Snapshot.list",
+        "stage": "read",
+        "verdict": "CLOUD_ERROR",
+        "version": "0.0.1"
+      },
+      {
+        "action": "ListTemplateCache",
+        "code": "InvalidVersion",
+        "direction": "async",
+        "http": 400,
+        "method": "TemplateCache.list",
+        "stage": "read",
+        "verdict": "CLOUD_ERROR",
+        "version": "0.0.1"
+      },
+      {
+        "action": "ListWarmPools",
+        "code": "InvalidVersion",
+        "direction": "async",
+        "http": 400,
+        "method": "WarmPool.list",
+        "stage": "read",
+        "verdict": "CLOUD_ERROR",
+        "version": "0.0.1"
+      },
+      {
+        "action": "ListTemplates",
+        "code": "InvalidVersion",
+        "direction": "async",
+        "http": 400,
+        "method": "Template.list",
+        "stage": "read",
+        "verdict": "CLOUD_ERROR",
+        "version": "0.0.1"
+      },
+      {
+        "action": "ListSandboxes",
+        "code": "InvalidVersion",
+        "direction": "async",
+        "http": 400,
+        "method": "Sandbox.list",
+        "stage": "read",
+        "verdict": "CLOUD_ERROR",
+        "version": "0.0.1"
+      },
+      {
+        "action": "GetTemplate",
+        "code": "InvalidVersion",
+        "direction": "async",
+        "http": 400,
+        "method": "Template.get_info",
+        "stage": "known-template-read",
+        "verdict": "CLOUD_ERROR",
+        "version": "0.0.1"
+      },
+      {
+        "action": "DescribeTemplateCache",
+        "code": "InvalidVersion",
+        "direction": "async",
+        "http": 400,
+        "method": "TemplateCache.get_info",
+        "stage": "known-template-read",
+        "verdict": "CLOUD_ERROR",
+        "version": "0.0.1"
+      },
+      {
+        "action": "DescribeWarmPool",
+        "code": "InvalidVersion",
+        "direction": "async",
+        "http": 400,
+        "method": "WarmPool.get_info",
+        "stage": "known-template-read",
+        "verdict": "CLOUD_ERROR",
+        "version": "0.0.1"
+      }
+    ]
+  }
+}
