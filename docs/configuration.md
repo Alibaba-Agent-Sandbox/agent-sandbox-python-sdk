@@ -42,6 +42,32 @@ client = AgentSandbox(
 
 更新实例的 `network` 会替换整组网络规则，请同时传入需要保留的配置。[Sandbox 参数与返回](preview-methods.md#sandbox)
 
+## 使用出口 VPC
+
+要让实例访问私网资源，在 `egress_vpc_config` 中填写同地域的 VPC、交换机和安全组 ID。
+
+```python
+sb = client.Sandbox.create(
+    template_id=template_id, team_id=team_id,
+    egress_vpc_config={"vpc_id": vpc_id, "v_switch_ids": [v_switch_id],
+                       "security_group_id": security_group_id},
+    network={"allow_public_traffic": False},
+)
+try:
+    result = sb.commands.run("printf 'SDK-EGRESS-CMD\\n'", timeout=8, request_timeout=5)
+    print(result.exit_code, repr(result.stdout))
+finally:
+    sb.kill()
+```
+
+**杭州二代实例实测输出**
+
+```text
+0 'SDK-EGRESS-CMD\n'
+```
+
+从 VPC 内连接沙箱的 TCP 服务时，另需在创建时指定 `ingress_vpc_config` 并申请端口。
+
 ## 原生 POP 操作
 
 以下任务直接使用阿里云 POP API。

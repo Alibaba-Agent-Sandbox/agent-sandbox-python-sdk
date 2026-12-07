@@ -33,6 +33,38 @@ finally:
 
 要保留文件和进程，可以暂停支持完整暂停的实例，稍后重连。用 `sb.pause()` 暂停，用 `sb.connect()` 恢复，恢复后继续从 `sb.files` 读取文件。若要让 VPC 中的其他客户端访问实例内的 TCP 服务，还需在账号开通入站 VPC，并在创建实例时配置它。[模板管理](preview-methods.md#template) · [四层端点](preview-methods.md#sandboxallocate_l4_endpoint) · [Sandbox 状态说明](sandbox-states.md)
 
+## 从快照恢复文件
+
+在自己的临时实例 `sb` 上独立运行此例。`marker` 填一个新的快照名称，`team_name` 填该实例所属 Team 的名称。先写入文件，再创建快照。
+
+```python
+sb.files.write("/tmp/sdk-gen2-roundtrip", b"hello from the snapshot\n")
+result = client.Snapshot.create(
+    team_id=team_id, sandbox_id=sb.sandbox_id, name=marker, request_timeout=90,
+)
+snapshot_id = result.snapshot.snapshot_id
+```
+
+`client.Snapshot.get_info(snapshot_id, team_id=team_id).snapshot.status` 为 `"Available"` 后，可以按快照全名创建另一个实例。
+
+```python
+copy = client.Sandbox.create(team_id=team_id, snapshot_name=f"{team_name}/{marker}", timeout=480)
+try:
+    print(copy.sandbox_id != sb.sandbox_id)
+    print(bytes(copy.files.read("/tmp/sdk-gen2-roundtrip", format="bytes")))
+finally:
+    copy.kill()
+```
+
+**杭州二代实例实测输出**
+
+```text
+True
+b'hello from the snapshot\n'
+```
+
+释放源实例请调用 `sb.kill()`。快照可单独保留，需要删除时调用 `client.Snapshot.delete(snapshot_id, team_id=team_id)`。
+
 ## 查询云资源
 
 查询团队列表需要目标地域的 `sandbox:ListTeams` 权限。SDK 会读取已配置的角色、STS 临时凭据或访问密钥。也可以通过 `credential=` 传入 `alibabacloud_credentials.client.Client`。下面以杭州为例。[阿里云凭据配置](https://help.aliyun.com/zh/sdk/developer-reference/v2-manage-python-access-credentials)

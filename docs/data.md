@@ -96,6 +96,35 @@ with sb.files.read(info.path, format="stream") as chunks:
 
 `FileContent.from_path(path)` 和 `from_base64(content)` 默认返回 `bytes`。指定 `encoding="ascii"` 或 `"utf-8"` 可取得文本，并保留换行。大文件可用 `FileContent.open` 打开本地二进制流，异步上传时让该流保持打开直至 `await` 结束。
 
+### 将本地二进制文件上传并读回
+
+要把本地文件写入已有实例，将打开的流传给 `sb.files.write`。异步调用也要在 `with` 内等待写入完成。下面读取同一个远端文件，最后释放本例创建的文件。
+
+```python
+from pathlib import Path
+from agent_sandbox_sdk import FileContent
+from secrets import token_hex
+from tempfile import TemporaryDirectory
+
+remote = "/tmp/preview-sdk-file-" + token_hex(5)
+with TemporaryDirectory() as directory:
+    path = Path(directory) / "payload.bin"
+    path.write_bytes(b"A\x00\xff\r\npreview\n")
+    try:
+        with FileContent.open(path) as contents:
+            sb.files.write(remote, contents, request_timeout=7)
+        print(repr(sb.files.read(remote, format="bytes", request_timeout=7)))
+    finally:
+        if sb.files.exists(remote, request_timeout=7):
+            sb.files.remove(remote, request_timeout=7)
+```
+
+**杭州服务实测输出**
+
+```text
+bytearray(b'A\x00\xff\r\npreview\n')
+```
+
 <a id="绑定已有连接"></a>
 
 ## 手动指定实例地址
