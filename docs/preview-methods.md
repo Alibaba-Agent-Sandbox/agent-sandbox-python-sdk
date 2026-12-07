@@ -482,7 +482,7 @@ TemplateUpdateResult {'template_id': '<template-id>'}
 
 ```python
 result = client.Template.delete(template_id, team_id=team_id)
-print(type(result).__name__, {"code": result["code"], "message": result["message"]})
+print(type(result).__name__, {"code": result.code, "message": result.message})
 ```
 
 **实际输出**
