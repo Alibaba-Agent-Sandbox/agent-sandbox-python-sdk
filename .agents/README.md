@@ -4,6 +4,7 @@
 | --- | --- |
 | Release-branch guides, distribution license and migration | [Decision](notes/implemented/process/2026-12-07-release-usage-review.md), [checks](evidence/verify/2026-12-07-release-usage-review.md) |
 | Release-branch user guides and migration by Python method | [Decision](notes/implemented/process/2026-12-07-public-method-guide-release.md), [checks](evidence/verify/2026-12-07-public-method-guide-release.md) |
+| Single-table migration guide for SDK callers | [Decision](notes/implemented/process/2026-12-07-upgrade-single-table.md), [checks](evidence/verify/2026-12-07-upgrade-single-table.md) |
 | Public Python fields, accepted values and return shapes when upgrading | [Decision](notes/implemented/process/2026-12-07-migration-field-review.md), [checks](evidence/verify/2026-12-07-migration-field-review.md), [operation inventory](evidence/verify/2026-12-07-migration-field-review.json) |
 | Python input and output differences in the migration table | [Decision](notes/implemented/process/2026-12-07-migration-input-output.md), [checks](evidence/verify/2026-12-07-migration-input-output.md) |
 | Second-generation templates, snapshot eligibility, pause receipts and terminal checks | [Decision](notes/implemented/process/2026-12-07-generation-two-migration.md), [installed SDK examples](evidence/verify/2026-12-07-generation-two-migration.md) |
