@@ -4,7 +4,7 @@
 
 | Python 方法 | 入参、出参的变化（preview → 0.0.1） |
 | --- | --- |
-| `AgentSandbox(...)` | **入参**　`api_key`、`api_key_team_id` → `credential`（RAM 凭据，可用默认凭据）。`sandbox_endpoint` → `endpoint`。移除 `create_api_key_if_missing`。 |
+| `AgentSandbox(...)` | **入参**　`api_key`、`api_key_team_id` → `credential`（RAM 凭据，可用默认凭据）。移除 `sandbox_endpoint`、`create_api_key_if_missing`。地域服务地址填 `endpoint`。 |
 | `client.Template.create` | **入参**　`client_token: str`，preview 省略，0.0.1 可选。<br>**出参**　`TemplateCreateResult`。其中 `result.template` 的必有字段<br>preview　`template_id`<br>0.0.1　`template_id`、`name`、`team_id`、`resource_tags`、`status.state` |
 | `client.Template.get_info`、`client.Template.list` | **出参**　普通模板的套餐从 `UNSET` 变为套餐名。详情字段为 `result.template.qos`，列表项字段为 `item.qos`。 |
 | `client.Template.update` | **入参**　0.0.1 可单独传 `qos="default"`。可传 `runtime_config={"allowed_vpcs": None}` 恢复默认值。<br>**出参**　preview 的 `result.template` 只有 `template_id`，0.0.1 还可读 `status.state`。 |
