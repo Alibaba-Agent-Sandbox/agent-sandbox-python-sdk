@@ -1,0 +1,218 @@
+{
+  "region": "cn-hangzhou",
+  "template_generation": 2,
+  "python": "3.12.13",
+  "wheel_sha256": "dc4a8d5931b9268a09fbb39f6a7bbdaa89d166256257523206a7c791d3c4c3b6",
+  "output_privacy": "Request IDs are recorded as type, presence and equality with the response header. Resource IDs, Team IDs, image locations and credentials are omitted.",
+  "sync_kill_sync_create": {
+    "Sandbox.kill": {
+      "type": "OperationSuccessResult",
+      "code": null,
+      "message": null,
+      "request_id_present": true,
+      "request_id_type": "str",
+      "http": 204,
+      "body": {},
+      "matches_request_id_header": true
+    },
+    "sandbox_detail_after_delete": 404,
+    "Template.create": {
+      "type": "TemplateCreateResult",
+      "code": "200",
+      "message": "success",
+      "request_id_present": true,
+      "request_id_type": "str",
+      "http": 200,
+      "matches_request_id_header": true
+    },
+    "WarmPool.create": {
+      "type": "WarmPoolCreateResult",
+      "code": "200",
+      "message": "success",
+      "request_id_present": true,
+      "request_id_type": "str",
+      "http": 200,
+      "matches_request_id_header": true
+    },
+    "WarmPool.get_info": {
+      "type": "WarmPoolGetResult",
+      "code": "200",
+      "message": "success",
+      "request_id_present": true,
+      "request_id_type": "str",
+      "http": 200,
+      "matches_request_id_header": true
+    },
+    "AsyncWarmPool.get_info": {
+      "type": "WarmPoolGetResult",
+      "code": "200",
+      "message": "success",
+      "request_id_present": true,
+      "request_id_type": "str",
+      "http": 200,
+      "matches_request_id_header": true
+    },
+    "WarmPool.delete": {
+      "type": "OperationSuccessResult",
+      "code": "200",
+      "message": "success",
+      "request_id_present": true,
+      "request_id_type": "str",
+      "http": 202,
+      "body": [
+        "code",
+        "message",
+        "request_id"
+      ],
+      "matches_request_id_header": true
+    },
+    "warmpool_cleanup": {
+      "detail": 404,
+      "in_list": false
+    },
+    "Template.delete": {
+      "type": "OperationSuccessResult",
+      "code": "200",
+      "message": "success",
+      "request_id_present": true,
+      "request_id_type": "str",
+      "http": 200,
+      "body": [
+        "code",
+        "message",
+        "request_id"
+      ],
+      "matches_request_id_header": true
+    },
+    "template_cleanup": {
+      "detail": 404,
+      "in_list": false
+    },
+    "error": {
+      "type": "AttributeError",
+      "code": null,
+      "http": null,
+      "lines": [
+        [
+          "<module>",
+          145
+        ],
+        [
+          "run",
+          121
+        ]
+      ]
+    },
+    "WarmPool.list.next_items/last_result": {
+      "type": "WarmPoolPage",
+      "code": "200",
+      "message": "success",
+      "request_id_present": true,
+      "request_id_type": "str",
+      "http": 200,
+      "matches_request_id_header": true
+    },
+    "list_probe_correction": "Read the page with next_items() and last_result; the earlier next_page() call was a probe error."
+  },
+  "async_kill_async_create": {
+    "Sandbox.kill": {
+      "type": "OperationSuccessResult",
+      "code": null,
+      "message": null,
+      "request_id_present": true,
+      "request_id_type": "str",
+      "http": 204,
+      "body": {},
+      "matches_request_id_header": true
+    },
+    "sandbox_detail_after_delete": 404,
+    "Template.create": {
+      "type": "TemplateCreateResult",
+      "code": "200",
+      "message": "success",
+      "request_id_present": true,
+      "request_id_type": "str",
+      "http": 200,
+      "matches_request_id_header": true
+    },
+    "WarmPool.create": {
+      "type": "WarmPoolCreateResult",
+      "code": "200",
+      "message": "success",
+      "request_id_present": true,
+      "request_id_type": "str",
+      "http": 200,
+      "matches_request_id_header": true
+    },
+    "WarmPool.get_info": {
+      "type": "WarmPoolGetResult",
+      "code": "200",
+      "message": "success",
+      "request_id_present": true,
+      "request_id_type": "str",
+      "http": 200,
+      "matches_request_id_header": true
+    },
+    "AsyncWarmPool.get_info": {
+      "type": "WarmPoolGetResult",
+      "code": "200",
+      "message": "success",
+      "request_id_present": true,
+      "request_id_type": "str",
+      "http": 200,
+      "matches_request_id_header": true
+    },
+    "WarmPool.list.page": {
+      "type": "WarmPoolPage",
+      "code": "200",
+      "message": "success",
+      "request_id_present": true,
+      "request_id_type": "str",
+      "http": 200,
+      "matches_request_id_header": true
+    },
+    "WarmPool.delete": {
+      "type": "OperationSuccessResult",
+      "code": "200",
+      "message": "success",
+      "request_id_present": true,
+      "request_id_type": "str",
+      "http": 202,
+      "body": [
+        "code",
+        "message",
+        "request_id"
+      ],
+      "matches_request_id_header": true
+    },
+    "warmpool_cleanup": {
+      "detail": 404,
+      "in_list": false
+    },
+    "Template.delete": {
+      "type": "OperationSuccessResult",
+      "code": "200",
+      "message": "success",
+      "request_id_present": true,
+      "request_id_type": "str",
+      "http": 200,
+      "body": [
+        "code",
+        "message",
+        "request_id"
+      ],
+      "matches_request_id_header": true
+    },
+    "template_cleanup": {
+      "detail": 404,
+      "in_list": false
+    }
+  },
+  "captured_python_stdout_second_run": {
+    "Sandbox.kill": "{}\n(None, None, True)\n",
+    "Template.create": "('200', 'success', True)\n",
+    "WarmPool.create": "('200', 'success', True)\n",
+    "WarmPool.get_info": "('200', 'success', True)\n",
+    "AsyncWarmPool.get_info": "('200', 'success', True)\n"
+  }
+}

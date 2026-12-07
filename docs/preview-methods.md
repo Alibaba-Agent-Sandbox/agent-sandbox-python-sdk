@@ -47,7 +47,7 @@
 | 读取本地文件或解码 Base64 | `FileContent` | [from_path](#filecontent-from_path)、[open](#filecontent-open)、[from_base64](#filecontent-from_base64) |
 | 将文件写入响应转成结果对象 | `WriteInfo` | [from_dict](#writeinfo-from_dict) |
 
-[嵌套输入字段](#嵌套输入字段)列出配置字典的键、类型和取值。可从每个方法的“出参”查看返回字段，也可以直接查阅[云资源返回字段](#控制返回对象)和[进程、文件及分页的返回值](#进程文件和分页的返回值)。
+[嵌套输入字段](#嵌套输入字段)列出配置字典的键、类型和取值。
 
 ## 如何调用资源方法
 
@@ -61,7 +61,9 @@ client = AgentSandbox(endpoint="sandbox.cn-hangzhou.aliyuncs.com")
 
 将 `team_id`、`sandbox_id`、`template_id` 换成自己的资源 ID。`team_name`、`template_name`、`snapshot_name` 分别填写团队、模板和快照的名称。`image` 填写该地域能拉取的镜像地址。写操作请使用自己的测试资源。
 
-返回的资源属性为 `UNSET` 时，表示没有可读的值。服务明确返回空值时，该属性为 `None`。实例方法 `sb.get_info()`、`sb.update(...)`、`sb.pause()`、`sb.connect()` 和 `sb.kill()` 会使用该实例的 ID 和 Team ID。
+出参表中的“可缺”表示缺少该字段时读到 `UNSET`。可读取 `None` 的字段会在表中标明。结果或整页对象上列出的 `code`、`message`、`request_id` 缺失时直接读到 `None`。嵌套字段的返回情况以父对象有值为前提，`[i]` 表示列表中的一项。
+
+实例方法 `sb.get_info()`、`sb.update(...)`、`sb.pause()`、`sb.connect()` 和 `sb.kill()` 会使用该实例的 ID 和 Team ID。
 
 列表方法返回分页器。`pages.next_items()` 读取一页，`pages.last_result` 保存这页的完整结果，`pages.has_next` 表示还能继续读取。若手动传 `next_token`，请沿用上次查询的条件和每页条数。
 
@@ -116,7 +118,73 @@ asyncio.run(main())
 | `request_timeout` | `float / None` | 可省 | 本次请求的超时秒数 |
 | `api_headers` | `dict[str, str] / None` | 可省 | 附加请求头 |
 
-**出参**　同步 `Sandbox`，异步 `AsyncSandbox`。[返回字段](#preview-control-sandbox-connection)。
+**出参**　同步返回 `Sandbox`，异步返回 `AsyncSandbox`。
+
+<a id="控制返回对象"></a>
+<a id="preview-control-metadata"></a>
+<a id="preview-control-sandbox-network"></a>
+<a id="preview-control-sandbox-connection"></a>
+
+| 字段 | Python 类型 | 返回情况 | 含义 |
+| --- | --- | --- | --- |
+| `sb.sandbox_id` | `str` | 必返 | 实例 ID。 |
+| `sb.team_id` | `str` | 必返 | 本次创建或连接指定的 Team ID。 |
+| `sb.sandbox_domain` | `str` | 必返 | 实例流量入口使用的基础域名。 |
+| `sb.traffic_access_token` | `str` 或 `None` | 必返 | 访问受保护业务端口的令牌。未提供时为 `None`。 |
+| `sb.envd_api_url` | `str` | 有实例服务地址时可读 | 命令、文件和终端服务地址。 |
+| `sb.envd_direct_url` | `str` | 有直连地址时可读 | 供外部客户端使用文件 URL 的实例专属地址。 |
+| `sb.commands` | `Commands` 或 `AsyncCommands` | 数据连接可用时可读 | 命令操作。 |
+| `sb.files` | `Filesystem` 或 `AsyncFilesystem` | 数据连接可用时可读 | 文件操作。 |
+| `sb.pty` | `Pty` 或 `AsyncPty` | 数据连接可用时可读 | 交互式终端操作。 |
+| `sb.result` | `SandboxConnectionResult` | 必返 | 本次创建或连接的结果。 |
+| `sb.result.code` | `str` 或 `None` | 未返回时为 `None` | 业务结果码。 |
+| `sb.result.message` | `str` 或 `None` | 未返回时为 `None` | 业务结果说明。 |
+| `sb.result.request_id` | `str` 或 `None` | 未返回时为 `None` | 请求 ID。正文省略时取响应头。 |
+| `sb.result.sandbox` | `SandboxConnectionInfo` | 必返 | 实例及其连接信息。 |
+| `sb.result.api_metadata` | `ApiMetadata` | 必返 | 本次请求的响应信息。 |
+| `sb.result.api_metadata.status_code` | `int` | 必返 | HTTP 响应状态码。 |
+| `sb.result.api_metadata.headers` | `dict[str, str]` | 必返 | 响应头，可为空。认证和令牌相关的头已过滤。 |
+| `sb.result.api_metadata.request_id` | `str` | 可缺 | 请求 ID。 |
+| `sb.result.api_metadata.envelope_fields` | `Mapping[str, Any]` | 必返 | 空映射。 |
+| `sb.result.extra_fields` | `dict[str, Any]` | 必返 | 服务返回的其他字段，可为空字典。 |
+
+`s = sb.result.sandbox`。
+
+| 字段 | Python 类型 | 返回情况 | 含义 |
+| --- | --- | --- | --- |
+| `s.sandbox_id` | `str` | 必返 | 实例 ID。 |
+| `s.state` | `str` | 可缺 | 实例状态。 |
+| `s.team_id` | `str` | 可缺 | 实例所属的 Team ID。 |
+| `s.template_id` | `str` | 可缺 | 创建实例的模板标识，可能是模板别名，如 `base`。 |
+| `s.template_name` | `str` | 始终为 `UNSET` | 模板名称。 |
+| `s.snapshot_id` | `str` | 始终为 `UNSET` | 创建实例所用的源快照 ID。 |
+| `s.started_at` | `str` | 可缺 | 启动时间。 |
+| `s.end_at` | `str` | 可缺 | 预计到期时间。 |
+| `s.created_at` | `str` | 始终为 `UNSET` | 创建时间。 |
+| `s.updated_at` | `str` | 始终为 `UNSET` | 最后更新时间。 |
+| `s.cpu` | `int`（类型注解为 `float`） | 可缺 | 分配的 vCPU 核数。 |
+| `s.memory_size` | `int` | 原值可精确换算为 32 位整数 MB 时返回 | 内存容量，单位 MB。 |
+| `s.disk_size` | `int` | 原值可精确换算为 32 位整数 MB 时返回 | 磁盘容量，单位 MB。 |
+| `s.metadata` | `dict[str, str]` | 可缺 | 自定义元数据，键和值均为字符串。 |
+| `s.network` | `SandboxNetworkInfo` | 可缺 | 实例网络设置。 |
+| `s.network.allow_public_traffic` | `bool` | 可缺 | 是否允许匿名访问实例的公网业务端口。 |
+| `s.network.mask_request_host` | `str` | 可缺 | 转发到实例时使用的 Host 模板。 |
+| `s.network.allow_internet_access` | `bool` | 可缺 | 默认是否允许实例访问互联网。 |
+| `s.network.allow_out` | `list[str]` | 可缺 | 允许出站访问的目标列表。 |
+| `s.network.deny_out` | `list[str]` | 可缺 | 禁止出站访问的目标列表。 |
+| `s.resource_tags` | `list[ResourceTagInfo]` | 始终为 `UNSET` | 云资源标签。 |
+| `s.on_timeout` | `str` | 可缺 | 达到超时限制时执行的操作，如 `kill`（终止）或 `pause`（暂停）。 |
+| `s.auto_resume` | `bool` | 可缺 | 是否允许访问流量自动恢复已完整暂停的实例。 |
+| `s.pause_mode` | `str` | 始终为 `UNSET` | 最近一次暂停保存的内容。 |
+| `s.timeout` | `int` | 始终为 `UNSET` | 实例总超时时长，单位秒。 |
+| `s.idle_timeout` | `int` | 始终为 `UNSET` | 空闲超时，单位秒。 |
+| `s.paused_retention` | `int` | 始终为 `UNSET` | 暂停后的保留时长，单位秒。 |
+| `s.domain` | `str` | 必返 | 实例流量入口的基础域名。 |
+| `s.access_token` | `str` | 必返 | 用于命令、文件与终端服务的实例令牌。 |
+| `s.traffic_access_token` | `str` | 可缺 | 用于受保护业务端口的流量令牌。 |
+| `s.extra_fields` | `dict[str, Any]` | 必返 | 含本实例的服务版本 `envdVersion`，也可含 `clientID`、`alias`、`memoryMB`、`diskSizeMB`。后两项保留原始 MiB 值。 |
+
+实例及嵌套的网络对象也可读取 `api_metadata`（同一次响应）和 `extra_fields`（附加字段）。
 
 **调用**
 
@@ -146,7 +214,74 @@ print({"sandbox_id": sb.sandbox_id, "template_id": sb.result.sandbox.template_id
 | `request_timeout` | `float / None` | 可省 | 本次请求的超时秒数 |
 | `api_headers` | `dict[str, str] / None` | 可省 | 附加请求头 |
 
-**出参**　同步 `CloudPaginator[SandboxInfo, SandboxPage]`，异步 `AsyncCloudPaginator[SandboxInfo, SandboxPage]`。`next_items()` 返回 `list[SandboxInfo]`。[整页字段](#preview-control-page-sandbox) · [列表项字段](#preview-control-sandbox-info)。
+**出参**　同步返回 `CloudPaginator[SandboxInfo, SandboxPage]`，异步返回 `AsyncCloudPaginator[SandboxInfo, SandboxPage]`。
+
+<a id="preview-control-pages"></a>
+<a id="return-paginator"></a>
+<a id="preview-control-page-sandbox"></a>
+
+| 字段 | Python 类型 | 返回情况 | 含义 |
+| --- | --- | --- | --- |
+| `pages.has_next` | `bool` | 初始为 `True` | 能继续取页时为 `True`。读完最后一页或发现分页格式错误时为 `False`。 |
+| `pages.next_token` | `str` 或 `None` | 可能为 `None` | 初始为传入的游标，省略时为 `None`。成功取页后是下一页的游标，读完为 `None`。 |
+| `pages.last_result` | `SandboxPage` 或 `UNSET` | 取得首个响应前为 `UNSET` | 最近收到的整页结果。 |
+| `pages.last_metadata` | `ApiMetadata` 或 `UNSET` | 取得首个响应前为 `UNSET` | 最近一页的响应信息，即 `last_result.api_metadata`。 |
+| `pages.pagination_error` | `PaginationContractError` 或 `None` | 初始为 `None` | 页中缺少条目列表或重复返回同一游标时保存的异常，`next_items()` 同时抛出该异常。 |
+| `pages.pagination_error.message` | `str` | 发生分页错误时 | 错误说明。 |
+| `pages.pagination_error.details` | `dict` | 发生分页错误时 | 空字典。 |
+| `pages.pagination_error.last_result` | `SandboxPage` | 发生分页错误时 | 发生错误的那一页。 |
+
+调用 `pages.next_items()`（异步加 `await`）返回 `list[SandboxInfo]`，本页无匹配项时为 `[]`。`page = pages.last_result`。
+
+| 字段 | Python 类型 | 返回情况 | 含义 |
+| --- | --- | --- | --- |
+| `page.code` | `str` 或 `None` | 值为 `None` | 业务结果码。 |
+| `page.message` | `str` 或 `None` | 值为 `None` | 业务结果说明。 |
+| `page.request_id` | `str` 或 `None` | 未返回时为 `None` | 请求 ID。正文省略时取响应头。 |
+| `page.sandboxes` | `list[SandboxInfo]` | 必返 | 本页条目列表，可以为空。 |
+| `page.max_results` | `int` | 始终为 `UNSET` | 每页条数。 |
+| `page.next_token` | `str` | 可缺 | 下一页的游标。 |
+| `page.api_metadata` | `ApiMetadata` | 必返 | 本次请求的响应信息。 |
+| `page.api_metadata.status_code` | `int` | 必返 | HTTP 响应状态码。 |
+| `page.api_metadata.headers` | `dict[str, str]` | 必返 | 响应头，可为空。认证和令牌相关的头已过滤。 |
+| `page.api_metadata.request_id` | `str` | 可缺 | 请求 ID。 |
+| `page.api_metadata.envelope_fields` | `Mapping[str, Any]` | 必返 | 空映射。 |
+| `page.extra_fields` | `dict[str, Any]` | 必返 | 服务返回的其他字段，可为空字典。 |
+
+`item` 为本页列表中的一个 `SandboxInfo`。
+
+| 字段 | Python 类型 | 返回情况 | 含义 |
+| --- | --- | --- | --- |
+| `item.sandbox_id` | `str` | 必返 | 实例 ID。 |
+| `item.state` | `str` | 必返 | 实例状态。可返回 `running`、`paused`、`snapshotting`、`snapshot_failed`。显式筛选终态时还可返回 `terminated`。 |
+| `item.team_id` | `str` | 可缺 | 实例所属的 Team ID。 |
+| `item.template_id` | `str` | 可缺 | 创建实例的模板标识，可能是模板别名，如 `base`。 |
+| `item.template_name` | `str` | 始终为 `UNSET` | 模板名称。 |
+| `item.snapshot_id` | `str` | 始终为 `UNSET` | 创建实例所用的源快照 ID。 |
+| `item.started_at` | `str` | 可缺 | 启动时间。 |
+| `item.end_at` | `str` | 可缺 | 预计到期时间。 |
+| `item.created_at` | `str` | 始终为 `UNSET` | 创建时间。 |
+| `item.updated_at` | `str` | 始终为 `UNSET` | 最后更新时间。 |
+| `item.cpu` | `int`（类型注解为 `float`） | 可缺 | 分配的 vCPU 核数。 |
+| `item.memory_size` | `int` | 原值可精确换算为 32 位整数 MB 时返回 | 内存容量，单位 MB。 |
+| `item.disk_size` | `int` | 原值可精确换算为 32 位整数 MB 时返回 | 磁盘容量，单位 MB。 |
+| `item.metadata` | `dict[str, str]` | 可缺 | 自定义元数据，键和值均为字符串。 |
+| `item.network` | `SandboxNetworkInfo` | 可缺 | 实例网络设置。 |
+| `item.network.allow_public_traffic` | `bool` | 可缺 | 是否允许匿名访问实例的公网业务端口。 |
+| `item.network.mask_request_host` | `str` | 可缺 | 转发到实例时使用的 Host 模板。 |
+| `item.network.allow_internet_access` | `bool` | 可缺 | 默认是否允许实例访问互联网。 |
+| `item.network.allow_out` | `list[str]` | 可缺 | 允许出站访问的目标列表。 |
+| `item.network.deny_out` | `list[str]` | 可缺 | 禁止出站访问的目标列表。 |
+| `item.resource_tags` | `list[ResourceTagInfo]` | 始终为 `UNSET` | 云资源标签。 |
+| `item.on_timeout` | `str` | 可缺 | 达到超时限制时执行的操作，如 `kill`（终止）或 `pause`（暂停）。 |
+| `item.auto_resume` | `bool` | 可缺 | 是否允许访问流量自动恢复已完整暂停的实例。 |
+| `item.pause_mode` | `str` | 始终为 `UNSET` | 最近一次暂停保存的内容。 |
+| `item.timeout` | `int` | 始终为 `UNSET` | 实例总超时时长，单位秒。 |
+| `item.idle_timeout` | `int` | 始终为 `UNSET` | 空闲超时，单位秒。 |
+| `item.paused_retention` | `int` | 始终为 `UNSET` | 暂停后的保留时长，单位秒。 |
+| `item.extra_fields` | `dict[str, Any]` | 必返 | 可含 `clientID`、`alias`、`envdVersion`、`memoryMB`、`diskSizeMB`。后两项保留原始 MiB 值。 |
+
+本页的条目和嵌套对象也可读取 `api_metadata`（同一页的响应信息）和 `extra_fields`（附加字段）。
 
 **调用**
 
@@ -172,7 +307,7 @@ print([{"sandbox_id": s.sandbox_id, "state": s.state} for s in items])
 | `request_timeout` | `float / None` | 可省 | 本次请求的超时秒数 |
 | `api_headers` | `dict[str, str] / None` | 可省 | 附加请求头 |
 
-**出参**　`SandboxInfo`。以下用 `info` 表示返回对象。“可缺”表示读取该属性时可能得到 `UNSET`。当 `info.network` 有值时，可以读取其子字段。
+**出参**　`SandboxInfo`。
 
 <a id="sandbox-详情与分页结果"></a>
 <a id="preview-control-sandbox-info"></a>
@@ -180,7 +315,7 @@ print([{"sandbox_id": s.sandbox_id, "state": s.state} for s in items])
 | 字段 | Python 类型 | 返回情况 | 含义 |
 | --- | --- | --- | --- |
 | `info.sandbox_id` | `str` | 必返 | 实例 ID。 |
-| `info.state` | `str` | 必返 | 当前实例状态。详情可返回 `running`、`paused`、`snapshotting`、`snapshot_failed`。列表还可能返回 `terminated`。详情查询终止实例时返回 404。 |
+| `info.state` | `str` | 必返 | 实例状态。可返回 `running`、`paused`、`snapshotting`、`snapshot_failed`。终止实例的详情查询返回 404。 |
 | `info.team_id` | `str` | 可缺 | 实例所属的 Team ID。 |
 | `info.template_id` | `str` | 可缺 | 创建实例的模板标识，可能是模板别名，如 `base`。 |
 | `info.template_name` | `str` | 始终为 `UNSET` | 模板名称。 |
@@ -199,19 +334,19 @@ print([{"sandbox_id": s.sandbox_id, "state": s.state} for s in items])
 | `info.network.allow_internet_access` | `bool` | 可缺 | 默认是否允许实例访问互联网。 |
 | `info.network.allow_out` | `list[str]` | 可缺 | 允许出站访问的目标列表。 |
 | `info.network.deny_out` | `list[str]` | 可缺 | 禁止出站访问的目标列表。 |
-| `info.resource_tags` | `list[ResourceTagInfo]` | 始终为 `UNSET` | 云资源标签。元素类型 `ResourceTagInfo` 有 `tag_key: str` 和 `tag_value: str` 两个属性。 |
+| `info.resource_tags` | `list[ResourceTagInfo]` | 始终为 `UNSET` | 云资源标签。 |
 | `info.on_timeout` | `str` | 可缺 | 达到超时限制时执行的操作，如 `kill`（终止）或 `pause`（暂停）。 |
 | `info.auto_resume` | `bool` | 可缺 | 是否允许访问流量自动恢复已完整暂停的实例。 |
 | `info.pause_mode` | `str` | 始终为 `UNSET` | 最近一次暂停保存的内容。 |
 | `info.timeout` | `int` | 始终为 `UNSET` | 实例总超时时长，单位秒。 |
 | `info.idle_timeout` | `int` | 始终为 `UNSET` | 空闲超时，单位秒。 |
 | `info.paused_retention` | `int` | 始终为 `UNSET` | 暂停后的保留时长，单位秒。 |
-| `info.api_metadata` | `ApiMetadata` | 必返 | 本次详情请求或整页查询的响应信息。 |
+| `info.api_metadata` | `ApiMetadata` | 必返 | 本次请求的响应信息。 |
 | `info.api_metadata.status_code` | `int` | 必返 | HTTP 响应状态码。 |
 | `info.api_metadata.headers` | `dict[str, str]` | 必返 | 响应头，可为空。认证和令牌相关的头已过滤。 |
-| `info.api_metadata.request_id` | `str` | 可缺 | 本次请求的 ID。 |
-| `info.api_metadata.envelope_fields` | `Mapping[str, Any]` | 必返，值为空映射 | 响应的附加字段。 |
-| `info.extra_fields` | `dict[str, Any]` | 必返 | 可含 `clientID`、`alias`、`envdVersion`、`memoryMB`、`diskSizeMB`。后两项保留服务返回的 MiB 原值。各键按实际响应出现。 |
+| `info.api_metadata.request_id` | `str` | 可缺 | 请求 ID。 |
+| `info.api_metadata.envelope_fields` | `Mapping[str, Any]` | 必返 | 空映射。 |
+| `info.extra_fields` | `dict[str, Any]` | 必返 | 可含 `clientID`、`alias`、`envdVersion`、`memoryMB`、`diskSizeMB`。后两项保留原始 MiB 值。 |
 
 **按实例 ID 查询**
 
@@ -262,7 +397,40 @@ print({"response_type": type(info).__name__,
 | `request_timeout` | `float / None` | 可省 | 本次请求的超时秒数 |
 | `api_headers` | `dict[str, str] / None` | 可省 | 附加请求头 |
 
-**出参**　`SandboxInfo`。更新成功时，22 个实例字段均为 `UNSET`。[返回字段](#preview-control-sandbox-update)。
+**出参**　`SandboxInfo`。更新成功时，以下实例属性均为 `UNSET`。
+
+<a id="preview-control-sandbox-update"></a>
+
+| 字段 | Python 类型 | 返回情况 | 含义 |
+| --- | --- | --- | --- |
+| `info.sandbox_id` | `str` | 始终为 `UNSET` | 实例 ID。 |
+| `info.state` | `str` | 始终为 `UNSET` | 实例状态。 |
+| `info.team_id` | `str` | 始终为 `UNSET` | 实例所属的 Team ID。 |
+| `info.template_id` | `str` | 始终为 `UNSET` | 创建实例的模板标识，可能是模板别名，如 `base`。 |
+| `info.template_name` | `str` | 始终为 `UNSET` | 模板名称。 |
+| `info.snapshot_id` | `str` | 始终为 `UNSET` | 创建实例所用的源快照 ID。 |
+| `info.started_at` | `str` | 始终为 `UNSET` | 启动时间。 |
+| `info.end_at` | `str` | 始终为 `UNSET` | 预计到期时间。 |
+| `info.created_at` | `str` | 始终为 `UNSET` | 创建时间。 |
+| `info.updated_at` | `str` | 始终为 `UNSET` | 最后更新时间。 |
+| `info.cpu` | `int`（类型注解为 `float`） | 始终为 `UNSET` | 分配的 vCPU 核数。 |
+| `info.memory_size` | `int` | 始终为 `UNSET` | 内存容量，单位 MB。 |
+| `info.disk_size` | `int` | 始终为 `UNSET` | 磁盘容量，单位 MB。 |
+| `info.metadata` | `dict[str, str]` | 始终为 `UNSET` | 自定义元数据，键和值均为字符串。 |
+| `info.network` | `SandboxNetworkInfo` | 始终为 `UNSET` | 实例网络设置。 |
+| `info.resource_tags` | `list[ResourceTagInfo]` | 始终为 `UNSET` | 云资源标签。 |
+| `info.on_timeout` | `str` | 始终为 `UNSET` | 达到超时限制时执行的操作，如 `kill`（终止）或 `pause`（暂停）。 |
+| `info.auto_resume` | `bool` | 始终为 `UNSET` | 是否允许访问流量自动恢复已完整暂停的实例。 |
+| `info.pause_mode` | `str` | 始终为 `UNSET` | 最近一次暂停保存的内容。 |
+| `info.timeout` | `int` | 始终为 `UNSET` | 实例总超时时长，单位秒。 |
+| `info.idle_timeout` | `int` | 始终为 `UNSET` | 空闲超时，单位秒。 |
+| `info.paused_retention` | `int` | 始终为 `UNSET` | 暂停后的保留时长，单位秒。 |
+| `info.api_metadata` | `ApiMetadata` | 必返 | 本次请求的响应信息。 |
+| `info.api_metadata.status_code` | `int` | 必返 | HTTP 响应状态码。 |
+| `info.api_metadata.headers` | `dict[str, str]` | 必返 | 响应头，可为空。认证和令牌相关的头已过滤。 |
+| `info.api_metadata.request_id` | `str` | 可缺 | 请求 ID。 |
+| `info.api_metadata.envelope_fields` | `Mapping[str, Any]` | 必返 | 空映射。 |
+| `info.extra_fields` | `dict[str, Any]` | 必返 | 空字典。 |
 
 **调用**
 
@@ -290,7 +458,21 @@ print({"response_type": type(result).__name__,
 | `request_timeout` | `float / None` | 可省 | 本次请求的超时秒数 |
 | `api_headers` | `dict[str, str] / None` | 可省 | 附加请求头 |
 
-**出参**　`OperationSuccessResult`。成功时可返回空字典 `{}`。[返回字段](#preview-control-ack)。
+**出参**　`OperationSuccessResult`，可按字典读取。响应正文为空时，`dict(result)` 为 `{}`。正文中实际返回的键才出现在字典里。
+
+<a id="preview-control-ack"></a>
+
+| 字段 | Python 类型 | 返回情况 | 含义 |
+| --- | --- | --- | --- |
+| `result.code` | `str` 或 `None` | 未返回时为 `None` | 业务结果码。 |
+| `result.message` | `str` 或 `None` | 未返回时为 `None` | 业务结果说明。 |
+| `result.request_id` | `str` 或 `None` | 未返回时为 `None` | 请求 ID。正文省略时取响应头。 |
+| `result.api_metadata` | `ApiMetadata` | 必返 | 本次请求的响应信息。 |
+| `result.api_metadata.status_code` | `int` | 必返 | HTTP 响应状态码。 |
+| `result.api_metadata.headers` | `dict[str, str]` | 必返 | 响应头，可为空。认证和令牌相关的头已过滤。 |
+| `result.api_metadata.request_id` | `str` | 可缺 | 请求 ID。 |
+| `result.api_metadata.envelope_fields` | `Mapping[str, Any]` | 必返 | 空映射。 |
+| `result.extra_fields` | `dict[str, Any]` | 必返 | 服务返回的其他字段，可为空字典。 |
 
 **调用**
 
@@ -318,7 +500,68 @@ print(result)
 | `request_timeout` | `float / None` | 可省 | 本次请求的超时秒数 |
 | `api_headers` | `dict[str, str] / None` | 可省 | 附加请求头 |
 
-**出参**　同步 `Sandbox`，异步 `AsyncSandbox`。[返回字段](#preview-control-sandbox-connection)。
+**出参**　同步返回 `Sandbox`，异步返回 `AsyncSandbox`。
+
+| 字段 | Python 类型 | 返回情况 | 含义 |
+| --- | --- | --- | --- |
+| `sb.sandbox_id` | `str` | 必返 | 实例 ID。 |
+| `sb.team_id` | `str` | 必返 | 本次创建或连接指定的 Team ID。 |
+| `sb.sandbox_domain` | `str` | 必返 | 实例流量入口使用的基础域名。 |
+| `sb.traffic_access_token` | `str` 或 `None` | 必返 | 访问受保护业务端口的令牌。未提供时为 `None`。 |
+| `sb.envd_api_url` | `str` | 有实例服务地址时可读 | 命令、文件和终端服务地址。 |
+| `sb.envd_direct_url` | `str` | 有直连地址时可读 | 供外部客户端使用文件 URL 的实例专属地址。 |
+| `sb.commands` | `Commands` 或 `AsyncCommands` | 数据连接可用时可读 | 命令操作。 |
+| `sb.files` | `Filesystem` 或 `AsyncFilesystem` | 数据连接可用时可读 | 文件操作。 |
+| `sb.pty` | `Pty` 或 `AsyncPty` | 数据连接可用时可读 | 交互式终端操作。 |
+| `sb.result` | `SandboxConnectionResult` | 必返 | 本次创建或连接的结果。 |
+| `sb.result.code` | `str` 或 `None` | 未返回时为 `None` | 业务结果码。 |
+| `sb.result.message` | `str` 或 `None` | 未返回时为 `None` | 业务结果说明。 |
+| `sb.result.request_id` | `str` 或 `None` | 未返回时为 `None` | 请求 ID。正文省略时取响应头。 |
+| `sb.result.sandbox` | `SandboxConnectionInfo` | 必返 | 实例及其连接信息。 |
+| `sb.result.api_metadata` | `ApiMetadata` | 必返 | 本次请求的响应信息。 |
+| `sb.result.api_metadata.status_code` | `int` | 必返 | HTTP 响应状态码。 |
+| `sb.result.api_metadata.headers` | `dict[str, str]` | 必返 | 响应头，可为空。认证和令牌相关的头已过滤。 |
+| `sb.result.api_metadata.request_id` | `str` | 可缺 | 请求 ID。 |
+| `sb.result.api_metadata.envelope_fields` | `Mapping[str, Any]` | 必返 | 空映射。 |
+| `sb.result.extra_fields` | `dict[str, Any]` | 必返 | 服务返回的其他字段，可为空字典。 |
+
+`s = sb.result.sandbox`。
+
+| 字段 | Python 类型 | 返回情况 | 含义 |
+| --- | --- | --- | --- |
+| `s.sandbox_id` | `str` | 必返 | 实例 ID。 |
+| `s.state` | `str` | 可缺 | 实例状态。 |
+| `s.team_id` | `str` | 可缺 | 实例所属的 Team ID。 |
+| `s.template_id` | `str` | 可缺 | 创建实例的模板标识，可能是模板别名，如 `base`。 |
+| `s.template_name` | `str` | 始终为 `UNSET` | 模板名称。 |
+| `s.snapshot_id` | `str` | 始终为 `UNSET` | 创建实例所用的源快照 ID。 |
+| `s.started_at` | `str` | 可缺 | 启动时间。 |
+| `s.end_at` | `str` | 可缺 | 预计到期时间。 |
+| `s.created_at` | `str` | 始终为 `UNSET` | 创建时间。 |
+| `s.updated_at` | `str` | 始终为 `UNSET` | 最后更新时间。 |
+| `s.cpu` | `int`（类型注解为 `float`） | 可缺 | 分配的 vCPU 核数。 |
+| `s.memory_size` | `int` | 原值可精确换算为 32 位整数 MB 时返回 | 内存容量，单位 MB。 |
+| `s.disk_size` | `int` | 原值可精确换算为 32 位整数 MB 时返回 | 磁盘容量，单位 MB。 |
+| `s.metadata` | `dict[str, str]` | 可缺 | 自定义元数据，键和值均为字符串。 |
+| `s.network` | `SandboxNetworkInfo` | 可缺 | 实例网络设置。 |
+| `s.network.allow_public_traffic` | `bool` | 可缺 | 是否允许匿名访问实例的公网业务端口。 |
+| `s.network.mask_request_host` | `str` | 可缺 | 转发到实例时使用的 Host 模板。 |
+| `s.network.allow_internet_access` | `bool` | 可缺 | 默认是否允许实例访问互联网。 |
+| `s.network.allow_out` | `list[str]` | 可缺 | 允许出站访问的目标列表。 |
+| `s.network.deny_out` | `list[str]` | 可缺 | 禁止出站访问的目标列表。 |
+| `s.resource_tags` | `list[ResourceTagInfo]` | 始终为 `UNSET` | 云资源标签。 |
+| `s.on_timeout` | `str` | 可缺 | 达到超时限制时执行的操作，如 `kill`（终止）或 `pause`（暂停）。 |
+| `s.auto_resume` | `bool` | 可缺 | 是否允许访问流量自动恢复已完整暂停的实例。 |
+| `s.pause_mode` | `str` | 始终为 `UNSET` | 最近一次暂停保存的内容。 |
+| `s.timeout` | `int` | 始终为 `UNSET` | 实例总超时时长，单位秒。 |
+| `s.idle_timeout` | `int` | 始终为 `UNSET` | 空闲超时，单位秒。 |
+| `s.paused_retention` | `int` | 始终为 `UNSET` | 暂停后的保留时长，单位秒。 |
+| `s.domain` | `str` | 必返 | 实例流量入口的基础域名。 |
+| `s.access_token` | `str` | 必返 | 用于命令、文件与终端服务的实例令牌。 |
+| `s.traffic_access_token` | `str` | 可缺 | 用于受保护业务端口的流量令牌。 |
+| `s.extra_fields` | `dict[str, Any]` | 必返 | 含本实例的服务版本 `envdVersion`，也可含 `clientID`、`alias`、`memoryMB`、`diskSizeMB`。后两项保留原始 MiB 值。 |
+
+实例及嵌套的网络对象也可读取 `api_metadata`（同一次响应）和 `extra_fields`（附加字段）。
 
 **调用**
 
@@ -348,7 +591,19 @@ print({"response_type": type(result).__name__,
 | `request_timeout` | `float / None` | 可省 | 本次请求的超时秒数 |
 | `api_headers` | `dict[str, str] / None` | 可省 | 附加请求头 |
 
-**出参**　`OperationSuccessResult`。成功时可返回空字典 `{}`。[返回字段](#preview-control-ack)。
+**出参**　`OperationSuccessResult`，可按字典读取。响应正文为空时，`dict(result)` 为 `{}`。正文中实际返回的键才出现在字典里。
+
+| 字段 | Python 类型 | 返回情况 | 含义 |
+| --- | --- | --- | --- |
+| `result.code` | `str` 或 `None` | 未返回时为 `None` | 业务结果码。 |
+| `result.message` | `str` 或 `None` | 未返回时为 `None` | 业务结果说明。 |
+| `result.request_id` | `str` 或 `None` | 未返回时为 `None` | 请求 ID。正文省略时取响应头。 |
+| `result.api_metadata` | `ApiMetadata` | 必返 | 本次请求的响应信息。 |
+| `result.api_metadata.status_code` | `int` | 必返 | HTTP 响应状态码。 |
+| `result.api_metadata.headers` | `dict[str, str]` | 必返 | 响应头，可为空。认证和令牌相关的头已过滤。 |
+| `result.api_metadata.request_id` | `str` | 可缺 | 请求 ID。 |
+| `result.api_metadata.envelope_fields` | `Mapping[str, Any]` | 必返 | 空映射。 |
+| `result.extra_fields` | `dict[str, Any]` | 必返 | 服务返回的其他字段，可为空字典。 |
 
 **调用**
 
@@ -361,6 +616,21 @@ print(result)
 
 ```text
 {}
+```
+
+**按实例 ID 删除**
+
+```python
+result = client.Sandbox.kill(sandbox_id, team_id=team_id)
+print(dict(result))
+print((result.code, result.message, bool(result.request_id)))
+```
+
+**实际输出**
+
+```text
+{}
+(None, None, True)
 ```
 
 ### `Sandbox.allocate_l4_endpoint`
@@ -376,7 +646,22 @@ print(result)
 | `request_timeout` | `float / None` | 可省 | 本次请求的超时秒数 |
 | `api_headers` | `dict[str, str] / None` | 可省 | 附加请求头 |
 
-**出参**　成功时返回 [L4EndpointInfo](#preview-control-l4)。现有实例实测只取得了下方的异常。
+**出参**　`L4EndpointInfo`。
+
+<a id="preview-control-l4"></a>
+
+| 字段 | Python 类型 | 返回情况 | 含义 |
+| --- | --- | --- | --- |
+| `result.host` | `str` | 必返 | 用于访问私网端口的主机地址。 |
+| `result.port` | `int` | 必返 | 对外分配的端口（1–65535）。 |
+| `result.internal_port` | `int` | 必返 | 实例内的目标端口。 |
+| `result.protocol` | `str` | 必返 | 传输协议，值为 `tcp`。 |
+| `result.api_metadata` | `ApiMetadata` | 必返 | 本次请求的响应信息。 |
+| `result.api_metadata.status_code` | `int` | 必返 | HTTP 响应状态码。 |
+| `result.api_metadata.headers` | `dict[str, str]` | 必返 | 响应头，可为空。认证和令牌相关的头已过滤。 |
+| `result.api_metadata.request_id` | `str` | 可缺 | 请求 ID。 |
+| `result.api_metadata.envelope_fields` | `Mapping[str, Any]` | 必返 | 空映射。 |
+| `result.extra_fields` | `dict[str, Any]` | 必返 | 服务返回的其他字段，可为空字典。 |
 
 **调用**
 
@@ -414,7 +699,37 @@ CloudApiError 503 503
 | `request_timeout` | `float / None` | 可省 | 本次请求的超时秒数 |
 | `api_headers` | `dict[str, str] / None` | 可省 | 附加请求头 |
 
-**出参**　`TemplateCreateResult`。模板对象中只有 `result.template.template_id` 有值。[返回字段](#preview-control-template)。
+**出参**　`TemplateCreateResult`。
+
+| 字段 | Python 类型 | 返回情况 | 含义 |
+| --- | --- | --- | --- |
+| `result.template` | `TemplateInfo` | 必返 | 模板信息。 |
+| `result.code` | `str` 或 `None` | 未返回时为 `None` | 业务结果码。 |
+| `result.message` | `str` 或 `None` | 未返回时为 `None` | 业务结果说明。 |
+| `result.request_id` | `str` 或 `None` | 未返回时为 `None` | 请求 ID。正文省略时取响应头。 |
+| `result.api_metadata` | `ApiMetadata` | 必返 | 本次请求的响应信息。 |
+| `result.api_metadata.status_code` | `int` | 必返 | HTTP 响应状态码。 |
+| `result.api_metadata.headers` | `dict[str, str]` | 必返 | 响应头，可为空。认证和令牌相关的头已过滤。 |
+| `result.api_metadata.request_id` | `str` | 可缺 | 请求 ID。 |
+| `result.api_metadata.envelope_fields` | `Mapping[str, Any]` | 必返 | 空映射。 |
+| `result.extra_fields` | `dict[str, Any]` | 必返 | 服务返回的其他字段，可为空字典。 |
+
+| 字段 | Python 类型 | 返回情况 | 含义 |
+| --- | --- | --- | --- |
+| `result.template.template_id` | `str` | 必返 | 模板 ID。 |
+| `result.template.name` | `str` | 始终为 `UNSET` | 模板名称。 |
+| `result.template.team_id` | `str` | 始终为 `UNSET` | 模板所属的 Team ID。 |
+| `result.template.team_name` | `str` | 始终为 `UNSET` | 模板所属的 Team 名称。 |
+| `result.template.resource_group_id` | `str` | 始终为 `UNSET` | 资源组 ID。 |
+| `result.template.resource_tags` | `list[TemplateInfoResourceTagsItem]` | 始终为 `UNSET` | 资源标签。 |
+| `result.template.runtime_config` | `PublicTemplateRuntimeConfigInfo` | 始终为 `UNSET` | 实例的资源和网络配置。 |
+| `result.template.build_config` | `PublicTemplateBuildConfigInfo` | 始终为 `UNSET` | 镜像及构建配置。 |
+| `result.template.created_time` | `str` | 始终为 `UNSET` | 创建时间。 |
+| `result.template.status` | `PublicTemplateStatusInfo` | 始终为 `UNSET` | 构建状态和失败原因。 |
+| `result.template.template_type` | `str` | 始终为 `UNSET` | 模板类型。 |
+| `result.template.qos` | `str` | 始终为 `UNSET` | 模板的套餐。 |
+
+上述资源对象及其嵌套对象也可读取 `api_metadata`（同一次响应）和 `extra_fields`（附加字段）。
 
 **调用**
 
@@ -433,6 +748,28 @@ print(type(result).__name__, {"template_id": result.template.template_id})
 TemplateCreateResult {'template_id': '<template-id>'}
 ```
 
+**创建带标签的模板**
+
+```python
+from secrets import token_hex
+
+tag_value = token_hex(8)
+result = client.Template.create(
+    name=f"sdk-receipt-{tag_value}",
+    team_id=team_id,
+    build_config={"image": image, "os_type": "linux-amd64"},
+    runtime_config={"cpu": 2, "memory_size": 2048},
+    resource_tags=[{"tag_key": "sdk-receipt-check", "tag_value": tag_value}],
+)
+print((result.code, result.message, bool(result.request_id)))
+```
+
+**实际输出**
+
+```text
+('200', 'success', True)
+```
+
 ### `Template.list`
 
 **入参**
@@ -448,7 +785,88 @@ TemplateCreateResult {'template_id': '<template-id>'}
 | `request_timeout` | `float / None` | 可省 | 本次请求的超时秒数 |
 | `api_headers` | `dict[str, str] / None` | 可省 | 附加请求头 |
 
-**出参**　同步 `CloudPaginator[TemplateInfo, TemplatePage]`，异步 `AsyncCloudPaginator[TemplateInfo, TemplatePage]`。`next_items()` 返回 `list[TemplateInfo]`。[整页字段](#preview-control-page-template) · [列表项字段](#preview-control-template)。
+**出参**　同步返回 `CloudPaginator[TemplateInfo, TemplatePage]`，异步返回 `AsyncCloudPaginator[TemplateInfo, TemplatePage]`。
+
+<a id="preview-control-page-template"></a>
+
+| 字段 | Python 类型 | 返回情况 | 含义 |
+| --- | --- | --- | --- |
+| `pages.has_next` | `bool` | 初始为 `True` | 能继续取页时为 `True`。读完最后一页或发现分页格式错误时为 `False`。 |
+| `pages.next_token` | `str` 或 `None` | 可能为 `None` | 初始为传入的游标，省略时为 `None`。成功取页后是下一页的游标，读完为 `None`。 |
+| `pages.last_result` | `TemplatePage` 或 `UNSET` | 取得首个响应前为 `UNSET` | 最近收到的整页结果。 |
+| `pages.last_metadata` | `ApiMetadata` 或 `UNSET` | 取得首个响应前为 `UNSET` | 最近一页的响应信息，即 `last_result.api_metadata`。 |
+| `pages.pagination_error` | `PaginationContractError` 或 `None` | 初始为 `None` | 页中缺少条目列表或重复返回同一游标时保存的异常，`next_items()` 同时抛出该异常。 |
+| `pages.pagination_error.message` | `str` | 发生分页错误时 | 错误说明。 |
+| `pages.pagination_error.details` | `dict` | 发生分页错误时 | 空字典。 |
+| `pages.pagination_error.last_result` | `TemplatePage` | 发生分页错误时 | 发生错误的那一页。 |
+
+调用 `pages.next_items()`（异步加 `await`）返回 `list[TemplateInfo]`，本页无匹配项时为 `[]`。`page = pages.last_result`。
+
+| 字段 | Python 类型 | 返回情况 | 含义 |
+| --- | --- | --- | --- |
+| `page.request_id` | `str` 或 `None` | 未返回时为 `None` | 请求 ID。正文省略时取响应头。 |
+| `page.code` | `str` 或 `None` | 未返回时为 `None` | 业务结果码。 |
+| `page.message` | `str` 或 `None` | 未返回时为 `None` | 业务结果说明。 |
+| `page.templates` | `list[TemplateInfo]` | 必返 | 本页条目列表，可以为空。 |
+| `page.next_token` | `str` | 可缺 | 下一页的游标。 |
+| `page.max_results` | `int` | 必返 | 本次请求的每页条数。 |
+| `page.api_metadata` | `ApiMetadata` | 必返 | 本次请求的响应信息。 |
+| `page.api_metadata.status_code` | `int` | 必返 | HTTP 响应状态码。 |
+| `page.api_metadata.headers` | `dict[str, str]` | 必返 | 响应头，可为空。认证和令牌相关的头已过滤。 |
+| `page.api_metadata.request_id` | `str` | 可缺 | 请求 ID。 |
+| `page.api_metadata.envelope_fields` | `Mapping[str, Any]` | 必返 | 空映射。 |
+| `page.extra_fields` | `dict[str, Any]` | 必返 | 服务返回的其他字段，可为空字典。 |
+
+`item` 为本页列表中的一个 `TemplateInfo`。
+
+| 字段 | Python 类型 | 返回情况 | 含义 |
+| --- | --- | --- | --- |
+| `item.template_id` | `str` | 必返 | 模板 ID。 |
+| `item.name` | `str` | 可缺 | 模板名称。 |
+| `item.team_id` | `str` | 必返 | 模板所属的 Team ID。 |
+| `item.team_name` | `str` | 可缺 | 模板所属的 Team 名称。 |
+| `item.resource_group_id` | `str` | 可缺 | 资源组 ID。 |
+| `item.resource_tags` | `list[TemplateInfoResourceTagsItem]` | 可缺 | 资源标签。 |
+| `item.resource_tags[i].tag_key` | `str` | 必返 | 标签键。 |
+| `item.resource_tags[i].tag_value` | `str` | 必返 | 标签值。 |
+| `item.runtime_config` | `PublicTemplateRuntimeConfigInfo` | 普通模板可返回，Layer 始终为 `UNSET` | 实例使用的资源与网络配置。 |
+| `item.build_config` | `PublicTemplateBuildConfigInfo` | 可缺 | 镜像及构建配置。 |
+| `item.created_time` | `str` | 可缺 | 创建时间。 |
+| `item.status` | `PublicTemplateStatusInfo` | 可缺 | 构建状态和失败原因。 |
+| `item.template_type` | `str` | 必返 | 模板类型，`default` 表示普通二代模板，`layer` 表示 Layer。 |
+| `item.qos` | `str` | 始终为 `UNSET` | 模板的套餐。 |
+| `item.runtime_config.cpu` | `float` | 可缺 | 实例 vCPU 核数。 |
+| `item.runtime_config.memory_size` | `int` | 可缺 | 内存容量，单位 MB。 |
+| `item.runtime_config.disk_size` | `int` | 可缺 | 磁盘容量，单位 MB。 |
+| `item.runtime_config.allow_internet_access` | `bool` | 可缺 | 默认是否允许实例访问互联网。 |
+| `item.runtime_config.egress_vpc_config` | `PublicTemplateVPCConfigInfo` | 可缺 | 实例的出站 VPC 配置。 |
+| `item.runtime_config.allowed_vpcs` | `list[str]` | 可缺 | 允许的入站来源 VPC ID。 |
+| `item.runtime_config.log_config` | `PublicTemplateLogConfigInfo` | 可缺 | 日志投递位置。 |
+| `item.runtime_config.egress_vpc_config.vpc_id` | `str` | 可缺 | 出站 VPC ID。 |
+| `item.runtime_config.egress_vpc_config.security_group_id` | `str` | 可缺 | 安全组 ID。 |
+| `item.runtime_config.egress_vpc_config.v_switch_ids` | `list[str]` | 可缺 | 交换机 ID 列表。 |
+| `item.runtime_config.egress_vpc_config.role` | `str` | 可缺 | 用于配置出站网络的 RAM 角色。 |
+| `item.runtime_config.log_config.project` | `str` | 可缺 | 日志服务 Project 名称。 |
+| `item.runtime_config.log_config.logstore` | `str` | 可缺 | 日志服务 Logstore 名称。 |
+| `item.build_config.image` | `str` | 可缺 | 源镜像地址。 |
+| `item.build_config.network_config` | `PublicTemplateBuildNetworkConfigInfo` | 可缺 | 构建时使用的网络。 |
+| `item.build_config.os_type` | `str` | 可缺 | 操作系统和架构。 |
+| `item.build_config.start_command` | `str` | 可缺 | 启动命令。 |
+| `item.build_config.ready_command` | `str` | 可缺 | 就绪检查命令。 |
+| `item.build_config.steps` | `list[PublicTemplateStepInfo]` | 可缺 | 按执行顺序排列的构建步骤。 |
+| `item.build_config.install_storage_clients` | `bool` | 可缺 | 是否安装存储客户端。 |
+| `item.build_config.network_config.vpc_id` | `str` | 可缺 | 构建网络的 VPC ID。 |
+| `item.build_config.network_config.v_switch_id` | `str` | 可缺 | 交换机 ID。 |
+| `item.build_config.network_config.security_group_id` | `str` | 可缺 | 安全组 ID。 |
+| `item.build_config.steps[i].type` | `str` | 可缺 | 构建指令类型，如 `RUN`、`ENV`、`USER`、`WORKDIR`。 |
+| `item.build_config.steps[i].args` | `list[str]` | 可缺 | 按原顺序排列的指令参数。 |
+| `item.status.state` | `str` | 必返 | 状态。可取 `building`、`ready`、`updating`、`updateFailed`、`error`。 |
+| `item.status.reason` | `PublicTemplateStatusReasonInfo` | 可缺 | 失败原因。 |
+| `item.status.finished_at` | `str` | 可缺 | 构建或更新的完成时间。 |
+| `item.status.reason.message` | `str` | 可缺 | 错误说明。 |
+| `item.status.reason.step` | `str` | 可缺 | 出错的步骤。 |
+
+本页的条目和嵌套对象也可读取 `api_metadata`（同一页的响应信息）和 `extra_fields`（附加字段）。
 
 **调用**
 
@@ -474,7 +892,72 @@ print([{"template_id": t.template_id, "name": t.name, "template_type": t.templat
 | `request_timeout` | `float / None` | 可省 | 本次请求的超时秒数 |
 | `api_headers` | `dict[str, str] / None` | 可省 | 附加请求头 |
 
-**出参**　`TemplateGetResult`。[返回字段](#preview-control-template)。
+**出参**　`TemplateGetResult`。
+
+<a id="preview-control-template"></a>
+<a id="preview-control-template-config"></a>
+
+| 字段 | Python 类型 | 返回情况 | 含义 |
+| --- | --- | --- | --- |
+| `result.template` | `TemplateInfo` | 必返 | 模板信息。 |
+| `result.code` | `str` 或 `None` | 未返回时为 `None` | 业务结果码。 |
+| `result.message` | `str` 或 `None` | 未返回时为 `None` | 业务结果说明。 |
+| `result.request_id` | `str` 或 `None` | 未返回时为 `None` | 请求 ID。正文省略时取响应头。 |
+| `result.api_metadata` | `ApiMetadata` | 必返 | 本次请求的响应信息。 |
+| `result.api_metadata.status_code` | `int` | 必返 | HTTP 响应状态码。 |
+| `result.api_metadata.headers` | `dict[str, str]` | 必返 | 响应头，可为空。认证和令牌相关的头已过滤。 |
+| `result.api_metadata.request_id` | `str` | 可缺 | 请求 ID。 |
+| `result.api_metadata.envelope_fields` | `Mapping[str, Any]` | 必返 | 空映射。 |
+| `result.extra_fields` | `dict[str, Any]` | 必返 | 服务返回的其他字段，可为空字典。 |
+
+| 字段 | Python 类型 | 返回情况 | 含义 |
+| --- | --- | --- | --- |
+| `result.template.template_id` | `str` | 必返 | 模板 ID。 |
+| `result.template.name` | `str` | 可缺 | 模板名称。 |
+| `result.template.team_id` | `str` | 必返 | 模板所属的 Team ID。 |
+| `result.template.team_name` | `str` | 可缺 | 模板所属的 Team 名称。 |
+| `result.template.resource_group_id` | `str` | 可缺 | 资源组 ID。 |
+| `result.template.resource_tags` | `list[TemplateInfoResourceTagsItem]` | 可缺 | 资源标签。 |
+| `result.template.resource_tags[i].tag_key` | `str` | 必返 | 标签键。 |
+| `result.template.resource_tags[i].tag_value` | `str` | 必返 | 标签值。 |
+| `result.template.runtime_config` | `PublicTemplateRuntimeConfigInfo` | 普通模板可返回，Layer 始终为 `UNSET` | 实例使用的资源与网络配置。 |
+| `result.template.build_config` | `PublicTemplateBuildConfigInfo` | 可缺 | 镜像及构建配置。 |
+| `result.template.created_time` | `str` | 可缺 | 创建时间。 |
+| `result.template.status` | `PublicTemplateStatusInfo` | 可缺 | 构建状态和失败原因。 |
+| `result.template.template_type` | `str` | 必返 | 模板类型，`default` 表示普通二代模板，`layer` 表示 Layer。 |
+| `result.template.qos` | `str` | 始终为 `UNSET` | 模板的套餐。 |
+| `result.template.runtime_config.cpu` | `float` | 可缺 | 实例 vCPU 核数。 |
+| `result.template.runtime_config.memory_size` | `int` | 可缺 | 内存容量，单位 MB。 |
+| `result.template.runtime_config.disk_size` | `int` | 可缺 | 磁盘容量，单位 MB。 |
+| `result.template.runtime_config.allow_internet_access` | `bool` | 可缺 | 默认是否允许实例访问互联网。 |
+| `result.template.runtime_config.egress_vpc_config` | `PublicTemplateVPCConfigInfo` | 可缺 | 实例的出站 VPC 配置。 |
+| `result.template.runtime_config.allowed_vpcs` | `list[str]` | 可缺 | 允许的入站来源 VPC ID。 |
+| `result.template.runtime_config.log_config` | `PublicTemplateLogConfigInfo` | 可缺 | 日志投递位置。 |
+| `result.template.runtime_config.egress_vpc_config.vpc_id` | `str` | 可缺 | 出站 VPC ID。 |
+| `result.template.runtime_config.egress_vpc_config.security_group_id` | `str` | 可缺 | 安全组 ID。 |
+| `result.template.runtime_config.egress_vpc_config.v_switch_ids` | `list[str]` | 可缺 | 交换机 ID 列表。 |
+| `result.template.runtime_config.egress_vpc_config.role` | `str` | 可缺 | 用于配置出站网络的 RAM 角色。 |
+| `result.template.runtime_config.log_config.project` | `str` | 可缺 | 日志服务 Project 名称。 |
+| `result.template.runtime_config.log_config.logstore` | `str` | 可缺 | 日志服务 Logstore 名称。 |
+| `result.template.build_config.image` | `str` | 可缺 | 源镜像地址。 |
+| `result.template.build_config.network_config` | `PublicTemplateBuildNetworkConfigInfo` | 可缺 | 构建时使用的网络。 |
+| `result.template.build_config.os_type` | `str` | 可缺 | 操作系统和架构。 |
+| `result.template.build_config.start_command` | `str` | 可缺 | 启动命令。 |
+| `result.template.build_config.ready_command` | `str` | 可缺 | 就绪检查命令。 |
+| `result.template.build_config.steps` | `list[PublicTemplateStepInfo]` | 可缺 | 按执行顺序排列的构建步骤。 |
+| `result.template.build_config.install_storage_clients` | `bool` | 可缺 | 是否安装存储客户端。 |
+| `result.template.build_config.network_config.vpc_id` | `str` | 可缺 | 构建网络的 VPC ID。 |
+| `result.template.build_config.network_config.v_switch_id` | `str` | 可缺 | 交换机 ID。 |
+| `result.template.build_config.network_config.security_group_id` | `str` | 可缺 | 安全组 ID。 |
+| `result.template.build_config.steps[i].type` | `str` | 可缺 | 构建指令类型，如 `RUN`、`ENV`、`USER`、`WORKDIR`。 |
+| `result.template.build_config.steps[i].args` | `list[str]` | 可缺 | 按原顺序排列的指令参数。 |
+| `result.template.status.state` | `str` | 必返 | 状态。可取 `building`、`ready`、`updating`、`updateFailed`、`error`。 |
+| `result.template.status.reason` | `PublicTemplateStatusReasonInfo` | 可缺 | 失败原因。 |
+| `result.template.status.finished_at` | `str` | 可缺 | 构建或更新的完成时间。 |
+| `result.template.status.reason.message` | `str` | 可缺 | 错误说明。 |
+| `result.template.status.reason.step` | `str` | 可缺 | 出错的步骤。 |
+
+上述资源对象及其嵌套对象也可读取 `api_metadata`（同一次响应）和 `extra_fields`（附加字段）。
 
 **调用**
 
@@ -505,7 +988,37 @@ TemplateGetResult {'template_id': '<template-id>', 'state': 'ready', 'memory_siz
 | `request_timeout` | `float / None` | 可省 | 本次请求的超时秒数 |
 | `api_headers` | `dict[str, str] / None` | 可省 | 附加请求头 |
 
-**出参**　`TemplateUpdateResult`。模板对象中只有 `result.template.template_id` 有值。[返回字段](#preview-control-template)。
+**出参**　`TemplateUpdateResult`。
+
+| 字段 | Python 类型 | 返回情况 | 含义 |
+| --- | --- | --- | --- |
+| `result.template` | `TemplateInfo` | 必返 | 模板信息。 |
+| `result.code` | `str` 或 `None` | 未返回时为 `None` | 业务结果码。 |
+| `result.message` | `str` 或 `None` | 未返回时为 `None` | 业务结果说明。 |
+| `result.request_id` | `str` 或 `None` | 未返回时为 `None` | 请求 ID。正文省略时取响应头。 |
+| `result.api_metadata` | `ApiMetadata` | 必返 | 本次请求的响应信息。 |
+| `result.api_metadata.status_code` | `int` | 必返 | HTTP 响应状态码。 |
+| `result.api_metadata.headers` | `dict[str, str]` | 必返 | 响应头，可为空。认证和令牌相关的头已过滤。 |
+| `result.api_metadata.request_id` | `str` | 可缺 | 请求 ID。 |
+| `result.api_metadata.envelope_fields` | `Mapping[str, Any]` | 必返 | 空映射。 |
+| `result.extra_fields` | `dict[str, Any]` | 必返 | 服务返回的其他字段，可为空字典。 |
+
+| 字段 | Python 类型 | 返回情况 | 含义 |
+| --- | --- | --- | --- |
+| `result.template.template_id` | `str` | 必返 | 模板 ID。 |
+| `result.template.name` | `str` | 始终为 `UNSET` | 模板名称。 |
+| `result.template.team_id` | `str` | 始终为 `UNSET` | 模板所属的 Team ID。 |
+| `result.template.team_name` | `str` | 始终为 `UNSET` | 模板所属的 Team 名称。 |
+| `result.template.resource_group_id` | `str` | 始终为 `UNSET` | 资源组 ID。 |
+| `result.template.resource_tags` | `list[TemplateInfoResourceTagsItem]` | 始终为 `UNSET` | 资源标签。 |
+| `result.template.runtime_config` | `PublicTemplateRuntimeConfigInfo` | 始终为 `UNSET` | 实例的资源和网络配置。 |
+| `result.template.build_config` | `PublicTemplateBuildConfigInfo` | 始终为 `UNSET` | 镜像及构建配置。 |
+| `result.template.created_time` | `str` | 始终为 `UNSET` | 创建时间。 |
+| `result.template.status` | `PublicTemplateStatusInfo` | 始终为 `UNSET` | 构建状态和失败原因。 |
+| `result.template.template_type` | `str` | 始终为 `UNSET` | 模板类型。 |
+| `result.template.qos` | `str` | 始终为 `UNSET` | 模板的套餐。 |
+
+上述资源对象及其嵌套对象也可读取 `api_metadata`（同一次响应）和 `extra_fields`（附加字段）。
 
 **调用**
 
@@ -533,7 +1046,19 @@ TemplateUpdateResult {'template_id': '<template-id>'}
 | `request_timeout` | `float / None` | 可省 | 本次请求的超时秒数 |
 | `api_headers` | `dict[str, str] / None` | 可省 | 附加请求头 |
 
-**出参**　`OperationSuccessResult`。[返回字段](#preview-control-ack)。
+**出参**　`OperationSuccessResult`，可按字典读取。响应正文为空时，`dict(result)` 为 `{}`。正文中实际返回的键才出现在字典里。
+
+| 字段 | Python 类型 | 返回情况 | 含义 |
+| --- | --- | --- | --- |
+| `result.code` | `str` 或 `None` | 未返回时为 `None` | 业务结果码。 |
+| `result.message` | `str` 或 `None` | 未返回时为 `None` | 业务结果说明。 |
+| `result.request_id` | `str` 或 `None` | 未返回时为 `None` | 请求 ID。正文省略时取响应头。 |
+| `result.api_metadata` | `ApiMetadata` | 必返 | 本次请求的响应信息。 |
+| `result.api_metadata.status_code` | `int` | 必返 | HTTP 响应状态码。 |
+| `result.api_metadata.headers` | `dict[str, str]` | 必返 | 响应头，可为空。认证和令牌相关的头已过滤。 |
+| `result.api_metadata.request_id` | `str` | 可缺 | 请求 ID。 |
+| `result.api_metadata.envelope_fields` | `Mapping[str, Any]` | 必返 | 空映射。 |
+| `result.extra_fields` | `dict[str, Any]` | 必返 | 服务返回的其他字段，可为空字典。 |
 
 **调用**
 
@@ -563,7 +1088,37 @@ OperationSuccessResult {'code': '200', 'message': 'success'}
 | `request_timeout` | `float / None` | 可省 | 本次请求的超时秒数 |
 | `api_headers` | `dict[str, str] / None` | 可省 | 附加请求头 |
 
-**出参**　`TeamCreateResult`。[返回字段](#preview-control-team)。
+**出参**　`TeamCreateResult`。
+
+<a id="preview-control-team"></a>
+
+| 字段 | Python 类型 | 返回情况 | 含义 |
+| --- | --- | --- | --- |
+| `result.team` | `TeamInfo` | 必返 | 团队信息。 |
+| `result.code` | `str` 或 `None` | 未返回时为 `None` | 业务结果码。 |
+| `result.message` | `str` 或 `None` | 未返回时为 `None` | 业务结果说明。 |
+| `result.request_id` | `str` 或 `None` | 未返回时为 `None` | 请求 ID。正文省略时取响应头。 |
+| `result.api_metadata` | `ApiMetadata` | 必返 | 本次请求的响应信息。 |
+| `result.api_metadata.status_code` | `int` | 必返 | HTTP 响应状态码。 |
+| `result.api_metadata.headers` | `dict[str, str]` | 必返 | 响应头，可为空。认证和令牌相关的头已过滤。 |
+| `result.api_metadata.request_id` | `str` | 可缺 | 请求 ID。 |
+| `result.api_metadata.envelope_fields` | `Mapping[str, Any]` | 必返 | 空映射。 |
+| `result.extra_fields` | `dict[str, Any]` | 必返 | 服务返回的其他字段，可为空字典。 |
+
+| 字段 | Python 类型 | 返回情况 | 含义 |
+| --- | --- | --- | --- |
+| `result.team.team_id` | `str` | 必返 | 团队 ID。 |
+| `result.team.name` | `str` | 可缺 | 团队名称。 |
+| `result.team.user_id` | `str` | 可缺 | 团队所属用户 ID。 |
+| `result.team.description` | `str` | 可缺 | 团队说明。 |
+| `result.team.created_time` | `str` | 可缺 | 团队创建时间。 |
+| `result.team.resource_group_id` | `str` | 可缺 | 所属资源组 ID。 |
+| `result.team.allow_update_team_name` | `bool` | 可缺 | 是否允许修改团队名称。 |
+| `result.team.status` | `str` | 可缺 | 团队状态，如 `active`、`deleting`、`delete_failed`。 |
+| `result.team.qos` | `str` | 可缺 | 团队套餐。可识别的值为 `economy`、`default`、`performance`。 |
+| `result.team.read_only` | `bool` | 可缺 | 团队是否只读。 |
+
+上述资源对象及其嵌套对象也可读取 `api_metadata`（同一次响应）和 `extra_fields`（附加字段）。
 
 **调用**
 
@@ -592,7 +1147,55 @@ print({"team_id": result.team.team_id, "name": result.team.name, "status": resul
 | `request_timeout` | `float / None` | 可省 | 本次请求的超时秒数 |
 | `api_headers` | `dict[str, str] / None` | 可省 | 附加请求头 |
 
-**出参**　同步 `CloudPaginator[TeamInfo, TeamPage]`，异步 `AsyncCloudPaginator[TeamInfo, TeamPage]`。`next_items()` 返回 `list[TeamInfo]`。[整页字段](#preview-control-page-team) · [列表项字段](#preview-control-team)。
+**出参**　同步返回 `CloudPaginator[TeamInfo, TeamPage]`，异步返回 `AsyncCloudPaginator[TeamInfo, TeamPage]`。
+
+<a id="preview-control-page-team"></a>
+
+| 字段 | Python 类型 | 返回情况 | 含义 |
+| --- | --- | --- | --- |
+| `pages.has_next` | `bool` | 初始为 `True` | 能继续取页时为 `True`。读完最后一页或发现分页格式错误时为 `False`。 |
+| `pages.next_token` | `str` 或 `None` | 可能为 `None` | 初始为传入的游标，省略时为 `None`。成功取页后是下一页的游标，读完为 `None`。 |
+| `pages.last_result` | `TeamPage` 或 `UNSET` | 取得首个响应前为 `UNSET` | 最近收到的整页结果。 |
+| `pages.last_metadata` | `ApiMetadata` 或 `UNSET` | 取得首个响应前为 `UNSET` | 最近一页的响应信息，即 `last_result.api_metadata`。 |
+| `pages.pagination_error` | `PaginationContractError` 或 `None` | 初始为 `None` | 页中缺少条目列表或重复返回同一游标时保存的异常，`next_items()` 同时抛出该异常。 |
+| `pages.pagination_error.message` | `str` | 发生分页错误时 | 错误说明。 |
+| `pages.pagination_error.details` | `dict` | 发生分页错误时 | 空字典。 |
+| `pages.pagination_error.last_result` | `TeamPage` | 发生分页错误时 | 发生错误的那一页。 |
+
+调用 `pages.next_items()`（异步加 `await`）返回 `list[TeamInfo]`，本页无匹配项时为 `[]`。`page = pages.last_result`。
+
+| 字段 | Python 类型 | 返回情况 | 含义 |
+| --- | --- | --- | --- |
+| `page.request_id` | `str` 或 `None` | 未返回时为 `None` | 请求 ID。正文省略时取响应头。 |
+| `page.code` | `str` 或 `None` | 未返回时为 `None` | 业务结果码。 |
+| `page.message` | `str` 或 `None` | 未返回时为 `None` | 业务结果说明。 |
+| `page.teams` | `list[TeamInfo]` | 必返 | 本页条目列表，可以为空。 |
+| `page.max_results` | `int` | 必返 | 本次请求的每页条数。 |
+| `page.next_token` | `str` | 可缺 | 下一页的游标。 |
+| `page.total` | `int` | 必返 | 匹配查询的团队总数。 |
+| `page.api_metadata` | `ApiMetadata` | 必返 | 本次请求的响应信息。 |
+| `page.api_metadata.status_code` | `int` | 必返 | HTTP 响应状态码。 |
+| `page.api_metadata.headers` | `dict[str, str]` | 必返 | 响应头，可为空。认证和令牌相关的头已过滤。 |
+| `page.api_metadata.request_id` | `str` | 可缺 | 请求 ID。 |
+| `page.api_metadata.envelope_fields` | `Mapping[str, Any]` | 必返 | 含整数 `pageNumber`（页码）、`pageSize`（每页条数）和 `total`（匹配总数）。 |
+| `page.extra_fields` | `dict[str, Any]` | 必返 | 服务返回的其他字段，可为空字典。 |
+
+`item` 为本页列表中的一个 `TeamInfo`。
+
+| 字段 | Python 类型 | 返回情况 | 含义 |
+| --- | --- | --- | --- |
+| `item.team_id` | `str` | 可缺 | 团队 ID。 |
+| `item.name` | `str` | 可缺 | 团队名称。 |
+| `item.user_id` | `str` | 可缺 | 团队所属用户 ID。 |
+| `item.description` | `str` | 可缺 | 团队说明。 |
+| `item.created_time` | `str` | 可缺 | 团队创建时间。 |
+| `item.resource_group_id` | `str` | 可缺 | 所属资源组 ID。 |
+| `item.allow_update_team_name` | `bool` | 可缺 | 是否允许修改团队名称。 |
+| `item.status` | `str` | 可缺 | 团队状态，如 `active`、`deleting`、`delete_failed`。 |
+| `item.qos` | `str` | 可缺 | 团队套餐。可识别的值为 `economy`、`default`、`performance`。 |
+| `item.read_only` | `bool` | 可缺 | 团队是否只读。 |
+
+本页的条目和嵌套对象也可读取 `api_metadata`（同一页的响应信息）和 `extra_fields`（附加字段）。
 
 **调用**
 
@@ -618,7 +1221,35 @@ print([{"name": item.name, "status": item.status} for item in items])
 | `request_timeout` | `float / None` | 可省 | 本次请求的超时秒数 |
 | `api_headers` | `dict[str, str] / None` | 可省 | 附加请求头 |
 
-**出参**　`TeamGetResult`。[返回字段](#preview-control-team)。
+**出参**　`TeamGetResult`。
+
+| 字段 | Python 类型 | 返回情况 | 含义 |
+| --- | --- | --- | --- |
+| `result.team` | `TeamInfo` | 必返 | 团队信息。 |
+| `result.code` | `str` 或 `None` | 未返回时为 `None` | 业务结果码。 |
+| `result.message` | `str` 或 `None` | 未返回时为 `None` | 业务结果说明。 |
+| `result.request_id` | `str` 或 `None` | 未返回时为 `None` | 请求 ID。正文省略时取响应头。 |
+| `result.api_metadata` | `ApiMetadata` | 必返 | 本次请求的响应信息。 |
+| `result.api_metadata.status_code` | `int` | 必返 | HTTP 响应状态码。 |
+| `result.api_metadata.headers` | `dict[str, str]` | 必返 | 响应头，可为空。认证和令牌相关的头已过滤。 |
+| `result.api_metadata.request_id` | `str` | 可缺 | 请求 ID。 |
+| `result.api_metadata.envelope_fields` | `Mapping[str, Any]` | 必返 | 空映射。 |
+| `result.extra_fields` | `dict[str, Any]` | 必返 | 服务返回的其他字段，可为空字典。 |
+
+| 字段 | Python 类型 | 返回情况 | 含义 |
+| --- | --- | --- | --- |
+| `result.team.team_id` | `str` | 必返 | 团队 ID。 |
+| `result.team.name` | `str` | 可缺 | 团队名称。 |
+| `result.team.user_id` | `str` | 可缺 | 团队所属用户 ID。 |
+| `result.team.description` | `str` | 可缺 | 团队说明。 |
+| `result.team.created_time` | `str` | 可缺 | 团队创建时间。 |
+| `result.team.resource_group_id` | `str` | 可缺 | 所属资源组 ID。 |
+| `result.team.allow_update_team_name` | `bool` | 可缺 | 是否允许修改团队名称。 |
+| `result.team.status` | `str` | 可缺 | 团队状态，如 `active`、`deleting`、`delete_failed`。 |
+| `result.team.qos` | `str` | 可缺 | 团队套餐。可识别的值为 `economy`、`default`、`performance`。 |
+| `result.team.read_only` | `bool` | 可缺 | 团队是否只读。 |
+
+上述资源对象及其嵌套对象也可读取 `api_metadata`（同一次响应）和 `extra_fields`（附加字段）。
 
 **调用**
 
@@ -647,7 +1278,35 @@ print({"name": result.team.name, "description": result.team.description})
 | `request_timeout` | `float / None` | 可省 | 本次请求的超时秒数 |
 | `api_headers` | `dict[str, str] / None` | 可省 | 附加请求头 |
 
-**出参**　`TeamUpdateResult`。[返回字段](#preview-control-team)。
+**出参**　`TeamUpdateResult`。
+
+| 字段 | Python 类型 | 返回情况 | 含义 |
+| --- | --- | --- | --- |
+| `result.team` | `TeamInfo` | 必返 | 团队信息。 |
+| `result.code` | `str` 或 `None` | 未返回时为 `None` | 业务结果码。 |
+| `result.message` | `str` 或 `None` | 未返回时为 `None` | 业务结果说明。 |
+| `result.request_id` | `str` 或 `None` | 未返回时为 `None` | 请求 ID。正文省略时取响应头。 |
+| `result.api_metadata` | `ApiMetadata` | 必返 | 本次请求的响应信息。 |
+| `result.api_metadata.status_code` | `int` | 必返 | HTTP 响应状态码。 |
+| `result.api_metadata.headers` | `dict[str, str]` | 必返 | 响应头，可为空。认证和令牌相关的头已过滤。 |
+| `result.api_metadata.request_id` | `str` | 可缺 | 请求 ID。 |
+| `result.api_metadata.envelope_fields` | `Mapping[str, Any]` | 必返 | 空映射。 |
+| `result.extra_fields` | `dict[str, Any]` | 必返 | 服务返回的其他字段，可为空字典。 |
+
+| 字段 | Python 类型 | 返回情况 | 含义 |
+| --- | --- | --- | --- |
+| `result.team.team_id` | `str` | 必返 | 团队 ID。 |
+| `result.team.name` | `str` | 可缺 | 团队名称。 |
+| `result.team.user_id` | `str` | 可缺 | 团队所属用户 ID。 |
+| `result.team.description` | `str` | 可缺 | 团队说明。 |
+| `result.team.created_time` | `str` | 可缺 | 团队创建时间。 |
+| `result.team.resource_group_id` | `str` | 可缺 | 所属资源组 ID。 |
+| `result.team.allow_update_team_name` | `bool` | 可缺 | 是否允许修改团队名称。 |
+| `result.team.status` | `str` | 可缺 | 团队状态，如 `active`、`deleting`、`delete_failed`。 |
+| `result.team.qos` | `str` | 可缺 | 团队套餐。可识别的值为 `economy`、`default`、`performance`。 |
+| `result.team.read_only` | `bool` | 可缺 | 团队是否只读。 |
+
+上述资源对象及其嵌套对象也可读取 `api_metadata`（同一次响应）和 `extra_fields`（附加字段）。
 
 **调用**
 
@@ -672,7 +1331,19 @@ print({"name": result.team.name, "description": result.team.description})
 | `request_timeout` | `float / None` | 可省 | 本次请求的超时秒数 |
 | `api_headers` | `dict[str, str] / None` | 可省 | 附加请求头 |
 
-**出参**　`OperationSuccessResult`。[返回字段](#preview-control-ack)。
+**出参**　`OperationSuccessResult`，可按字典读取。响应正文为空时，`dict(result)` 为 `{}`。正文中实际返回的键才出现在字典里。
+
+| 字段 | Python 类型 | 返回情况 | 含义 |
+| --- | --- | --- | --- |
+| `result.code` | `str` 或 `None` | 未返回时为 `None` | 业务结果码。 |
+| `result.message` | `str` 或 `None` | 未返回时为 `None` | 业务结果说明。 |
+| `result.request_id` | `str` 或 `None` | 未返回时为 `None` | 请求 ID。正文省略时取响应头。 |
+| `result.api_metadata` | `ApiMetadata` | 必返 | 本次请求的响应信息。 |
+| `result.api_metadata.status_code` | `int` | 必返 | HTTP 响应状态码。 |
+| `result.api_metadata.headers` | `dict[str, str]` | 必返 | 响应头，可为空。认证和令牌相关的头已过滤。 |
+| `result.api_metadata.request_id` | `str` | 可缺 | 请求 ID。 |
+| `result.api_metadata.envelope_fields` | `Mapping[str, Any]` | 必返 | 空映射。 |
+| `result.extra_fields` | `dict[str, Any]` | 必返 | 服务返回的其他字段，可为空字典。 |
 
 **调用**
 
@@ -704,7 +1375,49 @@ OperationSuccessResult {'code': '200'}
 | `request_timeout` | `float / None` | 可省 | 本次请求的超时秒数 |
 | `api_headers` | `dict[str, str] / None` | 可省 | 附加请求头 |
 
-**出参**　`ApiKeyCreateResult`。[返回字段](#preview-control-apikey)。
+**出参**　`ApiKeyCreateResult`。
+
+<a id="preview-control-apikey"></a>
+
+| 字段 | Python 类型 | 返回情况 | 含义 |
+| --- | --- | --- | --- |
+| `result.api_key` | `ApiKeyInfo` | 必返 | Team API Key信息。 |
+| `result.code` | `str` 或 `None` | 未返回时为 `None` | 业务结果码。 |
+| `result.message` | `str` 或 `None` | 未返回时为 `None` | 业务结果说明。 |
+| `result.request_id` | `str` 或 `None` | 未返回时为 `None` | 请求 ID。正文省略时取响应头。 |
+| `result.api_metadata` | `ApiMetadata` | 必返 | 本次请求的响应信息。 |
+| `result.api_metadata.status_code` | `int` | 必返 | HTTP 响应状态码。 |
+| `result.api_metadata.headers` | `dict[str, str]` | 必返 | 响应头，可为空。认证和令牌相关的头已过滤。 |
+| `result.api_metadata.request_id` | `str` | 可缺 | 请求 ID。 |
+| `result.api_metadata.envelope_fields` | `Mapping[str, Any]` | 必返 | 空映射。 |
+| `result.extra_fields` | `dict[str, Any]` | 必返 | 服务返回的其他字段，可为空字典。 |
+
+| 字段 | Python 类型 | 返回情况 | 含义 |
+| --- | --- | --- | --- |
+| `result.api_key.api_key_id` | `str` | 必返 | Key 资源 ID。 |
+| `result.api_key.api_key_value` | `str` | 可缺 | 本次签发的完整凭据。 |
+| `result.api_key.api_key_mask` | `str` | 可缺 | 用于显示的掩码，无法用它鉴权。 |
+| `result.api_key.name` | `str` | 可缺 | Key 名称。 |
+| `result.api_key.user_id` | `str` | 可缺 | 用户 ID。 |
+| `result.api_key.username` | `str` | 可缺 | 用户名。 |
+| `result.api_key.created_time` | `str` | 可缺 | 创建时间。 |
+| `result.api_key.expire_time` | `str` | 可缺 | 到期时间。 |
+| `result.api_key.last_used_time` | `str` | 可缺 | 最近使用时间。 |
+| `result.api_key.team_id` | `str` | 必返 | 所属 Team ID。 |
+| `result.api_key.team_name` | `str` | 可缺 | 所属 Team 名称。 |
+| `result.api_key.resource_group_id` | `str` | 可缺 | 所属资源组 ID。 |
+| `result.api_key.status` | `str` | 可缺 | `active` 为启用，`inactive` 为停用。 |
+| `result.api_key.team_qos` | `str` | 可缺 | 所属团队的套餐。可识别的值为 `economy`、`default`、`performance`。 |
+| `result.api_key.source` | `str` | 可缺 | 凭据来源，如 `generated`（生成）或 `custom`（导入）。 |
+| `result.api_key.ip_whitelist` | `list[IPConfigInfo]` | 可缺 | 允许访问的来源 IP 规则。 |
+| `result.api_key.ip_whitelist[i].ip_address` | `str` | 可缺 | IPv4 地址或 IPv4 CIDR 网段。 |
+| `result.api_key.ip_whitelist[i].description` | `str` | 可缺 | 这条 IP 规则的说明。 |
+| `result.api_key.ip_blacklist` | `list[IPConfigInfo]` | 可缺 | 禁止访问的来源 IP 规则。 |
+| `result.api_key.ip_blacklist[i].ip_address` | `str` | 可缺 | IPv4 地址或 IPv4 CIDR 网段。 |
+| `result.api_key.ip_blacklist[i].description` | `str` | 可缺 | 这条 IP 规则的说明。 |
+| `result.api_key.allowed_vpcs` | `list[str]` | 可缺 | 允许访问的来源 VPC ID 列表。 |
+
+上述资源对象及其嵌套对象也可读取 `api_metadata`（同一次响应）和 `extra_fields`（附加字段）。
 
 **调用**
 
@@ -735,7 +1448,66 @@ ApiKeyCreateResult {'name': 'guide-key', 'status': 'active'}
 | `request_timeout` | `float / None` | 可省 | 本次请求的超时秒数 |
 | `api_headers` | `dict[str, str] / None` | 可省 | 附加请求头 |
 
-**出参**　同步 `CloudPaginator[ApiKeyInfo, ApiKeyPage]`，异步 `AsyncCloudPaginator[ApiKeyInfo, ApiKeyPage]`。`next_items()` 返回 `list[ApiKeyInfo]`。[整页字段](#preview-control-page-apikey) · [列表项字段](#preview-control-apikey)。
+**出参**　同步返回 `CloudPaginator[ApiKeyInfo, ApiKeyPage]`，异步返回 `AsyncCloudPaginator[ApiKeyInfo, ApiKeyPage]`。
+
+<a id="preview-control-page-apikey"></a>
+
+| 字段 | Python 类型 | 返回情况 | 含义 |
+| --- | --- | --- | --- |
+| `pages.has_next` | `bool` | 初始为 `True` | 能继续取页时为 `True`。读完最后一页或发现分页格式错误时为 `False`。 |
+| `pages.next_token` | `str` 或 `None` | 可能为 `None` | 初始为传入的游标，省略时为 `None`。成功取页后是下一页的游标，读完为 `None`。 |
+| `pages.last_result` | `ApiKeyPage` 或 `UNSET` | 取得首个响应前为 `UNSET` | 最近收到的整页结果。 |
+| `pages.last_metadata` | `ApiMetadata` 或 `UNSET` | 取得首个响应前为 `UNSET` | 最近一页的响应信息，即 `last_result.api_metadata`。 |
+| `pages.pagination_error` | `PaginationContractError` 或 `None` | 初始为 `None` | 页中缺少条目列表或重复返回同一游标时保存的异常，`next_items()` 同时抛出该异常。 |
+| `pages.pagination_error.message` | `str` | 发生分页错误时 | 错误说明。 |
+| `pages.pagination_error.details` | `dict` | 发生分页错误时 | 空字典。 |
+| `pages.pagination_error.last_result` | `ApiKeyPage` | 发生分页错误时 | 发生错误的那一页。 |
+
+调用 `pages.next_items()`（异步加 `await`）返回 `list[ApiKeyInfo]`，本页无匹配项时为 `[]`。`page = pages.last_result`。
+
+| 字段 | Python 类型 | 返回情况 | 含义 |
+| --- | --- | --- | --- |
+| `page.request_id` | `str` 或 `None` | 未返回时为 `None` | 请求 ID。正文省略时取响应头。 |
+| `page.code` | `str` 或 `None` | 未返回时为 `None` | 业务结果码。 |
+| `page.message` | `str` 或 `None` | 未返回时为 `None` | 业务结果说明。 |
+| `page.api_keys` | `list[ApiKeyInfo]` | 必返 | 本页条目列表，可以为空。 |
+| `page.max_results` | `int` | 必返 | 本次请求的每页条数。 |
+| `page.next_token` | `str` | 可缺 | 下一页的游标。 |
+| `page.api_metadata` | `ApiMetadata` | 必返 | 本次请求的响应信息。 |
+| `page.api_metadata.status_code` | `int` | 必返 | HTTP 响应状态码。 |
+| `page.api_metadata.headers` | `dict[str, str]` | 必返 | 响应头，可为空。认证和令牌相关的头已过滤。 |
+| `page.api_metadata.request_id` | `str` | 可缺 | 请求 ID。 |
+| `page.api_metadata.envelope_fields` | `Mapping[str, Any]` | 必返 | 含整数 `pageNumber`（页码）、`pageSize`（每页条数）和 `total`（匹配总数）。 |
+| `page.extra_fields` | `dict[str, Any]` | 必返 | 服务返回的其他字段，可为空字典。 |
+
+`item` 为本页列表中的一个 `ApiKeyInfo`。
+
+| 字段 | Python 类型 | 返回情况 | 含义 |
+| --- | --- | --- | --- |
+| `item.api_key_id` | `str` | 可缺 | Key 资源 ID。 |
+| `item.api_key_value` | `str` | 可缺 | 完整凭据。列表通常仅返回掩码。 |
+| `item.api_key_mask` | `str` | 可缺 | 用于显示的掩码，无法用它鉴权。 |
+| `item.name` | `str` | 可缺 | Key 名称。 |
+| `item.user_id` | `str` | 可缺 | 用户 ID。 |
+| `item.username` | `str` | 可缺 | 用户名。 |
+| `item.created_time` | `str` | 可缺 | 创建时间。 |
+| `item.expire_time` | `str` | 可缺 | 到期时间。 |
+| `item.last_used_time` | `str` | 可缺 | 最近使用时间。 |
+| `item.team_id` | `str` | 必返 | 所属 Team ID。 |
+| `item.team_name` | `str` | 可缺 | 所属 Team 名称。 |
+| `item.resource_group_id` | `str` | 可缺 | 所属资源组 ID。 |
+| `item.status` | `str` | 可缺 | `active` 为启用，`inactive` 为停用。 |
+| `item.team_qos` | `str` | 可缺 | 所属团队的套餐。可识别的值为 `economy`、`default`、`performance`。 |
+| `item.source` | `str` | 可缺 | 凭据来源，如 `generated`（生成）或 `custom`（导入）。 |
+| `item.ip_whitelist` | `list[IPConfigInfo]` | 可缺 | 允许访问的来源 IP 规则。 |
+| `item.ip_whitelist[i].ip_address` | `str` | 可缺 | IPv4 地址或 IPv4 CIDR 网段。 |
+| `item.ip_whitelist[i].description` | `str` | 可缺 | 这条 IP 规则的说明。 |
+| `item.ip_blacklist` | `list[IPConfigInfo]` | 可缺 | 禁止访问的来源 IP 规则。 |
+| `item.ip_blacklist[i].ip_address` | `str` | 可缺 | IPv4 地址或 IPv4 CIDR 网段。 |
+| `item.ip_blacklist[i].description` | `str` | 可缺 | 这条 IP 规则的说明。 |
+| `item.allowed_vpcs` | `list[str]` | 可缺 | 允许访问的来源 VPC ID 列表。 |
+
+本页的条目和嵌套对象也可读取 `api_metadata`（同一页的响应信息）和 `extra_fields`（附加字段）。
 
 **调用**
 
@@ -762,7 +1534,47 @@ print([{"name": r.name, "status": r.status} for r in items])
 | `request_timeout` | `float / None` | 可省 | 本次请求的超时秒数 |
 | `api_headers` | `dict[str, str] / None` | 可省 | 附加请求头 |
 
-**出参**　`ApiKeyGetResult`。[返回字段](#preview-control-apikey)。
+**出参**　`ApiKeyGetResult`。
+
+| 字段 | Python 类型 | 返回情况 | 含义 |
+| --- | --- | --- | --- |
+| `result.api_key` | `ApiKeyInfo` | 必返 | Team API Key信息。 |
+| `result.code` | `str` 或 `None` | 未返回时为 `None` | 业务结果码。 |
+| `result.message` | `str` 或 `None` | 未返回时为 `None` | 业务结果说明。 |
+| `result.request_id` | `str` 或 `None` | 未返回时为 `None` | 请求 ID。正文省略时取响应头。 |
+| `result.api_metadata` | `ApiMetadata` | 必返 | 本次请求的响应信息。 |
+| `result.api_metadata.status_code` | `int` | 必返 | HTTP 响应状态码。 |
+| `result.api_metadata.headers` | `dict[str, str]` | 必返 | 响应头，可为空。认证和令牌相关的头已过滤。 |
+| `result.api_metadata.request_id` | `str` | 可缺 | 请求 ID。 |
+| `result.api_metadata.envelope_fields` | `Mapping[str, Any]` | 必返 | 空映射。 |
+| `result.extra_fields` | `dict[str, Any]` | 必返 | 服务返回的其他字段，可为空字典。 |
+
+| 字段 | Python 类型 | 返回情况 | 含义 |
+| --- | --- | --- | --- |
+| `result.api_key.api_key_id` | `str` | 必返 | Key 资源 ID。 |
+| `result.api_key.api_key_value` | `str` | 可缺 | 完整凭据，能否读取取决于服务。 |
+| `result.api_key.api_key_mask` | `str` | 可缺 | 用于显示的掩码，无法用它鉴权。 |
+| `result.api_key.name` | `str` | 可缺 | Key 名称。 |
+| `result.api_key.user_id` | `str` | 可缺 | 用户 ID。 |
+| `result.api_key.username` | `str` | 可缺 | 用户名。 |
+| `result.api_key.created_time` | `str` | 可缺 | 创建时间。 |
+| `result.api_key.expire_time` | `str` | 可缺 | 到期时间。 |
+| `result.api_key.last_used_time` | `str` | 可缺 | 最近使用时间。 |
+| `result.api_key.team_id` | `str` | 必返 | 所属 Team ID。 |
+| `result.api_key.team_name` | `str` | 可缺 | 所属 Team 名称。 |
+| `result.api_key.resource_group_id` | `str` | 可缺 | 所属资源组 ID。 |
+| `result.api_key.status` | `str` | 可缺 | `active` 为启用，`inactive` 为停用。 |
+| `result.api_key.team_qos` | `str` | 可缺 | 所属团队的套餐。可识别的值为 `economy`、`default`、`performance`。 |
+| `result.api_key.source` | `str` | 可缺 | 凭据来源，如 `generated`（生成）或 `custom`（导入）。 |
+| `result.api_key.ip_whitelist` | `list[IPConfigInfo]` | 可缺 | 允许访问的来源 IP 规则。 |
+| `result.api_key.ip_whitelist[i].ip_address` | `str` | 可缺 | IPv4 地址或 IPv4 CIDR 网段。 |
+| `result.api_key.ip_whitelist[i].description` | `str` | 可缺 | 这条 IP 规则的说明。 |
+| `result.api_key.ip_blacklist` | `list[IPConfigInfo]` | 可缺 | 禁止访问的来源 IP 规则。 |
+| `result.api_key.ip_blacklist[i].ip_address` | `str` | 可缺 | IPv4 地址或 IPv4 CIDR 网段。 |
+| `result.api_key.ip_blacklist[i].description` | `str` | 可缺 | 这条 IP 规则的说明。 |
+| `result.api_key.allowed_vpcs` | `list[str]` | 可缺 | 允许访问的来源 VPC ID 列表。 |
+
+上述资源对象及其嵌套对象也可读取 `api_metadata`（同一次响应）和 `extra_fields`（附加字段）。
 
 **调用**
 
@@ -795,7 +1607,47 @@ ApiKeyGetResult {'name': 'guide-key', 'status': 'active'}
 | `request_timeout` | `float / None` | 可省 | 本次请求的超时秒数 |
 | `api_headers` | `dict[str, str] / None` | 可省 | 附加请求头 |
 
-**出参**　`ApiKeyUpdateResult`。[返回字段](#preview-control-apikey)。
+**出参**　`ApiKeyUpdateResult`。
+
+| 字段 | Python 类型 | 返回情况 | 含义 |
+| --- | --- | --- | --- |
+| `result.api_key` | `ApiKeyInfo` | 必返 | Team API Key信息。 |
+| `result.code` | `str` 或 `None` | 未返回时为 `None` | 业务结果码。 |
+| `result.message` | `str` 或 `None` | 未返回时为 `None` | 业务结果说明。 |
+| `result.request_id` | `str` 或 `None` | 未返回时为 `None` | 请求 ID。正文省略时取响应头。 |
+| `result.api_metadata` | `ApiMetadata` | 必返 | 本次请求的响应信息。 |
+| `result.api_metadata.status_code` | `int` | 必返 | HTTP 响应状态码。 |
+| `result.api_metadata.headers` | `dict[str, str]` | 必返 | 响应头，可为空。认证和令牌相关的头已过滤。 |
+| `result.api_metadata.request_id` | `str` | 可缺 | 请求 ID。 |
+| `result.api_metadata.envelope_fields` | `Mapping[str, Any]` | 必返 | 空映射。 |
+| `result.extra_fields` | `dict[str, Any]` | 必返 | 服务返回的其他字段，可为空字典。 |
+
+| 字段 | Python 类型 | 返回情况 | 含义 |
+| --- | --- | --- | --- |
+| `result.api_key.api_key_id` | `str` | 必返 | Key 资源 ID。 |
+| `result.api_key.api_key_value` | `str` | 可缺 | 完整凭据，能否读取取决于服务。 |
+| `result.api_key.api_key_mask` | `str` | 可缺 | 用于显示的掩码，无法用它鉴权。 |
+| `result.api_key.name` | `str` | 可缺 | Key 名称。 |
+| `result.api_key.user_id` | `str` | 可缺 | 用户 ID。 |
+| `result.api_key.username` | `str` | 可缺 | 用户名。 |
+| `result.api_key.created_time` | `str` | 可缺 | 创建时间。 |
+| `result.api_key.expire_time` | `str` | 可缺 | 到期时间。 |
+| `result.api_key.last_used_time` | `str` | 可缺 | 最近使用时间。 |
+| `result.api_key.team_id` | `str` | 必返 | 所属 Team ID。 |
+| `result.api_key.team_name` | `str` | 可缺 | 所属 Team 名称。 |
+| `result.api_key.resource_group_id` | `str` | 可缺 | 所属资源组 ID。 |
+| `result.api_key.status` | `str` | 可缺 | `active` 为启用，`inactive` 为停用。 |
+| `result.api_key.team_qos` | `str` | 可缺 | 所属团队的套餐。可识别的值为 `economy`、`default`、`performance`。 |
+| `result.api_key.source` | `str` | 可缺 | 凭据来源，如 `generated`（生成）或 `custom`（导入）。 |
+| `result.api_key.ip_whitelist` | `list[IPConfigInfo]` | 可缺 | 允许访问的来源 IP 规则。 |
+| `result.api_key.ip_whitelist[i].ip_address` | `str` | 可缺 | IPv4 地址或 IPv4 CIDR 网段。 |
+| `result.api_key.ip_whitelist[i].description` | `str` | 可缺 | 这条 IP 规则的说明。 |
+| `result.api_key.ip_blacklist` | `list[IPConfigInfo]` | 可缺 | 禁止访问的来源 IP 规则。 |
+| `result.api_key.ip_blacklist[i].ip_address` | `str` | 可缺 | IPv4 地址或 IPv4 CIDR 网段。 |
+| `result.api_key.ip_blacklist[i].description` | `str` | 可缺 | 这条 IP 规则的说明。 |
+| `result.api_key.allowed_vpcs` | `list[str]` | 可缺 | 允许访问的来源 VPC ID 列表。 |
+
+上述资源对象及其嵌套对象也可读取 `api_metadata`（同一次响应）和 `extra_fields`（附加字段）。
 
 **调用**
 
@@ -821,7 +1673,47 @@ ApiKeyUpdateResult {'name': 'guide-rotated', 'status': 'active'}
 | `request_timeout` | `float / None` | 可省 | 本次请求的超时秒数 |
 | `api_headers` | `dict[str, str] / None` | 可省 | 附加请求头 |
 
-**出参**　`ApiKeyResetResult`。[返回字段](#preview-control-apikey)。
+**出参**　`ApiKeyResetResult`。
+
+| 字段 | Python 类型 | 返回情况 | 含义 |
+| --- | --- | --- | --- |
+| `result.api_key` | `ApiKeyInfo` | 必返 | Team API Key信息。 |
+| `result.code` | `str` 或 `None` | 未返回时为 `None` | 业务结果码。 |
+| `result.message` | `str` 或 `None` | 未返回时为 `None` | 业务结果说明。 |
+| `result.request_id` | `str` 或 `None` | 未返回时为 `None` | 请求 ID。正文省略时取响应头。 |
+| `result.api_metadata` | `ApiMetadata` | 必返 | 本次请求的响应信息。 |
+| `result.api_metadata.status_code` | `int` | 必返 | HTTP 响应状态码。 |
+| `result.api_metadata.headers` | `dict[str, str]` | 必返 | 响应头，可为空。认证和令牌相关的头已过滤。 |
+| `result.api_metadata.request_id` | `str` | 可缺 | 请求 ID。 |
+| `result.api_metadata.envelope_fields` | `Mapping[str, Any]` | 必返 | 空映射。 |
+| `result.extra_fields` | `dict[str, Any]` | 必返 | 服务返回的其他字段，可为空字典。 |
+
+| 字段 | Python 类型 | 返回情况 | 含义 |
+| --- | --- | --- | --- |
+| `result.api_key.api_key_id` | `str` | 必返 | Key 资源 ID。 |
+| `result.api_key.api_key_value` | `str` | 可缺 | 本次签发的完整凭据。 |
+| `result.api_key.api_key_mask` | `str` | 可缺 | 用于显示的掩码，无法用它鉴权。 |
+| `result.api_key.name` | `str` | 可缺 | Key 名称。 |
+| `result.api_key.user_id` | `str` | 可缺 | 用户 ID。 |
+| `result.api_key.username` | `str` | 可缺 | 用户名。 |
+| `result.api_key.created_time` | `str` | 可缺 | 创建时间。 |
+| `result.api_key.expire_time` | `str` | 可缺 | 到期时间。 |
+| `result.api_key.last_used_time` | `str` | 可缺 | 最近使用时间。 |
+| `result.api_key.team_id` | `str` | 必返 | 所属 Team ID。 |
+| `result.api_key.team_name` | `str` | 可缺 | 所属 Team 名称。 |
+| `result.api_key.resource_group_id` | `str` | 可缺 | 所属资源组 ID。 |
+| `result.api_key.status` | `str` | 可缺 | `active` 为启用，`inactive` 为停用。 |
+| `result.api_key.team_qos` | `str` | 可缺 | 所属团队的套餐。可识别的值为 `economy`、`default`、`performance`。 |
+| `result.api_key.source` | `str` | 可缺 | 凭据来源，如 `generated`（生成）或 `custom`（导入）。 |
+| `result.api_key.ip_whitelist` | `list[IPConfigInfo]` | 可缺 | 允许访问的来源 IP 规则。 |
+| `result.api_key.ip_whitelist[i].ip_address` | `str` | 可缺 | IPv4 地址或 IPv4 CIDR 网段。 |
+| `result.api_key.ip_whitelist[i].description` | `str` | 可缺 | 这条 IP 规则的说明。 |
+| `result.api_key.ip_blacklist` | `list[IPConfigInfo]` | 可缺 | 禁止访问的来源 IP 规则。 |
+| `result.api_key.ip_blacklist[i].ip_address` | `str` | 可缺 | IPv4 地址或 IPv4 CIDR 网段。 |
+| `result.api_key.ip_blacklist[i].description` | `str` | 可缺 | 这条 IP 规则的说明。 |
+| `result.api_key.allowed_vpcs` | `list[str]` | 可缺 | 允许访问的来源 VPC ID 列表。 |
+
+上述资源对象及其嵌套对象也可读取 `api_metadata`（同一次响应）和 `extra_fields`（附加字段）。
 
 **调用**
 
@@ -847,7 +1739,19 @@ ApiKeyResetResult {'name': 'guide-rotated', 'status': 'active'}
 | `request_timeout` | `float / None` | 可省 | 本次请求的超时秒数 |
 | `api_headers` | `dict[str, str] / None` | 可省 | 附加请求头 |
 
-**出参**　`OperationSuccessResult`。[返回字段](#preview-control-ack)。
+**出参**　`OperationSuccessResult`，可按字典读取。响应正文为空时，`dict(result)` 为 `{}`。正文中实际返回的键才出现在字典里。
+
+| 字段 | Python 类型 | 返回情况 | 含义 |
+| --- | --- | --- | --- |
+| `result.code` | `str` 或 `None` | 未返回时为 `None` | 业务结果码。 |
+| `result.message` | `str` 或 `None` | 未返回时为 `None` | 业务结果说明。 |
+| `result.request_id` | `str` 或 `None` | 未返回时为 `None` | 请求 ID。正文省略时取响应头。 |
+| `result.api_metadata` | `ApiMetadata` | 必返 | 本次请求的响应信息。 |
+| `result.api_metadata.status_code` | `int` | 必返 | HTTP 响应状态码。 |
+| `result.api_metadata.headers` | `dict[str, str]` | 必返 | 响应头，可为空。认证和令牌相关的头已过滤。 |
+| `result.api_metadata.request_id` | `str` | 可缺 | 请求 ID。 |
+| `result.api_metadata.envelope_fields` | `Mapping[str, Any]` | 必返 | 空映射。 |
+| `result.extra_fields` | `dict[str, Any]` | 必返 | 服务返回的其他字段，可为空字典。 |
 
 **调用**
 
@@ -875,7 +1779,53 @@ OperationSuccessResult {'code': '200'}
 | `request_timeout` | `float / None` | 可省 | 本次请求的超时秒数 |
 | `api_headers` | `dict[str, str] / None` | 可省 | 附加请求头 |
 
-**出参**　同步 `CloudPaginator[QuotaInfo, QuotaPage]`，异步 `AsyncCloudPaginator[QuotaInfo, QuotaPage]`。`next_items()` 返回 `list[QuotaInfo]`。[整页字段](#preview-control-page-quota) · [列表项字段](#preview-control-quota)。
+**出参**　同步返回 `CloudPaginator[QuotaInfo, QuotaPage]`，异步返回 `AsyncCloudPaginator[QuotaInfo, QuotaPage]`。
+
+<a id="preview-control-page-quota"></a>
+
+| 字段 | Python 类型 | 返回情况 | 含义 |
+| --- | --- | --- | --- |
+| `pages.has_next` | `bool` | 初始为 `True` | 能继续取页时为 `True`。读完最后一页或发现分页格式错误时为 `False`。 |
+| `pages.next_token` | `str` 或 `None` | 可能为 `None` | 初始为传入的游标，省略时为 `None`。成功取页后是下一页的游标，读完为 `None`。 |
+| `pages.last_result` | `QuotaPage` 或 `UNSET` | 取得首个响应前为 `UNSET` | 最近收到的整页结果。 |
+| `pages.last_metadata` | `ApiMetadata` 或 `UNSET` | 取得首个响应前为 `UNSET` | 最近一页的响应信息，即 `last_result.api_metadata`。 |
+| `pages.pagination_error` | `PaginationContractError` 或 `None` | 初始为 `None` | 页中缺少条目列表或重复返回同一游标时保存的异常，`next_items()` 同时抛出该异常。 |
+| `pages.pagination_error.message` | `str` | 发生分页错误时 | 错误说明。 |
+| `pages.pagination_error.details` | `dict` | 发生分页错误时 | 空字典。 |
+| `pages.pagination_error.last_result` | `QuotaPage` | 发生分页错误时 | 发生错误的那一页。 |
+
+调用 `pages.next_items()`（异步加 `await`）返回 `list[QuotaInfo]`，本页无匹配项时为 `[]`。`page = pages.last_result`。
+
+| 字段 | Python 类型 | 返回情况 | 含义 |
+| --- | --- | --- | --- |
+| `page.quotas` | `list[QuotaInfo]` | 必返 | 本页条目列表，可以为空。 |
+| `page.next_token` | `str` | 可缺 | 下一页的游标。 |
+| `page.request_id` | `str` 或 `None` | 未返回时为 `None` | 请求 ID。正文省略时取响应头。 |
+| `page.code` | `str` 或 `None` | 未返回时为 `None` | 业务结果码。 |
+| `page.message` | `str` 或 `None` | 未返回时为 `None` | 业务结果说明。 |
+| `page.max_results` | `int` | 可缺 | 每页条数。 |
+| `page.api_metadata` | `ApiMetadata` | 必返 | 本次请求的响应信息。 |
+| `page.api_metadata.status_code` | `int` | 必返 | HTTP 响应状态码。 |
+| `page.api_metadata.headers` | `dict[str, str]` | 必返 | 响应头，可为空。认证和令牌相关的头已过滤。 |
+| `page.api_metadata.request_id` | `str` | 可缺 | 请求 ID。 |
+| `page.api_metadata.envelope_fields` | `Mapping[str, Any]` | 必返 | 空映射。 |
+| `page.extra_fields` | `dict[str, Any]` | 必返 | 服务返回的其他字段，可为空字典。 |
+
+`item` 为本页列表中的一个 `QuotaInfo`。
+
+| 字段 | Python 类型 | 返回情况 | 含义 |
+| --- | --- | --- | --- |
+| `item.tag_value` | `str` | 可缺 | 计量该配额的 Team ID。 |
+| `item.cpu` | `float` | 可缺 | vCPU 配额，单位核。 |
+| `item.memory_size` | `int` | 可缺 | 内存配额，单位 MB。 |
+| `item.instance_count` | `int` | 可缺 | 实例数配额。 |
+| `item.scaling_cpu_per_minute` | `int` | 可缺 | 每分钟可分配的 vCPU 核数。 |
+| `item.create_snapshot_concurrency` | `int` | 可缺 | 创建快照的并发数上限。 |
+| `item.pause_concurrency` | `int` | 可缺 | 暂停实例的并发数上限。 |
+| `item.resume_concurrency` | `int` | 可缺 | 恢复实例的并发数上限。 |
+| `item.create_sandbox_concurrency` | `int` | 可缺 | 从快照创建实例的并发数上限。 |
+
+本页的条目和嵌套对象也可读取 `api_metadata`（同一页的响应信息）和 `extra_fields`（附加字段）。
 
 **调用**
 
@@ -903,7 +1853,45 @@ print([{"cpu": r.cpu, "memory_size": r.memory_size, "instance_count": r.instance
 | `request_timeout` | `float / None` | 可省 | 本次请求的超时秒数 |
 | `api_headers` | `dict[str, str] / None` | 可省 | 附加请求头 |
 
-**出参**　`QuotaGetResult`。[返回字段](#preview-control-quota)。
+**出参**　`QuotaGetResult`。
+
+<a id="preview-control-quota"></a>
+
+| 字段 | Python 类型 | 返回情况 | 含义 |
+| --- | --- | --- | --- |
+| `result.quota` | `QuotaInfo` | 必返 | 团队配额信息。 |
+| `result.usage` | `QuotaUsageInfo` | 必返 | 当前已占用的额度。 |
+| `result.code` | `str` 或 `None` | 未返回时为 `None` | 业务结果码。 |
+| `result.message` | `str` 或 `None` | 未返回时为 `None` | 业务结果说明。 |
+| `result.request_id` | `str` 或 `None` | 未返回时为 `None` | 请求 ID。正文省略时取响应头。 |
+| `result.api_metadata` | `ApiMetadata` | 必返 | 本次请求的响应信息。 |
+| `result.api_metadata.status_code` | `int` | 必返 | HTTP 响应状态码。 |
+| `result.api_metadata.headers` | `dict[str, str]` | 必返 | 响应头，可为空。认证和令牌相关的头已过滤。 |
+| `result.api_metadata.request_id` | `str` | 可缺 | 请求 ID。 |
+| `result.api_metadata.envelope_fields` | `Mapping[str, Any]` | 必返 | 空映射。 |
+| `result.extra_fields` | `dict[str, Any]` | 必返 | 服务返回的其他字段，可为空字典。 |
+
+| 字段 | Python 类型 | 返回情况 | 含义 |
+| --- | --- | --- | --- |
+| `result.quota.tag_value` | `str` | 可缺 | 计量该配额的 Team ID。 |
+| `result.quota.cpu` | `float` | 可缺 | vCPU 配额，单位核。 |
+| `result.quota.memory_size` | `int` | 可缺 | 内存配额，单位 MB。 |
+| `result.quota.instance_count` | `int` | 可缺 | 实例数配额。 |
+| `result.quota.scaling_cpu_per_minute` | `int` | 可缺 | 每分钟可分配的 vCPU 核数。 |
+| `result.quota.create_snapshot_concurrency` | `int` | 可缺 | 创建快照的并发数上限。 |
+| `result.quota.pause_concurrency` | `int` | 可缺 | 暂停实例的并发数上限。 |
+| `result.quota.resume_concurrency` | `int` | 可缺 | 恢复实例的并发数上限。 |
+| `result.quota.create_sandbox_concurrency` | `int` | 可缺 | 从快照创建实例的并发数上限。 |
+| `result.usage.cpu` | `float` | 可缺 | 当前占用的 vCPU 核数，可有小数。 |
+| `result.usage.memory_size` | `int` | 可缺 | 当前占用的内存，单位 MB。 |
+| `result.usage.instance_count` | `int` | 可缺 | 已占用的实例名额数。 |
+| `result.usage.scaling_cpu_per_minute` | `float` | 可缺 | 创建实例已消耗、尚未补回的 vCPU 核数，可有小数。 |
+| `result.usage.create_snapshot_concurrency` | `int` | 可缺 | 已占用的创建快照并发数。 |
+| `result.usage.pause_concurrency` | `int` | 可缺 | 已占用的暂停并发数。 |
+| `result.usage.resume_concurrency` | `int` | 可缺 | 已占用的恢复并发数。 |
+| `result.usage.create_sandbox_concurrency` | `int` | 可缺 | 已占用的从快照创建实例并发数。 |
+
+上述资源对象及其嵌套对象也可读取 `api_metadata`（同一次响应）和 `extra_fields`（附加字段）。
 
 **调用**
 
@@ -936,7 +1924,43 @@ QuotaGetResult {'cpu': 0, 'memory_size': 0, 'instance_count': 0, 'usage_present'
 | `request_timeout` | `float / None` | 可省 | 本次请求的超时秒数 |
 | `api_headers` | `dict[str, str] / None` | 可省 | 附加请求头 |
 
-**出参**　`QuotaUpdateResult`。[返回字段](#preview-control-quota)。
+**出参**　`QuotaUpdateResult`。
+
+| 字段 | Python 类型 | 返回情况 | 含义 |
+| --- | --- | --- | --- |
+| `result.quota` | `QuotaInfo` | 必返 | 团队配额信息。 |
+| `result.usage` | `QuotaUsageInfo` | 可缺 | 当前已占用的额度。 |
+| `result.code` | `str` 或 `None` | 未返回时为 `None` | 业务结果码。 |
+| `result.message` | `str` 或 `None` | 未返回时为 `None` | 业务结果说明。 |
+| `result.request_id` | `str` 或 `None` | 未返回时为 `None` | 请求 ID。正文省略时取响应头。 |
+| `result.api_metadata` | `ApiMetadata` | 必返 | 本次请求的响应信息。 |
+| `result.api_metadata.status_code` | `int` | 必返 | HTTP 响应状态码。 |
+| `result.api_metadata.headers` | `dict[str, str]` | 必返 | 响应头，可为空。认证和令牌相关的头已过滤。 |
+| `result.api_metadata.request_id` | `str` | 可缺 | 请求 ID。 |
+| `result.api_metadata.envelope_fields` | `Mapping[str, Any]` | 必返 | 空映射。 |
+| `result.extra_fields` | `dict[str, Any]` | 必返 | 服务返回的其他字段，可为空字典。 |
+
+| 字段 | Python 类型 | 返回情况 | 含义 |
+| --- | --- | --- | --- |
+| `result.quota.tag_value` | `str` | 可缺 | 计量该配额的 Team ID。 |
+| `result.quota.cpu` | `float` | 可缺 | vCPU 配额，单位核。 |
+| `result.quota.memory_size` | `int` | 可缺 | 内存配额，单位 MB。 |
+| `result.quota.instance_count` | `int` | 可缺 | 实例数配额。 |
+| `result.quota.scaling_cpu_per_minute` | `int` | 可缺 | 每分钟可分配的 vCPU 核数。 |
+| `result.quota.create_snapshot_concurrency` | `int` | 可缺 | 创建快照的并发数上限。 |
+| `result.quota.pause_concurrency` | `int` | 可缺 | 暂停实例的并发数上限。 |
+| `result.quota.resume_concurrency` | `int` | 可缺 | 恢复实例的并发数上限。 |
+| `result.quota.create_sandbox_concurrency` | `int` | 可缺 | 从快照创建实例的并发数上限。 |
+| `result.usage.cpu` | `float` | 可缺 | 当前占用的 vCPU 核数，可有小数。 |
+| `result.usage.memory_size` | `int` | 可缺 | 当前占用的内存，单位 MB。 |
+| `result.usage.instance_count` | `int` | 可缺 | 已占用的实例名额数。 |
+| `result.usage.scaling_cpu_per_minute` | `float` | 可缺 | 创建实例已消耗、尚未补回的 vCPU 核数，可有小数。 |
+| `result.usage.create_snapshot_concurrency` | `int` | 可缺 | 已占用的创建快照并发数。 |
+| `result.usage.pause_concurrency` | `int` | 可缺 | 已占用的暂停并发数。 |
+| `result.usage.resume_concurrency` | `int` | 可缺 | 已占用的恢复并发数。 |
+| `result.usage.create_sandbox_concurrency` | `int` | 可缺 | 已占用的从快照创建实例并发数。 |
+
+上述资源对象及其嵌套对象也可读取 `api_metadata`（同一次响应）和 `extra_fields`（附加字段）。
 
 **调用**
 
@@ -962,7 +1986,19 @@ QuotaUpdateResult {'cpu': 0, 'memory_size': 0, 'instance_count': 0, 'usage_prese
 | `request_timeout` | `float / None` | 可省 | 本次请求的超时秒数 |
 | `api_headers` | `dict[str, str] / None` | 可省 | 附加请求头 |
 
-**出参**　`OperationSuccessResult`。[返回字段](#preview-control-ack)。
+**出参**　`OperationSuccessResult`，可按字典读取。响应正文为空时，`dict(result)` 为 `{}`。正文中实际返回的键才出现在字典里。
+
+| 字段 | Python 类型 | 返回情况 | 含义 |
+| --- | --- | --- | --- |
+| `result.code` | `str` 或 `None` | 未返回时为 `None` | 业务结果码。 |
+| `result.message` | `str` 或 `None` | 未返回时为 `None` | 业务结果说明。 |
+| `result.request_id` | `str` 或 `None` | 未返回时为 `None` | 请求 ID。正文省略时取响应头。 |
+| `result.api_metadata` | `ApiMetadata` | 必返 | 本次请求的响应信息。 |
+| `result.api_metadata.status_code` | `int` | 必返 | HTTP 响应状态码。 |
+| `result.api_metadata.headers` | `dict[str, str]` | 必返 | 响应头，可为空。认证和令牌相关的头已过滤。 |
+| `result.api_metadata.request_id` | `str` | 可缺 | 请求 ID。 |
+| `result.api_metadata.envelope_fields` | `Mapping[str, Any]` | 必返 | 空映射。 |
+| `result.extra_fields` | `dict[str, Any]` | 必返 | 服务返回的其他字段，可为空字典。 |
 
 **调用**
 
@@ -998,7 +2034,64 @@ OperationSuccessResult {'code': '200'}
 | `request_timeout` | `float / None` | 可省 | 本次请求的超时秒数 |
 | `api_headers` | `dict[str, str] / None` | 可省 | 附加请求头 |
 
-**出参**　`VolumeCreateResult`。[返回字段](#preview-control-volume)。
+**出参**　`VolumeCreateResult`。
+
+<a id="preview-control-volume"></a>
+
+| 字段 | Python 类型 | 返回情况 | 含义 |
+| --- | --- | --- | --- |
+| `result.volume` | `VolumeInfo` | 必返 | 存储卷信息。 |
+| `result.code` | `str` 或 `None` | 未返回时为 `None` | 业务结果码。 |
+| `result.message` | `str` 或 `None` | 未返回时为 `None` | 业务结果说明。 |
+| `result.request_id` | `str` 或 `None` | 未返回时为 `None` | 请求 ID。正文省略时取响应头。 |
+| `result.api_metadata` | `ApiMetadata` | 必返 | 本次请求的响应信息。 |
+| `result.api_metadata.status_code` | `int` | 必返 | HTTP 响应状态码。 |
+| `result.api_metadata.headers` | `dict[str, str]` | 必返 | 响应头，可为空。认证和令牌相关的头已过滤。 |
+| `result.api_metadata.request_id` | `str` | 可缺 | 请求 ID。 |
+| `result.api_metadata.envelope_fields` | `Mapping[str, Any]` | 必返 | 空映射。 |
+| `result.extra_fields` | `dict[str, Any]` | 必返 | 服务返回的其他字段，可为空字典。 |
+
+| 字段 | Python 类型 | 返回情况 | 含义 |
+| --- | --- | --- | --- |
+| `result.volume.volume_id` | `str` | 必返 | 存储卷 ID。 |
+| `result.volume.name` | `str` | 可缺 | 卷名称。 |
+| `result.volume.team_id` | `str` | 可缺 | 卷所属的 Team ID。 |
+| `result.volume.resource_group_id` | `str` | 可缺 | 资源组 ID。 |
+| `result.volume.storage_class` | `str` | 可缺 | 存储类型。 |
+| `result.volume.status` | `str` | 可缺 | 卷状态。 |
+| `result.volume.status_reason` | `str` | 可缺 | 卷处于当前状态的原因。 |
+| `result.volume.created_at` | `str` | 可缺 | 创建时间。 |
+| `result.volume.updated_at` | `str` | 可缺 | 最近一次更新时间。 |
+| `result.volume.oss_volume_config` | `OSSVolumeConfigInfo` | 可缺 | OSS 存储配置。 |
+| `result.volume.agentic_fs_volume_config` | `AgenticFSVolumeConfigInfo` | 可缺 | AgenticFS 文件系统配置。 |
+| `result.volume.agentic_bucket_volume_config` | `AgenticBucketVolumeConfigInfo` | 可缺 | Agentic Bucket 配置。 |
+| `result.volume.juice_fs_volume_config` | `JuiceFSVolumeConfigInfo` | 可缺 | JuiceFS 存储配置。 |
+| `result.volume.role` | `str` | 可缺 | 挂载使用的 RAM 角色 ARN。 |
+| `result.volume.vpc_config` | `VolumeInfoVpcConfig` | 可缺 | 挂载卷时连接存储服务的 VPC 配置。 |
+| `result.volume.oss_volume_config.bucket_name` | `str` | 必返 | 存放数据的 OSS Bucket 名称。 |
+| `result.volume.oss_volume_config.bucket_path` | `str` | 可缺 | 卷对应的 Bucket 内路径。 |
+| `result.volume.oss_volume_config.endpoint` | `str` | 可缺 | Bucket 的访问地址。 |
+| `result.volume.oss_volume_config.read_only` | `bool` | 可缺 | 是否以只读方式挂载。 |
+| `result.volume.agentic_fs_volume_config.server_addr` | `str` | 可缺 | 文件系统挂载地址。 |
+| `result.volume.agentic_fs_volume_config.user_id` | `int` | 可缺 | 文件访问使用的 POSIX 用户 ID。 |
+| `result.volume.agentic_fs_volume_config.group_id` | `int` | 可缺 | 文件访问使用的 POSIX 组 ID。 |
+| `result.volume.agentic_fs_volume_config.agentic_space_id` | `str` | 可缺 | 关联的 Agentic Space ID。 |
+| `result.volume.agentic_fs_volume_config.access_point_id` | `str` | 可缺 | 接入点 ID。 |
+| `result.volume.agentic_fs_volume_config.file_system_id` | `str` | 可缺 | 文件系统 ID。 |
+| `result.volume.agentic_bucket_volume_config.agentic_bucket` | `str` | 可缺 | 关联的 Agentic Bucket 名称。 |
+| `result.volume.agentic_bucket_volume_config.bucket_name` | `str` | 可缺 | 存放数据的 OSS Bucket 名称。 |
+| `result.volume.agentic_bucket_volume_config.bucket_path` | `str` | 可缺 | 卷对应的 Bucket 内路径。 |
+| `result.volume.agentic_bucket_volume_config.endpoint` | `str` | 可缺 | Bucket 的访问地址。 |
+| `result.volume.agentic_bucket_volume_config.read_only` | `bool` | 可缺 | 是否以只读方式挂载。 |
+| `result.volume.juice_fs_volume_config.name` | `str` | 可缺 | JuiceFS 中的卷名。 |
+| `result.volume.juice_fs_volume_config.base_url` | `str` | 可缺 | JuiceFS 服务地址。 |
+| `result.volume.juice_fs_volume_config.remote_dir` | `str` | 可缺 | 卷对应的远端目录。 |
+| `result.volume.juice_fs_volume_config.args` | `list[str]` | 可缺 | JuiceFS 挂载程序的附加参数。 |
+| `result.volume.vpc_config.vpc_id` | `str` | 可缺 | VPC ID。 |
+| `result.volume.vpc_config.security_group_id` | `str` | 可缺 | 安全组 ID。 |
+| `result.volume.vpc_config.v_switch_ids` | `list[str]` | 可缺 | 交换机 ID 列表。 |
+
+上述资源对象及其嵌套对象也可读取 `api_metadata`（同一次响应）和 `extra_fields`（附加字段）。
 
 **调用**
 
@@ -1033,7 +2126,81 @@ print({'type': type(result).__name__,
 | `request_timeout` | `float / None` | 可省 | 本次请求的超时秒数 |
 | `api_headers` | `dict[str, str] / None` | 可省 | 附加请求头 |
 
-**出参**　同步 `CloudPaginator[VolumeInfo, VolumePage]`，异步 `AsyncCloudPaginator[VolumeInfo, VolumePage]`。`next_items()` 返回 `list[VolumeInfo]`。[整页字段](#preview-control-page-volume) · [列表项字段](#preview-control-volume)。
+**出参**　同步返回 `CloudPaginator[VolumeInfo, VolumePage]`，异步返回 `AsyncCloudPaginator[VolumeInfo, VolumePage]`。
+
+<a id="preview-control-page-volume"></a>
+
+| 字段 | Python 类型 | 返回情况 | 含义 |
+| --- | --- | --- | --- |
+| `pages.has_next` | `bool` | 初始为 `True` | 能继续取页时为 `True`。读完最后一页或发现分页格式错误时为 `False`。 |
+| `pages.next_token` | `str` 或 `None` | 可能为 `None` | 初始为传入的游标，省略时为 `None`。成功取页后是下一页的游标，读完为 `None`。 |
+| `pages.last_result` | `VolumePage` 或 `UNSET` | 取得首个响应前为 `UNSET` | 最近收到的整页结果。 |
+| `pages.last_metadata` | `ApiMetadata` 或 `UNSET` | 取得首个响应前为 `UNSET` | 最近一页的响应信息，即 `last_result.api_metadata`。 |
+| `pages.pagination_error` | `PaginationContractError` 或 `None` | 初始为 `None` | 页中缺少条目列表或重复返回同一游标时保存的异常，`next_items()` 同时抛出该异常。 |
+| `pages.pagination_error.message` | `str` | 发生分页错误时 | 错误说明。 |
+| `pages.pagination_error.details` | `dict` | 发生分页错误时 | 空字典。 |
+| `pages.pagination_error.last_result` | `VolumePage` | 发生分页错误时 | 发生错误的那一页。 |
+
+调用 `pages.next_items()`（异步加 `await`）返回 `list[VolumeInfo]`，本页无匹配项时为 `[]`。`page = pages.last_result`。
+
+| 字段 | Python 类型 | 返回情况 | 含义 |
+| --- | --- | --- | --- |
+| `page.request_id` | `str` 或 `None` | 未返回时为 `None` | 请求 ID。正文省略时取响应头。 |
+| `page.code` | `str` 或 `None` | 未返回时为 `None` | 业务结果码。 |
+| `page.message` | `str` 或 `None` | 未返回时为 `None` | 业务结果说明。 |
+| `page.volumes` | `list[VolumeInfo]` | 必返 | 本页条目列表，可以为空。 |
+| `page.max_results` | `int` | 可缺 | 每页条数。 |
+| `page.next_token` | `str` | 可缺 | 下一页的游标。 |
+| `page.api_metadata` | `ApiMetadata` | 必返 | 本次请求的响应信息。 |
+| `page.api_metadata.status_code` | `int` | 必返 | HTTP 响应状态码。 |
+| `page.api_metadata.headers` | `dict[str, str]` | 必返 | 响应头，可为空。认证和令牌相关的头已过滤。 |
+| `page.api_metadata.request_id` | `str` | 可缺 | 请求 ID。 |
+| `page.api_metadata.envelope_fields` | `Mapping[str, Any]` | 必返 | 空映射。 |
+| `page.extra_fields` | `dict[str, Any]` | 必返 | 服务返回的其他字段，可为空字典。 |
+
+`item` 为本页列表中的一个 `VolumeInfo`。
+
+| 字段 | Python 类型 | 返回情况 | 含义 |
+| --- | --- | --- | --- |
+| `item.volume_id` | `str` | 可缺 | 存储卷 ID。 |
+| `item.name` | `str` | 可缺 | 卷名称。 |
+| `item.team_id` | `str` | 必返 | 卷所属的 Team ID。 |
+| `item.resource_group_id` | `str` | 可缺 | 资源组 ID。 |
+| `item.storage_class` | `str` | 可缺 | 存储类型。 |
+| `item.status` | `str` | 可缺 | 卷状态。 |
+| `item.status_reason` | `str` | 可缺 | 卷处于当前状态的原因。 |
+| `item.created_at` | `str` | 可缺 | 创建时间。 |
+| `item.updated_at` | `str` | 可缺 | 最近一次更新时间。 |
+| `item.oss_volume_config` | `OSSVolumeConfigInfo` | 可缺 | OSS 存储配置。 |
+| `item.agentic_fs_volume_config` | `AgenticFSVolumeConfigInfo` | 可缺 | AgenticFS 文件系统配置。 |
+| `item.agentic_bucket_volume_config` | `AgenticBucketVolumeConfigInfo` | 可缺 | Agentic Bucket 配置。 |
+| `item.juice_fs_volume_config` | `JuiceFSVolumeConfigInfo` | 可缺 | JuiceFS 存储配置。 |
+| `item.role` | `str` | 可缺 | 挂载使用的 RAM 角色 ARN。 |
+| `item.vpc_config` | `VolumeInfoVpcConfig` | 可缺 | 挂载卷时连接存储服务的 VPC 配置。 |
+| `item.oss_volume_config.bucket_name` | `str` | 必返 | 存放数据的 OSS Bucket 名称。 |
+| `item.oss_volume_config.bucket_path` | `str` | 可缺 | 卷对应的 Bucket 内路径。 |
+| `item.oss_volume_config.endpoint` | `str` | 可缺 | Bucket 的访问地址。 |
+| `item.oss_volume_config.read_only` | `bool` | 可缺 | 是否以只读方式挂载。 |
+| `item.agentic_fs_volume_config.server_addr` | `str` | 可缺 | 文件系统挂载地址。 |
+| `item.agentic_fs_volume_config.user_id` | `int` | 可缺 | 文件访问使用的 POSIX 用户 ID。 |
+| `item.agentic_fs_volume_config.group_id` | `int` | 可缺 | 文件访问使用的 POSIX 组 ID。 |
+| `item.agentic_fs_volume_config.agentic_space_id` | `str` | 可缺 | 关联的 Agentic Space ID。 |
+| `item.agentic_fs_volume_config.access_point_id` | `str` | 可缺 | 接入点 ID。 |
+| `item.agentic_fs_volume_config.file_system_id` | `str` | 可缺 | 文件系统 ID。 |
+| `item.agentic_bucket_volume_config.agentic_bucket` | `str` | 可缺 | 关联的 Agentic Bucket 名称。 |
+| `item.agentic_bucket_volume_config.bucket_name` | `str` | 可缺 | 存放数据的 OSS Bucket 名称。 |
+| `item.agentic_bucket_volume_config.bucket_path` | `str` | 可缺 | 卷对应的 Bucket 内路径。 |
+| `item.agentic_bucket_volume_config.endpoint` | `str` | 可缺 | Bucket 的访问地址。 |
+| `item.agentic_bucket_volume_config.read_only` | `bool` | 可缺 | 是否以只读方式挂载。 |
+| `item.juice_fs_volume_config.name` | `str` | 可缺 | JuiceFS 中的卷名。 |
+| `item.juice_fs_volume_config.base_url` | `str` | 可缺 | JuiceFS 服务地址。 |
+| `item.juice_fs_volume_config.remote_dir` | `str` | 可缺 | 卷对应的远端目录。 |
+| `item.juice_fs_volume_config.args` | `list[str]` | 可缺 | JuiceFS 挂载程序的附加参数。 |
+| `item.vpc_config.vpc_id` | `str` | 可缺 | VPC ID。 |
+| `item.vpc_config.security_group_id` | `str` | 可缺 | 安全组 ID。 |
+| `item.vpc_config.v_switch_ids` | `list[str]` | 可缺 | 交换机 ID 列表。 |
+
+本页的条目和嵌套对象也可读取 `api_metadata`（同一页的响应信息）和 `extra_fields`（附加字段）。
 
 **调用**
 
@@ -1059,7 +2226,62 @@ print([{"name": item.name, "storage_class": item.storage_class} for item in item
 | `request_timeout` | `float / None` | 可省 | 本次请求的超时秒数 |
 | `api_headers` | `dict[str, str] / None` | 可省 | 附加请求头 |
 
-**出参**　`VolumeGetResult`。[返回字段](#preview-control-volume)。
+**出参**　`VolumeGetResult`。
+
+| 字段 | Python 类型 | 返回情况 | 含义 |
+| --- | --- | --- | --- |
+| `result.volume` | `VolumeInfo` | 必返 | 存储卷信息。 |
+| `result.code` | `str` 或 `None` | 未返回时为 `None` | 业务结果码。 |
+| `result.message` | `str` 或 `None` | 未返回时为 `None` | 业务结果说明。 |
+| `result.request_id` | `str` 或 `None` | 未返回时为 `None` | 请求 ID。正文省略时取响应头。 |
+| `result.api_metadata` | `ApiMetadata` | 必返 | 本次请求的响应信息。 |
+| `result.api_metadata.status_code` | `int` | 必返 | HTTP 响应状态码。 |
+| `result.api_metadata.headers` | `dict[str, str]` | 必返 | 响应头，可为空。认证和令牌相关的头已过滤。 |
+| `result.api_metadata.request_id` | `str` | 可缺 | 请求 ID。 |
+| `result.api_metadata.envelope_fields` | `Mapping[str, Any]` | 必返 | 空映射。 |
+| `result.extra_fields` | `dict[str, Any]` | 必返 | 服务返回的其他字段，可为空字典。 |
+
+| 字段 | Python 类型 | 返回情况 | 含义 |
+| --- | --- | --- | --- |
+| `result.volume.volume_id` | `str` | 必返 | 存储卷 ID。 |
+| `result.volume.name` | `str` | 可缺 | 卷名称。 |
+| `result.volume.team_id` | `str` | 可缺 | 卷所属的 Team ID。 |
+| `result.volume.resource_group_id` | `str` | 可缺 | 资源组 ID。 |
+| `result.volume.storage_class` | `str` | 可缺 | 存储类型。 |
+| `result.volume.status` | `str` | 可缺 | 卷状态。 |
+| `result.volume.status_reason` | `str` | 可缺 | 卷处于当前状态的原因。 |
+| `result.volume.created_at` | `str` | 可缺 | 创建时间。 |
+| `result.volume.updated_at` | `str` | 可缺 | 最近一次更新时间。 |
+| `result.volume.oss_volume_config` | `OSSVolumeConfigInfo` | 可缺 | OSS 存储配置。 |
+| `result.volume.agentic_fs_volume_config` | `AgenticFSVolumeConfigInfo` | 可缺 | AgenticFS 文件系统配置。 |
+| `result.volume.agentic_bucket_volume_config` | `AgenticBucketVolumeConfigInfo` | 可缺 | Agentic Bucket 配置。 |
+| `result.volume.juice_fs_volume_config` | `JuiceFSVolumeConfigInfo` | 可缺 | JuiceFS 存储配置。 |
+| `result.volume.role` | `str` | 可缺 | 挂载使用的 RAM 角色 ARN。 |
+| `result.volume.vpc_config` | `VolumeInfoVpcConfig` | 可缺 | 挂载卷时连接存储服务的 VPC 配置。 |
+| `result.volume.oss_volume_config.bucket_name` | `str` | 必返 | 存放数据的 OSS Bucket 名称。 |
+| `result.volume.oss_volume_config.bucket_path` | `str` | 可缺 | 卷对应的 Bucket 内路径。 |
+| `result.volume.oss_volume_config.endpoint` | `str` | 可缺 | Bucket 的访问地址。 |
+| `result.volume.oss_volume_config.read_only` | `bool` | 可缺 | 是否以只读方式挂载。 |
+| `result.volume.agentic_fs_volume_config.server_addr` | `str` | 可缺 | 文件系统挂载地址。 |
+| `result.volume.agentic_fs_volume_config.user_id` | `int` | 可缺 | 文件访问使用的 POSIX 用户 ID。 |
+| `result.volume.agentic_fs_volume_config.group_id` | `int` | 可缺 | 文件访问使用的 POSIX 组 ID。 |
+| `result.volume.agentic_fs_volume_config.agentic_space_id` | `str` | 可缺 | 关联的 Agentic Space ID。 |
+| `result.volume.agentic_fs_volume_config.access_point_id` | `str` | 可缺 | 接入点 ID。 |
+| `result.volume.agentic_fs_volume_config.file_system_id` | `str` | 可缺 | 文件系统 ID。 |
+| `result.volume.agentic_bucket_volume_config.agentic_bucket` | `str` | 可缺 | 关联的 Agentic Bucket 名称。 |
+| `result.volume.agentic_bucket_volume_config.bucket_name` | `str` | 可缺 | 存放数据的 OSS Bucket 名称。 |
+| `result.volume.agentic_bucket_volume_config.bucket_path` | `str` | 可缺 | 卷对应的 Bucket 内路径。 |
+| `result.volume.agentic_bucket_volume_config.endpoint` | `str` | 可缺 | Bucket 的访问地址。 |
+| `result.volume.agentic_bucket_volume_config.read_only` | `bool` | 可缺 | 是否以只读方式挂载。 |
+| `result.volume.juice_fs_volume_config.name` | `str` | 可缺 | JuiceFS 中的卷名。 |
+| `result.volume.juice_fs_volume_config.base_url` | `str` | 可缺 | JuiceFS 服务地址。 |
+| `result.volume.juice_fs_volume_config.remote_dir` | `str` | 可缺 | 卷对应的远端目录。 |
+| `result.volume.juice_fs_volume_config.args` | `list[str]` | 可缺 | JuiceFS 挂载程序的附加参数。 |
+| `result.volume.vpc_config.vpc_id` | `str` | 可缺 | VPC ID。 |
+| `result.volume.vpc_config.security_group_id` | `str` | 可缺 | 安全组 ID。 |
+| `result.volume.vpc_config.v_switch_ids` | `list[str]` | 可缺 | 交换机 ID 列表。 |
+
+上述资源对象及其嵌套对象也可读取 `api_metadata`（同一次响应）和 `extra_fields`（附加字段）。
 
 **调用**
 
@@ -1092,7 +2314,62 @@ print({'type': type(result).__name__,
 | `request_timeout` | `float / None` | 可省 | 本次请求的超时秒数 |
 | `api_headers` | `dict[str, str] / None` | 可省 | 附加请求头 |
 
-**出参**　`VolumeUpdateResult`。[返回字段](#preview-control-volume)。
+**出参**　`VolumeUpdateResult`。
+
+| 字段 | Python 类型 | 返回情况 | 含义 |
+| --- | --- | --- | --- |
+| `result.volume` | `VolumeInfo` | 必返 | 存储卷信息。 |
+| `result.code` | `str` 或 `None` | 未返回时为 `None` | 业务结果码。 |
+| `result.message` | `str` 或 `None` | 未返回时为 `None` | 业务结果说明。 |
+| `result.request_id` | `str` 或 `None` | 未返回时为 `None` | 请求 ID。正文省略时取响应头。 |
+| `result.api_metadata` | `ApiMetadata` | 必返 | 本次请求的响应信息。 |
+| `result.api_metadata.status_code` | `int` | 必返 | HTTP 响应状态码。 |
+| `result.api_metadata.headers` | `dict[str, str]` | 必返 | 响应头，可为空。认证和令牌相关的头已过滤。 |
+| `result.api_metadata.request_id` | `str` | 可缺 | 请求 ID。 |
+| `result.api_metadata.envelope_fields` | `Mapping[str, Any]` | 必返 | 空映射。 |
+| `result.extra_fields` | `dict[str, Any]` | 必返 | 服务返回的其他字段，可为空字典。 |
+
+| 字段 | Python 类型 | 返回情况 | 含义 |
+| --- | --- | --- | --- |
+| `result.volume.volume_id` | `str` | 必返 | 存储卷 ID。 |
+| `result.volume.name` | `str` | 可缺 | 卷名称。 |
+| `result.volume.team_id` | `str` | 可缺 | 卷所属的 Team ID。 |
+| `result.volume.resource_group_id` | `str` | 可缺 | 资源组 ID。 |
+| `result.volume.storage_class` | `str` | 可缺 | 存储类型。 |
+| `result.volume.status` | `str` | 可缺 | 卷状态。 |
+| `result.volume.status_reason` | `str` | 可缺 | 卷处于当前状态的原因。 |
+| `result.volume.created_at` | `str` | 可缺 | 创建时间。 |
+| `result.volume.updated_at` | `str` | 可缺 | 最近一次更新时间。 |
+| `result.volume.oss_volume_config` | `OSSVolumeConfigInfo` | 可缺 | OSS 存储配置。 |
+| `result.volume.agentic_fs_volume_config` | `AgenticFSVolumeConfigInfo` | 可缺 | AgenticFS 文件系统配置。 |
+| `result.volume.agentic_bucket_volume_config` | `AgenticBucketVolumeConfigInfo` | 可缺 | Agentic Bucket 配置。 |
+| `result.volume.juice_fs_volume_config` | `JuiceFSVolumeConfigInfo` | 可缺 | JuiceFS 存储配置。 |
+| `result.volume.role` | `str` | 可缺 | 挂载使用的 RAM 角色 ARN。 |
+| `result.volume.vpc_config` | `VolumeInfoVpcConfig` | 可缺 | 挂载卷时连接存储服务的 VPC 配置。 |
+| `result.volume.oss_volume_config.bucket_name` | `str` | 必返 | 存放数据的 OSS Bucket 名称。 |
+| `result.volume.oss_volume_config.bucket_path` | `str` | 可缺 | 卷对应的 Bucket 内路径。 |
+| `result.volume.oss_volume_config.endpoint` | `str` | 可缺 | Bucket 的访问地址。 |
+| `result.volume.oss_volume_config.read_only` | `bool` | 可缺 | 是否以只读方式挂载。 |
+| `result.volume.agentic_fs_volume_config.server_addr` | `str` | 可缺 | 文件系统挂载地址。 |
+| `result.volume.agentic_fs_volume_config.user_id` | `int` | 可缺 | 文件访问使用的 POSIX 用户 ID。 |
+| `result.volume.agentic_fs_volume_config.group_id` | `int` | 可缺 | 文件访问使用的 POSIX 组 ID。 |
+| `result.volume.agentic_fs_volume_config.agentic_space_id` | `str` | 可缺 | 关联的 Agentic Space ID。 |
+| `result.volume.agentic_fs_volume_config.access_point_id` | `str` | 可缺 | 接入点 ID。 |
+| `result.volume.agentic_fs_volume_config.file_system_id` | `str` | 可缺 | 文件系统 ID。 |
+| `result.volume.agentic_bucket_volume_config.agentic_bucket` | `str` | 可缺 | 关联的 Agentic Bucket 名称。 |
+| `result.volume.agentic_bucket_volume_config.bucket_name` | `str` | 可缺 | 存放数据的 OSS Bucket 名称。 |
+| `result.volume.agentic_bucket_volume_config.bucket_path` | `str` | 可缺 | 卷对应的 Bucket 内路径。 |
+| `result.volume.agentic_bucket_volume_config.endpoint` | `str` | 可缺 | Bucket 的访问地址。 |
+| `result.volume.agentic_bucket_volume_config.read_only` | `bool` | 可缺 | 是否以只读方式挂载。 |
+| `result.volume.juice_fs_volume_config.name` | `str` | 可缺 | JuiceFS 中的卷名。 |
+| `result.volume.juice_fs_volume_config.base_url` | `str` | 可缺 | JuiceFS 服务地址。 |
+| `result.volume.juice_fs_volume_config.remote_dir` | `str` | 可缺 | 卷对应的远端目录。 |
+| `result.volume.juice_fs_volume_config.args` | `list[str]` | 可缺 | JuiceFS 挂载程序的附加参数。 |
+| `result.volume.vpc_config.vpc_id` | `str` | 可缺 | VPC ID。 |
+| `result.volume.vpc_config.security_group_id` | `str` | 可缺 | 安全组 ID。 |
+| `result.volume.vpc_config.v_switch_ids` | `list[str]` | 可缺 | 交换机 ID 列表。 |
+
+上述资源对象及其嵌套对象也可读取 `api_metadata`（同一次响应）和 `extra_fields`（附加字段）。
 
 **调用**
 
@@ -1121,7 +2398,19 @@ print({'type': type(result).__name__,
 | `request_timeout` | `float / None` | 可省 | 本次请求的超时秒数 |
 | `api_headers` | `dict[str, str] / None` | 可省 | 附加请求头 |
 
-**出参**　`OperationSuccessResult`。[返回字段](#preview-control-ack)。
+**出参**　`OperationSuccessResult`，可按字典读取。响应正文为空时，`dict(result)` 为 `{}`。正文中实际返回的键才出现在字典里。
+
+| 字段 | Python 类型 | 返回情况 | 含义 |
+| --- | --- | --- | --- |
+| `result.code` | `str` 或 `None` | 未返回时为 `None` | 业务结果码。 |
+| `result.message` | `str` 或 `None` | 未返回时为 `None` | 业务结果说明。 |
+| `result.request_id` | `str` 或 `None` | 未返回时为 `None` | 请求 ID。正文省略时取响应头。 |
+| `result.api_metadata` | `ApiMetadata` | 必返 | 本次请求的响应信息。 |
+| `result.api_metadata.status_code` | `int` | 必返 | HTTP 响应状态码。 |
+| `result.api_metadata.headers` | `dict[str, str]` | 必返 | 响应头，可为空。认证和令牌相关的头已过滤。 |
+| `result.api_metadata.request_id` | `str` | 可缺 | 请求 ID。 |
+| `result.api_metadata.envelope_fields` | `Mapping[str, Any]` | 必返 | 空映射。 |
+| `result.extra_fields` | `dict[str, Any]` | 必返 | 服务返回的其他字段，可为空字典。 |
 
 **调用**
 
@@ -1153,7 +2442,43 @@ print({"code": result.code, "message": result.message})
 | `request_timeout` | `float / None` | 可省 | 本次请求的超时秒数 |
 | `api_headers` | `dict[str, str] / None` | 可省 | 附加请求头 |
 
-**出参**　`SnapshotCreateResult`。[返回字段](#preview-control-snapshot)。
+**出参**　`SnapshotCreateResult`。
+
+<a id="preview-control-snapshot"></a>
+
+| 字段 | Python 类型 | 返回情况 | 含义 |
+| --- | --- | --- | --- |
+| `result.snapshot` | `SnapshotInfo` | 必返 | 快照信息。 |
+| `result.code` | `str` 或 `None` | 未返回时为 `None` | 业务结果码。 |
+| `result.message` | `str` 或 `None` | 未返回时为 `None` | 业务结果说明。 |
+| `result.request_id` | `str` 或 `None` | 未返回时为 `None` | 请求 ID。正文省略时取响应头。 |
+| `result.api_metadata` | `ApiMetadata` | 必返 | 本次请求的响应信息。 |
+| `result.api_metadata.status_code` | `int` | 必返 | HTTP 响应状态码。 |
+| `result.api_metadata.headers` | `dict[str, str]` | 必返 | 响应头，可为空。认证和令牌相关的头已过滤。 |
+| `result.api_metadata.request_id` | `str` | 可缺 | 请求 ID。 |
+| `result.api_metadata.envelope_fields` | `Mapping[str, Any]` | 必返 | 空映射。 |
+| `result.extra_fields` | `dict[str, Any]` | 必返 | 服务返回的其他字段，可为空字典。 |
+
+| 字段 | Python 类型 | 返回情况 | 含义 |
+| --- | --- | --- | --- |
+| `result.snapshot.snapshot_id` | `str` | 必返 | 快照 ID。 |
+| `result.snapshot.name` | `str` | 可缺 | 快照名称。 |
+| `result.snapshot.tag` | `str` | 可缺 | 快照的版本标签。 |
+| `result.snapshot.team_id` | `str` | 可缺 | 所属 Team ID。 |
+| `result.snapshot.team_name` | `str` | 可缺 | 所属 Team 名称。 |
+| `result.snapshot.user_id` | `str` | 可缺 | 快照所属用户 ID。 |
+| `result.snapshot.resource_group_id` | `str` | 可缺 | 资源组 ID。 |
+| `result.snapshot.status` | `str` | 可缺 | 快照状态，例如 `Available`。 |
+| `result.snapshot.cpu_count` | `float` | 可缺 | 创建快照时的 vCPU 核数。 |
+| `result.snapshot.memory_mb` | `int` | 可缺 | 创建快照时的内存规格，单位 MB。 |
+| `result.snapshot.source_sandbox_id` | `str` | 可缺 | 源实例 ID。 |
+| `result.snapshot.created_time` | `str` | 可缺 | 快照创建时间。 |
+| `result.snapshot.expired_time` | `str` | 可缺 | 快照到期时间。 |
+| `result.snapshot.resource_tags` | `list[SnapshotInfoResourceTagsItem]` | 可缺 | 云资源标签，与快照版本标签 `tag` 分开。 |
+| `result.snapshot.resource_tags[i].tag_key` | `str` | 可缺 | 标签键。 |
+| `result.snapshot.resource_tags[i].tag_value` | `str` | 可缺 | 标签值。 |
+
+上述资源对象及其嵌套对象也可读取 `api_metadata`（同一次响应）和 `extra_fields`（附加字段）。
 
 **调用**
 
@@ -1188,7 +2513,57 @@ SnapshotCreateResult {'snapshot_id': '<snapshot-id>', 'status': 'Available'}
 | `request_timeout` | `float / None` | 可省 | 本次请求的超时秒数 |
 | `api_headers` | `dict[str, str] / None` | 可省 | 附加请求头 |
 
-**出参**　同步 `CloudPaginator[SnapshotInfo, SnapshotPage]`，异步 `AsyncCloudPaginator[SnapshotInfo, SnapshotPage]`。`next_items()` 返回 `list[SnapshotInfo]`。[整页字段](#preview-control-page-snapshot) · [列表项字段](#preview-control-snapshot)。
+**出参**　同步返回 `CloudPaginator[SnapshotInfo, SnapshotPage]`，异步返回 `AsyncCloudPaginator[SnapshotInfo, SnapshotPage]`。
+
+<a id="preview-control-page-snapshot"></a>
+
+| 字段 | Python 类型 | 返回情况 | 含义 |
+| --- | --- | --- | --- |
+| `pages.has_next` | `bool` | 初始为 `True` | 能继续取页时为 `True`。读完最后一页或发现分页格式错误时为 `False`。 |
+| `pages.next_token` | `str` 或 `None` | 可能为 `None` | 初始为传入的游标，省略时为 `None`。成功取页后是下一页的游标，读完为 `None`。 |
+| `pages.last_result` | `SnapshotPage` 或 `UNSET` | 取得首个响应前为 `UNSET` | 最近收到的整页结果。 |
+| `pages.last_metadata` | `ApiMetadata` 或 `UNSET` | 取得首个响应前为 `UNSET` | 最近一页的响应信息，即 `last_result.api_metadata`。 |
+| `pages.pagination_error` | `PaginationContractError` 或 `None` | 初始为 `None` | 页中缺少条目列表或重复返回同一游标时保存的异常，`next_items()` 同时抛出该异常。 |
+| `pages.pagination_error.message` | `str` | 发生分页错误时 | 错误说明。 |
+| `pages.pagination_error.details` | `dict` | 发生分页错误时 | 空字典。 |
+| `pages.pagination_error.last_result` | `SnapshotPage` | 发生分页错误时 | 发生错误的那一页。 |
+
+调用 `pages.next_items()`（异步加 `await`）返回 `list[SnapshotInfo]`，本页无匹配项时为 `[]`。`page = pages.last_result`。
+
+| 字段 | Python 类型 | 返回情况 | 含义 |
+| --- | --- | --- | --- |
+| `page.snapshots` | `list[SnapshotInfo]` | 必返 | 本页条目列表，可以为空。 |
+| `page.next_token` | `str` | 可缺 | 下一页的游标。 |
+| `page.max_results` | `int` | 可缺 | 每页条数。 |
+| `page.api_metadata` | `ApiMetadata` | 必返 | 本次请求的响应信息。 |
+| `page.api_metadata.status_code` | `int` | 必返 | HTTP 响应状态码。 |
+| `page.api_metadata.headers` | `dict[str, str]` | 必返 | 响应头，可为空。认证和令牌相关的头已过滤。 |
+| `page.api_metadata.request_id` | `str` | 可缺 | 请求 ID。 |
+| `page.api_metadata.envelope_fields` | `Mapping[str, Any]` | 必返 | 空映射。 |
+| `page.extra_fields` | `dict[str, Any]` | 必返 | 服务返回的其他字段，可为空字典。 |
+
+`item` 为本页列表中的一个 `SnapshotInfo`。
+
+| 字段 | Python 类型 | 返回情况 | 含义 |
+| --- | --- | --- | --- |
+| `item.snapshot_id` | `str` | 必返 | 快照 ID。 |
+| `item.name` | `str` | 可缺 | 快照名称。 |
+| `item.tag` | `str` | 可缺 | 快照的版本标签。 |
+| `item.team_id` | `str` | 必返 | 所属 Team ID。 |
+| `item.team_name` | `str` | 可缺 | 所属 Team 名称。 |
+| `item.user_id` | `str` | 可缺 | 快照所属用户 ID。 |
+| `item.resource_group_id` | `str` | 可缺 | 资源组 ID。 |
+| `item.status` | `str` | 可缺 | 快照状态，例如 `Available`。 |
+| `item.cpu_count` | `float` | 可缺 | 创建快照时的 vCPU 核数。 |
+| `item.memory_mb` | `int` | 可缺 | 创建快照时的内存规格，单位 MB。 |
+| `item.source_sandbox_id` | `str` | 可缺 | 源实例 ID。 |
+| `item.created_time` | `str` | 可缺 | 快照创建时间。 |
+| `item.expired_time` | `str` | 可缺 | 快照到期时间。 |
+| `item.resource_tags` | `list[SnapshotInfoResourceTagsItem]` | 可缺 | 云资源标签，与快照版本标签 `tag` 分开。 |
+| `item.resource_tags[i].tag_key` | `str` | 可缺 | 标签键。 |
+| `item.resource_tags[i].tag_value` | `str` | 可缺 | 标签值。 |
+
+本页的条目和嵌套对象也可读取 `api_metadata`（同一页的响应信息）和 `extra_fields`（附加字段）。
 
 **调用**
 
@@ -1218,7 +2593,41 @@ for item in items:
 | `request_timeout` | `float / None` | 可省 | 本次请求的超时秒数 |
 | `api_headers` | `dict[str, str] / None` | 可省 | 附加请求头 |
 
-**出参**　`SnapshotGetResult`。[返回字段](#preview-control-snapshot)。
+**出参**　`SnapshotGetResult`。
+
+| 字段 | Python 类型 | 返回情况 | 含义 |
+| --- | --- | --- | --- |
+| `result.snapshot` | `SnapshotInfo` | 必返 | 快照信息。 |
+| `result.code` | `str` 或 `None` | 未返回时为 `None` | 业务结果码。 |
+| `result.message` | `str` 或 `None` | 未返回时为 `None` | 业务结果说明。 |
+| `result.request_id` | `str` 或 `None` | 未返回时为 `None` | 请求 ID。正文省略时取响应头。 |
+| `result.api_metadata` | `ApiMetadata` | 必返 | 本次请求的响应信息。 |
+| `result.api_metadata.status_code` | `int` | 必返 | HTTP 响应状态码。 |
+| `result.api_metadata.headers` | `dict[str, str]` | 必返 | 响应头，可为空。认证和令牌相关的头已过滤。 |
+| `result.api_metadata.request_id` | `str` | 可缺 | 请求 ID。 |
+| `result.api_metadata.envelope_fields` | `Mapping[str, Any]` | 必返 | 空映射。 |
+| `result.extra_fields` | `dict[str, Any]` | 必返 | 服务返回的其他字段，可为空字典。 |
+
+| 字段 | Python 类型 | 返回情况 | 含义 |
+| --- | --- | --- | --- |
+| `result.snapshot.snapshot_id` | `str` | 必返 | 快照 ID。 |
+| `result.snapshot.name` | `str` | 可缺 | 快照名称。 |
+| `result.snapshot.tag` | `str` | 可缺 | 快照的版本标签。 |
+| `result.snapshot.team_id` | `str` | 可缺 | 所属 Team ID。 |
+| `result.snapshot.team_name` | `str` | 可缺 | 所属 Team 名称。 |
+| `result.snapshot.user_id` | `str` | 可缺 | 快照所属用户 ID。 |
+| `result.snapshot.resource_group_id` | `str` | 可缺 | 资源组 ID。 |
+| `result.snapshot.status` | `str` | 可缺 | 快照状态，例如 `Available`。 |
+| `result.snapshot.cpu_count` | `float` | 可缺 | 创建快照时的 vCPU 核数。 |
+| `result.snapshot.memory_mb` | `int` | 可缺 | 创建快照时的内存规格，单位 MB。 |
+| `result.snapshot.source_sandbox_id` | `str` | 可缺 | 源实例 ID。 |
+| `result.snapshot.created_time` | `str` | 可缺 | 快照创建时间。 |
+| `result.snapshot.expired_time` | `str` | 可缺 | 快照到期时间。 |
+| `result.snapshot.resource_tags` | `list[SnapshotInfoResourceTagsItem]` | 可缺 | 云资源标签，与快照版本标签 `tag` 分开。 |
+| `result.snapshot.resource_tags[i].tag_key` | `str` | 可缺 | 标签键。 |
+| `result.snapshot.resource_tags[i].tag_value` | `str` | 可缺 | 标签值。 |
+
+上述资源对象及其嵌套对象也可读取 `api_metadata`（同一次响应）和 `extra_fields`（附加字段）。
 
 **调用**
 
@@ -1245,7 +2654,19 @@ print({"response_type": type(result).__name__,
 | `request_timeout` | `float / None` | 可省 | 本次请求的超时秒数 |
 | `api_headers` | `dict[str, str] / None` | 可省 | 附加请求头 |
 
-**出参**　`OperationSuccessResult`。[返回字段](#preview-control-ack)。
+**出参**　`OperationSuccessResult`，可按字典读取。响应正文为空时，`dict(result)` 为 `{}`。正文中实际返回的键才出现在字典里。
+
+| 字段 | Python 类型 | 返回情况 | 含义 |
+| --- | --- | --- | --- |
+| `result.code` | `str` 或 `None` | 未返回时为 `None` | 业务结果码。 |
+| `result.message` | `str` 或 `None` | 未返回时为 `None` | 业务结果说明。 |
+| `result.request_id` | `str` 或 `None` | 未返回时为 `None` | 请求 ID。正文省略时取响应头。 |
+| `result.api_metadata` | `ApiMetadata` | 必返 | 本次请求的响应信息。 |
+| `result.api_metadata.status_code` | `int` | 必返 | HTTP 响应状态码。 |
+| `result.api_metadata.headers` | `dict[str, str]` | 必返 | 响应头，可为空。认证和令牌相关的头已过滤。 |
+| `result.api_metadata.request_id` | `str` | 可缺 | 请求 ID。 |
+| `result.api_metadata.envelope_fields` | `Mapping[str, Any]` | 必返 | 空映射。 |
+| `result.extra_fields` | `dict[str, Any]` | 必返 | 服务返回的其他字段，可为空字典。 |
 
 **调用**
 
@@ -1273,7 +2694,36 @@ OperationSuccessResult {'code': '200'}
 | `request_timeout` | `float / None` | 可省 | 本次请求的超时秒数 |
 | `api_headers` | `dict[str, str] / None` | 可省 | 附加请求头 |
 
-**出参**　`TemplateCacheCreateResult`。[返回字段](#preview-control-templatecache)。
+**出参**　`TemplateCacheCreateResult`。
+
+<a id="preview-control-templatecache"></a>
+
+| 字段 | Python 类型 | 返回情况 | 含义 |
+| --- | --- | --- | --- |
+| `result.template_cache` | `TemplateCacheInfo` | 必返 | 模板缓存信息。 |
+| `result.code` | `str` 或 `None` | 未返回时为 `None` | 业务结果码。 |
+| `result.message` | `str` 或 `None` | 未返回时为 `None` | 业务结果说明。 |
+| `result.request_id` | `str` 或 `None` | 未返回时为 `None` | 请求 ID。正文省略时取响应头。 |
+| `result.api_metadata` | `ApiMetadata` | 必返 | 本次请求的响应信息。 |
+| `result.api_metadata.status_code` | `int` | 必返 | HTTP 响应状态码。 |
+| `result.api_metadata.headers` | `dict[str, str]` | 必返 | 响应头，可为空。认证和令牌相关的头已过滤。 |
+| `result.api_metadata.request_id` | `str` | 可缺 | 请求 ID。 |
+| `result.api_metadata.envelope_fields` | `Mapping[str, Any]` | 必返 | 空映射。 |
+| `result.extra_fields` | `dict[str, Any]` | 必返 | 服务返回的其他字段，可为空字典。 |
+
+| 字段 | Python 类型 | 返回情况 | 含义 |
+| --- | --- | --- | --- |
+| `result.template_cache.team_id` | `str` | 必返 | 所属 Team ID。 |
+| `result.template_cache.template_id` | `str` | 必返 | 关联的模板 ID。 |
+| `result.template_cache.status` | `str` | 可缺 | 缓存状态。 |
+| `result.template_cache.status_reason` | `str` | 可缺 | 当前状态的原因。 |
+| `result.template_cache.progress` | `int` | 可缺 | 预热进度，以百分比表示。 |
+| `result.template_cache.created_time` | `str` | 可缺 | 缓存创建时间。 |
+| `result.template_cache.image_digest` | `str` | 可缺 | 缓存所用镜像的摘要。 |
+| `result.template_cache.image_size_mb` | `int` | 可缺 | 缓存的镜像大小，单位 MB。 |
+| `result.template_cache.ready_time` | `str` | 可缺 | 缓存就绪时间。 |
+
+上述资源对象及其嵌套对象也可读取 `api_metadata`（同一次响应）和 `extra_fields`（附加字段）。
 
 **调用**
 
@@ -1303,7 +2753,53 @@ print({'type': type(result).__name__,
 | `request_timeout` | `float / None` | 可省 | 本次请求的超时秒数 |
 | `api_headers` | `dict[str, str] / None` | 可省 | 附加请求头 |
 
-**出参**　同步 `CloudPaginator[TemplateCacheInfo, TemplateCachePage]`，异步 `AsyncCloudPaginator[TemplateCacheInfo, TemplateCachePage]`。`next_items()` 返回 `list[TemplateCacheInfo]`。[整页字段](#preview-control-page-templatecache) · [列表项字段](#preview-control-templatecache)。
+**出参**　同步返回 `CloudPaginator[TemplateCacheInfo, TemplateCachePage]`，异步返回 `AsyncCloudPaginator[TemplateCacheInfo, TemplateCachePage]`。
+
+<a id="preview-control-page-templatecache"></a>
+
+| 字段 | Python 类型 | 返回情况 | 含义 |
+| --- | --- | --- | --- |
+| `pages.has_next` | `bool` | 初始为 `True` | 能继续取页时为 `True`。读完最后一页或发现分页格式错误时为 `False`。 |
+| `pages.next_token` | `str` 或 `None` | 可能为 `None` | 初始为传入的游标，省略时为 `None`。成功取页后是下一页的游标，读完为 `None`。 |
+| `pages.last_result` | `TemplateCachePage` 或 `UNSET` | 取得首个响应前为 `UNSET` | 最近收到的整页结果。 |
+| `pages.last_metadata` | `ApiMetadata` 或 `UNSET` | 取得首个响应前为 `UNSET` | 最近一页的响应信息，即 `last_result.api_metadata`。 |
+| `pages.pagination_error` | `PaginationContractError` 或 `None` | 初始为 `None` | 页中缺少条目列表或重复返回同一游标时保存的异常，`next_items()` 同时抛出该异常。 |
+| `pages.pagination_error.message` | `str` | 发生分页错误时 | 错误说明。 |
+| `pages.pagination_error.details` | `dict` | 发生分页错误时 | 空字典。 |
+| `pages.pagination_error.last_result` | `TemplateCachePage` | 发生分页错误时 | 发生错误的那一页。 |
+
+调用 `pages.next_items()`（异步加 `await`）返回 `list[TemplateCacheInfo]`，本页无匹配项时为 `[]`。`page = pages.last_result`。
+
+| 字段 | Python 类型 | 返回情况 | 含义 |
+| --- | --- | --- | --- |
+| `page.request_id` | `str` 或 `None` | 未返回时为 `None` | 请求 ID。正文省略时取响应头。 |
+| `page.code` | `str` 或 `None` | 未返回时为 `None` | 业务结果码。 |
+| `page.message` | `str` 或 `None` | 未返回时为 `None` | 业务结果说明。 |
+| `page.template_caches` | `list[TemplateCacheInfo]` | 必返 | 本页条目列表，可以为空。 |
+| `page.next_token` | `str` | 可缺 | 下一页的游标。 |
+| `page.max_results` | `int` | 可缺 | 每页条数。 |
+| `page.api_metadata` | `ApiMetadata` | 必返 | 本次请求的响应信息。 |
+| `page.api_metadata.status_code` | `int` | 必返 | HTTP 响应状态码。 |
+| `page.api_metadata.headers` | `dict[str, str]` | 必返 | 响应头，可为空。认证和令牌相关的头已过滤。 |
+| `page.api_metadata.request_id` | `str` | 可缺 | 请求 ID。 |
+| `page.api_metadata.envelope_fields` | `Mapping[str, Any]` | 必返 | 空映射。 |
+| `page.extra_fields` | `dict[str, Any]` | 必返 | 服务返回的其他字段，可为空字典。 |
+
+`item` 为本页列表中的一个 `TemplateCacheInfo`。
+
+| 字段 | Python 类型 | 返回情况 | 含义 |
+| --- | --- | --- | --- |
+| `item.team_id` | `str` | 必返 | 所属 Team ID。 |
+| `item.template_id` | `str` | 可缺 | 关联的模板 ID。 |
+| `item.status` | `str` | 可缺 | 缓存状态。 |
+| `item.status_reason` | `str` | 可缺 | 当前状态的原因。 |
+| `item.progress` | `int` | 可缺 | 预热进度，以百分比表示。 |
+| `item.created_time` | `str` | 可缺 | 缓存创建时间。 |
+| `item.image_digest` | `str` | 可缺 | 缓存所用镜像的摘要。 |
+| `item.image_size_mb` | `int` | 可缺 | 缓存的镜像大小，单位 MB。 |
+| `item.ready_time` | `str` | 可缺 | 缓存就绪时间。 |
+
+本页的条目和嵌套对象也可读取 `api_metadata`（同一页的响应信息）和 `extra_fields`（附加字段）。
 
 **调用**
 
@@ -1333,7 +2829,34 @@ print({'type': type(rows).__name__,
 | `request_timeout` | `float / None` | 可省 | 本次请求的超时秒数 |
 | `api_headers` | `dict[str, str] / None` | 可省 | 附加请求头 |
 
-**出参**　`TemplateCacheGetResult`。[返回字段](#preview-control-templatecache)。
+**出参**　`TemplateCacheGetResult`。
+
+| 字段 | Python 类型 | 返回情况 | 含义 |
+| --- | --- | --- | --- |
+| `result.template_cache` | `TemplateCacheInfo` | 必返 | 模板缓存信息。 |
+| `result.code` | `str` 或 `None` | 未返回时为 `None` | 业务结果码。 |
+| `result.message` | `str` 或 `None` | 未返回时为 `None` | 业务结果说明。 |
+| `result.request_id` | `str` 或 `None` | 未返回时为 `None` | 请求 ID。正文省略时取响应头。 |
+| `result.api_metadata` | `ApiMetadata` | 必返 | 本次请求的响应信息。 |
+| `result.api_metadata.status_code` | `int` | 必返 | HTTP 响应状态码。 |
+| `result.api_metadata.headers` | `dict[str, str]` | 必返 | 响应头，可为空。认证和令牌相关的头已过滤。 |
+| `result.api_metadata.request_id` | `str` | 可缺 | 请求 ID。 |
+| `result.api_metadata.envelope_fields` | `Mapping[str, Any]` | 必返 | 空映射。 |
+| `result.extra_fields` | `dict[str, Any]` | 必返 | 服务返回的其他字段，可为空字典。 |
+
+| 字段 | Python 类型 | 返回情况 | 含义 |
+| --- | --- | --- | --- |
+| `result.template_cache.team_id` | `str` | 必返 | 所属 Team ID。 |
+| `result.template_cache.template_id` | `str` | 必返 | 关联的模板 ID。 |
+| `result.template_cache.status` | `str` | 可缺 | 缓存状态。 |
+| `result.template_cache.status_reason` | `str` | 可缺 | 当前状态的原因。 |
+| `result.template_cache.progress` | `int` | 可缺 | 预热进度，以百分比表示。 |
+| `result.template_cache.created_time` | `str` | 可缺 | 缓存创建时间。 |
+| `result.template_cache.image_digest` | `str` | 可缺 | 缓存所用镜像的摘要。 |
+| `result.template_cache.image_size_mb` | `int` | 可缺 | 缓存的镜像大小，单位 MB。 |
+| `result.template_cache.ready_time` | `str` | 可缺 | 缓存就绪时间。 |
+
+上述资源对象及其嵌套对象也可读取 `api_metadata`（同一次响应）和 `extra_fields`（附加字段）。
 
 **调用**
 
@@ -1366,7 +2889,19 @@ print({'type': type(result).__name__,
 | `request_timeout` | `float / None` | 可省 | 本次请求的超时秒数 |
 | `api_headers` | `dict[str, str] / None` | 可省 | 附加请求头 |
 
-**出参**　`OperationSuccessResult`。[返回字段](#preview-control-ack)。
+**出参**　`OperationSuccessResult`，可按字典读取。响应正文为空时，`dict(result)` 为 `{}`。正文中实际返回的键才出现在字典里。
+
+| 字段 | Python 类型 | 返回情况 | 含义 |
+| --- | --- | --- | --- |
+| `result.code` | `str` 或 `None` | 未返回时为 `None` | 业务结果码。 |
+| `result.message` | `str` 或 `None` | 未返回时为 `None` | 业务结果说明。 |
+| `result.request_id` | `str` 或 `None` | 未返回时为 `None` | 请求 ID。正文省略时取响应头。 |
+| `result.api_metadata` | `ApiMetadata` | 必返 | 本次请求的响应信息。 |
+| `result.api_metadata.status_code` | `int` | 必返 | HTTP 响应状态码。 |
+| `result.api_metadata.headers` | `dict[str, str]` | 必返 | 响应头，可为空。认证和令牌相关的头已过滤。 |
+| `result.api_metadata.request_id` | `str` | 可缺 | 请求 ID。 |
+| `result.api_metadata.envelope_fields` | `Mapping[str, Any]` | 必返 | 空映射。 |
+| `result.extra_fields` | `dict[str, Any]` | 必返 | 服务返回的其他字段，可为空字典。 |
 
 **调用**
 
@@ -1395,7 +2930,46 @@ print({'type': type(result).__name__, 'http': result.api_metadata.status_code})
 | `request_timeout` | `float / None` | 可省 | 本次请求的超时秒数 |
 | `api_headers` | `dict[str, str] / None` | 可省 | 附加请求头 |
 
-**出参**　`WarmPoolCreateResult`。[返回字段](#preview-control-warmpool)。
+**出参**　`WarmPoolCreateResult`。
+
+<a id="preview-control-warmpool"></a>
+
+| 字段 | Python 类型 | 返回情况 | 含义 |
+| --- | --- | --- | --- |
+| `result.warm_pool` | `WarmPoolInfo` | 必返 | 预热池信息。 |
+| `result.code` | `str` 或 `None` | 未返回时为 `None` | 业务结果码。 |
+| `result.message` | `str` 或 `None` | 未返回时为 `None` | 业务结果说明。 |
+| `result.request_id` | `str` 或 `None` | 未返回时为 `None` | 请求 ID。正文省略时取响应头。 |
+| `result.api_metadata` | `ApiMetadata` | 必返 | 本次请求的响应信息。 |
+| `result.api_metadata.status_code` | `int` | 必返 | HTTP 响应状态码。 |
+| `result.api_metadata.headers` | `dict[str, str]` | 必返 | 响应头，可为空。认证和令牌相关的头已过滤。 |
+| `result.api_metadata.request_id` | `str` | 可缺 | 请求 ID。 |
+| `result.api_metadata.envelope_fields` | `Mapping[str, Any]` | 必返 | 空映射。 |
+| `result.extra_fields` | `dict[str, Any]` | 必返 | 服务返回的其他字段，可为空字典。 |
+
+| 字段 | Python 类型 | 返回情况 | 含义 |
+| --- | --- | --- | --- |
+| `result.warm_pool.team_id` | `str` | 必返 | 所属 Team ID。 |
+| `result.warm_pool.template_id` | `str` | 必返 | 关联的模板 ID。 |
+| `result.warm_pool.capacity_policy` | `WarmPoolCapacityPolicyInfo` | 可缺 | 预热池的容量策略。 |
+| `result.warm_pool.deleting` | `bool` | 可缺 | 是否正在删除预热池。 |
+| `result.warm_pool.source_unavailable` | `bool` | 可缺 | 关联模板的来源是否不可用。 |
+| `result.warm_pool.target_capacity` | `int` | 可缺 | 当前目标容量，单位为实例数。 |
+| `result.warm_pool.ready` | `int` 或 `None` | 可缺 | 已就绪的实例数。 |
+| `result.warm_pool.preparing` | `int` 或 `None` | 可缺 | 正在准备的实例数。 |
+| `result.warm_pool.releasing` | `int` 或 `None` | 可缺 | 正在释放的实例数。 |
+| `result.warm_pool.capacity_observed_time` | `str` 或 `None` | 可缺 | 最近一次获取上述容量数据的时间。 |
+| `result.warm_pool.current_error` | `str` 或 `None` | 可缺 | 最近的后台错误说明。没有记录到错误时可为 `None`。 |
+| `result.warm_pool.capacity_policy.min_ready_sandboxes` | `int` | 可缺 | 要求保留的最少就绪实例数。 |
+| `result.warm_pool.capacity_policy.scheduled_policies` | `list[WarmPoolScheduledPolicyInfo]` | 可缺 | 定时调整目标容量的规则列表。 |
+| `result.warm_pool.capacity_policy.scheduled_policies[i].name` | `str` | 可缺 | 规则名称。 |
+| `result.warm_pool.capacity_policy.scheduled_policies[i].schedule_expression` | `str` | 可缺 | 生效时间的 Cron 表达式。 |
+| `result.warm_pool.capacity_policy.scheduled_policies[i].start_time` | `str` | 可缺 | 规则开始时间。 |
+| `result.warm_pool.capacity_policy.scheduled_policies[i].end_time` | `str` | 可缺 | 规则结束时间。 |
+| `result.warm_pool.capacity_policy.scheduled_policies[i].time_zone` | `str` | 可缺 | 规则执行时使用的时区。 |
+| `result.warm_pool.capacity_policy.scheduled_policies[i].target` | `int` | 可缺 | 触发后所需的就绪实例数。 |
+
+上述资源对象及其嵌套对象也可读取 `api_metadata`（同一次响应）和 `extra_fields`（附加字段）。
 
 **调用**
 
@@ -1411,6 +2985,22 @@ print({'type': type(result).__name__,
 {'type': 'WarmPoolCreateResult', 'min_ready_sandboxes': 0, 'ready': UNSET}
 ```
 
+**同步创建预热池**
+
+```python
+result = client.WarmPool.create(
+    team_id=team_id, template_id=template_id,
+    capacity_policy={"min_ready_sandboxes": 0},
+)
+print((result.code, result.message, bool(result.request_id)))
+```
+
+**实际输出**
+
+```text
+('200', 'success', True)
+```
+
 ### `WarmPool.list`
 
 **入参**
@@ -1423,7 +3013,56 @@ print({'type': type(result).__name__,
 | `request_timeout` | `float / None` | 可省 | 本次请求的超时秒数 |
 | `api_headers` | `dict[str, str] / None` | 可省 | 附加请求头 |
 
-**出参**　同步 `CloudPaginator[WarmPoolConfigInfo, WarmPoolPage]`，异步 `AsyncCloudPaginator[WarmPoolConfigInfo, WarmPoolPage]`。`next_items()` 返回 `list[WarmPoolConfigInfo]`。[整页字段](#preview-control-page-warmpool) · [列表项字段](#preview-control-warmpool)。
+**出参**　同步返回 `CloudPaginator[WarmPoolConfigInfo, WarmPoolPage]`，异步返回 `AsyncCloudPaginator[WarmPoolConfigInfo, WarmPoolPage]`。
+
+<a id="preview-control-page-warmpool"></a>
+
+| 字段 | Python 类型 | 返回情况 | 含义 |
+| --- | --- | --- | --- |
+| `pages.has_next` | `bool` | 初始为 `True` | 能继续取页时为 `True`。读完最后一页或发现分页格式错误时为 `False`。 |
+| `pages.next_token` | `str` 或 `None` | 可能为 `None` | 初始为传入的游标，省略时为 `None`。成功取页后是下一页的游标，读完为 `None`。 |
+| `pages.last_result` | `WarmPoolPage` 或 `UNSET` | 取得首个响应前为 `UNSET` | 最近收到的整页结果。 |
+| `pages.last_metadata` | `ApiMetadata` 或 `UNSET` | 取得首个响应前为 `UNSET` | 最近一页的响应信息，即 `last_result.api_metadata`。 |
+| `pages.pagination_error` | `PaginationContractError` 或 `None` | 初始为 `None` | 页中缺少条目列表或重复返回同一游标时保存的异常，`next_items()` 同时抛出该异常。 |
+| `pages.pagination_error.message` | `str` | 发生分页错误时 | 错误说明。 |
+| `pages.pagination_error.details` | `dict` | 发生分页错误时 | 空字典。 |
+| `pages.pagination_error.last_result` | `WarmPoolPage` | 发生分页错误时 | 发生错误的那一页。 |
+
+调用 `pages.next_items()`（异步加 `await`）返回 `list[WarmPoolConfigInfo]`，本页无匹配项时为 `[]`。`page = pages.last_result`。
+
+| 字段 | Python 类型 | 返回情况 | 含义 |
+| --- | --- | --- | --- |
+| `page.request_id` | `str` 或 `None` | 未返回时为 `None` | 请求 ID。正文省略时取响应头。 |
+| `page.code` | `str` 或 `None` | 未返回时为 `None` | 业务结果码。 |
+| `page.message` | `str` 或 `None` | 未返回时为 `None` | 业务结果说明。 |
+| `page.warm_pools` | `list[WarmPoolConfigInfo]` | 必返 | 本页条目列表，可以为空。 |
+| `page.max_results` | `int` | 可缺 | 每页条数。 |
+| `page.next_token` | `str` 或 `None` | 可缺 | 下一页的游标。最后一页可为 `None` 或 `UNSET`。 |
+| `page.api_metadata` | `ApiMetadata` | 必返 | 本次请求的响应信息。 |
+| `page.api_metadata.status_code` | `int` | 必返 | HTTP 响应状态码。 |
+| `page.api_metadata.headers` | `dict[str, str]` | 必返 | 响应头，可为空。认证和令牌相关的头已过滤。 |
+| `page.api_metadata.request_id` | `str` | 可缺 | 请求 ID。 |
+| `page.api_metadata.envelope_fields` | `Mapping[str, Any]` | 必返 | 空映射。 |
+| `page.extra_fields` | `dict[str, Any]` | 必返 | 服务返回的其他字段，可为空字典。 |
+
+`item` 为本页列表中的一个 `WarmPoolConfigInfo`。
+
+| 字段 | Python 类型 | 返回情况 | 含义 |
+| --- | --- | --- | --- |
+| `item.team_id` | `str` | 必返 | 所属 Team ID。 |
+| `item.template_id` | `str` | 可缺 | 关联的模板 ID。 |
+| `item.capacity_policy` | `WarmPoolCapacityPolicyInfo` | 可缺 | 本池的容量策略。 |
+| `item.deleting` | `bool` | 可缺 | 是否正在删除预热池。 |
+| `item.capacity_policy.min_ready_sandboxes` | `int` | 可缺 | 要求保留的最少就绪实例数。 |
+| `item.capacity_policy.scheduled_policies` | `list[WarmPoolScheduledPolicyInfo]` | 可缺 | 定时调整目标容量的规则列表。 |
+| `item.capacity_policy.scheduled_policies[i].name` | `str` | 可缺 | 规则名称。 |
+| `item.capacity_policy.scheduled_policies[i].schedule_expression` | `str` | 可缺 | 生效时间的 Cron 表达式。 |
+| `item.capacity_policy.scheduled_policies[i].start_time` | `str` | 可缺 | 规则开始时间。 |
+| `item.capacity_policy.scheduled_policies[i].end_time` | `str` | 可缺 | 规则结束时间。 |
+| `item.capacity_policy.scheduled_policies[i].time_zone` | `str` | 可缺 | 规则执行时使用的时区。 |
+| `item.capacity_policy.scheduled_policies[i].target` | `int` | 可缺 | 触发后所需的就绪实例数。 |
+
+本页的条目和嵌套对象也可读取 `api_metadata`（同一页的响应信息）和 `extra_fields`（附加字段）。
 
 **调用**
 
@@ -1444,6 +3083,21 @@ print(type(pages).__name__, type(pages.last_result).__name__,
 AsyncCloudPaginator WarmPoolPage [{'type': 'WarmPoolConfigInfo', 'min_ready_sandboxes': 0, 'deleting': False}]
 ```
 
+**读取整页的请求结果**
+
+```python
+pages = client.WarmPool.list(team_id=team_id, max_results=1)
+items = pages.next_items()
+page = pages.last_result
+print((page.code, page.message, bool(page.request_id)))
+```
+
+**实际输出**
+
+```text
+('200', 'success', True)
+```
+
 ### `WarmPool.get_info`
 
 **入参**
@@ -1455,7 +3109,44 @@ AsyncCloudPaginator WarmPoolPage [{'type': 'WarmPoolConfigInfo', 'min_ready_sand
 | `request_timeout` | `float / None` | 可省 | 本次请求的超时秒数 |
 | `api_headers` | `dict[str, str] / None` | 可省 | 附加请求头 |
 
-**出参**　`WarmPoolGetResult`。[返回字段](#preview-control-warmpool)。
+**出参**　`WarmPoolGetResult`。
+
+| 字段 | Python 类型 | 返回情况 | 含义 |
+| --- | --- | --- | --- |
+| `result.warm_pool` | `WarmPoolInfo` | 必返 | 预热池信息。 |
+| `result.code` | `str` 或 `None` | 未返回时为 `None` | 业务结果码。 |
+| `result.message` | `str` 或 `None` | 未返回时为 `None` | 业务结果说明。 |
+| `result.request_id` | `str` 或 `None` | 未返回时为 `None` | 请求 ID。正文省略时取响应头。 |
+| `result.api_metadata` | `ApiMetadata` | 必返 | 本次请求的响应信息。 |
+| `result.api_metadata.status_code` | `int` | 必返 | HTTP 响应状态码。 |
+| `result.api_metadata.headers` | `dict[str, str]` | 必返 | 响应头，可为空。认证和令牌相关的头已过滤。 |
+| `result.api_metadata.request_id` | `str` | 可缺 | 请求 ID。 |
+| `result.api_metadata.envelope_fields` | `Mapping[str, Any]` | 必返 | 空映射。 |
+| `result.extra_fields` | `dict[str, Any]` | 必返 | 服务返回的其他字段，可为空字典。 |
+
+| 字段 | Python 类型 | 返回情况 | 含义 |
+| --- | --- | --- | --- |
+| `result.warm_pool.team_id` | `str` | 必返 | 所属 Team ID。 |
+| `result.warm_pool.template_id` | `str` | 必返 | 关联的模板 ID。 |
+| `result.warm_pool.capacity_policy` | `WarmPoolCapacityPolicyInfo` | 可缺 | 预热池的容量策略。 |
+| `result.warm_pool.deleting` | `bool` | 可缺 | 是否正在删除预热池。 |
+| `result.warm_pool.source_unavailable` | `bool` | 可缺 | 关联模板的来源是否不可用。 |
+| `result.warm_pool.target_capacity` | `int` | 可缺 | 当前目标容量，单位为实例数。 |
+| `result.warm_pool.ready` | `int` 或 `None` | 可缺 | 已就绪的实例数。 |
+| `result.warm_pool.preparing` | `int` 或 `None` | 可缺 | 正在准备的实例数。 |
+| `result.warm_pool.releasing` | `int` 或 `None` | 可缺 | 正在释放的实例数。 |
+| `result.warm_pool.capacity_observed_time` | `str` 或 `None` | 可缺 | 最近一次获取上述容量数据的时间。 |
+| `result.warm_pool.current_error` | `str` 或 `None` | 可缺 | 最近的后台错误说明。没有记录到错误时可为 `None`。 |
+| `result.warm_pool.capacity_policy.min_ready_sandboxes` | `int` | 可缺 | 要求保留的最少就绪实例数。 |
+| `result.warm_pool.capacity_policy.scheduled_policies` | `list[WarmPoolScheduledPolicyInfo]` | 可缺 | 定时调整目标容量的规则列表。 |
+| `result.warm_pool.capacity_policy.scheduled_policies[i].name` | `str` | 可缺 | 规则名称。 |
+| `result.warm_pool.capacity_policy.scheduled_policies[i].schedule_expression` | `str` | 可缺 | 生效时间的 Cron 表达式。 |
+| `result.warm_pool.capacity_policy.scheduled_policies[i].start_time` | `str` | 可缺 | 规则开始时间。 |
+| `result.warm_pool.capacity_policy.scheduled_policies[i].end_time` | `str` | 可缺 | 规则结束时间。 |
+| `result.warm_pool.capacity_policy.scheduled_policies[i].time_zone` | `str` | 可缺 | 规则执行时使用的时区。 |
+| `result.warm_pool.capacity_policy.scheduled_policies[i].target` | `int` | 可缺 | 触发后所需的就绪实例数。 |
+
+上述资源对象及其嵌套对象也可读取 `api_metadata`（同一次响应）和 `extra_fields`（附加字段）。
 
 **调用**
 
@@ -1486,6 +3177,22 @@ print({'type': type(result).__name__,
 {'type': 'WarmPoolGetResult', 'min_ready_sandboxes': 0, 'ready': 0}
 ```
 
+**读取同一个预热池的请求结果**
+
+```python
+result = client.WarmPool.get_info(team_id=team_id, template_id=template_id)
+print((result.code, result.message, bool(result.request_id)))
+result = await client.AsyncWarmPool.get_info(team_id=team_id, template_id=template_id)
+print((result.code, result.message, bool(result.request_id)))
+```
+
+**实际输出**
+
+```text
+('200', 'success', True)
+('200', 'success', True)
+```
+
 ### `WarmPool.update`
 
 **入参**
@@ -1498,7 +3205,44 @@ print({'type': type(result).__name__,
 | `request_timeout` | `float / None` | 可省 | 本次请求的超时秒数 |
 | `api_headers` | `dict[str, str] / None` | 可省 | 附加请求头 |
 
-**出参**　`WarmPoolUpdateResult`。[返回字段](#preview-control-warmpool)。
+**出参**　`WarmPoolUpdateResult`。
+
+| 字段 | Python 类型 | 返回情况 | 含义 |
+| --- | --- | --- | --- |
+| `result.warm_pool` | `WarmPoolInfo` | 必返 | 预热池信息。 |
+| `result.code` | `str` 或 `None` | 未返回时为 `None` | 业务结果码。 |
+| `result.message` | `str` 或 `None` | 未返回时为 `None` | 业务结果说明。 |
+| `result.request_id` | `str` 或 `None` | 未返回时为 `None` | 请求 ID。正文省略时取响应头。 |
+| `result.api_metadata` | `ApiMetadata` | 必返 | 本次请求的响应信息。 |
+| `result.api_metadata.status_code` | `int` | 必返 | HTTP 响应状态码。 |
+| `result.api_metadata.headers` | `dict[str, str]` | 必返 | 响应头，可为空。认证和令牌相关的头已过滤。 |
+| `result.api_metadata.request_id` | `str` | 可缺 | 请求 ID。 |
+| `result.api_metadata.envelope_fields` | `Mapping[str, Any]` | 必返 | 空映射。 |
+| `result.extra_fields` | `dict[str, Any]` | 必返 | 服务返回的其他字段，可为空字典。 |
+
+| 字段 | Python 类型 | 返回情况 | 含义 |
+| --- | --- | --- | --- |
+| `result.warm_pool.team_id` | `str` | 必返 | 所属 Team ID。 |
+| `result.warm_pool.template_id` | `str` | 必返 | 关联的模板 ID。 |
+| `result.warm_pool.capacity_policy` | `WarmPoolCapacityPolicyInfo` | 可缺 | 预热池的容量策略。 |
+| `result.warm_pool.deleting` | `bool` | 可缺 | 是否正在删除预热池。 |
+| `result.warm_pool.source_unavailable` | `bool` | 可缺 | 关联模板的来源是否不可用。 |
+| `result.warm_pool.target_capacity` | `int` | 可缺 | 当前目标容量，单位为实例数。 |
+| `result.warm_pool.ready` | `int` 或 `None` | 可缺 | 已就绪的实例数。 |
+| `result.warm_pool.preparing` | `int` 或 `None` | 可缺 | 正在准备的实例数。 |
+| `result.warm_pool.releasing` | `int` 或 `None` | 可缺 | 正在释放的实例数。 |
+| `result.warm_pool.capacity_observed_time` | `str` 或 `None` | 可缺 | 最近一次获取上述容量数据的时间。 |
+| `result.warm_pool.current_error` | `str` 或 `None` | 可缺 | 最近的后台错误说明。没有记录到错误时可为 `None`。 |
+| `result.warm_pool.capacity_policy.min_ready_sandboxes` | `int` | 可缺 | 要求保留的最少就绪实例数。 |
+| `result.warm_pool.capacity_policy.scheduled_policies` | `list[WarmPoolScheduledPolicyInfo]` | 可缺 | 定时调整目标容量的规则列表。 |
+| `result.warm_pool.capacity_policy.scheduled_policies[i].name` | `str` | 可缺 | 规则名称。 |
+| `result.warm_pool.capacity_policy.scheduled_policies[i].schedule_expression` | `str` | 可缺 | 生效时间的 Cron 表达式。 |
+| `result.warm_pool.capacity_policy.scheduled_policies[i].start_time` | `str` | 可缺 | 规则开始时间。 |
+| `result.warm_pool.capacity_policy.scheduled_policies[i].end_time` | `str` | 可缺 | 规则结束时间。 |
+| `result.warm_pool.capacity_policy.scheduled_policies[i].time_zone` | `str` | 可缺 | 规则执行时使用的时区。 |
+| `result.warm_pool.capacity_policy.scheduled_policies[i].target` | `int` | 可缺 | 触发后所需的就绪实例数。 |
+
+上述资源对象及其嵌套对象也可读取 `api_metadata`（同一次响应）和 `extra_fields`（附加字段）。
 
 **调用**
 
@@ -1525,7 +3269,19 @@ print({'type': type(result).__name__,
 | `request_timeout` | `float / None` | 可省 | 本次请求的超时秒数 |
 | `api_headers` | `dict[str, str] / None` | 可省 | 附加请求头 |
 
-**出参**　`OperationSuccessResult`。[返回字段](#preview-control-ack)。
+**出参**　`OperationSuccessResult`，可按字典读取。响应正文为空时，`dict(result)` 为 `{}`。正文中实际返回的键才出现在字典里。
+
+| 字段 | Python 类型 | 返回情况 | 含义 |
+| --- | --- | --- | --- |
+| `result.code` | `str` 或 `None` | 未返回时为 `None` | 业务结果码。 |
+| `result.message` | `str` 或 `None` | 未返回时为 `None` | 业务结果说明。 |
+| `result.request_id` | `str` 或 `None` | 未返回时为 `None` | 请求 ID。正文省略时取响应头。 |
+| `result.api_metadata` | `ApiMetadata` | 必返 | 本次请求的响应信息。 |
+| `result.api_metadata.status_code` | `int` | 必返 | HTTP 响应状态码。 |
+| `result.api_metadata.headers` | `dict[str, str]` | 必返 | 响应头，可为空。认证和令牌相关的头已过滤。 |
+| `result.api_metadata.request_id` | `str` | 可缺 | 请求 ID。 |
+| `result.api_metadata.envelope_fields` | `Mapping[str, Any]` | 必返 | 空映射。 |
+| `result.extra_fields` | `dict[str, Any]` | 必返 | 服务返回的其他字段，可为空字典。 |
 
 **调用**
 
@@ -1674,7 +3430,19 @@ print(repr(host.replace(sb.sandbox_id, "<sandbox-id>")))
 | --- | --- | --- | --- |
 | `request_timeout` | `float / None` | 默认 `None` | 请求超时，单位为秒 |
 
-**出参**　`list[ProcessInfo]`，每项的六个字段见[进程列表](#return-process-info)。
+**出参**　`list[ProcessInfo]`。`item` 为列表中的一个进程。
+
+<a id="进程文件和分页的返回值"></a>
+<a id="return-process-info"></a>
+
+| 字段 | Python 类型 | 返回情况 | 含义 |
+| --- | --- | --- | --- |
+| `item.pid` | `int` | 必返 | 实例内的进程 ID。 |
+| `item.cmd` | `str` | 必返 | 启动进程的命令。 |
+| `item.args` | `list[str]` | 必返，可为空 | 命令参数，按传入顺序排列。 |
+| `item.envs` | `dict[str, str]` | 必返，可为空 | 进程启动配置中的环境变量。 |
+| `item.cwd` | `str` 或 `None` | 可为 `None` | 进程启动时指定的工作目录。 |
+| `item.tag` | `str` 或 `None` | 可为 `None` | 进程标签。 |
 
 **调用**
 
@@ -1795,7 +3563,25 @@ None
 | `timeout` | `float / None` | 默认 `60` | 最长运行时间，单位为秒 |
 | `request_timeout` | `float / None` | 默认 `None` | 异步等待首个事件的超时秒数。同步命令或终端流使用 `timeout` |
 
-**出参**　前台返回 [CommandResult](#return-command-result)。后台同步返回 `CommandHandle`，异步返回 `AsyncCommandHandle`，见[句柄字段](#return-command-handle)。
+**出参**　前台运行返回 `CommandResult`。传 `background=True` 时，同步返回 `CommandHandle`，异步返回 `AsyncCommandHandle`。
+
+<a id="return-command-result"></a>
+<a id="return-command-handle"></a>
+
+| 字段 | Python 类型 | 返回情况 | 含义 |
+| --- | --- | --- | --- |
+| `result.stdout` | `str` | 必返，可为空字符串 | 标准输出。 |
+| `result.stderr` | `str` | 必返，可为空字符串 | 标准错误输出。 |
+| `result.exit_code` | `int` | 必返 | 进程退出码。正常返回时为 `0`。 |
+| `result.error` | `str` 或 `None` | 可为 `None` | 服务随进程退出报告的错误信息。 |
+
+| 字段 | Python 类型 | 返回情况 | 含义 |
+| --- | --- | --- | --- |
+| `handle.pid` | `int` | 同步、异步都有 | 实例内的进程 ID。 |
+| `handle.stdout` | `str` | 仅异步，可为空字符串 | 已收到的标准输出。 |
+| `handle.stderr` | `str` | 仅异步，可为空字符串 | 已收到的标准错误输出。 |
+| `handle.exit_code` | `int` 或 `None` | 仅异步 | 进程退出码，收到退出结果前为 `None`。 |
+| `handle.error` | `str` 或 `None` | 仅异步 | 服务报告的错误信息，收到退出结果前或无错误信息时为 `None`。 |
 
 **调用**
 
@@ -1824,7 +3610,15 @@ CommandResult(stderr='', stdout='worked', exit_code=0, error=None)
 | `on_stdout` | `Callable[[str], None] / None` | 仅异步，默认 `None` | 每次收到标准输出文本时调用。异步接口也接受异步回调 |
 | `on_stderr` | `Callable[[str], None] / None` | 仅异步，默认 `None` | 每次收到标准错误文本时调用。异步接口也接受异步回调 |
 
-**出参**　同步返回 `CommandHandle`，异步返回 `AsyncCommandHandle`，见[句柄字段](#return-command-handle)。
+**出参**　同步返回 `CommandHandle`，异步返回 `AsyncCommandHandle`。
+
+| 字段 | Python 类型 | 返回情况 | 含义 |
+| --- | --- | --- | --- |
+| `handle.pid` | `int` | 同步、异步都有 | 实例内的进程 ID。 |
+| `handle.stdout` | `str` | 仅异步，可为空字符串 | 已收到的标准输出。 |
+| `handle.stderr` | `str` | 仅异步，可为空字符串 | 已收到的标准错误输出。 |
+| `handle.exit_code` | `int` 或 `None` | 仅异步 | 进程退出码，收到退出结果前为 `None`。 |
+| `handle.error` | `str` 或 `None` | 仅异步 | 服务报告的错误信息，收到退出结果前或无错误信息时为 `None`。 |
 
 **调用**
 
@@ -1914,7 +3708,17 @@ None
 | `request_timeout` | `float / None` | 默认 `None` | 异步等待首个事件的超时秒数。同步命令或终端流使用 `timeout` |
 | `on_data` | `Callable[[bytes], None]` | 仅异步，必填，第 2 个参数 | 每次收到终端的输出字节时调用。异步接口也接受异步回调 |
 
-**出参**　同步返回 `CommandHandle`，异步返回 `AsyncCommandHandle`，见[终端句柄字段和输出类型](#return-command-handle)。
+**出参**　同步返回 `CommandHandle`，异步返回 `AsyncCommandHandle`。
+
+| 字段 | Python 类型 | 返回情况 | 含义 |
+| --- | --- | --- | --- |
+| `handle.pid` | `int` | 同步、异步都有 | 实例内的进程 ID。 |
+| `handle.stdout` | `str` | 仅异步，可为空字符串 | 已收到的标准输出。 |
+| `handle.stderr` | `str` | 仅异步，可为空字符串 | 已收到的标准错误输出。 |
+| `handle.exit_code` | `int` 或 `None` | 仅异步 | 进程退出码，收到退出结果前为 `None`。 |
+| `handle.error` | `str` 或 `None` | 仅异步 | 服务报告的错误信息，收到退出结果前或无错误信息时为 `None`。 |
+
+终端输出为 `bytes`。同步用 `handle.wait(on_pty=...)` 接收，异步通过 `on_data` 接收。
 
 **调用**
 
@@ -1944,7 +3748,17 @@ h.wait(on_pty=lambda chunk: None)
 | `request_timeout` | `float / None` | 默认 `None` | 异步等待首个事件的超时秒数。同步命令或终端流使用 `timeout` |
 | `on_data` | `Callable[[bytes], None]` | 仅异步，必填，第 2 个参数 | 每次收到终端的输出字节时调用。异步接口也接受异步回调 |
 
-**出参**　同步返回 `CommandHandle`，异步返回 `AsyncCommandHandle`，见[终端句柄字段和输出类型](#return-command-handle)。
+**出参**　同步返回 `CommandHandle`，异步返回 `AsyncCommandHandle`。
+
+| 字段 | Python 类型 | 返回情况 | 含义 |
+| --- | --- | --- | --- |
+| `handle.pid` | `int` | 同步、异步都有 | 实例内的进程 ID。 |
+| `handle.stdout` | `str` | 仅异步，可为空字符串 | 已收到的标准输出。 |
+| `handle.stderr` | `str` | 仅异步，可为空字符串 | 已收到的标准错误输出。 |
+| `handle.exit_code` | `int` 或 `None` | 仅异步 | 进程退出码，收到退出结果前为 `None`。 |
+| `handle.error` | `str` 或 `None` | 仅异步 | 服务报告的错误信息，收到退出结果前或无错误信息时为 `None`。 |
+
+终端输出为 `bytes`。同步用 `handle.wait(on_pty=...)` 接收，异步通过 `on_data` 接收。
 
 **调用**
 
@@ -2007,7 +3821,15 @@ None
 | `gzip` | `bool` | 默认 `False` | 是否接受 gzip 压缩，服务可返回未压缩内容 |
 | `stream_idle_timeout` | `float / None` | 默认 `None` | 异步流等待响应头或下一块的秒数。传 `0` 关闭，同步调用忽略此值 |
 
-**出参**　`format="text"` 返回 `str`，`"bytes"` 返回 `bytearray`，`"stream"` 返回同步或异步[文件读取流](#return-file-stream)。
+**出参**　返回类型由 `format` 决定。
+
+<a id="return-file-stream"></a>
+
+| `files.read` 的 `format` | 同步返回类型 | 异步调用 `await` 后的类型 | 内容 |
+| --- | --- | --- | --- |
+| `"text"`（默认） | `str` | `str` | 文件文本。 |
+| `"bytes"` | `bytearray` | `bytearray` | 文件的全部字节。 |
+| `"stream"` | `FileStreamReader` | `AsyncFileStreamReader` | 每次迭代得到一个 `bytes` 块。同步使用 `with` 和 `for`，异步使用 `async with` 和 `async for`。提前结束读取时也可用 `close()` 或 `await aclose()` 关闭流。 |
 
 **调用**
 
@@ -2039,7 +3861,16 @@ bytearray(b'data\x00\xff')
 | `use_octet_stream` | `bool / None` | 默认 `None` | envd 0.5.7 起，传 `True` 或 `gzip=True` 使用 octet-stream，较早版本使用 multipart |
 | `metadata` | `dict[str, str] / None` | 请省略 | 极速版写文件时请省略 |
 
-**出参**　`WriteInfo`，见[文件写入结果的四个字段](#return-file-info)。
+**出参**　`WriteInfo`。
+
+<a id="return-file-info"></a>
+
+| 字段 | Python 类型 | 返回情况 | 含义 |
+| --- | --- | --- | --- |
+| `result.name` | `str` | 必返 | 文件、目录或链接的名称。 |
+| `result.path` | `str` | 必返 | 实例中的路径。 |
+| `result.type` | `FileType` 或 `None` | 可为 `None` | 枚举的 `value` 可取 `"file"`、`"dir"`。类型缺失或无法识别时为 `None`。 |
+| `result.metadata` | `dict[str, str]` 或 `None` | 可为 `None` | 文件的自定义元数据。没有元数据时为 `None`。 |
 
 **调用**
 
@@ -2069,7 +3900,14 @@ WriteInfo(name='written', type=<FileType.FILE: 'file'>, path='/tmp/sdk-acceptanc
 | `use_octet_stream` | `bool / None` | 默认 `None` | envd 0.5.7 起，传 `True` 或 `gzip=True` 使用 octet-stream，较早版本使用 multipart |
 | `metadata` | `dict[str, str] / None` | 请省略 | 极速版写文件时请省略 |
 
-**出参**　`list[WriteInfo]`，每一项是一个文件的[写入结果](#return-file-info)。
+**出参**　`list[WriteInfo]`。`item` 为列表中的一项。
+
+| 字段 | Python 类型 | 返回情况 | 含义 |
+| --- | --- | --- | --- |
+| `item.name` | `str` | 必返 | 文件、目录或链接的名称。 |
+| `item.path` | `str` | 必返 | 实例中的路径。 |
+| `item.type` | `FileType` 或 `None` | 可为 `None` | 枚举的 `value` 可取 `"file"`、`"dir"`。类型缺失或无法识别时为 `None`。 |
+| `item.metadata` | `dict[str, str]` 或 `None` | 可为 `None` | 文件的自定义元数据。没有元数据时为 `None`。 |
 
 **调用**
 
@@ -2098,7 +3936,21 @@ print(repr(sb.files.write_files(files, request_timeout=7)))
 | `user` | `str / None` | 默认 `None` | 实例中的用户名 |
 | `request_timeout` | `float / None` | 默认 `None` | 请求超时，单位为秒 |
 
-**出参**　`list[EntryInfo]`，每一项的字段见[文件详情](#return-file-info)。
+**出参**　`list[EntryInfo]`。`item` 为列表中的一项。
+
+| 字段 | Python 类型 | 返回情况 | 含义 |
+| --- | --- | --- | --- |
+| `item.name` | `str` | 必返 | 文件、目录或链接的名称。 |
+| `item.path` | `str` | 必返 | 实例中的路径。 |
+| `item.type` | `FileType` 或 `None` | 可为 `None` | 枚举的 `value` 可取 `"file"`、`"dir"`、`"symlink"`。类型缺失或无法识别时为 `None`。 |
+| `item.metadata` | `dict[str, str]` 或 `None` | 可为 `None` | 文件的自定义元数据。没有元数据时为 `None`。 |
+| `item.size` | `int` | 必返 | 大小，单位字节。 |
+| `item.mode` | `int` | 必返 | 数字形式的文件模式及权限位。 |
+| `item.permissions` | `str` | 必返 | 文字形式的权限，例如 `-rw-r--r--`。 |
+| `item.owner` | `str` | 必返 | 所有者用户名。 |
+| `item.group` | `str` | 必返 | 所属用户组。 |
+| `item.modified_time` | `datetime` | 必返 | 最后修改时间。 |
+| `item.symlink_target` | `str` 或 `None` | 可为 `None` | 符号链接的目标路径。普通文件和目录为 `None`。 |
 
 **调用**
 
@@ -2158,7 +4010,21 @@ True
 | `user` | `str / None` | 默认 `None` | 实例中的用户名 |
 | `request_timeout` | `float / None` | 默认 `None` | 请求超时，单位为秒 |
 
-**出参**　`EntryInfo`，见[文件详情的全部字段](#return-file-info)。
+**出参**　`EntryInfo`。
+
+| 字段 | Python 类型 | 返回情况 | 含义 |
+| --- | --- | --- | --- |
+| `result.name` | `str` | 必返 | 文件、目录或链接的名称。 |
+| `result.path` | `str` | 必返 | 实例中的路径。 |
+| `result.type` | `FileType` 或 `None` | 可为 `None` | 枚举的 `value` 可取 `"file"`、`"dir"`、`"symlink"`。类型缺失或无法识别时为 `None`。 |
+| `result.metadata` | `dict[str, str]` 或 `None` | 可为 `None` | 文件的自定义元数据。没有元数据时为 `None`。 |
+| `result.size` | `int` | 必返 | 大小，单位字节。 |
+| `result.mode` | `int` | 必返 | 数字形式的文件模式及权限位。 |
+| `result.permissions` | `str` | 必返 | 文字形式的权限，例如 `-rw-r--r--`。 |
+| `result.owner` | `str` | 必返 | 所有者用户名。 |
+| `result.group` | `str` | 必返 | 所属用户组。 |
+| `result.modified_time` | `datetime` | 必返 | 最后修改时间。 |
+| `result.symlink_target` | `str` 或 `None` | 可为 `None` | 符号链接的目标路径。普通文件和目录为 `None`。 |
 
 **调用**
 
@@ -2216,7 +4082,21 @@ None
 | `user` | `str / None` | 默认 `None` | 实例中的用户名 |
 | `request_timeout` | `float / None` | 默认 `None` | 请求超时，单位为秒 |
 
-**出参**　`EntryInfo`，其中 `name` 和 `path` 对应移动后的条目，见[文件详情](#return-file-info)。
+**出参**　`EntryInfo`。名称和路径为移动后的值。
+
+| 字段 | Python 类型 | 返回情况 | 含义 |
+| --- | --- | --- | --- |
+| `result.name` | `str` | 必返 | 文件、目录或链接的名称。 |
+| `result.path` | `str` | 必返 | 实例中的路径。 |
+| `result.type` | `FileType` 或 `None` | 可为 `None` | 枚举的 `value` 可取 `"file"`、`"dir"`、`"symlink"`。类型缺失或无法识别时为 `None`。 |
+| `result.metadata` | `dict[str, str]` 或 `None` | 可为 `None` | 文件的自定义元数据。没有元数据时为 `None`。 |
+| `result.size` | `int` | 必返 | 大小，单位字节。 |
+| `result.mode` | `int` | 必返 | 数字形式的文件模式及权限位。 |
+| `result.permissions` | `str` | 必返 | 文字形式的权限，例如 `-rw-r--r--`。 |
+| `result.owner` | `str` | 必返 | 所有者用户名。 |
+| `result.group` | `str` | 必返 | 所属用户组。 |
+| `result.modified_time` | `datetime` | 必返 | 最后修改时间。 |
+| `result.symlink_target` | `str` 或 `None` | 可为 `None` | 符号链接的目标路径。普通文件和目录为 `None`。 |
 
 **调用**
 
@@ -2279,7 +4159,26 @@ False
 | `on_exit` | `Callable[[Exception / None], None] / None` | 仅异步，默认 `None` | 监听结束时调用，参数为异常或 `None`。异步接口也接受异步回调 |
 | `timeout` | `float / None` | 仅异步，默认 `60` | 异步监听的超时秒数 |
 
-**出参**　同步返回 `WatchHandle`，异步返回 `AsyncWatchHandle`。两者取得的[目录监听事件](#return-filesystem-event)具有相同的字段。
+**出参**　同步返回 `WatchHandle`，调用 `get_new_events()` 读取新事件。异步返回 `AsyncWatchHandle`，每个事件传给 `on_event(event)`。两者均可调用 `stop()` 停止监听，异步需加 `await`。
+
+<a id="return-filesystem-event"></a>
+
+| 字段 | Python 类型 | 返回情况 | 含义 |
+| --- | --- | --- | --- |
+| `event.name` | `str` | 必返 | 相对于被监听目录的路径。 |
+| `event.type` | `FilesystemEventType` | 必返 | `event.type.value` 可为 `create`、`write`、`chmod`、`rename` 或 `remove`。 |
+| `event.entry` | `EntryInfo` 或 `None` | 可为 `None` | 设置 `include_entry=True` 且 envd 至少为 0.6.3 时可返回条目详情。条目已删除或已移走时可为 `None`。 |
+| `event.entry.name` | `str` | 必返 | 文件、目录或链接的名称。 |
+| `event.entry.path` | `str` | 必返 | 实例中的路径。 |
+| `event.entry.type` | `FileType` 或 `None` | 可为 `None` | 枚举的 `value` 可取 `"file"`、`"dir"`、`"symlink"`。类型缺失或无法识别时为 `None`。 |
+| `event.entry.metadata` | `dict[str, str]` 或 `None` | 可为 `None` | 文件的自定义元数据。没有元数据时为 `None`。 |
+| `event.entry.size` | `int` | 必返 | 大小，单位字节。 |
+| `event.entry.mode` | `int` | 必返 | 数字形式的文件模式及权限位。 |
+| `event.entry.permissions` | `str` | 必返 | 文字形式的权限，例如 `-rw-r--r--`。 |
+| `event.entry.owner` | `str` | 必返 | 所有者用户名。 |
+| `event.entry.group` | `str` | 必返 | 所属用户组。 |
+| `event.entry.modified_time` | `datetime` | 必返 | 最后修改时间。 |
+| `event.entry.symlink_target` | `str` 或 `None` | 可为 `None` | 符号链接的目标路径。普通文件和目录为 `None`。 |
 
 **调用**
 
@@ -2349,7 +4248,14 @@ None
 | `on_stdout` | `Callable[[str], None] / None` | 仅同步，默认 `None` | 每次收到标准输出文本时调用 |
 | `on_stderr` | `Callable[[str], None] / None` | 仅同步，默认 `None` | 每次收到标准错误文本时调用 |
 
-**出参**　[CommandResult](#return-command-result)。命令以非零状态退出时抛出 `CommandExitException`。
+**出参**　成功返回 `CommandResult`。进程以非零状态退出时抛出 `CommandExitException`，可从异常读取相同的四个字段。
+
+| 字段 | Python 类型 | 返回情况 | 含义 |
+| --- | --- | --- | --- |
+| `result.stdout` | `str` | 必返，可为空字符串 | 标准输出。 |
+| `result.stderr` | `str` | 必返，可为空字符串 | 标准错误输出。 |
+| `result.exit_code` | `int` | 必返 | 进程退出码。正常返回时为 `0`。 |
+| `result.error` | `str` 或 `None` | 可为 `None` | 服务随进程退出报告的错误信息。 |
 
 **调用**
 
@@ -2478,7 +4384,24 @@ None
 | --- | --- | --- | --- |
 | `request_timeout` | `float / None` | 默认 `None` | 请求超时，单位为秒 |
 
-**出参**　`list[FilesystemEvent]`，没有新事件时为 `[]`。各字段见[目录监听事件](#return-filesystem-event)。仅同步句柄提供此方法。
+**出参**　同步返回 `list[FilesystemEvent]`，自上次读取以来无新事件时为 `[]`。`event` 为其中一项。
+
+| 字段 | Python 类型 | 返回情况 | 含义 |
+| --- | --- | --- | --- |
+| `event.name` | `str` | 必返 | 相对于被监听目录的路径。 |
+| `event.type` | `FilesystemEventType` | 必返 | `event.type.value` 可为 `create`、`write`、`chmod`、`rename` 或 `remove`。 |
+| `event.entry` | `EntryInfo` 或 `None` | 可为 `None` | 设置 `include_entry=True` 且 envd 至少为 0.6.3 时可返回条目详情。条目已删除或已移走时可为 `None`。 |
+| `event.entry.name` | `str` | 必返 | 文件、目录或链接的名称。 |
+| `event.entry.path` | `str` | 必返 | 实例中的路径。 |
+| `event.entry.type` | `FileType` 或 `None` | 可为 `None` | 枚举的 `value` 可取 `"file"`、`"dir"`、`"symlink"`。类型缺失或无法识别时为 `None`。 |
+| `event.entry.metadata` | `dict[str, str]` 或 `None` | 可为 `None` | 文件的自定义元数据。没有元数据时为 `None`。 |
+| `event.entry.size` | `int` | 必返 | 大小，单位字节。 |
+| `event.entry.mode` | `int` | 必返 | 数字形式的文件模式及权限位。 |
+| `event.entry.permissions` | `str` | 必返 | 文字形式的权限，例如 `-rw-r--r--`。 |
+| `event.entry.owner` | `str` | 必返 | 所有者用户名。 |
+| `event.entry.group` | `str` | 必返 | 所属用户组。 |
+| `event.entry.modified_time` | `datetime` | 必返 | 最后修改时间。 |
+| `event.entry.symlink_target` | `str` 或 `None` | 可为 `None` | 符号链接的目标路径。普通文件和目录为 `None`。 |
 
 **调用**
 
@@ -2563,7 +4486,14 @@ None
 | --- | --- | --- | --- |
 | `payload` | `dict` | 必填 | 必填键为 `name`、`path`，可选键为 `type`、`metadata` |
 
-**出参**　`WriteInfo`，见[文件写入结果](#return-file-info)。
+**出参**　`WriteInfo`。
+
+| 字段 | Python 类型 | 返回情况 | 含义 |
+| --- | --- | --- | --- |
+| `result.name` | `str` | 必返 | 文件、目录或链接的名称。 |
+| `result.path` | `str` | 必返 | 实例中的路径。 |
+| `result.type` | `FileType` 或 `None` | 可为 `None` | 枚举的 `value` 可取 `"file"`、`"dir"`。类型缺失或无法识别时为 `None`。 |
+| `result.metadata` | `dict[str, str]` 或 `None` | 可为 `None` | 文件的自定义元数据。没有元数据时为 `None`。 |
 
 **调用**
 
@@ -2589,7 +4519,322 @@ WriteInfo(name='payload', type=<FileType.FILE: 'file'>, path='/work/payload', me
 | `request_timeout` | `float / None` | 默认 `None`，关键字 | 请求超时，单位为秒 |
 | `api_headers` | `dict[str, str] / None` | 默认 `None`，关键字 | 附加请求头 |
 
-**出参**　当前页的资源列表，例如 `list[TeamInfo]`。异步分页器使用 `await pages.next_items()`。整页结果和游标见[分页器字段](#return-paginator)。
+**出参**　当前页的列表，没有匹配项时返回 `[]`。异步用 `await pages.next_items()`。
+
+| 分页器来源 | 返回类型 |
+| --- | --- |
+| `Sandbox.list()` | `list[SandboxInfo]` |
+| `Template.list()` | `list[TemplateInfo]` |
+| `Team.list()` | `list[TeamInfo]` |
+| `ApiKey.list()` | `list[ApiKeyInfo]` |
+| `Quota.list()` | `list[QuotaInfo]` |
+| `Volume.list()` | `list[VolumeInfo]` |
+| `Snapshot.list()` | `list[SnapshotInfo]` |
+| `TemplateCache.list()` | `list[TemplateCacheInfo]` |
+| `WarmPool.list()` | `list[WarmPoolConfigInfo]` |
+
+<details><summary>SandboxInfo · 实例</summary>
+
+| 字段 | Python 类型 | 返回情况 | 含义 |
+| --- | --- | --- | --- |
+| `item.sandbox_id` | `str` | 必返 | 实例 ID。 |
+| `item.state` | `str` | 必返 | 实例状态。可返回 `running`、`paused`、`snapshotting`、`snapshot_failed`。显式筛选终态时还可返回 `terminated`。 |
+| `item.team_id` | `str` | 可缺 | 实例所属的 Team ID。 |
+| `item.template_id` | `str` | 可缺 | 创建实例的模板标识，可能是模板别名，如 `base`。 |
+| `item.template_name` | `str` | 始终为 `UNSET` | 模板名称。 |
+| `item.snapshot_id` | `str` | 始终为 `UNSET` | 创建实例所用的源快照 ID。 |
+| `item.started_at` | `str` | 可缺 | 启动时间。 |
+| `item.end_at` | `str` | 可缺 | 预计到期时间。 |
+| `item.created_at` | `str` | 始终为 `UNSET` | 创建时间。 |
+| `item.updated_at` | `str` | 始终为 `UNSET` | 最后更新时间。 |
+| `item.cpu` | `int`（类型注解为 `float`） | 可缺 | 分配的 vCPU 核数。 |
+| `item.memory_size` | `int` | 原值可精确换算为 32 位整数 MB 时返回 | 内存容量，单位 MB。 |
+| `item.disk_size` | `int` | 原值可精确换算为 32 位整数 MB 时返回 | 磁盘容量，单位 MB。 |
+| `item.metadata` | `dict[str, str]` | 可缺 | 自定义元数据，键和值均为字符串。 |
+| `item.network` | `SandboxNetworkInfo` | 可缺 | 实例网络设置。 |
+| `item.network.allow_public_traffic` | `bool` | 可缺 | 是否允许匿名访问实例的公网业务端口。 |
+| `item.network.mask_request_host` | `str` | 可缺 | 转发到实例时使用的 Host 模板。 |
+| `item.network.allow_internet_access` | `bool` | 可缺 | 默认是否允许实例访问互联网。 |
+| `item.network.allow_out` | `list[str]` | 可缺 | 允许出站访问的目标列表。 |
+| `item.network.deny_out` | `list[str]` | 可缺 | 禁止出站访问的目标列表。 |
+| `item.resource_tags` | `list[ResourceTagInfo]` | 始终为 `UNSET` | 云资源标签。 |
+| `item.on_timeout` | `str` | 可缺 | 达到超时限制时执行的操作，如 `kill`（终止）或 `pause`（暂停）。 |
+| `item.auto_resume` | `bool` | 可缺 | 是否允许访问流量自动恢复已完整暂停的实例。 |
+| `item.pause_mode` | `str` | 始终为 `UNSET` | 最近一次暂停保存的内容。 |
+| `item.timeout` | `int` | 始终为 `UNSET` | 实例总超时时长，单位秒。 |
+| `item.idle_timeout` | `int` | 始终为 `UNSET` | 空闲超时，单位秒。 |
+| `item.paused_retention` | `int` | 始终为 `UNSET` | 暂停后的保留时长，单位秒。 |
+| `item.api_metadata` | `ApiMetadata` | 必返 | 本次请求的响应信息。 |
+| `item.api_metadata.status_code` | `int` | 必返 | HTTP 响应状态码。 |
+| `item.api_metadata.headers` | `dict[str, str]` | 必返 | 响应头，可为空。认证和令牌相关的头已过滤。 |
+| `item.api_metadata.request_id` | `str` | 可缺 | 请求 ID。 |
+| `item.api_metadata.envelope_fields` | `Mapping[str, Any]` | 必返 | 空映射。 |
+| `item.extra_fields` | `dict[str, Any]` | 必返 | 可含 `clientID`、`alias`、`envdVersion`、`memoryMB`、`diskSizeMB`。后两项保留原始 MiB 值。 |
+
+</details>
+
+<details><summary>TemplateInfo · 模板</summary>
+
+| 字段 | Python 类型 | 返回情况 | 含义 |
+| --- | --- | --- | --- |
+| `item.template_id` | `str` | 必返 | 模板 ID。 |
+| `item.name` | `str` | 可缺 | 模板名称。 |
+| `item.team_id` | `str` | 必返 | 模板所属的 Team ID。 |
+| `item.team_name` | `str` | 可缺 | 模板所属的 Team 名称。 |
+| `item.resource_group_id` | `str` | 可缺 | 资源组 ID。 |
+| `item.resource_tags` | `list[TemplateInfoResourceTagsItem]` | 可缺 | 资源标签。 |
+| `item.resource_tags[i].tag_key` | `str` | 必返 | 标签键。 |
+| `item.resource_tags[i].tag_value` | `str` | 必返 | 标签值。 |
+| `item.runtime_config` | `PublicTemplateRuntimeConfigInfo` | 普通模板可返回，Layer 始终为 `UNSET` | 实例使用的资源与网络配置。 |
+| `item.build_config` | `PublicTemplateBuildConfigInfo` | 可缺 | 镜像及构建配置。 |
+| `item.created_time` | `str` | 可缺 | 创建时间。 |
+| `item.status` | `PublicTemplateStatusInfo` | 可缺 | 构建状态和失败原因。 |
+| `item.template_type` | `str` | 必返 | 模板类型，`default` 表示普通二代模板，`layer` 表示 Layer。 |
+| `item.qos` | `str` | 始终为 `UNSET` | 模板的套餐。 |
+| `item.runtime_config.cpu` | `float` | 可缺 | 实例 vCPU 核数。 |
+| `item.runtime_config.memory_size` | `int` | 可缺 | 内存容量，单位 MB。 |
+| `item.runtime_config.disk_size` | `int` | 可缺 | 磁盘容量，单位 MB。 |
+| `item.runtime_config.allow_internet_access` | `bool` | 可缺 | 默认是否允许实例访问互联网。 |
+| `item.runtime_config.egress_vpc_config` | `PublicTemplateVPCConfigInfo` | 可缺 | 实例的出站 VPC 配置。 |
+| `item.runtime_config.allowed_vpcs` | `list[str]` | 可缺 | 允许的入站来源 VPC ID。 |
+| `item.runtime_config.log_config` | `PublicTemplateLogConfigInfo` | 可缺 | 日志投递位置。 |
+| `item.runtime_config.egress_vpc_config.vpc_id` | `str` | 可缺 | 出站 VPC ID。 |
+| `item.runtime_config.egress_vpc_config.security_group_id` | `str` | 可缺 | 安全组 ID。 |
+| `item.runtime_config.egress_vpc_config.v_switch_ids` | `list[str]` | 可缺 | 交换机 ID 列表。 |
+| `item.runtime_config.egress_vpc_config.role` | `str` | 可缺 | 用于配置出站网络的 RAM 角色。 |
+| `item.runtime_config.log_config.project` | `str` | 可缺 | 日志服务 Project 名称。 |
+| `item.runtime_config.log_config.logstore` | `str` | 可缺 | 日志服务 Logstore 名称。 |
+| `item.build_config.image` | `str` | 可缺 | 源镜像地址。 |
+| `item.build_config.network_config` | `PublicTemplateBuildNetworkConfigInfo` | 可缺 | 构建时使用的网络。 |
+| `item.build_config.os_type` | `str` | 可缺 | 操作系统和架构。 |
+| `item.build_config.start_command` | `str` | 可缺 | 启动命令。 |
+| `item.build_config.ready_command` | `str` | 可缺 | 就绪检查命令。 |
+| `item.build_config.steps` | `list[PublicTemplateStepInfo]` | 可缺 | 按执行顺序排列的构建步骤。 |
+| `item.build_config.install_storage_clients` | `bool` | 可缺 | 是否安装存储客户端。 |
+| `item.build_config.network_config.vpc_id` | `str` | 可缺 | 构建网络的 VPC ID。 |
+| `item.build_config.network_config.v_switch_id` | `str` | 可缺 | 交换机 ID。 |
+| `item.build_config.network_config.security_group_id` | `str` | 可缺 | 安全组 ID。 |
+| `item.build_config.steps[i].type` | `str` | 可缺 | 构建指令类型，如 `RUN`、`ENV`、`USER`、`WORKDIR`。 |
+| `item.build_config.steps[i].args` | `list[str]` | 可缺 | 按原顺序排列的指令参数。 |
+| `item.status.state` | `str` | 必返 | 状态。可取 `building`、`ready`、`updating`、`updateFailed`、`error`。 |
+| `item.status.reason` | `PublicTemplateStatusReasonInfo` | 可缺 | 失败原因。 |
+| `item.status.finished_at` | `str` | 可缺 | 构建或更新的完成时间。 |
+| `item.status.reason.message` | `str` | 可缺 | 错误说明。 |
+| `item.status.reason.step` | `str` | 可缺 | 出错的步骤。 |
+| `item.api_metadata` | `ApiMetadata` | 必返 | 本次请求的响应信息。 |
+| `item.api_metadata.status_code` | `int` | 必返 | HTTP 响应状态码。 |
+| `item.api_metadata.headers` | `dict[str, str]` | 必返 | 响应头，可为空。认证和令牌相关的头已过滤。 |
+| `item.api_metadata.request_id` | `str` | 可缺 | 请求 ID。 |
+| `item.api_metadata.envelope_fields` | `Mapping[str, Any]` | 必返 | 空映射。 |
+| `item.extra_fields` | `dict[str, Any]` | 必返 | 服务返回的其他字段，可为空字典。 |
+
+</details>
+
+<details><summary>TeamInfo · 团队</summary>
+
+| 字段 | Python 类型 | 返回情况 | 含义 |
+| --- | --- | --- | --- |
+| `item.team_id` | `str` | 可缺 | 团队 ID。 |
+| `item.name` | `str` | 可缺 | 团队名称。 |
+| `item.user_id` | `str` | 可缺 | 团队所属用户 ID。 |
+| `item.description` | `str` | 可缺 | 团队说明。 |
+| `item.created_time` | `str` | 可缺 | 团队创建时间。 |
+| `item.resource_group_id` | `str` | 可缺 | 所属资源组 ID。 |
+| `item.allow_update_team_name` | `bool` | 可缺 | 是否允许修改团队名称。 |
+| `item.status` | `str` | 可缺 | 团队状态，如 `active`、`deleting`、`delete_failed`。 |
+| `item.qos` | `str` | 可缺 | 团队套餐。可识别的值为 `economy`、`default`、`performance`。 |
+| `item.read_only` | `bool` | 可缺 | 团队是否只读。 |
+| `item.api_metadata` | `ApiMetadata` | 必返 | 本次请求的响应信息。 |
+| `item.api_metadata.status_code` | `int` | 必返 | HTTP 响应状态码。 |
+| `item.api_metadata.headers` | `dict[str, str]` | 必返 | 响应头，可为空。认证和令牌相关的头已过滤。 |
+| `item.api_metadata.request_id` | `str` | 可缺 | 请求 ID。 |
+| `item.api_metadata.envelope_fields` | `Mapping[str, Any]` | 必返 | 含整数 `pageNumber`（页码）、`pageSize`（每页条数）和 `total`（匹配总数）。 |
+| `item.extra_fields` | `dict[str, Any]` | 必返 | 服务返回的其他字段，可为空字典。 |
+
+</details>
+
+<details><summary>ApiKeyInfo · Team API Key</summary>
+
+| 字段 | Python 类型 | 返回情况 | 含义 |
+| --- | --- | --- | --- |
+| `item.api_key_id` | `str` | 可缺 | Key 资源 ID。 |
+| `item.api_key_value` | `str` | 可缺 | 完整凭据。列表通常仅返回掩码。 |
+| `item.api_key_mask` | `str` | 可缺 | 用于显示的掩码，无法用它鉴权。 |
+| `item.name` | `str` | 可缺 | Key 名称。 |
+| `item.user_id` | `str` | 可缺 | 用户 ID。 |
+| `item.username` | `str` | 可缺 | 用户名。 |
+| `item.created_time` | `str` | 可缺 | 创建时间。 |
+| `item.expire_time` | `str` | 可缺 | 到期时间。 |
+| `item.last_used_time` | `str` | 可缺 | 最近使用时间。 |
+| `item.team_id` | `str` | 必返 | 所属 Team ID。 |
+| `item.team_name` | `str` | 可缺 | 所属 Team 名称。 |
+| `item.resource_group_id` | `str` | 可缺 | 所属资源组 ID。 |
+| `item.status` | `str` | 可缺 | `active` 为启用，`inactive` 为停用。 |
+| `item.team_qos` | `str` | 可缺 | 所属团队的套餐。可识别的值为 `economy`、`default`、`performance`。 |
+| `item.source` | `str` | 可缺 | 凭据来源，如 `generated`（生成）或 `custom`（导入）。 |
+| `item.ip_whitelist` | `list[IPConfigInfo]` | 可缺 | 允许访问的来源 IP 规则。 |
+| `item.ip_whitelist[i].ip_address` | `str` | 可缺 | IPv4 地址或 IPv4 CIDR 网段。 |
+| `item.ip_whitelist[i].description` | `str` | 可缺 | 这条 IP 规则的说明。 |
+| `item.ip_blacklist` | `list[IPConfigInfo]` | 可缺 | 禁止访问的来源 IP 规则。 |
+| `item.ip_blacklist[i].ip_address` | `str` | 可缺 | IPv4 地址或 IPv4 CIDR 网段。 |
+| `item.ip_blacklist[i].description` | `str` | 可缺 | 这条 IP 规则的说明。 |
+| `item.allowed_vpcs` | `list[str]` | 可缺 | 允许访问的来源 VPC ID 列表。 |
+| `item.api_metadata` | `ApiMetadata` | 必返 | 本次请求的响应信息。 |
+| `item.api_metadata.status_code` | `int` | 必返 | HTTP 响应状态码。 |
+| `item.api_metadata.headers` | `dict[str, str]` | 必返 | 响应头，可为空。认证和令牌相关的头已过滤。 |
+| `item.api_metadata.request_id` | `str` | 可缺 | 请求 ID。 |
+| `item.api_metadata.envelope_fields` | `Mapping[str, Any]` | 必返 | 含整数 `pageNumber`（页码）、`pageSize`（每页条数）和 `total`（匹配总数）。 |
+| `item.extra_fields` | `dict[str, Any]` | 必返 | 服务返回的其他字段，可为空字典。 |
+
+</details>
+
+<details><summary>QuotaInfo · 团队配额</summary>
+
+| 字段 | Python 类型 | 返回情况 | 含义 |
+| --- | --- | --- | --- |
+| `item.tag_value` | `str` | 可缺 | 计量该配额的 Team ID。 |
+| `item.cpu` | `float` | 可缺 | vCPU 配额，单位核。 |
+| `item.memory_size` | `int` | 可缺 | 内存配额，单位 MB。 |
+| `item.instance_count` | `int` | 可缺 | 实例数配额。 |
+| `item.scaling_cpu_per_minute` | `int` | 可缺 | 每分钟可分配的 vCPU 核数。 |
+| `item.create_snapshot_concurrency` | `int` | 可缺 | 创建快照的并发数上限。 |
+| `item.pause_concurrency` | `int` | 可缺 | 暂停实例的并发数上限。 |
+| `item.resume_concurrency` | `int` | 可缺 | 恢复实例的并发数上限。 |
+| `item.create_sandbox_concurrency` | `int` | 可缺 | 从快照创建实例的并发数上限。 |
+| `item.api_metadata` | `ApiMetadata` | 必返 | 本次请求的响应信息。 |
+| `item.api_metadata.status_code` | `int` | 必返 | HTTP 响应状态码。 |
+| `item.api_metadata.headers` | `dict[str, str]` | 必返 | 响应头，可为空。认证和令牌相关的头已过滤。 |
+| `item.api_metadata.request_id` | `str` | 可缺 | 请求 ID。 |
+| `item.api_metadata.envelope_fields` | `Mapping[str, Any]` | 必返 | 空映射。 |
+| `item.extra_fields` | `dict[str, Any]` | 必返 | 服务返回的其他字段，可为空字典。 |
+
+</details>
+
+<details><summary>VolumeInfo · 存储卷</summary>
+
+| 字段 | Python 类型 | 返回情况 | 含义 |
+| --- | --- | --- | --- |
+| `item.volume_id` | `str` | 可缺 | 存储卷 ID。 |
+| `item.name` | `str` | 可缺 | 卷名称。 |
+| `item.team_id` | `str` | 必返 | 卷所属的 Team ID。 |
+| `item.resource_group_id` | `str` | 可缺 | 资源组 ID。 |
+| `item.storage_class` | `str` | 可缺 | 存储类型。 |
+| `item.status` | `str` | 可缺 | 卷状态。 |
+| `item.status_reason` | `str` | 可缺 | 卷处于当前状态的原因。 |
+| `item.created_at` | `str` | 可缺 | 创建时间。 |
+| `item.updated_at` | `str` | 可缺 | 最近一次更新时间。 |
+| `item.oss_volume_config` | `OSSVolumeConfigInfo` | 可缺 | OSS 存储配置。 |
+| `item.agentic_fs_volume_config` | `AgenticFSVolumeConfigInfo` | 可缺 | AgenticFS 文件系统配置。 |
+| `item.agentic_bucket_volume_config` | `AgenticBucketVolumeConfigInfo` | 可缺 | Agentic Bucket 配置。 |
+| `item.juice_fs_volume_config` | `JuiceFSVolumeConfigInfo` | 可缺 | JuiceFS 存储配置。 |
+| `item.role` | `str` | 可缺 | 挂载使用的 RAM 角色 ARN。 |
+| `item.vpc_config` | `VolumeInfoVpcConfig` | 可缺 | 挂载卷时连接存储服务的 VPC 配置。 |
+| `item.oss_volume_config.bucket_name` | `str` | 必返 | 存放数据的 OSS Bucket 名称。 |
+| `item.oss_volume_config.bucket_path` | `str` | 可缺 | 卷对应的 Bucket 内路径。 |
+| `item.oss_volume_config.endpoint` | `str` | 可缺 | Bucket 的访问地址。 |
+| `item.oss_volume_config.read_only` | `bool` | 可缺 | 是否以只读方式挂载。 |
+| `item.agentic_fs_volume_config.server_addr` | `str` | 可缺 | 文件系统挂载地址。 |
+| `item.agentic_fs_volume_config.user_id` | `int` | 可缺 | 文件访问使用的 POSIX 用户 ID。 |
+| `item.agentic_fs_volume_config.group_id` | `int` | 可缺 | 文件访问使用的 POSIX 组 ID。 |
+| `item.agentic_fs_volume_config.agentic_space_id` | `str` | 可缺 | 关联的 Agentic Space ID。 |
+| `item.agentic_fs_volume_config.access_point_id` | `str` | 可缺 | 接入点 ID。 |
+| `item.agentic_fs_volume_config.file_system_id` | `str` | 可缺 | 文件系统 ID。 |
+| `item.agentic_bucket_volume_config.agentic_bucket` | `str` | 可缺 | 关联的 Agentic Bucket 名称。 |
+| `item.agentic_bucket_volume_config.bucket_name` | `str` | 可缺 | 存放数据的 OSS Bucket 名称。 |
+| `item.agentic_bucket_volume_config.bucket_path` | `str` | 可缺 | 卷对应的 Bucket 内路径。 |
+| `item.agentic_bucket_volume_config.endpoint` | `str` | 可缺 | Bucket 的访问地址。 |
+| `item.agentic_bucket_volume_config.read_only` | `bool` | 可缺 | 是否以只读方式挂载。 |
+| `item.juice_fs_volume_config.name` | `str` | 可缺 | JuiceFS 中的卷名。 |
+| `item.juice_fs_volume_config.base_url` | `str` | 可缺 | JuiceFS 服务地址。 |
+| `item.juice_fs_volume_config.remote_dir` | `str` | 可缺 | 卷对应的远端目录。 |
+| `item.juice_fs_volume_config.args` | `list[str]` | 可缺 | JuiceFS 挂载程序的附加参数。 |
+| `item.vpc_config.vpc_id` | `str` | 可缺 | VPC ID。 |
+| `item.vpc_config.security_group_id` | `str` | 可缺 | 安全组 ID。 |
+| `item.vpc_config.v_switch_ids` | `list[str]` | 可缺 | 交换机 ID 列表。 |
+| `item.api_metadata` | `ApiMetadata` | 必返 | 本次请求的响应信息。 |
+| `item.api_metadata.status_code` | `int` | 必返 | HTTP 响应状态码。 |
+| `item.api_metadata.headers` | `dict[str, str]` | 必返 | 响应头，可为空。认证和令牌相关的头已过滤。 |
+| `item.api_metadata.request_id` | `str` | 可缺 | 请求 ID。 |
+| `item.api_metadata.envelope_fields` | `Mapping[str, Any]` | 必返 | 空映射。 |
+| `item.extra_fields` | `dict[str, Any]` | 必返 | 服务返回的其他字段，可为空字典。 |
+
+</details>
+
+<details><summary>SnapshotInfo · 快照</summary>
+
+| 字段 | Python 类型 | 返回情况 | 含义 |
+| --- | --- | --- | --- |
+| `item.snapshot_id` | `str` | 必返 | 快照 ID。 |
+| `item.name` | `str` | 可缺 | 快照名称。 |
+| `item.tag` | `str` | 可缺 | 快照的版本标签。 |
+| `item.team_id` | `str` | 必返 | 所属 Team ID。 |
+| `item.team_name` | `str` | 可缺 | 所属 Team 名称。 |
+| `item.user_id` | `str` | 可缺 | 快照所属用户 ID。 |
+| `item.resource_group_id` | `str` | 可缺 | 资源组 ID。 |
+| `item.status` | `str` | 可缺 | 快照状态，例如 `Available`。 |
+| `item.cpu_count` | `float` | 可缺 | 创建快照时的 vCPU 核数。 |
+| `item.memory_mb` | `int` | 可缺 | 创建快照时的内存规格，单位 MB。 |
+| `item.source_sandbox_id` | `str` | 可缺 | 源实例 ID。 |
+| `item.created_time` | `str` | 可缺 | 快照创建时间。 |
+| `item.expired_time` | `str` | 可缺 | 快照到期时间。 |
+| `item.resource_tags` | `list[SnapshotInfoResourceTagsItem]` | 可缺 | 云资源标签，与快照版本标签 `tag` 分开。 |
+| `item.resource_tags[i].tag_key` | `str` | 可缺 | 标签键。 |
+| `item.resource_tags[i].tag_value` | `str` | 可缺 | 标签值。 |
+| `item.api_metadata` | `ApiMetadata` | 必返 | 本次请求的响应信息。 |
+| `item.api_metadata.status_code` | `int` | 必返 | HTTP 响应状态码。 |
+| `item.api_metadata.headers` | `dict[str, str]` | 必返 | 响应头，可为空。认证和令牌相关的头已过滤。 |
+| `item.api_metadata.request_id` | `str` | 可缺 | 请求 ID。 |
+| `item.api_metadata.envelope_fields` | `Mapping[str, Any]` | 必返 | 空映射。 |
+| `item.extra_fields` | `dict[str, Any]` | 必返 | 服务返回的其他字段，可为空字典。 |
+
+</details>
+
+<details><summary>TemplateCacheInfo · 模板缓存</summary>
+
+| 字段 | Python 类型 | 返回情况 | 含义 |
+| --- | --- | --- | --- |
+| `item.team_id` | `str` | 必返 | 所属 Team ID。 |
+| `item.template_id` | `str` | 可缺 | 关联的模板 ID。 |
+| `item.status` | `str` | 可缺 | 缓存状态。 |
+| `item.status_reason` | `str` | 可缺 | 当前状态的原因。 |
+| `item.progress` | `int` | 可缺 | 预热进度，以百分比表示。 |
+| `item.created_time` | `str` | 可缺 | 缓存创建时间。 |
+| `item.image_digest` | `str` | 可缺 | 缓存所用镜像的摘要。 |
+| `item.image_size_mb` | `int` | 可缺 | 缓存的镜像大小，单位 MB。 |
+| `item.ready_time` | `str` | 可缺 | 缓存就绪时间。 |
+| `item.api_metadata` | `ApiMetadata` | 必返 | 本次请求的响应信息。 |
+| `item.api_metadata.status_code` | `int` | 必返 | HTTP 响应状态码。 |
+| `item.api_metadata.headers` | `dict[str, str]` | 必返 | 响应头，可为空。认证和令牌相关的头已过滤。 |
+| `item.api_metadata.request_id` | `str` | 可缺 | 请求 ID。 |
+| `item.api_metadata.envelope_fields` | `Mapping[str, Any]` | 必返 | 空映射。 |
+| `item.extra_fields` | `dict[str, Any]` | 必返 | 服务返回的其他字段，可为空字典。 |
+
+</details>
+
+<details><summary>WarmPoolConfigInfo · 预热池</summary>
+
+| 字段 | Python 类型 | 返回情况 | 含义 |
+| --- | --- | --- | --- |
+| `item.team_id` | `str` | 必返 | 所属 Team ID。 |
+| `item.template_id` | `str` | 可缺 | 关联的模板 ID。 |
+| `item.capacity_policy` | `WarmPoolCapacityPolicyInfo` | 可缺 | 本池的容量策略。 |
+| `item.deleting` | `bool` | 可缺 | 是否正在删除预热池。 |
+| `item.capacity_policy.min_ready_sandboxes` | `int` | 可缺 | 要求保留的最少就绪实例数。 |
+| `item.capacity_policy.scheduled_policies` | `list[WarmPoolScheduledPolicyInfo]` | 可缺 | 定时调整目标容量的规则列表。 |
+| `item.capacity_policy.scheduled_policies[i].name` | `str` | 可缺 | 规则名称。 |
+| `item.capacity_policy.scheduled_policies[i].schedule_expression` | `str` | 可缺 | 生效时间的 Cron 表达式。 |
+| `item.capacity_policy.scheduled_policies[i].start_time` | `str` | 可缺 | 规则开始时间。 |
+| `item.capacity_policy.scheduled_policies[i].end_time` | `str` | 可缺 | 规则结束时间。 |
+| `item.capacity_policy.scheduled_policies[i].time_zone` | `str` | 可缺 | 规则执行时使用的时区。 |
+| `item.capacity_policy.scheduled_policies[i].target` | `int` | 可缺 | 触发后所需的就绪实例数。 |
+| `item.api_metadata` | `ApiMetadata` | 必返 | 本次请求的响应信息。 |
+| `item.api_metadata.status_code` | `int` | 必返 | HTTP 响应状态码。 |
+| `item.api_metadata.headers` | `dict[str, str]` | 必返 | 响应头，可为空。认证和令牌相关的头已过滤。 |
+| `item.api_metadata.request_id` | `str` | 可缺 | 请求 ID。 |
+| `item.api_metadata.envelope_fields` | `Mapping[str, Any]` | 必返 | 空映射。 |
+| `item.extra_fields` | `dict[str, Any]` | 必返 | 服务返回的其他字段，可为空字典。 |
+
+</details>
 
 **调用**
 
@@ -2617,7 +4862,7 @@ print([(type(t).__name__, bool(t.team_id), bool(t.name)) for t in items])
 | `username` | `str / None` | 默认 `None` | 私有仓库用户名，与 `password` 一起填写 |
 | `password` | `str / None` | 默认 `None` | 镜像仓库密码 |
 
-**出参**　`TemplateRecipe`。本地模板配方，可继续添加步骤，也可作为 `Template.create` 的 `build_config`。
+**出参**　`TemplateRecipe`。可继续添加步骤，也可作为 `build_config` 传给 `Template.create` 创建普通模板。
 
 **调用**
 
@@ -2756,7 +5001,7 @@ True
 | `start_cmd` | `str` | 必填 | 实例启动命令 |
 | `ready_cmd` | `str / ReadyCmd` | 必填 | 就绪检查命令 |
 
-**出参**　`FinalTemplateRecipe`，包含启动命令和就绪检查命令的新配方，可传给 `Template.create(build_config=...)`。
+**出参**　`FinalTemplateRecipe`，包含给定的启动命令和就绪检查命令。创建普通模板时使用 `client.Template.create(..., build_config=result)`。
 
 **调用**
 
@@ -2784,7 +5029,7 @@ False
 | --- | --- | --- | --- |
 | `ready_cmd` | `str / ReadyCmd` | 必填 | 就绪检查命令 |
 
-**出参**　`FinalTemplateRecipe`，包含就绪检查命令的新配方，可传给 `Template.create(build_config=...)`。
+**出参**　`FinalTemplateRecipe`，包含给定的就绪检查命令。创建普通模板时使用 `client.Template.create(..., build_config=result)`。
 
 **调用**
 
@@ -2953,697 +5198,3 @@ True
 | `VpcConfig` | `vpc_id: str`、`security_group_id: str`、`v_switch_ids: list[str]` |
 | `WarmPoolCapacityPolicyOptions` | `min_ready_sandboxes*: int`、`scheduled_policies: list[WarmPoolScheduledPolicyOptions]` |
 | `WarmPoolScheduledPolicyOptions` | `name*: str`、`schedule_expression*: str`、`start_time: str`、`end_time: str`、`time_zone: str`、`target*: int` |
-
-## 控制返回对象
-
-本节中，“必返”表示方法成功后一定包含该字段。“可缺”表示属性可能是 `UNSET`。嵌套字段的返回条件以父对象存在为前提。
-
-<a id="preview-control-metadata"></a>
-
-### 请求信息与额外字段
-
-下表用 `r` 表示本次调用的资源、结果对象或整页结果。
-
-| 字段 | Python 类型 | 返回情况 | 含义 |
-| --- | --- | --- | --- |
-| `r.api_metadata` | `ApiMetadata` | 必返 | 本次请求的响应信息。 |
-| `r.api_metadata.status_code` | `int` | 必返 | HTTP 响应状态码。 |
-| `r.api_metadata.headers` | `dict[str, str]` | 必返 | 响应头，可为空。认证和令牌相关的头已过滤。 |
-| `r.api_metadata.request_id` | `str` | 可缺 | 本次请求的 ID。 |
-| `r.api_metadata.envelope_fields` | `Mapping[str, Any]` | 必返 | 对于 `Team.list` 和 `ApiKey.list`，这里有整数 `pageNumber`、`pageSize` 和 `total`。其余方法返回空映射。 |
-| `r.extra_fields` | `dict[str, Any]` | 必返 | 附加字段，可为空。Sandbox 的原始单位和标识见实例字段表。 |
-
-
-<a id="preview-control-sandbox-network"></a>
-
-#### Sandbox 网络设置
-
-当 `info.network` 有值时，可读取以下字段。创建和连接结果的 `sb.result.sandbox.network` 使用相同的结构。
-
-| 字段 | Python 类型 | 返回情况 | 含义 |
-| --- | --- | --- | --- |
-| `network.allow_public_traffic` | `bool` | 可缺 | 是否允许匿名访问实例的公网业务端口。 |
-| `network.mask_request_host` | `str` | 可缺 | 转发到实例时使用的 Host 模板。 |
-| `network.allow_internet_access` | `bool` | 可缺 | 默认是否允许实例访问互联网。 |
-| `network.allow_out` | `list[str]` | 可缺 | 允许出站访问的目标列表。 |
-| `network.deny_out` | `list[str]` | 可缺 | 禁止出站访问的目标列表。 |
-
-<a id="preview-control-sandbox-connection"></a>
-
-### Sandbox 创建和连接结果
-
-`sb = client.Sandbox.create(...)` 或 `sb = client.Sandbox.connect(...)`。同步返回 `Sandbox`，异步返回 `AsyncSandbox`。
-
-| 字段 | Python 类型 | 返回情况 | 含义 |
-| --- | --- | --- | --- |
-| `sb.sandbox_id` | `str` | 必返 | 实例 ID。 |
-| `sb.team_id` | `str` | 必返 | 本次创建或连接指定的 Team ID。 |
-| `sb.sandbox_domain` | `str` | 必返 | 实例流量入口使用的基础域名。 |
-| `sb.traffic_access_token` | `str` 或 `None` | 必返 | 访问受保护业务端口的令牌。未提供时为 `None`。 |
-| `sb.envd_api_url` | `str` | 有实例服务地址时可读 | 命令、文件和终端服务地址。 |
-| `sb.envd_direct_url` | `str` | 有直连地址时可读 | 供外部客户端使用文件 URL 的实例专属地址。 |
-| `sb.commands` | `Commands` 或 `AsyncCommands` | 数据连接可用时可读 | 命令操作。 |
-| `sb.files` | `Filesystem` 或 `AsyncFilesystem` | 数据连接可用时可读 | 文件操作。 |
-| `sb.pty` | `Pty` 或 `AsyncPty` | 数据连接可用时可读 | 交互式终端操作。 |
-| `sb.result` | `SandboxConnectionResult` | 必返 | 本次创建或连接的结果。 |
-
-| 字段 | Python 类型 | 返回情况 | 含义 |
-| --- | --- | --- | --- |
-| `sb.result.code` | `str` | 始终为 `UNSET` | 服务返回的结果码。 |
-| `sb.result.message` | `str` | 始终为 `UNSET` | 服务返回的结果说明。 |
-| `sb.result.request_id` | `str` | 可缺 | 请求 ID。 |
-| `sb.result.sandbox` | `SandboxConnectionInfo` | 必返 | 实例和连接字段，见下表。 |
-
-下表中 `s = sb.result.sandbox`。它与 [SandboxInfo](#preview-control-sandbox-info) 共有 22 个实例字段。`s.state` 在创建或连接结果中可缺，其余 21 个字段的含义和返回条件与该表相同。另有以下三个连接字段。
-
-| 字段 | Python 类型 | 返回情况 | 含义 |
-| --- | --- | --- | --- |
-| `s.domain` | `str` | 必返 | 实例流量入口的基础域名。 |
-| `s.access_token` | `str` | 必返 | 用于命令、文件与终端服务的实例令牌。 |
-| `s.traffic_access_token` | `str` | 可缺 | 用于受保护业务端口的流量令牌。 |
-
-`s.extra_fields["envdVersion"]` 是本实例命令与文件服务报告的版本。`clientID`、`alias`、`memoryMB`、`diskSizeMB` 按响应出现。
-
-<a id="preview-control-sandbox-update"></a>
-
-### Sandbox 更新结果
-
-`info = client.Sandbox.update(...)` 返回 `SandboxInfo`。成功更新时，下表适用于 [SandboxInfo 字段表](#preview-control-sandbox-info) 中的全部实例字段。
-
-| 字段 | Python 类型 | 返回情况 | 含义 |
-| --- | --- | --- | --- |
-| `info.api_metadata` | `ApiMetadata` | 必返 | 本次更新的请求信息。[请求信息字段](#preview-control-metadata) |
-| `info.extra_fields` | `dict[str, Any]` | 必返 | 空字典。 |
-
-全部 22 个实例字段均为 `UNSET`，包括 `info.sandbox_id`、`info.state` 和 `info.timeout`。
-
-<a id="preview-control-ack"></a>
-
-### 暂停与删除结果
-
-`result` 是 `OperationSuccessResult`，可按字典读取。成功且响应体为空时，字典为 `{}`。
-
-| 字段 | Python 类型 | 返回情况 | 含义 |
-| --- | --- | --- | --- |
-| `result["code"]` | `str` | 响应含业务结果码时 | 业务结果码。属性 `result.code` 在字典无该键时返回 `None`。 |
-| `result["message"]` | `str` | 响应含业务说明时 | 业务说明。属性 `result.message` 在字典无该键时返回 `None`。 |
-| `result["request_id"]` | `str` | 响应体含请求 ID 时 | 请求 ID。属性 `result.request_id` 也能取响应头中的 ID，两处均缺时为 `None`。 |
-| `result.api_metadata` | `ApiMetadata` | 必返 | 本次请求信息。[请求信息字段](#preview-control-metadata) |
-| `result.extra_fields` | `dict[str, Any]` | 必返 | 附加字段，可为空。 |
-
-<a id="preview-control-l4"></a>
-
-### 私网端口分配结果
-
-成功返回类型为 `L4EndpointInfo`。
-
-| 字段 | Python 类型 | 返回情况 | 含义 |
-| --- | --- | --- | --- |
-| `result.host` | `str` | 必返 | 用于访问私网端口的主机地址。 |
-| `result.port` | `int` | 必返 | 对外分配的端口（1–65535）。 |
-| `result.internal_port` | `int` | 必返 | 实例内的目标端口。 |
-| `result.protocol` | `str` | 必返 | 传输协议，值为 `tcp`。 |
-
-<a id="preview-control-pages"></a>
-
-### 分页结果
-
-所有 `list()` 方法都返回[分页器](#return-paginator)。下列表格分别列出每种 `pages.last_result` 的字段。
-
-<a id="preview-control-page-sandbox"></a>
-
-#### Sandbox 列表的整页结果（SandboxPage）
-
-读取一页后，`page = pages.last_result`。每项为 [`SandboxInfo`](#preview-control-sandbox-info)。
-
-| 字段 | Python 类型 | 返回情况 | 含义 |
-| --- | --- | --- | --- |
-| `page.code` | `str` | 始终为 `UNSET` | 业务结果码。 |
-| `page.message` | `str` | 始终为 `UNSET` | 业务结果说明。 |
-| `page.request_id` | `str` | 可缺 | 请求 ID。 |
-| `page.sandboxes` | `list[SandboxInfo]` | 必返 | 本页条目列表，可以为空。 |
-| `page.max_results` | `int` | 始终为 `UNSET` | 每页条数。 |
-| `page.next_token` | `str` | 可缺 | 下一页的游标。 |
-
-<a id="preview-control-page-template"></a>
-
-#### Template 列表的整页结果（TemplatePage）
-
-读取一页后，`page = pages.last_result`。每项为 [`TemplateInfo`](#preview-control-template)。
-
-| 字段 | Python 类型 | 返回情况 | 含义 |
-| --- | --- | --- | --- |
-| `page.request_id` | `str` | 可缺 | 请求 ID。 |
-| `page.code` | `str` | 可缺 | 业务结果码。 |
-| `page.message` | `str` | 可缺 | 业务结果说明。 |
-| `page.templates` | `list[TemplateInfo]` | 必返 | 本页条目列表，可以为空。 |
-| `page.next_token` | `str` | 可缺 | 下一页的游标。 |
-| `page.max_results` | `int` | 必返 | 本次请求的每页条数。 |
-
-<a id="preview-control-page-team"></a>
-
-#### Team 列表的整页结果（TeamPage）
-
-读取一页后，`page = pages.last_result`。每项为 [`TeamInfo`](#preview-control-team)。
-
-| 字段 | Python 类型 | 返回情况 | 含义 |
-| --- | --- | --- | --- |
-| `page.request_id` | `str` | 可缺 | 请求 ID。 |
-| `page.code` | `str` | 可缺 | 业务结果码。 |
-| `page.message` | `str` | 可缺 | 业务结果说明。 |
-| `page.teams` | `list[TeamInfo]` | 必返 | 本页条目列表，可以为空。 |
-| `page.max_results` | `int` | 必返 | 本次请求的每页条数。 |
-| `page.next_token` | `str` | 可缺 | 下一页的游标。 |
-| `page.total` | `int` | 必返 | 匹配查询的团队总数。 |
-
-<a id="preview-control-page-apikey"></a>
-
-#### ApiKey 列表的整页结果（ApiKeyPage）
-
-读取一页后，`page = pages.last_result`。每项为 [`ApiKeyInfo`](#preview-control-apikey)。
-
-| 字段 | Python 类型 | 返回情况 | 含义 |
-| --- | --- | --- | --- |
-| `page.request_id` | `str` | 可缺 | 请求 ID。 |
-| `page.code` | `str` | 可缺 | 业务结果码。 |
-| `page.message` | `str` | 可缺 | 业务结果说明。 |
-| `page.api_keys` | `list[ApiKeyInfo]` | 必返 | 本页条目列表，可以为空。 |
-| `page.max_results` | `int` | 必返 | 本次请求的每页条数。 |
-| `page.next_token` | `str` | 可缺 | 下一页的游标。 |
-
-<a id="preview-control-page-quota"></a>
-
-#### Quota 列表的整页结果（QuotaPage）
-
-读取一页后，`page = pages.last_result`。每项为 [`QuotaInfo`](#preview-control-quota)。
-
-| 字段 | Python 类型 | 返回情况 | 含义 |
-| --- | --- | --- | --- |
-| `page.quotas` | `list[QuotaInfo]` | 必返 | 本页条目列表，可以为空。 |
-| `page.next_token` | `str` | 可缺 | 下一页的游标。 |
-| `page.request_id` | `str` | 可缺 | 请求 ID。 |
-| `page.code` | `str` | 可缺 | 业务结果码。 |
-| `page.message` | `str` | 可缺 | 业务结果说明。 |
-| `page.max_results` | `int` | 可缺 | 每页条数。 |
-
-<a id="preview-control-page-volume"></a>
-
-#### Volume 列表的整页结果（VolumePage）
-
-读取一页后，`page = pages.last_result`。每项为 [`VolumeInfo`](#preview-control-volume)。
-
-| 字段 | Python 类型 | 返回情况 | 含义 |
-| --- | --- | --- | --- |
-| `page.request_id` | `str` | 可缺 | 请求 ID。 |
-| `page.code` | `str` | 可缺 | 业务结果码。 |
-| `page.message` | `str` | 可缺 | 业务结果说明。 |
-| `page.volumes` | `list[VolumeInfo]` | 必返 | 本页条目列表，可以为空。 |
-| `page.max_results` | `int` | 可缺 | 每页条数。 |
-| `page.next_token` | `str` | 可缺 | 下一页的游标。 |
-
-<a id="preview-control-page-snapshot"></a>
-
-#### Snapshot 列表的整页结果（SnapshotPage）
-
-读取一页后，`page = pages.last_result`。每项为 [`SnapshotInfo`](#preview-control-snapshot)。
-
-| 字段 | Python 类型 | 返回情况 | 含义 |
-| --- | --- | --- | --- |
-| `page.snapshots` | `list[SnapshotInfo]` | 必返 | 本页条目列表，可以为空。 |
-| `page.next_token` | `str` | 可缺 | 下一页的游标。 |
-| `page.max_results` | `int` | 可缺 | 每页条数。 |
-
-<a id="preview-control-page-templatecache"></a>
-
-#### TemplateCache 列表的整页结果（TemplateCachePage）
-
-读取一页后，`page = pages.last_result`。每项为 [`TemplateCacheInfo`](#preview-control-templatecache)。
-
-| 字段 | Python 类型 | 返回情况 | 含义 |
-| --- | --- | --- | --- |
-| `page.request_id` | `str` | 可缺 | 请求 ID。 |
-| `page.code` | `str` | 可缺 | 业务结果码。 |
-| `page.message` | `str` | 可缺 | 业务结果说明。 |
-| `page.template_caches` | `list[TemplateCacheInfo]` | 必返 | 本页条目列表，可以为空。 |
-| `page.next_token` | `str` | 可缺 | 下一页的游标。 |
-| `page.max_results` | `int` | 可缺 | 每页条数。 |
-
-<a id="preview-control-page-warmpool"></a>
-
-#### WarmPool 列表的整页结果（WarmPoolPage）
-
-读取一页后，`page = pages.last_result`。每项为 [`WarmPoolConfigInfo`](#preview-control-warmpool)。
-
-| 字段 | Python 类型 | 返回情况 | 含义 |
-| --- | --- | --- | --- |
-| `page.request_id` | `str` | 可缺 | 请求 ID。 |
-| `page.code` | `str` | 可缺 | 业务结果码。 |
-| `page.message` | `str` | 可缺 | 业务结果说明。 |
-| `page.warm_pools` | `list[WarmPoolConfigInfo]` | 必返 | 本页条目列表，可以为空。 |
-| `page.max_results` | `int` | 可缺 | 每页条数。 |
-| `page.next_token` | `str` 或 `None` | 可缺 | 下一页的游标。最后一页可为 `None` 或 `UNSET`。 |
-
-<a id="preview-control-template"></a>
-
-### 模板返回字段
-
-创建返回 `TemplateCreateResult`，更新返回 `TemplateUpdateResult`，查询返回 `TemplateGetResult`。它们的外层字段如下。
-
-| 字段 | Python 类型 | 返回情况 | 含义 |
-| --- | --- | --- | --- |
-| `result.template` | `TemplateInfo` | 必返 | 模板对象。 |
-| `result.code` | `str` | 可缺 | 业务结果码。 |
-| `result.message` | `str` | 可缺 | 业务结果说明。 |
-| `result.request_id` | `str` | 可缺 | 请求 ID。 |
-
-下表中 `t = result.template`。创建与更新成功后，`t.template_id` 有值，其余模板字段均为 `UNSET`。查询详情和列表项的字段如下。
-
-| 字段 | Python 类型 | 返回情况 | 含义 |
-| --- | --- | --- | --- |
-| `t.template_id` | `str` | 必返 | 模板 ID。 |
-| `t.name` | `str` | 可缺 | 模板名称。 |
-| `t.team_id` | `str` | 必返 | 模板所属的 Team ID。 |
-| `t.team_name` | `str` | 可缺 | 模板所属的 Team 名称。 |
-| `t.resource_group_id` | `str` | 可缺 | 资源组 ID。 |
-| `t.resource_tags` | `list[TemplateInfoResourceTagsItem]` | 可缺 | 资源标签。元素中的 `tag_key: str` 和 `tag_value: str` 均必返。 |
-| `t.runtime_config` | `PublicTemplateRuntimeConfigInfo` | 普通模板可返回，Layer 始终为 `UNSET` | 实例使用的资源与网络配置。 |
-| `t.build_config` | `PublicTemplateBuildConfigInfo` | 可缺 | 镜像及构建配置。 |
-| `t.created_time` | `str` | 可缺 | 创建时间。 |
-| `t.status` | `PublicTemplateStatusInfo` | 可缺 | 构建状态和失败原因。 |
-| `t.template_type` | `str` | 必返 | 模板类型，`default` 表示普通二代模板，`layer` 表示 Layer。 |
-| `t.qos` | `str` | 始终为 `UNSET` | 模板的套餐。 |
-
-<a id="preview-control-template-config"></a>
-
-#### 模板配置与状态
-
-当 `t` 的配置或状态字段有值时，可继续读取以下子字段。
-
-`step` 表示 `t.build_config.steps` 中的一项。
-
-| 字段 | Python 类型 | 返回情况 | 含义 |
-| --- | --- | --- | --- |
-| `t.runtime_config.cpu` | `float` | 可缺 | 实例 vCPU 核数。 |
-| `t.runtime_config.memory_size` | `int` | 可缺 | 内存容量，单位 MB。 |
-| `t.runtime_config.disk_size` | `int` | 可缺 | 磁盘容量，单位 MB。 |
-| `t.runtime_config.allow_internet_access` | `bool` | 可缺 | 默认是否允许实例访问互联网。 |
-| `t.runtime_config.egress_vpc_config` | `PublicTemplateVPCConfigInfo` | 可缺 | 实例的出站 VPC 配置。 |
-| `t.runtime_config.allowed_vpcs` | `list[str]` | 可缺 | 允许的入站来源 VPC ID。 |
-| `t.runtime_config.log_config` | `PublicTemplateLogConfigInfo` | 可缺 | 日志投递位置。 |
-| `t.runtime_config.egress_vpc_config.vpc_id` | `str` | 可缺 | 出站 VPC ID。 |
-| `t.runtime_config.egress_vpc_config.security_group_id` | `str` | 可缺 | 安全组 ID。 |
-| `t.runtime_config.egress_vpc_config.v_switch_ids` | `list[str]` | 可缺 | 交换机 ID 列表。 |
-| `t.runtime_config.egress_vpc_config.role` | `str` | 可缺 | 用于配置出站网络的 RAM 角色。 |
-| `t.runtime_config.log_config.project` | `str` | 可缺 | 日志服务 Project 名称。 |
-| `t.runtime_config.log_config.logstore` | `str` | 可缺 | 日志服务 Logstore 名称。 |
-| `t.build_config.image` | `str` | 可缺 | 源镜像地址。 |
-| `t.build_config.network_config` | `PublicTemplateBuildNetworkConfigInfo` | 可缺 | 构建时使用的网络。 |
-| `t.build_config.os_type` | `str` | 可缺 | 操作系统和架构。 |
-| `t.build_config.start_command` | `str` | 可缺 | 启动命令。 |
-| `t.build_config.ready_command` | `str` | 可缺 | 就绪检查命令。 |
-| `t.build_config.steps` | `list[PublicTemplateStepInfo]` | 可缺 | 按执行顺序排列的构建步骤。 |
-| `t.build_config.install_storage_clients` | `bool` | 可缺 | 是否安装存储客户端。 |
-| `t.build_config.network_config.vpc_id` | `str` | 可缺 | 构建网络的 VPC ID。 |
-| `t.build_config.network_config.v_switch_id` | `str` | 可缺 | 交换机 ID。 |
-| `t.build_config.network_config.security_group_id` | `str` | 可缺 | 安全组 ID。 |
-| `step.type` | `str` | 可缺 | 构建指令类型，如 `RUN`、`ENV`、`USER`、`WORKDIR`。 |
-| `step.args` | `list[str]` | 可缺 | 按原顺序排列的指令参数。 |
-| `t.status.state` | `str` | 必返 | 状态。可取 `building`、`ready`、`updating`、`updateFailed`、`error`。 |
-| `t.status.reason` | `PublicTemplateStatusReasonInfo` | 可缺 | 失败原因。 |
-| `t.status.finished_at` | `str` | 可缺 | 构建或更新的完成时间。 |
-| `t.status.reason.message` | `str` | 可缺 | 错误说明。 |
-| `t.status.reason.step` | `str` | 可缺 | 出错的步骤。 |
-
-<a id="preview-control-team"></a>
-
-### 团队返回字段
-
-`TeamCreateResult`、`TeamGetResult`、`TeamUpdateResult` 的业务对象在 `result.team`。以下用 `team` 表示该对象。
-
-| 字段 | Python 类型 | 返回情况 | 含义 |
-| --- | --- | --- | --- |
-| `result.team` | `TeamInfo` | 必返 | 本次调用返回的资源，字段见下表。 |
-| `result.code` | `str` | 可缺 | 业务结果码。 |
-| `result.message` | `str` | 可缺 | 业务结果说明。 |
-| `result.request_id` | `str` | 可缺 | 请求 ID。 |
-
-| 字段 | Python 类型 | 返回情况 | 含义 |
-| --- | --- | --- | --- |
-| `team.team_id` | `str` | 创建、详情、更新必返，列表项可缺 | 团队 ID。 |
-| `team.name` | `str` | 可缺 | 团队名称。 |
-| `team.user_id` | `str` | 可缺 | 团队所属用户 ID。 |
-| `team.description` | `str` | 可缺 | 团队说明。 |
-| `team.created_time` | `str` | 可缺 | 团队创建时间。 |
-| `team.resource_group_id` | `str` | 可缺 | 所属资源组 ID。 |
-| `team.allow_update_team_name` | `bool` | 可缺 | 是否允许修改团队名称。 |
-| `team.status` | `str` | 可缺 | 团队状态，如 `active`、`deleting`、`delete_failed`。 |
-| `team.qos` | `str` | 可缺 | 团队套餐。可识别的值为 `economy`、`default`、`performance`。 |
-| `team.read_only` | `bool` | 可缺 | 团队是否只读。 |
-
-<a id="preview-control-apikey"></a>
-
-### Team API Key 返回字段
-
-`ApiKeyCreateResult`、`ApiKeyGetResult`、`ApiKeyUpdateResult`、`ApiKeyResetResult` 的业务对象在 `result.api_key`。以下用 `api_key` 表示该对象。
-
-| 字段 | Python 类型 | 返回情况 | 含义 |
-| --- | --- | --- | --- |
-| `result.api_key` | `ApiKeyInfo` | 必返 | 本次调用返回的资源，字段见下表。 |
-| `result.code` | `str` | 可缺 | 业务结果码。 |
-| `result.message` | `str` | 可缺 | 业务结果说明。 |
-| `result.request_id` | `str` | 可缺 | 请求 ID。 |
-
-| 字段 | Python 类型 | 返回情况 | 含义 |
-| --- | --- | --- | --- |
-| `api_key.api_key_id` | `str` | 创建、详情、更新、重置必返，列表项可缺 | Key 资源 ID。 |
-| `api_key.api_key_value` | `str` | 可缺 | 完整的凭据，创建和重置时可获得。查询结果能否读取明文取决于服务。请勿在日志中打印。 |
-| `api_key.api_key_mask` | `str` | 可缺 | 用于显示的掩码，无法用它鉴权。 |
-| `api_key.name` | `str` | 可缺 | Key 名称。 |
-| `api_key.user_id` | `str` | 可缺 | 用户 ID。 |
-| `api_key.username` | `str` | 可缺 | 用户名。 |
-| `api_key.created_time` | `str` | 可缺 | 创建时间。 |
-| `api_key.expire_time` | `str` | 可缺 | 到期时间。 |
-| `api_key.last_used_time` | `str` | 可缺 | 最近使用时间。 |
-| `api_key.team_id` | `str` | 必返 | 所属 Team ID。 |
-| `api_key.team_name` | `str` | 可缺 | 所属 Team 名称。 |
-| `api_key.resource_group_id` | `str` | 可缺 | 所属资源组 ID。 |
-| `api_key.status` | `str` | 可缺 | `active` 为启用，`inactive` 为停用。 |
-| `api_key.team_qos` | `str` | 可缺 | 所属团队的套餐。可识别的值为 `economy`、`default`、`performance`。 |
-| `api_key.source` | `str` | 可缺 | 凭据来源，如 `generated`（生成）或 `custom`（导入）。 |
-| `api_key.ip_whitelist` | `list[IPConfigInfo]` | 可缺 | 允许访问的来源 IP 规则。 |
-| `api_key.ip_blacklist` | `list[IPConfigInfo]` | 可缺 | 禁止访问的来源 IP 规则。 |
-| `api_key.allowed_vpcs` | `list[str]` | 可缺 | 允许访问的来源 VPC ID 列表。 |
-
-`rule` 是 `api_key.ip_whitelist` 或 `api_key.ip_blacklist` 中的一项。
-
-| 字段 | Python 类型 | 返回情况 | 含义 |
-| --- | --- | --- | --- |
-| `rule.ip_address` | `str` | 可缺 | IPv4 地址或 IPv4 CIDR 网段。 |
-| `rule.description` | `str` | 可缺 | 这条 IP 规则的说明。 |
-
-<a id="preview-control-quota"></a>
-
-### 配额与用量返回字段
-
-详情返回 `QuotaGetResult`，更新返回 `QuotaUpdateResult`，列表项为 `QuotaInfo`。
-
-| 字段 | Python 类型 | 返回情况 | 含义 |
-| --- | --- | --- | --- |
-| `result.quota` | `QuotaInfo` | 必返 | 团队的配额。 |
-| `result.usage` | `QuotaUsageInfo` | 详情必返，更新结果可缺 | 当前已占用的额度。 |
-| `result.code` | `str` | 可缺 | 业务结果码。 |
-| `result.message` | `str` | 可缺 | 业务结果说明。 |
-| `result.request_id` | `str` | 可缺 | 请求 ID。 |
-
-| 字段 | Python 类型 | 返回情况 | 含义 |
-| --- | --- | --- | --- |
-| `quota.tag_value` | `str` | 可缺 | 计量该配额的 Team ID。 |
-| `quota.cpu` | `float` | 可缺 | vCPU 配额，单位核。 |
-| `quota.memory_size` | `int` | 可缺 | 内存配额，单位 MB。 |
-| `quota.instance_count` | `int` | 可缺 | 实例数配额。 |
-| `quota.scaling_cpu_per_minute` | `int` | 可缺 | 每分钟可分配的 vCPU 核数。 |
-| `quota.create_snapshot_concurrency` | `int` | 可缺 | 创建快照的并发数上限。 |
-| `quota.pause_concurrency` | `int` | 可缺 | 暂停实例的并发数上限。 |
-| `quota.resume_concurrency` | `int` | 可缺 | 恢复实例的并发数上限。 |
-| `quota.create_sandbox_concurrency` | `int` | 可缺 | 从快照创建实例的并发数上限。 |
-| `usage.cpu` | `float` | 可缺 | 当前占用的 vCPU 核数，可有小数。 |
-| `usage.memory_size` | `int` | 可缺 | 当前占用的内存，单位 MB。 |
-| `usage.instance_count` | `int` | 可缺 | 已占用的实例名额数。 |
-| `usage.scaling_cpu_per_minute` | `float` | 可缺 | 创建实例已消耗、尚未补回的 vCPU 核数，可有小数。 |
-| `usage.create_snapshot_concurrency` | `int` | 可缺 | 已占用的创建快照并发数。 |
-| `usage.pause_concurrency` | `int` | 可缺 | 已占用的暂停并发数。 |
-| `usage.resume_concurrency` | `int` | 可缺 | 已占用的恢复并发数。 |
-| `usage.create_sandbox_concurrency` | `int` | 可缺 | 已占用的从快照创建实例并发数。 |
-
-<a id="preview-control-volume"></a>
-
-### 存储卷返回字段
-
-`VolumeCreateResult`、`VolumeGetResult`、`VolumeUpdateResult` 的业务对象在 `result.volume`。以下用 `volume` 表示该对象。
-
-| 字段 | Python 类型 | 返回情况 | 含义 |
-| --- | --- | --- | --- |
-| `result.volume` | `VolumeInfo` | 必返 | 本次调用返回的资源，字段见下表。 |
-| `result.code` | `str` | 可缺 | 业务结果码。 |
-| `result.message` | `str` | 可缺 | 业务结果说明。 |
-| `result.request_id` | `str` | 可缺 | 请求 ID。 |
-
-| 字段 | Python 类型 | 返回情况 | 含义 |
-| --- | --- | --- | --- |
-| `volume.volume_id` | `str` | 创建、详情、更新必返，列表项可缺 | 存储卷 ID。 |
-| `volume.name` | `str` | 可缺 | 卷名称。 |
-| `volume.team_id` | `str` | 列表项必返，其他结果可缺 | 卷所属的 Team ID。 |
-| `volume.resource_group_id` | `str` | 可缺 | 资源组 ID。 |
-| `volume.storage_class` | `str` | 可缺 | 存储类型。 |
-| `volume.status` | `str` | 可缺 | 卷状态。 |
-| `volume.status_reason` | `str` | 可缺 | 卷处于当前状态的原因。 |
-| `volume.created_at` | `str` | 可缺 | 创建时间。 |
-| `volume.updated_at` | `str` | 可缺 | 最近一次更新时间。 |
-| `volume.oss_volume_config` | `OSSVolumeConfigInfo` | 可缺 | OSS 存储配置。 |
-| `volume.agentic_fs_volume_config` | `AgenticFSVolumeConfigInfo` | 可缺 | AgenticFS 文件系统配置。 |
-| `volume.agentic_bucket_volume_config` | `AgenticBucketVolumeConfigInfo` | 可缺 | Agentic Bucket 配置。 |
-| `volume.juice_fs_volume_config` | `JuiceFSVolumeConfigInfo` | 可缺 | JuiceFS 存储配置。 |
-| `volume.role` | `str` | 可缺 | 挂载使用的 RAM 角色 ARN。 |
-| `volume.vpc_config` | `VolumeInfoVpcConfig` | 可缺 | 挂载卷时连接存储服务的 VPC 配置。 |
-
-以下子字段属于 `volume` 中对应的配置对象。
-
-| 字段 | Python 类型 | 返回情况 | 含义 |
-| --- | --- | --- | --- |
-| `oss_volume_config.bucket_name` | `str` | 必返 | 存放数据的 OSS Bucket 名称。 |
-| `oss_volume_config.bucket_path` | `str` | 可缺 | 卷对应的 Bucket 内路径。 |
-| `oss_volume_config.endpoint` | `str` | 可缺 | Bucket 的访问地址。 |
-| `oss_volume_config.read_only` | `bool` | 可缺 | 是否以只读方式挂载。 |
-| `agentic_fs_volume_config.server_addr` | `str` | 可缺 | 文件系统挂载地址。 |
-| `agentic_fs_volume_config.user_id` | `int` | 可缺 | 文件访问使用的 POSIX 用户 ID。 |
-| `agentic_fs_volume_config.group_id` | `int` | 可缺 | 文件访问使用的 POSIX 组 ID。 |
-| `agentic_fs_volume_config.agentic_space_id` | `str` | 可缺 | 关联的 Agentic Space ID。 |
-| `agentic_fs_volume_config.access_point_id` | `str` | 可缺 | 接入点 ID。 |
-| `agentic_fs_volume_config.file_system_id` | `str` | 可缺 | 文件系统 ID。 |
-| `agentic_bucket_volume_config.agentic_bucket` | `str` | 可缺 | 关联的 Agentic Bucket 名称。 |
-| `agentic_bucket_volume_config.bucket_name` | `str` | 可缺 | 存放数据的 OSS Bucket 名称。 |
-| `agentic_bucket_volume_config.bucket_path` | `str` | 可缺 | 卷对应的 Bucket 内路径。 |
-| `agentic_bucket_volume_config.endpoint` | `str` | 可缺 | Bucket 的访问地址。 |
-| `agentic_bucket_volume_config.read_only` | `bool` | 可缺 | 是否以只读方式挂载。 |
-| `juice_fs_volume_config.name` | `str` | 可缺 | JuiceFS 中的卷名。 |
-| `juice_fs_volume_config.base_url` | `str` | 可缺 | JuiceFS 服务地址。 |
-| `juice_fs_volume_config.remote_dir` | `str` | 可缺 | 卷对应的远端目录。 |
-| `juice_fs_volume_config.args` | `list[str]` | 可缺 | JuiceFS 挂载程序的附加参数。 |
-| `vpc_config.vpc_id` | `str` | 可缺 | VPC ID。 |
-| `vpc_config.security_group_id` | `str` | 可缺 | 安全组 ID。 |
-| `vpc_config.v_switch_ids` | `list[str]` | 可缺 | 交换机 ID 列表。 |
-
-<a id="preview-control-snapshot"></a>
-
-### 快照返回字段
-
-`SnapshotCreateResult`、`SnapshotGetResult` 的业务对象在 `result.snapshot`。以下用 `snapshot` 表示该对象。
-
-| 字段 | Python 类型 | 返回情况 | 含义 |
-| --- | --- | --- | --- |
-| `result.snapshot` | `SnapshotInfo` | 必返 | 本次调用返回的资源，字段见下表。 |
-| `result.code` | `str` | 可缺 | 业务结果码。 |
-| `result.message` | `str` | 可缺 | 业务结果说明。 |
-| `result.request_id` | `str` | 可缺 | 请求 ID。 |
-
-| 字段 | Python 类型 | 返回情况 | 含义 |
-| --- | --- | --- | --- |
-| `snapshot.snapshot_id` | `str` | 必返 | 快照 ID。 |
-| `snapshot.name` | `str` | 可缺 | 快照名称。 |
-| `snapshot.tag` | `str` | 可缺 | 快照的版本标签。 |
-| `snapshot.team_id` | `str` | 列表项必返，其他结果可缺 | 所属 Team ID。 |
-| `snapshot.team_name` | `str` | 可缺 | 所属 Team 名称。 |
-| `snapshot.user_id` | `str` | 可缺 | 快照所属用户 ID。 |
-| `snapshot.resource_group_id` | `str` | 可缺 | 资源组 ID。 |
-| `snapshot.status` | `str` | 可缺 | 快照状态，例如 `Available`。 |
-| `snapshot.cpu_count` | `float` | 可缺 | 创建快照时的 vCPU 核数。 |
-| `snapshot.memory_mb` | `int` | 可缺 | 创建快照时的内存规格，单位 MB。 |
-| `snapshot.source_sandbox_id` | `str` | 可缺 | 源实例 ID。 |
-| `snapshot.created_time` | `str` | 可缺 | 快照创建时间。 |
-| `snapshot.expired_time` | `str` | 可缺 | 快照到期时间。 |
-| `snapshot.resource_tags` | `list[SnapshotInfoResourceTagsItem]` | 可缺 | 云资源标签，与快照版本标签 `tag` 分开。 |
-
-`tag` 表示 `snapshot.resource_tags` 中的一项。
-
-| 字段 | Python 类型 | 返回情况 | 含义 |
-| --- | --- | --- | --- |
-| `tag.tag_key` | `str` | 可缺 | 标签键。 |
-| `tag.tag_value` | `str` | 可缺 | 标签值。 |
-
-<a id="preview-control-templatecache"></a>
-
-### 模板缓存返回字段
-
-`TemplateCacheCreateResult`、`TemplateCacheGetResult` 的业务对象在 `result.template_cache`。以下用 `template_cache` 表示该对象。
-
-| 字段 | Python 类型 | 返回情况 | 含义 |
-| --- | --- | --- | --- |
-| `result.template_cache` | `TemplateCacheInfo` | 必返 | 本次调用返回的资源，字段见下表。 |
-| `result.code` | `str` | 可缺 | 业务结果码。 |
-| `result.message` | `str` | 可缺 | 业务结果说明。 |
-| `result.request_id` | `str` | 可缺 | 请求 ID。 |
-
-| 字段 | Python 类型 | 返回情况 | 含义 |
-| --- | --- | --- | --- |
-| `template_cache.team_id` | `str` | 必返 | 所属 Team ID。 |
-| `template_cache.template_id` | `str` | 创建、详情必返，列表项可缺 | 关联的模板 ID。 |
-| `template_cache.status` | `str` | 可缺 | 缓存状态。 |
-| `template_cache.status_reason` | `str` | 可缺 | 当前状态的原因。 |
-| `template_cache.progress` | `int` | 可缺 | 预热进度，以百分比表示。 |
-| `template_cache.created_time` | `str` | 可缺 | 缓存创建时间。 |
-| `template_cache.image_digest` | `str` | 可缺 | 缓存所用镜像的摘要。 |
-| `template_cache.image_size_mb` | `int` | 可缺 | 缓存的镜像大小，单位 MB。 |
-| `template_cache.ready_time` | `str` | 可缺 | 缓存就绪时间。 |
-
-<a id="preview-control-warmpool"></a>
-
-### 预热池返回字段
-
-`WarmPoolCreateResult`、`WarmPoolGetResult`、`WarmPoolUpdateResult` 的业务对象在 `result.warm_pool`。以下用 `warm_pool` 表示该对象。
-
-| 字段 | Python 类型 | 返回情况 | 含义 |
-| --- | --- | --- | --- |
-| `result.warm_pool` | `WarmPoolInfo` | 必返 | 本次调用返回的资源，字段见下表。 |
-| `result.code` | `str` | 可缺 | 业务结果码。 |
-| `result.message` | `str` | 可缺 | 业务结果说明。 |
-| `result.request_id` | `str` | 可缺 | 请求 ID。 |
-
-| 字段 | Python 类型 | 返回情况 | 含义 |
-| --- | --- | --- | --- |
-| `warm_pool.team_id` | `str` | 必返 | 所属 Team ID。 |
-| `warm_pool.template_id` | `str` | 必返 | 关联的模板 ID。 |
-| `warm_pool.capacity_policy` | `WarmPoolCapacityPolicyInfo` | 可缺 | 预热池的容量策略。 |
-| `warm_pool.deleting` | `bool` | 可缺 | 是否正在删除预热池。 |
-| `warm_pool.source_unavailable` | `bool` | 可缺 | 关联模板的来源是否不可用。 |
-| `warm_pool.target_capacity` | `int` | 可缺 | 当前目标容量，单位为实例数。 |
-| `warm_pool.ready` | `int` 或 `None` | 可缺 | 已就绪的实例数。 |
-| `warm_pool.preparing` | `int` 或 `None` | 可缺 | 正在准备的实例数。 |
-| `warm_pool.releasing` | `int` 或 `None` | 可缺 | 正在释放的实例数。 |
-| `warm_pool.capacity_observed_time` | `str` 或 `None` | 可缺 | 最近一次获取上述容量数据的时间。 |
-| `warm_pool.current_error` | `str` 或 `None` | 可缺 | 最近的后台错误说明。没有记录到错误时可为 `None`。 |
-
-容量观测中的 `None` 表示没有观测值。`0` 表示已观测到数量为零。
-
-预热池列表项为 `WarmPoolConfigInfo`，字段如下。
-
-| 字段 | Python 类型 | 返回情况 | 含义 |
-| --- | --- | --- | --- |
-| `item.team_id` | `str` | 必返 | 所属 Team ID。 |
-| `item.template_id` | `str` | 可缺 | 关联的模板 ID。 |
-| `item.capacity_policy` | `WarmPoolCapacityPolicyInfo` | 可缺 | 本池的容量策略。 |
-| `item.deleting` | `bool` | 可缺 | 是否正在删除预热池。 |
-
-`policy` 是详情或列表项里的 `capacity_policy`，`rule` 是 `policy.scheduled_policies` 中的一项。
-
-| 字段 | Python 类型 | 返回情况 | 含义 |
-| --- | --- | --- | --- |
-| `policy.min_ready_sandboxes` | `int` | 可缺 | 要求保留的最少就绪实例数。 |
-| `policy.scheduled_policies` | `list[WarmPoolScheduledPolicyInfo]` | 可缺 | 定时调整目标容量的规则列表。 |
-| `rule.name` | `str` | 可缺 | 规则名称。 |
-| `rule.schedule_expression` | `str` | 可缺 | 生效时间的 Cron 表达式。 |
-| `rule.start_time` | `str` | 可缺 | 规则开始时间。 |
-| `rule.end_time` | `str` | 可缺 | 规则结束时间。 |
-| `rule.time_zone` | `str` | 可缺 | 规则执行时使用的时区。 |
-| `rule.target` | `int` | 可缺 | 触发后所需的就绪实例数。 |
-
-## 进程、文件和分页的返回值
-
-<a id="return-process-info"></a>
-
-### 进程列表
-
-`sb.commands.list()` 返回 `list[ProcessInfo]`。列表中的每一项表示一个进程。
-
-| 字段 | Python 类型 | 返回情况 | 含义 |
-| --- | --- | --- | --- |
-| `pid` | `int` | 必返 | 实例内的进程 ID。 |
-| `cmd` | `str` | 必返 | 启动进程的命令。 |
-| `args` | `list[str]` | 必返，可为空 | 命令参数，按传入顺序排列。 |
-| `envs` | `dict[str, str]` | 必返，可为空 | 进程启动配置中的环境变量。 |
-| `cwd` | `str` 或 `None` | 可为 `None` | 进程启动时指定的工作目录。 |
-| `tag` | `str` 或 `None` | 可为 `None` | 进程标签。 |
-
-<a id="return-command-result"></a>
-
-### 命令执行结果
-
-前台运行命令或调用句柄的 `wait()` 时，成功返回 `CommandResult`。进程以非零状态退出时抛出 `CommandExitException`，可在异常对象上读取相同的四个字段。
-
-| 字段 | Python 类型 | 返回情况 | 含义 |
-| --- | --- | --- | --- |
-| `stdout` | `str` | 必返，可为空字符串 | 标准输出。 |
-| `stderr` | `str` | 必返，可为空字符串 | 标准错误输出。 |
-| `exit_code` | `int` | 必返 | 进程退出码。正常返回时为 `0`。 |
-| `error` | `str` 或 `None` | 可为 `None` | 服务随进程退出报告的错误信息。 |
-
-<a id="return-command-handle"></a>
-
-### 命令或终端句柄
-
-后台命令、终端及其重连操作返回 `CommandHandle`（同步）或 `AsyncCommandHandle`（异步）。
-
-| 字段 | Python 类型 | 返回情况 | 含义 |
-| --- | --- | --- | --- |
-| `pid` | `int` | 同步、异步都有 | 实例内的进程 ID。 |
-| `stdout` | `str` | 仅异步，可为空字符串 | 已收到的标准输出。 |
-| `stderr` | `str` | 仅异步，可为空字符串 | 已收到的标准错误输出。 |
-| `exit_code` | `int` 或 `None` | 仅异步 | 进程退出码，收到退出结果前为 `None`。 |
-| `error` | `str` 或 `None` | 仅异步 | 服务报告的错误信息，收到退出结果前或无错误信息时为 `None`。 |
-
-同步句柄的 `wait()` 和异步句柄的 `await handle.wait()` 均可取得[命令执行结果](#return-command-result)。终端输出是 `bytes`，同步可用 `handle.wait(on_pty=...)` 接收，异步可在 `pty.create` 或 `pty.connect` 时传 `on_data` 接收。
-
-<a id="return-file-info"></a>
-
-### 文件写入结果和文件详情
-
-`WriteInfo` 是写入结果。查询、列举或重命名路径得到的 `EntryInfo` 还提供大小、权限等文件详情。
-
-| 字段 | Python 类型 | 返回情况 | 含义 |
-| --- | --- | --- | --- |
-| `name` | `str` | 两种对象都有 | 文件、目录或链接的名称。 |
-| `path` | `str` | 两种对象都有 | 实例中的路径。 |
-| `type` | `FileType` 或 `None` | 两种对象都有，可为 `None` | `WriteInfo` 可返回 `FILE`、`DIR`。`EntryInfo` 还可返回 `SYMLINK`。类型缺失或无法识别时为 `None`。 |
-| `metadata` | `dict[str, str]` 或 `None` | 两种对象都有，可为 `None` | 文件的自定义元数据。没有元数据时为 `None`。 |
-| `size` | `int` | 仅 `EntryInfo`，必返 | 大小，单位字节。 |
-| `mode` | `int` | 仅 `EntryInfo`，必返 | 数字形式的文件模式及权限位。 |
-| `permissions` | `str` | 仅 `EntryInfo`，必返 | 文字形式的权限，例如 `-rw-r--r--`。 |
-| `owner` | `str` | 仅 `EntryInfo`，必返 | 所有者用户名。 |
-| `group` | `str` | 仅 `EntryInfo`，必返 | 所属用户组。 |
-| `modified_time` | `datetime` | 仅 `EntryInfo`，必返 | 最后修改时间。 |
-| `symlink_target` | `str` 或 `None` | 仅 `EntryInfo`，可为 `None` | 符号链接的目标路径。普通文件和目录为 `None`。 |
-
-<a id="return-file-stream"></a>
-
-### 文件读取结果
-
-| `files.read` 的 `format` | 同步返回类型 | 异步调用 `await` 后的类型 | 内容 |
-| --- | --- | --- | --- |
-| `"text"`（默认） | `str` | `str` | 文件文本。 |
-| `"bytes"` | `bytearray` | `bytearray` | 文件的全部字节。 |
-| `"stream"` | `FileStreamReader` | `AsyncFileStreamReader` | 每次迭代得到一个 `bytes` 块。同步使用 `with` 和 `for`，异步使用 `async with` 和 `async for`。提前结束读取时也可用 `close()` 或 `await aclose()` 关闭流。 |
-
-<a id="return-filesystem-event"></a>
-
-### 目录监听事件
-
-同步监听返回 `WatchHandle`，用 `get_new_events()` 读取自上次调用以来的 `list[FilesystemEvent]`，首次调用从开始监听时算起。异步监听返回 `AsyncWatchHandle`，每个事件传给 `on_event(event)`。两种句柄均可调用 `stop()`，异步调用需加 `await`。
-
-| `FilesystemEvent` 字段 | Python 类型 | 返回情况 | 含义 |
-| --- | --- | --- | --- |
-| `name` | `str` | 必返 | 相对于被监听目录的路径。 |
-| `type` | `FilesystemEventType` | 必返 | `event.type.value` 可为 `create`、`write`、`chmod`、`rename` 或 `remove`。 |
-| `entry` | `EntryInfo` 或 `None` | 可为 `None` | 设置 `include_entry=True` 且 envd 至少为 0.6.3 时可随事件返回[文件详情](#return-file-info)。条目已删除或移走时仍可能为 `None`。 |
-
-<a id="return-paginator"></a>
-
-### 云资源分页器
-
-`list()` 返回 `CloudPaginator` 或 `AsyncCloudPaginator`。调用 `next_items()` 取得一页资源，返回类型为 `list`，本页没有匹配项时为 `[]`。列表项和整页的类型见相应资源的 `list` 方法。
-
-| 字段 | Python 类型 | 返回情况 | 含义 |
-| --- | --- | --- | --- |
-| `has_next` | `bool` | 初始为 `True` | 能继续取页时为 `True`。读完最后一页或发现分页格式错误时为 `False`。 |
-| `next_token` | `str` 或 `None` | 可能为 `None` | 初始为传入的游标，省略时为 `None`。成功取页后是下一页的游标，读完为 `None`。 |
-| `last_result` | 对应资源的页对象，或 `UNSET` | 取得首个响应前为 `UNSET` | 最近收到的整页对象。例如 `Team.list` 返回的页对象是 `TeamPage`。 |
-| `last_metadata` | `ApiMetadata` 或 `UNSET` | 取得首个响应前为 `UNSET` | 最近一页的响应信息，即 `last_result.api_metadata`。 |
-| `pagination_error` | `PaginationContractError` 或 `None` | 初始为 `None` | 页中缺少条目列表或重复返回同一游标时保存的异常，`next_items()` 同时抛出该异常。 |

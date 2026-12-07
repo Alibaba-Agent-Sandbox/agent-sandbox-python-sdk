@@ -103,10 +103,6 @@ def _receipt_fields(data):
             if key in data and type(data[key]) in (str, int, type(None))}
 
 
-def _envelope(meta):
-    return {"requestId": meta.request_id} if isinstance(meta.request_id, str) else {}
-
-
 def _only(action, values, allowed):
     unknown = sorted(set(values) - set(allowed))
     if unknown:
@@ -362,7 +358,11 @@ class CurrentSandboxApi:
                 version = payload.get("envdVersion")
                 if not _header_text(version):
                     raise CloudResponseContractError("$.envdVersion", meta)
-                result = preview_model(models.SandboxConnectionResult, {**_envelope(meta), "sandbox": fields}, meta)
+                receipt = {"sandbox": fields}
+                for name in ("code", "message"):
+                    if isinstance(payload.get(name), str):
+                        receipt[name] = payload[name]
+                result = preview_model(models.SandboxConnectionResult, receipt, meta)
                 result = replace(result, sandbox=replace(result.sandbox, extra_fields=_receipt_fields(payload)))
                 origin = None
                 issued = _DOMAIN.fullmatch(result.sandbox.domain)
@@ -402,7 +402,7 @@ class CurrentSandboxApi:
                 return replace(preview_model(models.SandboxInfo, fields, meta), extra_fields=_receipt_fields(payload))
             if not isinstance(payload, list):
                 raise CloudResponseContractError("$", meta)
-            page = {**_envelope(meta), "sandboxes": [
+            page = {"sandboxes": [
                 _sandbox_fields(row, meta, expected_id=None, team=path["teamId"]) for row in payload
             ]}
             if response.headers.get("x-next-token"):

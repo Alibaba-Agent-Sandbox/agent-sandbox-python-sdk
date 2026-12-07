@@ -306,7 +306,7 @@ def _annotations(cls):
     return {f.name: annotations[f.name] for f in fields(cls) if f.name not in {"api_metadata", "extra_fields"}}
 
 
-def _typed(typ, value, metadata):
+def _typed(typ, value, metadata, *, top_level=False):
     if value is None:
         return None
     origin = get_origin(typ)
@@ -336,6 +336,8 @@ def _typed(typ, value, metadata):
             attrs[name] = _typed(known[name], item, metadata)
         else:
             extra[wire] = deepcopy(item)
+    if top_level and "request_id" in known and isinstance(metadata.request_id, str):
+        attrs.setdefault("request_id", metadata.request_id)
     for field in fields(typ):
         if field.name in known and field.default is MISSING and field.name not in attrs:
             wire = next(w for w, name in wire_fields.items() if name == field.name)
@@ -432,7 +434,7 @@ def preview_model(model, payload, metadata):
     if error is not None:
         # Free-form map keys can include user-controlled data. Do not echo them.
         raise CloudResponseContractError("$." + (str(error.path[0]) if error.path else model.__name__), metadata)
-    return _typed(model, payload, metadata)
+    return _typed(model, payload, metadata, top_level=True)
 
 
 def _arguments(client, action, arguments):

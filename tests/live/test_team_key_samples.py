@@ -66,12 +66,14 @@ def test_receipt_contains_only_allowed_fields_from_the_returned_model(method, re
     }
 
 
-def test_delete_and_sparse_update_keep_only_fields_returned_by_that_call():
+def test_key_sample_preserves_empty_fields_on_a_typed_result_and_body_keys_on_delete():
     metadata = models.ApiMetadata(status_code=200, headers={})
     deleted = models.OperationSuccessResult(api_metadata=metadata, code="200", message="success")
     assert probe.key_return(deleted, set()) == {"api_metadata": {"status_code": 200}, "code": "200", "message": "success"}
     sparse = models.ApiKeyUpdateResult(api_metadata=metadata, api_key=UNSET)
-    assert probe.key_return(sparse, set()) == {"api_metadata": {"status_code": 200}}
+    assert probe.key_return(sparse, set()) == {
+        "api_metadata": {"status_code": 200}, "code": None, "message": None, "request_id": None,
+    }
     read = models.ApiKeyGetResult(api_metadata=metadata, api_key=models.ApiKeyInfo(
         api_metadata=metadata, name="private-name", expire_time="private-date", status="unrecognized-value"))
     assert probe.key_return(read, set())["api_key"] == {"name": "<key-name>", "status": "<status>"}

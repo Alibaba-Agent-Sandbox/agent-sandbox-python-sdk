@@ -72,7 +72,7 @@ def test_current_sandbox_lifecycle_uses_only_team_key_and_actual_responses(wire,
         assert type(sb.result) is models.SandboxConnectionResult and sb.team_id == TEAM
         assert sb.result.sandbox.team_id is UNSET and sb.result.sandbox.sandbox_id == "owned"
         assert sb.result.sandbox.state is sb.result.sandbox.on_timeout is sb.result.sandbox.auto_resume is UNSET
-        assert sb.result.code is sb.result.message is sb.result.request_id is UNSET
+        assert sb.result.code is sb.result.message is sb.result.request_id is None
         assert sb.envd_api_url == "https://49983-owned." + DOMAIN and sb.files is not None
         wire.add(200, {"sandboxID": "owned", "state": "snapshot_failed", "metadata": {"tag": "sample"},
                        "clientID": "original", "newField": 7, "templateID": "base"})
@@ -103,8 +103,10 @@ def test_current_sandbox_lifecycle_uses_only_team_key_and_actual_responses(wire,
         wire.add(204, {"code": "200"})
         with pytest.raises(CloudResponseContractError):
             await result(sb.pause())
-        wire.add(201, {**CONNECTED, "envdAccessToken": "refreshed"})
+        wire.add(201, {**CONNECTED, "envdAccessToken": "refreshed", "code": "connected",
+                       "message": "", "requestId": "body-id"}, **{"X-Request-Id": "header-id"})
         assert await result(sb.connect()) is sb and sb.result.sandbox.access_token == "refreshed"
+        assert (sb.result.code, sb.result.message, sb.result.request_id) == ("connected", "", "body-id")
         args_sent(wire.sent[-1], method="POST", path="/sandboxes/owned/connect", json_value={"timeout":300})
         wire.add(204, **{"X-Request-Id": "delete-id"})
         deleted = await result(sb.kill())
@@ -345,7 +347,7 @@ def test_current_receipt_projects_the_canonical_fields(wire, asynchronous):
         receipt = handle.result
         assert type(receipt) is models.SandboxConnectionResult
         assert receipt.request_id == receipt.api_metadata.request_id == "create-request"
-        assert receipt.message is receipt.code is UNSET
+        assert receipt.message is receipt.code is None
         assert receipt.sandbox.template_id == "returned"
         assert receipt.sandbox.team_id is UNSET and handle.team_id == TEAM
         assert receipt.sandbox.extra_fields == {"clientID": "client-id", "alias": "only-alias", "envdVersion": "0.5.2"}
