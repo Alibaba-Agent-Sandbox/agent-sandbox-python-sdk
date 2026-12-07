@@ -4,17 +4,19 @@
 
 **兼容扩展**表示已有方法增加可选用法。**新增支持**表示 preview 中调用会被拒绝、升级后可以使用的能力。**不兼容**标出需要修改的旧代码或不再适用的资源。**返回变化**和**权限放宽**分别说明要核对的返回值和授权。
 
+控制方法正常返回后可直接使用结果。表里的 HTTP 成功码只影响依赖 `api_metadata.status_code` 具体值的代码，`0.0.1` 的成功码来自该版本的接口约定。
+
 | Python 方法 | 从 preview 升级后的使用差异 |
 | --- | --- |
 | `AgentSandbox(...)` | **不兼容（显式传 Team API Key）**　升级时要删除 `api_key` 和 `api_key_team_id`，保留原先传给 `Sandbox.create` 等方法的 `team_id`。已有 RAM 凭据可沿用，原先只有 Key 时需配置默认凭据链或传入 `credential=...`。<br>**只用 RAM** 时可以沿用 `AgentSandbox(endpoint=...)` 或 `AgentSandbox(endpoint=..., credential=...)`。`0.0.1` 直接用该身份管理实例。如果原来只有查 Key 的权限，须补上目标 Team 中实际用到的 Sandbox 权限，例如创建或查询实例。两种情况下，若传过 `create_api_key_if_missing` 或 `sandbox_endpoint`，即使值为 `False` 或 `None` 也要删除。`endpoint` 继续使用地域服务地址。<br>在 **preview** 中，首次用 RAM 管理某个 Team 的实例时，SDK 用 `sandbox:ListApiKeys` 查找已启用且未过期的 Key。只有一把且能通过 `sandbox:DescribeApiKey` 读到明文时，才会自动复用。存在多把或只读到掩码时，需显式提供 Key。没有有效 Key 时，仅当设置了 `create_api_key_if_missing=True` 且有 `sandbox:CreateApiKey` 权限，SDK 才会签发新的长期 Team Key。 |
-| `client.Sandbox.create` | **兼容扩展**　传真实 `template_id` 的旧写法可以沿用，包括 `timeout`、`env_vars`、`metadata` 和 preview 已支持的 `network` 选项。新版还接受 `template_name`、`snapshot_id`、`snapshot_name`，每次只选一个来源。可以指定空闲超时、到期动作、IAM、VPC、卷和 Layer 挂载、资源标签或自定义 `sandbox_id`。这两版的 Python 签名都有这些参数，preview 会在提交前拒绝扩展项。<br>**不兼容（把名称当 ID，或只认 `201`）**　若旧代码用 `template_id="base"` 指代模板名，升级时应改传真实模板 ID，或确认目标 Team 有同名模板后使用 `template_name="base"`。创建成功时 preview 返回 `201`，新版约定为 `200`。方法正常返回后可直接取 `sb.sandbox_id`。[创建实例示例](#创建实例示例) |
+| `client.Sandbox.create` | **兼容扩展**　传真实 `template_id` 的旧写法可以沿用，包括 `timeout`、`env_vars`、`metadata` 和 preview 已支持的 `network` 选项。新版还接受 `template_name`、`snapshot_id`、`snapshot_name`，每次只选一个来源。可以指定空闲超时、到期动作、IAM、VPC、卷和 Layer 挂载、资源标签或自定义 `sandbox_id`。这两版的 Python 签名都有这些参数，preview 会在提交前拒绝扩展项。<br>**不兼容（把模板名称当 ID）**　若旧代码用 `template_id="base"` 指代模板名，升级时应改传真实模板 ID，或确认目标 Team 有同名模板后使用 `template_name="base"`。<br>**返回变化**　创建成功码由 `201` 变为 `200`。[创建实例示例](#创建实例示例) |
 | `client.Sandbox(...)` | **不兼容（创建或重连后直接操作实例内的数据）**　preview 在标准地域取得完整连接信息后，可直接调用 `sb.commands`、`sb.files` 或 `sb.pty`。`0.0.1` 需先用同一实例的实际 envd 版本和可信地址绑定，例如 `data = client.Sandbox(connection=sb.result, envd_version=version, envd_url=url)`，再调用 `data.commands` 等方法。生成给外部客户端的文件链接时还需该实例的 `envd_direct_url`。 |
 | `client.Sandbox.list` | **兼容扩展**　`0.0.1` 可按 `template_id`、`resource_tags` 筛选，`state` 还可指定 `pausing`、`resuming`、`pause_fail` 或 `resume_fail`。<br>**不兼容（保存过旧游标）**　升级后省略 `next_token`，从第一页重新取游标。**返回变化**　preview 的 `pages.last_result.max_results` 可能为 `UNSET`，新版成功页包含该值。 |
 | `client.Sandbox.get_info` | **不兼容（只用 `404` 判断终止，或依赖固定的详情状态集合）**　preview 把恢复中合并为 `running`，把暂停中或暂停、恢复失败合并为 `paused`。`0.0.1` 会区分这些状态。preview 对终止实例返回 `404`，新版还可能成功返回 `info.state == "terminated"`。处理终止时要覆盖仍可见的记录，已清除或不可见的实例仍可返回 `404`。<br>**返回变化**　preview 的 `info.team_id` 可能为 `UNSET`，新版成功查询时包含 Team ID。preview 不能把容量精确换成整数 MB 时，`info.memory_size` 或 `info.disk_size` 为 `UNSET`，原值在 `info.extra_fields` 的 `memoryMB` 或 `diskSizeMB` 中，单位为 MiB。 |
-| `client.Sandbox.update` | **兼容扩展**　preview 每次只能改 `timeout` 或 `network`。新版可一次更新多项，也可改 `idle_timeout` 或追加 `volume_mounts`。追加卷时按原顺序带上已有挂载。创建或更新 `network` 时，preview 的规则 `transform` 只接受 `headers`，新版还接受 `header_value_replacements` 和 `tls_skip_verify`，后者要求规则指定 HTTPS 目标端口。<br>**不兼容（旧实例或固定成功码）**　新版只能更新由新版控制接口创建的运行中实例。preview 成功更新返回 `204`，`result.state` 可能为 `UNSET`，需用 `sb.get_info()` 查询。新版成功返回 `200` 并提供 `result.state`。 |
-| `client.Sandbox.pause` | **兼容扩展**　preview 可省略 `memory` 或传 `True`。新版在实例支持时可传 `memory=False`，只保留文件系统，之后用 `connect` 冷启动。<br>**返回变化**　preview 成功暂停返回 `204`，`result.code`、`result.message` 可能为 `UNSET`。新版成功返回 `200` 并提供这两个字段。只认 `204` 的判断需要调整。 |
-| `client.Sandbox.connect` | **兼容扩展**　新版可用 `memory=False` 从磁盘冷启动，仍可重连有权限访问的 preview 实例。<br>**不兼容（重连后继续读写文件等）**　升级后要用本次的 `sb.result` 重新绑定数据连接。**返回变化**　preview 的 `sb.result.sandbox.team_id` 可能为 `UNSET`，`template_id` 也可能返回 `"base"` 等名称。新版成功创建或重连时须返回匹配的 Team ID。preview 接受 `200` 或 `201` 的成功重连回执，新版约定为 `200`。 |
-| `client.Sandbox.kill` | **返回变化**　preview 成功删除返回 `204`，`result.code`、`result.message`、`result.request_id` 可能为 `UNSET`。新版成功返回 `200` 并提供这三个字段。只认 `204` 的判断需要调整。 |
+| `client.Sandbox.update` | **兼容扩展**　preview 每次只能改 `timeout` 或 `network`。新版可一次更新多项，也可改 `idle_timeout` 或追加 `volume_mounts`。追加卷时按原顺序带上已有挂载。创建或更新 `network` 时，preview 的规则 `transform` 只接受 `headers`，新版还接受 `header_value_replacements` 和 `tls_skip_verify`，后者要求规则指定 HTTPS 目标端口。<br>**不兼容（更新旧实例）**　新版只能更新由新版控制接口创建的运行中实例。<br>**返回变化**　preview 成功更新返回 `204`，`result.state` 可能为 `UNSET`，需用 `sb.get_info()` 查询。新版成功返回 `200` 并提供 `result.state`。 |
+| `client.Sandbox.pause` | **兼容扩展**　preview 可省略 `memory` 或传 `True`。新版在实例支持时可传 `memory=False`，只保留文件系统，之后用 `connect` 冷启动。<br>**返回变化**　preview 成功暂停返回 `204`，`result.code`、`result.message` 可能为 `UNSET`。新版成功返回 `200` 并提供这两个字段。 |
+| `client.Sandbox.connect` | **兼容扩展**　新版可用 `memory=False` 从磁盘冷启动，仍可重连有权限访问的 preview 实例。<br>**不兼容（重连后继续读写文件等）**　升级后要用本次的 `sb.result` 重新绑定数据连接。**返回变化**　preview 的 `sb.result.sandbox.team_id` 可能为 `UNSET`，`template_id` 也可能返回 `"base"` 等名称。新版成功创建或重连时须返回匹配的 Team ID。重连成功码在 preview 中可为 `200` 或 `201`，新版为 `200`。 |
+| `client.Sandbox.kill` | **返回变化**　preview 成功删除返回 `204`，`result.code`、`result.message`、`result.request_id` 可能为 `UNSET`。新版成功返回 `200` 并提供这三个字段。 |
 | `client.Sandbox.allocate_l4_endpoint` | **新增支持**　preview 抛出 `PreviewUnsupportedError`。`0.0.1` 可为创建时已配置入站端口转发 VPC 的运行中实例分配 TCP 端点，用 `result.host`、`result.port` 读取地址。 |
 | `client.Template.create` | **新增支持**　preview 不能用 SDK 创建云模板。`0.0.1` 可在 Team 中创建二代普通模板或 Layer 模板。从 `result.template.template_id` 取 ID，再查询构建状态。 |
 | `client.Template.list` | **新增支持**　preview 在首次调用 `pages.next_items()` 时抛出 `PreviewUnsupportedError`。`0.0.1` 可分页读取有权限查看的二代普通模板和 Layer 模板。 |
@@ -30,9 +32,9 @@
 | `client.ApiKey.reset` | **权限放宽**　preview 轮换 Key 还需要读取该 Key 详情的权限。`0.0.1` 按所属 Team 的轮换权限操作。 |
 | `client.ApiKey.delete` | **权限放宽**　preview 删除 Key 还需要读取该 Key 详情的权限。`0.0.1` 按所属 Team 的删除权限操作。 |
 | `client.Quota.update` | **兼容扩展**　preview 的正数 `memory_size` 只能传 1024 MB 的整数倍。新版按整数 MB 设置，例如 `memory_size=1536`。**返回变化**　preview 更新后 `result.usage` 可能为 `UNSET`，新版成功结果同时提供 `result.quota` 和 `result.usage`。 |
-| `client.Volume.create` | **返回变化**　preview 创建成功可返回 `201`，新版约定为 `200`。只认 `201` 的判断需要调整，成功返回的 `result` 可以直接使用。 |
+| `client.Volume.create` | **返回变化**　创建成功时，preview 接受 `200` 或 `201`，新版为 `200`。 |
 | `client.Volume.update` | **兼容扩展**　preview 修改挂载身份和网络时须一起提供 `role`、`vpc_config`。`0.0.1` 可单独更新其中一项，也可显式传 `None` 清除该项。 |
-| `client.Snapshot.create` | **不兼容（快照来源或固定成功码）**　新版只能为由新版控制接口创建的实例制作快照，升级前用 preview 创建的实例不能作为源。preview 成功可返回 `201`，新版约定为 `200`。<br>**兼容扩展**　新版接受 `client_token` 和以秒计的 `snapshot_retention`。去重和按次设置快照保留期均需地域服务支持。 |
+| `client.Snapshot.create` | **不兼容（快照来源）**　新版只能为由新版控制接口创建的实例制作快照，升级前用 preview 创建的实例不能作为源。<br>**返回变化**　创建成功时，preview 接受 `200` 或 `201`，新版为 `200`。<br>**兼容扩展**　新版接受 `client_token` 和以秒计的 `snapshot_retention`。去重和按次设置快照保留期均需地域服务支持。 |
 | `client.WarmPool.list` | **返回变化**　末页的 `pages.last_result.next_token` 在 preview 中可能为 `UNSET`，新版末页返回 `None`。原来用 `is UNSET` 判断末页的代码应改用 `pages.has_next`。 |
 
 ## 创建实例示例
@@ -75,7 +77,7 @@ finally:
 Sandbox 201
 ```
 
-业务代码可以在 `create` 正常返回后直接取 `sb.sandbox_id`。如果确实需要用状态码分支，两版共用的判断可写成 `sb.result.api_metadata.status_code in (200, 201)`。`0.0.1` 的成功码 `200` 来自该版本的接口约定。
+在上述 `try` 块中，可通过 `sb.sandbox_id` 读取本次创建的实例 ID。
 
 ### 按模板名创建并挂载已有卷
 

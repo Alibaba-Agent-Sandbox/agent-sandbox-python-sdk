@@ -54,6 +54,7 @@ def owned_instance(report, template="base"):
             report["envd_version"] = result["envdVersion"]
             report["region"] = match.group(1)
             result["region"] = match.group(1)
+            result["http_status"] = response.status_code
             yield result
         finally:
             if owned is None and (report.get("create", 500) >= 500 or report.get("create") in (200, 201)):
@@ -86,7 +87,7 @@ def exercise(source, workers, output, only=()):
     # instance token, which is sent through stdin and never persisted.
     child_env = {key: value for key, value in os.environ.items()
                  if key in ("HOME", "PATH", "LANG", "SSL_CERT_FILE", "SSL_CERT_DIR")}
-    payload = {k: source[k] for k in ("sandboxID", "domain", "envdVersion", "envdAccessToken", "region")}
+    payload = {k: source[k] for k in ("sandboxID", "domain", "envdVersion", "envdAccessToken", "region", "http_status")}
     jobs = {}
     with ThreadPoolExecutor(max_workers=len(workers) * 2) as pool:
         for label, python in workers.items():
