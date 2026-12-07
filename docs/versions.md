@@ -1,55 +1,1025 @@
 # Python SDK 从 0.0.1-preview 到 0.0.1 的变化
 
-以下对照 `0.0.1-preview` 与使用 `2026-12-15` 接口的 [`0.0.1` 候选版](https://github.com/Alibaba-Agent-Sandbox/agent-sandbox-python-sdk/blob/feat/target-openapi-20261215/README.md#从候选源码安装)，同样适用于异步方法。新版云端行为按接口约定列出。2026 年 12 月 7 日，杭州对新版接口的实际调用返回 `InvalidVersion`。
+以下变化同样适用于异步方法。0.0.1 的云端行为按接口约定列出。截至 2026 年 12 月 7 日，杭州尚无新版接口成功调用记录。[0.0.1 候选版](https://github.com/Alibaba-Agent-Sandbox/agent-sandbox-python-sdk/blob/feat/target-openapi-20261215/README.md#从候选源码安装)
 
-表中“新增支持”包括 preview 已有同名参数、但调用时必须省略的情况。“必返”表示调用成功时一定有值。`UNSET` 表示字段缺失。`code`、`message`、`request_id` 均为 `str`。列表中的 `page` 指 `pages.last_result`，`item` 指 `pages.next_items()` 返回的一项。
+“新增”也包括 preview 已保留名称、到 0.0.1 才能传入或读到值的字段。箭头表示从 preview 到 0.0.1 的变化。`UNSET` 表示结果缺少该字段。列表中的 `page` 指 `pages.last_result`，`item` 指 `pages.next_items()` 返回的一项。
 
-| 方法 | 变化 |
-| --- | --- |
-| `AgentSandbox(...)` | **删除入参**　`api_key`、`api_key_team_id`（选填，`str`，成对传入）、`create_api_key_if_missing`（选填，`bool`，默认 `False`）、`sandbox_endpoint`（选填，`str`）。<br>**认证**　preview 的 Sandbox 控制操作使用 Team API Key。可直接配置，也可用 RAM 凭据查找该 Team 唯一有效且能读取完整值的 Key。只有显式开启自动创建且 Team 没有有效 Key 时，才可自动创建。0.0.1 直接使用有相应 Team 操作权限的 RAM 身份。已有 RAM 配置可沿用，`endpoint` 仍必填，`credential` 仍选填。<br>**异常**　移除 `PreviewTeamKeyError`。 |
-| `client.Sandbox.create` | **创建来源**　`template_id`、`template_name`、`snapshot_id`、`snapshot_name` 均为 `str`，必须选一项。新增按 `snapshot_id`（UUID）创建。preview 的 `template_id` 可识别 `"base"` 这样的模板名，但拒绝 UUID 格式的模板 ID。0.0.1 用 `template_id` 表示 ID，`template_name` 表示 Team 内的名称。preview 按 `template_name` 创建还需查询模板列表的权限。`snapshot_name` 的格式为 `TeamName/name[:tag]`。<br>**新增选填入参**　`client_token`（非空 `str`）用于创建请求去重，支持去重的地域约定有效期为首次受理后 24 小时。`idle_timeout`（`int`，秒）为空闲时限，至少为 1 且小于有效总时长，`timeout` 为 1–59 秒时按 60 秒计算。`paused_retention`（`int`，秒）为暂停后的保留时长。<br>**取值变化**　`on_timeout`（选填，`str`）在 `kill`、`pause` 之外新增 `pause_filesystem`，仅保存文件系统。`auto_resume`（选填，`bool`）为 `True` 时，原来只可搭配 `pause`，现在也可搭配 `kill`。取 `pause_filesystem` 时不能为 `True`。<br>**标签与挂载**　新增 `resource_tags`（选填，`list[dict]`），每项必填 `tag_key`（非空 `str`）、`tag_value`（`str`）。新增 `layer_template_mounts`（选填，`list[dict]`），每项必填 `mount_dir`（绝对路径字符串）和 `layer_templates`（`list[dict]`，恰好一项），该项必填 `layer_template_id`（非空 `str`）。<br>**OAuth 配置**　新增 `iam["managed_identity"]["oauth"]`（选填，`dict`）。`managed_identity` 中的 `name`（`str`）必填。`oauth` 下的 `m2m`、`user_federation` 均为选填的 `list[dict]`，每项必填 `provider`（非空 `str`），可选 `scopes`（`list[str]`，元素非空）、`credential_ref`（非空 `str`）、`custom_parameters`（`dict`）。`user_assertion_ref` 与 `user_id`（非空 `str`）最多传一项。`authorization_state`（非空 `str`）与 `callback_url`（URI 字符串）须成对传入。<br>**出参**　返回 `Sandbox`。`sb.result` 的 `code`、`message`、`request_id` 改为必返。`sb.result.sandbox` 的 `state`、`team_id`、`on_timeout`（`str`）、`auto_resume`（`bool`）改为必返。可选的 `template_id`、`template_name` 分别返回 ID 和名称，`cpu` 可含小数，`memory_size`、`disk_size` 以 MB 计。还可返回 `pause_mode`、`snapshot_id`、`resource_tags`、`created_at`、`updated_at`、`timeout`、`idle_timeout`、`paused_retention`，后三项以秒计。<br>**数据连接**　preview 的创建结果缺少 envd 版本时抛 `CloudResponseContractError`。0.0.1 在标准地域端点自动读取版本。未取得版本仍返回实例。此时访问 `commands`、`files`、`pty` 或调用 `is_running()`、`download_url()`、`upload_url()` 会抛 `DataConnectionUnavailable`。已确认实例端口域名时，`get_host(port)` 仍返回主机名。 |
-| `client.Sandbox.connect` | **入参**　`memory`（选填，`bool`）原可省略或传 `True`。0.0.1 在实例支持时可传 `False`，从磁盘冷启动。显式传 `timeout`（选填，`int`，秒）时，1–59 秒按 60 秒计算，计算后的值须大于实例显式设置的 `idle_timeout`。省略 `timeout` 时不作此比较。<br>**出参**　返回 `Sandbox`。`sb.result` 的 `code`、`message`、`request_id` 改为必返。`sb.result.sandbox` 的 `state`、`team_id`、`on_timeout`（`str`）、`auto_resume`（`bool`）改为必返。可选的 `template_id`、`template_name` 分别返回 ID 和名称，`cpu` 可含小数，`memory_size`、`disk_size` 以 MB 计。还可返回 `pause_mode`、`snapshot_id`、`resource_tags`、`created_at`、`updated_at`、`timeout`、`idle_timeout`、`paused_retention`，后三项以秒计。<br>**数据连接**　preview 的连接结果缺少 envd 版本时抛 `CloudResponseContractError`。0.0.1 在标准地域端点自动读取版本。未取得版本仍返回实例。此时访问 `commands`、`files`、`pty` 或调用 `is_running()`、`download_url()`、`upload_url()` 会抛 `DataConnectionUnavailable`。已确认实例端口域名时，`get_host(port)` 仍返回主机名。 |
-| `client.Sandbox(connection=...)` | **返回对象**　显式传入 `connection=sb.result`、`envd_version`（`str`）和 `envd_url`（`str`）时，preview 的连接结果可能缺少 `team_id`，此时新对象的 `get_info()`、`kill()` 等实例控制方法不可用。0.0.1 的连接结果必含 `team_id`，新对象可直接调用这些方法。preview 可能在 `sb.result.sandbox.extra_fields` 提供 `envdVersion`、`alias`、`clientID`，0.0.1 未约定返回这些键。 |
-| `client.Sandbox.get_info` | **状态**　preview 的详情用 `running` 或 `paused` 表示暂停、恢复过程中的过渡或失败状态。0.0.1 的 `info.state` 可分别返回 `pausing`、`resuming`、`pause_fail`、`resume_fail`。终止实例在 preview 返回 404。0.0.1 对仍可见的终止记录返回 `state="terminated"`，已清除或不可见的记录返回 404。<br>**必返字段**　`info.team_id`、`info.on_timeout`（`str`）、`info.auto_resume`（`bool`）改为必返。`info.api_metadata.envelope_fields` 新增 `code`、`message`、`requestId` 三个字符串键。<br>**可选字段**　`template_id`、`template_name`（`str`）分别表示模板 ID、名称，preview 的 `template_id` 也可能是名称。`cpu` 原为整数核数，现在可含小数。`memory_size`、`disk_size`（`int`）单位为 MB。preview 提供原始容量但无法精确换算为 32 位整数 MB 时，对应字段为 `UNSET`，原始 MiB 数值保存在 `info.extra_fields["memoryMB"]` 或 `info.extra_fields["diskSizeMB"]`。0.0.1 还可返回 `pause_mode`（`full` 或 `filesystem`）、`snapshot_id`（`str`）、`resource_tags`（`list[ResourceTagInfo]`，每项有 `tag_key`、`tag_value`）、`created_at`、`updated_at`（时间字符串），以及 `timeout`、`idle_timeout`、`paused_retention`（`int`，秒）。<br>**附加字段**　preview 的 `info.extra_fields` 可含 `alias`、`clientID`、`envdVersion`，0.0.1 未约定这些键。 |
-| `client.Sandbox.list` | **新增选填筛选条件**　`template_id`（`str`）、`resource_tags`（`list[dict]`，每项必填字符串 `tag_key` 和 `tag_value`，键名非空）。<br>**取值变化**　`state`（选填，`list[str]`）在 `running`、`paused`、`snapshotting`、`snapshot_failed`、`terminated` 之外新增 `pausing`、`resuming`、`pause_fail`、`resume_fail`。preview 拒绝 `state=[]`，0.0.1 表示不限状态。`next_token`（选填，`str` 或 `None`）不保证跨版本通用。<br>**出参**　`page.max_results`（`int`）和本页的 `code`、`message`、`request_id` 改为必返。`item.team_id`、`item.on_timeout`（`str`）、`item.auto_resume`（`bool`）改为必返。`item.state` 可返回上述新增状态。可选的 `template_id`、`template_name` 分别返回 ID 和名称，`cpu` 可含小数，`memory_size`、`disk_size` 以 MB 计。还可返回 `pause_mode`、`snapshot_id`、`resource_tags`、`created_at`、`updated_at` 及 `timeout`、`idle_timeout`、`paused_retention`，后三项以秒计。<br>**附加字段**　preview 的 `item.extra_fields` 可含 `alias`、`clientID`、`envdVersion` 及原始 MiB 数值 `memoryMB`、`diskSizeMB`，0.0.1 未约定这些键。 |
-| `client.Sandbox.update` | **入参**　`sandbox_id`（必填，`str`）在 0.0.1 须为指定 Team 中由新版控制接口创建、当前正在运行的实例 ID。preview 的 `timeout`（`int`，秒）和 `network`（`dict`）每次只能传一项，0.0.1 可同时传。更新已暂停实例的 `timeout` 时，preview 可返回 404，0.0.1 约定返回 409。<br>**新增选填入参**　`idle_timeout`（`int` 或 `None`，秒），整数须至少为 1 且小于有效总时长，`None` 取消空闲时限。`volume_mounts`（`list[dict]`，1–50 项）是完整挂载列表，每项必填 `name`、`path`（`str`）。已有挂载及顺序必须保留，新挂载只能追加到末尾。<br>**出参**　preview 返回的 `SandboxInfo` 没有实例字段值。0.0.1 必返 `info.sandbox_id`、`info.team_id`、`info.state`、`info.on_timeout`（`str`）和 `info.auto_resume`（`bool`）。可选 `template_id`、`template_name`、`snapshot_id`、`pause_mode`（`str`），`cpu`（核数，可含小数），`memory_size`、`disk_size`（`int`，MB），`created_at`、`updated_at`、`started_at`、`end_at`（时间字符串），`timeout`、`idle_timeout`、`paused_retention`（`int`，秒），以及 `metadata`（`dict[str, str]`）、`network`（`SandboxNetworkInfo`）、`resource_tags`（`list[ResourceTagInfo]`）。`info.api_metadata.envelope_fields` 新增 `code`、`message`、`requestId`（`str`）。 |
-| `client.Sandbox.pause` | **入参**　`memory`（选填，`bool`）原可省略或传 `True`。0.0.1 在模板支持时可传 `False`，仅保存文件系统。<br>**出参**　preview 成功时可返回空字典 `{}`。0.0.1 的结果必含 `code`、`message`、`request_id`。 |
-| `client.Sandbox.kill` | **出参**　preview 成功时可返回空字典 `{}`。0.0.1 的结果必含 `code`、`message`、`request_id`。 |
-| `client.Sandbox.allocate_l4_endpoint` | **认证**　preview 使用具有 `sandbox-endpoint:allocate` 权限的 Team API Key。0.0.1 使用有权为目标实例分配私网端口的 RAM 身份。<br>**出参**　`result.api_metadata.envelope_fields` 新增 `code`、`message`、`requestId`（`str`）。 |
-| `client.Template.create` | **新增支持的入参**　`client_token`（选填，非空 `str`），用于创建请求去重，约定有效期为首次受理后 24 小时，需地域服务支持。<br>**必返字段**　preview 的 `result.template` 仅有 `template_id`。0.0.1 另必返 `name`、`team_id`（`str`）、`resource_tags`（标签列表，每项有 `tag_key`、`tag_value`，无标签为 `[]`）和 `status.state`（`building`、`ready`、`updating`、`updateFailed`、`error`）。普通模板另必返 `qos`（`economy`、`default`、`performance`），Layer 模板省略。外层 `result` 的 `code`、`message`、`request_id` 改为必返。<br>**可选字段**　`result.template` 可含 `team_name`、`resource_group_id`、`created_time`（`str`）、`template_type`（`default` 或 `layer`）、`runtime_config`（`PublicTemplateRuntimeConfigInfo`）、`build_config`（`PublicTemplateBuildConfigInfo`）、`status.finished_at`（时间字符串）。`status.reason` 可缺失，其 `message`、`step`（`str`）也可缺失。 |
-| `client.Template.get_info` | **出参**　`result.template` 的 `name`（`str`）、`resource_tags`（标签列表）、`status.state`（`str`）改为必返。普通模板的 `qos` 从 `UNSET` 变为必返的 `economy`、`default`、`performance` 之一。普通模板的 `template_type` 在 preview 为 `default`，0.0.1 SDK 也接受该字段缺失。外层 `result` 的 `code`、`message`、`request_id` 改为必返。 |
-| `client.Template.list` | **分页**　`next_token`（选填，`str` 或 `None`）不保证跨版本通用。`page.max_results`（`int`）从必返改为可缺失。<br>**列表项**　`item.name`、`item.resource_tags`、`item.status.state` 改为必返。普通模板的 `item.qos` 从 `UNSET` 变为必返的 `economy`、`default`、`performance` 之一。普通模板的 `item.template_type` 在 preview 为 `default`，0.0.1 SDK 也接受该字段缺失。 |
-| `client.Template.update` | **新增支持的入参**　普通模板的 `qos`（选填，`str` 或 `None`）必须单独传。可选 `economy`、`default`、`performance`。`None` 清除模板套餐设置，恢复继承 Team 套餐。<br>**配置变化**　`runtime_config`、`build_config`（选填，`dict` 或 `None`）及下列子字段新增支持 `None`。省略保留原值，`None` 清除该项自定义配置。整个字典为 `None` 时清除该组可修改的配置。<br>**`runtime_config`**　可清除 `cpu`（`float`）、`memory_size`、`disk_size`（`int`）、`allow_internet_access`（`bool`）、`allowed_vpcs`（`list[str]`）、`egress_vpc_config`、`log_config`（`dict`）。`egress_vpc_config` 内可清除 `vpc_id`、`security_group_id`、`role`（`str`）、`v_switch_ids`（`list[str]`）。`log_config` 内可清除 `project`、`logstore`（`str`）。<br>**`build_config`**　可清除 `image`、`start_command`、`ready_command`（`str`）、`steps`（`list[dict]`）、`install_storage_clients`（`bool`）、`network_config`、`registry_config`（`dict`）。`network_config` 内可清除 `vpc_id`、`v_switch_id`、`security_group_id`（`str`）。`registry_config` 内可清除 `auth_config`、`cert_config`（`dict`），也可清除 `auth_config` 下的 `user_name`、`password`（`str`）或 `cert_config` 下的 `insecure`（`bool`）。<br>**出参**　preview 的 `result.template` 仅有 `template_id`。0.0.1 另必返 `name`、`team_id`、`status.state`、`qos`（`str`）及 `resource_tags`（标签列表）。可选 `team_name`、`resource_group_id`、`created_time`、`template_type`（`str`）、`runtime_config`、`build_config`（配置对象）、`status.finished_at`、`status.reason.message`、`status.reason.step`（`str`）。外层 `result` 的 `code`、`message`、`request_id` 改为必返。<br>**权限与异常**　preview 还需模板读取权限，0.0.1 只需目标 Team 的模板更新权限。更新 Layer 模板时，preview 抛 `PreviewUnsupportedError`，0.0.1 约定抛 `CloudApiError`（400）。 |
-| `client.Template.delete` | **权限**　preview 还需模板读取权限，0.0.1 只需目标 Team 的模板删除权限。<br>**出参**　`code`、`message`、`request_id` 改为必返。 |
-| `client.Team.create` | **新增支持的入参**　`qos`（选填，`str`），团队套餐，可选 `economy`、`default`、`performance`。<br>**出参**　`result.team.qos`（可缺失，`str`）在 preview 遇到无法识别的旧套餐时为 `UNSET`，0.0.1 返回时取上述三值之一。`code`、`message`、`request_id` 改为必返。 |
-| `client.Team.get_info` | **出参**　`result.team.qos`（可缺失，`str`）在 preview 遇到无法识别的旧套餐时为 `UNSET`，0.0.1 返回时取 `economy`、`default`、`performance` 之一。`code`、`message`、`request_id` 改为必返。 |
-| `client.Team.list` | **新增支持的入参**　`qos`（选填，`str`）按 `economy`、`default`、`performance` 筛选。`item.qos`（可缺失，`str`）在 preview 遇到无法识别的旧套餐时为 `UNSET`，0.0.1 返回时取上述三值之一。<br>**分页**　preview 最多 10,000 页。`next_token`（选填，`str` 或 `None`）改用新版分页游标。`page.total`（`int`）由必返改为可缺失。`page.max_results`（`int`）在 preview 必返，0.0.1 SDK 允许缺失，接口约定游标页返回该值。`pages.last_metadata.envelope_fields` 不再提供 `pageNumber`、`pageSize`、`total`。 |
-| `client.Team.update` | **新增支持的入参**　`qos`（选填，`str`），可选 `economy`、`default`、`performance`。<br>**出参**　`result.team.qos`（可缺失，`str`）在 preview 遇到无法识别的旧套餐时为 `UNSET`，0.0.1 返回时取上述三值之一。`code`、`message`、`request_id` 改为必返。 |
-| `client.Team.delete` | **出参**　`code`、`message`、`request_id` 改为必返。 |
-| `client.ApiKey.create` | **出参**　`result.api_key.team_id`（`str`）由必返改为可缺失。`result.api_key.team_qos`（可缺失，`str`）在 preview 遇到无法识别的旧套餐时为 `UNSET`，0.0.1 返回时取 `economy`、`default`、`performance` 之一。`code`、`message`、`request_id` 改为必返。 |
-| `client.ApiKey.get_info` | **出参**　`result.api_key.team_id`（`str`）由必返改为可缺失。`result.api_key.team_qos`（可缺失，`str`）在 preview 遇到无法识别的旧套餐时为 `UNSET`，0.0.1 返回时取 `economy`、`default`、`performance` 之一。`code`、`message`、`request_id` 改为必返。 |
-| `client.ApiKey.list` | **入参**　`max_results`（选填，`int`）在 preview 限 1–100。0.0.1 SDK 按有符号 32 位整数校验，实际页大小由服务决定。<br>**分页**　preview 最多 10,000 页。`next_token`（选填，`str` 或 `None`）改用新版分页游标。`page.max_results`（`int`）由必返改为可缺失。`pages.last_metadata.envelope_fields` 不再提供 `pageNumber`、`pageSize`、`total`。<br>**列表项**　`item.team_id`（`str`）由必返改为可缺失。`item.team_qos`（可缺失，`str`）在 preview 遇到无法识别的旧套餐时为 `UNSET`，0.0.1 返回时取 `economy`、`default`、`performance` 之一。 |
-| `client.ApiKey.update` | **权限**　preview 还需读取该 Key 的权限，0.0.1 只需目标 Team 的 Key 更新权限。<br>**出参**　`result.api_key.team_id`（`str`）由必返改为可缺失。`result.api_key.team_qos`（可缺失，`str`）在 preview 遇到无法识别的旧套餐时为 `UNSET`，0.0.1 返回时取 `economy`、`default`、`performance` 之一。`code`、`message`、`request_id` 改为必返。 |
-| `client.ApiKey.reset` | **权限**　preview 还需读取该 Key 的权限，0.0.1 只需目标 Team 的 Key 重置权限。<br>**出参**　`result.api_key.team_id`（`str`）由必返改为可缺失。`result.api_key.team_qos`（可缺失，`str`）在 preview 遇到无法识别的旧套餐时为 `UNSET`，0.0.1 返回时取 `economy`、`default`、`performance` 之一。`code`、`message`、`request_id` 改为必返。 |
-| `client.ApiKey.delete` | **权限**　preview 还需读取该 Key 的权限，0.0.1 只需目标 Team 的 Key 删除权限。<br>**出参**　`code`、`message`、`request_id` 改为必返。 |
-| `client.Quota.get_info` | **出参**　`code`、`message`、`request_id` 改为必返。 |
-| `client.Quota.update` | **入参**　`memory_size`（选填，`int`，MB）的正值在 preview 须为 1024 的倍数。0.0.1 SDK 允许的正值为 1–2,147,483,647 MB，步长为 1 MB。两版均接受 `0`，也均接受与 `cpu=-1` 成对传入的 `-1`。<br>**出参**　`result.usage`（`QuotaUsageInfo`）及 `code`、`message`、`request_id` 改为必返。 |
-| `client.Quota.delete` | **出参**　`code`、`message`、`request_id` 改为必返。 |
-| `client.Volume.create` | **出参**　`result.volume` 包含对应存储配置时，以下字符串改为必返。`oss_volume_config` 下的 `endpoint`，`agentic_bucket_volume_config` 下的 `agentic_bucket`、`bucket_name`、`endpoint`，以及 `juice_fs_volume_config` 下的 `name`、`base_url`。外层 `result` 的 `code`、`message`、`request_id` 改为必返。 |
-| `client.Volume.get_info` | **出参**　`result.volume` 包含对应存储配置时，`oss_volume_config` 下的 `endpoint`，`agentic_bucket_volume_config` 下的 `agentic_bucket`、`bucket_name`、`endpoint`，以及 `juice_fs_volume_config` 下的 `name`、`base_url` 均改为必返。`code`、`message`、`request_id` 改为必返。 |
-| `client.Volume.list` | **出参**　`item.team_id`（`str`）由必返改为可缺失。列表项包含对应存储配置时，`oss_volume_config` 下的 `endpoint`，`agentic_bucket_volume_config` 下的 `agentic_bucket`、`bucket_name`、`endpoint`，以及 `juice_fs_volume_config` 下的 `name`、`base_url` 均改为必返。 |
-| `client.Volume.update` | **入参**　preview 修改挂载配置时，`role`（`str`）和 `vpc_config`（`dict`）须同时传具体值。0.0.1 两项均选填，可单独传入，也可显式传 `None`。传 `vpc_config` 字典时必填 `vpc_id`、`security_group_id`（`str`）、`v_switch_ids`（`list[str]`，至少一项）。<br>**出参**　`result.volume` 包含对应存储配置时，`oss_volume_config` 下的 `endpoint`，`agentic_bucket_volume_config` 下的 `agentic_bucket`、`bucket_name`、`endpoint`，以及 `juice_fs_volume_config` 下的 `name`、`base_url` 均改为必返。`code`、`message`、`request_id` 改为必返。 |
-| `client.Volume.delete` | **出参**　`code`、`message`、`request_id` 改为必返。 |
-| `client.Snapshot.create` | **入参**　`sandbox_id`（必填，`str`）在 preview 可传本版创建的二代实例 ID。0.0.1 约定须传由新版控制接口创建的同一 Team 实例 ID。<br>**新增支持的入参**　`snapshot_retention`（选填，`int`，秒）指定本次快照的保留时长，省略时沿用现有保留策略，自定义时长需地域服务支持。`client_token`（选填，非空 `str`）用于创建请求去重，约定有效期为首次受理后 24 小时，需地域服务支持。<br>**出参**　`code`、`message`、`request_id` 改为必返。 |
-| `client.Snapshot.get_info` | **出参**　`code`、`message`、`request_id` 改为必返。 |
-| `client.Snapshot.list` | **入参**　`next_token`（选填，`str` 或 `None`）在 0.0.1 仅适用于同一账号、Team 和筛选条件。`max_results`（选填，`int`）在 preview 服务中每页最多 100 项。0.0.1 SDK 按有符号 32 位整数校验，实际页大小由服务决定。<br>**出参**　`item.team_id`（`str`）由必返改为可缺失。 |
-| `client.Snapshot.delete` | **入参**　`snapshot_id`（必填，`str`）对应已过期但仍保留的快照时，preview 可提交该 ID，0.0.1 约定返回 404。<br>**出参**　`code`、`message`、`request_id` 改为必返。 |
-| `client.TemplateCache.create` | **出参**　`code`、`message`、`request_id` 改为必返。 |
-| `client.TemplateCache.get_info` | **出参**　`code`、`message`、`request_id` 改为必返。 |
-| `client.TemplateCache.list` | **入参**　`max_results`（选填，`int`）在 preview 服务中每页最多 100 项。0.0.1 SDK 按有符号 32 位整数校验，实际页大小由服务决定。<br>**出参**　`item.team_id`（`str`）由必返改为可缺失。 |
-| `client.TemplateCache.delete` | **出参**　`code`、`message`、`request_id` 改为必返。 |
-| `client.WarmPool.create` | **出参**　`code`、`message`、`request_id` 改为必返。 |
-| `client.WarmPool.get_info` | **出参**　`code`、`message`、`request_id` 改为必返。 |
-| `client.WarmPool.list` | **出参**　`item.team_id`（`str`）由必返改为可缺失。最后一页的 `page.next_token` 在 preview 可能为 `UNSET`，0.0.1 为 `None`。 |
-| `client.WarmPool.update` | **出参**　`code`、`message`、`request_id` 改为必返。 |
-| `client.WarmPool.delete` | **出参**　`code`、`message`、`request_id` 改为必返。 |
+<table>
+<thead><tr><th align="left">方法</th><th align="left">变化</th></tr></thead>
+<tbody>
+<tr>
+<td valign="top"><code>AgentSandbox(...)</code></td>
+<td>
+
+**入参**
+
+- **删除**
+  - `api_key`（原选填，`str`）preview 的 Team API Key，须与 `api_key_team_id` 一起传。
+  - `api_key_team_id`（原选填，`str`）Team API Key 所属的 Team ID。
+  - `create_api_key_if_missing`（原选填，`bool`）默认 `False`。只有传 `True` 且指定 Team 没有有效 Key 时，preview 才可自动创建 Key。
+  - `sandbox_endpoint`（原选填，`str`）preview 的 Sandbox 控制地址。0.0.1 统一使用 `endpoint` 指定地域。
+- **调整**
+  - `credential`（选填，`CredentialClient`）已有 RAM 配置可沿用。preview 未传 `api_key` 时，用 RAM 凭据查找 Team 中唯一有效且可读取完整值的 Key。0.0.1 直接用 RAM 权限操作 Sandbox。移除 `PreviewTeamKeyError`。
+
+</td>
+</tr>
+<tr>
+<td valign="top"><code>client.Sandbox.create</code></td>
+<td>
+
+**入参**
+
+- **新增**
+  - `snapshot_id`（四选一，`str`）快照 UUID。与 `template_id`、`template_name`、`snapshot_name` 合计必选一项。
+  - `client_token`（选填，`str`）非空的创建请求去重标识。支持该能力的地域约定有效期为首次受理后 24 小时。
+  - `idle_timeout`（选填，`int`）空闲时限，单位为秒。至少为 1，且小于总时长。`timeout` 省略或为 0 时取服务默认值，1–59 秒按 60 秒计算。
+  - `paused_retention`（选填，`int`）暂停后的保留时长，单位为秒。
+  - `resource_tags`（选填，`list[dict]`）实例的资源标签。
+    - `tag_key`（每项必填，`str`）标签键，至少 1 个字符。
+    - `tag_value`（每项必填，`str`）标签值，可为空字符串。
+  - `layer_template_mounts`（选填，`list[dict]`）要挂载的 Layer 模板。
+    - `mount_dir`（每项必填，`str`）实例内的绝对挂载路径。
+    - `layer_templates`（每项必填，`list[dict]`）必须恰好有一项。
+      - `layer_template_id`（每项必填，`str`）Layer 模板 ID，至少 1 个字符。
+  - `iam["managed_identity"]["oauth"]`（选填，`dict`）托管身份的 OAuth 配置。设置时 `managed_identity["name"]` 必须是非空 `str`。
+    - `m2m`（选填，`list[dict]`）机器身份使用的 OAuth 提供方。
+      - `provider`（每项必填，`str`）提供方名称，至少 1 个字符。
+      - `scopes`（每项选填，`list[str]`）授权范围，每个字符串至少 1 个字符。
+      - `credential_ref`（每项选填，`str`）凭据引用，至少 1 个字符。
+      - `custom_parameters`（每项选填，`dict`）提供方的自定义参数。
+    - `user_federation`（选填，`list[dict]`）用户身份联合使用的 OAuth 提供方，每项字段与 `m2m` 相同。
+    - `user_assertion_ref`（选填，`str`）用户身份断言引用，至少 1 个字符。与 `user_id` 最多选一项。
+    - `user_id`（选填，`str`）用户 ID，至少 1 个字符。
+    - `authorization_state`（选填，`str`）授权状态，至少 1 个字符。与 `callback_url` 成对传入。
+    - `callback_url`（选填，`str`）OAuth 回调地址，必须是有效 URI。
+- **调整**
+  - `template_id`（四选一，`str`）preview 可接受 `"base"` 等模板名，拒绝 UUID 格式的值。0.0.1 只接受模板 ID。
+  - `template_name`（四选一，`str`）按 Team 内的名称创建。preview 须有列出模板的 RAM 权限，名称须唯一匹配一个二代普通模板。0.0.1 可直接按名称创建。
+  - `on_timeout`（选填，`str`）`kill`、`pause` 以外新增 `pause_filesystem`，到期只保存文件系统。
+  - `auto_resume`（选填，`bool`）`True` 原仅可搭配 `pause`，现在也可搭配 `kill`（默认值）。搭配 `pause_filesystem` 时可省略或传 `False`。
+
+**出参**
+
+- **新增**
+  - `sb.result.code`（必返，`str`）结果码。
+  - `sb.result.message`（必返，`str`）结果消息。
+  - `sb.result.sandbox.template_name`（可缺，`str`）模板名称。
+  - `sb.result.sandbox.snapshot_id`（可缺，`str`）源快照 ID。
+  - `sb.result.sandbox.pause_mode`（暂停完成后可返回，`str`）`full` 表示同时保存内存和文件系统，`filesystem` 表示仅保存文件系统。
+  - `sb.result.sandbox.resource_tags`（可缺，`list[ResourceTagInfo]`）实例的资源标签。
+    - `tag_key`（每项必返，`str`）标签键。
+    - `tag_value`（每项必返，`str`）标签值。
+  - `sb.result.sandbox.created_at`（可缺，`str`）创建时间，RFC 3339 格式。
+  - `sb.result.sandbox.updated_at`（可缺，`str`）更新时间，RFC 3339 格式。
+  - `sb.result.sandbox.timeout`（可缺，`int`）总时长，单位为秒。
+  - `sb.result.sandbox.idle_timeout`（可缺，`int`）空闲时限，单位为秒。
+  - `sb.result.sandbox.paused_retention`（可缺，`int`）暂停后的保留时长，单位为秒。
+- **调整**
+  - `sb`（必返，`Sandbox`）缺少 envd 版本时，preview 抛 `CloudResponseContractError`。0.0.1 在标准地域端点且实例域名同地域时自动查询版本。若仍缺版本，返回的实例可用于控制操作，`commands`、`files`、`pty`、`is_running()`、`download_url()`、`upload_url()` 抛 `DataConnectionUnavailable`。已知端口域名时 `get_host(port)` 仍可用。
+  - `sb.result.request_id`（必返，`str`）请求 ID。preview 可能缺失。
+  - `sb.result.sandbox.state`（必返，`str`）实例状态。preview 可能缺失。
+  - `sb.result.sandbox.team_id`（必返，`str`）所属 Team ID。preview 可能缺失。
+  - `sb.result.sandbox.on_timeout`（必返，`str`）preview 可能缺失。`kill`、`pause` 以外新增 `pause_filesystem`。
+  - `sb.result.sandbox.auto_resume`（必返，`bool`）是否允许流量自动恢复完整暂停的实例。preview 可能缺失。
+  - `sb.result.sandbox.template_id`（可缺，`str`）preview 可能返回模板名，0.0.1 返回模板 ID。
+  - `sb.result.sandbox.cpu`（可缺，`int | float`）vCPU 核数从仅整数扩展为可含小数。
+  - `sb.result.sandbox.memory_size`（可缺，`int`）内存容量，单位为 MB。preview 仅在原始容量能精确换算为 32 位整数 MB 时返回。
+  - `sb.result.sandbox.disk_size`（可缺，`int`）磁盘容量，单位为 MB。preview 仅在原始容量能精确换算为 32 位整数 MB 时返回。
+  - `sb.result.sandbox.extra_fields`（始终可读，`dict`）preview 可含 `alias`、`clientID`、`envdVersion` 和以 MiB 计的 `memoryMB`、`diskSizeMB`。0.0.1 未约定这些键。
+
+</td>
+</tr>
+<tr>
+<td valign="top"><code>client.Sandbox.connect</code></td>
+<td>
+
+**入参**
+
+- **调整**
+  - `memory`（选填，`bool`）preview 可省略或传 `True`。0.0.1 在实例支持时还可传 `False`，仅从磁盘恢复。
+  - `timeout`（选填，`int`）1–604740 秒。显式传入时，1–59 秒按 60 秒计算，所得值须大于实例显式设置的 `idle_timeout`。省略时使用 300 秒，不受此比较限制。
+
+**出参**
+
+- **新增**
+  - `sb.result.code`（必返，`str`）结果码。
+  - `sb.result.message`（必返，`str`）结果消息。
+  - `sb.result.sandbox.template_name`（可缺，`str`）模板名称。
+  - `sb.result.sandbox.snapshot_id`（可缺，`str`）源快照 ID。
+  - `sb.result.sandbox.pause_mode`（暂停完成后可返回，`str`）`full` 表示同时保存内存和文件系统，`filesystem` 表示仅保存文件系统。
+  - `sb.result.sandbox.resource_tags`（可缺，`list[ResourceTagInfo]`）实例的资源标签。
+    - `tag_key`（每项必返，`str`）标签键。
+    - `tag_value`（每项必返，`str`）标签值。
+  - `sb.result.sandbox.created_at`（可缺，`str`）创建时间，RFC 3339 格式。
+  - `sb.result.sandbox.updated_at`（可缺，`str`）更新时间，RFC 3339 格式。
+  - `sb.result.sandbox.timeout`（可缺，`int`）总时长，单位为秒。
+  - `sb.result.sandbox.idle_timeout`（可缺，`int`）空闲时限，单位为秒。
+  - `sb.result.sandbox.paused_retention`（可缺，`int`）暂停后的保留时长，单位为秒。
+- **调整**
+  - `sb`（必返，`Sandbox`）缺少 envd 版本时，preview 抛 `CloudResponseContractError`。0.0.1 在标准地域端点且实例域名同地域时自动查询版本。若仍缺版本，返回的实例可用于控制操作，`commands`、`files`、`pty`、`is_running()`、`download_url()`、`upload_url()` 抛 `DataConnectionUnavailable`。已知端口域名时 `get_host(port)` 仍可用。
+  - `sb.result.request_id`（必返，`str`）请求 ID。preview 可能缺失。
+  - `sb.result.sandbox.state`（必返，`str`）实例状态。preview 可能缺失。
+  - `sb.result.sandbox.team_id`（必返，`str`）所属 Team ID。preview 可能缺失。
+  - `sb.result.sandbox.on_timeout`（必返，`str`）preview 可能缺失。`kill`、`pause` 以外新增 `pause_filesystem`。
+  - `sb.result.sandbox.auto_resume`（必返，`bool`）是否允许流量自动恢复完整暂停的实例。preview 可能缺失。
+  - `sb.result.sandbox.template_id`（可缺，`str`）preview 可能返回模板名，0.0.1 返回模板 ID。
+  - `sb.result.sandbox.cpu`（可缺，`int | float`）vCPU 核数从仅整数扩展为可含小数。
+  - `sb.result.sandbox.memory_size`（可缺，`int`）内存容量，单位为 MB。preview 仅在原始容量能精确换算为 32 位整数 MB 时返回。
+  - `sb.result.sandbox.disk_size`（可缺，`int`）磁盘容量，单位为 MB。preview 仅在原始容量能精确换算为 32 位整数 MB 时返回。
+  - `sb.result.sandbox.extra_fields`（始终可读，`dict`）preview 可含 `alias`、`clientID`、`envdVersion` 和以 MiB 计的 `memoryMB`、`diskSizeMB`。0.0.1 未约定这些键。
+
+</td>
+</tr>
+<tr>
+<td valign="top"><code>client.Sandbox(connection=...)</code></td>
+<td>
+
+**入参**
+
+- **调整**
+  - `envd_version`（必填，`str`）preview 要求与连接结果中的 `envdVersion`（若有）一致。0.0.1 的连接结果未约定提供该键，显式构造时仍须传实例的 envd 版本。
+
+**出参**
+
+- **调整**
+  - `sb.team_id`（必返，`str`）preview 的连接结果若缺少 Team ID，用它手动创建的实例无法调用 `sb.get_info()`、`sb.kill()` 等控制方法。0.0.1 的连接结果必含 Team ID。
+
+</td>
+</tr>
+<tr>
+<td valign="top"><code>client.Sandbox.get_info</code></td>
+<td>
+
+**出参**
+
+- **新增**
+  - `info.template_name`（可缺，`str`）模板名称。
+  - `info.snapshot_id`（可缺，`str`）源快照 ID。
+  - `info.pause_mode`（暂停完成后可返回，`str`）`full` 表示同时保存内存和文件系统，`filesystem` 表示仅保存文件系统。
+  - `info.resource_tags`（可缺，`list[ResourceTagInfo]`）实例的资源标签。
+    - `tag_key`（每项必返，`str`）标签键。
+    - `tag_value`（每项必返，`str`）标签值。
+  - `info.created_at`（可缺，`str`）创建时间，RFC 3339 格式。
+  - `info.updated_at`（可缺，`str`）更新时间，RFC 3339 格式。
+  - `info.timeout`（可缺，`int`）总时长，单位为秒。
+  - `info.idle_timeout`（可缺，`int`）空闲时限，单位为秒。
+  - `info.paused_retention`（可缺，`int`）暂停后的保留时长，单位为秒。
+  - `info.api_metadata.envelope_fields["code"]`（必返，`str`）结果码。
+  - `info.api_metadata.envelope_fields["message"]`（必返，`str`）结果消息。
+  - `info.api_metadata.envelope_fields["requestId"]`（必返，`str`）请求 ID。
+- **调整**
+  - `info.state`（必返，`str`）preview 将恢复中显示为 `running`，将暂停中、暂停失败、恢复失败显示为 `paused`。0.0.1 分别返回 `resuming`、`pausing`、`pause_fail`、`resume_fail`。查询终止实例时，preview 返回 404，0.0.1 对仍可见的记录返回 `terminated`，已清除或不可见时仍返回 404。
+  - `info.team_id`（必返，`str`）所属 Team ID。preview 可能缺失。
+  - `info.on_timeout`（必返，`str`）preview 可能缺失。`kill`、`pause` 以外新增 `pause_filesystem`。
+  - `info.auto_resume`（必返，`bool`）是否允许流量自动恢复完整暂停的实例。preview 可能缺失。
+  - `info.template_id`（可缺，`str`）preview 可能返回模板名，0.0.1 返回模板 ID。
+  - `info.cpu`（可缺，`int | float`）vCPU 核数从仅整数扩展为可含小数。
+  - `info.memory_size`（可缺，`int`）内存容量，单位为 MB。preview 仅在原始容量能精确换算为 32 位整数 MB 时返回。
+  - `info.disk_size`（可缺，`int`）磁盘容量，单位为 MB。preview 仅在原始容量能精确换算为 32 位整数 MB 时返回。
+  - `info.extra_fields`（始终可读，`dict`）preview 可含 `alias`、`clientID`、`envdVersion` 和以 MiB 计的 `memoryMB`、`diskSizeMB`。0.0.1 未约定这些键。
+
+</td>
+</tr>
+<tr>
+<td valign="top"><code>client.Sandbox.list</code></td>
+<td>
+
+**入参**
+
+- **新增**
+  - `template_id`（选填，`str`）按模板 ID 筛选。
+  - `resource_tags`（选填，`list[dict]`）按资源标签筛选。
+    - `tag_key`（每项必填，`str`）标签键，至少 1 个字符。
+    - `tag_value`（每项必填，`str`）标签值，可为空字符串。
+- **调整**
+  - `state`（选填，`list[str]`）在 `running`、`paused`、`snapshotting`、`snapshot_failed`、`terminated` 外，新增 `pausing`、`resuming`、`pause_fail`、`resume_fail`。空列表在 preview 会报错，在 0.0.1 表示不限状态。
+  - `next_token`（选填，`str | None`）分页游标不保证跨版本通用。
+
+**出参**
+
+- **新增**
+  - `page.code`（必返，`str`）本页结果码。
+  - `page.message`（必返，`str`）本页结果消息。
+  - `page.max_results`（必返，`int`）本页最多返回的实例数。
+  - `item.template_name`（可缺，`str`）模板名称。
+  - `item.snapshot_id`（可缺，`str`）源快照 ID。
+  - `item.pause_mode`（暂停完成后可返回，`str`）`full` 表示同时保存内存和文件系统，`filesystem` 表示仅保存文件系统。
+  - `item.resource_tags`（可缺，`list[ResourceTagInfo]`）实例的资源标签。
+    - `tag_key`（每项必返，`str`）标签键。
+    - `tag_value`（每项必返，`str`）标签值。
+  - `item.created_at`（可缺，`str`）创建时间，RFC 3339 格式。
+  - `item.updated_at`（可缺，`str`）更新时间，RFC 3339 格式。
+  - `item.timeout`（可缺，`int`）总时长，单位为秒。
+  - `item.idle_timeout`（可缺，`int`）空闲时限，单位为秒。
+  - `item.paused_retention`（可缺，`int`）暂停后的保留时长，单位为秒。
+- **调整**
+  - `page.request_id`（必返，`str`）本页请求 ID。preview 可能缺失。
+  - `item.state`（必返，`str`）新增 `pausing`、`resuming`、`pause_fail`、`resume_fail`。
+  - `item.team_id`（必返，`str`）所属 Team ID。preview 可能缺失。
+  - `item.on_timeout`（必返，`str`）preview 可能缺失。`kill`、`pause` 以外新增 `pause_filesystem`。
+  - `item.auto_resume`（必返，`bool`）是否允许流量自动恢复完整暂停的实例。preview 可能缺失。
+  - `item.template_id`（可缺，`str`）preview 可能返回模板名，0.0.1 返回模板 ID。
+  - `item.cpu`（可缺，`int | float`）vCPU 核数从仅整数扩展为可含小数。
+  - `item.memory_size`（可缺，`int`）内存容量，单位为 MB。preview 仅在原始容量能精确换算为 32 位整数 MB 时返回。
+  - `item.disk_size`（可缺，`int`）磁盘容量，单位为 MB。preview 仅在原始容量能精确换算为 32 位整数 MB 时返回。
+  - `item.extra_fields`（始终可读，`dict`）preview 可含 `alias`、`clientID`、`envdVersion` 和以 MiB 计的 `memoryMB`、`diskSizeMB`。0.0.1 未约定这些键。
+
+</td>
+</tr>
+<tr>
+<td valign="top"><code>client.Sandbox.update</code></td>
+<td>
+
+**入参**
+
+- **新增**
+  - `idle_timeout`（选填，`int | None`）空闲时限，单位为秒。至少为 1，须小于有效总时长。`None` 清除显式设置，省略保留当前值。
+  - `volume_mounts`（选填，`list[dict]`）完整挂载列表，1–50 项。原有项和顺序须保留，新项加在末尾，挂载路径不能重复。
+    - `name`（每项必填，`str`）当前 Team 的卷名，至少 1 个字符。
+    - `path`（每项必填，`str`）实例内的绝对挂载路径。
+- **调整**
+  - `sandbox_id`（必填，`str`）0.0.1 只接受该 Team 中由新版控制接口创建且正在运行的实例。暂停实例后更新 `timeout`，preview 可返回 404，0.0.1 对符合来源要求的暂停实例返回 409。
+  - `timeout`（选填，`int`）1–604740 秒，可与 `network` 同时传入。1–59 秒按 60 秒计算，须大于同时传入或已有的 `idle_timeout`。
+  - `network`（选填，`dict`）可与 `timeout` 同时传入，preview 每次只能更新一项。
+
+**出参**
+
+- **新增**
+  - `info.sandbox_id`（必返，`str`）实例 ID。
+  - `info.team_id`（必返，`str`）所属 Team ID。
+  - `info.state`（必返，`str`）实例当前状态。
+  - `info.on_timeout`（必返，`str`）到期动作，`kill`、`pause` 或 `pause_filesystem`。
+  - `info.auto_resume`（必返，`bool`）是否允许流量自动恢复完整暂停的实例。
+  - `info.template_id`（可缺，`str`）模板 ID。
+  - `info.cpu`（可缺，`int | float`）vCPU 核数，可含小数。
+  - `info.memory_size`（可缺，`int`）内存容量，单位为 MB。
+  - `info.disk_size`（可缺，`int`）磁盘容量，单位为 MB。
+  - `info.started_at`（可缺，`str`）启动时间，RFC 3339 格式。
+  - `info.end_at`（可缺，`str`）预计到期时间，RFC 3339 格式。
+  - `info.metadata`（可缺，`dict[str, str]`）实例的用户元数据。
+  - `info.network`（可缺，`SandboxNetworkInfo`）实例的网络配置。
+  - `info.template_name`（可缺，`str`）模板名称。
+  - `info.snapshot_id`（可缺，`str`）源快照 ID。
+  - `info.pause_mode`（暂停完成后可返回，`str`）`full` 表示同时保存内存和文件系统，`filesystem` 表示仅保存文件系统。
+  - `info.resource_tags`（可缺，`list[ResourceTagInfo]`）实例的资源标签。
+    - `tag_key`（每项必返，`str`）标签键。
+    - `tag_value`（每项必返，`str`）标签值。
+  - `info.created_at`（可缺，`str`）创建时间，RFC 3339 格式。
+  - `info.updated_at`（可缺，`str`）更新时间，RFC 3339 格式。
+  - `info.timeout`（可缺，`int`）总时长，单位为秒。
+  - `info.idle_timeout`（可缺，`int`）空闲时限，单位为秒。
+  - `info.paused_retention`（可缺，`int`）暂停后的保留时长，单位为秒。
+  - `info.api_metadata.envelope_fields["code"]`（必返，`str`）结果码。
+  - `info.api_metadata.envelope_fields["message"]`（必返，`str`）结果消息。
+  - `info.api_metadata.envelope_fields["requestId"]`（必返，`str`）请求 ID。
+
+</td>
+</tr>
+<tr>
+<td valign="top"><code>client.Sandbox.pause</code></td>
+<td>
+
+**入参**
+
+- **调整**
+  - `memory`（选填，`bool`）preview 可省略或传 `True`。0.0.1 在模板支持时还可传 `False`，仅保存文件系统。
+
+**出参**
+
+- **调整**
+  - `result.code`（必返，`str`）preview 的空结果 `{}` 上为 `None`。0.0.1 必含字典键 `"code"`。
+  - `result.message`（必返，`str`）preview 的空结果 `{}` 上为 `None`。0.0.1 必含字典键 `"message"`。
+  - `result.request_id`（必返，`str`）preview 的空结果 `{}` 上仍可能读到请求 ID。0.0.1 必含字典键 `"request_id"`。
+
+</td>
+</tr>
+<tr>
+<td valign="top"><code>client.Sandbox.kill</code></td>
+<td>
+
+**出参**
+
+- **调整**
+  - `result.code`（必返，`str`）preview 的空结果 `{}` 上为 `None`。0.0.1 必含字典键 `"code"`。
+  - `result.message`（必返，`str`）preview 的空结果 `{}` 上为 `None`。0.0.1 必含字典键 `"message"`。
+  - `result.request_id`（必返，`str`）preview 的空结果 `{}` 上仍可能读到请求 ID。0.0.1 必含字典键 `"request_id"`。
+
+</td>
+</tr>
+<tr>
+<td valign="top"><code>client.Sandbox.allocate_l4_endpoint</code></td>
+<td>
+
+**入参**
+
+- **调整**
+  - `sandbox_id`（必填，`str`）preview 要求 Team API Key 有 `sandbox-endpoint:allocate` 权限。0.0.1 使用有权为该实例分配私网端口的 RAM 身份。
+
+**出参**
+
+- **新增**
+  - `result.api_metadata.envelope_fields["code"]`（必返，`str`）结果码。
+  - `result.api_metadata.envelope_fields["message"]`（必返，`str`）结果消息。
+  - `result.api_metadata.envelope_fields["requestId"]`（必返，`str`）请求 ID。
+
+</td>
+</tr>
+<tr>
+<td valign="top"><code>client.Template.create</code></td>
+<td>
+
+**入参**
+
+- **新增**
+  - `client_token`（选填，非空 `str`）创建请求的去重标识。支持去重的地域从首次受理起保留 24 小时。
+
+**出参**
+
+- **新增**
+  - `result.template.name`（必返，`str`）模板名称。
+  - `result.template.team_id`（必返，`str`）所属 Team ID。
+  - `result.template.resource_tags`（必返，`list[TemplateInfoResourceTagsItem]`）资源标签。没有标签时为 `[]`。
+    - `tag_key`（每项必返，`str`）标签键。
+    - `tag_value`（每项必返，`str`）标签值。
+  - `result.template.status`（必返，`PublicTemplateStatusInfo`）模板状态。
+    - `state`（必返，`str`）取 `building`、`ready`、`updating`、`updateFailed` 或 `error`。
+    - `finished_at`（可缺，`str`）UTC RFC 3339 完成时间。仅在已就绪、更新失败或首次构建失败且已记录时间时返回。
+    - `reason`（可缺，`PublicTemplateStatusReasonInfo`）状态原因。
+      - `message`（可缺，`str`）原因说明。
+      - `step`（可缺，`str`）对应步骤。
+  - `result.template.qos`（普通模板必返，`str`）模板套餐，取 `economy`、`default` 或 `performance`。Layer 模板省略。
+  - `result.template.template_type`（可缺，`str`）普通模板约定返回 `default`，SDK 也接受字段缺失。Layer 模板必返 `layer`。
+  - `result.template.team_name`（可缺，`str`）所属 Team 名称。
+  - `result.template.resource_group_id`（可缺，`str`）资源组 ID。
+  - `result.template.created_time`（可缺，`str`）创建时间，UTC RFC 3339 格式。
+  - `result.template.runtime_config`（可缺，`PublicTemplateRuntimeConfigInfo`）运行配置。
+  - `result.template.build_config`（可缺，`PublicTemplateBuildConfigInfo`）构建配置。
+- **调整**
+  - `result.code`（`str`）可缺 → 必返。
+  - `result.message`（`str`）可缺 → 必返。
+  - `result.request_id`（`str`）可缺 → 必返。
+
+</td>
+</tr>
+<tr>
+<td valign="top"><code>client.Template.get_info</code></td>
+<td>
+
+**出参**
+
+- **新增**
+  - `result.template.qos`（普通模板必返，`str`）套餐，取 `economy`、`default` 或 `performance`。
+- **调整**
+  - `result.template.name`（`str`）模板名称，可缺 → 必返。
+  - `result.template.resource_tags`（`list[TemplateInfoResourceTagsItem]`）标签列表，可缺 → 必返。无标签时为 `[]`。
+  - `result.template.status`（`PublicTemplateStatusInfo`）可缺 → 必返，可以直接读取 `state`。
+  - `result.template.template_type`（普通模板，`str`）preview 必返 `default`。0.0.1 仍约定返回 `default`，SDK 也接受字段缺失。
+  - `result.code`（`str`）可缺 → 必返。
+  - `result.message`（`str`）可缺 → 必返。
+  - `result.request_id`（`str`）可缺 → 必返。
+
+</td>
+</tr>
+<tr>
+<td valign="top"><code>client.Template.list</code></td>
+<td>
+
+**入参**
+
+- **调整**
+  - `next_token`（选填，`str | None`）两版的分页游标不保证通用。
+
+**出参**
+
+- **新增**
+  - `item.qos`（普通模板必返，`str`）套餐，取 `economy`、`default` 或 `performance`。
+- **调整**
+  - `item.name`（`str`）模板名称，可缺 → 必返。
+  - `item.resource_tags`（`list[TemplateInfoResourceTagsItem]`）标签列表，可缺 → 必返。无标签时为 `[]`。
+  - `item.status`（`PublicTemplateStatusInfo`）可缺 → 必返，可以直接读取 `state`。
+  - `item.template_type`（普通模板，`str`）preview 必返 `default`。0.0.1 仍约定返回 `default`，SDK 也接受字段缺失。
+  - `page.max_results`（`int`）每页数量上限，必返 → 可缺。
+
+</td>
+</tr>
+<tr>
+<td valign="top"><code>client.Template.update</code></td>
+<td>
+
+**入参**
+
+- **新增**
+  - `qos`（选填，`str | None`）仅普通模板可传，须单独更新。取 `economy`、`default` 或 `performance`。`None` 恢复使用 Team 的套餐。
+- **调整**
+  - `template_id`（必填，`str`）所需权限由读取和更新改为仅更新。传 Layer 模板 ID 时，异常由 `PreviewUnsupportedError` 改为 `CloudApiError`。
+  - `runtime_config`（选填，`dict | None`）整项或下列字段新增支持 `None`，清除对应的自定义配置。省略保留原值。
+    - `cpu`（选填，`float | None`）CPU 核数，取正整数。
+    - `memory_size`（选填，`int | None`）内存容量，至少 1 MB。
+    - `disk_size`（选填，`int | None`）磁盘容量，至少 1 MB。
+    - `allow_internet_access`（选填，`bool | None`）是否允许访问公网。
+    - `allowed_vpcs`（选填，`list[str] | None`）允许访问的 VPC ID 列表。`[]` 清空列表。
+    - `egress_vpc_config`（选填，`dict | None`）出站 VPC 配置。
+      - `vpc_id`（选填，`str | None`）VPC ID。
+      - `v_switch_ids`（选填，`list[str] | None`）交换机 ID 列表。
+      - `security_group_id`（选填，`str | None`）安全组 ID。
+      - `role`（选填，`str | None`）VPC 访问角色。
+    - `log_config`（选填，`dict | None`）日志配置。
+      - `project`（选填，`str | None`）日志项目名。
+      - `logstore`（选填，`str | None`）日志库名。
+  - `build_config`（选填，`dict | None`）整项或下列字段新增支持 `None`，清除对应的可修改配置。省略保留原值。
+    - `image`（选填，`str | None`）镜像地址。
+    - `start_command`（选填，`str | None`）启动命令。
+    - `ready_command`（选填，`str | None`）就绪检查命令。
+    - `steps`（选填，`list[TemplateBuildStepOptions] | None`）构建步骤。
+    - `install_storage_clients`（选填，`bool | None`）是否安装存储客户端。
+    - `network_config`（选填，`dict | None`）构建时使用的网络。
+      - `vpc_id`（选填，`str | None`）VPC ID。
+      - `v_switch_id`（选填，`str | None`）交换机 ID。
+      - `security_group_id`（选填，`str | None`）安全组 ID。
+    - `registry_config`（选填，`dict | None`）镜像仓库配置。
+      - `auth_config`（选填，`dict | None`）仓库凭据。
+        - `user_name`（选填，`str | None`）用户名。
+        - `password`（选填，`str | None`）密码。
+      - `cert_config`（选填，`dict | None`）仓库证书配置。
+        - `insecure`（选填，`bool | None`）是否允许不安全的镜像仓库连接。
+
+**出参**
+
+- **新增**
+  - `result.template.name`（必返，`str`）模板名称。
+  - `result.template.team_id`（必返，`str`）所属 Team ID。
+  - `result.template.resource_tags`（必返，`list[TemplateInfoResourceTagsItem]`）资源标签。没有标签时为 `[]`。
+    - `tag_key`（每项必返，`str`）标签键。
+    - `tag_value`（每项必返，`str`）标签值。
+  - `result.template.status`（必返，`PublicTemplateStatusInfo`）模板状态。
+    - `state`（必返，`str`）取 `building`、`ready`、`updating`、`updateFailed` 或 `error`。
+    - `finished_at`（可缺，`str`）UTC RFC 3339 完成时间。仅在已就绪、更新失败或首次构建失败且已记录时间时返回。
+    - `reason`（可缺，`PublicTemplateStatusReasonInfo`）状态原因。
+      - `message`（可缺，`str`）原因说明。
+      - `step`（可缺，`str`）对应步骤。
+  - `result.template.qos`（必返，`str`）模板套餐，取 `economy`、`default` 或 `performance`。
+  - `result.template.template_type`（可缺，`str`）普通模板约定返回 `default`，SDK 也接受字段缺失。
+  - `result.template.team_name`（可缺，`str`）所属 Team 名称。
+  - `result.template.resource_group_id`（可缺，`str`）资源组 ID。
+  - `result.template.created_time`（可缺，`str`）创建时间，UTC RFC 3339 格式。
+  - `result.template.runtime_config`（可缺，`PublicTemplateRuntimeConfigInfo`）运行配置。
+  - `result.template.build_config`（可缺，`PublicTemplateBuildConfigInfo`）构建配置。
+- **调整**
+  - `result.code`（`str`）可缺 → 必返。
+  - `result.message`（`str`）可缺 → 必返。
+  - `result.request_id`（`str`）可缺 → 必返。
+
+</td>
+</tr>
+<tr>
+<td valign="top"><code>client.Template.delete</code></td>
+<td>
+
+**入参**
+
+- **调整**
+  - `template_id`（必填，`str`）所需权限由读取和删除改为仅删除。
+
+**出参**
+
+- **调整**
+  - `result["code"]`（`str`）字典键由可缺改为必有。
+  - `result["message"]`（`str`）字典键由可缺改为必有。
+  - `result["request_id"]`（`str`）字典键由可缺改为必有。
+
+</td>
+</tr>
+<tr>
+<td valign="top"><code>client.Team.create</code></td>
+<td>
+
+**入参**
+
+- **新增**
+  - `qos`（选填，`str`）团队套餐，取 `economy`、`default` 或 `performance`。
+
+**出参**
+
+- **调整**
+  - `result.code`（`str`）可缺 → 必返。
+  - `result.message`（`str`）可缺 → 必返。
+  - `result.request_id`（`str`）可缺 → 必返。
+
+</td>
+</tr>
+<tr>
+<td valign="top"><code>client.Team.get_info</code></td>
+<td>
+
+**出参**
+
+- **调整**
+  - `result.code`（`str`）可缺 → 必返。
+  - `result.message`（`str`）可缺 → 必返。
+  - `result.request_id`（`str`）可缺 → 必返。
+
+</td>
+</tr>
+<tr>
+<td valign="top"><code>client.Team.list</code></td>
+<td>
+
+**入参**
+
+- **新增**
+  - `qos`（选填，`str`）按团队套餐筛选，取 `economy`、`default` 或 `performance`。
+- **调整**
+  - `next_token`（选填，`str | None`）升级后须使用本版返回的游标。preview 最多支持 10,000 页。
+
+**出参**
+
+- **删除**
+  - `pages.last_metadata.envelope_fields["pageNumber"]`（`int`）页码。
+  - `pages.last_metadata.envelope_fields["pageSize"]`（`int`）每页数量。
+  - `pages.last_metadata.envelope_fields["total"]`（`int`）总数。
+- **调整**
+  - `page.total`（`int`）团队总数，必返 → 可缺。
+  - `page.max_results`（`int`）每页数量上限，必返 → SDK 允许缺失。服务约定在游标分页时返回。
+
+</td>
+</tr>
+<tr>
+<td valign="top"><code>client.Team.update</code></td>
+<td>
+
+**入参**
+
+- **新增**
+  - `qos`（选填，`str`）团队套餐，取 `economy`、`default` 或 `performance`。
+
+**出参**
+
+- **调整**
+  - `result.code`（`str`）可缺 → 必返。
+  - `result.message`（`str`）可缺 → 必返。
+  - `result.request_id`（`str`）可缺 → 必返。
+
+</td>
+</tr>
+<tr>
+<td valign="top"><code>client.Team.delete</code></td>
+<td>
+
+**出参**
+
+- **调整**
+  - `result["code"]`（`str`）字典键由可缺改为必有。
+  - `result["message"]`（`str`）字典键由可缺改为必有。
+  - `result["request_id"]`（`str`）字典键由可缺改为必有。
+
+</td>
+</tr>
+<tr>
+<td valign="top"><code>client.ApiKey.create</code></td>
+<td>
+
+**出参**
+
+- **调整**
+  - `result.api_key.team_id`（`str`）所属 Team ID，必返 → 可缺。
+  - `result.code`（`str`）可缺 → 必返。
+  - `result.message`（`str`）可缺 → 必返。
+  - `result.request_id`（`str`）可缺 → 必返。
+
+</td>
+</tr>
+<tr>
+<td valign="top"><code>client.ApiKey.get_info</code></td>
+<td>
+
+**出参**
+
+- **调整**
+  - `result.api_key.team_id`（`str`）所属 Team ID，必返 → 可缺。
+  - `result.code`（`str`）可缺 → 必返。
+  - `result.message`（`str`）可缺 → 必返。
+  - `result.request_id`（`str`）可缺 → 必返。
+
+</td>
+</tr>
+<tr>
+<td valign="top"><code>client.ApiKey.list</code></td>
+<td>
+
+**入参**
+
+- **调整**
+  - `max_results`（选填，`int`）preview 限 1–100。0.0.1 SDK 接受有符号 32 位整数，服务决定实际页大小。
+  - `next_token`（选填，`str | None`）升级后须使用本版返回的游标。preview 最多支持 10,000 页。
+
+**出参**
+
+- **删除**
+  - `pages.last_metadata.envelope_fields["pageNumber"]`（`int`）页码。
+  - `pages.last_metadata.envelope_fields["pageSize"]`（`int`）每页数量。
+  - `pages.last_metadata.envelope_fields["total"]`（`int`）总数。
+- **调整**
+  - `item.team_id`（`str`）所属 Team ID，必返 → 可缺。
+  - `page.max_results`（`int`）每页数量上限，必返 → 可缺。
+
+</td>
+</tr>
+<tr>
+<td valign="top"><code>client.ApiKey.update</code></td>
+<td>
+
+**入参**
+
+- **调整**
+  - `api_key_id`（必填，`str`）对目标 API Key 所需的权限由读取和更新改为仅更新。
+
+**出参**
+
+- **调整**
+  - `result.api_key.team_id`（`str`）所属 Team ID，必返 → 可缺。
+  - `result.code`（`str`）可缺 → 必返。
+  - `result.message`（`str`）可缺 → 必返。
+  - `result.request_id`（`str`）可缺 → 必返。
+
+</td>
+</tr>
+<tr>
+<td valign="top"><code>client.ApiKey.reset</code></td>
+<td>
+
+**入参**
+
+- **调整**
+  - `api_key_id`（必填，`str`）对目标 API Key 所需的权限由读取和重置改为仅重置。
+
+**出参**
+
+- **调整**
+  - `result.api_key.team_id`（`str`）所属 Team ID，必返 → 可缺。
+  - `result.code`（`str`）可缺 → 必返。
+  - `result.message`（`str`）可缺 → 必返。
+  - `result.request_id`（`str`）可缺 → 必返。
+
+</td>
+</tr>
+<tr>
+<td valign="top"><code>client.ApiKey.delete</code></td>
+<td>
+
+**入参**
+
+- **调整**
+  - `api_key_id`（必填，`str`）对目标 API Key 所需的权限由读取和删除改为仅删除。
+
+**出参**
+
+- **调整**
+  - `result["code"]`（`str`）字典键由可缺改为必有。
+  - `result["message"]`（`str`）字典键由可缺改为必有。
+  - `result["request_id"]`（`str`）字典键由可缺改为必有。
+
+</td>
+</tr>
+<tr>
+<td valign="top"><code>client.Quota.get_info</code></td>
+<td>
+
+**出参**
+
+- **调整**
+  - `result.code`（`str`）可缺 → 必返。
+  - `result.message`（`str`）可缺 → 必返。
+  - `result.request_id`（`str`）可缺 → 必返。
+
+</td>
+</tr>
+<tr>
+<td valign="top"><code>client.Quota.update</code></td>
+<td>
+
+**入参**
+
+- **调整**
+  - `memory_size`（选填，`int`，MB）正数由 1024 的倍数改为 1–2,147,483,647 之间的任一整数。两版均可传 `0`，或与 `cpu=-1` 一起传 `-1`。
+
+**出参**
+
+- **调整**
+  - `result.usage`（`QuotaUsageInfo`）已用配额，可缺 → 必返。
+  - `result.code`（`str`）可缺 → 必返。
+  - `result.message`（`str`）可缺 → 必返。
+  - `result.request_id`（`str`）可缺 → 必返。
+
+</td>
+</tr>
+<tr>
+<td valign="top"><code>client.Quota.delete</code></td>
+<td>
+
+**出参**
+
+- **调整**
+  - `result["code"]`（`str`）字典键由可缺改为必有。
+  - `result["message"]`（`str`）字典键由可缺改为必有。
+  - `result["request_id"]`（`str`）字典键由可缺改为必有。
+
+</td>
+</tr>
+<tr>
+<td valign="top"><code>client.Volume.create</code></td>
+<td>
+
+**出参**
+
+- **调整**
+  - `result.volume.oss_volume_config` 返回该配置时
+    - `endpoint`（`str`）可缺 → 必返。
+  - `result.volume.agentic_bucket_volume_config` 返回该配置时
+    - `agentic_bucket`（`str`）可缺 → 必返。
+    - `bucket_name`（`str`）可缺 → 必返。
+    - `endpoint`（`str`）可缺 → 必返。
+  - `result.volume.juice_fs_volume_config` 返回该配置时
+    - `name`（`str`）可缺 → 必返。
+    - `base_url`（`str`）可缺 → 必返。
+  - `result.code`（`str`）可缺 → 必返。
+  - `result.message`（`str`）可缺 → 必返。
+  - `result.request_id`（`str`）可缺 → 必返。
+
+</td>
+</tr>
+<tr>
+<td valign="top"><code>client.Volume.get_info</code></td>
+<td>
+
+**出参**
+
+- **调整**
+  - `result.volume.oss_volume_config` 返回该配置时
+    - `endpoint`（`str`）可缺 → 必返。
+  - `result.volume.agentic_bucket_volume_config` 返回该配置时
+    - `agentic_bucket`（`str`）可缺 → 必返。
+    - `bucket_name`（`str`）可缺 → 必返。
+    - `endpoint`（`str`）可缺 → 必返。
+  - `result.volume.juice_fs_volume_config` 返回该配置时
+    - `name`（`str`）可缺 → 必返。
+    - `base_url`（`str`）可缺 → 必返。
+  - `result.code`（`str`）可缺 → 必返。
+  - `result.message`（`str`）可缺 → 必返。
+  - `result.request_id`（`str`）可缺 → 必返。
+
+</td>
+</tr>
+<tr>
+<td valign="top"><code>client.Volume.list</code></td>
+<td>
+
+**出参**
+
+- **调整**
+  - `item.team_id`（`str`）必返 → 可缺。
+  - `item.oss_volume_config` 返回该配置时
+    - `endpoint`（`str`）可缺 → 必返。
+  - `item.agentic_bucket_volume_config` 返回该配置时
+    - `agentic_bucket`（`str`）可缺 → 必返。
+    - `bucket_name`（`str`）可缺 → 必返。
+    - `endpoint`（`str`）可缺 → 必返。
+  - `item.juice_fs_volume_config` 返回该配置时
+    - `name`（`str`）可缺 → 必返。
+    - `base_url`（`str`）可缺 → 必返。
+
+</td>
+</tr>
+<tr>
+<td valign="top"><code>client.Volume.update</code></td>
+<td>
+
+**入参**
+
+- **调整**
+  - `role`（选填，`str | None`）preview 要求与 `vpc_config` 同传具体值。0.0.1 可单独传入，也可传 `None`。
+  - `vpc_config`（选填，`dict | None`）preview 要求与 `role` 同传具体值。0.0.1 可单独传入，也可传 `None`。传字典时须填以下字段。
+    - `vpc_id`（必填，`str`）VPC ID。
+    - `security_group_id`（必填，`str`）安全组 ID。
+    - `v_switch_ids`（必填，`list[str]`）交换机 ID，至少一项。
+
+**出参**
+
+- **调整**
+  - `result.volume.oss_volume_config` 返回该配置时
+    - `endpoint`（`str`）可缺 → 必返。
+  - `result.volume.agentic_bucket_volume_config` 返回该配置时
+    - `agentic_bucket`（`str`）可缺 → 必返。
+    - `bucket_name`（`str`）可缺 → 必返。
+    - `endpoint`（`str`）可缺 → 必返。
+  - `result.volume.juice_fs_volume_config` 返回该配置时
+    - `name`（`str`）可缺 → 必返。
+    - `base_url`（`str`）可缺 → 必返。
+  - `result.code`（`str`）可缺 → 必返。
+  - `result.message`（`str`）可缺 → 必返。
+  - `result.request_id`（`str`）可缺 → 必返。
+
+</td>
+</tr>
+<tr>
+<td valign="top"><code>client.Volume.delete</code></td>
+<td>
+
+**出参**
+
+- **调整**
+  - `result["code"]`（`str`）字典键由可缺改为必有。
+  - `result["message"]`（`str`）字典键由可缺改为必有。
+  - `result["request_id"]`（`str`）字典键由可缺改为必有。
+
+</td>
+</tr>
+<tr>
+<td valign="top"><code>client.Snapshot.create</code></td>
+<td>
+
+**入参**
+
+- **新增**
+  - `snapshot_retention`（选填，`int`，秒）本次快照的保留时长，取有符号 64 位整数。省略时沿用现有策略，自定义时长需地域支持。
+  - `client_token`（选填，非空 `str`）创建请求的去重标识。支持去重的地域从首次受理起保留 24 小时。
+- **调整**
+  - `sandbox_id`（必填，`str`）preview 可用其创建的二代实例 ID。0.0.1 的接口约定仅接受同一 Team 内由新版控制接口创建的实例 ID。
+
+**出参**
+
+- **调整**
+  - `result.code`（`str`）可缺 → 必返。
+  - `result.message`（`str`）可缺 → 必返。
+  - `result.request_id`（`str`）可缺 → 必返。
+
+</td>
+</tr>
+<tr>
+<td valign="top"><code>client.Snapshot.get_info</code></td>
+<td>
+
+**出参**
+
+- **调整**
+  - `result.code`（`str`）可缺 → 必返。
+  - `result.message`（`str`）可缺 → 必返。
+  - `result.request_id`（`str`）可缺 → 必返。
+
+</td>
+</tr>
+<tr>
+<td valign="top"><code>client.Snapshot.list</code></td>
+<td>
+
+**入参**
+
+- **调整**
+  - `next_token`（选填，`str | None`）0.0.1 的游标须与账号、Team 及筛选条件匹配。
+  - `max_results`（选填，`int`）preview 服务每页最多 100 项。0.0.1 SDK 接受有符号 32 位整数，每页上限由服务决定。
+
+**出参**
+
+- **调整**
+  - `item.team_id`（`str`）必返 → 可缺。
+
+</td>
+</tr>
+<tr>
+<td valign="top"><code>client.Snapshot.delete</code></td>
+<td>
+
+**入参**
+
+- **调整**
+  - `snapshot_id`（必填，`str`）快照已过期且记录仍在时，preview 允许删除。0.0.1 的接口约定抛出 `CloudApiError`（404）。
+
+**出参**
+
+- **调整**
+  - `result["code"]`（`str`）字典键由可缺改为必有。
+  - `result["message"]`（`str`）字典键由可缺改为必有。
+  - `result["request_id"]`（`str`）字典键由可缺改为必有。
+
+</td>
+</tr>
+<tr>
+<td valign="top"><code>client.TemplateCache.create</code></td>
+<td>
+
+**出参**
+
+- **调整**
+  - `result.code`（`str`）可缺 → 必返。
+  - `result.message`（`str`）可缺 → 必返。
+  - `result.request_id`（`str`）可缺 → 必返。
+
+</td>
+</tr>
+<tr>
+<td valign="top"><code>client.TemplateCache.get_info</code></td>
+<td>
+
+**出参**
+
+- **调整**
+  - `result.code`（`str`）可缺 → 必返。
+  - `result.message`（`str`）可缺 → 必返。
+  - `result.request_id`（`str`）可缺 → 必返。
+
+</td>
+</tr>
+<tr>
+<td valign="top"><code>client.TemplateCache.list</code></td>
+<td>
+
+**入参**
+
+- **调整**
+  - `max_results`（选填，`int`）preview 服务每页最多 100 项。0.0.1 SDK 接受有符号 32 位整数，每页上限由服务决定。
+
+**出参**
+
+- **调整**
+  - `item.team_id`（`str`）必返 → 可缺。
+
+</td>
+</tr>
+<tr>
+<td valign="top"><code>client.TemplateCache.delete</code></td>
+<td>
+
+**出参**
+
+- **调整**
+  - `result["code"]`（`str`）字典键由可缺改为必有。
+  - `result["message"]`（`str`）字典键由可缺改为必有。
+  - `result["request_id"]`（`str`）字典键由可缺改为必有。
+
+</td>
+</tr>
+<tr>
+<td valign="top"><code>client.WarmPool.create</code></td>
+<td>
+
+**出参**
+
+- **调整**
+  - `result.code`（`str`）可缺 → 必返。
+  - `result.message`（`str`）可缺 → 必返。
+  - `result.request_id`（`str`）可缺 → 必返。
+
+</td>
+</tr>
+<tr>
+<td valign="top"><code>client.WarmPool.get_info</code></td>
+<td>
+
+**出参**
+
+- **调整**
+  - `result.code`（`str`）可缺 → 必返。
+  - `result.message`（`str`）可缺 → 必返。
+  - `result.request_id`（`str`）可缺 → 必返。
+
+</td>
+</tr>
+<tr>
+<td valign="top"><code>client.WarmPool.list</code></td>
+<td>
+
+**出参**
+
+- **调整**
+  - `item.team_id`（`str`）必返 → 可缺。
+  - `page.next_token`（`str | None`）最后一页在 preview 可为 `UNSET`。0.0.1 必返 `None`。
+
+</td>
+</tr>
+<tr>
+<td valign="top"><code>client.WarmPool.update</code></td>
+<td>
+
+**出参**
+
+- **调整**
+  - `result.code`（`str`）可缺 → 必返。
+  - `result.message`（`str`）可缺 → 必返。
+  - `result.request_id`（`str`）可缺 → 必返。
+
+</td>
+</tr>
+<tr>
+<td valign="top"><code>client.WarmPool.delete</code></td>
+<td>
+
+**出参**
+
+- **调整**
+  - `result["code"]`（`str`）字典键由可缺改为必有。
+  - `result["message"]`（`str`）字典键由可缺改为必有。
+  - `result["request_id"]`（`str`）字典键由可缺改为必有。
+
+</td>
+</tr>
+</tbody>
+</table>

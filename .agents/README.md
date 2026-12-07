@@ -2,6 +2,7 @@
 
 | Task | Current entry |
 | --- | --- |
+| Per-field input and output lists in the migration table | [Decision](notes/implemented/process/2026-12-07-migration-parameter-lists.md), [checks](evidence/verify/2026-12-07-migration-parameter-lists.md) |
 | December SDK user guide by method, argument and result | [Decision](notes/implemented/process/2026-12-07-public-method-guide-target.md), [checks](evidence/verify/2026-12-07-public-method-guide-target.md) |
 | Early release-branch guides and distribution license | [Decision](notes/implemented/process/2026-12-07-release-usage-review.md), [branch-specific checks](evidence/verify/2026-12-07-release-usage-review.md) |
 | Release-branch user guides and migration by Python method | [Decision](notes/implemented/process/2026-12-07-public-method-guide-release.md), [checks](evidence/verify/2026-12-07-public-method-guide-release.md) |
