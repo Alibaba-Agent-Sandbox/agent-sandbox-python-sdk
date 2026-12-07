@@ -238,7 +238,8 @@ def _finish(action, options, native, request, page_prefix, response):
     _guard_scope(action, options, payload, metadata)
     response_type, shape = next(iter(OPERATIONS[action]["responses"].values()))
     data = _response_fields(payload, shape, metadata)
-    if "requestId" in _expanded(shape, "Target").get("properties", {}) and isinstance(metadata.request_id, str):
+    if (response_type != "OperationSuccessResult" and isinstance(metadata.request_id, str)
+            and "requestId" in _expanded(shape, "Target").get("properties", {})):
         data.setdefault("requestId", metadata.request_id)
     if "apiKey" in data:
         # Some older gateways put the verified key's network rules on its envelope.

@@ -1,10 +1,13 @@
 """Exercise preview's public Sandbox lifecycle against the current Express gateway.
 
-Requires the official POP credential chain, SDK_ACCEPTANCE_READ_TEAM_ID for an
-authorized Team and E2B_API_KEY from that Team. The latter also provides an
+Requires the official POP credential chain, SDK_ACCEPTANCE_READ_TEAM_ID and
+SDK_ACCEPTANCE_READ_TEMPLATE_ID for a ready second-generation template, plus
+E2B_API_KEY from that Team. The latter also provides an
 independent cleanup path. Only uniquely marked Sandboxes created here are owned.
 Run with --output followed by a new report filename. Each mode creates one
-short-lived, private base Sandbox. No API keys are created or changed.
+short-lived private Sandbox. To exercise the private TCP endpoint, run from a
+host in the ingress VPC and supply SDK_ACCEPTANCE_L4_INGRESS_VPC as a JSON object
+with vpc_id, v_switch_ids and security_group_id. No API keys are created or changed.
 """
 import argparse
 import asyncio
@@ -16,6 +19,7 @@ from pathlib import Path
 import re
 import secrets
 import shlex
+import socket
 import ssl
 import sys
 import time
@@ -65,7 +69,8 @@ def safe_error(error):
 ASSERTIONS = {"Team key match", "current bound handle", "owned identity and metadata", "running detail",
               "list state and ownership", "list search exhausted", "envd ready", "command output",
               "current empty mutation result", "egress policy effect", "egress baseline", "timeout reflected",
-              "expected 404", "paused detail", "reconnected handle", "own resource cleanup"}
+              "expected 404", "paused detail", "reconnected handle", "own resource cleanup",
+              "owned ready template", "assigned TCP endpoint", "private TCP response"}
 
 
 def validate_team(client, team, reference):
@@ -101,7 +106,7 @@ class Checks:
 
 
 def accepted(value):
-    require(isinstance(value, models.OperationSuccessResult) and value.api_metadata.status_code == 204,
+    require(isinstance(value, models.OperationSuccessResult) and value.api_metadata.status_code in (200, 204),
             "current empty mutation result")
     return {"http": value.api_metadata.status_code}
 
@@ -229,7 +234,51 @@ async def verify_egress(sb, steps):
     require(successful(restored_outcomes), "egress baseline")
 
 
-async def scenario(mode, pop, team, ref_key, raw, steps, current_info):
+async def verify_l4(sb, steps):
+    # An application marker distinguishes this sandbox's listener from any other route.
+    marker = secrets.token_hex(16)
+    internal_port = 18081
+    script = (
+        "import socket,sys\n"
+        "with socket.socket() as listener:\n"
+        " listener.bind(('', int(sys.argv[1])))\n"
+        " listener.listen(1)\n"
+        " listener.settimeout(35)\n"
+        " conn, _ = listener.accept()\n"
+        " with conn: conn.sendall(sys.argv[2].encode() + b'\\n')\n"
+    )
+    def endpoint_info(endpoint):
+        require(isinstance(endpoint, models.L4EndpointInfo) and endpoint.host and 1 <= endpoint.port <= 65535
+                and endpoint.internal_port == internal_port and endpoint.protocol == "tcp", "assigned TCP endpoint")
+        return {"type": type(endpoint).__name__, "http": endpoint.api_metadata.status_code,
+                "internal_port": endpoint.internal_port, "port": endpoint.port, "protocol": endpoint.protocol}
+
+    endpoint = await steps.run("allocate_l4_endpoint", lambda: sb.allocate_l4_endpoint(internal_port=internal_port),
+                               endpoint_info)
+    if endpoint is not None:
+        listener = await steps.run("l4_listener_setup", lambda: sb.commands.run(
+            shlex.join(["python3", "-c", script, str(internal_port), marker]), background=True, timeout=45,
+        ))
+        if listener is None:
+            steps.record("l4_private_tcp", "NOT_RUN", reason="test listener did not start")
+            return
+        def read_marker():
+            deadline = time.monotonic() + 10
+            while True:
+                try:
+                    with socket.create_connection((endpoint.host, endpoint.port), timeout=5) as connection:
+                        with connection.makefile("rb") as stream:
+                            require(stream.readline(65) == (marker + "\n").encode(), "private TCP response")
+                    break
+                except ConnectionRefusedError:
+                    if time.monotonic() >= deadline:
+                        raise
+                    time.sleep(0.25)
+            return {"matched_test_listener": True}
+        await steps.run("l4_private_tcp", read_marker, lambda value: value)
+
+
+async def scenario(mode, pop, team, template, ingress_vpc, ref_key, raw, steps, current_info):
     family = "explicit" if mode == "explicit-sync" else "auto"
     client = AgentSandbox(endpoint=pop, request_timeout=25, **(
         {"api_key": ref_key, "api_key_team_id": team} if family == "explicit" else {}
@@ -298,8 +347,9 @@ async def scenario(mode, pop, team, ref_key, raw, steps, current_info):
     try:
         try:
             sb = await resolve(cls.create(
-                team_id=team, template_id="base", timeout=355, metadata=marker,
+                team_id=team, template_id=template, timeout=355, metadata=marker,
                 network={"allow_public_traffic": False},
+                **({"ingress_vpc_config": ingress_vpc} if ingress_vpc else {}),
             ))
             sid = sb.sandbox_id
         except Exception as exc:
@@ -325,6 +375,10 @@ async def scenario(mode, pop, team, ref_key, raw, steps, current_info):
             require(result.exit_code == 0 and result.stdout == "preview-sdk-ok", "command output")
 
         await steps.run("commands_run", lambda: sb.commands.run("printf preview-sdk-ok", timeout=12), output_ok)
+        if ingress_vpc:
+            await verify_l4(sb, steps)
+        else:
+            steps.record("allocate_l4_endpoint", "NOT_RUN", reason="no ingress VPC supplied")
         timeout_result = await steps.run("update_timeout", lambda: sb.update(timeout=285), updated)
         if timeout_result is not None:
             def check_timeout():
@@ -409,14 +463,21 @@ def main():
         args.output.write_text(json.dumps(report, indent=2, sort_keys=True) + "\n", encoding="utf-8")
     ref_key = os.environ.get("E2B_API_KEY")
     team = os.environ.get("SDK_ACCEPTANCE_READ_TEAM_ID")
-    if not team or not ref_key:
-        report["preflight"] = {"status": "NOT_RUN", "reason": "missing authorized Team or reference key"}
+    template = os.environ.get("SDK_ACCEPTANCE_READ_TEMPLATE_ID")
+    if not team or not template or not ref_key:
+        report["preflight"] = {"status": "NOT_RUN", "reason": "missing authorized Team, second-generation template or reference key"}
         persist()
         return 2
     pop = f"sandbox.{args.region}.aliyuncs.com"
     from agent_sandbox_sdk.models import SandboxInfo
     try:
-        validate_team(AgentSandbox(endpoint=pop, request_timeout=15), team, ref_key)
+        cloud = AgentSandbox(endpoint=pop, request_timeout=15)
+        validate_team(cloud, team, ref_key)
+        record = cloud.Template.get_info(template, team_id=team).template
+        require(record.team_id == team and record.template_id == template and
+                record.template_type == "default" and getattr(record.status, "state", None) == "ready", "owned ready template")
+        ingress = os.environ.get("SDK_ACCEPTANCE_L4_INGRESS_VPC")
+        ingress_vpc = json.loads(ingress) if ingress else None
         report["preflight"] = {"status": "PASS", "configured_team_and_key_matched_via_pop": True}
         persist()
         with httpx.Client(base_url=f"https://api.{args.region}.e2b.fc.aliyuncs.com",
@@ -424,7 +485,7 @@ def main():
                           trust_env=False, timeout=20, follow_redirects=False) as raw:
             for mode in (("explicit-sync", "auto-async") if args.mode == "both" else (args.mode,)):
                 steps = Checks(report["modes"].setdefault(mode, {}), persist)
-                asyncio.run(scenario(mode, pop, team, ref_key, raw, steps, SandboxInfo))
+                asyncio.run(scenario(mode, pop, team, template, ingress_vpc, ref_key, raw, steps, SandboxInfo))
     except Exception as exc:
         report["error"] = safe_error(exc)
         persist()

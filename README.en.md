@@ -21,7 +21,7 @@ The last command imports the SDK locally and prints the installed package versio
 
 ## Create a sandbox from a template and run Python
 
-For a first run, use the `base` template. To create your own, select your team in the Hangzhou region of the Express console and open **Sandbox Templates → Create Template**. Enter a template name, select the runtime and resource configuration, choose the **Base Runtime** public image, and submit. When the build status is **Ready**, copy the template ID from **Basic Information** on its details page and set it as `SANDBOX_TEMPLATE_ID`. [Create a template in the console](https://help.aliyun.com/en/agent-sandbox/console-management-custom-templates)
+Select a ready second-generation Linux template in your team and set `SANDBOX_TEMPLATE_ID` to its ID. To create a template from an image, use the SDK or the Express console and wait for the build to become ready. [Create a template in Python](https://github.com/Alibaba-Agent-Sandbox/agent-sandbox-python-sdk/blob/main/docs/preview-methods.md#templatecreate) · [Console instructions](https://help.aliyun.com/en/agent-sandbox/console-management-custom-templates)
 
 Ask the administrator of your team in Hangzhou for the team ID and an API key for that team. Set them as `SANDBOX_TEAM_ID` and `SANDBOX_API_KEY`, respectively. Save the code below as `hello_sandbox.py` and run `python hello_sandbox.py` in your activated virtual environment. [Credential setup (Chinese)](https://github.com/Alibaba-Agent-Sandbox/agent-sandbox-python-sdk/blob/main/docs/configuration.md#配置-team-api-key)
 
@@ -38,7 +38,7 @@ client = AgentSandbox(
 )
 sandbox = client.Sandbox.create(
     team_id=team_id,
-    template_id=os.environ.get("SANDBOX_TEMPLATE_ID", "base"),
+    template_id=os.environ["SANDBOX_TEMPLATE_ID"],
     timeout=120,
 )
 try:

@@ -76,7 +76,8 @@ def key_fields(values, fixture_names):
 
 def key_return(result, fixture_names):
     """Project one returned SDK model. Free text and transport headers may contain credentials."""
-    output = public_fields(vars(result), [
+    body = result if isinstance(result, dict) else vars(result)
+    output = public_fields(body, [
         ("code", ("200", "201", "202", "204"), "<code>"),
         ("message", ("success", "Success", "OK"), "<message>"),
         ("request_id", (), "<request-id>"),

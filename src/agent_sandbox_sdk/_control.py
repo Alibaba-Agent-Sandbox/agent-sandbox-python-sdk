@@ -24,7 +24,6 @@ from ._model_base import ApiMetadata, CloudInfo
 from ._pagination import AsyncCloudPaginator, CloudPaginator
 from ._recipe import FinalTemplateRecipe, validate_template_build
 from ._schema_data import OPERATIONS, SCHEMAS, TARGET_INPUT_OVERRIDES, TARGET_OUTPUT_OVERRIDES
-from ._transport import PreviewUnsupportedError, _PREVIEW_LIMITS
 
 
 class CloudApiError(Exception):
@@ -324,8 +323,12 @@ def _typed(typ, value, metadata):
         return {key: _typed(item_type, item, metadata) for key, item in value.items()}
     if not isinstance(typ, type) or not issubclass(typ, CloudInfo):
         return value
-    known = _annotations(typ)
     wire_fields = models._WIRE_FIELDS[typ.__name__]
+    if typ is models.OperationSuccessResult:
+        return typ(api_metadata=metadata,
+                   **{name: value[wire] for wire, name in wire_fields.items() if wire in value},
+                   extra_fields={wire: deepcopy(item) for wire, item in value.items() if wire not in wire_fields})
+    known = _annotations(typ)
     attrs, extra = {}, {}
     for wire, item in value.items():
         name = wire_fields.get(wire)
@@ -347,7 +350,9 @@ def native_payload(action, response):
     obj = payload if isinstance(payload, Mapping) else {}
     code = obj.get("code", obj.get("Code", UNSET))
     success_code = op.get("success_code")
-    _, success_shape = op["responses"].get(status, (None, None))
+    # A created resource can be returned as 200 or 201 with the same representation.
+    schema_status = 200 if status == 201 and status not in op["responses"] and action.startswith("Create") else status
+    _, success_shape = op["responses"].get(schema_status, (None, None))
     envelope_fields = (success_shape or {}).get("properties", {})
     embedded_status = obj.get("httpStatusCode")
     refused = ("success" in envelope_fields and obj.get("success") is False) or (
@@ -359,9 +364,9 @@ def native_payload(action, response):
         raise CloudApiError(status_code=status, code=code, message=obj.get("message", obj.get("Message", "")),
                             request_id=metadata.request_id, headers=headers, details=obj.get("details", UNSET),
                             access_denied_detail=obj.get("accessDeniedDetail", obj.get("AccessDeniedDetail", UNSET)))
-    if status not in op["responses"]:
+    if schema_status not in op["responses"]:
         raise CloudResponseContractError("$.status", metadata)
-    failure = _violation(action, status, payload, native=True)
+    failure = _violation(action, schema_status, payload, native=True)
     if failure:
         raise CloudResponseContractError(failure[0], metadata)
     return metadata, payload
@@ -415,7 +420,11 @@ def _preview_validator(model):
 
 @lru_cache(maxsize=1)
 def _preview_definitions():
-    return {key: _present_properties(shape) for key, shape in _definitions("Target", True).items()}
+    definitions = {key: _present_properties(shape) for key, shape in _definitions("Target", True).items()}
+    # The current mutation receipts only carry the ID. Ordinary template details
+    # may omit qos, which the release schema uses to discriminate complete objects.
+    definitions["PublicTemplate"].pop("oneOf", None)
+    return definitions
 
 
 def preview_model(model, payload, metadata):
@@ -432,12 +441,10 @@ def _arguments(client, action, arguments):
 
 
 def _backend(client, action):
-    if action in _PREVIEW_LIMITS:
-        raise PreviewUnsupportedError(action)
     if client._current_sandboxes.handles(action):
         return client._current_sandboxes
-    from . import _preview_pop
-    return _preview_pop
+    from . import _preview_pop, _preview_templates
+    return _preview_templates if action in _preview_templates.ACTIONS else _preview_pop
 
 
 def invoke(cls, action, arguments):

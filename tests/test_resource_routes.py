@@ -109,7 +109,9 @@ def check_fields(value, expected):
     for path, wanted in expected.items():
         actual = value
         for name in path.split("."):
-            if isinstance(actual, Mapping):
+            if name == "api_metadata" and isinstance(actual, models.CloudInfo):
+                actual = actual.api_metadata
+            elif isinstance(actual, Mapping):
                 actual = actual[name]
             elif isinstance(actual, list):
                 actual = actual[int(name)]
@@ -169,16 +171,19 @@ def test_public_operation_reaches_its_signed_route(case, use_async, gateway, mon
         assert len(captures) == before
         return
     asyncio.run(run_operation(bound, case, arguments, use_async, captures))
-    preflight = case["action"] in {"DeleteApiKey", "ResetApiKey", "UpdateApiKey"}
+    preflight_action = {"DeleteTemplate": "GetTemplate", "UpdateTemplate": "GetTemplate",
+                        "DeleteApiKey": "DescribeApiKey", "ResetApiKey": "DescribeApiKey",
+                        "UpdateApiKey": "DescribeApiKey"}.get(case["action"])
+    preflight = preflight_action is not None
     assert len(captures) == before + 1 + preflight
     if preflight:
-        verify_signed_route(CASES_BY_ACTION["DescribeApiKey"], captures[before])
+        verify_signed_route(CASES_BY_ACTION[preflight_action], captures[before])
     verify_signed_route(case, captures[-1])
     with pytest.raises(CloudApiError) as err:
         asyncio.run(run_operation(bound, case, arguments, use_async, captures, denied=True))
     assert (err.value.status_code, err.value.code, err.value.request_id) == (403, "Forbidden", "denied-request")
     assert len(captures) == before + 2 + preflight
-    verify_signed_route(CASES_BY_ACTION["DescribeApiKey"] if preflight else case, captures[-1])
+    verify_signed_route(CASES_BY_ACTION[preflight_action] if preflight else case, captures[-1])
 
 
 def bound_handle(cls):

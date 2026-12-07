@@ -6,7 +6,7 @@
 
 ## 配置 Team API Key
 
-`Sandbox.create`、`list`、`get_info`、`update`、`pause`、`connect` 和 `kill` 使用所选 Team 的 API Key。已有 Key 时，把它的明文和对应的 Team ID 一起交给客户端。Team ID 可以从 `client.Team.list()` 的结果取得，Key 明文由 Team 管理员提供，或来自创建时保存的结果。
+`Sandbox.create`、`list`、`get_info`、`update`、`pause`、`connect`、`kill` 和 `allocate_l4_endpoint` 使用所选 Team 的 API Key。已有 Key 时，把它的明文和对应的 Team ID 一起交给客户端。Team ID 可以从 `client.Team.list()` 的结果取得，Key 明文由 Team 管理员提供，或来自创建时保存的结果。
 
 ```python
 import os
@@ -27,6 +27,8 @@ client = AgentSandbox(
 默认设置只查找已有 Key。需要让 SDK 为没有可用 Key 的 Team 签发凭据时，可设置 `create_api_key_if_missing=True`，调用者须有 `sandbox:CreateApiKey` 权限。签发的是独立的长期 Team 凭据。多个进程共用同一 Team 时，可以预先配置同一把 Key，避免分别签发。
 
 同一个客户端会在内存中保留自己创建的 Key，并按原 Team 和 Key ID 核对状态、有效期和可检测到的轮换。Team 后续增加其他 Key 时，该客户端仍使用自己创建的那把。原 Key 被删除、停用、过期或检测到轮换时，须重新提供有效凭据。新进程或新客户端需按已有 Key 的方式取用。清理自己创建的 Key 时，先用 `client.ApiKey.update(key_id, team_id=team_id, status="inactive")` 停用，查询详情确认后再调用 `client.ApiKey.delete(key_id, team_id=team_id)`。杭州服务对直接删除活动 Key 返回过 HTTP 400 `InvalidApiKeyStatus`。[Key 的调用及返回示例](preview-methods.md#apikey)
+
+模板管理使用 RAM 凭据。配置四层入站网络时，Team Key 需要 `sandbox.runtime.vpc.configure` 权限；分配端口时需要 `sandbox-endpoint:allocate` 权限。[四层端点](preview-methods.md#sandboxallocate_l4_endpoint)
 
 ## 连接实例
 

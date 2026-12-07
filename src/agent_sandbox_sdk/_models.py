@@ -5,7 +5,7 @@ from typing import Any, Dict, List, Literal, Union
 from typing_extensions import Required, TypedDict
 
 from ._common import UNSET, UnsetType
-from ._model_base import ApiMetadata, CloudInfo, EmptyOperationResult
+from ._model_base import ApiMetadata, CloudInfo, EmptyOperationResult, OperationSuccessResult
 
 
 class AgenticBucketVolumeConfig(TypedDict, total=False):
@@ -288,13 +288,6 @@ class OSSVolumeConfigInfo(CloudInfo):
     bucket_path: 'Union[str, UnsetType]' = UNSET
     endpoint: 'Union[str, UnsetType]' = UNSET
     read_only: 'Union[bool, UnsetType]' = UNSET
-
-
-@dataclass(frozen=True, kw_only=True, repr=False)
-class OperationSuccessResult(CloudInfo):
-    code: 'Union[str, UnsetType]' = UNSET
-    message: 'Union[str, UnsetType]' = UNSET
-    request_id: 'Union[str, UnsetType]' = UNSET
 
 
 @dataclass(frozen=True, kw_only=True, repr=False)
@@ -751,15 +744,15 @@ class TemplateGetResult(CloudInfo):
 class TemplateInfo(CloudInfo):
     qos: "Union[Literal['economy', 'default', 'performance'], UnsetType]" = UNSET
     template_id: 'str'
-    name: 'str'
-    team_id: 'str'
+    name: 'Union[str, UnsetType]' = UNSET
+    team_id: 'Union[str, UnsetType]' = UNSET
     team_name: 'Union[str, UnsetType]' = UNSET
     resource_group_id: 'Union[str, UnsetType]' = UNSET
     runtime_config: 'Union[PublicTemplateRuntimeConfigInfo, UnsetType]' = UNSET
     build_config: 'Union[PublicTemplateBuildConfigInfo, UnsetType]' = UNSET
     created_time: 'Union[str, UnsetType]' = UNSET
-    status: 'PublicTemplateStatusInfo'
-    resource_tags: 'List[TemplateInfoResourceTagsItem]'
+    status: 'Union[PublicTemplateStatusInfo, UnsetType]' = UNSET
+    resource_tags: 'Union[List[TemplateInfoResourceTagsItem], UnsetType]' = UNSET
     template_type: "Union[Literal['default', 'layer'], UnsetType]" = UNSET
 
 

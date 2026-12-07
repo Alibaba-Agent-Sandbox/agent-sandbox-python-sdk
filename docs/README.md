@@ -22,7 +22,7 @@ while pages.has_next:
 
 ## 创建实例、运行命令与清理
 
-preview 的 `Sandbox.create`、`list`、`get_info`、`update`、`pause`、`connect` 和 `kill` 使用 Team API Key。这个示例读取 `SANDBOX_TEAM_ID`，其值来自上面的查询或 Team 管理员。若同时提供 `SANDBOX_API_KEY`，请使用该 Team 的管理员为你提供的有效明文 Key，并通过运行环境的密钥管理配置注入。
+preview 的 `Sandbox.create`、`list`、`get_info`、`update`、`pause`、`connect`、`kill` 和 `allocate_l4_endpoint` 使用 Team API Key。这个示例读取 `SANDBOX_TEAM_ID`，其值来自上面的查询或 Team 管理员。若同时提供 `SANDBOX_API_KEY`，请使用该 Team 的管理员为你提供的有效明文 Key，并通过运行环境的密钥管理配置注入。
 
 只提供 Team ID 时，客户端用 RAM 在该 Team 查找唯一有效且可读取明文的已有 Key，需要 `sandbox:ListApiKeys` 和 `sandbox:DescribeApiKey` 权限。未找到可用 Key、存在多个候选或服务只返回掩码时，请显式提供所选 Key。默认配置只查找已有凭据。[配置 Team API Key](configuration.md#配置-team-api-key)
 
@@ -37,7 +37,7 @@ client = AgentSandbox(
     api_key=api_key,
     api_key_team_id=team_id if api_key else None,
 )
-sb = client.Sandbox.create(team_id=team_id, template_id="base", timeout=120)
+sb = client.Sandbox.create(team_id=team_id, template_id=os.environ["SANDBOX_TEMPLATE_ID"], timeout=120)
 try:
     print(sb.sandbox_id)
     print(sb.commands.run("printf ready").stdout)
@@ -45,9 +45,9 @@ finally:
     sb.kill()
 ```
 
-这段代码使用 Team 可访问的 `base` 模板创建一个短期实例，输出实例 ID 和 `ready`，最后删除本次创建的实例。官方地域端点返回可信路由、envd 版本和实例令牌时，就可以使用 `commands`、`files` 和 `pty`。实例数据使用 envd 令牌，受保护的业务端口使用独立的流量令牌。[数据接口与连接条件](data.md)
+将 `SANDBOX_TEMPLATE_ID` 设为本 Team 中就绪的二代 Linux 模板 ID。示例使用这个模板创建一个短期实例，输出实例 ID 和 `ready`，最后删除本次创建的实例。官方地域端点返回可信路由、envd 版本和实例令牌时，就可以使用 `commands`、`files` 和 `pty`。实例数据使用 envd 令牌，受保护的业务端口使用独立的流量令牌。[数据接口与连接条件](data.md)
 
-需要保留任务现场时，请选择支持完整暂停的模板。杭州的 `base` 模板在 `pause()` 时曾返回 HTTP 400，二代 Linux 模板已观察到暂停后重新连接并读回原文件。`is_running()` 检查 envd 健康，生命周期通过 `get_info().state` 查询。preview 的五个 `Template` 云端管理方法和 `Sandbox.allocate_l4_endpoint` 会在本地抛出 `PreviewUnsupportedError`。[Sandbox 状态说明](sandbox-states.md)
+需要保留任务现场时，可用 `sb.pause()` 暂停二代实例，用 `sb.connect()` 恢复并读取原文件。`sb.is_running()` 检查 envd 健康，`sb.get_info().state` 查询生命周期。云模板创建、读写和删除使用 RAM 凭据。四层 TCP 端点还需在创建实例时指定入口 VPC。[模板管理](preview-methods.md#template) · [四层端点](preview-methods.md#sandboxallocate_l4_endpoint) · [Sandbox 状态说明](sandbox-states.md)
 
 ## 控制参数与错误
 
@@ -57,7 +57,7 @@ finally:
 
 可选业务参数按各方法的约定处理。只有允许空值的字段接受显式 `None`。例如，preview 的 `Sandbox.connect()` 省略 `timeout` 时，客户端会发送 `300`，用于设置连接后的实例时限（秒）。可从 `Sandbox.get_info()` 的结果读取服务返回的 `started_at`（实例启动时间）和 `end_at`（到期时间）。带 `Z` 后缀的时间字符串使用 UTC。
 
-原生 POP 和七个 Sandbox 控制方法都使用 `request_timeout` 设置客户端 HTTP 超时，单位为秒。缺省时，连接超时为 5 秒，读取、写入和等待连接池的超时各为 10 秒。传入正数会为这些阶段分别设置相同的时限，传 `0` 会关闭这些 HTTP 超时。一次调用可能经历多个阶段，经 RAM 查找 Team Key 也可能发出多个请求，因此调用总耗时可以超过该值。单次控制调用可覆盖客户端的 `request_timeout` 和 `api_headers`。实例内的命令和文件操作使用各自的 E2B 超时参数。[命令与文件的超时](data.md)
+各资源的控制方法都使用 `request_timeout` 设置客户端 HTTP 超时，单位为秒。缺省时，连接超时为 5 秒，读取、写入和等待连接池的超时各为 10 秒。传入正数会为这些阶段分别设置相同的时限，传 `0` 会关闭这些 HTTP 超时。一次调用可能经历多个阶段，经 RAM 查找 Team Key 也可能发出多个请求，因此调用总耗时可以超过该值。单次控制调用可覆盖客户端的 `request_timeout` 和 `api_headers`。实例内的命令和文件操作使用各自的 E2B 超时参数。[命令与文件的超时](data.md)
 
 `CloudApiError` 提供 `status_code`、`code`、`request_id` 和响应头。服务返回 `Retry-After` 时，可据此安排下一次查询。控制方法没有通用的写入幂等键，也不会自动重发写请求。写入超时后请先查询资源，确认是否已生效。
 

@@ -19,13 +19,8 @@
 | 保存和查询实例快照 | `client.Snapshot` | [create](#snapshotcreate)、[list](#snapshotlist)、[get_info](#snapshotget_info)、[delete](#snapshotdelete) |
 | 管理模板缓存 | `client.TemplateCache` | [create](#templatecachecreate)、[list](#templatecachelist)、[get_info](#templatecacheget_info)、[delete](#templatecachedelete) |
 | 管理模板预热池及容量 | `client.WarmPool` | [create](#warmpoolcreate)、[list](#warmpoollist)、[get_info](#warmpoolget_info)、[update](#warmpoolupdate)、[delete](#warmpooldelete) |
-
-**Preview 受限入口**
-
-| 任务 | 入口 | 方法及限制 |
-| --- | --- | --- |
-| 管理云端模板 | `client.Template` | [create](#templatecreate)、[get_info](#templateget_info)、[update](#templateupdate)、[delete](#templatedelete) 调用时抛出 `PreviewUnsupportedError`。[list](#templatelist) 在首次取页时抛出同一异常。 |
-| 分配四层网络端点 | `client.Sandbox` | [allocate_l4_endpoint](#sandboxallocate_l4_endpoint) 在发送请求前抛出 `PreviewUnsupportedError`。 |
+| 管理二代模板和 Layer | `client.Template` | [create](#templatecreate)、[list](#templatelist)、[get_info](#templateget_info)、[update](#templateupdate)、[delete](#templatedelete) |
+| 访问 VPC 内的 TCP 服务 | `client.Sandbox` | [allocate_l4_endpoint](#sandboxallocate_l4_endpoint) |
 
 ### 在实例中执行任务
 
@@ -64,19 +59,19 @@ from agent_sandbox_sdk import AgentSandbox, CloudApiError, PreviewUnsupportedErr
 client = AgentSandbox(endpoint="sandbox.cn-hangzhou.aliyuncs.com")
 ```
 
-POP 管理资源使用 RAM。七个 Sandbox 控制方法使用所属 Team 的 API Key；可在客户端指定 Key 和 Team ID，或用 RAM 查找该 Team 唯一有效且可读取明文的 Key。示例中的 `team_id`、`sandbox_id`、`template_id` 等为调用者有权使用的真实 ID，`marker` 为此次操作自定的唯一名称。涉及写操作时，请使用专门为该操作准备的资源。[配置凭据](configuration.md)
+POP 管理资源使用 RAM。Sandbox 的实例管理和四层端口分配使用所属 Team 的 API Key；可在客户端指定 Key 和 Team ID，或用 RAM 查找该 Team 唯一有效且可读取明文的 Key。示例中的 `team_id`、`sandbox_id`、`template_id` 等为调用者有权使用的真实 ID，`marker` 为此次操作自定的唯一名称。涉及写操作时，请使用专门为该操作准备的资源。[配置凭据](configuration.md)
 
 Python 业务参数沿用公开 API 的名字，只转换为蛇形拼写。参数表中标明的是公开 API 的参数位置。SDK 负责转换为现行服务接收的查询、路径和请求体。自由键值字典（环境变量、请求头、用户元数据）保留原键。所有控制方法接受两个客户端选项，`request_timeout` 为 HTTP 超时秒数，`api_headers` 为附加请求头字典。对于能直接表达的返回值，区分未提供和显式空值时，分别检查 `value is UNSET` 和 `value is None`。
 
 同步和异步的资源 `list()` 都立即返回分页器。通过 `pages.next_items()` 或 `await pages.next_items()` 取一页，随后从 `pages.last_result` 读取整页模型，从 `pages.last_metadata.status_code` 读取 HTTP 状态。直接遍历列表项与读整页有不同的类型。手动续页时使用同一资源、Team、筛选条件和页大小。
 
-结果保留服务返回的 HTTP 状态。对于已成功的空响应，业务字段缺失可为 `UNSET`。HTTP 401、403 或 5xx 由 `CloudApiError` 报告。现行服务无法执行的字段或组合会在提交写操作前抛出 `PreviewUnsupportedError`。
+结果保留服务返回的 HTTP 状态。暂停和删除实例返回字典，响应体为空时直接得到 `{}`。其中的 HTTP 状态码和请求 ID 可以从 `result.api_metadata` 读取。HTTP 401、403 或 5xx 由 `CloudApiError` 报告。现行服务无法执行的字段或组合会在提交写操作前抛出 `PreviewUnsupportedError`。
 
 ## Sandbox
 
 ### `Sandbox.create`
 
-在该 Team 下用 `template_id` 创建实例，支持 `timeout`、`metadata`、`env_vars` 和 `network`。其余创建字段在请求前拒绝。创建时 `timeout=0` 使用服务默认值，1 至 59 秒按 60 秒发送。网络支持出网允许或拒绝列表、入口 Host 掩码和 HTTP 请求头规则（`rules` 的 `transform.headers`）；更复杂的规则由 SDK 在请求前拒绝。需要关闭业务端口匿名访问时，传 `network={"allow_public_traffic": False}`。通过 `sb.result.sandbox.sandbox_id`、`sb.result.sandbox.template_id`、`sb.result.sandbox.domain` 读取服务回执，通过 `sb.sandbox_id` 使用实例句柄。模板字段可能是服务回显的别名，不能据此推断目录中的物理 ID。
+在目标 Team 里可以从就绪的模板或具名快照创建实例。模板可使用真实 `template_id`。传 `template_name` 时还需用 RAM 凭据列出该 Team 的模板，SDK 按二代普通模板的名称精确匹配。只配置 Team API Key 时请使用真实 ID。快照使用 `snapshot_name="TeamName/short[:tag]"`。一次只选一个来源。从快照启动会还原其中保存的文件。创建时 `timeout=0` 使用服务默认值，1 至 59 秒按 60 秒发送。需要关闭业务端口匿名访问时，传 `network={"allow_public_traffic": False}`。通过 `sb.result.sandbox.sandbox_id`、`sb.result.sandbox.template_id`、`sb.result.sandbox.domain` 读取服务回执，通过 `sb.sandbox_id` 使用实例句柄。模板字段可能是服务回显的别名，不能据此推断目录中的物理 ID。
 
 **返回类型**　`Sandbox / AsyncSandbox`。
 
@@ -102,25 +97,49 @@ print({"response_type": type(result).__name__, "status_code": result.api_metadat
 | --- | --- | --- | --- | --- |
 | `team_id` | path `teamId` | `str` | 必填 | 最少字符 `1` |
 | `client_token` | JSON `clientToken` | `str` | 可省 | 现行服务不支持 |
-| `template_id` | JSON `templateId` | `str` | 使用此服务时必填 | 最少字符 `1` |
-| `template_name` | JSON `templateName` | `str` | 可省 | 现行服务不支持 |
-| `snapshot_id` | JSON `snapshotId` | `str` | 可省 | 现行服务不支持 |
-| `snapshot_name` | JSON `snapshotName` | `str` | 可省 | 现行服务不支持 |
+| `template_id` | JSON `templateId` | `str` | 按模板 ID 创建时必填 | 模板的物理 ID。UUID 形式在现行服务会优先解析成快照，SDK 在提交前拒绝 |
+| `template_name` | JSON `templateName` | `str` | 可省 | 目标 Team 中唯一匹配的二代普通模板名称。需要 RAM 的 `sandbox:ListTemplates` 权限 |
+| `snapshot_id` | JSON `snapshotId` | `str` | 可省 | 裸 UUID 存在回退到同名模板的可能；请使用 `snapshot_name` |
+| `snapshot_name` | JSON `snapshotName` | `str` | 可省 | 使用 `TeamName/name[:tag]`。无法覆盖源实例的环境变量、挂载卷、VPC 或身份配置 |
 | `timeout` | JSON `timeout` | `int` | 可省 | ≥ `0`，≤ `604800`，格式 `int32` |
-| `on_timeout` | JSON `onTimeout` | `'kill' / 'pause' / 'pause_filesystem'` | 可省 | 现行服务不支持 |
-| `auto_resume` | JSON `autoResume` | `bool` | 可省 | 现行服务不支持 |
+| `on_timeout` | JSON `onTimeout` | `'kill' / 'pause' / 'pause_filesystem'` | 可省 | `kill` 或 `pause`，完整暂停需模板支持 |
+| `auto_resume` | JSON `autoResume` | `bool` | 可省 | 传 `True` 时同时设置 `on_timeout="pause"` |
 | `idle_timeout` | JSON `idleTimeout` | `int` | 可省 | 现行服务不支持 |
 | `paused_retention` | JSON `pausedRetention` | `int` | 可省 | 现行服务不支持 |
 | `metadata` | JSON `metadata` | `dict[str, str]` | 可省 | — |
 | `env_vars` | JSON `envVars` | `dict[str, str]` | 可省 | — |
 | `resource_tags` | JSON `resourceTags` | `list[ResourceTagOptions]` | 可省 | 现行服务不支持 |
 | `network` | JSON `network` | `SandboxNetworkCreateConfig` | 可省 | — |
-| `iam` | JSON `iam` | `SandboxIdentityConfig` | 可省 | 现行服务不支持 |
-| `ingress_vpc_config` | JSON `ingressVpcConfig` | `VpcConfig` | 可省 | 现行服务不支持 |
-| `egress_vpc_config` | JSON `egressVpcConfig` | `VpcConfig` | 可省 | 现行服务不支持 |
-| `volume_mounts` | JSON `volumeMounts` | `list[SandboxVolumeMountOptions]` | 可省 | 现行服务不支持 |
-| `sandbox_id` | JSON `sandboxId` | `str` | 可省 | 现行服务不支持 |
+| `iam` | JSON `iam` | `SandboxIdentityConfig` | 可省 | 支持托管身份的名称、会话策略、角色域名和失败策略；OAuth 配置不在本次适配内 |
+| `ingress_vpc_config` | JSON `ingressVpcConfig` | `VpcConfig` | 可省 | 四层入站端口转发使用的 VPC、交换机与安全组 |
+| `egress_vpc_config` | JSON `egressVpcConfig` | `VpcConfig` | 可省 | 访问 VPC 资源使用的出口网络 |
+| `volume_mounts` | JSON `volumeMounts` | `list[SandboxVolumeMountOptions]` | 可省 | 从模板创建时按卷名和绝对路径挂载 |
+| `sandbox_id` | JSON `sandboxId` | `str` | 可省 | 使用获准的自定义实例 ID |
 | `layer_template_mounts` | JSON `layerTemplateMounts` | `list[LayerTemplateMountOptions]` | 可省 | 现行服务不支持 |
+
+配置实例主动访问私网资源时，使用 `egress_vpc_config`。三个 ID 取自同地域的 VPC、交换机和安全组。下面在成功创建的二代实例中运行命令。
+
+```python
+sb = client.Sandbox.create(
+    template_id=template_id, team_id=team_id,
+    egress_vpc_config={"vpc_id": vpc_id, "v_switch_ids": [v_switch_id],
+                       "security_group_id": security_group_id},
+    network={"allow_public_traffic": False},
+)
+try:
+    result = sb.commands.run("printf 'SDK-EGRESS-CMD\\n'", timeout=8, request_timeout=5)
+    print(result.exit_code, repr(result.stdout))
+finally:
+    sb.kill()
+```
+
+**杭州二代实例实测输出**
+
+```text
+0 'SDK-EGRESS-CMD\n'
+```
+
+从 VPC 内连接沙箱的 TCP 服务时，另需在创建时指定 `ingress_vpc_config` 并申请端口。
 
 ### `Sandbox.list`
 
@@ -182,7 +201,7 @@ print({"response_type": type(info).__name__, "status_code": info.api_metadata.st
 
 ### `Sandbox.update`
 
-单次仅支持更新 `timeout` 或 `network` 其中一项。网络更新替换整组规则，支持 `allow_out`、`deny_out`、`allow_internet_access` 和 `rules`。规则的 `transform` 支持 `headers`。更新的正数时长小于 60 秒时按 60 秒发送。HTTP 204 时得到 `SandboxInfo`，服务未回显的业务字段为 `UNSET`。要读更新后的实例状态，另行调用 `sb.get_info()`。
+单次仅支持更新 `timeout` 或 `network` 其中一项。网络更新替换整组规则。请一次传入需要保留的出网配置和规则。更新的正数时长小于 60 秒时按 60 秒发送。HTTP 204 时得到 `SandboxInfo`，服务未回显的业务字段为 `UNSET`。要读更新后的实例状态，另行调用 `sb.get_info()`。
 
 **返回类型**　`SandboxInfo`。
 
@@ -209,19 +228,21 @@ print({"response_type": type(result).__name__, "status_code": result.api_metadat
 
 ### `Sandbox.pause`
 
-可省略 `memory` 或传 `True`，`False` 会在本地被拒绝。模板须支持暂停，杭州 `base` 曾返回 HTTP 400。接受暂停后以详情状态和业务数据确认效果。HTTP 204 的结果保留 HTTP 元数据和实际回执字段。
+二代实例可省略 `memory` 或传 `True`。调用成功后，可用 `sb.get_info().state` 查看暂停状态，再用 `sb.connect()` 恢复并使用原来的文件。
 
-**返回类型**　`OperationSuccessResult`。
+**返回类型**　`OperationSuccessResult`，可当作字典使用。
 
 ```python
-result = await connected.pause()
-print({"response_type": type(result).__name__, "status_code": result.api_metadata.status_code})
+result = sb.pause()
+print(result)
+print(result.api_metadata.status_code)
 ```
 
 **杭州服务实测输出**
 
 ```text
-{'response_type': 'OperationSuccessResult', 'status_code': 204}
+{}
+204
 ```
 
 | Python 参数 | API 字段和位置 | 类型或结构 | 传参 | 约束 |
@@ -260,19 +281,21 @@ print({"response_type": type(result).__name__, "status_code": result.api_metadat
 
 ### `Sandbox.kill`
 
-释放调用者指定的实例。HTTP 204 空响应通过 `result.api_metadata.status_code` 读取，`code` 和 `message` 在服务没有返回时为 `UNSET`。
+释放指定实例。可以从 `result.api_metadata` 读取 HTTP 信息。
 
-**返回类型**　`OperationSuccessResult`。
+**返回类型**　`OperationSuccessResult`，可当作字典使用。
 
 ```python
-result = await client.AsyncSandbox.kill(sandbox_id, team_id=team_id)
-print({"response_type": type(result).__name__, "status_code": result.api_metadata.status_code})
+result = sb.kill()
+print(result)
+print(result.api_metadata.status_code)
 ```
 
 **杭州服务实测输出**
 
 ```text
-{'response_type': 'OperationSuccessResult', 'status_code': 204}
+{}
+204
 ```
 
 | Python 参数 | API 字段和位置 | 类型或结构 | 传参 | 约束 |
@@ -282,166 +305,177 @@ print({"response_type": type(result).__name__, "status_code": result.api_metadat
 
 ### `Sandbox.allocate_l4_endpoint`
 
-此版 SDK 尚未接入四层端点分配。调用时会在提交分配请求前抛出 `PreviewUnsupportedError`。
+为运行中的沙箱申请私网 TCP 端点。创建实例时传入 `ingress_vpc_config`，填写同地域 VPC、安全组和交换机。地域和账号须已开通四层直连，Team Key 须有配置入口 VPC 和分配端点的权限。业务服务监听 `0.0.0.0` 的指定内部端口，客户端从入口 VPC 或与其连通的网络访问返回地址。[四层直连使用条件](https://help.aliyun.com/zh/agent-sandbox/access-a-sandbox-tcp-port)
 
-**签名声明的返回类型**　`L4EndpointInfo`。
+**返回类型**　`L4EndpointInfo`。同一实例重复申请同一内部端口会复用已有映射。
+
+```python
+endpoint = client.Sandbox.allocate_l4_endpoint(sandbox_id, team_id=team_id, internal_port=8080)
+print(endpoint.host, endpoint.port, endpoint.internal_port, endpoint.protocol)
+```
+
+创建时需确认账号已开通 Sandbox 的入站 VPC 功能。杭州账号使用已就绪的 VPC、交换机和安全组创建实例时，服务返回 HTTP 400，并提示 `ingress vpc is not enabled for this account`。普通实例未配置入口 VPC 时，分配端点会报错。下面是杭州服务对该实例的实际返回。
 
 ```python
 try:
-    client.Sandbox.allocate_l4_endpoint(team_id=team_id, sandbox_id=sandbox_id, internal_port=8080)
-except PreviewUnsupportedError as result:
-    print(type(result).__name__, result.operation_id)
+    client.Sandbox.allocate_l4_endpoint(sandbox_id, team_id=team_id, internal_port=8080)
+except CloudApiError as error:
+    print(type(error).__name__, error.status_code, error.code)
 ```
 
-**本地运行输出**
-
 ```text
-PreviewUnsupportedError AllocateSandboxL4Endpoint
+CloudApiError 503 503
 ```
 
 | Python 参数 | API 字段和位置 | 类型或结构 | 传参 | 约束 |
 | --- | --- | --- | --- | --- |
-| `team_id` | path `teamId` | `str` | 必填 | 此操作在 preview 中不可用 |
-| `sandbox_id` | path `sandboxId` | `str` | 必填 | 此操作在 preview 中不可用 |
-| `internal_port` | JSON `internalPort` | `int` | 必填 | 此操作在 preview 中不可用 |
-| `protocol` | JSON `protocol` | `str` | 可省 | 此操作在 preview 中不可用 |
+| `team_id` | path `teamId` | `str` | 必填 | 实例所属 Team |
+| `sandbox_id` | path `sandboxId` | `str` | 必填 | 运行中实例的真实 ID |
+| `internal_port` | JSON `internalPort` | `int` | 必填 | 1 到 65535，49983 为系统保留端口 |
+| `protocol` | JSON `protocol` | `str` | 可省 | TCP，默认 `tcp` |
 
 ## Template
 
-在极速版控制台创建或管理云模板。要从模板创建实例，将就绪模板的 ID 传给 `client.Sandbox.create` 的 `template_id` 参数。
+以下方法使用阿里云 RAM 凭据管理云模板。要从模板创建实例，将就绪模板的 ID 传给 `client.Sandbox.create` 的 `template_id` 参数。下面的输出来自二代普通模板。Layer 需要相应的服务权限，本次账号创建 Layer 时收到 HTTP 403 `AccessDenied`。
 
 ### `Template.create`
 
-此版 SDK 的 `Template.create` 在发送创建请求前抛出 `PreviewUnsupportedError`。
+使用 RAM 凭据在目标 Team 创建二代模板。`image` 填本地域可拉取的镜像地址，`name` 在 Team 内唯一。创建受理后从 `result.template.template_id` 取 ID，再用详情查询构建进度。以下五个例子共用这一模板，删除放在最后。输出展示代码实际读取的业务字段，`<template-id>` 和 `<template-name>` 代替本次创建的模板标识。
 
-**签名声明的返回类型**　`TemplateCreateResult`。
+**返回类型**　`TemplateCreateResult`。
 
 ```python
-try:
-    client.Template.create(team_id=team_id, name="reports", build_config={"image": image})
-except PreviewUnsupportedError as result:
-    print(type(result).__name__, result.operation_id)
+result = client.Template.create(
+    name=marker, team_id=team_id,
+    build_config={"image": image, "os_type": "linux-amd64"},
+    runtime_config={"cpu": 2, "memory_size": 2048},
+)
+template_id = result.template.template_id
+print(type(result).__name__, {"template_id": template_id})
 ```
 
-**本地运行输出**
+**杭州服务实测输出**
 
 ```text
-PreviewUnsupportedError CreateTemplate
+TemplateCreateResult {'template_id': '<template-id>'}
 ```
 
 | Python 参数 | API 字段和位置 | 类型或结构 | 传参 | 约束 |
 | --- | --- | --- | --- | --- |
-| `team_id` | path `teamId` | `str` | 必填 | 此操作在 preview 中不可用 |
-| `client_token` | JSON `clientToken` | `str` | 可省 | 此操作在 preview 中不可用 |
-| `name` | JSON `name` | `str` | 必填 | 此操作在 preview 中不可用 |
-| `runtime_config` | JSON `runtimeConfig` | `TemplateRuntimeConfig / None` | 可省 | 此操作在 preview 中不可用 |
-| `build_config` | JSON `buildConfig` | `TemplateBuildConfig / LayerTemplateBuildConfig / FinalTemplateRecipe` | 必填 | 此操作在 preview 中不可用 |
-| `resource_tags` | JSON `resourceTags` | `list[CreateTemplateResourceTagsItem]` | 可省 | 此操作在 preview 中不可用 |
-| `template_type` | JSON `templateType` | `'default' / 'layer'` | 普通模板可省，Layer 模板必填 | 此操作在 preview 中不可用 |
-| `qos` | JSON `qos` | `None` | 仅适用于 Layer 模板，可省 | 此操作在 preview 中不可用 |
+| `team_id` | path `teamId` | `str` | 必填 | — |
+| `client_token` | JSON `clientToken` | `str` | 可省 | 请省略，服务没有模板创建去重合同 |
+| `name` | JSON `name` | `str` | 必填 | — |
+| `runtime_config` | JSON `runtimeConfig` | `TemplateRuntimeConfig / None` | 可省 | — |
+| `build_config` | JSON `buildConfig` | `TemplateBuildConfig / LayerTemplateBuildConfig / FinalTemplateRecipe` | 必填 | — |
+| `resource_tags` | JSON `resourceTags` | `list[CreateTemplateResourceTagsItem]` | 可省 | — |
+| `template_type` | JSON `templateType` | `'default' / 'layer'` | 普通模板可省，Layer 模板必填 | — |
+| `qos` | JSON `qos` | `None` | 仅适用于 Layer 模板，可省 | — |
 
 ### `Template.list`
 
-调用 `list()` 会立即返回分页器。同步调用 `pages.next_items()` 或异步执行 `await pages.next_items()` 读取第一页时，此版 SDK 在发请求前抛出 `PreviewUnsupportedError`。
+分页列出当前 Team 中可见的二代普通模板和 Layer。同步用 `pages.next_items()`，异步用 `await pages.next_items()`。下面找到刚创建的模板时打印其类型和类别。
 
-**实际返回的分页器类型**　同步为 `CloudPaginator[TemplateInfo, TemplatePage]`，异步为 `AsyncCloudPaginator[TemplateInfo, TemplatePage]`。
+**返回类型**　`CloudPaginator[TemplateInfo, TemplatePage]`，异步为 `AsyncCloudPaginator`。
 
 ```python
-try:
-    client.Template.list(team_id=team_id, max_results=1).next_items()
-except PreviewUnsupportedError as result:
-    print(type(result).__name__, result.operation_id)
+pages = client.Template.list(team_id=team_id, max_results=3)
+while pages.has_next:
+    rows = pages.next_items()
+    match = next((t for t in rows if t.template_id == template_id), None)
+    if match:
+        print([{"template_id": match.template_id, "name": match.name, "template_type": match.template_type}])
+        break
 ```
 
-**本地运行输出**
+**杭州服务实测输出**
 
 ```text
-PreviewUnsupportedError ListTemplates
+[{'template_id': '<template-id>', 'name': '<template-name>', 'template_type': 'default'}]
 ```
 
 | Python 参数 | API 字段和位置 | 类型或结构 | 传参 | 约束 |
 | --- | --- | --- | --- | --- |
-| `team_id` | path `teamId` | `str` | 必填 | 此操作在 preview 中不可用 |
-| `max_results` | query `maxResults` | `int` | 可省 | 此操作在 preview 中不可用 |
-| `next_token` | query `nextToken` | `str / None` | 可省 | 此操作在 preview 中不可用 |
-| `resource_tags` | query `resourceTags` | `list[ListTemplatesResourceTagsItem]` | 可省 | 此操作在 preview 中不可用 |
-| `resource_tags[].tag_key` | query JSON 数组项 `tagKey` | `str` | 可省 | 此操作在 preview 中不可用 |
-| `resource_tags[].tag_value` | query JSON 数组项 `tagValue` | `str` | 可省 | 此操作在 preview 中不可用 |
+| `team_id` | path `teamId` | `str` | 必填 | — |
+| `max_results` | query `maxResults` | `int` | 可省 | — |
+| `next_token` | query `nextToken` | `str / None` | 可省 | — |
+| `resource_tags` | query `resourceTags` | `list[ListTemplatesResourceTagsItem]` | 可省 | — |
+| `resource_tags[].tag_key` | query JSON 数组项 `tagKey` | `str` | 可省 | — |
+| `resource_tags[].tag_value` | query JSON 数组项 `tagValue` | `str` | 可省 | — |
 
 ### `Template.get_info`
 
-此版 SDK 的 `Template.get_info` 在发送查询请求前抛出 `PreviewUnsupportedError`。
+用真实模板 ID 读取详情，`result.template.status.state` 是当前构建状态。以下为样例模板就绪后的输出。
 
-**签名声明的返回类型**　`TemplateGetResult`。
+**返回类型**　`TemplateGetResult`。
 
 ```python
-try:
-    client.Template.get_info(team_id=team_id, template_id=template_id)
-except PreviewUnsupportedError as result:
-    print(type(result).__name__, result.operation_id)
+result = client.Template.get_info(template_id, team_id=team_id)
+item = result.template
+print(type(result).__name__, {"template_id": item.template_id, "state": item.status.state,
+                              "memory_size": item.runtime_config.memory_size})
 ```
 
-**本地运行输出**
+**杭州服务实测输出**
 
 ```text
-PreviewUnsupportedError GetTemplate
+TemplateGetResult {'template_id': '<template-id>', 'state': 'ready', 'memory_size': 2048}
 ```
 
 | Python 参数 | API 字段和位置 | 类型或结构 | 传参 | 约束 |
 | --- | --- | --- | --- | --- |
-| `team_id` | path `teamId` | `str` | 必填 | 此操作在 preview 中不可用 |
-| `template_id` | path `templateId` | `str` | 必填 | 此操作在 preview 中不可用 |
+| `team_id` | path `teamId` | `str` | 必填 | — |
+| `template_id` | path `templateId` | `str` | 必填 | — |
 
 ### `Template.update`
 
-此版 SDK 的 `Template.update` 在发送更新请求前抛出 `PreviewUnsupportedError`。
+更新当前 Team 中的二代普通模板。调用者还需要读取模板详情的权限。省略的配置保留原值。写入结果带有模板 ID，使用详情读取实际配置。Layer 创建后不可更新。
 
-**签名声明的返回类型**　`TemplateUpdateResult`。
+**返回类型**　`TemplateUpdateResult`。
 
 ```python
-try:
-    client.Template.update(team_id=team_id, template_id=template_id, qos="default")
-except PreviewUnsupportedError as result:
-    print(type(result).__name__, result.operation_id)
+result = client.Template.update(
+    template_id, team_id=team_id, runtime_config={"memory_size": 3072},
+)
+item = client.Template.get_info(template_id, team_id=team_id).template
+print(type(result).__name__, {"template_id": result.template.template_id,
+                              "memory_size_after_update": item.runtime_config.memory_size})
 ```
 
-**本地运行输出**
+**杭州服务实测输出**
 
 ```text
-PreviewUnsupportedError UpdateTemplate
+TemplateUpdateResult {'template_id': '<template-id>', 'memory_size_after_update': 3072}
 ```
 
 | Python 参数 | API 字段和位置 | 类型或结构 | 传参 | 约束 |
 | --- | --- | --- | --- | --- |
-| `team_id` | path `teamId` | `str` | 必填 | 此操作在 preview 中不可用 |
-| `template_id` | path `templateId` | `str` | 必填 | 此操作在 preview 中不可用 |
-| `runtime_config` | JSON `runtimeConfig` | `TemplateRuntimeUpdateConfig / None` | 可省 | 此操作在 preview 中不可用 |
-| `build_config` | JSON `buildConfig` | `TemplateBuildUpdateConfig / None` | 可省 | 此操作在 preview 中不可用 |
-| `qos` | JSON `qos` | `'economy' / 'default' / 'performance' / None` | 可省 | 此操作在 preview 中不可用 |
+| `team_id` | path `teamId` | `str` | 必填 | — |
+| `template_id` | path `templateId` | `str` | 必填 | — |
+| `runtime_config` | JSON `runtimeConfig` | `TemplateRuntimeUpdateConfig / None` | 可省 | 仅提交需要修改的字段，不支持传 `None` 重置覆盖值 |
+| `build_config` | JSON `buildConfig` | `TemplateBuildUpdateConfig / None` | 可省 | 仅提交需要修改的字段，不支持传 `None` 清空 |
+| `qos` | JSON `qos` | `'economy' / 'default' / 'performance' / None` | 可省 | 现行服务不能设置或清除该覆盖值 |
 
 ### `Template.delete`
 
-此版 SDK 的 `Template.delete` 在发送删除请求前抛出 `PreviewUnsupportedError`。
+删除指定的二代普通模板或 Layer。调用者需要读取详情和删除的权限。服务端决定仍被引用的 Layer 能否删除。
 
-**签名声明的返回类型**　`OperationSuccessResult`。
+**返回类型**　`OperationSuccessResult`。
 
 ```python
-try:
-    client.Template.delete(team_id=team_id, template_id=template_id)
-except PreviewUnsupportedError as result:
-    print(type(result).__name__, result.operation_id)
+result = client.Template.delete(template_id, team_id=team_id)
+print(type(result).__name__, {"code": result["code"], "message": result["message"]})
 ```
 
-**本地运行输出**
+**杭州服务实测输出**
 
 ```text
-PreviewUnsupportedError DeleteTemplate
+OperationSuccessResult {'code': '200', 'message': 'success'}
 ```
 
 | Python 参数 | API 字段和位置 | 类型或结构 | 传参 | 约束 |
 | --- | --- | --- | --- | --- |
-| `team_id` | path `teamId` | `str` | 必填 | 此操作在 preview 中不可用 |
-| `template_id` | path `templateId` | `str` | 必填 | 此操作在 preview 中不可用 |
+| `team_id` | path `teamId` | `str` | 必填 | — |
+| `template_id` | path `templateId` | `str` | 必填 | — |
 
 ## Team
 
@@ -972,6 +1006,33 @@ print({"response_type": type(result).__name__, "status_code": result.api_metadat
 ```text
 {'response_type': 'SnapshotCreateResult', 'status_code': 201, 'same_source': True, 'snapshot_id': '<snapshot-id>', 'status': 'Available'}
 ```
+
+要确认恢复的是这次快照中的文件，在拍快照前先在源实例写入内容。
+
+```python
+sb.files.write("/tmp/sdk-gen2-roundtrip", b"hello from the snapshot\n")
+```
+
+待该快照的 `status` 为 `Available` 后，用 Team 名称和快照名称启动另一个实例。
+
+```python
+copy = client.Sandbox.create(team_id=team_id, snapshot_name=f"{team_name}/{marker}", timeout=480)
+try:
+    print(copy.sandbox_id != sb.sandbox_id)
+    print(bytes(copy.files.read("/tmp/sdk-gen2-roundtrip", format="bytes")))
+finally:
+    copy.kill()
+```
+
+**杭州二代实例实测输出**
+
+```text
+True
+b'hello from the snapshot\n'
+```
+
+释放源实例请调用 `sb.kill()`。快照可单独保留，需要删除时调用 `client.Snapshot.delete(snapshot_id, team_id=team_id)`。
+
 
 | Python 参数 | API 字段和位置 | 类型或结构 | 传参 | 约束 |
 | --- | --- | --- | --- | --- |
@@ -2431,7 +2492,7 @@ bytearray(b'A\x00\xff\r\npreview\n')
 | `Sandbox.get_info`、`list` 的单一条目 | `SandboxInfo`。通过 `template_id`、`state`、`started_at`、`end_at`、`cpu` 等属性取值。`memory_size`、`disk_size` 的单位是 MB。服务仅提供 MiB 值且换算无法得到精确整数 MB 时，这两个属性为 `UNSET`。 |
 | `Sandbox.list` 的整页 | 读取一页后，`pages.last_result` 是 `SandboxPage`，`sandboxes` 是 `list[SandboxInfo]`，`next_token` 保存服务给出的续页信息。 |
 | `Sandbox.update` | `SandboxInfo`。收到 HTTP 204 空响应时，其中的实例业务字段为 `UNSET`。 |
-| `Sandbox.pause`、`kill` | `OperationSuccessResult`。可从 `result.api_metadata.status_code` 读取当前调用的状态码。 |
+| `Sandbox.pause`、`kill` | `OperationSuccessResult` 字典。空响应得到 `{}`。可从 `result.api_metadata.status_code` 读取当前调用的状态码。 |
 
 用已有 `sb.result` 和该实例的真实 envd 版本、地址可在本地绑定数据接口。[绑定已有连接](data.md#绑定已有连接)
 
@@ -2493,7 +2554,7 @@ bytearray(b'A\x00\xff\r\npreview\n')
 
 ## 控制返回对象
 
-以下是可直接读取的 Python 属性。每个对象还有 `api_metadata` 和 `extra_fields`。在 preview 中，缺失或无法按该字段语义换算的数据为 `UNSET`。服务显式返回且该字段允许的 JSON 空值为 `None`。
+以下是可直接读取的 Python 属性。每个对象还有 `api_metadata` 和 `extra_fields`。回执字典只包含服务返回的业务字段。其他模型中，缺失或无法按该字段语义换算的数据为 `UNSET`。服务显式返回且该字段允许的 JSON 空值为 `None`。
 
 | 返回类型 | 属性 |
 | --- | --- |
@@ -2510,7 +2571,7 @@ bytearray(b'A\x00\xff\r\npreview\n')
 | `L4EndpointAllocateResult` | `code: str`、`message: str`、`request_id: str`、`endpoint: L4EndpointInfo` |
 | `L4EndpointInfo` | `host: str`、`port: int`、`internal_port: int`、`protocol: str` |
 | `OSSVolumeConfigInfo` | `bucket_name: str`、`bucket_path: str`、`endpoint: str`、`read_only: bool` |
-| `OperationSuccessResult` | `code: str`、`message: str`、`request_id: str` |
+| `OperationSuccessResult` | 可选字典键 `code`、`message`、`request_id`，值为 `str`。没有业务字段时为 `{}`。HTTP 跟踪信息在 `api_metadata` 上。 |
 | `PublicTemplateBuildConfigInfo` | `image: str`、`network_config: PublicTemplateBuildNetworkConfigInfo`、`os_type: str`、`start_command: str`、`ready_command: str`、`steps: list[PublicTemplateStepInfo]`、`install_storage_clients: bool` |
 | `PublicTemplateBuildNetworkConfigInfo` | `vpc_id: str`、`v_switch_id: str`、`security_group_id: str` |
 | `PublicTemplateLogConfigInfo` | `project: str`、`logstore: str` |
