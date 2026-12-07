@@ -5,7 +5,7 @@ from typing import Any, Dict, List, Literal, Union
 from typing_extensions import Required, TypedDict
 
 from ._common import UNSET, UnsetType
-from ._model_base import ApiMetadata, CloudInfo, EmptyOperationResult
+from ._model_base import ApiMetadata, CloudInfo, EmptyOperationResult, OperationSuccessResult
 
 
 class AgenticBucketVolumeConfig(TypedDict, total=False):
@@ -288,13 +288,6 @@ class OSSVolumeConfigInfo(CloudInfo):
     bucket_path: 'Union[str, UnsetType]' = UNSET
     endpoint: 'str'
     read_only: 'Union[bool, UnsetType]' = UNSET
-
-
-@dataclass(frozen=True, kw_only=True, repr=False)
-class OperationSuccessResult(CloudInfo):
-    code: 'str'
-    message: 'str'
-    request_id: 'str'
 
 
 @dataclass(frozen=True, kw_only=True, repr=False)
