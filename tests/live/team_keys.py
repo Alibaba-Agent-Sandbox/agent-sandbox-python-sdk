@@ -2,10 +2,12 @@
 
 import argparse
 import asyncio
+from contextlib import asynccontextmanager
 import hmac
 import inspect
 import io
 import json
+import os
 import re
 import time
 import uuid
@@ -105,6 +107,8 @@ class KeyProbe:
         self.endpoint = f"sandbox.{args.region}.aliyuncs.com"
         self.mode = args.direction
         self.report = report
+        self.workload = getattr(args, "workload", "keys")
+        self.gen2_image = getattr(args, "gen2_image", None)
         self.client = AgentSandbox(endpoint=self.endpoint, request_timeout=20)
         self.teams = self.resource(self.client, "Team")
         self.keys = self.resource(self.client, "ApiKey")
@@ -120,10 +124,12 @@ class KeyProbe:
         self.sandbox_pending = False
         self.confirmed_sandbox_id = None
         self.template_baseline = None
+        self.gen2_template_pending = False
+        self.removed_gen2_template = False
 
     def prepare_template_admin(self):
-        # Current POP templates are used exclusively for fixture cleanup. The
-        # preview's public Template contract is intentionally unavailable.
+        # Only the optional generation-one base fixture needs a native
+        # inventory; the preview public Template API lists generation two.
         from alibabacloud_credentials.client import Client as Credentials
         from alibabacloud_sandbox20260820 import models
         from alibabacloud_sandbox20260820.client import Client
@@ -277,15 +283,16 @@ class KeyProbe:
     async def sandbox_read(self, client, *, show_page=False, expect_empty=True):
         page = self.resource(client, "Sandbox").list(team_id=self.team_id, max_results=1)
         rows = await resolve(page.next_items())
-        require(page.last_metadata.status_code == 200, "Sandbox query did not return HTTP 200")
+        status = page.last_metadata.status_code
+        require(200 <= status < 300, "Sandbox list did not return a successful page")
         if expect_empty:
             require(rows == [], "expected an empty page on the new Team")
         if show_page:
             self.record("Sandbox.list", "page with create_api_key_if_missing=True",
                         input={"team_id": "<team-id>", "max_results": 1}, return_type=type(page).__name__,
                         page_type=type(page.last_result).__name__, output=rows,
-                        http=page.last_metadata.status_code)
-        return 200
+                        http=status)
+        return status
 
     async def check_access(self, value, allowed):
         client = AgentSandbox(endpoint=self.endpoint, api_key=value, api_key_team_id=self.team_id,
@@ -298,7 +305,7 @@ class KeyProbe:
                 if error.status_code not in (401, 403):
                     raise
                 status = error.status_code
-            return status if (status == 200) == allowed else None
+            return status if (200 <= status < 300) == allowed else None
 
         return await wait_for(observed, "Team key access did not converge")
 
@@ -388,7 +395,81 @@ class KeyProbe:
                     http=reset.api_metadata.status_code, new_sandbox_http=new_http, old_sandbox_http=old_http)
         await self.delete_key(rotated)
 
-    async def sandbox_workload(self, client, key_value):
+    @asynccontextmanager
+    async def gen2_template(self):
+        api = self.resource(self.client, "Template")
+        name = self.name + "-gen2"
+        tags = [{"tag_key": "sdk-key-test", "tag_value": self.name}]
+
+        async def lookup():
+            rows = await items(api.list(team_id=self.team_id, resource_tags=tags))
+            if not rows:
+                return None
+            require(len(rows) == 1, "ambiguous template tag in test Team")
+            row = rows[0]
+            require(row.name == name and row.team_id == self.team_id and row.template_type == "default"
+                    and isinstance(row.template_id, str) and row.template_id, "invalid template identity")
+            return row
+
+        require(await lookup() is None, "test template tag already in use")
+        submitted = True
+        self.gen2_template_pending = True
+        receipt_id = None
+        try:
+            try:
+                created = await resolve(api.create(name, team_id=self.team_id, resource_tags=tags,
+                    build_config={"image": self.gen2_image, "os_type": "linux-amd64"},
+                    runtime_config={"cpu": 2, "memory_size": 2048}))
+            except CloudApiError as error:
+                if error.status_code in {400, 401, 403, 404, 409, 422}:
+                    submitted = False
+                    self.gen2_template_pending = False
+                raise
+            receipt_id = created.template.template_id
+            require(isinstance(receipt_id, str) and receipt_id, "missing template ID in create receipt")
+
+            async def ready():
+                row = await lookup()
+                if row is None:
+                    return False
+                require(row.template_id == receipt_id and row.status.state != "failed",
+                        "template identity changed or build failed")
+                return row.status.state == "ready"
+
+            await wait_for(ready, "generation-two template did not become ready")
+            self.record("Template.create", "ready generation-two test template", http=created.api_metadata.status_code)
+            yield receipt_id
+        finally:
+            if submitted:
+                require(not self.sandbox_pending, "sandbox cleanup unresolved; retain owned template")
+                row = await lookup()
+                if row is None and not receipt_id:
+                    row = await wait_for(lookup, "missing template receipt and matching tag; retain Team")
+                candidate = row.template_id if row is not None else receipt_id
+                detail = (await resolve(api.get_info(candidate, team_id=self.team_id))).template
+                require(detail.team_id == self.team_id and detail.template_id == candidate
+                        and detail.name == name and detail.template_type == "default"
+                        and isinstance(detail.resource_tags, list)
+                        and any(t.tag_key == "sdk-key-test" and t.tag_value == self.name for t in detail.resource_tags),
+                        "template ownership unconfirmed before delete")
+                deleted = await resolve(api.delete(candidate, team_id=self.team_id))
+
+                async def gone():
+                    try:
+                        await resolve(api.get_info(candidate, team_id=self.team_id))
+                    except CloudApiError as error:
+                        if error.status_code == 404 and error.code == "TemplateNotFound":
+                            return await lookup() is None
+                        raise
+                    return False
+
+                await wait_for(gone, "test template deletion unconfirmed")
+                self.gen2_template_pending = False
+                self.removed_gen2_template = True
+                self.record("Template.delete", "detail 404 and tagged list empty", http=deleted.api_metadata.status_code)
+                require(receipt_id is None or receipt_id == candidate, "conflicting template identity")
+
+    async def sandbox_workload(self, client, key_value, template_id="base"):
         control = self.resource(client, "Sandbox")
         independent = self.resource(AgentSandbox(endpoint=self.endpoint, api_key=key_value,
                                     api_key_team_id=self.team_id, request_timeout=20), "Sandbox")
@@ -432,16 +513,18 @@ class KeyProbe:
             self.confirmed_sandbox_id = candidate.sandbox_id
             return candidate.sandbox_id, True
 
-        self.stage = "POP template baseline"
-        self.template_baseline = set(await self.native_templates())
-        self.record(self.stage, "captured before sandbox creation", count=len(self.template_baseline))
+        if template_id == "base":
+            self.stage = "POP template baseline"
+            self.template_baseline = set(await self.native_templates())
+            self.record(self.stage, "captured before sandbox creation", count=len(self.template_baseline))
         self.template_started = datetime.now(timezone.utc)
         self.sandbox_pending = True
         self.stage = "Sandbox.create (automatic key)"
-        self.record(self.stage, "submitting one private base instance", fixture_name=self.name, timeout=180)
+        self.record(self.stage, "submitting one private instance", fixture_name=self.name, timeout=180,
+                    template="base" if template_id == "base" else "owned-gen2")
         try:
             try:
-                sb = await resolve(control.create(template_id="base", team_id=self.team_id, timeout=180,
+                sb = await resolve(control.create(template_id=template_id, team_id=self.team_id, timeout=180,
                                                   metadata=marker, network={"allow_public_traffic": False}))
             except CloudApiError as error:
                 if error.status_code in (400, 401, 403, 404, 409, 422):
@@ -472,7 +555,8 @@ class KeyProbe:
 
                     try:
                         removed = await resolve(control.kill(owned_id, team_id=self.team_id))
-                        require(removed.api_metadata.status_code == 204, "unexpected sandbox delete response")
+                        require(200 <= removed.api_metadata.status_code < 300,
+                                "Sandbox kill did not return a success response")
                     finally:
                         await wait_for(gone, "sandbox deletion was not independently confirmed")
                         self.sandbox_pending = False
@@ -502,19 +586,25 @@ class KeyProbe:
                 self.key_names.clear()
         require(self.key_id, "automatic creation returned no independently attributable receipt")
         await wait_for(self.owned_key, "automatic key did not match its create receipt in list and detail")
-        await self.sandbox_read(client)
+        repeated_status = await self.sandbox_read(client)
         again = await self.owned_key()
         require(again is not None and again.api_key_id == self.key_id, "repeat query changed the selected key")
         self.record("Sandbox.list", "opt-in creation from empty Team; two authenticated reads with one Team key",
-                    sandbox_http=200)
-        await self.sandbox_workload(client, issued[1])
-        again = await self.owned_key()
-        require(again is not None and again.api_key_id == self.key_id, "Sandbox workload changed the Team Key")
-        self.record("ApiKey.list", "same single issued Key after the Sandbox workload")
+                    sandbox_http=repeated_status)
+        if self.workload != "keys":
+            if self.workload == "gen2":
+                async with self.gen2_template() as template_id:
+                    await self.sandbox_workload(client, issued[1], template_id)
+            else:
+                await self.sandbox_workload(client, issued[1])
+            again = await self.owned_key()
+            require(again is not None and again.api_key_id == self.key_id, "Sandbox workload changed the Team Key")
+            self.record("ApiKey.list", "same single issued Key after the Sandbox workload")
         await self.delete_key(issued[1])
 
     async def finish(self):
         require(not self.sandbox_pending, "sandbox cleanup unconfirmed; retain Team and Key for reconciliation")
+        require(not self.gen2_template_pending, "template cleanup unconfirmed; retain Team and Key for reconciliation")
         if self.key_names:
             # A name and an empty page cannot establish ownership after an uncertain POST.
             require(self.key_id, "creation receipt unavailable; retain the fixture for reconciliation")
@@ -532,9 +622,9 @@ class KeyProbe:
             self.stage = "POP template cleanup"
             removed_base = await self.remove_generated_base()
             require(not await self.native_templates(), "other templates remain on Team; retain fixture")
-        await self.delete_team(removed_base)
+        await self.delete_team(removed_base or self.removed_gen2_template)
 
-    async def delete_team(self, removed_base):
+    async def delete_team(self, removed_template):
         self.stage = "Team.delete"
         async def gone():
             try:
@@ -553,13 +643,16 @@ class KeyProbe:
                 if await gone():
                     self.record(self.stage, "detail 404 and exact-name list empty before retry")
                     return
-                require(await self.owned_team() == self.team_id and not await self.key_list()
-                        and not await self.native_templates(), "Team identity or inventory changed; do not retry")
+                require(await self.owned_team() == self.team_id and not await self.key_list(),
+                        "Team identity or inventory changed; do not retry")
+                existing_templates = (await items(self.resource(self.client, "Template").list(team_id=self.team_id))
+                                      if self.removed_gen2_template else await self.native_templates())
+                require(not existing_templates, "Team inventory changed; do not retry")
             try:
                 result = await resolve(self.teams.delete(self.team_id))
             except Exception as error:
                 self.record(self.stage, "delete call raised", **error_fields(error))
-                if (removed_base and isinstance(error, CloudApiError) and error.status_code == 409
+                if (removed_template and isinstance(error, CloudApiError) and error.status_code == 409
                         and error.code == "Conflict.TeamHasTemplates"):
                     if delay == 40:
                         raise
@@ -624,6 +717,8 @@ def main():
     parser.add_argument("--region", required=True, help="Alibaba Cloud region, for example cn-hangzhou")
     parser.add_argument("--direction", choices=("sync", "async"), required=True)
     parser.add_argument("--report", type=Path, required=True, help="new path for sanitized results")
+    parser.add_argument("--workload", choices=("keys", "gen2", "base"), default="keys",
+                        help="keys tests key CRUD and two authenticated lists; gen2 or base also creates an instance")
     parser.add_argument("--confirm-long-lived-key-changes", action="store_true",
                         help="explicitly allow creation, rotation and deletion of test-only Team keys")
     args = parser.parse_args()
@@ -633,13 +728,17 @@ def main():
         parser.error("provide a regional identifier")
     if __version__ != "0.0.1rc0":
         parser.error("install the 0.0.1-preview (0.0.1rc0) wheel")
+    args.gen2_image = os.getenv("SDK_ACCEPTANCE_TEMPLATE_IMAGE")
+    if args.workload == "gen2" and not args.gen2_image:
+        parser.error("supply SDK_ACCEPTANCE_TEMPLATE_IMAGE for the owned generation-two template")
     with args.report.open("x", encoding="utf-8") as report:
         probe = KeyProbe(args, report)
         started = time.monotonic()
         probe.record("test", "started", region=args.region, version=__version__)
         try:
-            probe.stage = "local template cleanup SDK import"
-            probe.prepare_template_admin()
+            if args.workload == "base":
+                probe.stage = "local template cleanup SDK import"
+                probe.prepare_template_admin()
             probe.stage = "Team.list (read-only preflight)"
             asyncio.run(probe.run())
         except Exception as error:

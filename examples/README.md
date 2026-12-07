@@ -16,7 +16,7 @@
 
 Key 生命周期示例会创建真实凭据。运行前，请确认当前 RAM 身份在传入的 Team 拥有 `sandbox:CreateApiKey`、`sandbox:DescribeApiKey`、`sandbox:UpdateApiKey`、`sandbox:ResetApiKey`、`sandbox:DeleteApiKey` 权限，且允许用新签发的 Key 查询该 Team 的 Sandbox。脚本只更新和删除从本次创建响应取得并经详情核实的 Key，凭据明文始终留在进程内。如果执行中断，可按脚本打印的唯一名称或其 `-renamed` 名称查找演示 Key，核对归属后先停用再删除。[各方法的参数和返回示例](../docs/preview-methods.md#apikey)
 
-在杭州，将已停用的测试 Key 提交删除后，可以从返回对象读取 HTTP 状态和业务码。
+删除已停用的 Key 时，可以打印返回对象中的业务码。下面保留了这次调用的完整输出。
 
 ```python
 result = client.ApiKey.delete(team_id=team_id, api_key_id=api_key_id)
@@ -27,11 +27,14 @@ print(type(result).__name__, {"http": result.api_metadata.status_code, "code": r
 OperationSuccessResult {'http': 200, 'code': '200'}
 ```
 
-查询 POP 资源需要已配置的阿里云 RAM 凭据。已有该 Team 的有效 Key 时，可以直接运行 Sandbox 查询和三个实例脚本。`sandboxes` 查询与三个创建实例的脚本读取 `SANDBOX_TEAM_ID`，并可读取用户已有的 `SANDBOX_API_KEY`。前者来自服务中的 Team ID，后者是该 Team 下有权访问 Sandbox 的明文 Key。只配置 RAM 时，SDK 尝试复用 Team 中唯一有效且可读取明文的既有 Key。例如在已配置 RAM 凭据的终端中执行下列命令。Team ID 使用上面 Team 列表返回的真实值。[配置 Team API Key](../docs/configuration.md#配置-team-api-key)
+资源查询使用阿里云 RAM 凭据。查询 Sandbox 或运行实例示例时，用 `SANDBOX_TEAM_ID` 指定团队，可从上面的 Team 列表取得 ID。如果已有该 Team 的 API Key，通过 `SANDBOX_API_KEY` 提供。只配置 RAM 凭据时，SDK 可复用该 Team 中唯一有效且能读取明文的 Key。[配置 Team API Key](../docs/configuration.md#配置-team-api-key)
+
+三个实例示例还需要该 Team 中就绪的二代 Linux 模板。将模板 ID 设为 `SANDBOX_TEMPLATE_ID`。文件摘要示例需要镜像中安装了 `sha256sum`，终端示例需要可交互的 Shell 和 `tee`。例如，以下命令用选好的模板运行批量文件示例。
 
 ```bash
-export SANDBOX_TEAM_ID="你的TeamID"
+export SANDBOX_TEAM_ID="你的 Team ID"
+export SANDBOX_TEMPLATE_ID="你的二代模板 ID"
 python examples/sandbox_batch.py
 ```
 
-三个实例示例可用 `SANDBOX_POP_ENDPOINT` 选择 POP 端点（默认杭州），用 `SANDBOX_ENDPOINT` 指定同地域的兼容入口，用 `SANDBOX_TEMPLATE_ID` 指定模板（默认 `base`）。它们各自创建一个最长 180 秒的实例，结束时在 `finally` 中删除。如需手动检查，在所选 Team 中按脚本输出的实例 ID 调用 `client.Sandbox.get_info(id, team_id=team_id)`。现行服务中，删除后的详情查询返回 404。[命令、终端与文件接口](../docs/data.md)
+每个实例示例创建一个最长运行 180 秒的 Sandbox，结束时会调用 `kill()`。如需核实，可用脚本打印的 ID 调用 `client.Sandbox.get_info(id, team_id=team_id)`。释放后通常会收到 404。示例默认访问杭州，其他地域用 `SANDBOX_POP_ENDPOINT` 指定地址。使用自定义入口时还需设置同地域的 `SANDBOX_ENDPOINT`。[命令、终端与文件接口](../docs/data.md)

@@ -23,7 +23,7 @@ def main() -> None:
         source.seek(0)
 
         sb = client.Sandbox.create(
-            template_id=os.environ.get("SANDBOX_TEMPLATE_ID", "base"),
+            template_id=os.environ["SANDBOX_TEMPLATE_ID"],
             team_id=team_id,
             timeout=180,
             network={"allow_public_traffic": False},

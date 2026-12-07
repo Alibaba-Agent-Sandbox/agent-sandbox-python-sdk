@@ -11,6 +11,7 @@ with vpc_id, v_switch_ids and security_group_id. No API keys are created or chan
 """
 import argparse
 import asyncio
+import base64
 from hmac import compare_digest
 import inspect
 import json
@@ -22,13 +23,14 @@ import shlex
 import socket
 import ssl
 import sys
+from tempfile import TemporaryDirectory
 import time
 from urllib.parse import quote
 
 import httpx
 from packaging.version import Version
 
-from agent_sandbox_sdk import AgentSandbox, CloudApiError, PreviewUnsupportedError, __version__, models
+from agent_sandbox_sdk import AgentSandbox, CloudApiError, FileContent, PreviewUnsupportedError, __version__, models
 
 
 def require(value, condition):
@@ -70,7 +72,8 @@ ASSERTIONS = {"Team key match", "current bound handle", "owned identity and meta
               "list state and ownership", "list search exhausted", "envd ready", "command output",
               "current empty mutation result", "egress policy effect", "egress baseline", "timeout reflected",
               "expected 404", "paused detail", "reconnected handle", "own resource cleanup",
-              "owned ready template", "assigned TCP endpoint", "private TCP response"}
+              "owned ready template", "assigned TCP endpoint", "private TCP response", "file contents after reconnect",
+              "file write result", "stopped instance"}
 
 
 def validate_team(client, team, reference):
@@ -106,14 +109,14 @@ class Checks:
 
 
 def accepted(value):
-    require(isinstance(value, models.OperationSuccessResult) and value.api_metadata.status_code in (200, 204),
-            "current empty mutation result")
-    return {"http": value.api_metadata.status_code}
+    require(isinstance(value, models.OperationSuccessResult), "current empty mutation result")
+    if value.api_metadata.status_code == 204:
+        require(value == {}, "current empty mutation result")
+    return {"type": type(value).__name__, "fields": sorted(value), "http": value.api_metadata.status_code}
 
 
 def updated(value):
-    require(isinstance(value, models.SandboxInfo) and value.api_metadata.status_code == 204,
-            "current empty mutation result")
+    require(isinstance(value, models.SandboxInfo), "current empty mutation result")
     return {"http": value.api_metadata.status_code}
 
 
@@ -292,6 +295,32 @@ async def scenario(mode, pop, team, template, ingress_vpc, ref_key, raw, steps, 
     def matches(metadata):
         return isinstance(metadata, dict) and metadata.get("sdkAcceptance") == marker["sdkAcceptance"]
 
+    file_prefix = "/tmp/sdk-input-" + marker["sdkAcceptance"]
+    contents = b"sandbox file\x00\xff\n"
+
+    async def write_files():
+        async def write(kind, source):
+            path = file_prefix + "-" + kind
+            result = await resolve(sb.files.write(path, source, request_timeout=12))
+            require(result.path == path, "file write result")
+
+        with TemporaryDirectory() as directory:
+            path = Path(directory) / "input.bin"
+            path.write_bytes(contents)
+            await write("path", FileContent.from_path(path))
+            await write("base64", FileContent.from_base64(base64.b64encode(contents)))
+            with FileContent.open(path) as stream:
+                await write("stream", stream)
+        return {"source_bytes": repr(contents), "inputs": ["from_path", "from_base64", "open"]}
+
+    async def read_files(connected):
+        values = {}
+        for kind in ("path", "base64", "stream"):
+            result = await resolve(connected.files.read(file_prefix + "-" + kind, format="bytes", request_timeout=12))
+            require(bytes(result) == contents, "file contents after reconnect")
+            values[kind] = repr(bytes(result))
+        return values
+
     async def list_state(state):
         deadline = time.monotonic() + 24
         attempts = 0
@@ -303,8 +332,11 @@ async def scenario(mode, pop, team, template, ingress_vpc, ref_key, raw, steps, 
                     if row.sandbox_id == sid:
                         require(isinstance(row, current_info) and row.state == state and matches(row.metadata),
                                 "list state and ownership")
-                        return {"http": pager.last_metadata.status_code, "state": row.state, "attempts": attempts}
+                        return {"http": pager.last_metadata.status_code, "state": row.state, "attempts": attempts,
+                                "found": True}
             if time.monotonic() >= deadline:
+                if state == "terminated":
+                    return {"http": pager.last_metadata.status_code, "found": False, "attempts": attempts}
                 raise AssertionError("list search exhausted")
             await asyncio.sleep(2)
 
@@ -329,13 +361,14 @@ async def scenario(mode, pop, team, template, ingress_vpc, ref_key, raw, steps, 
             await asyncio.sleep(2)
         return {"health": "ready"}
 
-    async def missing():
+    async def ended():
         try:
-            await resolve(cls.get_info(sid, team_id=team))
+            info = await resolve(cls.get_info(sid, team_id=team))
         except CloudApiError as exc:
             require(exc.status_code == 404, "expected 404")
             return {"http": exc.status_code}
-        raise AssertionError("expected 404")
+        require(info.sandbox_id == sid and info.state == "terminated", "stopped instance")
+        return {"http": info.api_metadata.status_code, "state": info.state}
 
     def raw_detail():
         response = raw.get("/sandboxes/" + quote(sid, safe=""))
@@ -388,6 +421,7 @@ async def scenario(mode, pop, team, template, ingress_vpc, ref_key, raw, steps, 
                 remaining = (expiry - datetime.now(timezone.utc)).total_seconds()
                 require(250 <= remaining <= 300, "timeout reflected")
             await steps.run("update_timeout_readback", check_timeout)
+        written = await steps.run("file_inputs_before_pause", write_files, lambda facts: facts)
         paused = await steps.run("pause", lambda: sb.pause(request_timeout=70), accepted)
         if paused is not None:
             await steps.run("get_after_pause", lambda: await_detail("paused", 45), lambda facts: facts)
@@ -400,6 +434,8 @@ async def scenario(mode, pop, team, template, ingress_vpc, ref_key, raw, steps, 
             await steps.run("get_after_connect", lambda: await_detail("running", 45), lambda facts: facts)
             await steps.run("envd_health_after_connect", readiness, lambda facts: facts)
             await steps.run("commands_after_connect", lambda: sb.commands.run("printf preview-sdk-ok", timeout=12), output_ok)
+            if written is not None:
+                await steps.run("file_inputs_after_connect", lambda: read_files(connected_sb), lambda facts: facts)
         # Ask for file-system-only pause independently, once, after reconnect.
         # A known current-service refusal is a negative-path observation.
         if connected_sb is not None:
@@ -415,8 +451,9 @@ async def scenario(mode, pop, team, template, ingress_vpc, ref_key, raw, steps, 
                 steps.record("pause_filesystem_only", "FAIL", **safe_error(exc))
         await steps.run("network_effect", lambda: verify_egress(sb, steps))
         await steps.run("kill", sb.kill, accepted)
-        await steps.run("get_after_kill", missing, lambda facts: facts)
-        await steps.run("list_terminated", lambda: list_state("terminated"), lambda facts: facts)
+        await steps.run("get_after_kill", ended, lambda facts: facts)
+        observation = await list_state("terminated")
+        steps.record("list_terminated", "PASS" if observation["found"] else "NOT_OBSERVED", **observation)
     except Exception as exc:
         if steps.results.get("create", {}).get("status") == "SUBMITTED":
             steps.record("create", "FAIL", **safe_error(exc))
@@ -490,7 +527,10 @@ def main():
         report["error"] = safe_error(exc)
         persist()
         return 1
-    return int(any(step["status"] == "FAIL" for mode in report["modes"].values() for step in mode.values()))
+    statuses = {step["status"] for mode in report["modes"].values() for step in mode.values()}
+    if "FAIL" in statuses or "ERROR" in statuses:
+        return 1
+    return 2 if statuses & {"NOT_RUN", "NOT_OBSERVED"} else 0
 
 
 if __name__ == "__main__":

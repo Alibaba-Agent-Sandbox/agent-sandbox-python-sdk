@@ -18,6 +18,16 @@ probe = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(probe)
 
 
+def test_sandbox_read_preserves_the_actual_successful_http_status():
+    agent = object.__new__(probe.KeyProbe)
+    agent.team_id, agent.mode, agent.report = "team", "sync", io.StringIO()
+    page = SimpleNamespace(last_metadata=SimpleNamespace(status_code=206),
+                           last_result=[], next_items=lambda: [])
+    client = SimpleNamespace(Sandbox=SimpleNamespace(list=lambda **_: page))
+    assert asyncio.run(agent.sandbox_read(client, show_page=True)) == 206
+    assert json.loads(agent.report.getvalue())["http"] == 206
+
+
 @pytest.mark.parametrize(("method", "result_type"), [
     ("ApiKey.create", models.ApiKeyCreateResult),
     ("ApiKey.update", models.ApiKeyUpdateResult),
@@ -83,6 +93,57 @@ def test_preflight_failure_has_no_write_and_redacts_service_error():
     assert start["method"] == failure["method"] == "Team.list (read-only preflight)"
     assert start["utc"] <= failure["utc"] and failure["elapsed_seconds"] >= 0
     assert failure["http"] == 403 and failure["code"] == "<unlisted>"
+
+
+@pytest.mark.parametrize("conflicting_receipt", [False, True])
+def test_gen2_key_workload_uses_tagged_physical_template_and_checks_cleanup(conflicting_receipt):
+    agent = probe.KeyProbe(SimpleNamespace(region="cn-hangzhou", direction="sync",
+                          workload="gen2", gen2_image="test-image"), io.StringIO())
+    agent.team_id = "test-team"
+    owned, deleted = [], []
+
+    def listing(**_):
+        class Page:
+            has_next = True
+
+            def next_items(self):
+                self.has_next = False
+                return list(owned)
+        return Page()
+
+    def create(name, *, team_id, resource_tags, build_config, **_):
+        assert team_id == agent.team_id and build_config["image"] == "test-image"
+        row = SimpleNamespace(name=name, team_id=team_id, template_id="physical", template_type="default",
+                              status=SimpleNamespace(state="ready"),
+                              resource_tags=[SimpleNamespace(**tag) for tag in resource_tags])
+        owned.append(row)
+        return SimpleNamespace(template=SimpleNamespace(template_id="foreign" if conflicting_receipt else "physical"),
+                               api_metadata=SimpleNamespace(status_code=200))
+
+    def get_info(template_id, *, team_id):
+        assert template_id == "physical" and team_id == agent.team_id
+        if not owned:
+            raise probe.CloudApiError(status_code=404, code="TemplateNotFound")
+        return SimpleNamespace(template=owned[0])
+
+    def delete(template_id, *, team_id):
+        assert template_id == "physical" and team_id == agent.team_id
+        deleted.append(template_id)
+        owned.clear()
+        return SimpleNamespace(api_metadata=SimpleNamespace(status_code=200))
+
+    agent.client = SimpleNamespace(Template=SimpleNamespace(create=create, list=listing, get_info=get_info, delete=delete))
+
+    async def run():
+        async with agent.gen2_template() as template_id:
+            assert not conflicting_receipt and template_id == "physical"
+
+    if conflicting_receipt:
+        with pytest.raises(RuntimeError, match="conflicting template identity"):
+            asyncio.run(run())
+    else:
+        asyncio.run(run())
+    assert deleted == ["physical"] and agent.removed_gen2_template and not agent.gen2_template_pending
 
 
 @pytest.mark.parametrize("uncertain", [True, False], ids=["lost-create-receipt", "foreign-metadata"])

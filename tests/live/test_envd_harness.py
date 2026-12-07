@@ -22,7 +22,7 @@ def test_invalid_or_inapplicable_selection_fails_before_reading_credentials(tmp_
 
 
 @pytest.mark.parametrize(("options", "expected_template"), [
-    ([], "base"),
+    ([], "configured-gen2-template"),
     (["--template-id", "team-approved-generation-two"], "team-approved-generation-two"),
 ])
 def test_malformed_successful_create_is_reconciled_by_unique_marker(
@@ -34,6 +34,7 @@ def test_malformed_successful_create_is_reconciled_by_unique_marker(
     monkeypatch.setenv("E2B_API_KEY", "synthetic-key")
     monkeypatch.setenv("E2B_DOMAIN", "cn-hangzhou.e2b.fc.aliyuncs.com")
     monkeypatch.setenv("E2B_API_URL", "https://api.cn-hangzhou.e2b.fc.aliyuncs.com")
+    monkeypatch.setenv("SDK_ACCEPTANCE_READ_TEMPLATE_ID", "configured-gen2-template")
     client_type = httpx.Client
     seen = []
     allocated = []
@@ -75,6 +76,21 @@ def test_no_cloud_credentials_records_method_run_as_not_executed(tmp_path):
     assert json.loads((output / "control.json").read_text())["status"] == "NOT_RUN"
 
 
+def test_no_template_cannot_silently_create_a_first_generation_instance(tmp_path, monkeypatch):
+    spec = importlib.util.spec_from_file_location("envd_current", PROGRAM_DIR / "envd_current.py")
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    monkeypatch.delenv("SDK_ACCEPTANCE_READ_TEMPLATE_ID", raising=False)
+    for name in ("E2B_API_URL", "E2B_DOMAIN", "E2B_API_KEY"):
+        monkeypatch.setenv(name, "synthetic")
+    monkeypatch.setattr(module.httpx, "Client", lambda **_: pytest.fail("unexpected network access"))
+    output = tmp_path / "no-template"
+    monkeypatch.setattr(sys, "argv", ["envd_current.py", "--output-dir", str(output)])
+    assert module.main() == 2
+    assert json.loads((output / "control.json").read_text()) == {
+        "status": "NOT_RUN", "missing_configuration": ["--template-id or SDK_ACCEPTANCE_READ_TEMPLATE_ID"]}
+
+
 def test_create_with_unrelated_response_identity_cleans_only_the_marked_allocation(monkeypatch):
     spec = importlib.util.spec_from_file_location("envd_current", PROGRAM_DIR / "envd_current.py")
     module = importlib.util.module_from_spec(spec)
@@ -106,7 +122,7 @@ def test_create_with_unrelated_response_identity_cleans_only_the_marked_allocati
     client_type = httpx.Client
     monkeypatch.setattr(module.httpx, "Client", lambda **kwargs: client_type(
         base_url=kwargs["base_url"], transport=httpx.MockTransport(service)))
-    with pytest.raises(AssertionError), module.owned_instance({}):
+    with pytest.raises(AssertionError), module.owned_instance({}, "selected-template"):
         pytest.fail("unrelated identity accepted")
     assert deleted == ["/sandboxes/ours"]
 
