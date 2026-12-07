@@ -2,6 +2,7 @@
 
 | Task | Current entry |
 | --- | --- |
+| 杭州 preview 安装包的 92 项逐方法验收 | [实测结果与逐项输入输出](evidence/verify/2026-12-07-preview-method-acceptance.md)，[验收范围](notes/implemented/process/2026-12-07-preview-method-acceptance.md) |
 | Simplify the preview POP signer and model conversion | [Decision](notes/implemented/process/2026-12-07-preview-control-cleanup.md), [verification](evidence/verify/2026-12-07-preview-control-cleanup.md) |
 | Preview method inputs, real sync and async outputs, and warm-pool null handling | [Method-by-method verification](evidence/verify/2026-12-05-preview-live-methods.md), [decision](notes/implemented/feature/2026-12-05-preview-live-methods.md) |
 | One public Python control contract on the current service | [Decision](notes/implemented/feature/2026-12-05-preview-canonical-control.md), [verification](evidence/verify/2026-12-05-preview-canonical-control.md) |

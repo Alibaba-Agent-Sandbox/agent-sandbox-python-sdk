@@ -1,0 +1,590 @@
+{
+  "source_commit": "f100dec28a6144b1da2945e82e942d917941977b",
+  "wheel_sha256": "3a4643058c846d734b945ae5725b182099dc406f4f334a2213b1fbed5eccf56b",
+  "methods": {
+    "Template.from_image": {
+      "sync": {
+        "method": "Template.from_image",
+        "input": "client.Template().from_image('python:3.12-slim')",
+        "type": "TemplateRecipe",
+        "projection": "result._to_config() (test inspection)",
+        "output_repr": "{'image': 'python:3.12-slim'}",
+        "outcome": "local_pass",
+        "network_events": []
+      },
+      "async": {
+        "method": "Template.from_image",
+        "input": "client.AsyncTemplate().from_image('python:3.12-slim')",
+        "type": "TemplateRecipe",
+        "projection": "result._to_config() (test inspection)",
+        "output_repr": "{'image': 'python:3.12-slim'}",
+        "outcome": "local_pass",
+        "network_events": []
+      }
+    },
+    "TemplateRecipe.run_cmd": {
+      "sync": {
+        "method": "TemplateRecipe.run_cmd",
+        "input": "recipe.run_cmd(['printf first', 'printf second'])",
+        "type": "TemplateRecipe",
+        "projection": "result._to_config() (test inspection)",
+        "output_repr": "{'image': 'python:3.12-slim', 'steps': [{'type': 'RUN', 'args': ['printf first && printf second']}]}",
+        "outcome": "local_pass",
+        "network_events": []
+      },
+      "async": {
+        "method": "TemplateRecipe.run_cmd",
+        "input": "recipe.run_cmd(['printf first', 'printf second'])",
+        "type": "TemplateRecipe",
+        "projection": "result._to_config() (test inspection)",
+        "output_repr": "{'image': 'python:3.12-slim', 'steps': [{'type': 'RUN', 'args': ['printf first && printf second']}]}",
+        "outcome": "local_pass",
+        "network_events": []
+      }
+    },
+    "TemplateRecipe.set_user": {
+      "sync": {
+        "method": "TemplateRecipe.set_user",
+        "input": "recipe.set_user('app')",
+        "type": "TemplateRecipe",
+        "projection": "result._to_config() (test inspection)",
+        "output_repr": "{'image': 'python:3.12-slim', 'steps': [{'type': 'USER', 'args': ['app']}]}",
+        "outcome": "local_pass",
+        "network_events": []
+      },
+      "async": {
+        "method": "TemplateRecipe.set_user",
+        "input": "recipe.set_user('app')",
+        "type": "TemplateRecipe",
+        "projection": "result._to_config() (test inspection)",
+        "output_repr": "{'image': 'python:3.12-slim', 'steps': [{'type': 'USER', 'args': ['app']}]}",
+        "outcome": "local_pass",
+        "network_events": []
+      }
+    },
+    "TemplateRecipe.set_workdir": {
+      "sync": {
+        "method": "TemplateRecipe.set_workdir",
+        "input": "recipe.set_workdir('/workspace')",
+        "type": "TemplateRecipe",
+        "projection": "result._to_config() (test inspection)",
+        "output_repr": "{'image': 'python:3.12-slim', 'steps': [{'type': 'WORKDIR', 'args': ['/workspace']}]}",
+        "outcome": "local_pass",
+        "network_events": []
+      },
+      "async": {
+        "method": "TemplateRecipe.set_workdir",
+        "input": "recipe.set_workdir('/workspace')",
+        "type": "TemplateRecipe",
+        "projection": "result._to_config() (test inspection)",
+        "output_repr": "{'image': 'python:3.12-slim', 'steps': [{'type': 'WORKDIR', 'args': ['/workspace']}]}",
+        "outcome": "local_pass",
+        "network_events": []
+      }
+    },
+    "TemplateRecipe.set_envs": {
+      "sync": {
+        "method": "TemplateRecipe.set_envs",
+        "input": "recipe.set_envs({'LANG': 'C', 'MODE': 'sdk'})",
+        "type": "TemplateRecipe",
+        "projection": "result._to_config() (test inspection)",
+        "output_repr": "{'image': 'python:3.12-slim', 'steps': [{'type': 'ENV', 'args': ['LANG', 'C', 'MODE', 'sdk']}]}",
+        "outcome": "local_pass",
+        "network_events": []
+      },
+      "async": {
+        "method": "TemplateRecipe.set_envs",
+        "input": "recipe.set_envs({'LANG': 'C', 'MODE': 'sdk'})",
+        "type": "TemplateRecipe",
+        "projection": "result._to_config() (test inspection)",
+        "output_repr": "{'image': 'python:3.12-slim', 'steps': [{'type': 'ENV', 'args': ['LANG', 'C', 'MODE', 'sdk']}]}",
+        "outcome": "local_pass",
+        "network_events": []
+      }
+    },
+    "TemplateRecipe.set_start_cmd": {
+      "sync": {
+        "method": "TemplateRecipe.set_start_cmd",
+        "input": "recipe.set_start_cmd('python app.py', 'echo ready')",
+        "type": "FinalTemplateRecipe",
+        "projection": "result._to_config() (test inspection)",
+        "output_repr": "{'image': 'python:3.12-slim', 'start_command': 'python app.py', 'ready_command': 'echo ready'}",
+        "outcome": "local_pass",
+        "network_events": []
+      },
+      "async": {
+        "method": "TemplateRecipe.set_start_cmd",
+        "input": "recipe.set_start_cmd('python app.py', 'echo ready')",
+        "type": "FinalTemplateRecipe",
+        "projection": "result._to_config() (test inspection)",
+        "output_repr": "{'image': 'python:3.12-slim', 'start_command': 'python app.py', 'ready_command': 'echo ready'}",
+        "outcome": "local_pass",
+        "network_events": []
+      }
+    },
+    "TemplateRecipe.set_ready_cmd": {
+      "sync": {
+        "method": "TemplateRecipe.set_ready_cmd",
+        "input": "recipe.set_ready_cmd('echo ready')",
+        "type": "FinalTemplateRecipe",
+        "projection": "result._to_config() (test inspection)",
+        "output_repr": "{'image': 'python:3.12-slim', 'ready_command': 'echo ready'}",
+        "outcome": "local_pass",
+        "network_events": []
+      },
+      "async": {
+        "method": "TemplateRecipe.set_ready_cmd",
+        "input": "recipe.set_ready_cmd('echo ready')",
+        "type": "FinalTemplateRecipe",
+        "projection": "result._to_config() (test inspection)",
+        "output_repr": "{'image': 'python:3.12-slim', 'ready_command': 'echo ready'}",
+        "outcome": "local_pass",
+        "network_events": []
+      }
+    },
+    "WriteInfo.from_dict": {
+      "sync": {
+        "method": "WriteInfo.from_dict",
+        "input": "r = WriteInfo.from_dict({'name': 'payload', 'path': '/work/payload', 'type': 'file'})\nprint(repr(r))",
+        "type": "WriteInfo",
+        "projection": "repr(r)",
+        "output_repr": "WriteInfo(name='payload', type=<FileType.FILE: 'file'>, path='/work/payload', metadata=None)",
+        "outcome": "local_pass",
+        "network_events": [],
+        "invalid_input": {
+          "input": "WriteInfo.from_dict({'name':'missing-path'})",
+          "type": "KeyError",
+          "repr": "KeyError('path')"
+        }
+      },
+      "async": {
+        "method": "WriteInfo.from_dict",
+        "input": "r = WriteInfo.from_dict({'name': 'payload', 'path': '/work/payload', 'type': 'file'})\nprint(repr(r))",
+        "type": "WriteInfo",
+        "projection": "repr(r)",
+        "output_repr": "WriteInfo(name='payload', type=<FileType.FILE: 'file'>, path='/work/payload', metadata=None)",
+        "outcome": "local_pass",
+        "network_events": [],
+        "invalid_input": {
+          "input": "WriteInfo.from_dict({'name':'missing-path'})",
+          "type": "KeyError",
+          "repr": "KeyError('path')"
+        }
+      }
+    },
+    "FileContent.from_path": {
+      "sync": {
+        "method": "FileContent.from_path",
+        "input": "FileContent.from_path(path)",
+        "type": "bytes",
+        "projection": "result",
+        "output_repr": "b'A\\x00\\xff\\r\\npreview\\n'",
+        "outcome": "local_pass",
+        "network_events": []
+      },
+      "async": {
+        "method": "FileContent.from_path",
+        "input": "FileContent.from_path(path)",
+        "type": "bytes",
+        "projection": "result",
+        "output_repr": "b'A\\x00\\xff\\r\\npreview\\n'",
+        "outcome": "local_pass",
+        "network_events": []
+      }
+    },
+    "FileContent.from_base64": {
+      "sync": {
+        "method": "FileContent.from_base64",
+        "input": "FileContent.from_base64('QQD/DQpwcmV2aWV3Cg==')",
+        "type": "bytes",
+        "projection": "result",
+        "output_repr": "b'A\\x00\\xff\\r\\npreview\\n'",
+        "outcome": "local_pass",
+        "network_events": [],
+        "invalid_input": {
+          "input": "FileContent.from_base64('???')",
+          "type": "Error",
+          "repr": "Error('Invalid Base64 padding')"
+        }
+      },
+      "async": {
+        "method": "FileContent.from_base64",
+        "input": "FileContent.from_base64('QQD/DQpwcmV2aWV3Cg==')",
+        "type": "bytes",
+        "projection": "result",
+        "output_repr": "b'A\\x00\\xff\\r\\npreview\\n'",
+        "outcome": "local_pass",
+        "network_events": [],
+        "invalid_input": {
+          "input": "FileContent.from_base64('???')",
+          "type": "Error",
+          "repr": "Error('Invalid Base64 padding')"
+        }
+      }
+    },
+    "FileContent.open": {
+      "sync": {
+        "method": "FileContent.open",
+        "input": "manager = FileContent.open(path)\nwith manager as stream:\n    contents = stream.read()",
+        "type": "_GeneratorContextManager",
+        "entered_stream_type": "BufferedReader",
+        "projection": "repr(contents)",
+        "output_repr": "b'A\\x00\\xff\\r\\npreview\\n'",
+        "closed_after_with": true,
+        "outcome": "local_pass",
+        "initial_observation": {
+          "method": "FileContent.open",
+          "input": "with FileContent.open(path) as stream: contents = stream.read()",
+          "type": "BufferedReader",
+          "output_repr": "b'A\\x00\\xff\\r\\npreview\\n'",
+          "closed_after_with": true,
+          "outcome": "local_pass",
+          "network_events": []
+        }
+      },
+      "async": {
+        "method": "FileContent.open",
+        "input": "manager = FileContent.open(path)\nwith manager as stream:\n    contents = stream.read()",
+        "type": "_GeneratorContextManager",
+        "entered_stream_type": "BufferedReader",
+        "projection": "repr(contents)",
+        "output_repr": "b'A\\x00\\xff\\r\\npreview\\n'",
+        "closed_after_with": true,
+        "outcome": "local_pass",
+        "initial_observation": {
+          "method": "FileContent.open",
+          "input": "with FileContent.open(path) as stream: contents = stream.read()",
+          "type": "BufferedReader",
+          "output_repr": "b'A\\x00\\xff\\r\\npreview\\n'",
+          "closed_after_with": true,
+          "outcome": "local_pass",
+          "network_events": []
+        }
+      }
+    },
+    "CloudPaginator.next_items": {
+      "sync": {
+        "method": "CloudPaginator.next_items",
+        "input": "pages = client.Team.list(max_results=1)\nitems = pages.next_items(request_timeout=12)",
+        "paginator_type": "CloudPaginator",
+        "pages": [
+          {
+            "type": "list",
+            "projection": "[(type(t).__name__, bool(t.team_id), bool(t.name)) for t in items]",
+            "output_repr": "[('TeamInfo', True, True)]",
+            "page_type": "TeamPage",
+            "http_status": 200,
+            "has_next": true
+          },
+          {
+            "type": "list",
+            "projection": "[(type(t).__name__, bool(t.team_id), bool(t.name)) for t in items]",
+            "output_repr": "[('TeamInfo', True, True)]",
+            "page_type": "TeamPage",
+            "http_status": 200,
+            "has_next": false
+          }
+        ],
+        "outcome": "cloud_pass",
+        "exhausted": {
+          "type": "SandboxException",
+          "repr": "SandboxException('The paginator is exhausted')"
+        }
+      },
+      "async": {
+        "method": "CloudPaginator.next_items",
+        "input": "pages = client.AsyncTeam.list(max_results=1)\nitems = await pages.next_items(request_timeout=12)",
+        "paginator_type": "AsyncCloudPaginator",
+        "pages": [
+          {
+            "type": "list",
+            "projection": "[(type(t).__name__, bool(t.team_id), bool(t.name)) for t in items]",
+            "output_repr": "[('TeamInfo', True, True)]",
+            "page_type": "TeamPage",
+            "http_status": 200,
+            "has_next": true
+          },
+          {
+            "type": "list",
+            "projection": "[(type(t).__name__, bool(t.team_id), bool(t.name)) for t in items]",
+            "output_repr": "[('TeamInfo', True, True)]",
+            "page_type": "TeamPage",
+            "http_status": 200,
+            "has_next": false
+          }
+        ],
+        "outcome": "cloud_pass",
+        "exhausted": {
+          "type": "SandboxException",
+          "repr": "SandboxException('The paginator is exhausted')"
+        }
+      }
+    }
+  },
+  "file_round_trips": {
+    "base-sync": {
+      "envd_version": "0.5.2",
+      "mode": "sync",
+      "observations": [
+        {
+          "method": "FileContent.from_path",
+          "input": "FileContent.from_path(path)",
+          "write_input": "sb.files.write(remote, contents, request_timeout=7)",
+          "read_input": "sb.files.read(remote, format='bytes', request_timeout=7)",
+          "local_type": "bytes",
+          "local_repr": "b'A\\x00\\xff\\r\\npreview\\n'",
+          "write_type": "WriteInfo",
+          "write_repr": "WriteInfo(name='preview-sdk-file-25703b6225', type=None, path='/tmp/preview-sdk-file-25703b6225', metadata=None)",
+          "read_type": "bytearray",
+          "read_repr": "bytearray(b'A\\x00\\xff\\r\\npreview\\n')",
+          "outcome": "passed",
+          "exists_after_remove": false
+        },
+        {
+          "method": "FileContent.from_base64",
+          "input": "FileContent.from_base64('QQD/DQpwcmV2aWV3Cg==')",
+          "write_input": "sb.files.write(remote, contents, request_timeout=7)",
+          "read_input": "sb.files.read(remote, format='bytes', request_timeout=7)",
+          "local_type": "bytes",
+          "local_repr": "b'A\\x00\\xff\\r\\npreview\\n'",
+          "write_type": "WriteInfo",
+          "write_repr": "WriteInfo(name='preview-sdk-file-466d685f52', type=None, path='/tmp/preview-sdk-file-466d685f52', metadata=None)",
+          "read_type": "bytearray",
+          "read_repr": "bytearray(b'A\\x00\\xff\\r\\npreview\\n')",
+          "outcome": "passed",
+          "exists_after_remove": false
+        },
+        {
+          "method": "FileContent.open",
+          "input": "with FileContent.open(path) as contents",
+          "write_input": "sb.files.write(remote, contents, request_timeout=7)",
+          "read_input": "sb.files.read(remote, format='bytes', request_timeout=7)",
+          "local_type": "BufferedReader",
+          "stream_closed": true,
+          "write_type": "WriteInfo",
+          "write_repr": "WriteInfo(name='preview-sdk-file-f1ee340209', type=None, path='/tmp/preview-sdk-file-f1ee340209', metadata=None)",
+          "read_type": "bytearray",
+          "read_repr": "bytearray(b'A\\x00\\xff\\r\\npreview\\n')",
+          "outcome": "passed",
+          "exists_after_remove": false
+        },
+        {
+          "parameter": "metadata",
+          "outcome": "expected_version_refusal",
+          "error": "TemplateException",
+          "message": "File metadata requires envd 0.6.2 or later."
+        },
+        {
+          "parameter": "include_entry",
+          "outcome": "expected_version_refusal",
+          "error": "TemplateException",
+          "message": "You need to update the template to include entry info in watch events."
+        },
+        {
+          "parameter": "allow_network_mounts",
+          "outcome": "expected_version_refusal",
+          "error": "TemplateException",
+          "message": "You need to update the template to watch directories on network mounts."
+        }
+      ]
+    },
+    "base-async": {
+      "envd_version": "0.5.2",
+      "mode": "async",
+      "observations": [
+        {
+          "method": "FileContent.from_path",
+          "input": "FileContent.from_path(path)",
+          "write_input": "await sb.files.write(remote, contents, request_timeout=7)",
+          "read_input": "await sb.files.read(remote, format='bytes', request_timeout=7)",
+          "local_type": "bytes",
+          "local_repr": "b'A\\x00\\xff\\r\\npreview\\n'",
+          "write_type": "WriteInfo",
+          "write_repr": "WriteInfo(name='preview-sdk-file-1314094f2f', type=None, path='/tmp/preview-sdk-file-1314094f2f', metadata=None)",
+          "read_type": "bytearray",
+          "read_repr": "bytearray(b'A\\x00\\xff\\r\\npreview\\n')",
+          "outcome": "passed",
+          "exists_after_remove": false
+        },
+        {
+          "method": "FileContent.from_base64",
+          "input": "FileContent.from_base64('QQD/DQpwcmV2aWV3Cg==')",
+          "write_input": "await sb.files.write(remote, contents, request_timeout=7)",
+          "read_input": "await sb.files.read(remote, format='bytes', request_timeout=7)",
+          "local_type": "bytes",
+          "local_repr": "b'A\\x00\\xff\\r\\npreview\\n'",
+          "write_type": "WriteInfo",
+          "write_repr": "WriteInfo(name='preview-sdk-file-144e054e1c', type=None, path='/tmp/preview-sdk-file-144e054e1c', metadata=None)",
+          "read_type": "bytearray",
+          "read_repr": "bytearray(b'A\\x00\\xff\\r\\npreview\\n')",
+          "outcome": "passed",
+          "exists_after_remove": false
+        },
+        {
+          "method": "FileContent.open",
+          "input": "with FileContent.open(path) as contents",
+          "write_input": "await sb.files.write(remote, contents, request_timeout=7)",
+          "read_input": "await sb.files.read(remote, format='bytes', request_timeout=7)",
+          "local_type": "BufferedReader",
+          "stream_closed": true,
+          "write_type": "WriteInfo",
+          "write_repr": "WriteInfo(name='preview-sdk-file-143462862a', type=None, path='/tmp/preview-sdk-file-143462862a', metadata=None)",
+          "read_type": "bytearray",
+          "read_repr": "bytearray(b'A\\x00\\xff\\r\\npreview\\n')",
+          "outcome": "passed",
+          "exists_after_remove": false
+        },
+        {
+          "parameter": "metadata",
+          "outcome": "expected_version_refusal",
+          "error": "TemplateException",
+          "message": "File metadata requires envd 0.6.2 or later."
+        },
+        {
+          "parameter": "include_entry",
+          "outcome": "expected_version_refusal",
+          "error": "TemplateException",
+          "message": "You need to update the template to include entry info in watch events."
+        },
+        {
+          "parameter": "allow_network_mounts",
+          "outcome": "expected_version_refusal",
+          "error": "TemplateException",
+          "message": "You need to update the template to watch directories on network mounts."
+        }
+      ]
+    },
+    "gen2-sync": {
+      "envd_version": "0.6.1",
+      "mode": "sync",
+      "observations": [
+        {
+          "method": "FileContent.from_path",
+          "input": "FileContent.from_path(path)",
+          "write_input": "sb.files.write(remote, contents, request_timeout=7)",
+          "read_input": "sb.files.read(remote, format='bytes', request_timeout=7)",
+          "local_type": "bytes",
+          "local_repr": "b'A\\x00\\xff\\r\\npreview\\n'",
+          "write_type": "WriteInfo",
+          "write_repr": "WriteInfo(name='preview-sdk-file-937775380f', type=<FileType.FILE: 'file'>, path='/tmp/preview-sdk-file-937775380f', metadata=None)",
+          "read_type": "bytearray",
+          "read_repr": "bytearray(b'A\\x00\\xff\\r\\npreview\\n')",
+          "outcome": "passed",
+          "exists_after_remove": false
+        },
+        {
+          "method": "FileContent.from_base64",
+          "input": "FileContent.from_base64('QQD/DQpwcmV2aWV3Cg==')",
+          "write_input": "sb.files.write(remote, contents, request_timeout=7)",
+          "read_input": "sb.files.read(remote, format='bytes', request_timeout=7)",
+          "local_type": "bytes",
+          "local_repr": "b'A\\x00\\xff\\r\\npreview\\n'",
+          "write_type": "WriteInfo",
+          "write_repr": "WriteInfo(name='preview-sdk-file-7520704247', type=<FileType.FILE: 'file'>, path='/tmp/preview-sdk-file-7520704247', metadata=None)",
+          "read_type": "bytearray",
+          "read_repr": "bytearray(b'A\\x00\\xff\\r\\npreview\\n')",
+          "outcome": "passed",
+          "exists_after_remove": false
+        },
+        {
+          "method": "FileContent.open",
+          "input": "with FileContent.open(path) as contents",
+          "write_input": "sb.files.write(remote, contents, request_timeout=7)",
+          "read_input": "sb.files.read(remote, format='bytes', request_timeout=7)",
+          "local_type": "BufferedReader",
+          "stream_closed": true,
+          "write_type": "WriteInfo",
+          "write_repr": "WriteInfo(name='preview-sdk-file-58179f52bd', type=<FileType.FILE: 'file'>, path='/tmp/preview-sdk-file-58179f52bd', metadata=None)",
+          "read_type": "bytearray",
+          "read_repr": "bytearray(b'A\\x00\\xff\\r\\npreview\\n')",
+          "outcome": "passed",
+          "exists_after_remove": false
+        },
+        {
+          "parameter": "metadata",
+          "outcome": "expected_version_refusal",
+          "error": "TemplateException",
+          "message": "File metadata requires envd 0.6.2 or later."
+        },
+        {
+          "parameter": "include_entry",
+          "outcome": "expected_version_refusal",
+          "error": "TemplateException",
+          "message": "You need to update the template to include entry info in watch events."
+        },
+        {
+          "parameter": "allow_network_mounts",
+          "outcome": "expected_version_refusal",
+          "error": "TemplateException",
+          "message": "You need to update the template to watch directories on network mounts."
+        }
+      ]
+    },
+    "gen2-async": {
+      "envd_version": "0.6.1",
+      "mode": "async",
+      "observations": [
+        {
+          "method": "FileContent.from_path",
+          "input": "FileContent.from_path(path)",
+          "write_input": "await sb.files.write(remote, contents, request_timeout=7)",
+          "read_input": "await sb.files.read(remote, format='bytes', request_timeout=7)",
+          "local_type": "bytes",
+          "local_repr": "b'A\\x00\\xff\\r\\npreview\\n'",
+          "write_type": "WriteInfo",
+          "write_repr": "WriteInfo(name='preview-sdk-file-f3632d91a5', type=<FileType.FILE: 'file'>, path='/tmp/preview-sdk-file-f3632d91a5', metadata=None)",
+          "read_type": "bytearray",
+          "read_repr": "bytearray(b'A\\x00\\xff\\r\\npreview\\n')",
+          "outcome": "passed",
+          "exists_after_remove": false
+        },
+        {
+          "method": "FileContent.from_base64",
+          "input": "FileContent.from_base64('QQD/DQpwcmV2aWV3Cg==')",
+          "write_input": "await sb.files.write(remote, contents, request_timeout=7)",
+          "read_input": "await sb.files.read(remote, format='bytes', request_timeout=7)",
+          "local_type": "bytes",
+          "local_repr": "b'A\\x00\\xff\\r\\npreview\\n'",
+          "write_type": "WriteInfo",
+          "write_repr": "WriteInfo(name='preview-sdk-file-7c2eac25a6', type=<FileType.FILE: 'file'>, path='/tmp/preview-sdk-file-7c2eac25a6', metadata=None)",
+          "read_type": "bytearray",
+          "read_repr": "bytearray(b'A\\x00\\xff\\r\\npreview\\n')",
+          "outcome": "passed",
+          "exists_after_remove": false
+        },
+        {
+          "method": "FileContent.open",
+          "input": "with FileContent.open(path) as contents",
+          "write_input": "await sb.files.write(remote, contents, request_timeout=7)",
+          "read_input": "await sb.files.read(remote, format='bytes', request_timeout=7)",
+          "local_type": "BufferedReader",
+          "stream_closed": true,
+          "write_type": "WriteInfo",
+          "write_repr": "WriteInfo(name='preview-sdk-file-64d6d768d9', type=<FileType.FILE: 'file'>, path='/tmp/preview-sdk-file-64d6d768d9', metadata=None)",
+          "read_type": "bytearray",
+          "read_repr": "bytearray(b'A\\x00\\xff\\r\\npreview\\n')",
+          "outcome": "passed",
+          "exists_after_remove": false
+        },
+        {
+          "parameter": "metadata",
+          "outcome": "expected_version_refusal",
+          "error": "TemplateException",
+          "message": "File metadata requires envd 0.6.2 or later."
+        },
+        {
+          "parameter": "include_entry",
+          "outcome": "expected_version_refusal",
+          "error": "TemplateException",
+          "message": "You need to update the template to include entry info in watch events."
+        },
+        {
+          "parameter": "allow_network_mounts",
+          "outcome": "expected_version_refusal",
+          "error": "TemplateException",
+          "message": "You need to update the template to watch directories on network mounts."
+        }
+      ]
+    }
+  }
+}

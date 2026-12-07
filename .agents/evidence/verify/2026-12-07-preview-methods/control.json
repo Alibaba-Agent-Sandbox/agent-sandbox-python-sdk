@@ -1,0 +1,1409 @@
+{
+  "source_commit": "f100dec28a6144b1da2945e82e942d917941977b",
+  "wheel_sha256": "3a4643058c846d734b945ae5725b182099dc406f4f334a2213b1fbed5eccf56b",
+  "region": "cn-hangzhou",
+  "methods": {
+    "Sandbox.create": {
+      "sync": {
+        "utc": "2026-12-07T05:26:09.884+00:00",
+        "call": "sb = client.Sandbox.create(team_id=team_id, template_id=template_id, timeout=630, env_vars={\"SDK_ACCEPTANCE\": \"dec07\"}, metadata={\"sdk-acceptance\": marker}, network={\"allow_public_traffic\": False})",
+        "print": "print(type(sb).__name__, type(sb.result).__name__, {\"http\": sb.result.api_metadata.status_code, \"same_id\": sb.result.sandbox.sandbox_id == sb.sandbox_id, \"template_id\": sb.result.sandbox.template_id})",
+        "stdout": "Sandbox SandboxConnectionResult {'http': 201, 'same_id': True, 'template_id': 'python-hello-gen2'}",
+        "http_status": 201,
+        "method_return_type": "Sandbox",
+        "kind": "live_cloud",
+        "business_assertion": "独立 HTTP 详情核实实例 ID、完整随机标记与 envd 0.6.1。",
+        "fixture_run": "second-generation instance"
+      },
+      "async": {
+        "utc": "2026-12-07T05:26:10.712+00:00",
+        "call": "sb = await client.AsyncSandbox.create(team_id=team_id, template_id=template_id, timeout=630, env_vars={\"SDK_ACCEPTANCE\": \"dec07\"}, metadata={\"sdk-acceptance\": marker}, network={\"allow_public_traffic\": False})",
+        "print": "print(type(sb).__name__, type(sb.result).__name__, {\"http\": sb.result.api_metadata.status_code, \"same_id\": sb.result.sandbox.sandbox_id == sb.sandbox_id, \"template_id\": sb.result.sandbox.template_id})",
+        "stdout": "AsyncSandbox SandboxConnectionResult {'http': 201, 'same_id': True, 'template_id': 'python-hello-gen2'}",
+        "http_status": 201,
+        "method_return_type": "AsyncSandbox",
+        "kind": "live_cloud",
+        "business_assertion": "独立 HTTP 详情核实实例 ID、完整随机标记与 envd 0.6.1。",
+        "fixture_run": "second-generation instance"
+      }
+    },
+    "Sandbox.list": {
+      "sync": {
+        "utc": "2026-12-07T05:27:02.389+00:00",
+        "call": "p = client.Sandbox.list(team_id=team_id, state=[\"running\"], max_results=100)\nwhile p.has_next:\n    rows = p.next_items()\n    if any(row.sandbox_id == sandbox_id for row in rows):\n        break",
+        "print": "print(type(p).__name__, type(p.last_result).__name__, [{\"state\": row.state, \"same_marker\": row.metadata[\"sdk-acceptance\"] == marker} for row in rows if row.sandbox_id == sandbox_id])",
+        "stdout": "CloudPaginator SandboxPage [{'state': 'running', 'same_marker': True}]",
+        "http_status": 200,
+        "method_return_type": "CloudPaginator",
+        "kind": "live_cloud",
+        "business_assertion": "逐页查询 running，只展示同一实例 ID 的匹配项，同时核实 metadata 随机标记。",
+        "fixture_run": "second-generation instance"
+      },
+      "async": {
+        "utc": "2026-12-07T05:27:05.158+00:00",
+        "call": "p = client.AsyncSandbox.list(team_id=team_id, state=[\"running\"], max_results=100)\nwhile p.has_next:\n    rows = await p.next_items()\n    if any(row.sandbox_id == sandbox_id for row in rows):\n        break",
+        "print": "print(type(p).__name__, type(p.last_result).__name__, [{\"state\": row.state, \"same_marker\": row.metadata[\"sdk-acceptance\"] == marker} for row in rows if row.sandbox_id == sandbox_id])",
+        "stdout": "AsyncCloudPaginator SandboxPage [{'state': 'running', 'same_marker': True}]",
+        "http_status": 200,
+        "method_return_type": "AsyncCloudPaginator",
+        "kind": "live_cloud",
+        "business_assertion": "逐页查询 running，只展示同一实例 ID 的匹配项，同时核实 metadata 随机标记。",
+        "fixture_run": "second-generation instance"
+      }
+    },
+    "Sandbox.get_info": {
+      "sync": {
+        "utc": "2026-12-07T05:27:01.541+00:00",
+        "call": "r = client.Sandbox.get_info(sandbox_id, team_id=team_id)",
+        "print": "print(type(r).__name__, {\"state\": r.state, \"cpu\": r.cpu, \"memory_size\": r.memory_size, \"disk_size\": r.disk_size, \"same_id\": r.sandbox_id == sandbox_id})",
+        "stdout": "SandboxInfo {'state': 'running', 'cpu': 2, 'memory_size': UNSET, 'disk_size': UNSET, 'same_id': True}",
+        "http_status": 200,
+        "method_return_type": "SandboxInfo",
+        "kind": "live_cloud",
+        "business_assertion": "详情同时匹配实例 ID、随机标记以及 running 状态。",
+        "fixture_run": "second-generation instance"
+      },
+      "async": {
+        "utc": "2026-12-07T05:27:03.110+00:00",
+        "call": "r = await client.AsyncSandbox.get_info(sandbox_id, team_id=team_id)",
+        "print": "print(type(r).__name__, {\"state\": r.state, \"cpu\": r.cpu, \"memory_size\": r.memory_size, \"disk_size\": r.disk_size, \"same_id\": r.sandbox_id == sandbox_id})",
+        "stdout": "SandboxInfo {'state': 'running', 'cpu': 2, 'memory_size': UNSET, 'disk_size': UNSET, 'same_id': True}",
+        "http_status": 200,
+        "method_return_type": "SandboxInfo",
+        "kind": "live_cloud",
+        "business_assertion": "详情同时匹配实例 ID、随机标记以及 running 状态。",
+        "fixture_run": "second-generation instance"
+      }
+    },
+    "Sandbox.update": {
+      "sync": {
+        "utc": "2026-12-07T05:27:03.366+00:00",
+        "call": "r = client.Sandbox.update(sandbox_id, team_id=team_id, timeout=500)",
+        "print": "print(type(r).__name__, {\"http\": r.api_metadata.status_code, \"sandbox_id\": r.sandbox_id, \"timeout\": r.timeout})",
+        "stdout": "SandboxInfo {'http': 204, 'sandbox_id': UNSET, 'timeout': UNSET}",
+        "http_status": 204,
+        "method_return_type": "SandboxInfo",
+        "kind": "live_cloud",
+        "business_assertion": "请求 500 秒后，独立 HTTP 详情 endAt 算得剩余 499.6 秒。",
+        "fixture_run": "second-generation instance"
+      },
+      "async": {
+        "utc": "2026-12-07T05:27:07.367+00:00",
+        "call": "r = await client.AsyncSandbox.update(sandbox_id, team_id=team_id, timeout=500)",
+        "print": "print(type(r).__name__, {\"http\": r.api_metadata.status_code, \"sandbox_id\": r.sandbox_id, \"timeout\": r.timeout})",
+        "stdout": "SandboxInfo {'http': 204, 'sandbox_id': UNSET, 'timeout': UNSET}",
+        "http_status": 204,
+        "method_return_type": "SandboxInfo",
+        "kind": "live_cloud",
+        "business_assertion": "请求 500 秒后，独立 HTTP 详情 endAt 算得剩余 498.6 秒。",
+        "fixture_run": "second-generation instance"
+      }
+    },
+    "Sandbox.pause": {
+      "sync": {
+        "utc": "2026-12-07T05:27:07.220+00:00",
+        "call": "r = client.Sandbox.pause(sandbox_id, team_id=team_id, request_timeout=110)",
+        "print": "print(type(r).__name__, {\"http\": r.api_metadata.status_code, \"code\": r.code})",
+        "stdout": "OperationSuccessResult {'http': 204, 'code': UNSET}",
+        "http_status": 204,
+        "method_return_type": "OperationSuccessResult",
+        "kind": "live_cloud",
+        "business_assertion": "独立调用实例详情读到 paused。恢复后读取暂停前写入的原字节。",
+        "fixture_run": "second-generation instance"
+      },
+      "async": {
+        "utc": "2026-12-07T05:27:11.989+00:00",
+        "call": "r = await client.AsyncSandbox.pause(sandbox_id, team_id=team_id, request_timeout=110)",
+        "print": "print(type(r).__name__, {\"http\": r.api_metadata.status_code, \"code\": r.code})",
+        "stdout": "OperationSuccessResult {'http': 204, 'code': UNSET}",
+        "http_status": 204,
+        "method_return_type": "OperationSuccessResult",
+        "kind": "live_cloud",
+        "business_assertion": "独立调用实例详情读到 paused。恢复后读取暂停前写入的原字节。",
+        "fixture_run": "second-generation instance"
+      }
+    },
+    "Sandbox.connect": {
+      "sync": {
+        "utc": "2026-12-07T05:27:08.479+00:00",
+        "call": "r = client.Sandbox.connect(sandbox_id, team_id=team_id, timeout=390, request_timeout=110)",
+        "print": "print(type(r).__name__, type(r.result).__name__, {\"http\": r.result.api_metadata.status_code, \"same_id\": r.sandbox_id == sandbox_id})",
+        "stdout": "Sandbox SandboxConnectionResult {'http': 200, 'same_id': True}",
+        "http_status": 200,
+        "method_return_type": "Sandbox",
+        "kind": "live_cloud",
+        "business_assertion": "暂停后的同一实例重新连接，详情变回 running，envd 读回的同一文件为 bytearray(b'preview-Dec07-sync\\x00pause/resume\\n')。",
+        "fixture_run": "second-generation instance"
+      },
+      "async": {
+        "utc": "2026-12-07T05:27:14.540+00:00",
+        "call": "r = await client.AsyncSandbox.connect(sandbox_id, team_id=team_id, timeout=390, request_timeout=110)",
+        "print": "print(type(r).__name__, type(r.result).__name__, {\"http\": r.result.api_metadata.status_code, \"same_id\": r.sandbox_id == sandbox_id})",
+        "stdout": "AsyncSandbox SandboxConnectionResult {'http': 200, 'same_id': True}",
+        "http_status": 200,
+        "method_return_type": "AsyncSandbox",
+        "kind": "live_cloud",
+        "business_assertion": "暂停后的同一实例重新连接，详情变回 running，envd 读回的同一文件为 bytearray(b'preview-Dec07-async\\x00pause/resume\\n')。",
+        "fixture_run": "second-generation instance"
+      }
+    },
+    "Sandbox.kill": {
+      "sync": {
+        "utc": "2026-12-07T05:27:14.927+00:00",
+        "call": "r = client.Sandbox.kill(sandbox_id, team_id=team_id)",
+        "print": "print(type(r).__name__, {\"http\": r.api_metadata.status_code, \"code\": r.code})",
+        "stdout": "OperationSuccessResult {'http': 204, 'code': UNSET}",
+        "http_status": 204,
+        "method_return_type": "OperationSuccessResult",
+        "kind": "live_cloud",
+        "business_assertion": "SDK 与独立 HTTP 详情均返回 404，显式 terminated 分页查询找到该实例。",
+        "fixture_run": "second-generation instance"
+      },
+      "async": {
+        "utc": "2026-12-07T05:27:28.766+00:00",
+        "call": "r = await client.AsyncSandbox.kill(sandbox_id, team_id=team_id)",
+        "print": "print(type(r).__name__, {\"http\": r.api_metadata.status_code, \"code\": r.code})",
+        "stdout": "OperationSuccessResult {'http': 204, 'code': UNSET}",
+        "http_status": 204,
+        "method_return_type": "OperationSuccessResult",
+        "kind": "live_cloud",
+        "business_assertion": "SDK 与独立 HTTP 详情均返回 404，显式 terminated 分页查询找到该实例。",
+        "fixture_run": "second-generation instance"
+      }
+    },
+    "Sandbox.allocate_l4_endpoint": {
+      "sync": {
+        "method": "Sandbox.allocate_l4_endpoint",
+        "input": "client.Sandbox.allocate_l4_endpoint(team_id='sdk-test-team', sandbox_id='sdk-no-sandbox', internal_port=8080)",
+        "type": "PreviewUnsupportedError",
+        "output": "AllocateSandboxL4Endpoint is unavailable in preview: preview does not implement allocation through the L4 gateway extension.",
+        "operation_id": "AllocateSandboxL4Endpoint",
+        "outcome": "expected_local_refusal",
+        "network_events": []
+      },
+      "async": {
+        "method": "Sandbox.allocate_l4_endpoint",
+        "input": "await client.AsyncSandbox.allocate_l4_endpoint(team_id='sdk-test-team', sandbox_id='sdk-no-sandbox', internal_port=8080)",
+        "type": "PreviewUnsupportedError",
+        "output": "AllocateSandboxL4Endpoint is unavailable in preview: preview does not implement allocation through the L4 gateway extension.",
+        "operation_id": "AllocateSandboxL4Endpoint",
+        "outcome": "expected_local_refusal",
+        "network_events": []
+      }
+    },
+    "Template.create": {
+      "sync": {
+        "method": "Template.create",
+        "input": "client.Template.create(team_id='sdk-test-team', name='reports', build_config={'image': 'python:3.12-slim'})",
+        "type": "PreviewUnsupportedError",
+        "output": "CreateTemplate is unavailable in preview: preview does not translate template creation into a current POP write.",
+        "operation_id": "CreateTemplate",
+        "outcome": "expected_local_refusal",
+        "network_events": []
+      },
+      "async": {
+        "method": "Template.create",
+        "input": "await client.AsyncTemplate.create(team_id='sdk-test-team', name='reports', build_config={'image': 'python:3.12-slim'})",
+        "type": "PreviewUnsupportedError",
+        "output": "CreateTemplate is unavailable in preview: preview does not translate template creation into a current POP write.",
+        "operation_id": "CreateTemplate",
+        "outcome": "expected_local_refusal",
+        "network_events": []
+      }
+    },
+    "Template.list": {
+      "sync": {
+        "method": "Template.list",
+        "input": "client.Template.list(team_id='sdk-test-team', max_results=1).next_items()",
+        "paginator_type": "CloudPaginator",
+        "type": "PreviewUnsupportedError",
+        "output": "ListTemplates is unavailable in preview: preview does not translate current POP pages into the supported template view.",
+        "operation_id": "ListTemplates",
+        "outcome": "expected_local_refusal",
+        "network_events": []
+      },
+      "async": {
+        "method": "Template.list",
+        "input": "await client.AsyncTemplate.list(team_id='sdk-test-team', max_results=1).next_items()",
+        "paginator_type": "AsyncCloudPaginator",
+        "type": "PreviewUnsupportedError",
+        "output": "ListTemplates is unavailable in preview: preview does not translate current POP pages into the supported template view.",
+        "operation_id": "ListTemplates",
+        "outcome": "expected_local_refusal",
+        "network_events": []
+      }
+    },
+    "Template.get_info": {
+      "sync": {
+        "method": "Template.get_info",
+        "input": "client.Template.get_info(team_id='sdk-test-team', template_id='sdk-no-template')",
+        "type": "PreviewUnsupportedError",
+        "output": "GetTemplate is unavailable in preview: preview does not translate current POP details into a template result.",
+        "operation_id": "GetTemplate",
+        "outcome": "expected_local_refusal",
+        "network_events": []
+      },
+      "async": {
+        "method": "Template.get_info",
+        "input": "await client.AsyncTemplate.get_info(team_id='sdk-test-team', template_id='sdk-no-template')",
+        "type": "PreviewUnsupportedError",
+        "output": "GetTemplate is unavailable in preview: preview does not translate current POP details into a template result.",
+        "operation_id": "GetTemplate",
+        "outcome": "expected_local_refusal",
+        "network_events": []
+      }
+    },
+    "Template.update": {
+      "sync": {
+        "method": "Template.update",
+        "input": "client.Template.update(team_id='sdk-test-team', template_id='sdk-no-template', qos='default')",
+        "type": "PreviewUnsupportedError",
+        "output": "UpdateTemplate is unavailable in preview: preview does not translate template patches into current POP updates.",
+        "operation_id": "UpdateTemplate",
+        "outcome": "expected_local_refusal",
+        "network_events": []
+      },
+      "async": {
+        "method": "Template.update",
+        "input": "await client.AsyncTemplate.update(team_id='sdk-test-team', template_id='sdk-no-template', qos='default')",
+        "type": "PreviewUnsupportedError",
+        "output": "UpdateTemplate is unavailable in preview: preview does not translate template patches into current POP updates.",
+        "operation_id": "UpdateTemplate",
+        "outcome": "expected_local_refusal",
+        "network_events": []
+      }
+    },
+    "Template.delete": {
+      "sync": {
+        "method": "Template.delete",
+        "input": "client.Template.delete(team_id='sdk-test-team', template_id='sdk-no-template')",
+        "type": "PreviewUnsupportedError",
+        "output": "DeleteTemplate is unavailable in preview: preview does not implement deletion with the required template and reference checks.",
+        "operation_id": "DeleteTemplate",
+        "outcome": "expected_local_refusal",
+        "network_events": []
+      },
+      "async": {
+        "method": "Template.delete",
+        "input": "await client.AsyncTemplate.delete(team_id='sdk-test-team', template_id='sdk-no-template')",
+        "type": "PreviewUnsupportedError",
+        "output": "DeleteTemplate is unavailable in preview: preview does not implement deletion with the required template and reference checks.",
+        "operation_id": "DeleteTemplate",
+        "outcome": "expected_local_refusal",
+        "network_events": []
+      }
+    },
+    "Team.create": {
+      "sync": {
+        "utc": "2026-12-07T05:29:42.816+00:00",
+        "call": "r = client.Team.create(name='sdk-preview-ac507be092', description=\"SDK preview example\")",
+        "print": "print(type(r).__name__, {\"name\": r.team.name, \"description\": r.team.description, \"status\": r.team.status})",
+        "stdout": "TeamCreateResult {'name': 'sdk-preview-ac507be092', 'description': 'SDK preview example', 'status': 'active'}",
+        "http_status": 200,
+        "method_return_type": "TeamCreateResult",
+        "kind": "live_cloud",
+        "business_assertion": "创建回执的 Team ID、名称、描述与独立详情及同名列表一致。",
+        "fixture_run": "second disposable Team"
+      },
+      "async": {
+        "utc": "2026-12-07T05:29:42.833+00:00",
+        "call": "r = await client.AsyncTeam.create(name='sdk-preview-c3a8c829e2', description=\"SDK preview example\")",
+        "print": "print(type(r).__name__, {\"name\": r.team.name, \"description\": r.team.description, \"status\": r.team.status})",
+        "stdout": "TeamCreateResult {'name': 'sdk-preview-c3a8c829e2', 'description': 'SDK preview example', 'status': 'active'}",
+        "http_status": 200,
+        "method_return_type": "TeamCreateResult",
+        "kind": "live_cloud",
+        "business_assertion": "创建回执的 Team ID、名称、描述与独立详情及同名列表一致。",
+        "fixture_run": "second disposable Team"
+      }
+    },
+    "Team.list": {
+      "sync": {
+        "utc": "2026-12-07T05:29:43.129+00:00",
+        "call": "p = client.Team.list(name='sdk-preview-ac507be092', max_results=20)\nrows = p.next_items()",
+        "print": "print(type(p).__name__, type(p.last_result).__name__, [{\"name\": item.name, \"status\": item.status} for item in rows])",
+        "stdout": "CloudPaginator TeamPage [{'name': 'sdk-preview-ac507be092', 'status': 'active'}]",
+        "http_status": 200,
+        "method_return_type": "CloudPaginator",
+        "kind": "live_cloud",
+        "business_assertion": "临时 Team 创建前精确匹配为空，创建后匹配同一 Team ID、名称及描述。",
+        "fixture_run": "second disposable Team"
+      },
+      "async": {
+        "utc": "2026-12-07T05:29:43.153+00:00",
+        "call": "p = client.AsyncTeam.list(name='sdk-preview-c3a8c829e2', max_results=20)\nrows = await p.next_items()",
+        "print": "print(type(p).__name__, type(p.last_result).__name__, [{\"name\": item.name, \"status\": item.status} for item in rows])",
+        "stdout": "AsyncCloudPaginator TeamPage [{'name': 'sdk-preview-c3a8c829e2', 'status': 'active'}]",
+        "http_status": 200,
+        "method_return_type": "AsyncCloudPaginator",
+        "kind": "live_cloud",
+        "business_assertion": "临时 Team 创建前精确匹配为空，创建后匹配同一 Team ID、名称及描述。",
+        "fixture_run": "second disposable Team"
+      }
+    },
+    "Team.get_info": {
+      "sync": {
+        "utc": "2026-12-07T05:29:43.423+00:00",
+        "call": "r = client.Team.get_info(team_id)",
+        "print": "print(type(r).__name__, {\"name\": r.team.name, \"description\": r.team.description, \"status\": r.team.status})",
+        "stdout": "TeamGetResult {'name': 'sdk-preview-ac507be092', 'description': 'SDK preview example', 'status': 'active'}",
+        "http_status": 200,
+        "method_return_type": "TeamGetResult",
+        "kind": "live_cloud",
+        "business_assertion": "按收到的 Team ID 查询，名称和描述与创建值一致。",
+        "fixture_run": "second disposable Team"
+      },
+      "async": {
+        "utc": "2026-12-07T05:29:43.462+00:00",
+        "call": "r = await client.AsyncTeam.get_info(team_id)",
+        "print": "print(type(r).__name__, {\"name\": r.team.name, \"description\": r.team.description, \"status\": r.team.status})",
+        "stdout": "TeamGetResult {'name': 'sdk-preview-c3a8c829e2', 'description': 'SDK preview example', 'status': 'active'}",
+        "http_status": 200,
+        "method_return_type": "TeamGetResult",
+        "kind": "live_cloud",
+        "business_assertion": "按收到的 Team ID 查询，名称和描述与创建值一致。",
+        "fixture_run": "second disposable Team"
+      }
+    },
+    "Team.update": {
+      "sync": {
+        "utc": "2026-12-07T05:29:44.642+00:00",
+        "call": "r = client.Team.update(team_id, description=\"SDK preview renamed\")",
+        "print": "print(type(r).__name__, {\"name\": r.team.name, \"description\": r.team.description, \"status\": r.team.status})",
+        "stdout": "TeamUpdateResult {'name': 'sdk-preview-ac507be092', 'description': 'SDK preview renamed', 'status': 'active'}",
+        "http_status": 200,
+        "method_return_type": "TeamUpdateResult",
+        "kind": "live_cloud",
+        "business_assertion": "独立详情与同名列表均读到修改后的描述。",
+        "fixture_run": "second disposable Team"
+      },
+      "async": {
+        "utc": "2026-12-07T05:29:44.747+00:00",
+        "call": "r = await client.AsyncTeam.update(team_id, description=\"SDK preview renamed\")",
+        "print": "print(type(r).__name__, {\"name\": r.team.name, \"description\": r.team.description, \"status\": r.team.status})",
+        "stdout": "TeamUpdateResult {'name': 'sdk-preview-c3a8c829e2', 'description': 'SDK preview renamed', 'status': 'active'}",
+        "http_status": 200,
+        "method_return_type": "TeamUpdateResult",
+        "kind": "live_cloud",
+        "business_assertion": "独立详情与同名列表均读到修改后的描述。",
+        "fixture_run": "second disposable Team"
+      }
+    },
+    "Team.delete": {
+      "sync": {
+        "utc": "2026-12-07T05:29:53.811+00:00",
+        "call": "r = client.Team.delete(team_id)",
+        "print": "print(type(r).__name__, r.code, r.message)",
+        "stdout": "OperationSuccessResult 200 success",
+        "http_status": 200,
+        "method_return_type": "OperationSuccessResult",
+        "kind": "live_cloud",
+        "business_assertion": "删除后独立按 ID 查询返回 404，精确名称列表为空。",
+        "fixture_run": "second disposable Team"
+      },
+      "async": {
+        "utc": "2026-12-07T05:29:53.665+00:00",
+        "call": "r = await client.AsyncTeam.delete(team_id)",
+        "print": "print(type(r).__name__, r.code, r.message)",
+        "stdout": "OperationSuccessResult 200 success",
+        "http_status": 200,
+        "method_return_type": "OperationSuccessResult",
+        "kind": "live_cloud",
+        "business_assertion": "删除后独立按 ID 查询返回 404，精确名称列表为空。",
+        "fixture_run": "second disposable Team"
+      }
+    },
+    "ApiKey.create": {
+      "sync": {
+        "utc": "2026-12-07T05:29:45.654+00:00",
+        "call": "r = client.ApiKey.create(team_id=team_id, name=\"reports-reader\")",
+        "print": "print(type(r).__name__, {\"name\": r.api_key.name, \"status\": r.api_key.status})",
+        "stdout": "ApiKeyCreateResult {'name': 'reports-reader', 'status': 'active'}",
+        "http_status": 200,
+        "method_return_type": "ApiKeyCreateResult",
+        "kind": "live_cloud",
+        "business_assertion": "凭据仅属于新建 Team，详情和列表匹配，返回的有效值独立认证 Sandbox.list 得到 HTTP 200。",
+        "fixture_run": "second disposable Team"
+      },
+      "async": {
+        "utc": "2026-12-07T05:29:45.723+00:00",
+        "call": "r = await client.AsyncApiKey.create(team_id=team_id, name=\"reports-reader\")",
+        "print": "print(type(r).__name__, {\"name\": r.api_key.name, \"status\": r.api_key.status})",
+        "stdout": "ApiKeyCreateResult {'name': 'reports-reader', 'status': 'active'}",
+        "http_status": 200,
+        "method_return_type": "ApiKeyCreateResult",
+        "kind": "live_cloud",
+        "business_assertion": "凭据仅属于新建 Team，详情和列表匹配，返回的有效值独立认证 Sandbox.list 得到 HTTP 200。",
+        "fixture_run": "second disposable Team"
+      }
+    },
+    "ApiKey.list": {
+      "sync": {
+        "utc": "2026-12-07T05:29:45.971+00:00",
+        "call": "p = client.ApiKey.list(team_id=team_id, max_results=100)\nrows = p.next_items()",
+        "print": "print(type(p).__name__, type(p.last_result).__name__, [{\"name\": item.name, \"status\": item.status} for item in rows])",
+        "stdout": "CloudPaginator ApiKeyPage [{'name': 'reports-reader', 'status': 'active'}]",
+        "http_status": 200,
+        "method_return_type": "CloudPaginator",
+        "kind": "live_cloud",
+        "business_assertion": "独立核对专用 Team 下唯一一条 Key 的 ID、名称和状态。",
+        "fixture_run": "second disposable Team"
+      },
+      "async": {
+        "utc": "2026-12-07T05:29:46.069+00:00",
+        "call": "p = client.AsyncApiKey.list(team_id=team_id, max_results=100)\nrows = await p.next_items()",
+        "print": "print(type(p).__name__, type(p.last_result).__name__, [{\"name\": item.name, \"status\": item.status} for item in rows])",
+        "stdout": "AsyncCloudPaginator ApiKeyPage [{'name': 'reports-reader', 'status': 'active'}]",
+        "http_status": 200,
+        "method_return_type": "AsyncCloudPaginator",
+        "kind": "live_cloud",
+        "business_assertion": "独立核对专用 Team 下唯一一条 Key 的 ID、名称和状态。",
+        "fixture_run": "second disposable Team"
+      }
+    },
+    "ApiKey.get_info": {
+      "sync": {
+        "utc": "2026-12-07T05:29:46.641+00:00",
+        "call": "r = client.ApiKey.get_info(api_key_id, team_id=team_id)",
+        "print": "print(type(r).__name__, {\"name\": r.api_key.name, \"status\": r.api_key.status})",
+        "stdout": "ApiKeyGetResult {'name': 'reports-reader', 'status': 'active'}",
+        "http_status": 200,
+        "method_return_type": "ApiKeyGetResult",
+        "kind": "live_cloud",
+        "business_assertion": "详情与创建回执和 Team 限定列表中的 Key ID、Team、名称一致。",
+        "fixture_run": "second disposable Team"
+      },
+      "async": {
+        "utc": "2026-12-07T05:29:46.768+00:00",
+        "call": "r = await client.AsyncApiKey.get_info(api_key_id, team_id=team_id)",
+        "print": "print(type(r).__name__, {\"name\": r.api_key.name, \"status\": r.api_key.status})",
+        "stdout": "ApiKeyGetResult {'name': 'reports-reader', 'status': 'active'}",
+        "http_status": 200,
+        "method_return_type": "ApiKeyGetResult",
+        "kind": "live_cloud",
+        "business_assertion": "详情与创建回执和 Team 限定列表中的 Key ID、Team、名称一致。",
+        "fixture_run": "second disposable Team"
+      }
+    },
+    "ApiKey.update": {
+      "sync": {
+        "utc": "2026-12-07T05:23:50.268+00:00",
+        "call": "r = client.ApiKey.update(api_key_id, team_id=team_id, name='sdk-key-f3bfbba3b6004d-key-updated')",
+        "print": "print(type(r).__name__, r.code, r.message)",
+        "stdout": "ApiKeyUpdateResult 200 success",
+        "http_status": 200,
+        "method_return_type": "ApiKeyUpdateResult",
+        "kind": "live_cloud",
+        "business_assertion": "改名后独立详情可见新名称。另行禁用后独立详情为 inactive，原先有效的凭据在删除前已被拒绝。",
+        "fixture_run": "first disposable Team"
+      },
+      "async": {
+        "utc": "2026-12-07T05:23:50.281+00:00",
+        "call": "r = await client.AsyncApiKey.update(api_key_id, team_id=team_id, name='sdk-key-8ef8f36508aa4e-key-updated')",
+        "print": "print(type(r).__name__, r.code, r.message)",
+        "stdout": "ApiKeyUpdateResult 200 success",
+        "http_status": 200,
+        "method_return_type": "ApiKeyUpdateResult",
+        "kind": "live_cloud",
+        "business_assertion": "改名后独立详情可见新名称。另行禁用后独立详情为 inactive，原先有效的凭据在删除前已被拒绝。",
+        "fixture_run": "first disposable Team"
+      }
+    },
+    "ApiKey.reset": {
+      "sync": {
+        "utc": "2026-12-07T05:23:51.559+00:00",
+        "call": "r = client.ApiKey.reset(api_key_id, team_id=team_id)",
+        "print": "print(type(r).__name__, type(r.api_key).__name__, r.api_key.api_key_id == api_key_id, bool(r.api_key.api_key_value))",
+        "stdout": "ApiKeyResetResult ApiKeyInfo True True",
+        "http_status": 200,
+        "method_return_type": "ApiKeyResetResult",
+        "kind": "live_cloud",
+        "business_assertion": "保留同一 Key ID。新值成功执行同一 Team 的 Sandbox.list，旧值被拒绝。",
+        "fixture_run": "first disposable Team"
+      },
+      "async": {
+        "utc": "2026-12-07T05:23:51.756+00:00",
+        "call": "r = await client.AsyncApiKey.reset(api_key_id, team_id=team_id)",
+        "print": "print(type(r).__name__, type(r.api_key).__name__, r.api_key.api_key_id == api_key_id, bool(r.api_key.api_key_value))",
+        "stdout": "ApiKeyResetResult ApiKeyInfo True True",
+        "http_status": 200,
+        "method_return_type": "ApiKeyResetResult",
+        "kind": "live_cloud",
+        "business_assertion": "保留同一 Key ID。新值成功执行同一 Team 的 Sandbox.list，旧值被拒绝。",
+        "fixture_run": "first disposable Team"
+      }
+    },
+    "ApiKey.delete": {
+      "sync": {
+        "utc": "2026-12-07T05:29:51.595+00:00",
+        "call": "r = client.ApiKey.delete(api_key_id, team_id=team_id)",
+        "print": "print(type(r).__name__, r.code, r.message)",
+        "stdout": "OperationSuccessResult 200 success",
+        "http_status": 200,
+        "method_return_type": "OperationSuccessResult",
+        "kind": "live_cloud",
+        "business_assertion": "先将自己的 Key 改为 inactive，再删除。独立详情返回 404 ApiKeyNotFound，Team Key 列表为空。",
+        "fixture_run": "second disposable Team"
+      },
+      "async": {
+        "utc": "2026-12-07T05:29:51.510+00:00",
+        "call": "r = await client.AsyncApiKey.delete(api_key_id, team_id=team_id)",
+        "print": "print(type(r).__name__, r.code, r.message)",
+        "stdout": "OperationSuccessResult 200 success",
+        "http_status": 200,
+        "method_return_type": "OperationSuccessResult",
+        "kind": "live_cloud",
+        "business_assertion": "先将自己的 Key 改为 inactive，再删除。独立详情返回 404 ApiKeyNotFound，Team Key 列表为空。",
+        "fixture_run": "second disposable Team"
+      }
+    },
+    "Quota.list": {
+      "sync": {
+        "utc": "2026-12-07T05:23:46.247+00:00",
+        "call": "p = client.Quota.list(max_results=100)\nwhile p.has_next:\n    rows = p.next_items()\n    if any(item.tag_value == team_id for item in rows):\n        break",
+        "print": "print(type(p).__name__, type(p.last_result).__name__, [(type(item).__name__, item.cpu, item.memory_size, item.instance_count) for item in rows if item.tag_value == team_id])",
+        "stdout": "CloudPaginator QuotaPage [('QuotaInfo', 0, 0, 0)]",
+        "http_status": 200,
+        "method_return_type": "CloudPaginator",
+        "kind": "live_cloud",
+        "business_assertion": "逐页读取，仅展示匹配临时 Team 的条目，三项零值与详情及写入均相符。",
+        "fixture_run": "first disposable Team"
+      },
+      "async": {
+        "utc": "2026-12-07T05:23:46.358+00:00",
+        "call": "p = client.AsyncQuota.list(max_results=100)\nwhile p.has_next:\n    rows = await p.next_items()\n    if any(item.tag_value == team_id for item in rows):\n        break",
+        "print": "print(type(p).__name__, type(p.last_result).__name__, [(type(item).__name__, item.cpu, item.memory_size, item.instance_count) for item in rows if item.tag_value == team_id])",
+        "stdout": "AsyncCloudPaginator QuotaPage [('QuotaInfo', 0, 0, 0)]",
+        "http_status": 200,
+        "method_return_type": "AsyncCloudPaginator",
+        "kind": "live_cloud",
+        "business_assertion": "逐页读取，仅展示匹配临时 Team 的条目，三项零值与详情及写入均相符。",
+        "fixture_run": "first disposable Team"
+      }
+    },
+    "Quota.get_info": {
+      "sync": {
+        "utc": "2026-12-07T05:23:45.912+00:00",
+        "call": "r = client.Quota.get_info(team_id=team_id)",
+        "print": "print(type(r).__name__, type(r.quota).__name__, (r.quota.cpu, r.quota.memory_size, r.quota.instance_count))",
+        "stdout": "QuotaGetResult QuotaInfo (0, 0, 0)",
+        "http_status": 200,
+        "method_return_type": "QuotaGetResult",
+        "kind": "live_cloud",
+        "business_assertion": "同一 Team 的 cpu、memory_size、instance_count 与更新的三个零值完全相符。",
+        "fixture_run": "first disposable Team"
+      },
+      "async": {
+        "utc": "2026-12-07T05:23:45.981+00:00",
+        "call": "r = await client.AsyncQuota.get_info(team_id=team_id)",
+        "print": "print(type(r).__name__, type(r.quota).__name__, (r.quota.cpu, r.quota.memory_size, r.quota.instance_count))",
+        "stdout": "QuotaGetResult QuotaInfo (0, 0, 0)",
+        "http_status": 200,
+        "method_return_type": "QuotaGetResult",
+        "kind": "live_cloud",
+        "business_assertion": "同一 Team 的 cpu、memory_size、instance_count 与更新的三个零值完全相符。",
+        "fixture_run": "first disposable Team"
+      }
+    },
+    "Quota.update": {
+      "sync": {
+        "utc": "2026-12-07T05:23:45.911+00:00",
+        "call": "r = client.Quota.update(team_id=team_id, cpu=0, memory_size=0, instance_count=0)",
+        "print": "print(type(r).__name__, type(r.quota).__name__, (r.quota.cpu, r.quota.memory_size, r.quota.instance_count))",
+        "stdout": "QuotaUpdateResult QuotaInfo (0, 0, 0)",
+        "http_status": 200,
+        "method_return_type": "QuotaUpdateResult",
+        "kind": "live_cloud",
+        "business_assertion": "在新建且已有配额查询为 404 的 Team 把三项设为零，另行从详情和列表读到同一 Team 的三项零值。",
+        "fixture_run": "first disposable Team"
+      },
+      "async": {
+        "utc": "2026-12-07T05:23:45.980+00:00",
+        "call": "r = await client.AsyncQuota.update(team_id=team_id, cpu=0, memory_size=0, instance_count=0)",
+        "print": "print(type(r).__name__, type(r.quota).__name__, (r.quota.cpu, r.quota.memory_size, r.quota.instance_count))",
+        "stdout": "QuotaUpdateResult QuotaInfo (0, 0, 0)",
+        "http_status": 200,
+        "method_return_type": "QuotaUpdateResult",
+        "kind": "live_cloud",
+        "business_assertion": "在新建且已有配额查询为 404 的 Team 把三项设为零，另行从详情和列表读到同一 Team 的三项零值。",
+        "fixture_run": "first disposable Team"
+      }
+    },
+    "Quota.delete": {
+      "sync": {
+        "utc": "2026-12-07T05:23:47.589+00:00",
+        "call": "r = client.Quota.delete(team_id=team_id)",
+        "print": "print(type(r).__name__, r.code, r.message)",
+        "stdout": "OperationSuccessResult 200 success",
+        "http_status": 200,
+        "method_return_type": "OperationSuccessResult",
+        "kind": "live_cloud",
+        "business_assertion": "删后独立调用同 Team Quota.get_info 得到 404。",
+        "fixture_run": "first disposable Team"
+      },
+      "async": {
+        "utc": "2026-12-07T05:23:47.646+00:00",
+        "call": "r = await client.AsyncQuota.delete(team_id=team_id)",
+        "print": "print(type(r).__name__, r.code, r.message)",
+        "stdout": "OperationSuccessResult 200 success",
+        "http_status": 200,
+        "method_return_type": "OperationSuccessResult",
+        "kind": "live_cloud",
+        "business_assertion": "删后独立调用同 Team Quota.get_info 得到 404。",
+        "fixture_run": "first disposable Team"
+      }
+    },
+    "Volume.create": {
+      "sync": {
+        "utc": "2026-12-07T05:27:45.432355+00:00",
+        "call": "result = client.Volume.create(name, team_id=team_id, oss_volume_config=config)",
+        "print": "print({'type': type(result).__name__, 'http': result.api_metadata.status_code, 'bucket_path': result.volume.oss_volume_config.bucket_path, 'read_only': result.volume.oss_volume_config.read_only})",
+        "stdout": "{'type': 'VolumeCreateResult', 'http': 201, 'bucket_path': '/input/', 'read_only': True}\n",
+        "http_status": 201,
+        "method_return_type": "VolumeCreateResult"
+      },
+      "async": {
+        "utc": "2026-12-07T05:27:51.248827+00:00",
+        "call": "result = await client.AsyncVolume.create(name, team_id=team_id, oss_volume_config=config)",
+        "print": "print({'type': type(result).__name__, 'http': result.api_metadata.status_code, 'bucket_path': result.volume.oss_volume_config.bucket_path, 'read_only': result.volume.oss_volume_config.read_only})",
+        "stdout": "{'type': 'VolumeCreateResult', 'http': 201, 'bucket_path': '/input/', 'read_only': True}\n",
+        "http_status": 201,
+        "method_return_type": "VolumeCreateResult"
+      }
+    },
+    "Volume.list": {
+      "sync": {
+        "utc": "2026-12-07T05:27:48.406592+00:00",
+        "call": "pages = client.Volume.list(team_id=team_id, name=name, max_results=20)\nitems = []\nwhile pages.has_next and not items:\n    items.extend(row for row in pages.next_items() if row.team_id == team_id and row.name == name)",
+        "print": "print(type(pages).__name__, type(pages.last_result).__name__, [{'type': type(row).__name__, 'bucket_path': row.oss_volume_config.bucket_path, 'read_only': row.oss_volume_config.read_only} for row in items])",
+        "stdout": "CloudPaginator VolumePage [{'type': 'VolumeInfo', 'bucket_path': '/input/', 'read_only': True}]\n",
+        "http_status": 200,
+        "method_return_type": "CloudPaginator"
+      },
+      "async": {
+        "utc": "2026-12-07T05:27:54.166633+00:00",
+        "call": "pages = client.AsyncVolume.list(team_id=team_id, name=name, max_results=20)\nitems = []\nwhile pages.has_next and not items:\n    items.extend(row for row in await pages.next_items() if row.team_id == team_id and row.name == name)",
+        "print": "print(type(pages).__name__, type(pages.last_result).__name__, [{'type': type(row).__name__, 'bucket_path': row.oss_volume_config.bucket_path, 'read_only': row.oss_volume_config.read_only} for row in items])",
+        "stdout": "AsyncCloudPaginator VolumePage [{'type': 'VolumeInfo', 'bucket_path': '/input/', 'read_only': True}]\n",
+        "http_status": 200,
+        "method_return_type": "AsyncCloudPaginator"
+      }
+    },
+    "Volume.get_info": {
+      "sync": {
+        "utc": "2026-12-07T05:27:48.710951+00:00",
+        "call": "result = client.Volume.get_info(volume_id, team_id=team_id)",
+        "print": "print({'type': type(result).__name__, 'http': result.api_metadata.status_code, 'bucket_path': result.volume.oss_volume_config.bucket_path, 'read_only': result.volume.oss_volume_config.read_only})",
+        "stdout": "{'type': 'VolumeGetResult', 'http': 200, 'bucket_path': '/input/', 'read_only': True}\n",
+        "http_status": 200,
+        "method_return_type": "VolumeGetResult"
+      },
+      "async": {
+        "utc": "2026-12-07T05:27:54.475303+00:00",
+        "call": "result = await client.AsyncVolume.get_info(volume_id, team_id=team_id)",
+        "print": "print({'type': type(result).__name__, 'http': result.api_metadata.status_code, 'bucket_path': result.volume.oss_volume_config.bucket_path, 'read_only': result.volume.oss_volume_config.read_only})",
+        "stdout": "{'type': 'VolumeGetResult', 'http': 200, 'bucket_path': '/input/', 'read_only': True}\n",
+        "http_status": 200,
+        "method_return_type": "VolumeGetResult"
+      }
+    },
+    "Volume.update": {
+      "sync": {
+        "utc": "2026-12-07T05:27:49.045736+00:00",
+        "call": "result = client.Volume.update(volume_id, team_id=team_id, oss_volume_config={**config, \"bucket_path\": \"/output/\"})",
+        "print": "print({'type': type(result).__name__, 'http': result.api_metadata.status_code, 'bucket_path': result.volume.oss_volume_config.bucket_path, 'read_only': result.volume.oss_volume_config.read_only})",
+        "stdout": "{'type': 'VolumeUpdateResult', 'http': 200, 'bucket_path': '/output/', 'read_only': True}\n",
+        "http_status": 200,
+        "method_return_type": "VolumeUpdateResult"
+      },
+      "async": {
+        "utc": "2026-12-07T05:27:54.801802+00:00",
+        "call": "result = await client.AsyncVolume.update(volume_id, team_id=team_id, oss_volume_config={**config, \"bucket_path\": \"/output/\"})",
+        "print": "print({'type': type(result).__name__, 'http': result.api_metadata.status_code, 'bucket_path': result.volume.oss_volume_config.bucket_path, 'read_only': result.volume.oss_volume_config.read_only})",
+        "stdout": "{'type': 'VolumeUpdateResult', 'http': 200, 'bucket_path': '/output/', 'read_only': True}\n",
+        "http_status": 200,
+        "method_return_type": "VolumeUpdateResult"
+      }
+    },
+    "Volume.delete": {
+      "sync": {
+        "utc": "2026-12-07T05:27:49.987962+00:00",
+        "call": "result = client.Volume.delete(volume_id, team_id=team_id)",
+        "print": "print({'type': type(result).__name__, 'http': result.api_metadata.status_code})",
+        "stdout": "{'type': 'OperationSuccessResult', 'http': 200}\n",
+        "http_status": 200,
+        "method_return_type": "OperationSuccessResult"
+      },
+      "async": {
+        "utc": "2026-12-07T05:27:55.762183+00:00",
+        "call": "result = await client.AsyncVolume.delete(volume_id, team_id=team_id)",
+        "print": "print({'type': type(result).__name__, 'http': result.api_metadata.status_code})",
+        "stdout": "{'type': 'OperationSuccessResult', 'http': 200}\n",
+        "http_status": 200,
+        "method_return_type": "OperationSuccessResult"
+      }
+    },
+    "Snapshot.create": {
+      "sync": {
+        "utc": "2026-12-07T05:27:52.013466+00:00",
+        "call": "result = client.Snapshot.create(team_id=team_id, sandbox_id=sandbox_id, name=marker, request_timeout=90)",
+        "print": "print(type(result).__name__, type(result.snapshot).__name__, {\"same_source\": result.snapshot.source_sandbox_id == sandbox_id, \"same_name\": result.snapshot.name == marker, \"status\": result.snapshot.status})",
+        "stdout": "SnapshotCreateResult SnapshotInfo {'same_source': True, 'same_name': True, 'status': 'Available'}\n",
+        "http_status": 201,
+        "method_return_type": "SnapshotCreateResult"
+      },
+      "async": {
+        "utc": "2026-12-07T05:28:03.189123+00:00",
+        "call": "result = await client.AsyncSnapshot.create(team_id=team_id, sandbox_id=sandbox_id, name=marker, request_timeout=90)",
+        "print": "print(type(result).__name__, type(result.snapshot).__name__, {\"same_source\": result.snapshot.source_sandbox_id == sandbox_id, \"same_name\": result.snapshot.name == marker, \"status\": result.snapshot.status})",
+        "stdout": "SnapshotCreateResult SnapshotInfo {'same_source': True, 'same_name': True, 'status': 'Available'}\n",
+        "http_status": 201,
+        "method_return_type": "SnapshotCreateResult"
+      }
+    },
+    "Snapshot.list": {
+      "sync": {
+        "utc": "2026-12-07T05:27:55.243949+00:00",
+        "call": "pages = client.Snapshot.list(team_id=team_id, sandbox_id=sandbox_id, name=marker, max_results=50)\nitems = []\nwhile pages.has_next and not items:\n    items.extend(row for row in pages.next_items() if row.team_id == team_id and row.snapshot_id == snapshot_id and row.source_sandbox_id == sandbox_id and row.name == marker)",
+        "print": "print(type(pages).__name__, type(pages.last_result).__name__, [{'type': type(row).__name__, 'same_source': row.source_sandbox_id == sandbox_id, 'status': row.status} for row in items])",
+        "stdout": "CloudPaginator SnapshotPage [{'type': 'SnapshotInfo', 'same_source': True, 'status': 'Available'}]\n",
+        "http_status": 200,
+        "method_return_type": "CloudPaginator"
+      },
+      "async": {
+        "utc": "2026-12-07T05:28:04.142915+00:00",
+        "call": "pages = client.AsyncSnapshot.list(team_id=team_id, sandbox_id=sandbox_id, name=marker, max_results=50)\nitems = []\nwhile pages.has_next and not items:\n    items.extend(row for row in await pages.next_items() if row.team_id == team_id and row.snapshot_id == snapshot_id and row.source_sandbox_id == sandbox_id and row.name == marker)",
+        "print": "print(type(pages).__name__, type(pages.last_result).__name__, [{'type': type(row).__name__, 'same_source': row.source_sandbox_id == sandbox_id, 'status': row.status} for row in items])",
+        "stdout": "AsyncCloudPaginator SnapshotPage [{'type': 'SnapshotInfo', 'same_source': True, 'status': 'Available'}]\n",
+        "http_status": 200,
+        "method_return_type": "AsyncCloudPaginator"
+      }
+    },
+    "Snapshot.get_info": {
+      "sync": {
+        "utc": "2026-12-07T05:27:52.319700+00:00",
+        "call": "result = client.Snapshot.get_info(snapshot_id=snapshot_id, team_id=team_id)",
+        "print": "print(type(result).__name__, type(result.snapshot).__name__, {\"same_source\": result.snapshot.source_sandbox_id == sandbox_id, \"same_name\": result.snapshot.name == marker, \"status\": result.snapshot.status})",
+        "stdout": "SnapshotGetResult SnapshotInfo {'same_source': True, 'same_name': True, 'status': 'Available'}\n",
+        "http_status": 200,
+        "method_return_type": "SnapshotGetResult"
+      },
+      "async": {
+        "utc": "2026-12-07T05:28:03.492837+00:00",
+        "call": "result = await client.AsyncSnapshot.get_info(snapshot_id=snapshot_id, team_id=team_id)",
+        "print": "print(type(result).__name__, type(result.snapshot).__name__, {\"same_source\": result.snapshot.source_sandbox_id == sandbox_id, \"same_name\": result.snapshot.name == marker, \"status\": result.snapshot.status})",
+        "stdout": "SnapshotGetResult SnapshotInfo {'same_source': True, 'same_name': True, 'status': 'Available'}\n",
+        "http_status": 200,
+        "method_return_type": "SnapshotGetResult"
+      }
+    },
+    "Snapshot.delete": {
+      "sync": {
+        "utc": "2026-12-07T05:27:56.001879+00:00",
+        "call": "result = client.Snapshot.delete(snapshot_id=snapshot_id, team_id=team_id)",
+        "print": "print(type(result).__name__, {\"http\": result.api_metadata.status_code, \"code\": result.code})",
+        "stdout": "OperationSuccessResult {'http': 200, 'code': '200'}\n",
+        "http_status": 200,
+        "method_return_type": "OperationSuccessResult"
+      },
+      "async": {
+        "utc": "2026-12-07T05:28:04.891965+00:00",
+        "call": "result = await client.AsyncSnapshot.delete(snapshot_id=snapshot_id, team_id=team_id)",
+        "print": "print(type(result).__name__, {\"http\": result.api_metadata.status_code, \"code\": result.code})",
+        "stdout": "OperationSuccessResult {'http': 200, 'code': '200'}\n",
+        "http_status": 200,
+        "method_return_type": "OperationSuccessResult"
+      }
+    },
+    "TemplateCache.create": {
+      "sync": {
+        "utc": "2026-12-07T05:26:15.816218+00:00",
+        "call": "result = client.TemplateCache.create(team_id=team_id, template_id=template_id)",
+        "print": "print({'type': type(result).__name__, 'http': result.api_metadata.status_code, 'status': result.template_cache.status, 'progress': result.template_cache.progress})",
+        "stdout": "{'type': 'TemplateCacheCreateResult', 'http': 200, 'status': 'creating', 'progress': 0}\n",
+        "http_status": 200,
+        "method_return_type": "TemplateCacheCreateResult"
+      },
+      "async": {
+        "utc": "2026-12-07T05:26:22.406023+00:00",
+        "call": "result = await client.AsyncTemplateCache.create(team_id=team_id, template_id=template_id)",
+        "print": "print({'type': type(result).__name__, 'http': result.api_metadata.status_code, 'status': result.template_cache.status, 'progress': result.template_cache.progress})",
+        "stdout": "{'type': 'TemplateCacheCreateResult', 'http': 200, 'status': 'creating', 'progress': 0}\n",
+        "http_status": 200,
+        "method_return_type": "TemplateCacheCreateResult"
+      }
+    },
+    "TemplateCache.list": {
+      "sync": {
+        "utc": "2026-12-07T05:26:19.181831+00:00",
+        "call": "pages = client.TemplateCache.list(team_id=team_id, template_id=template_id)\nitems = []\nwhile pages.has_next and not items:\n    items.extend(row for row in pages.next_items() if row.team_id == team_id and row.template_id == template_id)",
+        "print": "print(type(pages).__name__, type(pages.last_result).__name__, [{'type': type(row).__name__, 'status': row.status, 'progress': row.progress} for row in items])",
+        "stdout": "CloudPaginator TemplateCachePage [{'type': 'TemplateCacheInfo', 'status': 'ready', 'progress': 100}]\n",
+        "http_status": 200,
+        "method_return_type": "CloudPaginator"
+      },
+      "async": {
+        "utc": "2026-12-07T05:26:25.737012+00:00",
+        "call": "pages = client.AsyncTemplateCache.list(team_id=team_id, template_id=template_id)\nitems = []\nwhile pages.has_next and not items:\n    items.extend(row for row in await pages.next_items() if row.team_id == team_id and row.template_id == template_id)",
+        "print": "print(type(pages).__name__, type(pages.last_result).__name__, [{'type': type(row).__name__, 'status': row.status, 'progress': row.progress} for row in items])",
+        "stdout": "AsyncCloudPaginator TemplateCachePage [{'type': 'TemplateCacheInfo', 'status': 'ready', 'progress': 100}]\n",
+        "http_status": 200,
+        "method_return_type": "AsyncCloudPaginator"
+      }
+    },
+    "TemplateCache.get_info": {
+      "sync": {
+        "utc": "2026-12-07T05:26:18.516319+00:00",
+        "call": "result = client.TemplateCache.get_info(team_id=team_id, template_id=template_id)",
+        "print": "print({'type': type(result).__name__, 'http': result.api_metadata.status_code, 'status': result.template_cache.status, 'progress': result.template_cache.progress})",
+        "stdout": "{'type': 'TemplateCacheGetResult', 'http': 200, 'status': 'ready', 'progress': 100}\n",
+        "http_status": 200,
+        "method_return_type": "TemplateCacheGetResult"
+      },
+      "async": {
+        "utc": "2026-12-07T05:26:25.074353+00:00",
+        "call": "result = await client.AsyncTemplateCache.get_info(team_id=team_id, template_id=template_id)",
+        "print": "print({'type': type(result).__name__, 'http': result.api_metadata.status_code, 'status': result.template_cache.status, 'progress': result.template_cache.progress})",
+        "stdout": "{'type': 'TemplateCacheGetResult', 'http': 200, 'status': 'ready', 'progress': 100}\n",
+        "http_status": 200,
+        "method_return_type": "TemplateCacheGetResult"
+      }
+    },
+    "TemplateCache.delete": {
+      "sync": {
+        "utc": "2026-12-07T05:26:20.420054+00:00",
+        "call": "result = client.TemplateCache.delete(team_id=team_id, template_id=template_id)",
+        "print": "print({'type': type(result).__name__, 'http': result.api_metadata.status_code})",
+        "stdout": "{'type': 'OperationSuccessResult', 'http': 200}\n",
+        "http_status": 200,
+        "method_return_type": "OperationSuccessResult"
+      },
+      "async": {
+        "utc": "2026-12-07T05:26:26.883356+00:00",
+        "call": "result = await client.AsyncTemplateCache.delete(team_id=team_id, template_id=template_id)",
+        "print": "print({'type': type(result).__name__, 'http': result.api_metadata.status_code})",
+        "stdout": "{'type': 'OperationSuccessResult', 'http': 200}\n",
+        "http_status": 200,
+        "method_return_type": "OperationSuccessResult"
+      }
+    },
+    "WarmPool.create": {
+      "sync": {
+        "utc": "2026-12-07T05:27:12.246879+00:00",
+        "call": "result = client.WarmPool.create(team_id=team_id, template_id=template_id, capacity_policy={\"min_ready_sandboxes\": 0})",
+        "print": "print({'type': type(result).__name__, 'http': result.api_metadata.status_code, 'min_ready_sandboxes': result.warm_pool.capacity_policy.min_ready_sandboxes, 'ready': result.warm_pool.ready})",
+        "stdout": "{'type': 'WarmPoolCreateResult', 'http': 200, 'min_ready_sandboxes': 0, 'ready': UNSET}\n",
+        "http_status": 200,
+        "method_return_type": "WarmPoolCreateResult"
+      },
+      "async": {
+        "utc": "2026-12-07T05:28:10.915006+00:00",
+        "call": "result = await client.AsyncWarmPool.create(team_id=team_id, template_id=template_id, capacity_policy={\"min_ready_sandboxes\": 0})",
+        "print": "print({'type': type(result).__name__, 'http': result.api_metadata.status_code, 'min_ready_sandboxes': result.warm_pool.capacity_policy.min_ready_sandboxes, 'ready': result.warm_pool.ready})",
+        "stdout": "{'type': 'WarmPoolCreateResult', 'http': 200, 'min_ready_sandboxes': 0, 'ready': UNSET}\n",
+        "http_status": 200,
+        "method_return_type": "WarmPoolCreateResult"
+      }
+    },
+    "WarmPool.list": {
+      "sync": {
+        "utc": "2026-12-07T05:27:13.267822+00:00",
+        "call": "pages = client.WarmPool.list(team_id=team_id)\nitems = []\nwhile pages.has_next and not items:\n    items.extend(row for row in pages.next_items() if row.team_id == team_id and row.template_id == template_id)",
+        "print": "print(type(pages).__name__, type(pages.last_result).__name__, [{'type': type(row).__name__, 'min_ready_sandboxes': row.capacity_policy.min_ready_sandboxes, 'deleting': row.deleting} for row in items])",
+        "stdout": "CloudPaginator WarmPoolPage [{'type': 'WarmPoolConfigInfo', 'min_ready_sandboxes': 0, 'deleting': False}]\n",
+        "http_status": 200,
+        "method_return_type": "CloudPaginator"
+      },
+      "async": {
+        "utc": "2026-12-07T05:28:12.008842+00:00",
+        "call": "pages = client.AsyncWarmPool.list(team_id=team_id)\nitems = []\nwhile pages.has_next and not items:\n    items.extend(row for row in await pages.next_items() if row.team_id == team_id and row.template_id == template_id)",
+        "print": "print(type(pages).__name__, type(pages.last_result).__name__, [{'type': type(row).__name__, 'min_ready_sandboxes': row.capacity_policy.min_ready_sandboxes, 'deleting': row.deleting} for row in items])",
+        "stdout": "AsyncCloudPaginator WarmPoolPage [{'type': 'WarmPoolConfigInfo', 'min_ready_sandboxes': 0, 'deleting': False}]\n",
+        "http_status": 200,
+        "method_return_type": "AsyncCloudPaginator"
+      }
+    },
+    "WarmPool.get_info": {
+      "sync": {
+        "utc": "2026-12-07T05:27:28.399251+00:00",
+        "call": "result = client.WarmPool.get_info(team_id=team_id, template_id=template_id)",
+        "print": "print({'type': type(result).__name__, 'http': result.api_metadata.status_code, 'min_ready_sandboxes': result.warm_pool.capacity_policy.min_ready_sandboxes, 'ready': result.warm_pool.ready})",
+        "stdout": "{'type': 'WarmPoolGetResult', 'http': 200, 'min_ready_sandboxes': 1, 'ready': 1}\n",
+        "http_status": 200,
+        "method_return_type": "WarmPoolGetResult"
+      },
+      "async": {
+        "utc": "2026-12-07T05:28:24.727384+00:00",
+        "call": "result = await client.AsyncWarmPool.get_info(team_id=team_id, template_id=template_id)",
+        "print": "print({'type': type(result).__name__, 'http': result.api_metadata.status_code, 'min_ready_sandboxes': result.warm_pool.capacity_policy.min_ready_sandboxes, 'ready': result.warm_pool.ready})",
+        "stdout": "{'type': 'WarmPoolGetResult', 'http': 200, 'min_ready_sandboxes': 1, 'ready': 1}\n",
+        "http_status": 200,
+        "method_return_type": "WarmPoolGetResult"
+      }
+    },
+    "WarmPool.update": {
+      "sync": {
+        "utc": "2026-12-07T05:27:13.594582+00:00",
+        "call": "result = client.WarmPool.update(team_id=team_id, template_id=template_id, capacity_policy={\"min_ready_sandboxes\": 1})",
+        "print": "print({'type': type(result).__name__, 'http': result.api_metadata.status_code, 'min_ready_sandboxes': result.warm_pool.capacity_policy.min_ready_sandboxes, 'ready': result.warm_pool.ready})",
+        "stdout": "{'type': 'WarmPoolUpdateResult', 'http': 200, 'min_ready_sandboxes': 1, 'ready': UNSET}\n",
+        "http_status": 200,
+        "method_return_type": "WarmPoolUpdateResult"
+      },
+      "async": {
+        "utc": "2026-12-07T05:28:12.383963+00:00",
+        "call": "result = await client.AsyncWarmPool.update(team_id=team_id, template_id=template_id, capacity_policy={\"min_ready_sandboxes\": 1})",
+        "print": "print({'type': type(result).__name__, 'http': result.api_metadata.status_code, 'min_ready_sandboxes': result.warm_pool.capacity_policy.min_ready_sandboxes, 'ready': result.warm_pool.ready})",
+        "stdout": "{'type': 'WarmPoolUpdateResult', 'http': 200, 'min_ready_sandboxes': 1, 'ready': UNSET}\n",
+        "http_status": 200,
+        "method_return_type": "WarmPoolUpdateResult"
+      }
+    },
+    "WarmPool.delete": {
+      "sync": {
+        "utc": "2026-12-07T05:27:29.473266+00:00",
+        "call": "result = client.WarmPool.delete(team_id=team_id, template_id=template_id)",
+        "print": "print({'type': type(result).__name__, 'http': result.api_metadata.status_code})",
+        "stdout": "{'type': 'OperationSuccessResult', 'http': 202}\n",
+        "http_status": 202,
+        "method_return_type": "OperationSuccessResult"
+      },
+      "async": {
+        "utc": "2026-12-07T05:28:25.830469+00:00",
+        "call": "result = await client.AsyncWarmPool.delete(team_id=team_id, template_id=template_id)",
+        "print": "print({'type': type(result).__name__, 'http': result.api_metadata.status_code})",
+        "stdout": "{'type': 'OperationSuccessResult', 'http': 202}\n",
+        "http_status": 202,
+        "method_return_type": "OperationSuccessResult"
+      }
+    }
+  },
+  "sandbox_bound_calls": {
+    "sb.get_info": {
+      "sync": {
+        "utc": "2026-12-07T05:27:02.053+00:00",
+        "call": "r = sb.get_info()",
+        "print": "print(type(r).__name__, {\"state\": r.state, \"cpu\": r.cpu, \"memory_size\": r.memory_size, \"disk_size\": r.disk_size, \"same_id\": r.sandbox_id == sandbox_id})",
+        "stdout": "SandboxInfo {'state': 'running', 'cpu': 2, 'memory_size': UNSET, 'disk_size': UNSET, 'same_id': True}",
+        "http_status": 200,
+        "method_return_type": "SandboxInfo",
+        "kind": "live_cloud",
+        "business_assertion": "独立核实同一实例 ID 及随机标记。"
+      },
+      "async": {
+        "utc": "2026-12-07T05:27:04.170+00:00",
+        "call": "r = await sb.get_info()",
+        "print": "print(type(r).__name__, {\"state\": r.state, \"cpu\": r.cpu, \"memory_size\": r.memory_size, \"disk_size\": r.disk_size, \"same_id\": r.sandbox_id == sandbox_id})",
+        "stdout": "SandboxInfo {'state': 'running', 'cpu': 2, 'memory_size': UNSET, 'disk_size': UNSET, 'same_id': True}",
+        "http_status": 200,
+        "method_return_type": "SandboxInfo",
+        "kind": "live_cloud",
+        "business_assertion": "独立核实同一实例 ID 及随机标记。"
+      }
+    },
+    "sb.update": {
+      "sync": {
+        "utc": "2026-12-07T05:27:09.723+00:00",
+        "call": "r = sb.update(timeout=410)",
+        "print": "print(type(r).__name__, {\"http\": r.api_metadata.status_code, \"sandbox_id\": r.sandbox_id, \"timeout\": r.timeout})",
+        "stdout": "SandboxInfo {'http': 204, 'sandbox_id': UNSET, 'timeout': UNSET}",
+        "http_status": 204,
+        "method_return_type": "SandboxInfo",
+        "kind": "live_cloud",
+        "business_assertion": "请求 410 秒，独立 HTTP 详情算得剩余 409.3 秒。"
+      },
+      "async": {
+        "utc": "2026-12-07T05:27:17.201+00:00",
+        "call": "r = await sb.update(timeout=410)",
+        "print": "print(type(r).__name__, {\"http\": r.api_metadata.status_code, \"sandbox_id\": r.sandbox_id, \"timeout\": r.timeout})",
+        "stdout": "SandboxInfo {'http': 204, 'sandbox_id': UNSET, 'timeout': UNSET}",
+        "http_status": 204,
+        "method_return_type": "SandboxInfo",
+        "kind": "live_cloud",
+        "business_assertion": "请求 410 秒，独立 HTTP 详情算得剩余 408.8 秒。"
+      }
+    },
+    "sb.pause": {
+      "sync": {
+        "utc": "2026-12-07T05:27:12.703+00:00",
+        "call": "r = sb.pause(request_timeout=110)",
+        "print": "print(type(r).__name__, {\"http\": r.api_metadata.status_code, \"code\": r.code})",
+        "stdout": "OperationSuccessResult {'http': 204, 'code': UNSET}",
+        "http_status": 204,
+        "method_return_type": "OperationSuccessResult",
+        "kind": "live_cloud",
+        "business_assertion": "随后独立查询得到 paused。"
+      },
+      "async": {
+        "utc": "2026-12-07T05:27:23.604+00:00",
+        "call": "r = await sb.pause(request_timeout=110)",
+        "print": "print(type(r).__name__, {\"http\": r.api_metadata.status_code, \"code\": r.code})",
+        "stdout": "OperationSuccessResult {'http': 204, 'code': UNSET}",
+        "http_status": 204,
+        "method_return_type": "OperationSuccessResult",
+        "kind": "live_cloud",
+        "business_assertion": "随后独立查询得到 paused。"
+      }
+    },
+    "sb.connect": {
+      "sync": {
+        "utc": "2026-12-07T05:27:13.814+00:00",
+        "call": "r = sb.connect(timeout=390, request_timeout=110)",
+        "print": "print(type(r).__name__, type(r.result).__name__, {\"http\": r.result.api_metadata.status_code, \"same_id\": r.sandbox_id == sandbox_id})",
+        "stdout": "Sandbox SandboxConnectionResult {'http': 200, 'same_id': True}",
+        "http_status": 200,
+        "method_return_type": "Sandbox",
+        "kind": "live_cloud",
+        "business_assertion": "断言 returned is sb，独立查询 running、复读暂停前字节 bytearray(b'preview-Dec07-sync\\x00pause/resume\\n')。"
+      },
+      "async": {
+        "utc": "2026-12-07T05:27:26.264+00:00",
+        "call": "r = await sb.connect(timeout=390, request_timeout=110)",
+        "print": "print(type(r).__name__, type(r.result).__name__, {\"http\": r.result.api_metadata.status_code, \"same_id\": r.sandbox_id == sandbox_id})",
+        "stdout": "AsyncSandbox SandboxConnectionResult {'http': 200, 'same_id': True}",
+        "http_status": 200,
+        "method_return_type": "AsyncSandbox",
+        "kind": "live_cloud",
+        "business_assertion": "断言 returned is sb，独立查询 running、复读暂停前字节 bytearray(b'preview-Dec07-async\\x00pause/resume\\n')。"
+      }
+    },
+    "sb.kill": {
+      "sync": {
+        "kind": "live_cloud",
+        "call": "r = sb.kill()",
+        "print": "print(type(r).__name__, r.api_metadata.status_code, r.code)",
+        "stdout": "OperationSuccessResult 204 UNSET",
+        "method_return_type": "OperationSuccessResult",
+        "http_status": 204,
+        "business_assertion": "以公开 Sandbox.connect 返回的同一 ID 句柄删除。独立查询 HTTP 404。",
+        "source": "data/base/bound-kill.json"
+      },
+      "async": {
+        "kind": "live_cloud",
+        "call": "r = await sb.kill()",
+        "print": "print(type(r).__name__, r.api_metadata.status_code, r.code)",
+        "stdout": "OperationSuccessResult 204 UNSET",
+        "method_return_type": "OperationSuccessResult",
+        "http_status": 204,
+        "business_assertion": "以公开 AsyncSandbox.connect 返回的同一 ID 句柄删除。独立查询 HTTP 404。",
+        "source": "data/gen2/bound-kill.json"
+      }
+    }
+  },
+  "setup_inputs": {
+    "identifiers": "Variables hold the actual Team, Key, Sandbox and template IDs. The printed projections exclude those IDs and all credential values. Each mode used two separate disposable Teams. Key rotation and rename use the first disposable Team. The direct-name examples and active-delete rejection use the second Team.",
+    "storage": {
+      "team_id": "The existing test Team, privately bound to the sandbox credential.",
+      "name": "A unique new Volume name.",
+      "config": {
+        "bucket_name": "<existing-Hangzhou-bucket>",
+        "bucket_path": "/input/",
+        "read_only": true,
+        "endpoint": "oss-cn-hangzhou.aliyuncs.com"
+      },
+      "volume_id": "volume_id = created.volume.volume_id",
+      "marker": "A unique, non-secret Snapshot name.",
+      "sandbox_id": "The private second-generation Sandbox created solely for these Snapshot tests.",
+      "snapshot_id": "snapshot_id = created.snapshot.snapshot_id",
+      "template_id": "The physical ID of the dedicated generation 1 cache fixture or generation 2 warm-pool fixture."
+    }
+  },
+  "observed_account_and_sandbox": {
+    "sync": {
+      "empty_team_default": {
+        "utc": "2026-12-07T05:29:44.952+00:00",
+        "call": "client = AgentSandbox(endpoint=endpoint)\np = client.Sandbox.list(team_id=team_id, max_results=1)\np.next_items()",
+        "actual_exception": "PreviewTeamKeyError('No active Team API key is available; pass api_key or explicitly enable key creation')",
+        "after": "Team Key list remained empty"
+      },
+      "delete_active_key": {
+        "utc": "2026-12-07T05:29:47.627+00:00",
+        "http": 400,
+        "code": "InvalidApiKeyStatus",
+        "after": "Same Key remained active in detail and authenticated Sandbox.list returned 200"
+      },
+      "key_rotation": {
+        "utc": "2026-12-07T05:23:52.142+00:00",
+        "reset_http": 200,
+        "new_credential_http": 200,
+        "old_credential_http": 401
+      },
+      "explicit_auto_issue_from_empty_team": {
+        "utc": "2026-12-07T05:24:03.829+00:00",
+        "key_count_after_two_sandbox_reads": 1,
+        "write_type": "WriteInfo",
+        "read_type": "bytearray",
+        "byte_count": 35,
+        "byte_for_byte_equal": true,
+        "public_create_result_used_directly_for_file_write_and_read": true
+      },
+      "cleanup": {
+        "team_count": 2,
+        "owned_explicit_key_count": 2,
+        "auto_issued_key_count": 1,
+        "quota_count": 1,
+        "owned_sandboxes": 2,
+        "implicit_base_template": 1,
+        "teams": "all returned detail 404 and exact-name list empty",
+        "keys": "all detail 404 ApiKeyNotFound and team list empty",
+        "base_instance": "independent 404",
+        "second_generation_instance": "SDK and independent HTTP details 404",
+        "base_template": "independent detail 404 and template list empty",
+        "quota": "independent detail 404"
+      },
+      "sandbox_harness": {
+        "initial_rejection": {
+          "utc": "2026-12-07T05:26:10.531+00:00",
+          "stage": "error",
+          "type": "AssertionError",
+          "http": null,
+          "safe_detail": "ownership mismatch in independent cleanup"
+        },
+        "correction": {
+          "utc": "2026-12-07T05:27:01.129+00:00",
+          "stage": "reused-original-created-instance",
+          "independent_http": 200,
+          "exact_unique_marker_and_creation_window_checked": true
+        },
+        "positive_cleanup": {
+          "utc": "2026-12-07T05:27:15.536+00:00",
+          "stage": "kill-detail",
+          "http": 404,
+          "independent_http": 404
+        },
+        "explicit_terminated_list": {
+          "utc": "2026-12-07T05:27:17.423+00:00",
+          "stage": "explicit-terminated-list",
+          "matched": true,
+          "state": "terminated"
+        },
+        "explanation": "Harness first required metadata to equal the test dictionary. The service added metadata fields. The same originally created instance was recovered using its full marker, precise timestamp, template, envd version and independent detail. The lifecycle resumed on that instance."
+      }
+    },
+    "async": {
+      "empty_team_default": {
+        "utc": "2026-12-07T05:29:45.055+00:00",
+        "call": "client = AgentSandbox(endpoint=endpoint)\np = client.AsyncSandbox.list(team_id=team_id, max_results=1)\nawait p.next_items()",
+        "actual_exception": "PreviewTeamKeyError('No active Team API key is available; pass api_key or explicitly enable key creation')",
+        "after": "Team Key list remained empty"
+      },
+      "delete_active_key": {
+        "utc": "2026-12-07T05:29:47.702+00:00",
+        "http": 400,
+        "code": "InvalidApiKeyStatus",
+        "after": "Same Key remained active in detail and authenticated Sandbox.list returned 200"
+      },
+      "key_rotation": {
+        "utc": "2026-12-07T05:23:52.365+00:00",
+        "reset_http": 200,
+        "new_credential_http": 200,
+        "old_credential_http": 401
+      },
+      "explicit_auto_issue_from_empty_team": {
+        "utc": "2026-12-07T05:24:04.053+00:00",
+        "key_count_after_two_sandbox_reads": 1,
+        "write_type": "WriteInfo",
+        "read_type": "bytearray",
+        "byte_count": 35,
+        "byte_for_byte_equal": true,
+        "public_create_result_used_directly_for_file_write_and_read": true
+      },
+      "cleanup": {
+        "team_count": 2,
+        "owned_explicit_key_count": 2,
+        "auto_issued_key_count": 1,
+        "quota_count": 1,
+        "owned_sandboxes": 2,
+        "implicit_base_template": 1,
+        "teams": "all returned detail 404 and exact-name list empty",
+        "keys": "all detail 404 ApiKeyNotFound and team list empty",
+        "base_instance": "independent 404",
+        "second_generation_instance": "SDK and independent HTTP details 404",
+        "base_template": "independent detail 404 and template list empty",
+        "quota": "independent detail 404"
+      },
+      "sandbox_harness": {
+        "initial_rejection": {
+          "utc": "2026-12-07T05:26:11.862+00:00",
+          "stage": "error",
+          "type": "AssertionError",
+          "http": null,
+          "safe_detail": "ownership mismatch in independent cleanup"
+        },
+        "correction": {
+          "utc": "2026-12-07T05:27:01.974+00:00",
+          "stage": "reused-original-created-instance",
+          "independent_http": 200,
+          "exact_unique_marker_and_creation_window_checked": true
+        },
+        "positive_cleanup": {
+          "utc": "2026-12-07T05:27:30.034+00:00",
+          "stage": "kill-detail",
+          "http": 404,
+          "independent_http": 404
+        },
+        "explicit_terminated_list": {
+          "utc": "2026-12-07T05:27:32.424+00:00",
+          "stage": "explicit-terminated-list",
+          "matched": true,
+          "state": "terminated"
+        },
+        "explanation": "Harness first required metadata to equal the test dictionary. The service added metadata fields. The same originally created instance was recovered using its full marker, precise timestamp, template, envd version and independent detail. The lifecycle resumed on that instance."
+      }
+    }
+  },
+  "observed_storage": {
+    "sync.Volume": {
+      "updated_mount_config_read_back": {
+        "type": "VolumeInfo",
+        "bucket_path": "/output/",
+        "read_only": true,
+        "matches_created_id": true
+      },
+      "deleted": {
+        "detail_http": 404,
+        "detail_code": "VolumeNotFound",
+        "owned_matches_in_list": 0,
+        "checks": 1
+      }
+    },
+    "async.Volume": {
+      "updated_mount_config_read_back": {
+        "type": "VolumeInfo",
+        "bucket_path": "/output/",
+        "read_only": true,
+        "matches_created_id": true
+      },
+      "deleted": {
+        "detail_http": 404,
+        "detail_code": "VolumeNotFound",
+        "owned_matches_in_list": 0,
+        "checks": 1
+      }
+    },
+    "sync.Snapshot": {
+      "available": {
+        "detail_state": "Available",
+        "listed_state": "Available",
+        "same_source": true,
+        "checks_until_listed": 2
+      },
+      "deleted": {
+        "detail_http": 404,
+        "detail_code": "SnapshotNotFound",
+        "owned_matches_in_list": 0,
+        "checks": 1
+      }
+    },
+    "async.Snapshot": {
+      "available": {
+        "detail_state": "Available",
+        "listed_state": "Available",
+        "same_source": true,
+        "checks_until_listed": 1
+      },
+      "deleted": {
+        "detail_http": 404,
+        "detail_code": "SnapshotNotFound",
+        "owned_matches_in_list": 0,
+        "checks": 1
+      }
+    },
+    "sync.TemplateCache": {
+      "initial": {
+        "checks": 2,
+        "status": "ready",
+        "progress": 100
+      },
+      "deleted": {
+        "detail_http": 404,
+        "detail_code": "TemplateCacheNotFound",
+        "owned_matches_in_list": 0,
+        "checks": 1
+      }
+    },
+    "async.TemplateCache": {
+      "initial": {
+        "checks": 2,
+        "status": "ready",
+        "progress": 100
+      },
+      "deleted": {
+        "detail_http": 404,
+        "detail_code": "TemplateCacheNotFound",
+        "owned_matches_in_list": 0,
+        "checks": 1
+      }
+    },
+    "sync.WarmPool": {
+      "initial": {
+        "checks": 1,
+        "min_ready_sandboxes": 0
+      },
+      "updated_capacity_read_back": {
+        "checks": 7,
+        "target_capacity": 1,
+        "ready": 1
+      },
+      "deleted": {
+        "detail_http": 404,
+        "detail_code": "WarmPoolNotFound",
+        "owned_matches_in_list": 0,
+        "checks": 7
+      }
+    },
+    "async.WarmPool": {
+      "initial": {
+        "checks": 1,
+        "min_ready_sandboxes": 0
+      },
+      "updated_capacity_read_back": {
+        "checks": 6,
+        "target_capacity": 1,
+        "ready": 1
+      },
+      "deleted": {
+        "detail_http": 404,
+        "detail_code": "WarmPoolNotFound",
+        "owned_matches_in_list": 0,
+        "checks": 8
+      }
+    }
+  },
+  "storage_cleanup": {
+    "snapshot_source": {
+      "termination_http": 204,
+      "independent_detail_http": 404,
+      "removed": true
+    },
+    "fixture_templates": [
+      {
+        "gen": 1,
+        "delete_http": 200,
+        "detail_http": 404,
+        "owned_list_matches": 0
+      },
+      {
+        "gen": 2,
+        "delete_http": 200,
+        "detail_http": 404,
+        "owned_list_matches": 0
+      }
+    ],
+    "volume_mount_config": "Two temporary read-only mount declarations were deleted. The existing OSS bucket was independently located in cn-hangzhou. No bucket or object writes were made."
+  },
+  "storage_earlier_attempts": [
+    {
+      "fixture": "WarmPool/sync",
+      "observation": "The first test projection read target_capacity on a WarmPoolConfigInfo list item and raised AttributeError. The test cleaned up that pool. The corrected list projection uses its capacity_policy and deleting fields; target_capacity and ready were checked on the independently fetched detail."
+    },
+    {
+      "fixture": "WarmPool/async",
+      "observation": "One preliminary native GetTemplate, before the async preview method run, ended with RemoteDisconnected. The fresh-process fixture preflight and all five installed async methods later succeeded."
+    },
+    {
+      "fixture": "template setup",
+      "observation": "A fixture parser initially looked for a nested template in the successful native create response. Both unique template names were reconciled by actual Team list and detail before use. Neither write was replayed."
+    }
+  ]
+}
