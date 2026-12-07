@@ -5,6 +5,7 @@
 | 任务 | 命令 | 可观察的结果 |
 | --- | --- | --- |
 | 列出 Team | `python examples/control_inventory.py teams --endpoint sandbox.cn-hangzhou.aliyuncs.com` | 逐页输出当前 RAM 身份可见的团队 ID、名称、服务提供的 QoS（如有）和记录数。 |
+| 列出二代模板和 Layer | `python examples/control_inventory.py templates --endpoint sandbox.cn-hangzhou.aliyuncs.com --team-id "$SANDBOX_TEAM_ID"` | 打印模板 ID、名称和类型。 |
 | 查看 Team 配额 | `python examples/control_inventory.py quota --endpoint sandbox.cn-hangzhou.aliyuncs.com --team-id "$SANDBOX_TEAM_ID"` | 分别输出服务提供的配额和已用量。如果服务返回 404 ResourceQuotaNotFound，脚本打印当前 Team 没有配额配置。 |
 | 创建和轮换一把测试 Key | `python examples/team_key_lifecycle.py --endpoint sandbox.cn-hangzhou.aliyuncs.com --team-id "$SANDBOX_TEAM_ID"` | 为指定 Team 新建 Key，更名、轮换、停用并删除。打印各次写入的返回类型、HTTP 状态和响应中的 Key 状态，并用新旧凭据查询 Sandbox 验证鉴权。 |
 | 上传并校验一个本地文件 | `python examples/sandbox_files.py ./report.pdf` | 上传到新实例，在实例中计算 SHA-256，流式下载后与本地摘要比较，匹配时打印文件名及摘要。 |

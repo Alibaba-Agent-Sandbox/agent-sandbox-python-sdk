@@ -281,27 +281,41 @@
   },
   "Template": {
     "payload": {
+      "code": "200",
+      "message": "success",
+      "requestId": "body-request",
       "templateID": "tpl",
       "teamID": "t",
       "name": "example",
-      "resourceTags": [{"tagKey": "owner", "tagValue": "sdk"}],
-      "status": {"state": "ready"},
-      "plan": "eco",
-      "code": "200",
-      "message": "success",
-      "requestId": "body-request"
+      "runtimeConfig": {
+        "cpu": 2,
+        "sandboxConfig": {
+          "generation": 2,
+          "image": "registry.example.test/app:v1"
+        }
+      },
+      "resourceTags": [
+        {
+          "tagKey": "owner",
+          "tagValue": "sdk"
+        }
+      ],
+      "status": {
+        "state": "ready"
+      }
     },
     "fields": {
       "api_metadata.request_id": "body-request",
-      "template_id": "tpl",
-      "team_id": "t",
-      "name": "example",
-      "resource_tags.0.tag_key": "owner",
-      "status.state": "ready",
-      "plan": "eco"
+      "template.template_id": "tpl",
+      "template.team_id": "t",
+      "template.name": "example",
+      "template.runtime_config.cpu": 2.0,
+      "template.build_config.image": "registry.example.test/app:v1",
+      "template.resource_tags.0.tag_key": "owner",
+      "template.status.state": "ready",
+      "template.template_type": "default"
     }
   },
-  "TemplatePatch": {"payload": {"plan": null}, "fields": {"api_metadata.request_id": "header-request", "plan": null}},
   "ListApiKeys": {
     "payload": {
       "code": "200",
@@ -328,6 +342,18 @@
       "api_keys.0.allowed_vpcs": ["vpc-one"]
     },
     "items": "api_keys"
+  },
+  "TemplateWrite": {
+    "payload": {
+      "code": "200",
+      "message": "success",
+      "requestId": "body-request",
+      "templateID": "tpl"
+    },
+    "fields": {
+      "api_metadata.request_id": "body-request",
+      "template.template_id": "tpl"
+    }
   },
   "ListQuota": {
     "payload": {
@@ -442,7 +468,7 @@
     },
     "items": "warm_pools"
   },
-  "listTemplatesV2": {
+  "ListTemplates": {
     "payload": {
       "code": "200",
       "message": "success",
@@ -452,9 +478,22 @@
           "templateID": "tpl",
           "teamID": "t",
           "name": "example",
-          "resourceTags": [{"tagKey": "owner", "tagValue": "sdk"}],
-          "status": {"state": "ready"},
-          "plan": "eco"
+          "runtimeConfig": {
+            "cpu": 2,
+            "sandboxConfig": {
+              "generation": 2,
+              "image": "registry.example.test/app:v1"
+            }
+          },
+          "resourceTags": [
+            {
+              "tagKey": "owner",
+              "tagValue": "sdk"
+            }
+          ],
+          "status": {
+            "state": "ready"
+          }
         }
       ]
     },
@@ -463,9 +502,11 @@
       "templates.0.template_id": "tpl",
       "templates.0.team_id": "t",
       "templates.0.name": "example",
+      "templates.0.runtime_config.cpu": 2.0,
+      "templates.0.build_config.image": "registry.example.test/app:v1",
       "templates.0.resource_tags.0.tag_key": "owner",
       "templates.0.status.state": "ready",
-      "templates.0.plan": "eco"
+      "templates.0.template_type": "default"
     },
     "items": "templates"
   },

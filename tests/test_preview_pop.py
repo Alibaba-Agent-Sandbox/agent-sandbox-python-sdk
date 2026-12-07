@@ -253,3 +253,143 @@ def test_required_path_scope_cannot_turn_into_an_empty_native_body(session, team
     with pytest.raises(ValueError, match="team_id"):
         run(cache.create(team_id=team, template_id="tpl"))
     assert wire.calls == []
+
+
+def native_template(tid="tpl", generation=2, **values):
+    return {"templateID": tid, "teamID": "team", "name": "python", "status": {"state": "ready"},
+            "runtimeConfig": {"sandboxConfig": {"generation": generation, "image": "registry/base"}},
+            **values}
+
+
+def test_template_create_and_read_preserve_independent_runtime_and_build_settings(session):
+    native = native_template(runtimeConfig={
+        "cpu": 4, "memorySize": 4096, "internetAccess": False, "vpcBindings": ["vp-1"],
+        "vpcConfig": {"vpcId": "egress-vpc"}, "sandboxConfig": {
+            "generation": 2, "image": "registry/base",
+            "registryConfig": {"authConfig": {"password": "must-not-escape"},
+                               "networkConfig": {"vpcId": "image-vpc", "privateField": "secret"}}}})
+    templates, wire = session("Template", response({"templateID": "tpl"}), response(native))
+    result = run(templates.create("python", team_id="team", runtime_config={
+        "allow_internet_access": False, "allowed_vpcs": None, "egress_vpc_config": {"vpc_id": "egress-vpc"},
+    }, build_config={"image": "registry/base", "vpc_config": {"vpc_id": "image-vpc"},
+                     "registry_config": {"auth_config": {"user_name": "reader", "password": "test-secret"}}}))
+    assert wire.calls[0] == ("CreateTemplate", {}, {}, {
+        "teamID": "team", "name": "python", "runtimeConfig": {
+            "internetAccess": False, "vpcConfig": {"vpcId": "egress-vpc"},
+            "sandboxConfig": {"generation": 2, "image": "registry/base", "registryConfig": {
+                "authConfig": {"userName": "reader", "password": "test-secret"}, "networkConfig": {"vpcId": "image-vpc"}}}}})
+    assert (result.template.template_id, result.template.name, result.template.resource_tags) == ("tpl", UNSET, UNSET)
+    item = run(templates.get_info("tpl", team_id="team")).template
+    assert (item.team_id, item.runtime_config.cpu, item.runtime_config.allowed_vpcs) == ("team", 4, ["vp-1"])
+    assert item.runtime_config.egress_vpc_config.vpc_id == "egress-vpc"
+    assert item.build_config.network_config.vpc_id == "image-vpc"
+    assert item.build_config.extra_fields == {} and item.build_config.network_config.extra_fields == {}
+    assert (item.qos, item.resource_tags) == (UNSET, UNSET)
+    assert len(wire.calls) == 2
+
+
+def test_template_pagination_filters_before_filling_and_keeps_real_resume_token(session):
+    pages, wire = session("Template",
+        response({"templates": [native_template("one", 1), native_template("two")], "nextToken": "p+1"}),
+        response({"templates": [native_template("old", 1)], "nextToken": "p/2"}),
+        response({"templates": [native_template("layer", 1, templateType="layer")], "nextToken": "p3"}),
+        response({"templates": [native_template("three")] }))
+    listing = pages.list(team_id="team", max_results=2, resource_tags=[{"tag_key": "p"}])
+    assert [(item.template_id, item.template_type) for item in run(listing.next_items())] == [
+        ("two", "default"), ("layer", "layer")]
+    assert listing.next_token == "p3"
+    resumed = pages.list(team_id="team", max_results=2, resource_tags=[{"tag_key": "p"}],
+                         next_token=listing.next_token)
+    assert [item.template_id for item in run(resumed.next_items())] == ["three"]
+    assert not resumed.has_next
+    assert [query for _, _, query, _ in wire.calls] == [
+        {"teamID": "team", "resourceTags": [{"key": "p"}], "maxResults": limit,
+         **({"nextToken": token} if token else {})}
+        for limit, token in [(2, None), (1, "p+1"), (1, "p/2"), (2, "p3")]]
+
+
+def test_template_create_filter_and_read_tag_shapes_and_present_storage_state(session):
+    tags = [{"tag_key": "project", "tag_value": "demo"}]
+    stored = native_template(
+        resourceTags=[{"tagKey": "project", "tagValue": "demo"}],
+        buildConfig={"installStorageClients": False, "registryConfig": {"authConfig": {"password": "hidden"}}},
+    )
+    templates, wire = session("Template", response({"templateID": "tpl"}), response(stored),
+                              response({"templates": [stored]}), response(native_template()))
+    run(templates.create("demo", team_id="team", build_config={"image": "r/img", "install_storage_clients": False},
+                         resource_tags=tags))
+    assert wire.calls[0][3]["resourceTags"] == [{"key": "project", "value": "demo"}]
+    assert wire.calls[0][3]["buildConfig"] == {"installStorageClients": False}
+    detail = run(templates.get_info("tpl", team_id="team")).template
+    listed, = run(templates.list(team_id="team", resource_tags=tags).next_items())
+    for item in (detail, listed):
+        assert [(tag.tag_key, tag.tag_value) for tag in item.resource_tags] == [("project", "demo")]
+        assert item.build_config.install_storage_clients is False and not item.build_config.extra_fields
+    assert wire.calls[2][2]["resourceTags"] == [{"key": "project", "value": "demo"}]
+    assert run(templates.get_info("tpl", team_id="team")).template.build_config.install_storage_clients is UNSET
+
+
+def test_template_list_rejects_repeated_native_cursor_and_cross_team_row(session):
+    templates, _ = session("Template", response({"templates": [], "nextToken": "p1"}),
+                           response({"templates": [], "nextToken": "p1"}),
+                           response({"templates": [native_template(teamID="another-team")]}))
+    with pytest.raises(CloudResponseContractError, match="nextToken"):
+        run(templates.list(team_id="team").next_items())
+    with pytest.raises(CloudResponseContractError, match="teamID"):
+        run(templates.list(team_id="team").next_items())
+
+
+@pytest.mark.parametrize(("row", "method", "error"), [
+    (native_template(generation=1), "delete", PreviewUnsupportedError),
+    (native_template(runtimeConfig={}), "update", PreviewUnsupportedError),
+    (native_template(templateType="layer"), "update", PreviewUnsupportedError),
+    (native_template(templateID="other"), "delete", CloudResponseContractError),
+    (native_template(teamID="other"), "update", CloudResponseContractError),
+])
+def test_template_write_checks_immutable_target_and_type_before_mutation(session, row, method, error):
+    templates, wire = session("Template", response(row))
+    options = {"runtime_config": {"memory_size": 3072}} if method == "update" else {}
+    with pytest.raises(error):
+        run(getattr(templates, method)("tpl", team_id="team", **options))
+    assert [name for name, *_ in wire.calls] == ["GetTemplate"]
+
+
+def test_template_update_accepts_empty_binding_list_and_preserves_server_rejections(session):
+    templates, wire = session("Template", response(native_template()), response({"templateID": "tpl"}),
+                               response(native_template(templateType="layer")),
+                               response({"Code": "LayerInUse"}, 409))
+    result = run(templates.update("tpl", team_id="team", runtime_config={"allowed_vpcs": []}))
+    assert wire.calls[1] == ("UpdateTemplate", {"templateID": "tpl"}, {"teamID": "team"},
+                              {"runtimeConfig": {"vpcBindings": []}})
+    assert result.template.template_id == "tpl" and result.template.status is UNSET
+    with pytest.raises(CloudApiError) as caught:
+        run(templates.delete("tpl", team_id="team"))
+    assert caught.value.status_code == 409 and caught.value.code == "LayerInUse"
+
+
+def test_template_limits_reject_unrepresentable_options_before_io(session):
+    templates, wire = session("Template")
+    for options in ({"runtime_config": {"allowed_vpcs": None}}, {"build_config": {"steps": None}},
+                    {"runtime_config": None}, {"qos": "default"}, {"qos": None}):
+        with pytest.raises(PreviewUnsupportedError):
+            run(templates.update("tpl", team_id="team", **options))
+    with pytest.raises(PreviewUnsupportedError):
+        run(templates.create("test", team_id="team", build_config={"image": "base"}, client_token="retry"))
+    assert wire.calls == []
+
+
+def test_layer_create_uses_image_registry_and_build_network_without_ordinary_generation(session):
+    templates, wire = session("Template", response({"templateID": "layer1"}))
+    item = run(templates.create("lib", team_id="team", template_type="layer", qos=None,
+                               runtime_config=None, build_config={"image": "r/lib"})).template
+    assert item.template_id == "layer1"
+    assert wire.calls[0][3] == {"name": "lib", "teamID": "team", "templateType": "layer",
+                                "runtimeConfig": {"sandboxConfig": {"image": "r/lib"}}}
+
+
+@pytest.mark.parametrize("response_body", [{}, {"templateID": ""}, {"templateID": "wrong"}])
+def test_template_write_requires_returned_identity(session, response_body):
+    templates, wire = session("Template", response(native_template()), response(response_body))
+    with pytest.raises(CloudResponseContractError, match="templateID"):
+        run(templates.update("tpl", team_id="team", runtime_config={"cpu": 2}))
+    assert [name for name, *_ in wire.calls] == ["GetTemplate", "UpdateTemplate"]

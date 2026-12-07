@@ -70,9 +70,8 @@ class Service(BaseHTTPRequestHandler):
         assert not self.headers.get("X-Access-Token")
         data = json.loads(payload) if payload else None
         self.server.calls.append((action, parsed.path, data))
-        if action == "createTemplateV2":
-            return self.reply(200, {"templateID": "tpl", "teamID": "team", "name": "demo",
-                                    "resourceTags": [], "status": {"state": "ready"}, "plan": "eco"})
+        if action == "CreateTemplate":
+            return self.reply(200, {"code": "200", "message": "success", "templateID": "tpl"})
         if action == "ListWarmPools":
             return self.reply(200, self.server.warm_pool_page)
         if action == "ListSnapshots":
@@ -191,10 +190,12 @@ def test_recipe_submission_and_terminal_branches(service, async_resource):
             result = template.create("demo", team_id="team", build_config=item)
             return asyncio.run(result) if async_resource else result
 
-        with pytest.raises(PreviewUnsupportedError) as error:
-            submit()
-        assert error.value.operation_id == "CreateTemplate"
-    assert server.calls == []
+        assert submit().template.template_id == "tpl"
+    configs = [entry[2]["runtimeConfig"]["sandboxConfig"] for entry in server.calls]
+    assert [cfg["generation"] for cfg in configs] == [2, 2, 2]
+    assert configs[0]["steps"] == early_steps and configs[0]["readyCommand"] == "check-early"
+    assert configs[1]["startCommand"] == "serve" and "8000" in configs[1]["readyCommand"]
+    assert configs[2]["image"] == "repo/other"
 
 
 def test_file_content_closes_stream_on_error(tmp_path):

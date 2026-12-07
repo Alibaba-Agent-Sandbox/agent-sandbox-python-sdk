@@ -1,5 +1,8 @@
 """Private POP 2026-08-20 wire contracts extracted from the pinned preview source. See specs/README.md."""
 
+from . import _native_template_schema
+
+
 OPERATIONS = {'CreateApiKey': {'namespace': 'Native',
                   'method': 'POST',
                   'path': '/pop/2026-08-20/api-keys',
@@ -986,3 +989,6 @@ NATIVE_OUTPUT_OVERRIDES = {
         },
     },
 }
+
+OPERATIONS.update(_native_template_schema.OPERATIONS)
+SCHEMAS.update(_native_template_schema.SCHEMAS)

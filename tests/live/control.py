@@ -7,6 +7,8 @@ operation names and outcomes, never credentials, IDs, headers or raw payloads.
 For --owned-snapshot, set SDK_ACCEPTANCE_OWNED_TEAM_ID, SDK_ACCEPTANCE_OWNED_SANDBOX_ID
 and SDK_ACCEPTANCE_SNAPSHOT_NAME to a disposable running MicroVM sandbox under a
 named Team and a new snapshot name. Keep the sandbox running until the test exits.
+For --owned-template, set SDK_ACCEPTANCE_OWNED_TEAM_ID and SDK_ACCEPTANCE_TEMPLATE_IMAGE
+to a test Team and a service-accessible second-generation Linux image.
 """
 
 import argparse
@@ -105,6 +107,7 @@ class Calls:
                 "Volume.get_info": {"VolumeNotFound"},
                 "WarmPool.get_info": {"WarmPoolNotFound"},
                 "TemplateCache.get_info": {"TemplateCacheNotFound"},
+                "Template.get_info": {"TemplateNotFound", "ResourceNotFound.Template"},
             }
             missing = code in not_found.get(method, set())
             self.absent = missing and status == 404
@@ -138,6 +141,7 @@ async def reads(calls):
     for group, list_args, result_field, key in (
         ("ApiKey", {"team_id": team_id, "max_results": 1}, "api_key", "api_key_id"),
         ("Volume", {"team_id": team_id, "max_results": 1}, "volume", "volume_id"),
+        ("Template", {"team_id": team_id, "max_results": 1}, "template", "template_id"),
         ("Snapshot", {"team_id": team_id, "max_results": 1}, "snapshot", "snapshot_id"),
         ("TemplateCache", {"team_id": team_id, "max_results": 1}, "template_cache", "template_id"),
         ("Quota", {"max_results": 1}, "quota", "tag_value"),
@@ -156,7 +160,7 @@ async def reads(calls):
             item = items[0]
             expected = getattr(item, key)
             arguments = {"team_id" if group == "Quota" else key: expected}
-            if group in {"ApiKey", "Volume", "Snapshot", "TemplateCache", "WarmPool"}:
+            if group in {"ApiKey", "Volume", "Snapshot", "Template", "TemplateCache", "WarmPool"}:
                 owner = getattr(item, "team_id", UNSET)
                 if owner is UNSET and group == "WarmPool":
                     owner = team_id
@@ -179,9 +183,7 @@ async def reads(calls):
             await calls.call(group + ".get_info", stage="known-template-read", team_id=read_team,
                              template_id=read_template, check=check_identity)
     if team_id:
-        for group in ("Sandbox", "Template"):
-            await calls.call(f"{group}.list", team_id=team_id, max_results=1,
-                             stage="target-list", check=valid_items(f"{group.lower()}_id"))
+        await calls.call("Sandbox.list", team_id=team_id, max_results=1, check=valid_items("sandbox_id"))
 
 
 async def verify_absent(calls, method, **arguments):
@@ -264,6 +266,59 @@ async def owned_team(calls):
                         raise RuntimeError("independent test Team deletion check failed")
 
 
+async def owned_template(calls):
+    team, image = (os.environ[key] for key in ("SDK_ACCEPTANCE_OWNED_TEAM_ID", "SDK_ACCEPTANCE_TEMPLATE_IMAGE"))
+    name = "sdk-g2-" + uuid.uuid4().hex[:12]
+    tags = [{"tag_key": "sdk-reviewed", "tag_value": name}]
+    filtered = {"team_id": team, "resource_tags": tags, "max_results": 2}
+
+    def matches(row):
+        return row.name == name and row.team_id == team and row.template_type == "default"
+
+    if await calls.call("Template.list", stage="preflight", **filtered) != []:
+        raise RuntimeError("could not verify the new template tag was unused")
+    template_id = None
+    try:
+        result = await calls.call("Template.create", stage="create-owned", team_id=team, name=name,
+                                  resource_tags=tags, build_config={"image": image, "os_type": "linux-amd64"},
+                                  runtime_config={"cpu": 2, "memory_size": 2048})
+        if result:
+            template_id = result.template.template_id
+        for delay in (0, 2, 4, 8, 15, 30, 60):
+            await asyncio.sleep(delay)
+            rows = await calls.call("Template.list", stage="find-created", **filtered)
+            if rows and len(rows) == 1 and matches(rows[0]):
+                row = rows[0]
+                require(template_id is None or template_id == row.template_id)
+                template_id = row.template_id
+                if row.status.state == "ready":
+                    break
+                require(row.status.state != "failed")
+        else:
+            raise RuntimeError("the tagged template did not become ready")
+        args = {"team_id": team, "template_id": template_id}
+        initial = await calls.call("Template.get_info", **args)
+        require(matches(initial.template) and initial.template.runtime_config.memory_size == 2048)
+        updated = await calls.call("Template.update", stage="update-owned", runtime_config={"memory_size": 3072}, **args)
+        require(updated.template.template_id == template_id)
+        after = await calls.call("Template.get_info", stage="check-update", **args)
+        require(matches(after.template) and after.template.runtime_config.memory_size == 3072)
+        require(any(t.tag_key == "sdk-reviewed" and t.tag_value == name for t in after.template.resource_tags))
+    finally:
+        if template_id is None:
+            remaining = await calls.call("Template.list", stage="reconcile-create", **filtered)
+            if remaining is None:
+                raise RuntimeError("unable to reconcile the template write")
+            if len(remaining) == 1 and matches(remaining[0]):
+                template_id = remaining[0].template_id
+        if template_id:
+            args = {"team_id": team, "template_id": template_id}
+            await calls.call("Template.delete", stage="delete-owned", **args)
+            if not await verify_absent(calls, "Template.get_info", **args):
+                raise RuntimeError("template deletion was not confirmed")
+            require(await calls.call("Template.list", stage="confirm-delete-list", **filtered) == [])
+
+
 async def owned_snapshot(calls):
     team = os.environ.get("SDK_ACCEPTANCE_OWNED_TEAM_ID")
     sandbox = os.environ.get("SDK_ACCEPTANCE_OWNED_SANDBOX_ID")
@@ -332,6 +387,8 @@ async def main(options):
         calls = Calls(client, options.direction, report)
         if options.owned_team:
             await owned_team(calls)
+        elif options.owned_template:
+            await owned_template(calls)
         elif options.owned_snapshot:
             await owned_snapshot(calls)
         else:
@@ -343,6 +400,7 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     writes = parser.add_mutually_exclusive_group()
     writes.add_argument("--owned-team", action="store_true", help="exercise a fresh disposable Team and quota")
+    writes.add_argument("--owned-template", action="store_true", help="test an owned Gen2 template in the specified Team")
     writes.add_argument("--owned-snapshot", action="store_true", help="test a snapshot of the designated owned sandbox")
     parser.add_argument("--endpoint", required=True)
     parser.add_argument("--direction", choices=("sync", "async"), required=True)

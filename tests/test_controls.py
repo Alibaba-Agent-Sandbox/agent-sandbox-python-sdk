@@ -67,6 +67,18 @@ def test_created_resource_requires_a_usable_identity(resource, member, identity,
         assert type(error.value) is CloudApiError
 
 
+@pytest.mark.parametrize("status", [200, 201])
+def test_create_team_accepts_the_same_receipt_and_preserves_business_errors(status):
+    payload = {"code": "200", "team": {"teamID": "t", "teamName": "example"}}
+    client, transport = client_with((status, {}, payload), (status, {}, {**payload, "code": "AccessDenied"}))
+    result = client.Team.create(name="example")
+    assert (result.api_metadata.status_code, result.team.team_id) == (status, "t")
+    with pytest.raises(CloudApiError) as caught:
+        client.Team.create(name="example")
+    assert caught.value.code == "AccessDenied"
+    assert len(transport.calls) == 2
+
+
 def test_team_and_template_use_service_field_names_and_nesting():
     client, transport = client_with(ok({"code": "200", "team": {"teamName": "sales", "teamID": "id"}}))
     result = client.Team.create(name="sales")
@@ -133,6 +145,7 @@ def test_results_preserve_empty_receipt_and_real_request_id():
     receipt = client.WarmPool.delete("tpl", team_id="t")
     assert isinstance(receipt, models.OperationSuccessResult)
     assert receipt.api_metadata.status_code == 202 and receipt.request_id == "202-result"
+    assert receipt == {"code": "200", "message": "accepted", "request_id": "202-result"}
 
 
 def test_disabled_or_nonsuccessful_business_response_prevents_success():

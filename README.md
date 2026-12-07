@@ -21,7 +21,7 @@ python -c "import agent_sandbox_sdk; print(agent_sandbox_sdk.__version__)"
 
 ## 从模板创建沙箱并运行 Python
 
-第一次运行可以直接使用 `base` 模板。要创建自己的模板，在杭州地域的极速版控制台选择 Team，打开**沙箱模板 → 创建模板**。填写模板名称，选择运行时和资源规格，使用公共镜像 **Base Runtime**，然后提交创建。构建状态变为**就绪**后，从模板详情的基本信息中复制模板 ID，设为环境变量 `SANDBOX_TEMPLATE_ID`。[控制台创建模板](https://help.aliyun.com/zh/agent-sandbox/console-management-custom-templates)
+选择该 Team 中已就绪的二代 Linux 模板，将真实模板 ID 设为环境变量 `SANDBOX_TEMPLATE_ID`。首次使用时，可用 SDK 从镜像创建模板，也可在极速版控制台创建并等待就绪。 [用 Python 创建模板](https://github.com/Alibaba-Agent-Sandbox/agent-sandbox-python-sdk/blob/main/docs/preview-methods.md#templatecreate) · [控制台创建模板](https://help.aliyun.com/zh/agent-sandbox/console-management-custom-templates)
 
 向管理员获取杭州目标 Team 的 ID 和 API Key，分别设为 `SANDBOX_TEAM_ID` 和 `SANDBOX_API_KEY`。将下面的代码保存为 `hello_sandbox.py`，在已激活的虚拟环境中运行 `python hello_sandbox.py`。[凭据配置](https://github.com/Alibaba-Agent-Sandbox/agent-sandbox-python-sdk/blob/main/docs/configuration.md#配置-team-api-key)
 
@@ -38,7 +38,7 @@ client = AgentSandbox(
 )
 sandbox = client.Sandbox.create(
     team_id=team_id,
-    template_id=os.environ.get("SANDBOX_TEMPLATE_ID", "base"),
+    template_id=os.environ["SANDBOX_TEMPLATE_ID"],
     timeout=120,
 )
 try:

@@ -1,5 +1,6 @@
 """Drive the public preview control methods over a scripted current-service transport."""
 import asyncio
+import json
 from types import SimpleNamespace
 from unittest.mock import Mock
 
@@ -45,7 +46,6 @@ def client(**changes):
 
 
 def args_sent(req, *, method, path, json_value=None, query=None):
-    import json
     assert req.url.host == "api." + DOMAIN and req.url.path == path and req.method == method
     assert req.headers["x-api-key"] == "manual-key" and req.headers.get("authorization") is None
     assert not any(h in req.headers for h in ("x-access-token", "x-acs-action", "e2b-traffic-access-token"))
@@ -94,21 +94,31 @@ def test_current_sandbox_lifecycle_uses_only_team_key_and_actual_responses(wire,
         wire.add(204)
         paused = await result(sb.pause(memory=True))
         args_sent(wire.sent[-1], method="POST", path="/sandboxes/owned/pause", json_value={"memory": True})
-        assert type(paused) is models.OperationSuccessResult and paused.code is paused.message is UNSET
+        assert type(paused) is models.OperationSuccessResult and paused == {}
+        assert json.dumps(paused) == "{}" and paused.code is paused.message is None
+        wire.add(200, {"code": "200", "message": "ok", "requestId": "receipt-id"})
+        populated = await result(sb.pause())
+        assert populated == {"code": "200", "message": "ok", "request_id": "receipt-id"}
+        assert json.loads(json.dumps(populated)) == populated
+        wire.add(204, {"code": "200"})
+        with pytest.raises(CloudResponseContractError):
+            await result(sb.pause())
         wire.add(201, {**CONNECTED, "envdAccessToken": "refreshed"})
         assert await result(sb.connect()) is sb and sb.result.sandbox.access_token == "refreshed"
         args_sent(wire.sent[-1], method="POST", path="/sandboxes/owned/connect", json_value={"timeout":300})
         wire.add(204, **{"X-Request-Id": "delete-id"})
         deleted = await result(sb.kill())
         assert type(deleted) is models.OperationSuccessResult
-        assert deleted.code is deleted.message is UNSET and deleted.request_id == "delete-id"
+        assert deleted == {} and deleted.code is deleted.message is None
+        assert deleted.request_id == deleted.api_metadata.request_id == "delete-id"
         args_sent(wire.sent[-1], method="DELETE", path="/sandboxes/owned")
         wire.add(404, {"code": "SandboxExpired", "message": "ended"})
         with pytest.raises(CloudApiError) as exc:
             await result(sb.get_info())
         assert (exc.value.status_code, exc.value.code) == (404, "SandboxExpired")
+        before_list = len(wire.sent)
         page = resource.list(team_id=TEAM, state=["snapshotting", "terminated"], max_results=8)
-        assert len(wire.sent) == 8
+        assert len(wire.sent) == before_list
         wire.add(200, [{"sandboxID": "owned", "state": "terminated"}], **{"x-next-token": "cursor+/="})
         items = await result(page.next_items())
         args_sent(wire.sent[-1], method="GET", path="/v2/sandboxes",
@@ -116,7 +126,7 @@ def test_current_sandbox_lifecycle_uses_only_team_key_and_actual_responses(wire,
         assert type(page.last_result) is models.SandboxPage and items[0].state == "terminated"
         wire.add(200, [])
         assert await result(page.next_items()) == [] and not page.has_next
-        assert wire.sent[-1].url.params["nextToken"] == "cursor+/=" and len(wire.sent) == 10
+        assert wire.sent[-1].url.params["nextToken"] == "cursor+/=" and len(wire.sent) == before_list + 2
     asyncio.run(workflow())
 
 
@@ -127,12 +137,20 @@ def test_preview_invalid_or_unsupported_inputs_cannot_resolve_a_key_or_send(wire
     for name, positional, kwargs in (
         ("create", ("base",), {"metadata": {"fc.sandbox.id": "other"}}),
         ("create", ("base",), {"client_token": "once"}),
-        ("create", (), {"template_name": "base"}), ("create", ("base",), {"auto_resume": False}),
+        ("create", (), {"template_name": "team/snapshot"}),
+        ("create", (), {"template_id": "team/snapshot"}),
+        ("create", (), {"template_id": "cf667cba-d43d-4e82-88ac-80db422d5660"}),
+        ("create", (), {"snapshot_id": "cf667cba-d43d-4e82-88ac-80db422d5660"}),
+        ("create", (), {"snapshot_name": "name-without-team"}),
+        ("create", (), {"snapshot_name": "team/name:v1", "env_vars": {"OTHER": "value"}}),
+        ("create", ("base",), {"on_timeout": "pause_filesystem"}),
+        ("create", ("base",), {"auto_resume": True, "on_timeout": "kill"}),
+        ("create", ("base",), {"iam": {"managed_identity": {"name": "workload", "oauth": {"user_id": "id"}}}}),
         ("create", ("base",), {"network": {"rules": {"example.org": [{"transform": {"tls_skip_verify": True}}]}}}), ("update", ("owned",), {"idle_timeout": None}),
         ("update", ("owned",), {"timeout": 200, "network": {"deny_out": []}}),
         ("list", (), {"template_id": "absent"}), ("pause", ("owned",), {"memory": False}),
         ("connect", ("owned",), {"memory": False}), ("list", (), {"state": ["resuming"]}), ("list", (), {"resource_tags":[{"tag_key":"env","tag_value":"qa"}]}),
-        ("allocate_l4_endpoint", ("owned",), {"internal_port": 8080}),
+        ("allocate_l4_endpoint", ("owned",), {"internal_port": 49983}),
     ):
         with pytest.raises((PreviewUnsupportedError, ValueError)):
             value = getattr(resource, name)(*positional, team_id=TEAM, **kwargs)
@@ -144,6 +162,122 @@ def test_preview_invalid_or_unsupported_inputs_cannot_resolve_a_key_or_send(wire
     with pytest.raises(ValueError, match="team_id"):
         other.Sandbox.kill("owned", team_id="another-team")
     assert not wire.sent
+
+
+@pytest.mark.parametrize("asynchronous", [False, True], ids=["sync", "async"])
+def test_create_gen2_sandbox_translates_source_and_settings_without_widening_scope(wire, asynchronous):
+    resource = client().AsyncSandbox if asynchronous else client().Sandbox
+    def create(**kwargs):
+        result = resource.create(team_id=TEAM, **kwargs)
+        return asyncio.run(result) if asynchronous else result
+
+    volume = [{"name": "work", "path": "/mnt/data"}]
+    ingress = {"vpc_id": "vpc", "security_group_id": "sg-in", "v_switch_ids": ["vsw-in"]}
+    egress = {**ingress, "security_group_id": "sg-out"}
+    identity = {"name": "workload", "session_policy": {"Version": "1"}, "role_domains": ["oss.example"]}
+    replacements = [{"placeholder": "EXAMPLE_VALUE", "value": "test-value"}]
+    rules = {"files.example:8443": [{"transform": {
+        "header_value_replacements": replacements, "tls_skip_verify": False, "headers": {"X-Trace": "abc"}}}]}
+    sandbox_id = "sbx-c1-abcdefghijklm-work"
+    wire.add(200, {**CONNECTED, "sandboxID": sandbox_id})
+    handle = create(template_id="gen2-work-id", sandbox_id=sandbox_id, volume_mounts=volume,
+                    metadata={"user": "marker"}, on_timeout="pause", auto_resume=True,
+                    ingress_vpc_config=ingress, egress_vpc_config=egress, iam={"managed_identity": identity},
+                    network={"rules": rules})
+    assert handle.sandbox_id == sandbox_id and handle.result.api_metadata.status_code == 200
+    req = wire.sent[-1]
+    assert req.method == "POST" and req.url.path == "/sandboxes" and req.headers["x-api-key"] == "manual-key"
+    data = json.loads(req.content)
+    metadata = data.pop("metadata")
+    assert metadata["user"] == "marker" and metadata["fc.sandbox.id"] == sandbox_id
+    assert json.loads(metadata["fc.sandbox.network.portforwardvpc"]) == {
+        "vpcId": "vpc", "securityGroupId": "sg-in", "vSwitchIds": ["vsw-in"]}
+    assert json.loads(metadata["fc.sandbox.network.vpc"])["securityGroupId"] == "sg-out"
+    assert metadata["fc.sandbox.identity.name"] == "workload"
+    assert json.loads(metadata["fc.sandbox.identity.role.policy"]) == {"Version": "1"}
+    assert json.loads(metadata["fc.sandbox.identity.role.domains"]) == ["oss.example"]
+    headers = data.pop("network")["rules"]["files.example:8443"][0]["transform"]["headers"]
+    assert headers["X-Trace"] == "abc" and headers["fc.sandbox.network.tls-skip-verify"] == "false"
+    assert json.loads(headers["fc.sandbox.network.header-value-replacements"]) == replacements
+    assert data == {"templateID": "gen2-work-id", "secure": True, "volumeMounts": volume,
+                    "autoPause": True, "autoResume": {"enabled": True}}
+    assert rules["files.example:8443"][0]["transform"]["headers"] == {"X-Trace": "abc"}
+
+    wire.add(201, CONNECTED)
+    create(snapshot_name="My Team/work:v1", on_timeout="kill", auto_resume=False)
+    args_sent(wire.sent[-1], method="POST", path="/sandboxes", json_value={
+        "templateID": "My Team/work:v1", "autoPause": False, "autoResume": {"enabled": False}, "secure": True})
+    wire.add(201, CONNECTED)
+    with pytest.raises(CloudResponseContractError, match="sandboxID") as exc:
+        create(template_id="gen2-id", sandbox_id="a-different-id")
+    assert getattr(exc.value, "sandbox_id", None) is None
+
+
+@pytest.mark.parametrize("asynchronous", [False, True], ids=["sync", "async"])
+def test_create_by_name_uses_only_an_exact_same_team_gen2_template_id(wire, monkeypatch, asynchronous):
+    cloud = client()
+    resource = cloud.AsyncSandbox if asynchronous else cloud.Sandbox
+    def run(name):
+        result = resource.create(team_id=TEAM, template_name=name)
+        return asyncio.run(result) if asynchronous else result
+
+    name = "cf667cba-d43d-4e82-88ac-80db422d5660"
+    row = {"templateID": "tmpl-physical", "teamID": TEAM, "name": name,
+           "runtimeConfig": {"sandboxConfig": {"generation": 2}}}
+    replies = []
+    def read(action, **kwargs):
+        assert action == "ListTemplates" and kwargs["query"]["teamID"] == TEAM
+        return 200, {}, {"code": "200", **replies.pop(0)}
+    async def read_async(*args, **kwargs):
+        return read(*args, **kwargs)
+    monkeypatch.setattr(cloud._transport, "request", read)
+    monkeypatch.setattr(cloud._transport, "request_async", read_async)
+
+    replies.extend([{"templates": [{"templateID": "other", "teamID": TEAM, "name": name,
+                                    "templateType": "layer"}], "nextToken": "next"}, {"templates": [row]}])
+    wire.add(201, CONNECTED)
+    assert run(name).sandbox_id == "owned"
+    args_sent(wire.sent[-1], method="POST", path="/sandboxes", json_value={"templateID": "tmpl-physical", "secure": True})
+    for rows in ([], [{**row, "name": "different"}],
+                 [{**row, "runtimeConfig": {"sandboxConfig": {"generation": 1}}}],
+                 [row, {**row, "templateID": "duplicate"}]):
+        replies.append({"templates": rows})
+        with pytest.raises(ValueError, match="exactly one"):
+            run(name)
+    replies.append({"templates": [{**row, "teamID": "different-team"}]})
+    with pytest.raises(CloudResponseContractError, match="teamID"):
+        run(name)
+    replies.append({"templates": [{**row, "templateID": name}]})
+    with pytest.raises(PreviewUnsupportedError, match="snapshot"):
+        run(name)
+    assert len(wire.sent) == 1 and not replies
+
+
+@pytest.mark.parametrize("asynchronous", [False, True], ids=["sync", "async"])
+def test_current_l4_uses_team_key_and_validates_returned_endpoint(wire, asynchronous):
+    resource = client().AsyncSandbox if asynchronous else client().Sandbox
+    def resolve(value):
+        return asyncio.run(value) if asynchronous else value
+
+    wire.add(200, CONNECTED)
+    handle = resolve(resource.connect("owned", team_id=TEAM))
+    endpoint = {"host": "172.16.0.10", "port": 30442, "internalPort": 5900, "protocol": "tcp"}
+    wire.add(200, endpoint, **{"x-request-id": "req-1"})
+    result = resolve(handle.allocate_l4_endpoint(internal_port=5900, protocol="TCP"))
+    args_sent(wire.sent[-1], method="POST", path="/sandboxes/owned/fc-l4-ip",
+              json_value={"internalPort": 5900, "protocol": "tcp"})
+    assert type(result) is models.L4EndpointInfo
+    assert (result.host, result.port, result.internal_port, result.protocol) == (
+        "172.16.0.10", 30442, 5900, "tcp")
+    assert result.api_metadata.request_id == "req-1"
+    for key, wrong in (("host", ""), ("port", None), ("internalPort", 8080), ("protocol", "udp")):
+        wire.add(200, {**endpoint, key: wrong})
+        with pytest.raises(CloudResponseContractError, match=key):
+            resolve(handle.allocate_l4_endpoint(internal_port=5900))
+    wire.add(403, {"code": "Forbidden", "message": "missing allocation permission"})
+    with pytest.raises(CloudApiError) as error:
+        resolve(resource.allocate_l4_endpoint("owned", team_id=TEAM, internal_port=5900))
+    assert error.value.status_code == 403 and error.value.code == "Forbidden"
 
 
 @pytest.mark.parametrize("asynchronous", [False, True], ids=["sync", "async"])

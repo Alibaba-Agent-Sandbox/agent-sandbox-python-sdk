@@ -29,14 +29,6 @@ _RESERVED_HEADERS = {
     "x-acs-date", "x-acs-security-token", "x-acs-accesskey-id", "x-acs-bearer-token",
     "x-acs-credentials-provider", "x-acs-zero-trust-idtoken", "x-acs-ram-auth-context",
 }
-_PREVIEW_LIMITS = {
-    "AllocateSandboxL4Endpoint": "preview does not implement allocation through the L4 gateway extension",
-    "CreateTemplate": "preview does not translate template creation into a current POP write",
-    "GetTemplate": "preview does not translate current POP details into a template result",
-    "ListTemplates": "preview does not translate current POP pages into the supported template view",
-    "DeleteTemplate": "preview does not implement deletion with the required template and reference checks",
-    "UpdateTemplate": "preview does not translate template patches into current POP updates",
-}
 
 
 class PreviewUnsupportedError(ValueError):
@@ -44,7 +36,7 @@ class PreviewUnsupportedError(ValueError):
 
     def __init__(self, operation_id: str, reason: str | None = None):
         self.operation_id = operation_id
-        self.reason = reason or _PREVIEW_LIMITS[operation_id]
+        self.reason = reason or "the current service cannot represent this operation"
         super().__init__(f"{operation_id} is unavailable in preview: {self.reason}.")
 
 
