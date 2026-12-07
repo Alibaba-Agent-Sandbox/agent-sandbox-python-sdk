@@ -1,6 +1,6 @@
 # 控制方法、参数与返回值
 
-本页介绍面向 2026-12-15 服务的 Python 0.0.1 候选版。杭州地域本次查询返回 `CloudApiError`，错误码为 `InvalidVersion`。请先确认使用的地域支持这一版本。下面给出可调用的 Python 方法和返回值的读取方式，新版服务的成功返回仍待实测。
+这些方法适用于 Python SDK 0.0.1 候选版。请使用已开放 `2026-12-15` API 的地域。若遇到 `InvalidVersion`，可先用团队列表检查地域支持情况。[检查地域](README.md#判断地域是否提供此版本)
 
 ```python
 import os
@@ -10,13 +10,13 @@ from agent_sandbox_sdk import AgentSandbox
 client = AgentSandbox(endpoint=os.environ["SANDBOX_POP_ENDPOINT"])
 ```
 
-示例中的 ID 请替换成自己有权访问的资源。使用模板时，`image` 是可用的镜像地址。创建 OSS 卷时可传 `oss_volume_config={"bucket_name": "你的存储桶名称", "endpoint": "oss-cn-hangzhou.aliyuncs.com"}`，并把 `role_arn` 换为用于挂载的角色 ARN。配额示例的 `cpu_limit` 和 `memory_limit_mb` 分别以 vCPU 和 MB 为单位。
+把示例中的资源 ID 和镜像地址 `image` 换成自己的值。创建 OSS 卷时，`oss_volume_config={"bucket_name": "你的存储桶名称", "endpoint": "oss-cn-hangzhou.aliyuncs.com"}`，`role_arn` 是用于挂载的角色 ARN。设置配额时，`cpu_limit` 以 vCPU 为单位，`memory_limit_mb` 以 MB 为单位。
 
-同步调用使用 `client.Team` 等入口，异步调用使用 `await client.AsyncTeam.get_info(...)` 等入口。两种模式的 `list(...)` 都直接返回分页器。用 `pages.next_items()` 或 `await pages.next_items()` 读取一页，用 `pages.has_next` 判断是否继续。
+同步调用写作 `client.Team.get_info(...)`，异步写作 `await client.AsyncTeam.get_info(...)`。`list(...)` 直接返回分页器。读取一页用 `pages.next_items()`，异步用 `await pages.next_items()`。用 `pages.has_next` 判断是否继续。
 
-所有方法还接受 `request_timeout`（单次请求超时秒数）和 `api_headers`（附加请求头）。服务拒绝请求时，捕获 `CloudApiError` 并读取 `exc.code`。服务若要求稍后重试，可从 `exc.headers.get("retry-after")` 读取建议等待时间。支持 `client_token` 的创建操作在重试同一次请求时复用原值。写入结果未知时，先查询资源再决定是否重试。
+所有方法都接受 `request_timeout`（请求超时秒数）和 `api_headers`（额外请求头）。遇到 `CloudApiError` 可读取 `exc.code`，以及 `exc.headers.get("retry-after")` 给出的建议等待时间。创建超时后先查询资源。如果地域支持用 `client_token` 防止重复创建，可在 24 小时内用原值和相同参数重试。
 
-表中的字段使用 Python 名称。嵌套配置用字典传入，`env_vars` 和 `metadata` 中自定义的键保持原样。表中的结构名可以在页末查到。用 Python 整数传递 `max_results` 等整数字段。`UNSET` 表示服务省略了可选值，`None` 表示明确返回了空值。API Key、实例访问令牌和流量令牌请妥善保管。
+每个方法下方列出 Python 参数和返回类型。嵌套配置用字典填写，字段见页末。`env_vars` 和 `metadata` 中自定义的键保持原样。返回值为 `UNSET` 表示该字段缺省，`None` 表示该字段为空。
 
 ## Team
 
@@ -24,7 +24,7 @@ client = AgentSandbox(endpoint=os.environ["SANDBOX_POP_ENDPOINT"])
 
 ```python
 result = client.Team.create(name="reports", description="Report jobs")
-print(result.team.name)
+print(result.team.team_id, result.team.name)
 ```
 
 **Python 返回**　`TeamCreateResult`。
@@ -35,8 +35,6 @@ print(result.team.name)
 | `description` | `str` | 可省 | — |
 | `resource_group_id` | `str` | 可省 | — |
 | `qos` | `'economy' / 'default' / 'performance'` | 可省 | — |
-
-创建成功后从 `result.team.team_id` 取得新 Team ID。
 
 ### `Team.list`
 
@@ -56,13 +54,13 @@ print([item.name for item in items])
 | `next_token` | `str / None` | 可省 | 服务默认 `None`，最少字符 `1` |
 | `qos` | `'economy' / 'default' / 'performance'` | 可省 | — |
 
-用同一组筛选条件继续下一页。Team 名称是 `items[i].name`，枚举值从 `items[i].qos` 读取。
+每一项的 `name` 是团队名称，`qos` 是套餐。
 
 ### `Team.get_info`
 
 ```python
 result = client.Team.get_info(team_id=team_id)
-print(result.team.name)
+print(result.team.team_id, result.team.name)
 ```
 
 **Python 返回**　`TeamGetResult`。
@@ -75,7 +73,7 @@ print(result.team.name)
 
 ```python
 result = client.Team.update(team_id=team_id, description="Daily report jobs")
-print(result.team.name)
+print(result.team.team_id, result.team.name)
 ```
 
 **Python 返回**　`TeamUpdateResult`。
@@ -121,7 +119,7 @@ print(result.api_key.api_key_id)
 | `ip_blacklist` | `list[IPConfig]` | 可省 | — |
 | `allowed_vpcs` | `list[str] / None` | 可省 | — |
 
-在指定 Team 中创建长期凭据。`allowed_vpcs` 可省略、传 None 或传空列表，三种情况都表示不限制来源 VPC。需要取新凭据时读 `result.api_key.api_key_value` 并妥善保存。
+用 `result.api_key.api_key_value` 取得并保存新密钥。`allowed_vpcs` 省略、传 `None` 或传 `[]` 都允许从任意 VPC 使用。
 
 ### `ApiKey.list`
 
@@ -178,7 +176,7 @@ print(result.api_key.api_key_id)
 | `allowed_vpcs` | `list[str] / None` | 可省 | — |
 | `empty_body` | `bool` | 可省 | 单独传 True 清空全部 IP 和 VPC 来源限制 |
 
-只想修改某一项时传入该项。单独传 `empty_body=True` 会清空所有 IP 和 VPC 来源限制。两个 IP 名单均省略或传 None 时保留原值。任一侧发送数组时，另一侧省略或传 None 会清空该侧。两份非空名单互斥。`allowed_vpcs=None` 保留 VPC 限制，`[]` 清空。
+最多填写一份非空 IP 名单。传入 `ip_whitelist` 或 `ip_blacklist` 列表时，另一份未填或传 `None` 的名单会被清空。两份都没有传入列表时沿用原名单。单独更新 VPC 限制时，`allowed_vpcs=None` 保留原值，`allowed_vpcs=[]` 清空。
 
 ### `ApiKey.reset`
 
@@ -194,7 +192,7 @@ print(result.api_key.api_key_id)
 | `team_id` | `str` | 必填 | 最少字符 `1` |
 | `api_key_id` | `str` | 必填 | — |
 
-重置会替换长期凭据，保留同一 Team 下的 Key ID、IP 名单和来源 VPC 集合。响应中的集合从 `result.api_key.allowed_vpcs` 读取。
+新密钥在 `result.api_key.api_key_value`。Key ID、IP 名单和允许的 VPC 保持原值。
 
 ### `ApiKey.delete`
 
@@ -240,7 +238,7 @@ print(result.quota.cpu)
 | --- | --- | --- | --- |
 | `team_id` | `str` | 必填 | 最少字符 `1` |
 
-从 `result.quota` 读配置、`result.usage` 读已用额度。CPU 单位为 vCPU，内存单位为 MB。
+`result.quota` 是配额，`result.usage` 是已用量。CPU 单位为 vCPU，内存单位为 MB。
 
 ### `Quota.update`
 
@@ -263,7 +261,9 @@ print(result.quota.cpu)
 | `resume_concurrency` | `int` | 可省 | 格式 `int32` |
 | `create_sandbox_concurrency` | `int` | 可省 | 格式 `int32` |
 
-至少传一个配额维度。CPU 按整核、内存按 MB 配置，清除两项时同时传 -1。scaling_cpu_per_minute 接受 -1、0、正整数或 None。-1 清除独占速率并恢复共享账号剩余速率，0 禁止新增 CPU 容量，正整数设置每分钟可新增的独占 vCPU 核数，None 或省略保留原值。
+至少传一项。CPU 按整核填写，内存按 MB 填写。要清除这两项配额，同时传 `cpu=-1, memory_size=-1`。
+
+`scaling_cpu_per_minute` 指定每分钟可新增的 vCPU 核数。`0` 禁止增加，`-1` 使用账号剩余的共享额度，省略或传 `None` 保留原值。
 
 ### `Quota.delete`
 
@@ -313,7 +313,9 @@ print(sb.sandbox_id, sb.result.sandbox.state)
 | `sandbox_id` | `str` | 可省 | 最少字符 `1` |
 | `layer_template_mounts` | `list[LayerTemplateMount]` | 可省 | — |
 
-从 template_id、template_name、snapshot_id、snapshot_name 中选择一项，snapshot_id 使用 UUID。显式指定正数 timeout 和 idle_timeout 时，idle_timeout 须小于归一化后的 timeout。timeout=0 或省略时由服务确定总时长。metadata 用于用户键。自定义实例 ID 用 sandbox_id，Layer 挂载用 layer_template_mounts。metadata 中的 fc.sandbox.id 和 layerTemplateMounts 会在提交前被拒绝，其他平台保留键由服务检查。命名卷使用本 Team 下的卷名，每个规范化挂载目录只能出现一次。client_token 支持同账号、Team、操作内使用原参数在 24 小时内重试，去重取决于服务部署。使用标准地域地址时，SDK 会尝试连接新实例。连接成功后可以直接用 `sb.commands` 和 `sb.files`。
+从 `template_id`、`template_name`、`snapshot_id` 和 `snapshot_name` 中选择一项。快照 ID 使用 UUID，快照名使用 `TeamName/name[:tag]`。
+
+`timeout` 是总时长（秒），省略或传 `0` 使用地域默认值，传 1 至 59 按 60 秒计算。`idle_timeout` 是空闲时长（秒），须小于实际总时长。自定义实例 ID 填 `sandbox_id`，挂载 Layer 填 `layer_template_mounts`，`metadata` 只放自己的键值。
 
 ### `Sandbox.list`
 
@@ -334,7 +336,7 @@ print([item.sandbox_id for item in items])
 | `state` | `list[SandboxState]` | 可省 | — |
 | `resource_tags` | `list[Tag]` | 可省 | — |
 
-可见范围由 RAM 权限、Team 和服务留存确定。可返回仍可见的 terminated 记录。用列表传入所需状态或资源标签，例如 `state=["running", "paused"]`。
+查询仍可见的已终止实例时，传 `state=["terminated"]`。
 
 ### `Sandbox.get_info`
 
@@ -350,7 +352,7 @@ print(result.sandbox_id, result.state)
 | `team_id` | `str` | 必填 | 最少字符 `1` |
 | `sandbox_id` | `str` | 必填 | 最少字符 `1` |
 
-返回 `SandboxInfo`。服务仍保留的终态记录可有 state='terminated'；不可见或已清除的实例可返回 404。
+已终止的实例可能返回 `result.state == "terminated"`。实例已清除或在当前 Team 中不可见时会返回 404。
 
 ### `Sandbox.update`
 
@@ -370,7 +372,9 @@ print(result.sandbox_id, result.state)
 | `network` | `UpdateNetworkRequest` | 可省 | — |
 | `volume_mounts` | `list[SandboxVolumeMount]` | 可省 | 最少项 `1`，最多项 `50`，元素唯一 |
 
-需要使用新版实例接口创建且正在运行的实例。timeout、idle_timeout、network、volume_mounts 至少传一项。idle_timeout=None 清除空闲时长，同次提交两个数值时，idle_timeout 须小于归一化后的 timeout。只传一个计时器时，由服务结合当前设置校验。network 整组替换。volume_mounts 是完整目标列表，规范化目录不能重复，已有挂载和顺序须保留，只能在末尾追加。
+实例需由新版创建且正在运行。`timeout`、`idle_timeout`、`network` 和 `volume_mounts` 至少设置一项。`idle_timeout=None` 取消空闲超时。空闲时长须小于实际总时长，1 至 59 秒的总时长按 60 秒计算。
+
+`network` 需传完整的新网络规则。`volume_mounts` 需保留已有挂载及顺序，再把新卷加在末尾。
 
 ### `Sandbox.pause`
 
@@ -387,7 +391,7 @@ print(dict(result))
 | `sandbox_id` | `str` | 必填 | 最少字符 `1` |
 | `memory` | `bool` | 可省 | 服务默认 `True` |
 
-也可暂停升级前创建的二代实例。模板支持时，`memory=False` 只保存文件系统。
+模板支持时，传 `memory=False` 只保存文件系统。也可暂停升级前创建的二代实例。
 
 ### `Sandbox.connect`
 
@@ -405,7 +409,7 @@ print(sb.sandbox_id, sb.result.sandbox.state)
 | `timeout` | `int` | 可省 | 服务默认 `300`，≥ `1`，≤ `604740` |
 | `memory` | `bool` | 可省 | 服务默认 `True` |
 
-也可重连升级前创建的实例。省略 timeout 时默认为 300 秒，续期只会延长剩余时长。用 `memory=False` 从只保存了文件系统的状态冷启动。请使用这次连接返回的实例继续操作。
+用 `memory=False` 恢复只保存了文件系统的实例。连接时可延长剩余运行时间，也可重连升级前创建的实例。
 
 ### `Sandbox.kill`
 
@@ -437,7 +441,7 @@ print(result.host, result.port)
 | `internal_port` | `int` | 必填 | ≥ `1`，≤ `65535`，格式 `int32` |
 | `protocol` | `str` | 可省 | 服务默认 `tcp` |
 
-protocol 只接受 TCP，大小写均可，省略时默认为 tcp。管理端口 49983 禁止映射。实例须运行中且创建时已配置入站端口转发 VPC。返回的 host、port 是直连地址。
+用 `result.host` 和 `result.port` 连接实例内的 TCP 服务。实例须正在运行，且创建时已设置 `ingress_vpc_config`。管理端口 49983 不能映射。
 
 ## Template
 
@@ -445,7 +449,7 @@ protocol 只接受 TCP，大小写均可，省略时默认为 tcp。管理端口
 
 ```python
 result = client.Template.create(team_id=team_id, name="reports", build_config={"image": image})
-print(result.template.template_id)
+print(result.template.template_id, result.template.status.state)
 ```
 
 **Python 返回**　`TemplateCreateResult`。
@@ -461,7 +465,7 @@ print(result.template.template_id)
 | `template_type` | `'default' / 'layer'` | 普通模板可省，Layer 模板必填 | 普通模板 服务默认 `default` |
 | `qos` | `None` | 仅适用于 Layer 模板，可省 | — |
 
-创建普通二代或 Layer 模板都要填写 name 和 build_config.image。普通模板的套餐在创建后用 `Template.update(qos=...)` 单独修改。创建 Layer 时传 `template_type="layer"`，构建配置可填 image、vpc_config 和 registry_config，runtime_config 与 qos 留空。普通模板也可传 client.Template().from_image(...) 生成的配方作为 build_config。创建受理后从 result.template.status 读取构建状态。地域支持重复请求去重时，在 24 小时内重试同一次创建可复用 client_token。
+`name` 是 Team 内唯一的模板名，`build_config["image"]` 是镜像地址。普通模板也可用 `client.Template().from_image(image)` 作为 `build_config`。创建 Layer 模板时传 `template_type="layer"`，其 `build_config` 接受 `image`、`vpc_config` 和 `registry_config`。
 
 ### `Template.list`
 
@@ -482,13 +486,13 @@ print([item.template_id for item in items])
 | `resource_tags[].tag_key` | `str` | 可省 | — |
 | `resource_tags[].tag_value` | `str` | 可省 | — |
 
-返回授权范围内的二代普通模板及 Layer；单个条目的 status 表示读取该条目时的构建状态。
+每项是一个二代普通模板或 Layer 模板，构建状态在 `item.status.state`。
 
 ### `Template.get_info`
 
 ```python
 result = client.Template.get_info(team_id=team_id, template_id=template_id)
-print(result.template.template_id)
+print(result.template.template_id, result.template.status.state)
 ```
 
 **Python 返回**　`TemplateGetResult`。
@@ -502,7 +506,7 @@ print(result.template.template_id)
 
 ```python
 result = client.Template.update(team_id=team_id, template_id=template_id, qos="default")
-print(result.template.template_id)
+print(result.template.template_id, result.template.status.state)
 ```
 
 **Python 返回**　`TemplateUpdateResult`。
@@ -515,7 +519,7 @@ print(result.template.template_id)
 | `build_config` | `PublicUpdateTemplateBuildConfig / None` | 可省 | — |
 | `qos` | `'economy' / 'default' / 'performance' / None` | 可省 | — |
 
-只可更新二代普通模板。qos 须单独提交。配置对象递归合并，省略保留，允许 None 的字段清除覆盖，数组整体替换。构建受理后查 result.template.status；构建成功后新配置才对新实例生效。
+只能更新二代普通模板。修改套餐时，单独传 `qos`。修改配置时，只填要改的字段。允许为空的字段传 `None` 恢复默认值，列表需填完整。构建成功后，新建实例才会使用新配置。
 
 ### `Template.delete`
 
@@ -551,7 +555,7 @@ print(result.snapshot.snapshot_id)
 | `name` | `str` | 可省 | — |
 | `resource_tags` | `list[dict]` | 可省 | — |
 
-为升级前已创建的二代实例新拍快照时，地域服务可能根据实例最初的创建方式拒绝请求。这项限制还没有在新版服务上测实。查询和删除已有快照按快照所属 Team 和权限处理。snapshot_retention 指定本次快照的保留秒数，省略时使用地域默认值。
+`sandbox_id` 填该团队使用本版接口创建的实例 ID。`snapshot_retention` 填快照保留秒数，省略时使用地域默认值。
 
 ### `Snapshot.list`
 
@@ -574,8 +578,6 @@ print([item.snapshot_id for item in items])
 | `resource_tags` | `list[dict]` | 可省 | — |
 | `resource_tags[].tag_key` | `str` | 可省 | — |
 | `resource_tags[].tag_value` | `str` | 可省 | — |
-
-用相同的 Team 和筛选条件读取下一页，`pages.next_items()` 返回本页快照列表。
 
 ### `Snapshot.get_info`
 
@@ -627,7 +629,7 @@ print(result.volume.volume_id)
 | `juice_fs_volume_config` | `JuiceFSVolumeConfig` | 可省 | — |
 | `agentic_fs_volume_config` | `dict` | 可省 | — |
 
-需要且仅能选择一种存储配置。role 用于 OSS、Agentic Bucket 或 AgenticFS；vpc_config 用于 AgenticFS 或 JuiceFS。挂载时使用卷名称。
+选择一种存储配置。OSS、Agentic Bucket 和 AgenticFS 使用 `role`，AgenticFS 和 JuiceFS 使用 `vpc_config`。挂载时填写卷名。
 
 ### `Volume.list`
 
@@ -684,7 +686,7 @@ print(result.volume.volume_id)
 | `juice_fs_volume_config` | `JuiceFSVolumeConfig` | 可省 | — |
 | `agentic_fs_volume_config` | `dict` | 可省 | — |
 
-仅 AVAILABLE 或 ERROR 状态可更新。role、vpc_config 省略表示保留，显式 None 可清除。提供 VPC 或存储对象会整体替换该对象。
+卷处于 `AVAILABLE` 或 `ERROR` 时可修改。`role`、`vpc_config` 可单独设置，传 `None` 清除。更新 VPC 或存储配置时，填写该项的完整配置。
 
 ### `Volume.delete`
 
@@ -809,7 +811,7 @@ print(result.warm_pool.template_id)
 | `team_id` | `str` | 必填 | — |
 | `template_id` | `str` | 必填 | — |
 
-在详情中读取 ready、target_capacity、current_error 等运行数据；列表仅返回配置摘要。
+`result.warm_pool.ready` 是已就绪的实例数，`target_capacity` 是目标数量。`current_error` 记录最近的错误。
 
 ### `WarmPool.update`
 
@@ -840,7 +842,7 @@ print(dict(result))
 | `team_id` | `str` | 必填 | — |
 | `template_id` | `str` | 必填 | — |
 
-删除在后台完成。需要等待时，用同一 Team 和模板调用 WarmPool.get_info，直到返回 WarmPoolNotFound。服务给出的建议等待时间可从 result.api_metadata.headers.get("retry-after") 读取。
+删除需要时间。用同一 Team 和模板调用 `WarmPool.get_info`，收到 `WarmPoolNotFound` 表示删除完成。按 `result.api_metadata.headers.get("retry-after")` 建议的秒数等待，最多查询 30 次。
 
 ## 嵌套字段
 
@@ -956,7 +958,7 @@ print(dict(result))
 | `vpc_config.v_switch_id` | `str` | 必填 | 正则 `\S` |
 | `vpc_config.security_group_id` | `str` | 必填 | 正则 `\S` |
 
-registry_config.auth_config 可省略或传空字典。提供仓库认证时须同时填写 user_name 和 password。
+镜像仓库需要认证时，在 `registry_config["auth_config"]` 中同时填写 `user_name` 和 `password`。其他情况下可省略或传空字典。
 
 ### `CreateLayerTemplateInput`
 
@@ -1290,7 +1292,7 @@ registry_config.auth_config 可省略或传空字典。提供仓库认证时须�
 | `authorization_state` | `str` | 可省 | 最少字符 `1` |
 | `callback_url` | `str` | 可省 | 格式 `uri` |
 
-user_assertion_ref 与 user_id 互斥。authorization_state 与 callback_url 成对提供，callback_url 使用 URI。凭据归属及可访问范围由服务校验。
+`user_assertion_ref` 和 `user_id` 最多填一项。`authorization_state` 和 `callback_url` 需同时填写，后者使用 URI。
 
 ### `OAuthProvider`
 
@@ -1670,7 +1672,7 @@ user_assertion_ref 与 user_id 互斥。authorization_state 与 callback_url 成
 | `name` | `str` | 必填 | 最少字符 `1` |
 | `path` | `str` | 必填 | 正则 `^/` |
 
-name 是当前 Team 下的卷名。path 使用规范化绝对路径，同一请求可多次绑定同一卷，每个目录只能出现一次。根目录、系统目录和隐藏目录禁止挂载，服务还会校验现有绑定和卷身份配置。
+`name` 填当前 Team 的卷名，`path` 填实例内的绝对路径。同一卷可以挂到不同目录，每个目录只可使用一次。根目录、系统目录和隐藏目录不能挂载。
 
 ### `SnapshotEnvelope`
 
@@ -1735,7 +1737,7 @@ name 是当前 Team 下的卷名。path 使用规范化绝对路径，同一请�
 | `type` | `'USER' / 'WORKDIR' / 'ENV' / 'RUN'` | 必填 | — |
 | `args` | `list[str]` | 必填 | 每项正则 `^[^\u0000]*$` |
 
-各步骤按数组顺序执行，args 的每一项都是字符串且不含 NUL。非空步骤仅适用于 linux-amd64，服务归一化后的 steps JSON 上限为 16 KiB。
+按列表顺序执行。每个 `args` 都是字符串列表，字符串不能含空字符。自定义步骤只支持 `linux-amd64`，整份步骤按服务的 JSON 格式计算最多 16 KiB。
 
 | type | args 的值及顺序 |
 | --- | --- |

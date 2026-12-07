@@ -4,11 +4,11 @@
 
 在 Python 应用中用已就绪的模板创建阿里云 Agent Sandbox 实例，运行命令、读写文件或使用终端。同步与异步入口分别是 `client.Sandbox` 和 `client.AsyncSandbox`。
 
-`0.0.1` 候选 SDK 面向阿里云 Sandbox `2026-12-15` 控制 API。请先确认所选地域已开放这一版本。杭州地域的团队列表请求曾返回 `InvalidVersion`。当前极速版服务可使用 `main` 分支的 preview。[Preview SDK](https://github.com/Alibaba-Agent-Sandbox/agent-sandbox-python-sdk/tree/main)
+`0.0.1` 候选 SDK 面向阿里云 Sandbox `2026-12-15` 控制 API。若地域返回 `InvalidVersion`，请使用 `main` 分支的 preview。[Preview SDK](https://github.com/Alibaba-Agent-Sandbox/agent-sandbox-python-sdk/tree/main)
 
 ## 从候选源码安装
 
-使用 Python 3.10 或更高版本。从候选源码根目录（含 `pyproject.toml`）在 Bash 中运行以下命令。最后一行将打印本地包版本 `0.0.1`。[候选源码](https://github.com/Alibaba-Agent-Sandbox/agent-sandbox-python-sdk/tree/feat/target-openapi-20261215)
+使用 Python 3.10 或更高版本。在候选源码根目录运行以下命令，安装后会打印 `0.0.1`。[候选源码](https://github.com/Alibaba-Agent-Sandbox/agent-sandbox-python-sdk/tree/feat/target-openapi-20261215)
 
 ```bash
 python3 -m venv .venv
@@ -40,7 +40,7 @@ finally:
     sb.kill()
 ```
 
-命令成功时打印 `Hello from the sandbox!`。`finally` 释放本次创建的实例。在标准地域地址上，SDK 会自动查询该实例的 envd 版本。用 `client.Sandbox.connect(...)` 连接已有实例后，也可以直接使用同一组命令、文件和终端方法。[连接与数据操作](docs/data.md)
+命令输出 `Hello from the sandbox!`，`sb.kill()` 释放实例。在标准地域地址上，用 `client.Sandbox.connect(...)` 连接已有实例后，也可直接运行命令或读写文件。[连接与数据操作](docs/data.md)
 
 ## 文档与贡献
 

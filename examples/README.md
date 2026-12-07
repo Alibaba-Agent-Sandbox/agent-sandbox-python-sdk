@@ -8,4 +8,4 @@ Install the candidate SDK from source and configure a RAM identity with access t
 | Upload and download one file | `python examples/sandbox_files.py report.pdf /tmp/report.pdf downloaded.pdf` | Set `SANDBOX_TEAM_ID` and `SANDBOX_ID`. Connecting can resume the instance and extend its lifetime. The remote path may be overwritten and the local destination must be new. Your sandbox stays in the team. |
 | List visible teams | `python examples/list_teams.py` | Requires RAM access to `ListTeams`. Prints the ID and name of each visible team. |
 
-The standard regional connection discovers the instance's envd version. If your instance uses a custom gateway, see the manual connection example. [Connection guide](../docs/data.md#手动指定已有实例的连接信息) · [Instance method examples](../docs/data-examples.md) · [Control methods](../docs/control.md)
+For a custom endpoint, supply the connection details for your instance. [Connection guide](../docs/data.md#手动指定已有实例的连接信息) · [Instance method examples](../docs/data-examples.md) · [Control methods](../docs/control.md)

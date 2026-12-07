@@ -2,6 +2,7 @@
 
 | Task | Current entry |
 | --- | --- |
+| December SDK user guide by method, argument and result | [Decision](notes/implemented/process/2026-12-07-public-method-guide-target.md), [checks](evidence/verify/2026-12-07-public-method-guide-target.md) |
 | Early release-branch guides and distribution license | [Decision](notes/implemented/process/2026-12-07-release-usage-review.md), [branch-specific checks](evidence/verify/2026-12-07-release-usage-review.md) |
 | Regional Sandbox data binding, user guides and readiness | [Decision](notes/implemented/feature/2026-12-07-gen2-candidate-connection.md), [actual candidate scope and results](evidence/verify/2026-12-07-gen2-candidate-connection.md) |
 | Decode created resource representations and clarify snapshot eligibility | [Decision](notes/implemented/feature/2026-12-07-created-resource-receipts.md), [installed-wheel tests and regional reads](evidence/verify/2026-12-07-created-resource-receipts.md) |

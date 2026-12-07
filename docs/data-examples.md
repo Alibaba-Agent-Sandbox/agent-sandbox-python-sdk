@@ -1,12 +1,12 @@
 # 实例方法和本地工具的输入与返回
 
-下面给出同一次调用的输入和输出。实例方法、进程、终端和文件流的样例来自杭州已创建的二代实例，使用 0.0.1 安装包、E2B Python 2.51.0 和实例自身的 envd 0.6.1。控制服务的可用地域可在创建实例前确认。尖括号替代实际的实例标识、域名、签名、到期值和内存地址。模板配方、`FileContent` 和 `WriteInfo.from_dict` 的结果来自本地运行。[连接到自己的实例](data.md)
+以下实例方法的输入和输出来自同一次调用。示例在杭州一个已有的二代实例上运行，使用 SDK 0.0.1、E2B Python 2.51.0 和 envd 0.6.1。尖括号代替实际的实例 ID、域名、签名、到期值和内存地址。模板配方和文件转换示例在本机运行。[连接到自己的实例](data.md)
 
 ## Sandbox 数据方法
 
-下列示例中的 `sb` 是已连接的 `Sandbox` 或 `AsyncSandbox`。异步实例在调用远端方法时使用 `await`。`get_host`、`download_url`、`upload_url` 在两种实例上都直接返回字符串。使用签名 URL 时，请求还需满足目标实例的访问策略。
+示例中的 `sb` 是已连接的实例。在 `AsyncSandbox` 上用 `await` 执行命令、操作终端和读写文件。两种实例上的 `get_host`、`download_url`、`upload_url` 都直接返回字符串。
 
-文件示例共用实例内目录 `/tmp/target-sdk-docs`。先运行 `files.make_dir`、`files.write` 和 `files.write_files` 的示例，再执行读取、列目录、重命名和删除。监听示例在自己的等待期限内采集 `event.txt` 的实际事件，次数和先后可随运行变化。终端示例使用 `from e2b import PtySize`。异步读取流示例中的 `async_sb` 连接同一实例。
+文件示例共用 `/tmp/target-sdk-docs`。先运行 `files.make_dir`、`files.write` 和 `files.write_files` 的示例，再读取、列目录、重命名和删除。终端示例请先运行 `from e2b import PtySize`。异步读取流示例中的 `async_sb` 连接同一实例。
 
 ### 参数和返回对象
 
@@ -14,15 +14,13 @@
 | --- | --- |
 | `path`、`old_path`、`new_path`、`cwd`、`cmd`、`user` | 路径、命令及用户名为字符串。文件方法的路径属于实例。未指定 `user` 时按当前 envd 的用户规则执行。 |
 | `pid`、`port`、`depth`、`size` | PID 和端口为整数。目录深度为整数，默认 1。终端尺寸用 `PtySize(rows=int, cols=int)`。 |
-| `request_timeout`、`timeout`、`stream_idle_timeout`、`use_signature_expiration` | 前三者接受浮点秒数或 `None`。同步命令和 PTY 的流式调用保留 `request_timeout`，流的期限由 `timeout` 控制。异步调用还用 `request_timeout` 限制等待首个事件的时间。URL 签名有效期接受整数秒数或 `None`。 |
+| `request_timeout`、`timeout`、`stream_idle_timeout`、`use_signature_expiration` | 前三项接受秒数或 `None`。监听命令或终端输出时，用 `timeout` 限制连接的持续时间。异步还可用 `request_timeout` 限制等待第一个事件的时间。文件链接的有效期接受整数秒数或 `None`。 |
 | `envs`、`metadata` | 字符串键值字典。命令的 `envs` 传给进程。写文件的 `metadata` 是可选自定义属性。在极速版写文件时请省略该参数。 |
 | `background`、`stdin` | 命令的可选布尔参数，默认均为 `None`。前台返回 `CommandResult`，后台返回同步或异步进程句柄。需要向进程写入时以 `stdin=True` 启动。关闭标准输入要求 envd 至少 0.5.2。 |
 | `on_stdout`、`on_stderr`、`on_pty`、`on_data` | 标准输出和错误回调接收 `str`，PTY 回调接收 `bytes`。同步后台命令在 `handle.wait` 传回调。异步命令在 `run` 或 `connect` 传回调，异步 PTY 创建或重连都必传 `on_data`。异步接口接受返回 `None` 的回调，也接受异步回调。 |
-| `data`、`files` | 命令标准输入接收 `str` 或 `bytes`，PTY 输入接收 `bytes`。文件写入接收 `str`、`bytes` 或打开的 IO。批量写入接收列表，每项含远端 `path: str` 和上述类型的 `data`，结果为按调用返回的 `list[WriteInfo]`。 |
-| `format`、`gzip`、`use_octet_stream` | 文件读取格式为三个字面值之一。压缩开关为布尔值。写入传输选择允许布尔值或 None，版本门槛见下文。 |
+| `data`、`files` | 命令输入接受 `str` 或 `bytes`，终端输入接受 `bytes`。写文件可传 `str`、`bytes` 或已打开的文件。批量写入用字典列表，每项填写实例内的 `path` 和文件内容 `data`。 |
+| `format`、`gzip`、`use_octet_stream` | 读文件可选 `"text"`、`"bytes"` 或 `"stream"`。`gzip` 是压缩开关，`use_octet_stream` 可传布尔值或 `None`。 |
 | `recursive`、`include_entry`、`allow_network_mounts`、`on_event`、`on_exit` | 三个监听开关为布尔值。异步必传的 `on_event` 接收 `FilesystemEvent`。可选 `on_exit` 接收异常或 None。同步在 `get_new_events()` 取事件。 |
-
-文件读写主要查看 `WriteInfo.path/name/type` 或 `EntryInfo.size/type/path`。命令前台或 `handle.wait()` 返回的 `CommandResult` 提供 `stdout`、`stderr`、`exit_code`。命令列表返回 `list[ProcessInfo]`，可取进程的 `pid`、`cmd`、`args`。创建和连接终端返回进程句柄，终端产生的字节从对应回调取得。
 
 <a id="sb-is_running"></a>
 
@@ -102,7 +100,7 @@ print(repr(sb.get_host(49983)))
 '49983-<sandbox-id>.<sandbox-domain>'
 ```
 
-可以把返回的主机名与 `https://` 拼接以访问该端口。这里传入的是 envd 端口；业务端口遵循自己的访问策略。
+用 `f"https://{sb.get_host(port)}"` 组成端口地址。访问受保护的应用端口需使用该实例的流量令牌。
 
 <a id="sb-commands-list"></a>
 
@@ -124,7 +122,7 @@ print(repr([{"pid": p.pid, "cmd": p.cmd, "args": p.args} for p in rows if p.pid 
 [{'pid': 578, 'cmd': '/bin/bash', 'args': ['-l', '-c', 'exec sleep 30']}]
 ```
 
-`rows` 是 `list[ProcessInfo]`。示例只打印本次启动的进程，并选取其 PID、命令和参数。Python 属性可通过 `p.pid`、`p.cmd`、`p.args` 读取。
+示例只打印本次启动的进程。用 `p.pid`、`p.cmd` 和 `p.args` 读取进程 ID、命令和参数。
 
 <a id="sb-commands-kill"></a>
 
@@ -145,7 +143,7 @@ print(repr(sb.commands.kill(h.pid, request_timeout=7)))
 True
 ```
 
-输入为进程的 PID。返回 `True` 表示已向该进程执行终止操作。
+找不到这个 PID 时返回 `False`。
 
 <a id="sb-commands-send_stdin"></a>
 
@@ -167,8 +165,6 @@ print(repr(h.wait()))
 None
 CommandResult(stderr='', stdout='received:café', exit_code=0, error=None)
 ```
-
-第一行是写入标准输入的返回值，第二行是进程结束后的 `CommandResult`。
 
 <a id="sb-commands-close_stdin"></a>
 
@@ -260,8 +256,6 @@ print(repr(sb.pty.kill(term.pid, request_timeout=7)))
 True
 ```
 
-示例先创建一个终端，然后用该终端的 PID 终止它。
-
 <a id="sb-pty-send_stdin"></a>
 
 ### `sb.pty.send_stdin`
@@ -285,7 +279,7 @@ None
 [b'reply=012']
 ```
 
-第一行是发送字节后的返回值。第二行从终端回调中选取了命令输出的 `reply=012`。
+终端的输出由回调接收。
 
 <a id="sb-pty-create"></a>
 
@@ -336,7 +330,7 @@ print(repr(t.wait().exit_code))
 0
 ```
 
-示例打印重连句柄的类型和 PID。向这个终端发送 `exit` 后可从 `wait()` 结果取得退出码。
+向终端发送 `exit` 后，可从 `wait()` 的结果读取退出码。
 
 <a id="sb-pty-resize"></a>
 
@@ -362,7 +356,7 @@ None
 [b'37 97']
 ```
 
-尺寸以行和列表示。第二行选取终端里运行 `stty size` 实际输出的行。
+终端大小按行、列填写。`stty size` 打印调整后的行数和列数。
 
 <a id="sb-files-read"></a>
 
@@ -402,7 +396,7 @@ print(repr(sb.files.write("/tmp/target-sdk-docs/doc.bin", b"A\x00\xff\n", reques
 WriteInfo(name='doc.bin', type=<FileType.FILE: 'file'>, path='/tmp/target-sdk-docs/doc.bin', metadata=None)
 ```
 
-返回的 `WriteInfo` 给出实例内的文件名和路径。本次 `type` 为 `FileType.FILE`，`metadata` 为 `None`。
+返回的 `WriteInfo.path` 是实例内的文件路径。
 
 <a id="sb-files-write_files"></a>
 
@@ -462,8 +456,6 @@ print(repr(sb.files.exists("/tmp/target-sdk-docs/doc.bin", request_timeout=8)))
 True
 ```
 
-这里查询的是前面写入的二进制文件。
-
 <a id="sb-files-get_info"></a>
 
 ### `sb.files.get_info`
@@ -503,8 +495,6 @@ print(repr(sb.files.exists("/tmp/target-sdk-docs/renamed.txt", request_timeout=8
 None
 False
 ```
-
-第一行是删除调用的返回值，第二行是检查同一路径是否存在的结果。
 
 <a id="sb-files-rename"></a>
 
@@ -546,7 +536,7 @@ True
 False
 ```
 
-同一目录在本次 envd 0.6.1 上首次返回 `True`，再次创建返回 `False`。在已测的 0.5.2 实例上，两次均返回过 `True`。
+在此二代实例上，目录已经存在时返回 `False`。
 
 <a id="sb-files-watch_dir"></a>
 
@@ -579,13 +569,13 @@ print(repr([e for e in events if e.name == "event.txt"]))
 [FilesystemEvent(name='event.txt', type=<FilesystemEventType.CREATE: 'create'>, entry=None), FilesystemEvent(name='event.txt', type=<FilesystemEventType.CHMOD: 'chmod'>, entry=None), FilesystemEvent(name='event.txt', type=<FilesystemEventType.WRITE: 'write'>, entry=None)]
 ```
 
-同步调用返回 `WatchHandle`，事件需单独从句柄取出。签名中的高级选项有版本条件。异步调用需传 `on_event`，每次回调收到一个 `FilesystemEvent`。
+同步用 `watch.get_new_events()` 读取事件，异步用 `on_event` 回调接收 `FilesystemEvent`。重复写入同一文件时，事件次数和顺序可能不同。
 
-`files.read` 的 `format` 可为 `"text"`、`"bytes"`、`"stream"`，分别返回 `str`、`bytearray` 或读取流。`stream_idle_timeout` 只在异步流式读取中生效，同步流使用传输层的空闲超时。envd 0.5.2 的文件上传使用未压缩的 multipart。从 0.5.7 起，上传可选 gzip 或 octet-stream。异步批量 octet-stream 上传并发写入，某一项报错后其余上传可能仍在进行，可按各目标路径核对结果。
+`files.read` 的 `format` 分别取 `"text"`、`"bytes"` 或 `"stream"` 时，返回 `str`、`bytearray` 或读取流。`stream_idle_timeout` 只用于异步流式读取。从 envd 0.5.7 起，上传可选择 gzip 或 octet-stream。异步批量上传出错时，其他项可能仍在写入，请逐个检查目标文件。
 
-文件写入的非空 `metadata` 要求 envd 至少为 0.6.2。在 0.6.1，单文件及批量写入都会在上传前抛出 `TemplateException`。阿里云极速版的兼容说明将文件自定义元数据列为未支持，普通写入可省略它。[阿里云极速版兼容说明](https://help.aliyun.com/zh/agent-sandbox/e2b-compatibility-explanation)
+极速版写文件时请省略自定义 `metadata`。它要求 envd 至少为 0.6.2，在 0.6.1 上传单个或多个文件时，传入非空值会抛出 `TemplateException`。[阿里云极速版兼容说明](https://help.aliyun.com/zh/agent-sandbox/e2b-compatibility-explanation)
 
-目录监听启用 `recursive` 要求 envd 至少为 0.1.4。`include_entry` 和 `allow_network_mounts` 分别要求至少 0.6.3 和 0.6.4，在 0.6.1 启用其中任一项都会在监听前抛出 `TemplateException`。更高版本的阿里云 envd 是否能返回条目信息或网络挂载事件，仍待确认。
+监听子目录（`recursive=True`）要求 envd 至少为 0.1.4。返回条目信息（`include_entry=True`）和监听网络挂载（`allow_network_mounts=True`）还需地域支持，分别要求至少 0.6.3 和 0.6.4。在 0.6.1 上启用这两项中的任一项会抛出 `TemplateException`。
 
 ## 数据对象与本地辅助方法
 
@@ -763,7 +753,7 @@ print(repr([e for e in events if e.name == "event.txt"]))
 [FilesystemEvent(name='event.txt', type=<FilesystemEventType.CHMOD: 'chmod'>, entry=None), FilesystemEvent(name='event.txt', type=<FilesystemEventType.WRITE: 'write'>, entry=None), FilesystemEvent(name='event.txt', type=<FilesystemEventType.WRITE: 'write'>, entry=None)]
 ```
 
-列表的元素是 `FilesystemEvent`；可用 `event.name`、`event.type.value` 处理。一次轮询也可能返回空列表，本例在自己的等待期限内轮询。
+用 `event.name` 和 `event.type.value` 读取文件名和事件类型。没有新事件时返回空列表。
 
 <a id="filestreamreader-close"></a>
 

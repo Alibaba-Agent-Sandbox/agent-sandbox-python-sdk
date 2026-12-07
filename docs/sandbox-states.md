@@ -1,22 +1,22 @@
 # 查询 Sandbox 状态
 
-通过 `sb.get_info().state` 读取一个实例的状态。只有 ID 时，调用 `client.Sandbox.get_info(sandbox_id, team_id=team_id)`。下面是本版本的详情和列表中定义的状态。
+通过 `sb.get_info().state` 读取实例状态。只有实例 ID 时，用 `client.Sandbox.get_info(sandbox_id, team_id=team_id).state`。
 
 | `state` | 含义 |
 | --- | --- |
-| `running` | 实例在运行。要确认能否执行命令，可检查实例内的 envd 服务。 |
+| `running` | 实例在运行。 |
 | `resuming` | 正在恢复。 |
 | `pausing` | 正在暂停。 |
 | `paused` | 实例已暂停。 |
 | `pause_fail` | 暂停失败或等待暂停超时。 |
 | `resume_fail` | 恢复失败或等待恢复超时。 |
 | `snapshotting` | 正在为这个实例创建快照。 |
-| `snapshot_failed` | 实例的快照操作失败。要查看某个快照的状态，请查询该快照。 |
+| `snapshot_failed` | 为该实例创建快照失败。 |
 | `terminated` | 实例已终止，例如已到期、被删除或被驱逐。 |
 
 ## 停止跟踪一个实例
 
-此前能查询的实例可能已经终止，也可能已无法在当前 Team 中查询。若只需决定是否继续轮询，可以这样写。其他服务错误和连接错误会继续抛给调用方。
+当实例已终止或在当前 Team 中查不到时，可以停止轮询。下面的函数保留了权限错误和超时等其他异常。
 
 ```python
 from agent_sandbox_sdk import CloudApiError
@@ -32,7 +32,7 @@ def should_stop_polling(client, team_id, sandbox_id):
     return info.state == "terminated"
 ```
 
-若需向用户显示确切原因，分别保留这两种结果。详情明确返回 `terminated` 表示已终止。404 表示在所选地域、Team 和当前身份下查不到该实例。
+`terminated` 表示实例已终止。404 只表示当前身份在所选地域和 Team 中查不到该实例。
 
 ## 按状态列出实例
 
@@ -47,4 +47,4 @@ while pages.has_next:
 
 ## 检查能否执行命令
 
-连接到实例后，调用 `sb.is_running()` 可以检查 envd 是否可用。网关返回 502 时结果为 `False`，认证失败或请求超时则抛出异常。要确认自己的 Web 服务是否就绪，请访问该服务监听的端口。[命令、文件和终端](data.md)
+用 `sb.is_running()` 检查实例内的命令和文件服务是否可达。收到 502 时返回 `False`，认证失败或请求超时会抛出异常。要检查自己的 Web 服务，请访问它监听的端口。[命令、文件和终端](data.md)
