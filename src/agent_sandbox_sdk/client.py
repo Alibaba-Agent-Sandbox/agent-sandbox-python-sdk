@@ -66,13 +66,13 @@ class _SandboxHandle:
                         envd_url=envd_url, envd_direct_url=envd_direct_url)
 
     @classmethod
-    def _from_control_result(cls, result, *, team_id, sandbox_id=None, connection_data=None):
+    def _from_control_result(cls, result, *, team_id, sandbox_id=None):
         if result.sandbox.team_id != team_id:
             raise CloudResponseContractError("$.sandbox.teamId", result.api_metadata)
         if sandbox_id is not None and result.sandbox.sandbox_id != sandbox_id:
             raise CloudResponseContractError("$.sandbox.sandboxId", result.api_metadata)
         instance = cls.__new__(cls)
-        instance._bind_data(result, **(connection_data or {}))
+        instance._bind_data(result)
         return instance
 
 

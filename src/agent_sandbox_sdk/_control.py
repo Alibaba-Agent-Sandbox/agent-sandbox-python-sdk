@@ -19,9 +19,9 @@ from rfc3986_validator import validate_rfc3986
 
 from . import _models as models
 from ._common import UNSET
-from ._model_base import ApiMetadata, CloudInfo, EmptyOperationResult
+from ._model_base import ApiMetadata, CloudInfo
 from ._pagination import AsyncCloudPaginator, CloudPaginator
-from ._recipe import FinalTemplateRecipe, TemplateRecipe, validate_template_build
+from ._recipe import FinalTemplateRecipe, validate_template_build
 from ._schema_data import OPERATIONS, SCHEMAS, TARGET_INPUT_OVERRIDES, TARGET_OUTPUT_OVERRIDES
 
 
@@ -65,8 +65,6 @@ def _metadata(status, headers, payload):
 
 @lru_cache(maxsize=1024)
 def _snake(name):
-    if name in models._PYTHON_NAMES:
-        return models._PYTHON_NAMES[name]
     split = re.sub(r"(.)([A-Z][a-z]+)", r"\1_\2", name)
     return re.sub(r"([a-z0-9])([A-Z])", r"\1_\2", split).lower()
 
@@ -273,7 +271,7 @@ def _prepare(action, arguments):
         value = arguments[python]
         if value is UNSET:
             continue
-        if action == "CreateTemplate" and python == "build_config" and isinstance(value, (TemplateRecipe, FinalTemplateRecipe)):
+        if action == "CreateTemplate" and python == "build_config" and isinstance(value, FinalTemplateRecipe):
             if arguments.get("template_type") == "layer":
                 raise InvalidArgumentException("A template recipe is supported only for a regular template")
             value = value._to_config()
@@ -345,32 +343,18 @@ def _result(action, response):
     status, headers, payload = response
     op = OPERATIONS[action]
     metadata = _metadata(status, headers, payload)
-    obj = payload if isinstance(payload, Mapping) else {}
-    code = obj.get("code", obj.get("Code", UNSET))
-    success_code = op.get("success_code")
-    _, success_shape = op["responses"].get(status, (None, None))
-    envelope_fields = _expanded(success_shape or {}, op["namespace"]).get("properties", {})
-    embedded_status = obj.get("httpStatusCode")
-    refused = ("success" in envelope_fields and obj.get("success") is False) or (
-        "httpStatusCode" in envelope_fields and type(embedded_status) is int and 400 <= embedded_status <= 599
-    )
-    if not 200 <= status < 300 or refused or (
-        success_code and code is not UNSET and code != success_code
-    ):
-        raise CloudApiError(status_code=status, code=code, message=obj.get("message", obj.get("Message", "")),
+    if not 200 <= status < 300:
+        obj = payload if isinstance(payload, Mapping) else {}
+        raise CloudApiError(status_code=status, code=obj.get("code", obj.get("Code", UNSET)),
+                            message=obj.get("message", obj.get("Message", "")),
                             request_id=metadata.request_id, headers=headers, details=obj.get("details", UNSET),
                             access_denied_detail=obj.get("accessDeniedDetail", obj.get("AccessDeniedDetail", UNSET)))
     if status not in op["responses"]:
         raise CloudResponseContractError("$.status", metadata)
-    type_name, shape = op["responses"][status]
-    if shape is None:
-        if payload is not UNSET:
-            raise CloudResponseContractError("$", metadata)
-        return EmptyOperationResult(api_metadata=metadata)
     failure = _violation(action, status, payload)
     if failure:
         raise CloudResponseContractError(failure[0], metadata)
-    model = getattr(models, type_name)
+    model = getattr(models, op["responses"][status][0])
     result = _typed(model, payload, metadata)
     if "project" in op:
         member = op["project"]

@@ -169,7 +169,6 @@ class ModelWriter:
         self.outputs = outputs
         self.models = {}
         self.wires = {}
-        self.python_names = {}
 
     def component(self, ref, output):
         name = ref.rsplit("/", 1)[-1]
@@ -228,7 +227,6 @@ class ModelWriter:
             if python in mapping.values():
                 raise ValueError("Two fields map to " + python)
             mapping[wire] = python
-            self.python_names[wire] = python
             typ = self.type_for(field, name + pascal(wire), output)
             fields.append((python, typ, wire in shape.get("required", ())))
         if output:
@@ -257,7 +255,7 @@ class ModelWriter:
                 lines.append(f"    {key}: {anno}")
             if not fields:
                 lines.append("    pass")
-        lines.extend(["", "", "_WIRE_FIELDS = " + fmt(self.wires), "", "_PYTHON_NAMES = " + fmt(self.python_names),
+        lines.extend(["", "", "_WIRE_FIELDS = " + fmt(self.wires),
                       "", "__all__ = " + fmt(sorted(exports)), ""])
         return "\n".join(lines)
 
@@ -474,8 +472,8 @@ def main():
     generated = {
         "_schema_data.py": schemas_source.rstrip() + "\n", "_models.py": models,
         "_resources.py": resource_module(classes, operations),
-        "client.pyi": GENERATED + client_stub(classes, (SOURCE / "client.py").read_text(encoding="utf-8"), preview=False),
-        "__init__.pyi": GENERATED + init_stub((SOURCE / "__init__.py").read_text(encoding="utf-8"), preview=False),
+        "client.pyi": GENERATED + client_stub(classes, (SOURCE / "client.py").read_text(encoding="utf-8")),
+        "__init__.pyi": GENERATED + init_stub((SOURCE / "__init__.py").read_text(encoding="utf-8")),
     }
     for name, content in generated.items():
         path = SOURCE / name
