@@ -1,10 +1,11 @@
 # Python examples for 0.0.1
 
-Install the SDK from the `0.0.1` branch and configure the Alibaba Cloud credential chain. Set `SANDBOX_POP_ENDPOINT` to a regional POP hostname that serves version `2026-12-15`. Run commands from the checkout root.
+Install the candidate SDK from source and configure a RAM identity with access to your team's sandboxes. Set `SANDBOX_POP_ENDPOINT` to the hostname of a region that offers the `2026-12-15` API. Run these examples from the checkout root. [Install from source](../README.en.md#install-the-candidate-from-source)
 
-| Task | Command | Resources and effect |
+| Task | Command or example | Resources and effect |
 | --- | --- | --- |
+| Create a sandbox, write a file, and run Python | [Quickstart](../README.en.md#create-a-sandbox-from-a-template-and-run-a-command) | Uses an existing second-generation Linux template with Python 3 and releases the instance. |
+| Upload and download one file | `python examples/sandbox_files.py report.pdf /tmp/report.pdf downloaded.pdf` | Set `SANDBOX_TEAM_ID` and `SANDBOX_ID`. Connecting can resume the instance and extend its lifetime. The remote path may be overwritten and the local destination must be new. Your sandbox stays in the team. |
 | List visible teams | `python examples/list_teams.py` | Requires RAM access to `ListTeams`. Prints the ID and name of each visible team. |
-| Upload and retrieve one file | `python examples/sandbox_files.py report.pdf /tmp/report.pdf downloaded.pdf` | Set `SANDBOX_TEAM_ID`, `SANDBOX_ID` and the deployment-confirmed `SANDBOX_ENVD_VERSION` and `SANDBOX_ENVD_URL` of this instance. Connect can resume the instance and extend its lifetime. The remote file may be overwritten and the local destination must be new. The original instance remains in your team. |
 
-The control reference lists each SDK operation, its parameters and how to read the result. The instance examples show the inputs and outputs of command, file and terminal operations. [Control methods](../docs/control.md) · [Instance examples](../docs/data-examples.md)
+The standard regional connection discovers the instance's envd version. If your instance uses a custom gateway, see the manual connection example. [Connection guide](../docs/data.md#手动指定已有实例的连接信息) · [Instance method examples](../docs/data-examples.md) · [Control methods](../docs/control.md)

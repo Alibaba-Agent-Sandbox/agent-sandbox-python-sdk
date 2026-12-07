@@ -7,6 +7,8 @@ operation names and outcomes, never credentials, IDs, headers or raw payloads.
 For --owned-snapshot, set SDK_ACCEPTANCE_OWNED_TEAM_ID, SDK_ACCEPTANCE_OWNED_SANDBOX_ID
 and SDK_ACCEPTANCE_SNAPSHOT_NAME to a disposable running MicroVM sandbox under a
 named Team and a new snapshot name. Keep the sandbox running until the test exits.
+For --owned-template, set SDK_ACCEPTANCE_OWNED_TEAM_ID and SDK_ACCEPTANCE_TEMPLATE_IMAGE
+to a test Team and a service-accessible second-generation Linux image.
 """
 
 import argparse
@@ -103,12 +105,15 @@ class Calls:
                 "Volume.get_info": {"VolumeNotFound"},
                 "WarmPool.get_info": {"WarmPoolNotFound"},
                 "TemplateCache.get_info": {"TemplateCacheNotFound"},
+                "Template.get_info": {"TemplateNotFound", "ResourceNotFound.Template"},
             }
             missing = code in not_found.get(method, set())
             self.absent = missing and status == 404
             verdict = "CLOUD_ERROR"
             if want_missing and self.absent:
                 verdict = "NEGATIVE_NOT_FOUND" if stage == "absent-fixture" else "CONFIRMED_ABSENT"
+            if stage == "known-template-read" and self.absent and method in {"TemplateCache.get_info", "WarmPool.get_info"}:
+                verdict = "RESOURCE_NOT_CONFIGURED"
             if stage == "absent-fixture" and method == "TemplateCache.get_info" and code == "TemplateNotFound" and status == 404:
                 verdict = "NEGATIVE_MISSING_TEMPLATE"
             self.record(method, verdict, stage, http=status, code=code)
@@ -125,6 +130,9 @@ def valid_items(key):
 
 async def reads(calls):
     team_id = os.environ.get("SDK_ACCEPTANCE_READ_TEAM_ID")
+    template_id = os.environ.get("SDK_ACCEPTANCE_READ_TEMPLATE_ID")
+    if template_id and not team_id:
+        raise ValueError("SDK_ACCEPTANCE_READ_TEMPLATE_ID requires SDK_ACCEPTANCE_READ_TEAM_ID")
     teams = await calls.call("Team.list", max_results=1, check=valid_items("team_id"))
     team_id = team_id or (teams[0].team_id if teams else None)
     if team_id:
@@ -161,6 +169,15 @@ async def reads(calls):
 
             await calls.call(group + ".get_info", check=same_identity, **scope, **{key: identity})
 
+    if template_id:
+        for group, field in (("Template", "template"), ("TemplateCache", "template_cache"), ("WarmPool", "warm_pool")):
+            def same_template(result):
+                item = getattr(result, field)
+                require(item.template_id == template_id and getattr(item, "team_id", UNSET) in (team_id, UNSET))
+
+            await calls.call(group + ".get_info", stage="known-template-read", team_id=team_id,
+                             template_id=template_id, check=same_template)
+
 
 async def verify_absent(calls, method, **arguments):
     for delay in (0, 1, 2, 4, 8, 12, 16, 20, 24):
@@ -174,8 +191,41 @@ async def verify_absent(calls, method, **arguments):
     return False
 
 
+async def confirm_empty_list(calls, method, **filters):
+    for delay in (0, 1, 2, 4, 8):
+        if delay:
+            await asyncio.sleep(delay)
+        remaining = await calls.call(method, stage="confirm-delete-list", **filters)
+        if remaining == []:
+            return
+        if remaining is None:
+            break
+    raise RuntimeError(f"{method} deletion unconfirmed by filtered list")
+
+
+async def confirm_team_deleted(calls, team_id, name):
+    if not await verify_absent(calls, "Team.get_info", team_id=team_id):
+        raise RuntimeError("Team deletion unconfirmed by ID")
+    await confirm_empty_list(calls, "Team.list", name=name, max_results=10)
+
+
+async def find_owned_quota(client, direction, team_id):
+    quota = client.AsyncQuota if direction == "async" else client.Quota
+    for delay in (0, 1, 2, 4, 8):
+        if delay:
+            await asyncio.sleep(delay)
+        page = quota.list(max_results=100)
+        while page.has_next:
+            for item in await resolve(page.next_items()):
+                if item.tag_value == team_id:
+                    require(item.cpu == 0 and item.memory_size == 0 and item.instance_count == 0)
+                    return page.last_metadata.status_code
+    raise AssertionError("the owned Team's quota was not listed")
+
+
 async def owned_team(calls):
     marker = "sdktest-" + uuid.uuid4().hex[:14]
+    changed = marker + "-updated"
     before = await calls.call("Team.list", name=marker, max_results=10, stage="before-create",
                               check=lambda rows: require(all(item.name == marker for item in rows)))
     if before != []:
@@ -194,24 +244,30 @@ async def owned_team(calls):
             if len(owned) != 1 or not present(owned[0].team_id):
                 raise RuntimeError("could not confirm creation of the named test Team")
             team_id = owned[0].team_id
-        await calls.call("Team.get_info", team_id=team_id, stage="read-created",
-                         check=lambda r: require(r.team.team_id == team_id and r.team.name == marker))
-        changed = marker + "-updated"
+        detail = await calls.call("Team.get_info", team_id=team_id, stage="read-created")
+        require(detail is not None and detail.team.team_id == team_id and detail.team.name == marker
+                and detail.team.description == marker)
         await calls.call("Team.update", team_id=team_id, description=changed, stage="update-owned",
                          check=lambda r: require(r.team.team_id == team_id and r.team.description == changed))
         await calls.call("Team.get_info", team_id=team_id, stage="read-updated",
                          check=lambda r: require(r.team.team_id == team_id and r.team.description == changed))
         await calls.call("Quota.get_info", team_id=team_id, stage="preflight-owned-quota", want_missing=True)
-        if calls.absent:
-            # Zero reserves no instance capacity from the other teams of the account.
-            quota_written = True
-            await calls.call("Quota.update", team_id=team_id, cpu=0, memory_size=0, instance_count=0,
-                             stage="update-owned", check=lambda r: require(
-                                 r.quota.tag_value == team_id and r.quota.instance_count == 0))
-            await calls.call("Quota.get_info", team_id=team_id, stage="read-updated", check=lambda r: require(
-                r.quota.tag_value == team_id and r.quota.instance_count == 0))
+        if not calls.absent:
+            raise RuntimeError("could not confirm an empty quota on the new Team; quota writes were not exercised")
+        # Zero reserves no instance capacity from the other teams of the account.
+        quota_written = True
+        await calls.call("Quota.update", team_id=team_id, cpu=0, memory_size=0, instance_count=0,
+                         stage="update-owned", check=lambda r: require(
+                             r.quota.tag_value == team_id and r.quota.instance_count == 0))
+        await calls.call("Quota.get_info", team_id=team_id, stage="read-updated", check=lambda r: require(
+            r.quota.tag_value == team_id and r.quota.instance_count == 0))
+        status = await find_owned_quota(calls.client, calls.direction, team_id)
+        calls.record("Quota.list", "PASS", "owned-zero-quota-listed", http=status)
     finally:
         if team_id is not None:
+            detail = await calls.call("Team.get_info", team_id=team_id, stage="identify-before-delete")
+            require(detail is not None and detail.team.team_id == team_id and detail.team.name == marker
+                    and detail.team.description in (marker, changed))
             try:
                 if quota_written:
                     await calls.call("Quota.delete", team_id=team_id, stage="delete-owned")
@@ -219,11 +275,79 @@ async def owned_team(calls):
                         raise RuntimeError("independent test quota deletion check failed")
             finally:
                 await calls.call("Team.delete", team_id=team_id, stage="delete-owned")
-                if not await verify_absent(calls, "Team.get_info", team_id=team_id):
-                    remaining = await calls.call("Team.list", name=marker, max_results=10,
-                                                 stage="confirm-delete-list", check=lambda rows: require(rows == []))
-                    if remaining != []:
-                        raise RuntimeError("independent test Team deletion check failed")
+                await confirm_team_deleted(calls, team_id, marker)
+
+
+async def owned_template(calls):
+    team = os.environ.get("SDK_ACCEPTANCE_OWNED_TEAM_ID")
+    image = os.environ.get("SDK_ACCEPTANCE_TEMPLATE_IMAGE")
+    if not present(team) or not present(image):
+        raise ValueError("A test Team and a service-accessible template image are required")
+    name = "sdk-g2-" + uuid.uuid4().hex[:12]
+    tags = [{"tag_key": "sdk-reviewed", "tag_value": name}]
+    filtered = {"team_id": team, "resource_tags": tags, "max_results": 2}
+
+    def matches(row):
+        return (row.name == name and row.team_id == team
+                and row.template_type in ("default", UNSET)
+                and isinstance(row.resource_tags, list)
+                and any(tag.tag_key == "sdk-reviewed" and tag.tag_value == name for tag in row.resource_tags))
+
+    if await calls.call("Template.list", stage="preflight", **filtered) != []:
+        raise RuntimeError("could not verify the new template tag was unused")
+    template_id = receipt_id = None
+    try:
+        result = await calls.call("Template.create", stage="create-owned", team_id=team, name=name, template_type="default",
+                                  resource_tags=tags, build_config={"image": image, "os_type": "linux-amd64"},
+                                  runtime_config={"cpu": 2, "memory_size": 2048})
+        if result is not None:
+            receipt_id = result.template.template_id
+        for delay in (0, 2, 4, 8, 15, 30, 60):
+            await asyncio.sleep(delay)
+            rows = await calls.call("Template.list", stage="find-created", **filtered)
+            if rows and len(rows) == 1 and matches(rows[0]):
+                row = rows[0]
+                template_id = row.template_id
+                require(receipt_id is None or receipt_id == template_id)
+                if row.status.state == "ready":
+                    break
+                require(row.status.state not in {"error", "updateFailed"})
+        else:
+            raise RuntimeError("the tagged template did not become ready")
+        args = {"team_id": team, "template_id": template_id}
+        initial = await calls.call("Template.get_info", **args)
+        require(matches(initial.template) and initial.template.runtime_config.memory_size == 2048)
+        updated = await calls.call("Template.update", stage="update-owned", runtime_config={"memory_size": 3072}, **args)
+        require(updated.template.template_id == template_id)
+        for delay in (0, 1, 2, 4, 8, 15, 30, 60):
+            await asyncio.sleep(delay)
+            after = await calls.call("Template.get_info", stage="check-update", **args)
+            require(after is not None and matches(after.template) and after.template.template_id == template_id)
+            require(after.template.status.state not in {"error", "updateFailed"})
+            if after.template.status.state == "ready" and after.template.runtime_config.memory_size == 3072:
+                break
+        else:
+            raise RuntimeError("updated test template did not become ready with the requested memory")
+    finally:
+        if template_id is None:
+            remaining = await calls.call("Template.list", stage="reconcile-create", **filtered)
+            if remaining and len(remaining) == 1 and matches(remaining[0]):
+                template_id = remaining[0].template_id
+            elif (remaining is None or remaining == []) and present(receipt_id):
+                # The receipt only identifies a candidate. Its detail must
+                # establish the Team, physical ID, random name and unique tag.
+                template_id = receipt_id
+            else:
+                raise RuntimeError("test template ownership or cleanup remains unconfirmed")
+        if template_id:
+            args = {"team_id": team, "template_id": template_id}
+            current = await calls.call("Template.get_info", stage="identify-before-delete", **args)
+            if not (current is not None and matches(current.template) and current.template.template_id == template_id):
+                raise RuntimeError("template cleanup unconfirmed: detail did not verify the ID, Team, name and tag")
+            await calls.call("Template.delete", stage="delete-owned", **args)
+            if not await verify_absent(calls, "Template.get_info", **args):
+                raise RuntimeError("template deletion was not confirmed")
+            await confirm_empty_list(calls, "Template.list", **filtered)
 
 
 async def owned_snapshot(calls):
@@ -276,6 +400,8 @@ async def main(options):
         calls = Calls(client, options.direction, report)
         if options.owned_team:
             await owned_team(calls)
+        elif options.owned_template:
+            await owned_template(calls)
         elif options.owned_snapshot:
             await owned_snapshot(calls)
         else:
@@ -287,6 +413,7 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     writes = parser.add_mutually_exclusive_group()
     writes.add_argument("--owned-team", action="store_true", help="exercise a fresh disposable Team and quota")
+    writes.add_argument("--owned-template", action="store_true", help="create, update and delete a disposable second-generation template")
     writes.add_argument("--owned-snapshot", action="store_true", help="test a snapshot of the designated owned sandbox")
     parser.add_argument("--endpoint", required=True)
     parser.add_argument("--direction", choices=("sync", "async"), required=True)

@@ -55,7 +55,89 @@ def test_uncertain_create_is_reconciled_by_its_team_and_metadata(monkeypatch, st
             raise CloudApiError(status_code=404, code="SandboxNotFound")
 
     monkeypatch.setattr(harness, "AgentSandbox", lambda **kwargs: SimpleNamespace(Sandbox=Resource()))
-    args = SimpleNamespace(endpoint="https://example.test", mode="sync", team_id="test", template_id="tpl")
+    args = SimpleNamespace(endpoint="https://example.test", mode="sync", team_id="test", template_id="tpl",
+                           envd_origin=None, envd_version=None)
     with pytest.raises(CloudApiError) as error:
         asyncio.run(harness.main(args))
     assert error.value is initial and deleted == ["owned"]
+
+
+@pytest.mark.parametrize("version,origin", [(None, "https://custom.example"), ("0.6.1", None)])
+def test_partial_manual_configuration_fails_before_any_cloud_call(monkeypatch, version, origin):
+    harness = load_harness()
+    monkeypatch.setattr(harness, "AgentSandbox", lambda **_: pytest.fail("unexpected cloud client"))
+    with pytest.raises(ValueError, match="supplied together"):
+        asyncio.run(harness.main(SimpleNamespace(envd_version=version, envd_origin=origin)))
+
+
+@pytest.mark.parametrize("mode", ["sync", "async"])
+@pytest.mark.parametrize("manual", [False, True])
+def test_data_written_after_create_is_read_after_reconnect(monkeypatch, mode, manual):
+    harness = load_harness()
+    events = []
+    stored = {}
+
+    class Handle:
+        sandbox_id = "test-instance"
+
+        def get_info(self):
+            return SimpleNamespace(sandbox_id=self.sandbox_id, team_id="test", metadata=self.metadata)
+
+        def connect(self, **options):
+            events.append("connect")
+            self.result = SimpleNamespace(sandbox=SimpleNamespace(sandbox_id=self.sandbox_id))
+            return self
+
+        def write(self, path, data):
+            events.append("write")
+            stored[path] = data
+
+        def read(self, path, format):
+            events.append("read")
+            return stored[path]
+
+        def run(self, *args, **kwargs):
+            events.append("run")
+            return SimpleNamespace(exit_code=0, stdout="agent-sandbox-sdk")
+
+        @property
+        def files(self):
+            return self
+
+        @property
+        def commands(self):
+            return self
+
+    class Resource:
+        def list(self, **options):
+            return SimpleNamespace(next_items=lambda: [])
+
+        def create(self, **options):
+            events.append("create")
+            self.handle = Handle()
+            self.handle.metadata = options["metadata"]
+            self.handle.result = object()
+            return self.handle
+
+        def __call__(self, *, connection, envd_version, envd_url):
+            assert connection is self.handle.result
+            assert envd_version == "0.6.1" and envd_url == "https://test-instance.custom.example"
+            events.append("bind")
+            return self.handle
+
+        def kill(self, sandbox_id, *, team_id):
+            events.append("kill")
+            assert sandbox_id == self.handle.sandbox_id and team_id == "test"
+
+        def get_info(self, *args, **kwargs):
+            events.append("confirm")
+            raise CloudApiError(status_code=404, code="SandboxNotFound")
+
+    client = SimpleNamespace(**{"AsyncSandbox" if mode == "async" else "Sandbox": Resource()})
+    monkeypatch.setattr(harness, "AgentSandbox", lambda **_: client)
+    args = SimpleNamespace(endpoint="sandbox.test", team_id="test", template_id="tpl", mode=mode,
+                           envd_version="0.6.1" if manual else None,
+                           envd_origin="https://{sandbox_id}.custom.example" if manual else None)
+    asyncio.run(harness.main(args))
+    bind = ["bind"] if manual else []
+    assert events == ["create", *bind, "write", "connect", *bind, "read", "run", "kill", "confirm"]

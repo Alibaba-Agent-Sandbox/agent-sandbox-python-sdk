@@ -1,6 +1,6 @@
 # 实例方法和本地工具的输入与返回
 
-以下示例给出传入的 Python 代码和同一次运行打印的结果。实例操作及进程、终端、文件流句柄样例使用 0.0.1 安装包、E2B Python 2.51.0 和杭州二代实例的 envd 0.6.1。实例由现行服务创建，安装包使用该实例的真实访问令牌、实际版本和已核实的 HTTPS 路由绑定。实例、域名、签名、签名到期值和内存地址用尖括号脱敏。代码里明确选择了字段的示例，只打印这些字段。模板配方、`FileContent` 和 `WriteInfo.from_dict` 的输出另在已安装的目标 wheel 上运行核对。[绑定自己的实例](data.md)
+下面给出同一次调用的输入和输出。实例方法、进程、终端和文件流的样例来自杭州已创建的二代实例，使用 0.0.1 安装包、E2B Python 2.51.0 和实例自身的 envd 0.6.1。控制服务的可用地域可在创建实例前确认。尖括号替代实际的实例标识、域名、签名、到期值和内存地址。模板配方、`FileContent` 和 `WriteInfo.from_dict` 的结果来自本地运行。[连接到自己的实例](data.md)
 
 ## Sandbox 数据方法
 
@@ -15,7 +15,7 @@
 | `path`、`old_path`、`new_path`、`cwd`、`cmd`、`user` | 路径、命令及用户名为字符串。文件方法的路径属于实例。未指定 `user` 时按当前 envd 的用户规则执行。 |
 | `pid`、`port`、`depth`、`size` | PID 和端口为整数。目录深度为整数，默认 1。终端尺寸用 `PtySize(rows=int, cols=int)`。 |
 | `request_timeout`、`timeout`、`stream_idle_timeout`、`use_signature_expiration` | 前三者接受浮点秒数或 `None`。同步命令和 PTY 的流式调用保留 `request_timeout`，流的期限由 `timeout` 控制。异步调用还用 `request_timeout` 限制等待首个事件的时间。URL 签名有效期接受整数秒数或 `None`。 |
-| `envs`、`metadata` | 字符串键值字典。命令的 `envs` 传给进程。写文件的 `metadata` 描述文件自定义属性，一次批量调用共用一组值。 |
+| `envs`、`metadata` | 字符串键值字典。命令的 `envs` 传给进程。写文件的 `metadata` 是可选自定义属性。在极速版写文件时请省略该参数。 |
 | `background`、`stdin` | 命令的可选布尔参数，默认均为 `None`。前台返回 `CommandResult`，后台返回同步或异步进程句柄。需要向进程写入时以 `stdin=True` 启动。关闭标准输入要求 envd 至少 0.5.2。 |
 | `on_stdout`、`on_stderr`、`on_pty`、`on_data` | 标准输出和错误回调接收 `str`，PTY 回调接收 `bytes`。同步后台命令在 `handle.wait` 传回调。异步命令在 `run` 或 `connect` 传回调，异步 PTY 创建或重连都必传 `on_data`。异步接口接受返回 `None` 的回调，也接受异步回调。 |
 | `data`、`files` | 命令标准输入接收 `str` 或 `bytes`，PTY 输入接收 `bytes`。文件写入接收 `str`、`bytes` 或打开的 IO。批量写入接收列表，每项含远端 `path: str` 和上述类型的 `data`，结果为按调用返回的 `list[WriteInfo]`。 |
@@ -62,7 +62,7 @@ print(repr(sb.download_url("/tmp/target-sdk-docs/doc.bin", use_signature_expirat
 'https://49983-<sandbox-id>.<sandbox-domain>/files?path=%2Ftmp%2Ftarget-sdk-docs%2Fdoc.bin&signature=<signature>&signature_expiration=<signature-expiration>'
 ```
 
-返回值是包含签名的 URL 字符串。示例隐藏了实例 ID、域名、签名和签名到期值。受保护实例上，单独用签名 URL 执行 GET 曾返回 403；加上同一实例的 `X-Access-Token` 后，下载返回 200。
+在受保护实例上，使用这个 URL 下载文件还需在 `X-Access-Token` 请求头中提供同一实例的 envd 令牌。请只在有权限访问该实例的程序中使用此令牌。
 
 <a id="sb-upload_url"></a>
 
@@ -82,7 +82,7 @@ print(repr(sb.upload_url("/tmp/target-sdk-docs/doc.bin", use_signature_expiratio
 'https://49983-<sandbox-id>.<sandbox-domain>/files?path=%2Ftmp%2Ftarget-sdk-docs%2Fdoc.bin&signature=<signature>&signature_expiration=<signature-expiration>'
 ```
 
-返回值是包含签名的 URL 字符串。示例隐藏了实例 ID、域名、签名和签名到期值。上传使用 multipart POST。在受保护实例上，单用签名 URL 曾返回 403。加上同一实例的 `X-Access-Token` 后，0.5.2 返回 201，0.6.1 返回 200，两次均已读回上传的字节。
+使用这个 URL 时以 multipart POST 上传文件。在受保护实例上，请同时传入本实例的 `X-Access-Token`。上传后可通过 `sb.files.read(path, format="bytes")` 读取文件。
 
 <a id="sb-get_host"></a>
 

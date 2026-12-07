@@ -10,7 +10,7 @@ from alibabacloud_credentials.client import Client as CredentialClient
 
 from . import _resources as resources
 from ._control import CloudResponseContractError
-from ._data import AsyncSandboxData, SandboxData
+from ._data import AsyncSandboxData, SandboxData, regional_envd_origin
 from ._models import SandboxConnectionResult
 from ._recipe import TemplateBuilder
 from ._transport import Transport
@@ -72,7 +72,8 @@ class _SandboxHandle:
         if sandbox_id is not None and result.sandbox.sandbox_id != sandbox_id:
             raise CloudResponseContractError("$.sandbox.sandboxId", result.api_metadata)
         instance = cls.__new__(cls)
-        instance._bind_data(result)
+        origin = regional_envd_origin(cls._client._transport._endpoint, result.sandbox)
+        instance._bind_data(result, envd_url=origin, envd_direct_url=origin)
         return instance
 
 
