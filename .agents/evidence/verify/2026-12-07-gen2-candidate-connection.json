@@ -370,5 +370,61 @@
         "version": "0.0.1"
       }
     ]
-  }
+  },
+  "target_list_teams_official_endpoints": [
+    {
+      "region": "cn-shenzhen",
+      "operation": "Team.list",
+      "http": 400,
+      "code": "InvalidVersion"
+    },
+    {
+      "region": "cn-beijing",
+      "operation": "Team.list",
+      "http": 400,
+      "code": "InvalidVersion"
+    },
+    {
+      "region": "ap-northeast-1",
+      "operation": "Team.list",
+      "http": 400,
+      "code": "InvalidVersion"
+    },
+    {
+      "region": "cn-chengdu",
+      "operation": "Team.list",
+      "http": 400,
+      "code": "InvalidVersion"
+    },
+    {
+      "region": "cn-shanghai",
+      "operation": "Team.list",
+      "http": 400,
+      "code": "InvalidVersion"
+    },
+    {
+      "region": "cn-hongkong",
+      "operation": "Team.list",
+      "http": 400,
+      "code": "InvalidVersion"
+    },
+    {
+      "region": "ap-southeast-1",
+      "operation": "Team.list",
+      "http": 400,
+      "code": "InvalidVersion"
+    },
+    {
+      "region": "cn-hangzhou",
+      "operation": "Team.list",
+      "http": 400,
+      "code": "InvalidVersion"
+    },
+    {
+      "region": "ap-southeast-8",
+      "operation": "Team.list",
+      "http": 400,
+      "code": "InvalidVersion"
+    }
+  ]
 }
