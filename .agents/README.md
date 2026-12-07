@@ -2,6 +2,7 @@
 
 | Task | Current entry |
 | --- | --- |
+| Public method return fields and the complete SandboxInfo table | [Decision](notes/implemented/process/2026-12-07-preview-return-field-tables.md), [checks](evidence/verify/2026-12-07-preview-return-field-tables.md) |
 | Preview package, user examples and second-generation release status | [Decision](notes/implemented/process/2026-12-07-preview-release-readiness.md), [live results](evidence/verify/2026-12-07-preview-release-readiness.md), [92 methods](evidence/verify/2026-12-07-preview-release-readiness.json) |
 | 二代 preview 公开方法、用户示例、两处云测与剩余条件 | [审查记录](notes/implemented/process/2026-12-07-gen2-sdk-review.md)、[逐项验收](evidence/verify/2026-12-07-gen2-sdk-review.md) |
 | Preview guides for method arguments and results | [Decision](notes/implemented/process/2026-12-07-public-method-guide-preview.md), [checks](evidence/verify/2026-12-07-public-method-guide-preview.md) |
