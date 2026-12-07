@@ -1,21 +1,35 @@
 # Sandbox 状态
 
-用 `client.Sandbox.get_info(sandbox_id, team_id=team_id)` 查询单个实例，读取返回对象的 `state`。用 `client.Sandbox.list(team_id=team_id, state=[...])` 按状态筛选实例。状态值使用小写，区分大小写。
+用 `sb.get_info().state` 查询已连接实例的状态。只有实例 ID 时，调用 `client.Sandbox.get_info(sandbox_id, team_id=team_id)`。需要判断是否能执行命令时，用 `sb.is_running()` 检查实例中的命令和文件服务。
 
-| 实例情况 | `get_info()` | `list()` |
-| --- | --- | --- |
-| 运行中（Active）或恢复中（Resuming） | `running` | `running` |
-| 已暂停（Paused）或暂停中（Pausing） | `paused` | `paused` |
-| 暂停或恢复失败，详情采用已记录的失败状态 | `paused` | `paused` |
-| 正在创建实例快照（Snapshotting） | `snapshotting` | `snapshotting` |
-| 实例快照操作失败（SnapshotFailed） | `snapshot_failed` | `snapshot_failed` |
-| 到期、删除或被驱逐，已判定为终止 | HTTP 404 | 记录仍可见且查询包含终态时返回 `terminated` |
+| 想知道什么 | 查询结果 |
+| --- | --- |
+| 实例是否在运行 | `running` 包括正在恢复的实例。恢复期间也可能暂时显示 `paused`。 |
+| 实例是否已暂停 | `paused` 也可能表示正在暂停，或之前的暂停、恢复失败。 |
+| 实例是否正在拍快照 | `snapshotting` 表示正在创建快照，`snapshot_failed` 表示这次操作失败。要使用某个快照，请另查该快照自身的状态。 |
+| 实例是否已经终止 | 终止后的详情通常返回 404。列表仍可能包含 `state == "terminated"` 的记录。 |
 
-## 查询详情和列表
+## 停止跟踪一个实例
 
-详情优先采用可识别的实时 FC 状态，其他情况使用服务记录。即使上一次恢复失败，只要实时状态已是 Active，详情也可能返回 `running`。MicroSandbox 恢复期间，FC 已显示 Active 而 envd 仍在准备时，详情可能继续显示 `paused`。服务将未识别的内部状态映射为 `paused`。
+对之前能查询的实例，继续使用同一地域、Team 和身份查询。如果读到 `terminated`，可以确认实例已终止。如果收到 404，只能确定当前查不到该实例。两种情况都可以停止轮询。需要区分「已终止」和「不可见」时，保留两种结果。
 
-列表使用已记录的状态。对于仍记录为运行中但已经超过生命周期期限的实例，服务可根据自动暂停设置推导出暂停或终止。因此，列表和详情可能在同一时刻读到不同状态。删除后的单实例详情返回 HTTP 404。省略 `state` 时，SDK 请求现行服务可查询的五种状态，包含 `terminated`。要只查找终止记录，传 `state=["terminated"]` 并逐页读取。新删除的实例可能暂时未出现在列表里。
+```python
+from agent_sandbox_sdk import CloudApiError
+
+
+def should_stop_polling(client, team_id, sandbox_id):
+    try:
+        info = client.Sandbox.get_info(sandbox_id, team_id=team_id)
+    except CloudApiError as error:
+        if error.status_code == 404:
+            return True
+        raise
+    return info.state == "terminated"
+```
+
+## 列出终止记录
+
+省略 `state` 时，列表包含仍可见的终止记录。只查看已终止的实例时，传 `state=["terminated"]` 并逐页读取。新删除的实例可能过一段时间才出现在列表里。实例到期时，服务会按照创建时的配置暂停或终止它。
 
 ```python
 pages = client.Sandbox.list(team_id=team_id, state=["terminated"])
@@ -26,7 +40,7 @@ while pages.has_next:
 
 `next_items()` 读取一页。异步入口为 `client.AsyncSandbox.list(...)`，用 `await pages.next_items()` 取页。[查询的参数和返回示例](preview-methods.md#sandboxlist)
 
-在杭州对一个保留了终态记录的 Team 读取默认第一页，下面的调用打印了整页类型、条目类型、数量、首项状态，以及服务是否省略了 `max_results`。
+以下是杭州一个 Team 的实际第一页。代码打印整页类型、首项类型、本页条数、首项状态，以及服务是否省略了 `max_results`。
 
 ```python
 from agent_sandbox_sdk import UNSET
@@ -44,4 +58,4 @@ SandboxPage SandboxInfo 20 terminated True
 
 ## 检查实例是否可用
 
-`running` 包含恢复中的实例。需要立即运行命令时，可先用已连接实例的 `sb.is_running()` 访问 envd 的 `GET /health`。固定的 E2B 客户端收到 HTTP 502 时返回 `False`，认证失败会抛出异常。业务端口是否就绪，需要访问该端口提供的服务。[命令、终端和文件](data.md)
+`sb.is_running()` 检查实例内的文件与命令服务。网关返回 502 时得到 `False`，认证失败或请求超时会抛出异常。如果要确认自己的 Web 服务已就绪，请访问该服务监听的端口。[命令、终端和文件](data.md)

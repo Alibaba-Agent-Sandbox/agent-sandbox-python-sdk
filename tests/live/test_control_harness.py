@@ -1,0 +1,154 @@
+"""Check that the live inventory reports missing coverage and cannot delete a foreign template."""
+import asyncio
+import importlib.util
+import io
+import json
+from pathlib import Path
+from types import SimpleNamespace
+
+import pytest
+
+
+spec = importlib.util.spec_from_file_location("control_probe", Path(__file__).with_name("control.py"))
+probe = importlib.util.module_from_spec(spec)
+spec.loader.exec_module(probe)
+
+
+@pytest.mark.parametrize(("error", "failed", "verdict"), [
+    (probe.PreviewUnsupportedError("DescribeWarmPool", "unsupported"), True, "PREVIEW_REFUSAL"),
+    (probe.CloudApiError(status_code=404, code="WarmPoolNotFound"), False, "RESOURCE_NOT_CONFIGURED"),
+    (probe.CloudApiError(status_code=404, code="UnknownAction"), True, "CLOUD_ERROR"),
+])
+def test_inventory_distinguishes_an_unsupported_method_from_an_unconfigured_resource(error, failed, verdict):
+    def get_info(**_):
+        raise error
+
+    report = io.StringIO()
+    calls = probe.Calls(SimpleNamespace(WarmPool=SimpleNamespace(get_info=get_info)), "sync", report)
+    asyncio.run(calls.call("WarmPool.get_info", stage="known-template-read", team_id="owned", template_id="test"))
+    assert calls.failed is failed and json.loads(report.getvalue())["verdict"] == verdict
+
+
+@pytest.mark.parametrize("case", ["active-despite-empty-list", "list-lags", "listed-after-detail-404"])
+def test_confirm_team_deleted_requires_independent_detail_and_filtered_list(monkeypatch, case):
+    methods = []
+    active = SimpleNamespace(team=SimpleNamespace(team_id="owned", name="run", status="active"))
+
+    async def no_wait(_):
+        pass
+
+    async def call(method, **args):
+        methods.append(method)
+        if method == "Team.get_info":
+            assert args["team_id"] == "owned" and args["want_missing"]
+            calls.absent = case != "active-despite-empty-list"
+            return None if calls.absent else active
+        assert method == "Team.list" and args["name"] == "run"
+        if case == "listed-after-detail-404" or (case == "list-lags" and methods.count("Team.list") == 1):
+            return [active.team]
+        return []
+
+    monkeypatch.setattr(probe.asyncio, "sleep", no_wait)
+    calls = SimpleNamespace(call=call)
+    if case == "list-lags":
+        asyncio.run(probe.confirm_team_deleted(calls, "owned", "run"))
+        assert methods == ["Team.get_info", "Team.list", "Team.list"]
+    elif case == "active-despite-empty-list":
+        with pytest.raises(RuntimeError, match="unconfirmed by ID"):
+            asyncio.run(probe.confirm_team_deleted(calls, "owned", "run"))
+        assert "Team.list" not in methods
+    else:
+        with pytest.raises(RuntimeError, match="unconfirmed by filtered list"):
+            asyncio.run(probe.confirm_team_deleted(calls, "owned", "run"))
+
+
+@pytest.mark.parametrize(("case", "error", "message", "removed"), [
+    ("conflicting_receipt", AssertionError, "business assertion", ["ours"]),
+    ("delayed_list", RuntimeError, "did not become ready", ["ours"]),
+    ("foreign_detail", RuntimeError, "cleanup unconfirmed", []),
+])
+def test_cleanup_requires_ownership_even_if_the_template_list_lags(monkeypatch, case, error, message, removed):
+    monkeypatch.setenv("SDK_ACCEPTANCE_OWNED_TEAM_ID", "team")
+    monkeypatch.setenv("SDK_ACCEPTANCE_TEMPLATE_IMAGE", "example-image")
+    events = []
+    owned = []
+    deleted = []
+
+    async def no_wait(_):
+        pass
+
+    monkeypatch.setattr(probe.asyncio, "sleep", no_wait)
+
+    async def call(method, *, stage="read", **args):
+        events.append(method)
+        if method == "Template.create":
+            owned.append(SimpleNamespace(name=args["name"], team_id="team", template_type="default",
+                template_id="ours", resource_tags=[SimpleNamespace(**tag) for tag in args["resource_tags"]]))
+            template_id = "ours" if case == "delayed_list" else "foreign"
+            return SimpleNamespace(template=SimpleNamespace(template_id=template_id))
+        if method == "Template.list":
+            return list(owned) if case == "conflicting_receipt" else []
+        if method == "Template.get_info":
+            if case == "foreign_detail":
+                assert args["template_id"] == "foreign"
+                return SimpleNamespace(template=SimpleNamespace(name="another-owners-template"))
+            assert args["template_id"] == "ours"
+            calls.absent = not owned
+            return SimpleNamespace(template=owned[0]) if owned else None
+        assert method == "Template.delete" and args["template_id"] == "ours"
+        deleted.append(args["template_id"])
+        owned.clear()
+
+    calls = SimpleNamespace(call=call)
+    with pytest.raises(error, match=message):
+        asyncio.run(probe.owned_template(calls))
+    assert deleted == removed and "Template.update" not in events
+
+
+@pytest.mark.parametrize("case", ["matched-bytes", "different-bytes", "lost-receipt"])
+def test_snapshot_restore_requires_preserved_bytes_and_releases_only_its_copy(case):
+    active, deleted = {}, []
+    meta = SimpleNamespace(status_code=201)
+
+    def detail(sandbox_id, *, team_id):
+        if sandbox_id not in active:
+            raise probe.CloudApiError(status_code=404)
+        return SimpleNamespace(sandbox_id=sandbox_id, metadata=active[sandbox_id])
+
+    def create(**kwargs):
+        assert kwargs["snapshot_name"] == "my-team/test-snap"
+        active["copy"] = kwargs["metadata"]
+        if case == "lost-receipt":
+            raise TimeoutError("test lost response")
+        files = SimpleNamespace(read=lambda *args, **opts: bytearray(b"different" if case == "different-bytes" else b"file\x00"))
+        return SimpleNamespace(sandbox_id="copy", files=files, result=SimpleNamespace(api_metadata=meta))
+
+    def listing(**_):
+        class Page:
+            has_next = True
+
+            def next_items(self):
+                self.has_next = False
+                return [detail(sid, team_id="team") for sid in active]
+        return Page()
+
+    def kill(sandbox_id, *, team_id):
+        assert sandbox_id == "copy" and team_id == "team"
+        deleted.append(sandbox_id)
+        del active[sandbox_id]
+        return SimpleNamespace(api_metadata=SimpleNamespace(status_code=204))
+
+    active["source"] = {"owner": "caller"}
+    sandbox = SimpleNamespace(create=create, get_info=detail, list=listing, kill=kill)
+    teams = SimpleNamespace(get_info=lambda team: SimpleNamespace(team=SimpleNamespace(name="my-team")))
+    report = io.StringIO()
+    calls = probe.Calls(SimpleNamespace(Team=teams, Sandbox=sandbox), "sync", report)
+    workflow = probe.verify_restored_file(calls, "team", "source", "test-snap", "/tmp/file", b"file\x00")
+    if case == "matched-bytes":
+        asyncio.run(workflow)
+        assert '"separate_instance": true' in report.getvalue()
+    else:
+        with pytest.raises(TimeoutError if case == "lost-receipt" else AssertionError):
+            asyncio.run(workflow)
+        assert '"separate_instance"' not in report.getvalue()
+    assert deleted == ["copy"] and active == {"source": {"owner": "caller"}}

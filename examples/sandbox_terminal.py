@@ -40,7 +40,7 @@ async def main() -> None:
     team_id = os.environ["SANDBOX_TEAM_ID"]
     client = client_for_team(team_id)
     sb = await client.AsyncSandbox.create(
-        template_id=os.environ.get("SANDBOX_TEMPLATE_ID", "base"),
+        template_id=os.environ["SANDBOX_TEMPLATE_ID"],
         team_id=team_id,
         timeout=180,
         network={"allow_public_traffic": False},

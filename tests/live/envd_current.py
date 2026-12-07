@@ -1,8 +1,9 @@
 """Opt-in method acceptance on one disposable Express sandbox.
 
-Set E2B_API_URL, E2B_DOMAIN and E2B_API_KEY in the launching process. Run with
-an installed preview Python; optionally pass --target-python pointing to an
-installed target wheel. Reports contain method outcomes, never connection data.
+Set E2B_API_URL, E2B_DOMAIN and E2B_API_KEY in the launching process and choose
+a real template using --template-id or SDK_ACCEPTANCE_READ_TEMPLATE_ID. Run
+with an installed preview Python; optionally pass --target-python pointing to
+an installed target wheel. Reports contain method outcomes, never connection data.
 """
 import argparse
 from concurrent.futures import ThreadPoolExecutor
@@ -22,7 +23,7 @@ import httpx
 
 
 @contextmanager
-def owned_instance(report, template_id="base"):
+def owned_instance(report, template_id):
     base = os.environ["E2B_API_URL"].rstrip("/")
     domain = os.environ["E2B_DOMAIN"]
     match = re.fullmatch(r"([a-z0-9-]+)\.e2b\.fc\.aliyuncs\.com", domain)
@@ -121,17 +122,19 @@ def exercise(source, workers, output, only=()):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--output-dir", type=Path, required=True)
-    parser.add_argument("--template-id", default="base",
-                        help="Existing template available to the selected Team (default: base)")
+    parser.add_argument("--template-id", default=os.environ.get("SDK_ACCEPTANCE_READ_TEMPLATE_ID"),
+                        help="Ready template ID in this Team (or set SDK_ACCEPTANCE_READ_TEMPLATE_ID)")
     parser.add_argument("--target-python", type=Path)
     args = parser.parse_args()
-    if not args.template_id.strip():
+    if args.template_id is not None and not args.template_id.strip():
         parser.error("--template-id requires a nonempty template ID")
     if not __debug__:
         parser.error("run without Python optimization so assertions are enabled")
     args.output_dir.mkdir(parents=True, exist_ok=False)
     report_file = args.output_dir / "control.json"
     missing = [name for name in ("E2B_API_URL", "E2B_DOMAIN", "E2B_API_KEY") if not os.environ.get(name)]
+    if args.template_id is None:
+        missing.append("--template-id or SDK_ACCEPTANCE_READ_TEMPLATE_ID")
     if missing:
         report_file.write_text(json.dumps({"status": "NOT_RUN", "missing_configuration": missing}, indent=2))
         return 2

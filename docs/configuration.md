@@ -34,11 +34,11 @@ client = AgentSandbox(
 
 使用标准地域 POP 地址时，SDK 能推导同地域的 Sandbox 控制地址。使用自定义 POP 地址时，另通过 `sandbox_endpoint` 指定可信的 Sandbox 控制地址。杭州的服务地址为 `https://api.cn-hangzhou.e2b.fc.aliyuncs.com`。
 
-`Sandbox.create` 和 `Sandbox.connect` 在可信地域入口取得实例域名、envd 版本和令牌后，自动绑定 `commands`、`files` 和 `pty`。这些数据操作使用实例的 envd 令牌。受保护的业务端口使用独立的流量令牌。
+`Sandbox.create` 和 `Sandbox.connect` 在标准地域地址上返回的实例可以直接执行 `sb.commands.run(...)`、读写文件或使用 `sb.pty`。SDK 从服务响应取得实例版本和访问令牌。访问实例内另行启动的受保护业务服务时，使用该实例的流量令牌。
 
-从已取得的 `sb.result` 手动绑定数据接口时，请提供该实例经核实的 envd 版本和可信的 `envd_url`。签名文件 URL 还需实例专属的 `envd_direct_url`。管理手动绑定的实例时，在 `client.Sandbox` 或 `client.AsyncSandbox` 上显式提供 `sandbox_id` 和 `team_id`。调用句柄的 `sb.connect()` 后，从该句柄重新获取 `commands`、`files` 和 `pty`，先前保存的子对象仍使用旧连接。[绑定已有连接](data.md#绑定已有连接)
+对已有实例调用 `sb.connect()` 后，从 `sb` 重新获取 `commands`、`files` 或 `pty`。之前保存的子对象仍使用旧连接。若使用自定义入口，并已从服务提供方取得实例的确切地址和版本，可用已有的 `sb.result` 连接。[手动指定实例地址](data.md#手动指定实例地址)
 
-更新实例的 `network` 会替换整组网络配置，请一并传入需要保留的出网列表和规则。杭州 `base` 实例曾在关闭互联网访问时对外部 HTTPS 请求超时，还原网络配置后，同一地址恢复可达。按域名或 IPv4 地址设置 HTTP 规则时，可传 `transform.headers`。[Sandbox 参数与返回](preview-methods.md#sandbox)
+更新实例的 `network` 会替换整组网络规则，请同时传入需要保留的配置。[Sandbox 参数与返回](preview-methods.md#sandbox)
 
 ## 原生 POP 操作
 

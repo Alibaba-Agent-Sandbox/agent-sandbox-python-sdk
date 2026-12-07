@@ -1,0 +1,1336 @@
+{
+  "preview_wheel_sha256": "08baa51ebe3924116affd4cbae7ef9072424c892437bb85261316d6182304b40",
+  "region": "cn-hangzhou",
+  "catalog": {
+    "catalog_sha256": "c542914d6c53ed2a783dfd12176557df035a654821eb50fd4a65c2208aa67f72",
+    "catalog_operations": 46,
+    "sdk_operations": 38,
+    "native_only": [
+      "ChangeResourceGroup",
+      "CreateCustomDomain",
+      "DeleteCustomDomain",
+      "GetCustomDomain",
+      "GetMetricData",
+      "GetResourceUsage",
+      "ListCustomDomains",
+      "UpdateCustomDomain"
+    ],
+    "unaccounted_operations": [],
+    "removed_from_catalog": [],
+    "runtime_mapping_differences": [],
+    "missing_public_methods": []
+  },
+  "contract": {
+    "source_sha256": "975a5c6fc57a4cb2681defcb11b06ea3768c1d6189b1ac3184aa0f51dd9cd170",
+    "native_metadata_sha256": "c542914d6c53ed2a783dfd12176557df035a654821eb50fd4a65c2208aa67f72",
+    "native_total": 46,
+    "native_in_scope": 38,
+    "all_target": 57,
+    "target_selected": 46,
+    "target_resources": {
+      "Sandbox": 8,
+      "ApiKey": 6,
+      "Snapshot": 4,
+      "Team": 5,
+      "Template": 5,
+      "TemplateCache": 4,
+      "Volume": 5,
+      "WarmPool": 5,
+      "Quota": 4
+    },
+    "target_parameter_positions": {
+      "path": 66,
+      "body": 88,
+      "query": 40
+    },
+    "bound_signatures_checked": 92,
+    "native_data_methods": {
+      "Filesystem": [
+        "exists",
+        "get_info",
+        "list",
+        "make_dir",
+        "read",
+        "remove",
+        "rename",
+        "watch_dir",
+        "write",
+        "write_files"
+      ],
+      "Commands": [
+        "close_stdin",
+        "connect",
+        "kill",
+        "list",
+        "run",
+        "send_stdin"
+      ],
+      "Pty": [
+        "connect",
+        "create",
+        "kill",
+        "resize",
+        "send_stdin"
+      ]
+    },
+    "native_sandbox_data_methods": [
+      "get_host",
+      "is_running",
+      "download_url",
+      "upload_url"
+    ]
+  },
+  "controls": {
+    "ApiKey.create": {
+      "operation": "CreateApiKey",
+      "public_operation": "CreateApiKey",
+      "sync": {
+        "status": "positive",
+        "observations": [
+          {
+            "scenario": "matched independent POP identity and authenticated Sandbox query",
+            "http": 200
+          }
+        ]
+      },
+      "async": {
+        "status": "positive",
+        "observations": [
+          {
+            "scenario": "matched independent POP identity and authenticated Sandbox query",
+            "http": 200
+          }
+        ]
+      }
+    },
+    "ApiKey.delete": {
+      "operation": "DeleteApiKey",
+      "public_operation": "DeleteApiKey",
+      "sync": {
+        "status": "positive",
+        "observations": [
+          {
+            "scenario": "detail 404 ApiKeyNotFound and empty Team key list",
+            "http": 200
+          },
+          {
+            "scenario": "detail 404 ApiKeyNotFound and empty Team key list",
+            "http": 200
+          }
+        ]
+      },
+      "async": {
+        "status": "positive",
+        "observations": [
+          {
+            "scenario": "detail 404 ApiKeyNotFound and empty Team key list",
+            "http": 200
+          },
+          {
+            "scenario": "detail 404 ApiKeyNotFound and empty Team key list",
+            "http": 200
+          }
+        ]
+      }
+    },
+    "ApiKey.get_info": {
+      "operation": "DescribeApiKey",
+      "public_operation": "DescribeApiKey",
+      "sync": {
+        "status": "positive",
+        "observations": [
+          {
+            "scenario": "read",
+            "http": 200
+          }
+        ]
+      },
+      "async": {
+        "status": "positive",
+        "observations": [
+          {
+            "scenario": "read",
+            "http": 200
+          }
+        ]
+      }
+    },
+    "ApiKey.list": {
+      "operation": "ListApiKeys",
+      "public_operation": "ListApiKeys",
+      "sync": {
+        "status": "positive",
+        "observations": [
+          {
+            "scenario": "read",
+            "http": 200
+          }
+        ]
+      },
+      "async": {
+        "status": "positive",
+        "observations": [
+          {
+            "scenario": "read",
+            "http": 200
+          }
+        ]
+      }
+    },
+    "ApiKey.reset": {
+      "operation": "ResetApiKey",
+      "public_operation": "ResetApiKey",
+      "sync": {
+        "status": "positive",
+        "observations": [
+          {
+            "scenario": "same ID, changed value; new credential worked and old one was rejected",
+            "http": 200
+          }
+        ]
+      },
+      "async": {
+        "status": "positive",
+        "observations": [
+          {
+            "scenario": "same ID, changed value; new credential worked and old one was rejected",
+            "http": 200
+          }
+        ]
+      }
+    },
+    "ApiKey.update": {
+      "operation": "UpdateApiKey",
+      "public_operation": "UpdateApiKey",
+      "sync": {
+        "status": "positive",
+        "observations": [
+          {
+            "scenario": "independent detail returned updated name on same ID",
+            "http": 200
+          }
+        ]
+      },
+      "async": {
+        "status": "positive",
+        "observations": [
+          {
+            "scenario": "independent detail returned updated name on same ID",
+            "http": 200
+          }
+        ]
+      }
+    },
+    "Quota.delete": {
+      "operation": "DeleteQuota",
+      "public_operation": "DeleteTeamQuota",
+      "sync": {
+        "status": "positive",
+        "observations": [
+          {
+            "scenario": "delete-owned",
+            "http": 200
+          }
+        ]
+      },
+      "async": {
+        "status": "positive",
+        "observations": [
+          {
+            "scenario": "delete-owned",
+            "http": 200
+          }
+        ]
+      }
+    },
+    "Quota.get_info": {
+      "operation": "DescribeQuota",
+      "public_operation": "GetTeamQuota",
+      "sync": {
+        "status": "positive",
+        "observations": [
+          {
+            "scenario": "read-updated",
+            "http": 200
+          }
+        ]
+      },
+      "async": {
+        "status": "positive",
+        "observations": [
+          {
+            "scenario": "read-updated",
+            "http": 200
+          }
+        ]
+      }
+    },
+    "Quota.list": {
+      "operation": "ListQuota",
+      "public_operation": "ListQuota",
+      "sync": {
+        "status": "positive",
+        "observations": [
+          {
+            "scenario": "read",
+            "http": 200
+          },
+          {
+            "scenario": "owned-zero-quota-listed",
+            "http": 200
+          }
+        ]
+      },
+      "async": {
+        "status": "positive",
+        "observations": [
+          {
+            "scenario": "owned-zero-quota-listed",
+            "http": 200
+          }
+        ]
+      }
+    },
+    "Quota.update": {
+      "operation": "UpdateQuota",
+      "public_operation": "UpdateTeamQuota",
+      "sync": {
+        "status": "positive",
+        "observations": [
+          {
+            "scenario": "update-owned",
+            "http": 200
+          }
+        ]
+      },
+      "async": {
+        "status": "positive",
+        "observations": [
+          {
+            "scenario": "update-owned",
+            "http": 200
+          }
+        ]
+      }
+    },
+    "Sandbox.allocate_l4_endpoint": {
+      "operation": "AllocateSandboxL4Endpoint",
+      "public_operation": "AllocateSandboxL4Endpoint",
+      "sync": {
+        "status": "service_rejected",
+        "observations": [
+          {
+            "scenario": "without ingress VPC",
+            "http": 503,
+            "result": "no private endpoint returned"
+          }
+        ]
+      },
+      "async": {
+        "status": "service_rejected",
+        "observations": [
+          {
+            "scenario": "without ingress VPC",
+            "http": 503,
+            "result": "no private endpoint returned"
+          }
+        ]
+      }
+    },
+    "Sandbox.connect": {
+      "operation": "ConnectSandbox",
+      "public_operation": "ConnectSandbox",
+      "sync": {
+        "status": "positive",
+        "observations": [
+          {
+            "scenario": "connect",
+            "after_pause_accepted": true
+          }
+        ]
+      },
+      "async": {
+        "status": "positive",
+        "observations": [
+          {
+            "scenario": "connect",
+            "after_pause_accepted": true
+          }
+        ]
+      }
+    },
+    "Sandbox.create": {
+      "operation": "CreateSandbox",
+      "public_operation": "CreateSandbox",
+      "sync": {
+        "status": "positive",
+        "observations": [
+          {
+            "scenario": "restored-file",
+            "http": 201
+          },
+          {
+            "scenario": "create"
+          }
+        ]
+      },
+      "async": {
+        "status": "positive",
+        "observations": [
+          {
+            "scenario": "restored-file",
+            "http": 201
+          },
+          {
+            "scenario": "create"
+          }
+        ]
+      }
+    },
+    "Sandbox.get_info": {
+      "operation": "GetSandbox",
+      "public_operation": "GetSandbox",
+      "sync": {
+        "status": "positive",
+        "observations": [
+          {
+            "scenario": "get_info",
+            "http": 200,
+            "state": "running"
+          }
+        ]
+      },
+      "async": {
+        "status": "positive",
+        "observations": [
+          {
+            "scenario": "get_info",
+            "http": 200,
+            "state": "running"
+          }
+        ]
+      }
+    },
+    "Sandbox.kill": {
+      "operation": "DeleteSandbox",
+      "public_operation": "DeleteSandbox",
+      "sync": {
+        "status": "positive",
+        "observations": [
+          {
+            "scenario": "deleted-restored-copy",
+            "http": 204
+          },
+          {
+            "scenario": "kill",
+            "http": 204
+          },
+          {
+            "scenario": "source_after_delete",
+            "error": "CloudApiError",
+            "status": 404,
+            "code": "404",
+            "field": null
+          },
+          {
+            "scenario": "copy_after_delete",
+            "error": "CloudApiError",
+            "status": 404,
+            "code": "404",
+            "field": null
+          }
+        ]
+      },
+      "async": {
+        "status": "positive",
+        "observations": [
+          {
+            "scenario": "deleted-restored-copy",
+            "http": 204
+          },
+          {
+            "scenario": "kill",
+            "http": 204
+          },
+          {
+            "scenario": "source_after_delete",
+            "error": "CloudApiError",
+            "status": 404,
+            "code": "404",
+            "field": null
+          },
+          {
+            "scenario": "copy_after_delete",
+            "error": "CloudApiError",
+            "status": 404,
+            "code": "404",
+            "field": null
+          }
+        ]
+      }
+    },
+    "Sandbox.list": {
+      "operation": "ListSandboxes",
+      "public_operation": "ListSandboxes",
+      "sync": {
+        "status": "positive",
+        "observations": [
+          {
+            "scenario": "read",
+            "http": 200
+          },
+          {
+            "scenario": "list_running",
+            "attempts": 1,
+            "found": true,
+            "http": 200,
+            "state": "running"
+          },
+          {
+            "scenario": "list_paused",
+            "attempts": 1,
+            "found": true,
+            "http": 200,
+            "state": "paused"
+          }
+        ],
+        "terminated_listing": {
+          "attempts": 1,
+          "found": false,
+          "http": 200,
+          "status": "NOT_OBSERVED"
+        }
+      },
+      "async": {
+        "status": "positive",
+        "observations": [
+          {
+            "scenario": "read",
+            "http": 200
+          },
+          {
+            "scenario": "list_running",
+            "attempts": 1,
+            "found": true,
+            "http": 200,
+            "state": "running"
+          },
+          {
+            "scenario": "list_paused",
+            "attempts": 1,
+            "found": true,
+            "http": 200,
+            "state": "paused"
+          }
+        ],
+        "terminated_listing": {
+          "attempts": 1,
+          "found": true,
+          "http": 200,
+          "state": "terminated",
+          "status": "PASS"
+        }
+      }
+    },
+    "Sandbox.pause": {
+      "operation": "PauseSandbox",
+      "public_operation": "PauseSandbox",
+      "sync": {
+        "status": "positive",
+        "observations": [
+          {
+            "scenario": "pause",
+            "http": 204
+          },
+          {
+            "scenario": "pause",
+            "output": "{}",
+            "http": 204,
+            "is_dict": true
+          }
+        ]
+      },
+      "async": {
+        "status": "positive",
+        "observations": [
+          {
+            "scenario": "pause",
+            "http": 204
+          },
+          {
+            "scenario": "pause",
+            "output": "{}",
+            "http": 204,
+            "is_dict": true
+          }
+        ]
+      }
+    },
+    "Sandbox.update": {
+      "operation": "UpdateSandbox",
+      "public_operation": "UpdateSandbox",
+      "sync": {
+        "status": "positive",
+        "observations": [
+          {
+            "scenario": "update_timeout",
+            "http": 204
+          },
+          {
+            "scenario": "update_network",
+            "http": 204
+          },
+          {
+            "scenario": "update_timeout_readback"
+          }
+        ]
+      },
+      "async": {
+        "status": "positive",
+        "observations": [
+          {
+            "scenario": "update_timeout",
+            "http": 204
+          },
+          {
+            "scenario": "update_network",
+            "http": 204
+          },
+          {
+            "scenario": "update_timeout_readback"
+          }
+        ]
+      }
+    },
+    "Snapshot.create": {
+      "operation": "CreateSnapshot",
+      "public_operation": "CreateSnapshot",
+      "sync": {
+        "status": "positive",
+        "observations": [
+          {
+            "scenario": "create-owned-snapshot",
+            "http": 201
+          },
+          {
+            "scenario": "restore",
+            "http": 201,
+            "different_instance": true,
+            "same_bytes": true,
+            "read_bytes": "b'hello from the snapshot\\n'"
+          }
+        ]
+      },
+      "async": {
+        "status": "positive",
+        "observations": [
+          {
+            "scenario": "create-owned-snapshot",
+            "http": 201
+          },
+          {
+            "scenario": "restore",
+            "http": 201,
+            "different_instance": true,
+            "same_bytes": true,
+            "read_bytes": "b'hello from the snapshot\\n'"
+          }
+        ]
+      }
+    },
+    "Snapshot.delete": {
+      "operation": "DeleteSnapshot",
+      "public_operation": "DeleteSnapshot",
+      "sync": {
+        "status": "positive",
+        "observations": [
+          {
+            "scenario": "delete-owned-snapshot",
+            "http": 200
+          },
+          {
+            "scenario": "snapshot_after_delete",
+            "error": "CloudApiError",
+            "status": 404,
+            "code": "SnapshotNotFound",
+            "field": null
+          }
+        ]
+      },
+      "async": {
+        "status": "positive",
+        "observations": [
+          {
+            "scenario": "delete-owned-snapshot",
+            "http": 200
+          },
+          {
+            "scenario": "snapshot_after_delete",
+            "error": "CloudApiError",
+            "status": 404,
+            "code": "SnapshotNotFound",
+            "field": null
+          }
+        ]
+      }
+    },
+    "Snapshot.get_info": {
+      "operation": "GetSnapshot",
+      "public_operation": "GetSnapshot",
+      "sync": {
+        "status": "positive",
+        "observations": [
+          {
+            "scenario": "owned-snapshot-read",
+            "http": 200
+          },
+          {
+            "scenario": "available-in-detail-and-list",
+            "http": 200
+          },
+          {
+            "scenario": "identify-before-delete",
+            "http": 200
+          }
+        ]
+      },
+      "async": {
+        "status": "positive",
+        "observations": [
+          {
+            "scenario": "owned-snapshot-read",
+            "http": 200
+          },
+          {
+            "scenario": "available-in-detail-and-list",
+            "http": 200
+          },
+          {
+            "scenario": "identify-before-delete",
+            "http": 200
+          }
+        ]
+      }
+    },
+    "Snapshot.list": {
+      "operation": "ListSnapshots",
+      "public_operation": "ListSnapshots",
+      "sync": {
+        "status": "positive",
+        "observations": [
+          {
+            "scenario": "reconcile-owned-snapshot",
+            "http": 200
+          },
+          {
+            "scenario": "confirm-available-snapshot",
+            "http": 200
+          }
+        ]
+      },
+      "async": {
+        "status": "positive",
+        "observations": [
+          {
+            "scenario": "reconcile-owned-snapshot",
+            "http": 200
+          },
+          {
+            "scenario": "confirm-available-snapshot",
+            "http": 200
+          }
+        ]
+      }
+    },
+    "Team.create": {
+      "operation": "CreateTeam",
+      "public_operation": "CreateTeam",
+      "sync": {
+        "status": "positive",
+        "observations": [
+          {
+            "scenario": "create-owned",
+            "http": 200
+          }
+        ]
+      },
+      "async": {
+        "status": "positive",
+        "observations": [
+          {
+            "scenario": "create-owned",
+            "http": 200
+          }
+        ]
+      }
+    },
+    "Team.delete": {
+      "operation": "DeleteTeam",
+      "public_operation": "DeleteTeam",
+      "sync": {
+        "status": "positive",
+        "observations": [
+          {
+            "scenario": "delete-owned",
+            "http": 200
+          }
+        ]
+      },
+      "async": {
+        "status": "positive",
+        "observations": [
+          {
+            "scenario": "delete-owned",
+            "http": 200
+          }
+        ]
+      }
+    },
+    "Team.get_info": {
+      "operation": "GetTeam",
+      "public_operation": "GetTeam",
+      "sync": {
+        "status": "positive",
+        "observations": [
+          {
+            "scenario": "read",
+            "http": 200
+          },
+          {
+            "scenario": "read-created",
+            "http": 200
+          },
+          {
+            "scenario": "read-updated",
+            "http": 200
+          },
+          {
+            "scenario": "identify-before-delete",
+            "http": 200
+          }
+        ]
+      },
+      "async": {
+        "status": "positive",
+        "observations": [
+          {
+            "scenario": "read",
+            "http": 200
+          },
+          {
+            "scenario": "read-created",
+            "http": 200
+          },
+          {
+            "scenario": "read-updated",
+            "http": 200
+          },
+          {
+            "scenario": "identify-before-delete",
+            "http": 200
+          }
+        ]
+      }
+    },
+    "Team.list": {
+      "operation": "ListTeams",
+      "public_operation": "ListTeams",
+      "sync": {
+        "status": "positive",
+        "observations": [
+          {
+            "scenario": "read",
+            "http": 200
+          }
+        ]
+      },
+      "async": {
+        "status": "positive",
+        "observations": [
+          {
+            "scenario": "read",
+            "http": 200
+          }
+        ]
+      }
+    },
+    "Team.update": {
+      "operation": "UpdateTeam",
+      "public_operation": "UpdateTeam",
+      "sync": {
+        "status": "positive",
+        "observations": [
+          {
+            "scenario": "update-owned",
+            "http": 200
+          }
+        ]
+      },
+      "async": {
+        "status": "positive",
+        "observations": [
+          {
+            "scenario": "update-owned",
+            "http": 200
+          }
+        ]
+      }
+    },
+    "Template.create": {
+      "operation": "CreateTemplate",
+      "public_operation": "CreateTemplate",
+      "sync": {
+        "status": "positive",
+        "observations": [
+          {
+            "scenario": "create-owned",
+            "http": 200
+          }
+        ]
+      },
+      "async": {
+        "status": "positive",
+        "observations": [
+          {
+            "scenario": "create-owned",
+            "http": 200
+          }
+        ]
+      }
+    },
+    "Template.delete": {
+      "operation": "DeleteTemplate",
+      "public_operation": "DeleteTemplate",
+      "sync": {
+        "status": "positive",
+        "observations": [
+          {
+            "scenario": "delete-owned",
+            "http": 200
+          }
+        ]
+      },
+      "async": {
+        "status": "positive",
+        "observations": [
+          {
+            "scenario": "delete-owned",
+            "http": 200
+          }
+        ]
+      }
+    },
+    "Template.get_info": {
+      "operation": "GetTemplate",
+      "public_operation": "GetTemplate",
+      "sync": {
+        "status": "positive",
+        "observations": [
+          {
+            "scenario": "read",
+            "http": 200
+          },
+          {
+            "scenario": "read",
+            "http": 200
+          },
+          {
+            "scenario": "check-update",
+            "http": 200
+          },
+          {
+            "scenario": "identify-before-delete",
+            "http": 200
+          }
+        ]
+      },
+      "async": {
+        "status": "positive",
+        "observations": [
+          {
+            "scenario": "read",
+            "http": 200
+          },
+          {
+            "scenario": "read",
+            "http": 200
+          },
+          {
+            "scenario": "check-update",
+            "http": 200
+          },
+          {
+            "scenario": "identify-before-delete",
+            "http": 200
+          }
+        ]
+      }
+    },
+    "Template.list": {
+      "operation": "ListTemplates",
+      "public_operation": "ListTemplates",
+      "sync": {
+        "status": "positive",
+        "observations": [
+          {
+            "scenario": "read",
+            "http": 200
+          },
+          {
+            "scenario": "find-created",
+            "http": 200
+          }
+        ]
+      },
+      "async": {
+        "status": "positive",
+        "observations": [
+          {
+            "scenario": "read",
+            "http": 200
+          },
+          {
+            "scenario": "find-created",
+            "http": 200
+          }
+        ]
+      }
+    },
+    "Template.update": {
+      "operation": "UpdateTemplate",
+      "public_operation": "UpdateTemplate",
+      "sync": {
+        "status": "positive",
+        "observations": [
+          {
+            "scenario": "update-owned",
+            "http": 200
+          }
+        ]
+      },
+      "async": {
+        "status": "positive",
+        "observations": [
+          {
+            "scenario": "update-owned",
+            "http": 200
+          }
+        ]
+      }
+    },
+    "TemplateCache.create": {
+      "operation": "CreateTemplateCache",
+      "public_operation": "CreateTemplateCache",
+      "sync": {
+        "status": "outside_gen2",
+        "observations": []
+      },
+      "async": {
+        "status": "outside_gen2",
+        "observations": []
+      }
+    },
+    "TemplateCache.delete": {
+      "operation": "DeleteTemplateCache",
+      "public_operation": "DeleteTemplateCache",
+      "sync": {
+        "status": "outside_gen2",
+        "observations": []
+      },
+      "async": {
+        "status": "outside_gen2",
+        "observations": []
+      }
+    },
+    "TemplateCache.get_info": {
+      "operation": "DescribeTemplateCache",
+      "public_operation": "DescribeTemplateCache",
+      "sync": {
+        "status": "outside_gen2",
+        "observations": []
+      },
+      "async": {
+        "status": "outside_gen2",
+        "observations": []
+      }
+    },
+    "TemplateCache.list": {
+      "operation": "ListTemplateCache",
+      "public_operation": "ListTemplateCache",
+      "sync": {
+        "status": "outside_gen2",
+        "observations": []
+      },
+      "async": {
+        "status": "outside_gen2",
+        "observations": []
+      }
+    },
+    "Volume.create": {
+      "operation": "CreateVolume",
+      "public_operation": "CreateVolume",
+      "sync": {
+        "status": "positive",
+        "observations": [
+          {
+            "scenario": "created_with_identity_and_configuration",
+            "http": 201
+          }
+        ]
+      },
+      "async": {
+        "status": "positive",
+        "observations": [
+          {
+            "scenario": "created_with_identity_and_configuration",
+            "http": 201
+          }
+        ]
+      }
+    },
+    "Volume.delete": {
+      "operation": "DeleteVolume",
+      "public_operation": "DeleteVolume",
+      "sync": {
+        "status": "positive",
+        "observations": [
+          {
+            "scenario": "detail_is_VolumeNotFound_and_filtered_list_is_empty",
+            "http": 200
+          }
+        ]
+      },
+      "async": {
+        "status": "positive",
+        "observations": [
+          {
+            "scenario": "detail_is_VolumeNotFound_and_filtered_list_is_empty",
+            "http": 200
+          }
+        ]
+      }
+    },
+    "Volume.get_info": {
+      "operation": "GetVolume",
+      "public_operation": "GetVolume",
+      "sync": {
+        "status": "positive",
+        "observations": [
+          {
+            "scenario": "identity_and_initial_configuration_match",
+            "http": 200
+          }
+        ]
+      },
+      "async": {
+        "status": "positive",
+        "observations": [
+          {
+            "scenario": "read",
+            "http": 200
+          },
+          {
+            "scenario": "identity_and_initial_configuration_match",
+            "http": 200
+          }
+        ]
+      }
+    },
+    "Volume.list": {
+      "operation": "ListVolumes",
+      "public_operation": "ListVolumes",
+      "sync": {
+        "status": "positive",
+        "observations": [
+          {
+            "scenario": "filtered_page_contains_owned_id",
+            "http": 200
+          }
+        ]
+      },
+      "async": {
+        "status": "positive",
+        "observations": [
+          {
+            "scenario": "read",
+            "http": 200
+          },
+          {
+            "scenario": "filtered_page_contains_owned_id",
+            "http": 200
+          }
+        ]
+      }
+    },
+    "Volume.update": {
+      "operation": "UpdateVolume",
+      "public_operation": "UpdateVolume",
+      "sync": {
+        "status": "positive",
+        "observations": [
+          {
+            "scenario": "changed_path_independently_read_back",
+            "http": 200
+          }
+        ]
+      },
+      "async": {
+        "status": "positive",
+        "observations": [
+          {
+            "scenario": "changed_path_independently_read_back",
+            "http": 200
+          }
+        ]
+      }
+    },
+    "WarmPool.create": {
+      "operation": "CreateWarmPool",
+      "public_operation": "CreateWarmPool",
+      "sync": {
+        "status": "positive",
+        "observations": [
+          {
+            "stage": "owned resource returned",
+            "http": 200
+          }
+        ]
+      },
+      "async": {
+        "status": "positive",
+        "observations": [
+          {
+            "stage": "owned resource returned",
+            "http": 200
+          }
+        ]
+      }
+    },
+    "WarmPool.delete": {
+      "operation": "DeleteWarmPool",
+      "public_operation": "DeleteWarmPool",
+      "sync": {
+        "status": "positive",
+        "observations": [
+          {
+            "stage": "delete accepted",
+            "http": 202
+          },
+          {
+            "stage": "independent detail and list",
+            "detail_http": 404,
+            "list_absent": true
+          }
+        ]
+      },
+      "async": {
+        "status": "positive",
+        "observations": [
+          {
+            "stage": "delete accepted",
+            "http": 202
+          },
+          {
+            "stage": "independent detail and list",
+            "detail_http": 404,
+            "list_absent": true
+          }
+        ]
+      }
+    },
+    "WarmPool.get_info": {
+      "operation": "DescribeWarmPool",
+      "public_operation": "DescribeWarmPool",
+      "sync": {
+        "status": "positive",
+        "observations": [
+          {
+            "stage": "initial capacity",
+            "http": 200,
+            "min_ready_sandboxes": 0
+          },
+          {
+            "stage": "capacity read back",
+            "http": 200,
+            "min_ready_sandboxes": 1
+          },
+          {
+            "stage": "one ready sandbox",
+            "http": 200,
+            "target": 1,
+            "ready": 1
+          }
+        ]
+      },
+      "async": {
+        "status": "positive",
+        "observations": [
+          {
+            "stage": "initial capacity",
+            "http": 200,
+            "min_ready_sandboxes": 0
+          },
+          {
+            "stage": "capacity read back",
+            "http": 200,
+            "min_ready_sandboxes": 1
+          },
+          {
+            "stage": "one ready sandbox",
+            "http": 200,
+            "target": 1,
+            "ready": 1
+          }
+        ]
+      }
+    },
+    "WarmPool.list": {
+      "operation": "ListWarmPools",
+      "public_operation": "ListWarmPools",
+      "sync": {
+        "status": "positive",
+        "observations": [
+          {
+            "stage": "matched Team and template",
+            "http": 200,
+            "matches": 1,
+            "min_ready_sandboxes": 0
+          }
+        ]
+      },
+      "async": {
+        "status": "positive",
+        "observations": [
+          {
+            "stage": "matched Team and template",
+            "http": 200,
+            "matches": 1,
+            "min_ready_sandboxes": 0
+          }
+        ]
+      }
+    },
+    "WarmPool.update": {
+      "operation": "UpdateWarmPool",
+      "public_operation": "UpdateWarmPool",
+      "sync": {
+        "status": "positive",
+        "observations": [
+          {
+            "stage": "update accepted",
+            "http": 200
+          }
+        ]
+      },
+      "async": {
+        "status": "positive",
+        "observations": [
+          {
+            "stage": "update accepted",
+            "http": 200
+          }
+        ]
+      }
+    }
+  }
+}
