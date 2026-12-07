@@ -368,23 +368,23 @@
   "template_documentation_stdout": [
     [
       "create",
-      "TemplateCreateResult True"
+      "TemplateCreateResult {'template_id': '<template-id>'}"
     ],
     [
       "list",
-      "TemplateInfo default"
+      "[{'template_id': '<template-id>', 'name': '<template-name>', 'template_type': 'default'}]"
     ],
     [
       "get_info",
-      "TemplateGetResult ready 2048"
+      "TemplateGetResult {'template_id': '<template-id>', 'state': 'ready', 'memory_size': 2048}"
     ],
     [
       "update",
-      "TemplateUpdateResult True 3072"
+      "TemplateUpdateResult {'template_id': '<template-id>', 'memory_size_after_update': 3072}"
     ],
     [
       "delete",
-      "OperationSuccessResult 200 success"
+      "OperationSuccessResult {'code': '200', 'message': 'success'}"
     ],
     [
       "cleanup",
@@ -412,5 +412,347 @@
         "known_template_listed": true
       }
     ]
-  ]
+  ],
+  "additional_read_only_calls": {
+    "sync": [
+      {
+        "action": "ListTeams",
+        "direction": "sync",
+        "http": 200,
+        "method": "Team.list",
+        "stage": "read",
+        "verdict": "PASS",
+        "version": "0.0.1rc0"
+      },
+      {
+        "action": "GetTeam",
+        "direction": "sync",
+        "http": 200,
+        "method": "Team.get_info",
+        "stage": "read",
+        "verdict": "PASS",
+        "version": "0.0.1rc0"
+      },
+      {
+        "action": "ListApiKeys",
+        "direction": "sync",
+        "http": 200,
+        "method": "ApiKey.list",
+        "stage": "read",
+        "verdict": "PASS",
+        "version": "0.0.1rc0"
+      },
+      {
+        "action": "DescribeApiKey",
+        "direction": "sync",
+        "http": 200,
+        "method": "ApiKey.get_info",
+        "stage": "read",
+        "verdict": "PASS",
+        "version": "0.0.1rc0"
+      },
+      {
+        "action": "ListVolumes",
+        "direction": "sync",
+        "http": 200,
+        "method": "Volume.list",
+        "stage": "read",
+        "verdict": "EMPTY_PAGE",
+        "version": "0.0.1rc0"
+      },
+      {
+        "action": "GetVolume",
+        "code": "VolumeNotFound",
+        "direction": "sync",
+        "http": 404,
+        "method": "Volume.get_info",
+        "stage": "absent-fixture",
+        "verdict": "NEGATIVE_NOT_FOUND",
+        "version": "0.0.1rc0"
+      },
+      {
+        "action": "ListTemplates",
+        "direction": "sync",
+        "http": 200,
+        "method": "Template.list",
+        "stage": "read",
+        "verdict": "PASS",
+        "version": "0.0.1rc0"
+      },
+      {
+        "action": "GetTemplate",
+        "direction": "sync",
+        "http": 200,
+        "method": "Template.get_info",
+        "stage": "read",
+        "verdict": "PASS",
+        "version": "0.0.1rc0"
+      },
+      {
+        "action": "ListSnapshots",
+        "direction": "sync",
+        "http": 200,
+        "method": "Snapshot.list",
+        "stage": "read",
+        "verdict": "EMPTY_PAGE",
+        "version": "0.0.1rc0"
+      },
+      {
+        "action": "GetSnapshot",
+        "code": "SnapshotNotFound",
+        "direction": "sync",
+        "http": 404,
+        "method": "Snapshot.get_info",
+        "stage": "absent-fixture",
+        "verdict": "NEGATIVE_NOT_FOUND",
+        "version": "0.0.1rc0"
+      },
+      {
+        "action": "ListTemplateCache",
+        "direction": "sync",
+        "http": 200,
+        "method": "TemplateCache.list",
+        "stage": "read",
+        "verdict": "EMPTY_PAGE",
+        "version": "0.0.1rc0"
+      },
+      {
+        "action": "DescribeTemplateCache",
+        "code": "TemplateNotFound",
+        "direction": "sync",
+        "http": 404,
+        "method": "TemplateCache.get_info",
+        "stage": "absent-fixture",
+        "verdict": "NEGATIVE_MISSING_TEMPLATE",
+        "version": "0.0.1rc0"
+      },
+      {
+        "action": "ListQuota",
+        "direction": "sync",
+        "http": 200,
+        "method": "Quota.list",
+        "stage": "read",
+        "verdict": "EMPTY_PAGE",
+        "version": "0.0.1rc0"
+      },
+      {
+        "action": "ListWarmPools",
+        "direction": "sync",
+        "http": 200,
+        "method": "WarmPool.list",
+        "stage": "read",
+        "verdict": "EMPTY_PAGE",
+        "version": "0.0.1rc0"
+      },
+      {
+        "action": "DescribeWarmPool",
+        "code": "WarmPoolNotFound",
+        "direction": "sync",
+        "http": 404,
+        "method": "WarmPool.get_info",
+        "stage": "absent-fixture",
+        "verdict": "NEGATIVE_NOT_FOUND",
+        "version": "0.0.1rc0"
+      },
+      {
+        "action": "DescribeTemplateCache",
+        "code": "TemplateCacheNotFound",
+        "direction": "sync",
+        "http": 404,
+        "method": "TemplateCache.get_info",
+        "stage": "known-template-read",
+        "verdict": "CLOUD_ERROR",
+        "version": "0.0.1rc0"
+      },
+      {
+        "action": "DescribeWarmPool",
+        "code": "WarmPoolNotFound",
+        "direction": "sync",
+        "http": 404,
+        "method": "WarmPool.get_info",
+        "stage": "known-template-read",
+        "verdict": "CLOUD_ERROR",
+        "version": "0.0.1rc0"
+      },
+      {
+        "action": "ListSandboxes",
+        "direction": "sync",
+        "http": 200,
+        "method": "Sandbox.list",
+        "stage": "read",
+        "verdict": "PASS",
+        "version": "0.0.1rc0"
+      }
+    ],
+    "async": [
+      {
+        "action": "ListTeams",
+        "direction": "async",
+        "http": 200,
+        "method": "Team.list",
+        "stage": "read",
+        "verdict": "PASS",
+        "version": "0.0.1rc0"
+      },
+      {
+        "action": "GetTeam",
+        "direction": "async",
+        "http": 200,
+        "method": "Team.get_info",
+        "stage": "read",
+        "verdict": "PASS",
+        "version": "0.0.1rc0"
+      },
+      {
+        "action": "ListApiKeys",
+        "direction": "async",
+        "http": 200,
+        "method": "ApiKey.list",
+        "stage": "read",
+        "verdict": "PASS",
+        "version": "0.0.1rc0"
+      },
+      {
+        "action": "DescribeApiKey",
+        "direction": "async",
+        "http": 200,
+        "method": "ApiKey.get_info",
+        "stage": "read",
+        "verdict": "PASS",
+        "version": "0.0.1rc0"
+      },
+      {
+        "action": "ListVolumes",
+        "direction": "async",
+        "http": 200,
+        "method": "Volume.list",
+        "stage": "read",
+        "verdict": "EMPTY_PAGE",
+        "version": "0.0.1rc0"
+      },
+      {
+        "action": "GetVolume",
+        "code": "VolumeNotFound",
+        "direction": "async",
+        "http": 404,
+        "method": "Volume.get_info",
+        "stage": "absent-fixture",
+        "verdict": "NEGATIVE_NOT_FOUND",
+        "version": "0.0.1rc0"
+      },
+      {
+        "action": "ListTemplates",
+        "direction": "async",
+        "http": 200,
+        "method": "Template.list",
+        "stage": "read",
+        "verdict": "PASS",
+        "version": "0.0.1rc0"
+      },
+      {
+        "action": "GetTemplate",
+        "direction": "async",
+        "http": 200,
+        "method": "Template.get_info",
+        "stage": "read",
+        "verdict": "PASS",
+        "version": "0.0.1rc0"
+      },
+      {
+        "action": "ListSnapshots",
+        "direction": "async",
+        "http": 200,
+        "method": "Snapshot.list",
+        "stage": "read",
+        "verdict": "EMPTY_PAGE",
+        "version": "0.0.1rc0"
+      },
+      {
+        "action": "GetSnapshot",
+        "code": "SnapshotNotFound",
+        "direction": "async",
+        "http": 404,
+        "method": "Snapshot.get_info",
+        "stage": "absent-fixture",
+        "verdict": "NEGATIVE_NOT_FOUND",
+        "version": "0.0.1rc0"
+      },
+      {
+        "action": "ListTemplateCache",
+        "direction": "async",
+        "http": 200,
+        "method": "TemplateCache.list",
+        "stage": "read",
+        "verdict": "EMPTY_PAGE",
+        "version": "0.0.1rc0"
+      },
+      {
+        "action": "DescribeTemplateCache",
+        "code": "TemplateNotFound",
+        "direction": "async",
+        "http": 404,
+        "method": "TemplateCache.get_info",
+        "stage": "absent-fixture",
+        "verdict": "NEGATIVE_MISSING_TEMPLATE",
+        "version": "0.0.1rc0"
+      },
+      {
+        "action": "ListQuota",
+        "direction": "async",
+        "http": 200,
+        "method": "Quota.list",
+        "stage": "read",
+        "verdict": "EMPTY_PAGE",
+        "version": "0.0.1rc0"
+      },
+      {
+        "action": "ListWarmPools",
+        "direction": "async",
+        "http": 200,
+        "method": "WarmPool.list",
+        "stage": "read",
+        "verdict": "EMPTY_PAGE",
+        "version": "0.0.1rc0"
+      },
+      {
+        "action": "DescribeWarmPool",
+        "code": "WarmPoolNotFound",
+        "direction": "async",
+        "http": 404,
+        "method": "WarmPool.get_info",
+        "stage": "absent-fixture",
+        "verdict": "NEGATIVE_NOT_FOUND",
+        "version": "0.0.1rc0"
+      },
+      {
+        "action": "DescribeTemplateCache",
+        "code": "TemplateCacheNotFound",
+        "direction": "async",
+        "http": 404,
+        "method": "TemplateCache.get_info",
+        "stage": "known-template-read",
+        "verdict": "CLOUD_ERROR",
+        "version": "0.0.1rc0"
+      },
+      {
+        "action": "DescribeWarmPool",
+        "code": "WarmPoolNotFound",
+        "direction": "async",
+        "http": 404,
+        "method": "WarmPool.get_info",
+        "stage": "known-template-read",
+        "verdict": "CLOUD_ERROR",
+        "version": "0.0.1rc0"
+      },
+      {
+        "action": "ListSandboxes",
+        "direction": "async",
+        "http": 200,
+        "method": "Sandbox.list",
+        "stage": "read",
+        "verdict": "PASS",
+        "version": "0.0.1rc0"
+      }
+    ]
+  }
 }

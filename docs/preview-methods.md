@@ -340,7 +340,7 @@ CloudApiError 503 503
 
 ### `Template.create`
 
-使用 RAM 凭据在目标 Team 创建二代模板。`image` 填本地域可拉取的镜像地址，`name` 在 Team 内唯一。创建受理后从 `result.template.template_id` 取 ID，再用详情查询构建进度。以下五个例子共用这一模板，删除放在最后。
+使用 RAM 凭据在目标 Team 创建二代模板。`image` 填本地域可拉取的镜像地址，`name` 在 Team 内唯一。创建受理后从 `result.template.template_id` 取 ID，再用详情查询构建进度。以下五个例子共用这一模板，删除放在最后。输出展示代码实际读取的业务字段，`<template-id>` 和 `<template-name>` 代替本次创建的模板标识。
 
 **返回类型**　`TemplateCreateResult`。
 
@@ -351,13 +351,13 @@ result = client.Template.create(
     runtime_config={"cpu": 2, "memory_size": 2048},
 )
 template_id = result.template.template_id
-print(type(result).__name__, bool(template_id))
+print(type(result).__name__, {"template_id": template_id})
 ```
 
 **杭州服务实测输出**
 
 ```text
-TemplateCreateResult True
+TemplateCreateResult {'template_id': '<template-id>'}
 ```
 
 | Python 参数 | API 字段和位置 | 类型或结构 | 传参 | 约束 |
@@ -383,14 +383,14 @@ while pages.has_next:
     rows = pages.next_items()
     match = next((t for t in rows if t.template_id == template_id), None)
     if match:
-        print(type(match).__name__, match.template_type)
+        print([{"template_id": match.template_id, "name": match.name, "template_type": match.template_type}])
         break
 ```
 
 **杭州服务实测输出**
 
 ```text
-TemplateInfo default
+[{'template_id': '<template-id>', 'name': '<template-name>', 'template_type': 'default'}]
 ```
 
 | Python 参数 | API 字段和位置 | 类型或结构 | 传参 | 约束 |
@@ -411,13 +411,14 @@ TemplateInfo default
 ```python
 result = client.Template.get_info(template_id, team_id=team_id)
 item = result.template
-print(type(result).__name__, item.status.state, item.runtime_config.memory_size)
+print(type(result).__name__, {"template_id": item.template_id, "state": item.status.state,
+                              "memory_size": item.runtime_config.memory_size})
 ```
 
 **杭州服务实测输出**
 
 ```text
-TemplateGetResult ready 2048
+TemplateGetResult {'template_id': '<template-id>', 'state': 'ready', 'memory_size': 2048}
 ```
 
 | Python 参数 | API 字段和位置 | 类型或结构 | 传参 | 约束 |
@@ -436,13 +437,14 @@ result = client.Template.update(
     template_id, team_id=team_id, runtime_config={"memory_size": 3072},
 )
 item = client.Template.get_info(template_id, team_id=team_id).template
-print(type(result).__name__, result.template.template_id == template_id, item.runtime_config.memory_size)
+print(type(result).__name__, {"template_id": result.template.template_id,
+                              "memory_size_after_update": item.runtime_config.memory_size})
 ```
 
 **杭州服务实测输出**
 
 ```text
-TemplateUpdateResult True 3072
+TemplateUpdateResult {'template_id': '<template-id>', 'memory_size_after_update': 3072}
 ```
 
 | Python 参数 | API 字段和位置 | 类型或结构 | 传参 | 约束 |
@@ -461,13 +463,13 @@ TemplateUpdateResult True 3072
 
 ```python
 result = client.Template.delete(template_id, team_id=team_id)
-print(type(result).__name__, result.get("code"), result.get("message"))
+print(type(result).__name__, {"code": result["code"], "message": result["message"]})
 ```
 
 **杭州服务实测输出**
 
 ```text
-OperationSuccessResult 200 success
+OperationSuccessResult {'code': '200', 'message': 'success'}
 ```
 
 | Python 参数 | API 字段和位置 | 类型或结构 | 传参 | 约束 |
