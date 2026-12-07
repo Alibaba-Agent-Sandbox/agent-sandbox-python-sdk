@@ -8,6 +8,8 @@ import json
 from pathlib import Path
 import re
 
+from generate_control_sdk import ModelWriter, PROJECTIONS, pascal
+
 
 ROOT = Path(__file__).resolve().parents[1]
 SPEC = ROOT / "specs/control-2026-12-15.json"
@@ -78,15 +80,60 @@ ROW = {
     "Volume": "volume_id", "WarmPool": "template_id", "Quota": "tag_value", "Sandbox": "sandbox_id",
 }
 
-# Some useful result members are absent from the print examples, including secret values.
-EXTRA_OUTPUT_FIELDS = {
-    "CreateApiKey": ("result.api_key.api_key_value",),
-    "ResetApiKey": ("result.api_key.api_key_value",),
-    "GetTeamQuota": ("result.usage.cpu",),
-    "UpdateTeamQuota": ("result.usage.cpu",),
-    "ListTemplates": ("item.status.state",),
-    "DescribeWarmPool": ("result.warm_pool.ready", "result.warm_pool.target_capacity", "result.warm_pool.current_error"),
-    "DeleteWarmPool": ('result.api_metadata.headers.get("retry-after")',),
+# The shipped specification retains types and constraints. Explanations below use
+# the names a Python caller sees. Context-specific meanings are resolved separately.
+OUTPUT_MEANING = {
+    "code": "结果码", "message": "结果说明", "request_id": "请求 ID",
+    "next_token": "下一页游标", "max_results": "每页最多返回的记录数", "total": "记录总数",
+    "team": "团队信息", "teams": "本页团队", "api_key": "API Key 信息", "api_keys": "本页 API Key",
+    "quota": "配置的配额", "quotas": "本页配额", "usage": "当前已使用的配额",
+    "sandbox": "实例连接信息", "sandboxes": "本页实例", "template": "模板信息", "templates": "本页模板",
+    "template_cache": "模板缓存", "template_caches": "本页模板缓存", "warm_pool": "预热池", "warm_pools": "本页预热池",
+    "snapshot": "快照信息", "snapshots": "本页快照", "volume": "存储卷", "volumes": "本页存储卷",
+    "name": "名称", "description": "描述", "state": "状态", "status": "当前状态", "status_reason": "状态原因",
+    "user_id": "用户 ID", "username": "用户名", "team_id": "团队 ID", "team_name": "团队名称",
+    "resource_group_id": "资源组 ID", "allow_update_team_name": "是否允许修改团队名称",
+    "qos": "套餐", "team_qos": "所属团队的套餐", "read_only": "是否只读", "source": "来源",
+    "api_key_id": "API Key ID", "api_key_value": "密钥明文", "api_key_mask": "脱敏密钥",
+    "ip_whitelist": "允许使用此密钥的来源 IP 列表", "ip_blacklist": "禁止使用此密钥的来源 IP 列表",
+    "ip_address": "IP 地址或 CIDR 网段", "allowed_vpcs": "允许的来源 VPC ID",
+    "created_at": "创建时间", "created_time": "创建时间", "updated_at": "更新时间", "started_at": "启动时间",
+    "expire_time": "到期时间", "expired_time": "到期时间", "last_used_time": "最近一次使用时间", "end_at": "预计到期时间",
+    "cpu": "CPU 核数（vCPU）", "memory_size": "内存容量（MB）", "disk_size": "磁盘容量（MB）",
+    "instance_count": "实例数", "scaling_cpu_per_minute": "每分钟扩容的 vCPU 配额",
+    "create_snapshot_concurrency": "创建快照的并发数", "pause_concurrency": "暂停实例的并发数",
+    "resume_concurrency": "恢复实例的并发数", "create_sandbox_concurrency": "从快照创建实例的并发数",
+    "sandbox_id": "实例 ID", "template_id": "模板 ID", "template_name": "模板名称", "snapshot_id": "快照 ID",
+    "pause_mode": "暂停完成后保存的内容。full 包括内存和文件系统，filesystem 仅包括文件系统", "on_timeout": "到期时执行的操作",
+    "timeout": "总时长（秒）", "auto_resume": "流量能否自动恢复完整暂停的实例",
+    "idle_timeout": "显式设置的空闲超时（秒）", "paused_retention": "暂停后的保留时长（秒）",
+    "domain": "实例流量入口的基础域名", "access_token": "实例内命令、文件和终端的访问令牌",
+    "traffic_access_token": "受保护业务端口的访问令牌", "metadata": "自定义元数据",
+    "network": "实例网络设置", "allow_public_traffic": "是否允许匿名访问公网业务端口",
+    "mask_request_host": "转发请求使用的 Host 模板", "allow_internet_access": "是否允许访问公网",
+    "allow_out": "允许出站访问的目标", "deny_out": "禁止出站访问的目标",
+    "resource_tags": "资源标签", "tag_key": "标签键", "tag_value": "标签值",
+    "host": "端点主机名", "port": "访问端口", "internal_port": "实例内端口", "protocol": "连接协议",
+    "runtime_config": "运行配置", "build_config": "构建配置", "egress_vpc_config": "出站 VPC 配置",
+    "network_config": "构建网络配置", "vpc_config": "VPC 网络配置", "vpc_id": "VPC ID",
+    "security_group_id": "安全组 ID", "v_switch_id": "交换机 ID", "v_switch_ids": "交换机 ID 列表", "role": "访问角色",
+    "log_config": "日志配置", "project": "日志项目名", "logstore": "日志库名", "image": "镜像地址", "os_type": "操作系统类型",
+    "start_command": "启动命令", "ready_command": "就绪检查命令", "steps": "按顺序执行的构建步骤",
+    "type": "步骤类型", "args": "步骤参数", "install_storage_clients": "是否安装存储客户端",
+    "reason": "状态原因", "step": "对应步骤", "finished_at": "构建完成时间（UTC）。只在就绪、更新失败或首次构建失败且已记录时间时返回", "template_type": "模板类型",
+    "image_digest": "镜像摘要", "image_size_mb": "镜像大小（MB）", "progress": "缓存进度", "ready_time": "就绪时间",
+    "capacity_policy": "容量策略", "min_ready_sandboxes": "至少保留的就绪实例数", "scheduled_policies": "定时容量策略",
+    "schedule_expression": "调度表达式", "start_time": "开始时间", "end_time": "结束时间", "time_zone": "时区",
+    "target": "定时策略的目标容量", "deleting": "是否正在删除", "source_unavailable": "模板来源是否不可用",
+    "target_capacity": "目标预热实例数", "ready": "已就绪的实例数", "preparing": "准备中的实例数",
+    "releasing": "释放中的实例数", "capacity_observed_time": "最近一次统计容量的时间", "current_error": "当前错误信息",
+    "tag": "快照标签", "cpu_count": "快照的 CPU 核数", "memory_mb": "快照的内存容量", "source_sandbox_id": "源实例 ID",
+    "volume_id": "存储卷 ID", "storage_class": "存储类型", "oss_volume_config": "OSS 卷配置",
+    "agentic_fs_volume_config": "AgenticFS 卷配置", "juice_fs_volume_config": "JuiceFS 卷配置",
+    "agentic_bucket_volume_config": "Agentic Bucket 卷配置", "bucket_name": "存放数据的 OSS Bucket 名称",
+    "bucket_path": "Bucket 内路径", "agentic_bucket": "Agentic Bucket 名称", "endpoint": "Bucket 访问端点",
+    "server_addr": "文件服务地址", "group_id": "用户组 ID", "agentic_space_id": "存储空间 ID",
+    "access_point_id": "接入点 ID", "file_system_id": "文件系统 ID", "base_url": "服务基础地址", "remote_dir": "远端目录",
 }
 
 # Additional Python input rules that cannot be read from an individual schema field.
@@ -314,10 +361,151 @@ def field_table(rows):
     ]
 
 
+def output_object(shape, schemas):
+    """Preserve required fields added where a shared result type is used."""
+    obj = resolved(shape, schemas)
+    if "allOf" not in obj:
+        return obj
+    fields, required = {}, set()
+    for part in [*obj["allOf"], obj]:
+        parent = resolved(part, schemas)
+        fields.update(parent.get("properties", {}))
+        required.update(parent.get("required", []))
+    return {**obj, "properties": fields, "required": required}
+
+
+def output_type(shape, name, writer):
+    obj = resolved(shape, writer.outputs)
+    if obj.get("type") == "array":
+        kind = "list[" + output_type(obj["items"], name + "Item", writer) + "]"
+    elif output_object(shape, writer.outputs).get("properties"):
+        kind = writer.type_for({k: v for k, v in shape.items() if k != "nullable"}, name, True)
+    elif obj.get("type") == "object":
+        item = obj.get("additionalProperties", {})
+        kind = f"dict[str, {output_type(item, name + 'Value', writer) if item else 'Any'}]"
+    else:
+        kind = {"integer": "int", "number": "int 或 float", "string": "str", "boolean": "bool"}[obj["type"]]
+    return kind + (" 或 None" if accepts_null(shape, writer.outputs) else "")
+
+
+def result_fields(shape, model, prefix, writer, *, page=False):
+    obj = output_object(shape, writer.outputs)
+    for wire, field in obj["properties"].items():
+        if field.get("writeOnly"):
+            continue
+        key = snake(wire)
+        path = prefix + "." + key
+        child = resolved(field, writer.outputs)
+        hint = model + pascal(wire)
+        kind = output_type(field, hint, writer)
+        required = wire in obj.get("required", ())
+        presence = "必返" if required else "可缺"
+        meaning = OUTPUT_MEANING[key]
+        if page and child.get("type") == "array":
+            presence = "成功读页时必返"
+        if page and not required and key in {"code", "message", "request_id"}:
+            kind, presence = "str 或 None", "缺值时为 None"
+            if key == "request_id":
+                meaning = "请求 ID。正文未返回时读取响应头"
+        if model == "TemplateInfo" and key == "qos":
+            presence = "普通模板必返，Layer 模板省略"
+        if model == "TemplateInfo" and key == "template_type":
+            presence = "Layer 模板必返，普通模板可缺"
+        if model == "QuotaUsageInfo" and key == "scaling_cpu_per_minute":
+            meaning = "团队独占 CPU 创建额度中已消耗、尚未回补的核数"
+        if model == "PublicTemplateRuntimeConfigInfo" and key == "allowed_vpcs":
+            meaning = "允许入站访问模板所建实例的来源 VPC ID"
+        if child.get("enum"):
+            values = "、".join(f"`{value}`" for value in child["enum"])
+            if field.get("$ref", "").endswith("/SandboxState"):
+                meaning += "。已知状态包括 " + values + "，也可返回其他状态"
+            else:
+                meaning += "。取值为 " + values
+        elif child.get("format") == "date-time":
+            meaning += "（RFC 3339）"
+        yield path, kind, presence, meaning
+        nested = child.get("items", field)
+        if output_object(nested, writer.outputs).get("properties"):
+            collection = child.get("type") == "array"
+            nested_prefix = ("item" if page else path + "[]") if collection else path
+            nested_model = output_type(nested, hint + ("Item" if collection else ""), writer)
+            yield from result_fields(nested, nested_model, nested_prefix, writer)
+
+
+def metadata_fields(prefix, required_id, projected):
+    return [
+        (prefix + ".api_metadata", "ApiMetadata", "必返", "本次调用的响应信息"),
+        (prefix + ".api_metadata.status_code", "int", "必返", "HTTP 状态码"),
+        (prefix + ".api_metadata.headers", "dict[str, str]", "必返", "已过滤敏感头的响应头字典"),
+        (prefix + ".api_metadata.request_id", "str", "必返" if required_id else "可缺", "服务返回的请求 ID"),
+        (prefix + ".api_metadata.envelope_fields", "Mapping[str, Any]", "必返", "资源之外的响应字段" if projected else "空映射"),
+        (prefix + ".extra_fields", "dict[str, Any]", "必返", "服务返回的其他字段，可以为空字典"),
+    ]
+
+
+def return_table(action, returns, schema, writer):
+    obj = output_object(schema, writer.outputs)
+    required_id = "requestId" in obj.get("required", ())
+    prefix = "result"
+    model = returns
+    page = returns.startswith("CloudPaginator[")
+    rows = []
+    if page:
+        item, model = returns.removeprefix("CloudPaginator[").removesuffix("]").split(", ")
+        prefix = "page"
+        label = f"`{returns}`，异步返回 `AsyncCloudPaginator[{item}, {model}]`。`pages.next_items()` 返回 `list[{item}]`。`page` 指 `pages.last_result`，`item` 指本页的一项。"
+        rows.extend([
+            ("pages.has_next", "bool", "必返", "能否继续读取下一页"),
+            ("pages.next_token", "str 或 None", "必返", "下一次查询的游标"),
+            ("pages.last_result", model, "首次读页前为 UNSET", "最近读取的页"),
+            ("pages.last_metadata", "ApiMetadata", "首次读页前为 UNSET", "最近读取的页的响应信息"),
+            ("pages.pagination_error", "PaginationContractError 或 None", "必返", "记录列表缺失或游标重复时的异常"),
+        ])
+    elif action in {"CreateSandbox", "ConnectSandbox"}:
+        prefix, model = "sb.result", "SandboxConnectionResult"
+        label = "`Sandbox`，异步返回 `AsyncSandbox`。"
+        rows.extend([
+            ("sb.sandbox_id", "str", "必返", "实例 ID"),
+            ("sb.team_id", "str", "必返", "团队 ID"),
+            ("sb.sandbox_domain", "str", "必返", "实例流量入口的基础域名"),
+            ("sb.traffic_access_token", "str 或 None", "必返", "受保护业务端口的访问令牌"),
+            ("sb.envd_api_url", "str", "有数据接口地址时可读", "命令、文件和终端的数据接口地址"),
+            ("sb.envd_direct_url", "str", "有直连地址时可读", "签名文件 URL 使用的地址"),
+            ("sb.commands", "Commands / AsyncCommands", "已连接数据接口时可用", "执行或连接命令"),
+            ("sb.files", "Filesystem / AsyncFilesystem", "已连接数据接口时可用", "读写文件和目录"),
+            ("sb.pty", "Pty / AsyncPty", "已连接数据接口时可用", "操作伪终端"),
+            (prefix, model, "必返", "创建或连接实例的结果"),
+        ])
+    elif action in PROJECTIONS:
+        member, model = PROJECTIONS[action]
+        schema = obj["properties"][member]
+        label = f"`{model}`。"
+    elif returns == "OperationSuccessResult":
+        label = "`OperationSuccessResult`。可用 `result.code` 或 `result[\"code\"]` 读取，同样适用于 `message`、`request_id`。"
+    else:
+        label = f"`{model}`。"
+    rows.extend(result_fields(schema, model, prefix, writer, page=page))
+    rows.extend(metadata_fields(prefix, required_id, action in PROJECTIONS))
+    if action in PROJECTIONS:
+        for wire in ("code", "message", "requestId"):
+            rows.append((f'result.api_metadata.envelope_fields["{wire}"]', "str", "必返", OUTPUT_MEANING[snake(wire)]))
+    if action == "DeleteWarmPool":
+        rows.extend([
+            ('result.api_metadata.headers.get("retry-after")', "str 或 None", "响应头可缺", "建议再次查询前等待的秒数"),
+            ('result.api_metadata.headers.get("location")', "str 或 None", "响应头可缺", "查询删除进度的预热池地址"),
+        ])
+    return [
+        "", "**出参**　" + label, "", "| 字段 | Python 类型 | 返回情况 | 含义 |", "| --- | --- | --- | --- |",
+        *[f"| `{path}` | `{kind.replace(' 或 ', '` 或 `').replace(' / ', '` / `')}` | {condition} | {meaning} |"
+          for path, kind, condition, meaning in rows],
+    ]
+
+
 def render():
     spec = json.loads(SPEC.read_text())
     components, methods = spec["components"], method_map()
     definitions = components["schemas"]
+    writer = ModelWriter(definitions, definitions)
     operations = {}
     for path, path_item in spec["paths"].items():
         for verb, op in path_item.items():
@@ -347,7 +535,9 @@ client = AgentSandbox(endpoint=os.environ["SANDBOX_POP_ENDPOINT"])
 
 各方法还可传 `request_timeout`（请求超时秒数）和 `api_headers`（请求头字典）。支持 `client_token` 的地域允许在 24 小时内对同一次创建使用相同值和参数重试。
 
-嵌套配置用字典填写，字段见页末。`env_vars` 和 `metadata` 中自定义的键保持原样。返回值为 `UNSET` 表示该字段缺省，`None` 表示该字段为空。"""]
+嵌套输入用字典填写，字段见页末。`env_vars` 和 `metadata` 中自定义的键保持原样。
+
+出参表使用 Python 属性名。`可缺` 表示缺少该字段时读取为 `UNSET`，标明“缺值时为 None”的字段直接返回 `None`。嵌套字段的返回情况以父对象有值为前提，`[]` 表示列表中的一项。资源和列表项也可通过 `api_metadata`、`extra_fields` 读取响应信息和其他字段。"""]
     used = set()
     groups = ["Team", "ApiKey", "Quota", "Sandbox", "Template", "Snapshot", "Volume", "TemplateCache", "WarmPool"]
     for resource in groups:
@@ -357,7 +547,9 @@ client = AgentSandbox(endpoint=os.environ["SANDBOX_POP_ENDPOINT"])
             if group != resource:
                 continue
             _, _, path_item, op = operations[action]
-            used.update(used_schemas(op))
+            used.update(used_schemas(op.get("requestBody", {})))
+            for parameter in [*path_item.get("parameters", []), *op.get("parameters", [])]:
+                used.update(used_schemas(resolved(parameter, components["parameters"])))
             lines.extend(["", f"### `{group}.{method}`", "", ("**入参**　" + INPUT_GROUPS.get(action, "")).rstrip()])
             lines.extend(["", "| Python 参数 | 类型或子结构 | 填写条件 | 含义与限制 |", "| --- | --- | --- | --- |"])
             for name, wire, _, typ, required, limits in root_parameters(path_item, op, components):
@@ -374,25 +566,20 @@ client = AgentSandbox(endpoint=os.environ["SANDBOX_POP_ENDPOINT"])
 
             example = f"client.{group}.{method}({args})"
             if method == "list":
-                output_fields = [f"item.{ROW[group]}"]
                 sample = f"pages = {example}\nitems = pages.next_items()\nprint([item.{ROW[group]} for item in items])"
             elif action in {"CreateSandbox", "ConnectSandbox"}:
-                output_fields = ["sb.sandbox_id", "sb.result.sandbox.state"]
                 sample = f"sb = {example}\nprint(sb.sandbox_id, sb.result.sandbox.state)"
-                returns = "Sandbox"
             else:
                 if returns == "OperationSuccessResult":
                     read = 'dict(result)'
-                    output_fields = ["result.code", "result.message", "result.request_id"]
                 else:
                     read = "result.host, result.port" if action == "AllocateSandboxL4Endpoint" else READ[group]
-                    output_fields = read.split(", ")
                 sample = f"result = {example}\nprint({read})"
-            output_fields.extend(EXTRA_OUTPUT_FIELDS.get(action, ()))
-            fields_text = "、".join(f"`{field}`" for field in output_fields)
-            fields_label = "`pages.next_items()` 返回本页列表，每项可读取" if method == "list" else "可读取"
-            lines.extend(["", f"**出参**　`{returns}`。{fields_label} {fields_text}。", "", "```python", sample, "```"])
-    lines.extend(["", "## 嵌套字段", "", "输入示例中的配置按字典填写，返回对象用属性读取。表中必填表示使用这项配置时需要提供该字段。"])
+            (response,) = [v for k, v in op["responses"].items() if k.startswith("2")]
+            schema = response["content"]["application/json"]["schema"]
+            lines.extend(return_table(action, returns, schema, writer))
+            lines.extend(["", "```python", sample, "```"])
+    lines.extend(["", "## 嵌套输入字段", "", "表中“必填”表示使用这项配置时需要提供该字段。"])
     pending = sorted(used)
     while pending:
         name = pending.pop()

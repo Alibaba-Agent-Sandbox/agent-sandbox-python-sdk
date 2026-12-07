@@ -80,9 +80,9 @@ class ApiKeyIpRuleOptions(TypedDict, total=False):
 
 @dataclass(frozen=True, kw_only=True, repr=False)
 class ApiKeyPage(CloudInfo):
-    request_id: 'Union[str, UnsetType]' = UNSET
-    code: 'Union[str, UnsetType]' = UNSET
-    message: 'Union[str, UnsetType]' = UNSET
+    request_id: 'Union[str, None]' = None
+    code: 'Union[str, None]' = None
+    message: 'Union[str, None]' = None
     api_keys: 'Union[List[ApiKeyInfo], UnsetType]' = UNSET
     max_results: 'Union[int, UnsetType]' = UNSET
     next_token: 'Union[str, UnsetType]' = UNSET
@@ -410,9 +410,9 @@ class QuotaInfo(CloudInfo):
 class QuotaPage(CloudInfo):
     quotas: 'Union[List[QuotaInfo], UnsetType]' = UNSET
     next_token: 'Union[str, UnsetType]' = UNSET
-    request_id: 'Union[str, UnsetType]' = UNSET
-    code: 'Union[str, UnsetType]' = UNSET
-    message: 'Union[str, UnsetType]' = UNSET
+    request_id: 'Union[str, None]' = None
+    code: 'Union[str, None]' = None
+    message: 'Union[str, None]' = None
     max_results: 'Union[int, UnsetType]' = UNSET
 
 
@@ -642,9 +642,9 @@ class TeamInfo(CloudInfo):
 
 @dataclass(frozen=True, kw_only=True, repr=False)
 class TeamPage(CloudInfo):
-    request_id: 'Union[str, UnsetType]' = UNSET
-    code: 'Union[str, UnsetType]' = UNSET
-    message: 'Union[str, UnsetType]' = UNSET
+    request_id: 'Union[str, None]' = None
+    code: 'Union[str, None]' = None
+    message: 'Union[str, None]' = None
     teams: 'Union[List[TeamInfo], UnsetType]' = UNSET
     max_results: 'Union[int, UnsetType]' = UNSET
     next_token: 'Union[str, UnsetType]' = UNSET
@@ -716,9 +716,9 @@ class TemplateCacheInfo(CloudInfo):
 
 @dataclass(frozen=True, kw_only=True, repr=False)
 class TemplateCachePage(CloudInfo):
-    request_id: 'Union[str, UnsetType]' = UNSET
-    code: 'Union[str, UnsetType]' = UNSET
-    message: 'Union[str, UnsetType]' = UNSET
+    request_id: 'Union[str, None]' = None
+    code: 'Union[str, None]' = None
+    message: 'Union[str, None]' = None
     template_caches: 'Union[List[TemplateCacheInfo], UnsetType]' = UNSET
     next_token: 'Union[str, UnsetType]' = UNSET
     max_results: 'Union[int, UnsetType]' = UNSET
@@ -764,9 +764,9 @@ class TemplateInfoResourceTagsItem(CloudInfo):
 
 @dataclass(frozen=True, kw_only=True, repr=False)
 class TemplatePage(CloudInfo):
-    request_id: 'Union[str, UnsetType]' = UNSET
-    code: 'Union[str, UnsetType]' = UNSET
-    message: 'Union[str, UnsetType]' = UNSET
+    request_id: 'Union[str, None]' = None
+    code: 'Union[str, None]' = None
+    message: 'Union[str, None]' = None
     templates: 'List[TemplateInfo]'
     next_token: 'Union[str, UnsetType]' = UNSET
     max_results: 'Union[int, UnsetType]' = UNSET
@@ -856,9 +856,9 @@ class VolumeInfoVpcConfig(CloudInfo):
 
 @dataclass(frozen=True, kw_only=True, repr=False)
 class VolumePage(CloudInfo):
-    request_id: 'Union[str, UnsetType]' = UNSET
-    code: 'Union[str, UnsetType]' = UNSET
-    message: 'Union[str, UnsetType]' = UNSET
+    request_id: 'Union[str, None]' = None
+    code: 'Union[str, None]' = None
+    message: 'Union[str, None]' = None
     volumes: 'Union[List[VolumeInfo], UnsetType]' = UNSET
     max_results: 'Union[int, UnsetType]' = UNSET
     next_token: 'Union[str, UnsetType]' = UNSET
@@ -930,9 +930,9 @@ class WarmPoolInfo(CloudInfo):
 
 @dataclass(frozen=True, kw_only=True, repr=False)
 class WarmPoolPage(CloudInfo):
-    request_id: 'Union[str, UnsetType]' = UNSET
-    code: 'Union[str, UnsetType]' = UNSET
-    message: 'Union[str, UnsetType]' = UNSET
+    request_id: 'Union[str, None]' = None
+    code: 'Union[str, None]' = None
+    message: 'Union[str, None]' = None
     warm_pools: 'Union[List[WarmPoolConfigInfo], UnsetType]' = UNSET
     max_results: 'Union[int, UnsetType]' = UNSET
     next_token: 'Union[str, None]'

@@ -212,6 +212,34 @@ def test_pause_needs_its_business_receipt_even_if_a_header_has_a_request_id(use_
     assert len(transport.calls) == 2
 
 
+@pytest.mark.parametrize("use_async", [False, True], ids=["sync", "async"])
+def test_team_page_defaults_only_its_missing_receipt_attributes(use_async):
+    client, _ = client_with((200, {}, {"teams": []}), ok({"teams": []}),
+                            ok({"teams": [], "code": "OK", "message": "", "requestId": "body-id"}),
+                            ok({"teams": [], "requestId": ""}))
+    teams = client.AsyncTeam if use_async else client.Team
+    for expected in [(None, None, None), (None, None, "request-1"), ("OK", "", "body-id"), (None, None, "")]:
+        pager = teams.list()
+        items = pager.next_items()
+        assert (asyncio.run(items) if use_async else items) == []
+        page = pager.last_result
+        assert (page.code, page.message, page.request_id) == expected
+        assert page.total is UNSET
+        if expected[2] is None:
+            assert page.api_metadata.request_id is UNSET
+
+
+@pytest.mark.parametrize("use_async", [False, True], ids=["sync", "async"])
+def test_team_detail_still_requires_the_request_id_in_its_body(use_async):
+    client, _ = client_with(ok({"team": {"teamId": "t"}, "code": "OK", "message": ""}))
+    teams = client.AsyncTeam if use_async else client.Team
+    with pytest.raises(CloudResponseContractError) as caught:
+        result = teams.get_info("t")
+        if use_async:
+            asyncio.run(result)
+    assert caught.value.field_path == "$.requestId" and caught.value.request_id == "request-1"
+
+
 def test_errors_preserve_service_details_and_missing_success_fields_are_rejected():
     client, _ = client_with((403, {"Set-Cookie": "sensitive", "X-Request-Id": "rid"},
                              {"Code": "Denied", "Message": "sensitive", "AccessDeniedDetail": {"scope": "team"}}),
@@ -237,6 +265,7 @@ def test_paging_is_lazy_preserves_filters_and_supports_failure_retry():
     tags[0]["tag_value"] = "two"
     assert pager.has_next and transport.calls == []
     assert pager.next_items() == [] and pager.next_token == "next"
+    assert not hasattr(pager.last_result, "request_id")
     with pytest.raises(TimeoutError):
         pager.next_items()
     page = pager.next_items(request_timeout=1.2, api_headers={"x-extra": "v"})
