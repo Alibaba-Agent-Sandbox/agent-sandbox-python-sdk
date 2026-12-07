@@ -1,6 +1,6 @@
 # 控制方法、参数与返回值
 
-本页介绍面向 2026-12-15 服务的 Python 0.0.1 候选版。杭州地域本次查询返回 `CloudApiError`，错误码为 `InvalidVersion`。请先确认使用的地域支持这一版本。下面给出可调用的 Python 方法和返回值的读取方式，新版服务的成功返回仍待实测。
+这些方法适用于 Python SDK 0.0.1 候选版。请使用已开放 `2026-12-15` API 的地域。若遇到 `InvalidVersion`，可先用团队列表检查地域支持情况。[检查地域](README.md#判断地域是否提供此版本)
 
 ```python
 import os
@@ -10,45 +10,43 @@ from agent_sandbox_sdk import AgentSandbox
 client = AgentSandbox(endpoint=os.environ["SANDBOX_POP_ENDPOINT"])
 ```
 
-示例中的 ID 请替换成自己有权访问的资源。使用模板时，`image` 是可用的镜像地址。创建 OSS 卷时可传 `oss_volume_config={"bucket_name": "你的存储桶名称", "endpoint": "oss-cn-hangzhou.aliyuncs.com"}`，并把 `role_arn` 换为用于挂载的角色 ARN。配额示例的 `cpu_limit` 和 `memory_limit_mb` 分别以 vCPU 和 MB 为单位。
+把示例中的资源 ID 和镜像地址 `image` 换成自己的值。创建 OSS 卷时，`oss_volume_config={"bucket_name": "你的存储桶名称", "endpoint": "oss-cn-hangzhou.aliyuncs.com"}`，`role_arn` 是用于挂载的角色 ARN。设置配额时，`cpu_limit` 以 vCPU 为单位，`memory_limit_mb` 以 MB 为单位。
 
-同步调用使用 `client.Team` 等入口，异步调用使用 `await client.AsyncTeam.get_info(...)` 等入口。两种模式的 `list(...)` 都直接返回分页器。用 `pages.next_items()` 或 `await pages.next_items()` 读取一页，用 `pages.has_next` 判断是否继续。
+异步查询用 `await client.AsyncTeam.get_info(...)`。同步和异步的 `list(...)` 都直接返回分页器 `pages`。用 `pages.has_next` 判断是否还有下一页。
 
-所有方法还接受 `request_timeout`（单次请求超时秒数）和 `api_headers`（附加请求头）。服务拒绝请求时，捕获 `CloudApiError` 并读取 `exc.code`。服务若要求稍后重试，可从 `exc.headers.get("retry-after")` 读取建议等待时间。支持 `client_token` 的创建操作在重试同一次请求时复用原值。写入结果未知时，先查询资源再决定是否重试。
+| 分页方法 | 入参 | 出参 |
+| --- | --- | --- |
+| `pages.next_items()`，异步为 `await pages.next_items()` | `request_timeout`、`api_headers`（均可省略） | 本页记录列表。例如 `Team.list` 对应 `list[TeamInfo]`。 |
 
-表中的字段使用 Python 名称。嵌套配置用字典传入，`env_vars` 和 `metadata` 中自定义的键保持原样。表中的结构名可以在页末查到。用 Python 整数传递 `max_results` 等整数字段。`UNSET` 表示服务省略了可选值，`None` 表示明确返回了空值。API Key、实例访问令牌和流量令牌请妥善保管。
+各方法还可传 `request_timeout`（请求超时秒数）和 `api_headers`（请求头字典）。支持 `client_token` 的地域允许在 24 小时内对同一次创建使用相同值和参数重试。
+
+嵌套配置用字典填写，字段见页末。`env_vars` 和 `metadata` 中自定义的键保持原样。返回值为 `UNSET` 表示该字段缺省，`None` 表示该字段为空。
 
 ## Team
 
 ### `Team.create`
 
-```python
-result = client.Team.create(name="reports", description="Report jobs")
-print(result.team.name)
-```
+**入参**
 
-**Python 返回**　`TeamCreateResult`。
-
-| Python 参数 | 类型或子结构 | 填写条件 | 取值限制 |
+| Python 参数 | 类型或子结构 | 填写条件 | 含义与限制 |
 | --- | --- | --- | --- |
 | `name` | `str` | 可省 | — |
 | `description` | `str` | 可省 | — |
 | `resource_group_id` | `str` | 可省 | — |
 | `qos` | `'economy' / 'default' / 'performance'` | 可省 | — |
 
-创建成功后从 `result.team.team_id` 取得新 Team ID。
+**出参**　`TeamCreateResult`。可读取 `result.team.team_id`、`result.team.name`。
+
+```python
+result = client.Team.create(name="reports", description="Report jobs")
+print(result.team.team_id, result.team.name)
+```
 
 ### `Team.list`
 
-```python
-pages = client.Team.list(max_results=20)
-items = pages.next_items()
-print([item.name for item in items])
-```
+**入参**
 
-**Python 返回**　`CloudPaginator[TeamInfo, TeamPage]`。
-
-| Python 参数 | 类型或子结构 | 填写条件 | 取值限制 |
+| Python 参数 | 类型或子结构 | 填写条件 | 含义与限制 |
 | --- | --- | --- | --- |
 | `name` | `str` | 可省 | — |
 | `resource_group_id` | `str` | 可省 | — |
@@ -56,31 +54,34 @@ print([item.name for item in items])
 | `next_token` | `str / None` | 可省 | 服务默认 `None`，最少字符 `1` |
 | `qos` | `'economy' / 'default' / 'performance'` | 可省 | — |
 
-用同一组筛选条件继续下一页。Team 名称是 `items[i].name`，枚举值从 `items[i].qos` 读取。
+**出参**　`CloudPaginator[TeamInfo, TeamPage]`。`pages.next_items()` 返回本页列表，每项可读取 `item.name`。
+
+```python
+pages = client.Team.list(max_results=20)
+items = pages.next_items()
+print([item.name for item in items])
+```
 
 ### `Team.get_info`
 
-```python
-result = client.Team.get_info(team_id=team_id)
-print(result.team.name)
-```
+**入参**
 
-**Python 返回**　`TeamGetResult`。
-
-| Python 参数 | 类型或子结构 | 填写条件 | 取值限制 |
+| Python 参数 | 类型或子结构 | 填写条件 | 含义与限制 |
 | --- | --- | --- | --- |
 | `team_id` | `str` | 必填 | — |
 
-### `Team.update`
+**出参**　`TeamGetResult`。可读取 `result.team.team_id`、`result.team.name`。
 
 ```python
-result = client.Team.update(team_id=team_id, description="Daily report jobs")
-print(result.team.name)
+result = client.Team.get_info(team_id=team_id)
+print(result.team.team_id, result.team.name)
 ```
 
-**Python 返回**　`TeamUpdateResult`。
+### `Team.update`
 
-| Python 参数 | 类型或子结构 | 填写条件 | 取值限制 |
+**入参**
+
+| Python 参数 | 类型或子结构 | 填写条件 | 含义与限制 |
 | --- | --- | --- | --- |
 | `team_id` | `str` | 必填 | — |
 | `description` | `str` | 可省 | — |
@@ -88,52 +89,55 @@ print(result.team.name)
 | `resource_group_id` | `str` | 可省 | — |
 | `qos` | `'economy' / 'default' / 'performance'` | 可省 | — |
 
+**出参**　`TeamUpdateResult`。可读取 `result.team.team_id`、`result.team.name`。
+
+```python
+result = client.Team.update(team_id=team_id, description="Daily report jobs")
+print(result.team.team_id, result.team.name)
+```
+
 ### `Team.delete`
+
+**入参**
+
+| Python 参数 | 类型或子结构 | 填写条件 | 含义与限制 |
+| --- | --- | --- | --- |
+| `team_id` | `str` | 必填 | — |
+
+**出参**　`OperationSuccessResult`。可读取 `result.code`、`result.message`、`result.request_id`。
 
 ```python
 result = client.Team.delete(team_id=team_id)
 print(dict(result))
 ```
 
-**Python 返回**　`OperationSuccessResult`。
-
-| Python 参数 | 类型或子结构 | 填写条件 | 取值限制 |
-| --- | --- | --- | --- |
-| `team_id` | `str` | 必填 | — |
-
 ## ApiKey
 
 ### `ApiKey.create`
 
-```python
-result = client.ApiKey.create(team_id=team_id, name="reports-reader")
-print(result.api_key.api_key_id)
-```
+**入参**
 
-**Python 返回**　`ApiKeyCreateResult`。
-
-| Python 参数 | 类型或子结构 | 填写条件 | 取值限制 |
+| Python 参数 | 类型或子结构 | 填写条件 | 含义与限制 |
 | --- | --- | --- | --- |
 | `team_id` | `str` | 必填 | 最少字符 `1` |
 | `name` | `str` | 可省 | — |
 | `expire_time` | `str` | 可省 | — |
 | `ip_whitelist` | `list[IPConfig]` | 可省 | — |
 | `ip_blacklist` | `list[IPConfig]` | 可省 | — |
-| `allowed_vpcs` | `list[str] / None` | 可省 | — |
+| `allowed_vpcs` | `list[str] / None` | 可省 | 省略、传 None 或 [] 均允许从任意 VPC 使用 |
 
-在指定 Team 中创建长期凭据。`allowed_vpcs` 可省略、传 None 或传空列表，三种情况都表示不限制来源 VPC。需要取新凭据时读 `result.api_key.api_key_value` 并妥善保存。
+**出参**　`ApiKeyCreateResult`。可读取 `result.api_key.api_key_id`、`result.api_key.api_key_value`。
+
+```python
+result = client.ApiKey.create(team_id=team_id, name="reports-reader")
+print(result.api_key.api_key_id)
+```
 
 ### `ApiKey.list`
 
-```python
-pages = client.ApiKey.list(team_id=team_id, max_results=20)
-items = pages.next_items()
-print([item.api_key_id for item in items])
-```
+**入参**
 
-**Python 返回**　`CloudPaginator[ApiKeyInfo, ApiKeyPage]`。
-
-| Python 参数 | 类型或子结构 | 填写条件 | 取值限制 |
+| Python 参数 | 类型或子结构 | 填写条件 | 含义与限制 |
 | --- | --- | --- | --- |
 | `team_id` | `str` | 必填 | 最少字符 `1` |
 | `name` | `str` | 可省 | — |
@@ -143,76 +147,97 @@ print([item.api_key_id for item in items])
 | `resource_group_id` | `str` | 可省 | — |
 | `user_id` | `str` | 可省 | — |
 
+**出参**　`CloudPaginator[ApiKeyInfo, ApiKeyPage]`。`pages.next_items()` 返回本页列表，每项可读取 `item.api_key_id`。
+
+```python
+pages = client.ApiKey.list(team_id=team_id, max_results=20)
+items = pages.next_items()
+print([item.api_key_id for item in items])
+```
+
 ### `ApiKey.get_info`
+
+**入参**
+
+| Python 参数 | 类型或子结构 | 填写条件 | 含义与限制 |
+| --- | --- | --- | --- |
+| `team_id` | `str` | 必填 | 最少字符 `1` |
+| `api_key_id` | `str` | 必填 | — |
+
+**出参**　`ApiKeyGetResult`。可读取 `result.api_key.api_key_id`。
 
 ```python
 result = client.ApiKey.get_info(team_id=team_id, api_key_id=api_key_id)
 print(result.api_key.api_key_id)
 ```
 
-**Python 返回**　`ApiKeyGetResult`。
-
-| Python 参数 | 类型或子结构 | 填写条件 | 取值限制 |
-| --- | --- | --- | --- |
-| `team_id` | `str` | 必填 | 最少字符 `1` |
-| `api_key_id` | `str` | 必填 | — |
-
 ### `ApiKey.update`
 
-```python
-result = client.ApiKey.update(team_id=team_id, api_key_id=api_key_id, status="inactive")
-print(result.api_key.api_key_id)
-```
+**入参**
 
-**Python 返回**　`ApiKeyUpdateResult`。
-
-| Python 参数 | 类型或子结构 | 填写条件 | 取值限制 |
+| Python 参数 | 类型或子结构 | 填写条件 | 含义与限制 |
 | --- | --- | --- | --- |
 | `team_id` | `str` | 必填 | 最少字符 `1` |
 | `api_key_id` | `str` | 必填 | — |
 | `name` | `str` | 可省 | — |
 | `status` | `str` | 可省 | — |
 | `expire_time` | `str` | 可省 | — |
-| `ip_whitelist` | `list[IPConfig] / None` | 可省 | — |
-| `ip_blacklist` | `list[IPConfig] / None` | 可省 | — |
-| `allowed_vpcs` | `list[str] / None` | 可省 | — |
+| `ip_whitelist` | `list[IPConfig] / None` | 可省 | 与黑名单不能同时非空。传列表时，未填或为 None 的黑名单会清空 |
+| `ip_blacklist` | `list[IPConfig] / None` | 可省 | 传列表时，未填或为 None 的白名单会清空。两份名单都未传列表时保留原值 |
+| `allowed_vpcs` | `list[str] / None` | 可省 | 省略或传 None 保留，[] 清空 |
 | `empty_body` | `bool` | 可省 | 单独传 True 清空全部 IP 和 VPC 来源限制 |
 
-只想修改某一项时传入该项。单独传 `empty_body=True` 会清空所有 IP 和 VPC 来源限制。两个 IP 名单均省略或传 None 时保留原值。任一侧发送数组时，另一侧省略或传 None 会清空该侧。两份非空名单互斥。`allowed_vpcs=None` 保留 VPC 限制，`[]` 清空。
+**出参**　`ApiKeyUpdateResult`。可读取 `result.api_key.api_key_id`。
+
+```python
+result = client.ApiKey.update(team_id=team_id, api_key_id=api_key_id, status="inactive")
+print(result.api_key.api_key_id)
+```
 
 ### `ApiKey.reset`
+
+**入参**
+
+| Python 参数 | 类型或子结构 | 填写条件 | 含义与限制 |
+| --- | --- | --- | --- |
+| `team_id` | `str` | 必填 | 最少字符 `1` |
+| `api_key_id` | `str` | 必填 | — |
+
+**出参**　`ApiKeyResetResult`。可读取 `result.api_key.api_key_id`、`result.api_key.api_key_value`。
 
 ```python
 result = client.ApiKey.reset(team_id=team_id, api_key_id=api_key_id)
 print(result.api_key.api_key_id)
 ```
 
-**Python 返回**　`ApiKeyResetResult`。
+### `ApiKey.delete`
 
-| Python 参数 | 类型或子结构 | 填写条件 | 取值限制 |
+**入参**
+
+| Python 参数 | 类型或子结构 | 填写条件 | 含义与限制 |
 | --- | --- | --- | --- |
 | `team_id` | `str` | 必填 | 最少字符 `1` |
 | `api_key_id` | `str` | 必填 | — |
 
-重置会替换长期凭据，保留同一 Team 下的 Key ID、IP 名单和来源 VPC 集合。响应中的集合从 `result.api_key.allowed_vpcs` 读取。
-
-### `ApiKey.delete`
+**出参**　`OperationSuccessResult`。可读取 `result.code`、`result.message`、`result.request_id`。
 
 ```python
 result = client.ApiKey.delete(team_id=team_id, api_key_id=api_key_id)
 print(dict(result))
 ```
 
-**Python 返回**　`OperationSuccessResult`。
-
-| Python 参数 | 类型或子结构 | 填写条件 | 取值限制 |
-| --- | --- | --- | --- |
-| `team_id` | `str` | 必填 | 最少字符 `1` |
-| `api_key_id` | `str` | 必填 | — |
-
 ## Quota
 
 ### `Quota.list`
+
+**入参**
+
+| Python 参数 | 类型或子结构 | 填写条件 | 含义与限制 |
+| --- | --- | --- | --- |
+| `max_results` | `int` | 可省 | 服务默认 `20`，格式 `int32` |
+| `next_token` | `str / None` | 可省 | 服务默认 `None` |
+
+**出参**　`CloudPaginator[QuotaInfo, QuotaPage]`。`pages.next_items()` 返回本页列表，每项可读取 `item.tag_value`。
 
 ```python
 pages = client.Quota.list(max_results=20)
@@ -220,89 +245,79 @@ items = pages.next_items()
 print([item.tag_value for item in items])
 ```
 
-**Python 返回**　`CloudPaginator[QuotaInfo, QuotaPage]`。
-
-| Python 参数 | 类型或子结构 | 填写条件 | 取值限制 |
-| --- | --- | --- | --- |
-| `max_results` | `int` | 可省 | 服务默认 `20`，格式 `int32` |
-| `next_token` | `str / None` | 可省 | 服务默认 `None` |
-
 ### `Quota.get_info`
+
+**入参**
+
+| Python 参数 | 类型或子结构 | 填写条件 | 含义与限制 |
+| --- | --- | --- | --- |
+| `team_id` | `str` | 必填 | 最少字符 `1` |
+
+**出参**　`QuotaGetResult`。可读取 `result.quota.cpu`、`result.usage.cpu`。
 
 ```python
 result = client.Quota.get_info(team_id=team_id)
 print(result.quota.cpu)
 ```
 
-**Python 返回**　`QuotaGetResult`。
+### `Quota.update`
 
-| Python 参数 | 类型或子结构 | 填写条件 | 取值限制 |
+**入参**　至少传一项配额。
+
+| Python 参数 | 类型或子结构 | 填写条件 | 含义与限制 |
 | --- | --- | --- | --- |
 | `team_id` | `str` | 必填 | 最少字符 `1` |
+| `cpu` | `int 或 float` | 可省 | 单位 vCPU。与 memory_size 同时传 -1 可清除两项配额。≥ `-1`，格式 `float`，须为 `1` 的整数倍 |
+| `memory_size` | `int` | 可省 | 单位 MB。≥ `-1`，格式 `int32` |
+| `instance_count` | `int` | 可省 | 格式 `int32` |
+| `scaling_cpu_per_minute` | `int / None` | 可省 | 每分钟可新增的 vCPU 核数。0 禁止增加，-1 使用账号共享额度，省略或传 None 保留。格式 `int64` |
+| `create_snapshot_concurrency` | `int` | 可省 | 格式 `int32` |
+| `pause_concurrency` | `int` | 可省 | 格式 `int32` |
+| `resume_concurrency` | `int` | 可省 | 格式 `int32` |
+| `create_sandbox_concurrency` | `int` | 可省 | 格式 `int32` |
 
-从 `result.quota` 读配置、`result.usage` 读已用额度。CPU 单位为 vCPU，内存单位为 MB。
-
-### `Quota.update`
+**出参**　`QuotaUpdateResult`。可读取 `result.quota.cpu`、`result.usage.cpu`。
 
 ```python
 result = client.Quota.update(team_id=team_id, cpu=cpu_limit, memory_size=memory_limit_mb)
 print(result.quota.cpu)
 ```
 
-**Python 返回**　`QuotaUpdateResult`。
+### `Quota.delete`
 
-| Python 参数 | 类型或子结构 | 填写条件 | 取值限制 |
+**入参**
+
+| Python 参数 | 类型或子结构 | 填写条件 | 含义与限制 |
 | --- | --- | --- | --- |
 | `team_id` | `str` | 必填 | 最少字符 `1` |
-| `cpu` | `int 或 float` | 可省 | ≥ `-1`，格式 `float`，须为 `1` 的整数倍 |
-| `memory_size` | `int` | 可省 | ≥ `-1`，格式 `int32` |
-| `instance_count` | `int` | 可省 | 格式 `int32` |
-| `scaling_cpu_per_minute` | `int / None` | 可省 | 格式 `int64` |
-| `create_snapshot_concurrency` | `int` | 可省 | 格式 `int32` |
-| `pause_concurrency` | `int` | 可省 | 格式 `int32` |
-| `resume_concurrency` | `int` | 可省 | 格式 `int32` |
-| `create_sandbox_concurrency` | `int` | 可省 | 格式 `int32` |
 
-至少传一个配额维度。CPU 按整核、内存按 MB 配置，清除两项时同时传 -1。scaling_cpu_per_minute 接受 -1、0、正整数或 None。-1 清除独占速率并恢复共享账号剩余速率，0 禁止新增 CPU 容量，正整数设置每分钟可新增的独占 vCPU 核数，None 或省略保留原值。
-
-### `Quota.delete`
+**出参**　`OperationSuccessResult`。可读取 `result.code`、`result.message`、`result.request_id`。
 
 ```python
 result = client.Quota.delete(team_id=team_id)
 print(dict(result))
 ```
 
-**Python 返回**　`OperationSuccessResult`。
-
-| Python 参数 | 类型或子结构 | 填写条件 | 取值限制 |
-| --- | --- | --- | --- |
-| `team_id` | `str` | 必填 | 最少字符 `1` |
-
 ## Sandbox
 
 ### `Sandbox.create`
 
-```python
-sb = client.Sandbox.create(team_id=team_id, template_id=template_id, timeout=300)
-print(sb.sandbox_id, sb.result.sandbox.state)
-```
+**入参**　从 `template_id`、`template_name`、`snapshot_id`、`snapshot_name` 中选择一项。
 
-**Python 返回**　`Sandbox`。
-
-| Python 参数 | 类型或子结构 | 填写条件 | 取值限制 |
+| Python 参数 | 类型或子结构 | 填写条件 | 含义与限制 |
 | --- | --- | --- | --- |
 | `team_id` | `str` | 必填 | 最少字符 `1` |
 | `client_token` | `str` | 可省 | 最少字符 `1` |
 | `template_id` | `str` | 可省 | 最少字符 `1` |
 | `template_name` | `str` | 可省 | 最少字符 `1` |
 | `snapshot_id` | `str` | 可省 | 格式 `uuid` |
-| `snapshot_name` | `str` | 可省 | 最少字符 `1` |
-| `timeout` | `int` | 可省 | ≥ `0`，≤ `604800`，格式 `int32` |
+| `snapshot_name` | `str` | 可省 | 格式 `TeamName/name[:tag]`。最少字符 `1` |
+| `timeout` | `int` | 可省 | 总时长（秒）。省略或传 0 时使用地域默认值，1 至 59 按 60 秒计算。≥ `0`，≤ `604800`，格式 `int32` |
 | `on_timeout` | `LifecycleOnTimeout` | 可省 | 服务默认 `kill` |
 | `auto_resume` | `bool` | 可省 | 服务默认 `False` |
-| `idle_timeout` | `int` | 可省 | ≥ `1`，格式 `int64` |
-| `paused_retention` | `int` | 可省 | 格式 `int64` |
-| `metadata` | `dict[str, str]` | 可省 | — |
+| `idle_timeout` | `int` | 可省 | 空闲时长（秒），须小于实际总时长。≥ `1`，格式 `int64` |
+| `paused_retention` | `int` | 可省 | 暂停后的保留秒数。格式 `int64` |
+| `metadata` | `dict[str, str]` | 可省 | 自定义键值，不能使用平台保留键 |
 | `env_vars` | `dict[str, str]` | 可省 | — |
 | `resource_tags` | `list[Tag]` | 可省 | — |
 | `network` | `CreateNetwork` | 可省 | — |
@@ -310,12 +325,30 @@ print(sb.sandbox_id, sb.result.sandbox.state)
 | `ingress_vpc_config` | `VPCConfig` | 可省 | — |
 | `egress_vpc_config` | `VPCConfig` | 可省 | — |
 | `volume_mounts` | `VolumeMounts` | 可省 | — |
-| `sandbox_id` | `str` | 可省 | 最少字符 `1` |
+| `sandbox_id` | `str` | 可省 | 自定义实例 ID。最少字符 `1` |
 | `layer_template_mounts` | `list[LayerTemplateMount]` | 可省 | — |
 
-从 template_id、template_name、snapshot_id、snapshot_name 中选择一项，snapshot_id 使用 UUID。显式指定正数 timeout 和 idle_timeout 时，idle_timeout 须小于归一化后的 timeout。timeout=0 或省略时由服务确定总时长。metadata 用于用户键。自定义实例 ID 用 sandbox_id，Layer 挂载用 layer_template_mounts。metadata 中的 fc.sandbox.id 和 layerTemplateMounts 会在提交前被拒绝，其他平台保留键由服务检查。命名卷使用本 Team 下的卷名，每个规范化挂载目录只能出现一次。client_token 支持同账号、Team、操作内使用原参数在 24 小时内重试，去重取决于服务部署。使用标准地域地址时，SDK 会尝试连接新实例。连接成功后可以直接用 `sb.commands` 和 `sb.files`。
+**出参**　`Sandbox`。可读取 `sb.sandbox_id`、`sb.result.sandbox.state`。
+
+```python
+sb = client.Sandbox.create(team_id=team_id, template_id=template_id, timeout=300)
+print(sb.sandbox_id, sb.result.sandbox.state)
+```
 
 ### `Sandbox.list`
+
+**入参**
+
+| Python 参数 | 类型或子结构 | 填写条件 | 含义与限制 |
+| --- | --- | --- | --- |
+| `team_id` | `str` | 必填 | 最少字符 `1` |
+| `next_token` | `str / None` | 可省 | 服务默认 `None`，最少字符 `1` |
+| `template_id` | `str` | 可省 | 最少字符 `1` |
+| `max_results` | `int` | 可省 | 服务默认 `20`，≥ `1`，≤ `100` |
+| `state` | `list[SandboxState]` | 可省 | 按状态筛选，例如 `["terminated"]` |
+| `resource_tags` | `list[Tag]` | 可省 | — |
+
+**出参**　`CloudPaginator[SandboxInfo, SandboxPage]`。`pages.next_items()` 返回本页列表，每项可读取 `item.sandbox_id`。
 
 ```python
 pages = client.Sandbox.list(team_id=team_id, state=["running"], max_results=20)
@@ -323,157 +356,140 @@ items = pages.next_items()
 print([item.sandbox_id for item in items])
 ```
 
-**Python 返回**　`CloudPaginator[SandboxInfo, SandboxPage]`。
+### `Sandbox.get_info`
 
-| Python 参数 | 类型或子结构 | 填写条件 | 取值限制 |
+**入参**
+
+| Python 参数 | 类型或子结构 | 填写条件 | 含义与限制 |
 | --- | --- | --- | --- |
 | `team_id` | `str` | 必填 | 最少字符 `1` |
-| `next_token` | `str / None` | 可省 | 服务默认 `None`，最少字符 `1` |
-| `template_id` | `str` | 可省 | 最少字符 `1` |
-| `max_results` | `int` | 可省 | 服务默认 `20`，≥ `1`，≤ `100` |
-| `state` | `list[SandboxState]` | 可省 | — |
-| `resource_tags` | `list[Tag]` | 可省 | — |
+| `sandbox_id` | `str` | 必填 | 最少字符 `1` |
 
-可见范围由 RAM 权限、Team 和服务留存确定。可返回仍可见的 terminated 记录。用列表传入所需状态或资源标签，例如 `state=["running", "paused"]`。
-
-### `Sandbox.get_info`
+**出参**　`SandboxInfo`。可读取 `result.sandbox_id`、`result.state`。
 
 ```python
 result = client.Sandbox.get_info(team_id=team_id, sandbox_id=sandbox_id)
 print(result.sandbox_id, result.state)
 ```
 
-**Python 返回**　`SandboxInfo`。
+### `Sandbox.update`
 
-| Python 参数 | 类型或子结构 | 填写条件 | 取值限制 |
+**入参**　`timeout`、`idle_timeout`、`network`、`volume_mounts` 至少传一项。
+
+| Python 参数 | 类型或子结构 | 填写条件 | 含义与限制 |
 | --- | --- | --- | --- |
 | `team_id` | `str` | 必填 | 最少字符 `1` |
-| `sandbox_id` | `str` | 必填 | 最少字符 `1` |
+| `sandbox_id` | `str` | 必填 | 该团队使用本版接口创建且正在运行的实例 ID。最少字符 `1` |
+| `timeout` | `int` | 可省 | 总时长（秒）。1 至 59 按 60 秒计算。≥ `1`，≤ `604740` |
+| `idle_timeout` | `int / None` | 可省 | 空闲时长（秒），须小于实际总时长。None 取消空闲超时。≥ `1`，格式 `int64` |
+| `network` | `UpdateNetworkRequest` | 可省 | 完整的新网络规则 |
+| `volume_mounts` | `list[SandboxVolumeMount]` | 可省 | 完整挂载列表，原有项顺序不变，新卷加在末尾。最少项 `1`，最多项 `50`，元素唯一 |
 
-返回 `SandboxInfo`。服务仍保留的终态记录可有 state='terminated'；不可见或已清除的实例可返回 404。
-
-### `Sandbox.update`
+**出参**　`SandboxInfo`。可读取 `result.sandbox_id`、`result.state`。
 
 ```python
 result = client.Sandbox.update(team_id=team_id, sandbox_id=sandbox_id, timeout=420)
 print(result.sandbox_id, result.state)
 ```
 
-**Python 返回**　`SandboxInfo`。
+### `Sandbox.pause`
 
-| Python 参数 | 类型或子结构 | 填写条件 | 取值限制 |
+**入参**
+
+| Python 参数 | 类型或子结构 | 填写条件 | 含义与限制 |
 | --- | --- | --- | --- |
 | `team_id` | `str` | 必填 | 最少字符 `1` |
 | `sandbox_id` | `str` | 必填 | 最少字符 `1` |
-| `timeout` | `int` | 可省 | ≥ `1`，≤ `604740` |
-| `idle_timeout` | `int / None` | 可省 | ≥ `1`，格式 `int64` |
-| `network` | `UpdateNetworkRequest` | 可省 | — |
-| `volume_mounts` | `list[SandboxVolumeMount]` | 可省 | 最少项 `1`，最多项 `50`，元素唯一 |
+| `memory` | `bool` | 可省 | 支持的模板可传 False，仅保存文件系统。服务默认 `True` |
 
-需要使用新版实例接口创建且正在运行的实例。timeout、idle_timeout、network、volume_mounts 至少传一项。idle_timeout=None 清除空闲时长，同次提交两个数值时，idle_timeout 须小于归一化后的 timeout。只传一个计时器时，由服务结合当前设置校验。network 整组替换。volume_mounts 是完整目标列表，规范化目录不能重复，已有挂载和顺序须保留，只能在末尾追加。
-
-### `Sandbox.pause`
+**出参**　`OperationSuccessResult`。可读取 `result.code`、`result.message`、`result.request_id`。
 
 ```python
 result = client.Sandbox.pause(team_id=team_id, sandbox_id=sandbox_id, memory=True)
 print(dict(result))
 ```
 
-**Python 返回**　`OperationSuccessResult`。
+### `Sandbox.connect`
 
-| Python 参数 | 类型或子结构 | 填写条件 | 取值限制 |
+**入参**
+
+| Python 参数 | 类型或子结构 | 填写条件 | 含义与限制 |
 | --- | --- | --- | --- |
 | `team_id` | `str` | 必填 | 最少字符 `1` |
 | `sandbox_id` | `str` | 必填 | 最少字符 `1` |
-| `memory` | `bool` | 可省 | 服务默认 `True` |
+| `timeout` | `int` | 可省 | 运行秒数，仅延长剩余运行时间。服务默认 `300`，≥ `1`，≤ `604740` |
+| `memory` | `bool` | 可省 | 从仅保留文件系统的暂停状态恢复时传 False。服务默认 `True` |
 
-也可暂停升级前创建的二代实例。模板支持时，`memory=False` 只保存文件系统。
-
-### `Sandbox.connect`
+**出参**　`Sandbox`。可读取 `sb.sandbox_id`、`sb.result.sandbox.state`。
 
 ```python
 sb = client.Sandbox.connect(team_id=team_id, sandbox_id=sandbox_id, timeout=300)
 print(sb.sandbox_id, sb.result.sandbox.state)
 ```
 
-**Python 返回**　`Sandbox`。
+### `Sandbox.kill`
 
-| Python 参数 | 类型或子结构 | 填写条件 | 取值限制 |
+**入参**
+
+| Python 参数 | 类型或子结构 | 填写条件 | 含义与限制 |
 | --- | --- | --- | --- |
 | `team_id` | `str` | 必填 | 最少字符 `1` |
 | `sandbox_id` | `str` | 必填 | 最少字符 `1` |
-| `timeout` | `int` | 可省 | 服务默认 `300`，≥ `1`，≤ `604740` |
-| `memory` | `bool` | 可省 | 服务默认 `True` |
 
-也可重连升级前创建的实例。省略 timeout 时默认为 300 秒，续期只会延长剩余时长。用 `memory=False` 从只保存了文件系统的状态冷启动。请使用这次连接返回的实例继续操作。
-
-### `Sandbox.kill`
+**出参**　`OperationSuccessResult`。可读取 `result.code`、`result.message`、`result.request_id`。
 
 ```python
 result = client.Sandbox.kill(team_id=team_id, sandbox_id=sandbox_id)
 print(dict(result))
 ```
 
-**Python 返回**　`OperationSuccessResult`。
+### `Sandbox.allocate_l4_endpoint`
 
-| Python 参数 | 类型或子结构 | 填写条件 | 取值限制 |
+**入参**
+
+| Python 参数 | 类型或子结构 | 填写条件 | 含义与限制 |
 | --- | --- | --- | --- |
 | `team_id` | `str` | 必填 | 最少字符 `1` |
-| `sandbox_id` | `str` | 必填 | 最少字符 `1` |
+| `sandbox_id` | `str` | 必填 | 创建时已设置 ingress_vpc_config 的运行中实例 ID。最少字符 `1` |
+| `internal_port` | `int` | 必填 | 不能映射管理端口 49983。≥ `1`，≤ `65535`，格式 `int32` |
+| `protocol` | `str` | 可省 | 仅支持 TCP，大小写均可。服务默认 `tcp` |
 
-### `Sandbox.allocate_l4_endpoint`
+**出参**　`L4EndpointInfo`。可读取 `result.host`、`result.port`。
 
 ```python
 result = client.Sandbox.allocate_l4_endpoint(team_id=team_id, sandbox_id=sandbox_id, internal_port=8080)
 print(result.host, result.port)
 ```
 
-**Python 返回**　`L4EndpointInfo`。
-
-| Python 参数 | 类型或子结构 | 填写条件 | 取值限制 |
-| --- | --- | --- | --- |
-| `team_id` | `str` | 必填 | 最少字符 `1` |
-| `sandbox_id` | `str` | 必填 | 最少字符 `1` |
-| `internal_port` | `int` | 必填 | ≥ `1`，≤ `65535`，格式 `int32` |
-| `protocol` | `str` | 可省 | 服务默认 `tcp` |
-
-protocol 只接受 TCP，大小写均可，省略时默认为 tcp。管理端口 49983 禁止映射。实例须运行中且创建时已配置入站端口转发 VPC。返回的 host、port 是直连地址。
-
 ## Template
 
 ### `Template.create`
 
-```python
-result = client.Template.create(team_id=team_id, name="reports", build_config={"image": image})
-print(result.template.template_id)
-```
+**入参**
 
-**Python 返回**　`TemplateCreateResult`。
-
-| Python 参数 | 类型或子结构 | 填写条件 | 取值限制 |
+| Python 参数 | 类型或子结构 | 填写条件 | 含义与限制 |
 | --- | --- | --- | --- |
 | `team_id` | `str` | 必填 | 最少字符 `1` |
 | `client_token` | `str` | 可省 | 最少字符 `1` |
-| `name` | `str` | 必填 | 普通模板 最少字符 `1`，Layer 模板 正则 `\S` |
-| `runtime_config` | `CreateTemplateRuntimeConfig / None` | 可省 | — |
-| `build_config` | `CreateTemplateBuildConfig / CreateLayerTemplateBuildConfig` | 必填 | — |
+| `name` | `str` | 必填 | 团队内唯一的模板名称。普通模板 最少字符 `1`，Layer 模板 正则 `\S` |
+| `runtime_config` | `CreateTemplateRuntimeConfig / None` | 可省 | Layer 模板只可省略或传 None |
+| `build_config` | `CreateTemplateBuildConfig / CreateLayerTemplateBuildConfig / FinalTemplateRecipe` | 必填 | image 必填。普通模板也可传 `client.Template().from_image(image)` 返回的配方 |
 | `resource_tags` | `list[dict]` | 可省 | — |
-| `template_type` | `'default' / 'layer'` | 普通模板可省，Layer 模板必填 | 普通模板 服务默认 `default` |
+| `template_type` | `'default' / 'layer'` | 普通模板可省，Layer 模板必填 | Layer 的 build_config 仅接受 image、vpc_config、registry_config。普通模板 服务默认 `default` |
 | `qos` | `None` | 仅适用于 Layer 模板，可省 | — |
 
-创建普通二代或 Layer 模板都要填写 name 和 build_config.image。普通模板的套餐在创建后用 `Template.update(qos=...)` 单独修改。创建 Layer 时传 `template_type="layer"`，构建配置可填 image、vpc_config 和 registry_config，runtime_config 与 qos 留空。普通模板也可传 client.Template().from_image(...) 生成的配方作为 build_config。创建受理后从 result.template.status 读取构建状态。地域支持重复请求去重时，在 24 小时内重试同一次创建可复用 client_token。
+**出参**　`TemplateCreateResult`。可读取 `result.template.template_id`、`result.template.status.state`。
+
+```python
+result = client.Template.create(team_id=team_id, name="reports", build_config={"image": image})
+print(result.template.template_id, result.template.status.state)
+```
 
 ### `Template.list`
 
-```python
-pages = client.Template.list(team_id=team_id, max_results=20)
-items = pages.next_items()
-print([item.template_id for item in items])
-```
+**入参**
 
-**Python 返回**　`CloudPaginator[TemplateInfo, TemplatePage]`。
-
-| Python 参数 | 类型或子结构 | 填写条件 | 取值限制 |
+| Python 参数 | 类型或子结构 | 填写条件 | 含义与限制 |
 | --- | --- | --- | --- |
 | `team_id` | `str` | 必填 | 最少字符 `1` |
 | `max_results` | `int` | 可省 | 服务默认 `20`，≥ `1`，≤ `100`，格式 `int32` |
@@ -482,88 +498,92 @@ print([item.template_id for item in items])
 | `resource_tags[].tag_key` | `str` | 可省 | — |
 | `resource_tags[].tag_value` | `str` | 可省 | — |
 
-返回授权范围内的二代普通模板及 Layer；单个条目的 status 表示读取该条目时的构建状态。
+**出参**　`CloudPaginator[TemplateInfo, TemplatePage]`。`pages.next_items()` 返回本页列表，每项可读取 `item.template_id`、`item.status.state`。
+
+```python
+pages = client.Template.list(team_id=team_id, max_results=20)
+items = pages.next_items()
+print([item.template_id for item in items])
+```
 
 ### `Template.get_info`
 
-```python
-result = client.Template.get_info(team_id=team_id, template_id=template_id)
-print(result.template.template_id)
-```
+**入参**
 
-**Python 返回**　`TemplateGetResult`。
-
-| Python 参数 | 类型或子结构 | 填写条件 | 取值限制 |
+| Python 参数 | 类型或子结构 | 填写条件 | 含义与限制 |
 | --- | --- | --- | --- |
 | `team_id` | `str` | 必填 | 最少字符 `1` |
 | `template_id` | `str` | 必填 | — |
+
+**出参**　`TemplateGetResult`。可读取 `result.template.template_id`、`result.template.status.state`。
+
+```python
+result = client.Template.get_info(team_id=team_id, template_id=template_id)
+print(result.template.template_id, result.template.status.state)
+```
 
 ### `Template.update`
 
+**入参**
+
+| Python 参数 | 类型或子结构 | 填写条件 | 含义与限制 |
+| --- | --- | --- | --- |
+| `team_id` | `str` | 必填 | 最少字符 `1` |
+| `template_id` | `str` | 必填 | 二代普通模板 ID |
+| `runtime_config` | `PublicUpdateTemplateRuntimeConfig / None` | 可省 | 省略的字段保留原值。允许为空的字段传 None 恢复默认值，列表须完整填写 |
+| `build_config` | `PublicUpdateTemplateBuildConfig / None` | 可省 | 省略的字段保留原值。允许为空的字段传 None 恢复默认值，列表须完整填写 |
+| `qos` | `'economy' / 'default' / 'performance' / None` | 可省 | 普通模板套餐。单独传入，None 恢复默认值 |
+
+**出参**　`TemplateUpdateResult`。可读取 `result.template.template_id`、`result.template.status.state`。
+
 ```python
 result = client.Template.update(team_id=team_id, template_id=template_id, qos="default")
-print(result.template.template_id)
+print(result.template.template_id, result.template.status.state)
 ```
 
-**Python 返回**　`TemplateUpdateResult`。
+### `Template.delete`
 
-| Python 参数 | 类型或子结构 | 填写条件 | 取值限制 |
+**入参**
+
+| Python 参数 | 类型或子结构 | 填写条件 | 含义与限制 |
 | --- | --- | --- | --- |
 | `team_id` | `str` | 必填 | 最少字符 `1` |
 | `template_id` | `str` | 必填 | — |
-| `runtime_config` | `PublicUpdateTemplateRuntimeConfig / None` | 可省 | — |
-| `build_config` | `PublicUpdateTemplateBuildConfig / None` | 可省 | — |
-| `qos` | `'economy' / 'default' / 'performance' / None` | 可省 | — |
 
-只可更新二代普通模板。qos 须单独提交。配置对象递归合并，省略保留，允许 None 的字段清除覆盖，数组整体替换。构建受理后查 result.template.status；构建成功后新配置才对新实例生效。
-
-### `Template.delete`
+**出参**　`OperationSuccessResult`。可读取 `result.code`、`result.message`、`result.request_id`。
 
 ```python
 result = client.Template.delete(team_id=team_id, template_id=template_id)
 print(dict(result))
 ```
 
-**Python 返回**　`OperationSuccessResult`。
-
-| Python 参数 | 类型或子结构 | 填写条件 | 取值限制 |
-| --- | --- | --- | --- |
-| `team_id` | `str` | 必填 | 最少字符 `1` |
-| `template_id` | `str` | 必填 | — |
-
 ## Snapshot
 
 ### `Snapshot.create`
+
+**入参**
+
+| Python 参数 | 类型或子结构 | 填写条件 | 含义与限制 |
+| --- | --- | --- | --- |
+| `team_id` | `str` | 必填 | 最少字符 `1` |
+| `client_token` | `str` | 可省 | 最少字符 `1` |
+| `sandbox_id` | `str` | 必填 | 该团队使用本版接口创建的实例 ID |
+| `snapshot_retention` | `int` | 可省 | 快照保留秒数，省略时使用地域默认值。格式 `int64` |
+| `name` | `str` | 可省 | — |
+| `resource_tags` | `list[dict]` | 可省 | — |
+
+**出参**　`SnapshotCreateResult`。可读取 `result.snapshot.snapshot_id`。
 
 ```python
 result = client.Snapshot.create(team_id=team_id, sandbox_id=sandbox_id, name="reports-before-update")
 print(result.snapshot.snapshot_id)
 ```
 
-**Python 返回**　`SnapshotCreateResult`。
-
-| Python 参数 | 类型或子结构 | 填写条件 | 取值限制 |
-| --- | --- | --- | --- |
-| `team_id` | `str` | 必填 | 最少字符 `1` |
-| `client_token` | `str` | 可省 | 最少字符 `1` |
-| `sandbox_id` | `str` | 必填 | — |
-| `snapshot_retention` | `int` | 可省 | 格式 `int64` |
-| `name` | `str` | 可省 | — |
-| `resource_tags` | `list[dict]` | 可省 | — |
-
-为升级前已创建的二代实例新拍快照时，地域服务可能根据实例最初的创建方式拒绝请求。这项限制还没有在新版服务上测实。查询和删除已有快照按快照所属 Team 和权限处理。snapshot_retention 指定本次快照的保留秒数，省略时使用地域默认值。
-
 ### `Snapshot.list`
 
-```python
-pages = client.Snapshot.list(team_id=team_id, max_results=20)
-items = pages.next_items()
-print([item.snapshot_id for item in items])
-```
+**入参**
 
-**Python 返回**　`CloudPaginator[SnapshotInfo, SnapshotPage]`。
-
-| Python 参数 | 类型或子结构 | 填写条件 | 取值限制 |
+| Python 参数 | 类型或子结构 | 填写条件 | 含义与限制 |
 | --- | --- | --- | --- |
 | `team_id` | `str` | 必填 | 最少字符 `1` |
 | `sandbox_id` | `str` | 可省 | — |
@@ -575,71 +595,75 @@ print([item.snapshot_id for item in items])
 | `resource_tags[].tag_key` | `str` | 可省 | — |
 | `resource_tags[].tag_value` | `str` | 可省 | — |
 
-用相同的 Team 和筛选条件读取下一页，`pages.next_items()` 返回本页快照列表。
+**出参**　`CloudPaginator[SnapshotInfo, SnapshotPage]`。`pages.next_items()` 返回本页列表，每项可读取 `item.snapshot_id`。
+
+```python
+pages = client.Snapshot.list(team_id=team_id, max_results=20)
+items = pages.next_items()
+print([item.snapshot_id for item in items])
+```
 
 ### `Snapshot.get_info`
+
+**入参**
+
+| Python 参数 | 类型或子结构 | 填写条件 | 含义与限制 |
+| --- | --- | --- | --- |
+| `team_id` | `str` | 必填 | 最少字符 `1` |
+| `snapshot_id` | `str` | 必填 | — |
+
+**出参**　`SnapshotGetResult`。可读取 `result.snapshot.snapshot_id`。
 
 ```python
 result = client.Snapshot.get_info(team_id=team_id, snapshot_id=snapshot_id)
 print(result.snapshot.snapshot_id)
 ```
 
-**Python 返回**　`SnapshotGetResult`。
+### `Snapshot.delete`
 
-| Python 参数 | 类型或子结构 | 填写条件 | 取值限制 |
+**入参**
+
+| Python 参数 | 类型或子结构 | 填写条件 | 含义与限制 |
 | --- | --- | --- | --- |
 | `team_id` | `str` | 必填 | 最少字符 `1` |
 | `snapshot_id` | `str` | 必填 | — |
 
-### `Snapshot.delete`
+**出参**　`OperationSuccessResult`。可读取 `result.code`、`result.message`、`result.request_id`。
 
 ```python
 result = client.Snapshot.delete(team_id=team_id, snapshot_id=snapshot_id)
 print(dict(result))
 ```
 
-**Python 返回**　`OperationSuccessResult`。
-
-| Python 参数 | 类型或子结构 | 填写条件 | 取值限制 |
-| --- | --- | --- | --- |
-| `team_id` | `str` | 必填 | 最少字符 `1` |
-| `snapshot_id` | `str` | 必填 | — |
-
 ## Volume
 
 ### `Volume.create`
+
+**入参**　四种存储配置任选一项。
+
+| Python 参数 | 类型或子结构 | 填写条件 | 含义与限制 |
+| --- | --- | --- | --- |
+| `team_id` | `str` | 必填 | 最少字符 `1` |
+| `name` | `str` | 必填 | 最多字符 `128`，正则 `^[a-zA-Z0-9_-]+$` |
+| `oss_volume_config` | `OSSVolumeConfig` | 可省 | — |
+| `role` | `str` | 可省 | OSS、Agentic Bucket 或 AgenticFS 使用的角色 ARN |
+| `vpc_config` | `dict` | 可省 | AgenticFS 或 JuiceFS 使用的 VPC 配置 |
+| `agentic_bucket_volume_config` | `AgenticBucketVolumeConfig` | 可省 | — |
+| `juice_fs_volume_config` | `JuiceFSVolumeConfig` | 可省 | — |
+| `agentic_fs_volume_config` | `dict` | 可省 | — |
+
+**出参**　`VolumeCreateResult`。可读取 `result.volume.volume_id`。
 
 ```python
 result = client.Volume.create(team_id=team_id, name="reports", oss_volume_config=oss_volume_config, role=role_arn)
 print(result.volume.volume_id)
 ```
 
-**Python 返回**　`VolumeCreateResult`。
-
-| Python 参数 | 类型或子结构 | 填写条件 | 取值限制 |
-| --- | --- | --- | --- |
-| `team_id` | `str` | 必填 | 最少字符 `1` |
-| `name` | `str` | 必填 | 最多字符 `128`，正则 `^[a-zA-Z0-9_-]+$` |
-| `oss_volume_config` | `OSSVolumeConfig` | 可省 | — |
-| `role` | `str` | 可省 | — |
-| `vpc_config` | `dict` | 可省 | — |
-| `agentic_bucket_volume_config` | `AgenticBucketVolumeConfig` | 可省 | — |
-| `juice_fs_volume_config` | `JuiceFSVolumeConfig` | 可省 | — |
-| `agentic_fs_volume_config` | `dict` | 可省 | — |
-
-需要且仅能选择一种存储配置。role 用于 OSS、Agentic Bucket 或 AgenticFS；vpc_config 用于 AgenticFS 或 JuiceFS。挂载时使用卷名称。
-
 ### `Volume.list`
 
-```python
-pages = client.Volume.list(team_id=team_id, max_results=20)
-items = pages.next_items()
-print([item.volume_id for item in items])
-```
+**入参**
 
-**Python 返回**　`CloudPaginator[VolumeInfo, VolumePage]`。
-
-| Python 参数 | 类型或子结构 | 填写条件 | 取值限制 |
+| Python 参数 | 类型或子结构 | 填写条件 | 含义与限制 |
 | --- | --- | --- | --- |
 | `team_id` | `str` | 必填 | 最少字符 `1` |
 | `name` | `str` | 可省 | — |
@@ -650,83 +674,91 @@ print([item.volume_id for item in items])
 | `next_token` | `str / None` | 可省 | 服务默认 `None` |
 | `storage_class` | `'OSS' / 'AGENTIC_BUCKET' / 'AGENTIC_FS' / 'JUICE_FS'` | 可省 | — |
 
+**出参**　`CloudPaginator[VolumeInfo, VolumePage]`。`pages.next_items()` 返回本页列表，每项可读取 `item.volume_id`。
+
+```python
+pages = client.Volume.list(team_id=team_id, max_results=20)
+items = pages.next_items()
+print([item.volume_id for item in items])
+```
+
 ### `Volume.get_info`
+
+**入参**
+
+| Python 参数 | 类型或子结构 | 填写条件 | 含义与限制 |
+| --- | --- | --- | --- |
+| `team_id` | `str` | 必填 | 最少字符 `1` |
+| `volume_id` | `str` | 必填 | — |
+
+**出参**　`VolumeGetResult`。可读取 `result.volume.volume_id`。
 
 ```python
 result = client.Volume.get_info(team_id=team_id, volume_id=volume_id)
 print(result.volume.volume_id)
 ```
 
-**Python 返回**　`VolumeGetResult`。
+### `Volume.update`
 
-| Python 参数 | 类型或子结构 | 填写条件 | 取值限制 |
+**入参**
+
+| Python 参数 | 类型或子结构 | 填写条件 | 含义与限制 |
 | --- | --- | --- | --- |
 | `team_id` | `str` | 必填 | 最少字符 `1` |
-| `volume_id` | `str` | 必填 | — |
+| `volume_id` | `str` | 必填 | 状态为 AVAILABLE 或 ERROR 的卷 ID |
+| `oss_volume_config` | `OSSVolumeConfig` | 可省 | — |
+| `role` | `str / None` | 可省 | 省略保留，None 清除 |
+| `vpc_config` | `dict / None` | 可省 | 省略保留，None 清除。传字典时填写完整配置 |
+| `agentic_bucket_volume_config` | `AgenticBucketVolumeConfig` | 可省 | — |
+| `juice_fs_volume_config` | `JuiceFSVolumeConfig` | 可省 | — |
+| `agentic_fs_volume_config` | `dict` | 可省 | — |
 
-### `Volume.update`
+**出参**　`VolumeUpdateResult`。可读取 `result.volume.volume_id`。
 
 ```python
 result = client.Volume.update(team_id=team_id, volume_id=volume_id, role=role_arn)
 print(result.volume.volume_id)
 ```
 
-**Python 返回**　`VolumeUpdateResult`。
+### `Volume.delete`
 
-| Python 参数 | 类型或子结构 | 填写条件 | 取值限制 |
+**入参**
+
+| Python 参数 | 类型或子结构 | 填写条件 | 含义与限制 |
 | --- | --- | --- | --- |
 | `team_id` | `str` | 必填 | 最少字符 `1` |
 | `volume_id` | `str` | 必填 | — |
-| `oss_volume_config` | `OSSVolumeConfig` | 可省 | — |
-| `role` | `str / None` | 可省 | — |
-| `vpc_config` | `dict / None` | 可省 | — |
-| `agentic_bucket_volume_config` | `AgenticBucketVolumeConfig` | 可省 | — |
-| `juice_fs_volume_config` | `JuiceFSVolumeConfig` | 可省 | — |
-| `agentic_fs_volume_config` | `dict` | 可省 | — |
 
-仅 AVAILABLE 或 ERROR 状态可更新。role、vpc_config 省略表示保留，显式 None 可清除。提供 VPC 或存储对象会整体替换该对象。
-
-### `Volume.delete`
+**出参**　`OperationSuccessResult`。可读取 `result.code`、`result.message`、`result.request_id`。
 
 ```python
 result = client.Volume.delete(team_id=team_id, volume_id=volume_id)
 print(dict(result))
 ```
 
-**Python 返回**　`OperationSuccessResult`。
-
-| Python 参数 | 类型或子结构 | 填写条件 | 取值限制 |
-| --- | --- | --- | --- |
-| `team_id` | `str` | 必填 | 最少字符 `1` |
-| `volume_id` | `str` | 必填 | — |
-
 ## TemplateCache
 
 ### `TemplateCache.create`
+
+**入参**
+
+| Python 参数 | 类型或子结构 | 填写条件 | 含义与限制 |
+| --- | --- | --- | --- |
+| `team_id` | `str` | 必填 | — |
+| `template_id` | `str` | 必填 | — |
+
+**出参**　`TemplateCacheCreateResult`。可读取 `result.template_cache.status`。
 
 ```python
 result = client.TemplateCache.create(team_id=team_id, template_id=template_id)
 print(result.template_cache.status)
 ```
 
-**Python 返回**　`TemplateCacheCreateResult`。
-
-| Python 参数 | 类型或子结构 | 填写条件 | 取值限制 |
-| --- | --- | --- | --- |
-| `team_id` | `str` | 必填 | — |
-| `template_id` | `str` | 必填 | — |
-
 ### `TemplateCache.list`
 
-```python
-pages = client.TemplateCache.list(team_id=team_id, max_results=20)
-items = pages.next_items()
-print([item.status for item in items])
-```
+**入参**
 
-**Python 返回**　`CloudPaginator[TemplateCacheInfo, TemplateCachePage]`。
-
-| Python 参数 | 类型或子结构 | 填写条件 | 取值限制 |
+| Python 参数 | 类型或子结构 | 填写条件 | 含义与限制 |
 | --- | --- | --- | --- |
 | `team_id` | `str` | 必填 | — |
 | `template_id` | `str` | 可省 | — |
@@ -734,52 +766,76 @@ print([item.status for item in items])
 | `max_results` | `int` | 可省 | 服务默认 `20`，格式 `int32` |
 | `next_token` | `str / None` | 可省 | 服务默认 `None` |
 
+**出参**　`CloudPaginator[TemplateCacheInfo, TemplateCachePage]`。`pages.next_items()` 返回本页列表，每项可读取 `item.status`。
+
+```python
+pages = client.TemplateCache.list(team_id=team_id, max_results=20)
+items = pages.next_items()
+print([item.status for item in items])
+```
+
 ### `TemplateCache.get_info`
+
+**入参**
+
+| Python 参数 | 类型或子结构 | 填写条件 | 含义与限制 |
+| --- | --- | --- | --- |
+| `template_id` | `str` | 必填 | — |
+| `team_id` | `str` | 必填 | — |
+
+**出参**　`TemplateCacheGetResult`。可读取 `result.template_cache.status`。
 
 ```python
 result = client.TemplateCache.get_info(team_id=team_id, template_id=template_id)
 print(result.template_cache.status)
 ```
 
-**Python 返回**　`TemplateCacheGetResult`。
+### `TemplateCache.delete`
 
-| Python 参数 | 类型或子结构 | 填写条件 | 取值限制 |
+**入参**
+
+| Python 参数 | 类型或子结构 | 填写条件 | 含义与限制 |
 | --- | --- | --- | --- |
 | `template_id` | `str` | 必填 | — |
 | `team_id` | `str` | 必填 | — |
 
-### `TemplateCache.delete`
+**出参**　`OperationSuccessResult`。可读取 `result.code`、`result.message`、`result.request_id`。
 
 ```python
 result = client.TemplateCache.delete(team_id=team_id, template_id=template_id)
 print(dict(result))
 ```
 
-**Python 返回**　`OperationSuccessResult`。
-
-| Python 参数 | 类型或子结构 | 填写条件 | 取值限制 |
-| --- | --- | --- | --- |
-| `template_id` | `str` | 必填 | — |
-| `team_id` | `str` | 必填 | — |
-
 ## WarmPool
 
 ### `WarmPool.create`
+
+**入参**
+
+| Python 参数 | 类型或子结构 | 填写条件 | 含义与限制 |
+| --- | --- | --- | --- |
+| `team_id` | `str` | 必填 | — |
+| `template_id` | `str` | 必填 | — |
+| `capacity_policy` | `WarmPoolCapacityPolicyInput` | 必填 | — |
+
+**出参**　`WarmPoolCreateResult`。可读取 `result.warm_pool.template_id`。
 
 ```python
 result = client.WarmPool.create(team_id=team_id, template_id=template_id, capacity_policy={"min_ready_sandboxes": 1})
 print(result.warm_pool.template_id)
 ```
 
-**Python 返回**　`WarmPoolCreateResult`。
+### `WarmPool.list`
 
-| Python 参数 | 类型或子结构 | 填写条件 | 取值限制 |
+**入参**
+
+| Python 参数 | 类型或子结构 | 填写条件 | 含义与限制 |
 | --- | --- | --- | --- |
 | `team_id` | `str` | 必填 | — |
-| `template_id` | `str` | 必填 | — |
-| `capacity_policy` | `WarmPoolCapacityPolicyInput` | 必填 | — |
+| `max_results` | `int` | 可省 | 服务默认 `20`，格式 `int32` |
+| `next_token` | `str / None` | 可省 | 服务默认 `None` |
 
-### `WarmPool.list`
+**出参**　`CloudPaginator[WarmPoolConfigInfo, WarmPoolPage]`。`pages.next_items()` 返回本页列表，每项可读取 `item.template_id`。
 
 ```python
 pages = client.WarmPool.list(team_id=team_id, max_results=20)
@@ -787,60 +843,54 @@ items = pages.next_items()
 print([item.template_id for item in items])
 ```
 
-**Python 返回**　`CloudPaginator[WarmPoolConfigInfo, WarmPoolPage]`。
+### `WarmPool.get_info`
 
-| Python 参数 | 类型或子结构 | 填写条件 | 取值限制 |
+**入参**
+
+| Python 参数 | 类型或子结构 | 填写条件 | 含义与限制 |
 | --- | --- | --- | --- |
 | `team_id` | `str` | 必填 | — |
-| `max_results` | `int` | 可省 | 服务默认 `20`，格式 `int32` |
-| `next_token` | `str / None` | 可省 | 服务默认 `None` |
+| `template_id` | `str` | 必填 | — |
 
-### `WarmPool.get_info`
+**出参**　`WarmPoolGetResult`。可读取 `result.warm_pool.template_id`、`result.warm_pool.ready`、`result.warm_pool.target_capacity`、`result.warm_pool.current_error`。
 
 ```python
 result = client.WarmPool.get_info(team_id=team_id, template_id=template_id)
 print(result.warm_pool.template_id)
 ```
 
-**Python 返回**　`WarmPoolGetResult`。
+### `WarmPool.update`
 
-| Python 参数 | 类型或子结构 | 填写条件 | 取值限制 |
+**入参**
+
+| Python 参数 | 类型或子结构 | 填写条件 | 含义与限制 |
 | --- | --- | --- | --- |
 | `team_id` | `str` | 必填 | — |
 | `template_id` | `str` | 必填 | — |
+| `capacity_policy` | `WarmPoolCapacityPolicyInput` | 必填 | — |
 
-在详情中读取 ready、target_capacity、current_error 等运行数据；列表仅返回配置摘要。
-
-### `WarmPool.update`
+**出参**　`WarmPoolUpdateResult`。可读取 `result.warm_pool.template_id`。
 
 ```python
 result = client.WarmPool.update(team_id=team_id, template_id=template_id, capacity_policy={"min_ready_sandboxes": 0})
 print(result.warm_pool.template_id)
 ```
 
-**Python 返回**　`WarmPoolUpdateResult`。
+### `WarmPool.delete`
 
-| Python 参数 | 类型或子结构 | 填写条件 | 取值限制 |
+**入参**
+
+| Python 参数 | 类型或子结构 | 填写条件 | 含义与限制 |
 | --- | --- | --- | --- |
 | `team_id` | `str` | 必填 | — |
 | `template_id` | `str` | 必填 | — |
-| `capacity_policy` | `WarmPoolCapacityPolicyInput` | 必填 | — |
 
-### `WarmPool.delete`
+**出参**　`OperationSuccessResult`。可读取 `result.code`、`result.message`、`result.request_id`、`result.api_metadata.headers.get("retry-after")`。
 
 ```python
 result = client.WarmPool.delete(team_id=team_id, template_id=template_id)
 print(dict(result))
 ```
-
-**Python 返回**　`OperationSuccessResult`。
-
-| Python 参数 | 类型或子结构 | 填写条件 | 取值限制 |
-| --- | --- | --- | --- |
-| `team_id` | `str` | 必填 | — |
-| `template_id` | `str` | 必填 | — |
-
-删除在后台完成。需要等待时，用同一 Team 和模板调用 WarmPool.get_info，直到返回 WarmPoolNotFound。服务给出的建议等待时间可从 result.api_metadata.headers.get("retry-after") 读取。
 
 ## 嵌套字段
 
@@ -956,7 +1006,7 @@ print(dict(result))
 | `vpc_config.v_switch_id` | `str` | 必填 | 正则 `\S` |
 | `vpc_config.security_group_id` | `str` | 必填 | 正则 `\S` |
 
-registry_config.auth_config 可省略或传空字典。提供仓库认证时须同时填写 user_name 和 password。
+镜像仓库需要认证时，在 `registry_config["auth_config"]` 中同时填写 `user_name` 和 `password`。其他情况下可省略或传空字典。
 
 ### `CreateLayerTemplateInput`
 
@@ -1290,7 +1340,7 @@ registry_config.auth_config 可省略或传空字典。提供仓库认证时须�
 | `authorization_state` | `str` | 可省 | 最少字符 `1` |
 | `callback_url` | `str` | 可省 | 格式 `uri` |
 
-user_assertion_ref 与 user_id 互斥。authorization_state 与 callback_url 成对提供，callback_url 使用 URI。凭据归属及可访问范围由服务校验。
+`user_assertion_ref` 和 `user_id` 最多填一项。`authorization_state` 和 `callback_url` 需同时填写，后者使用 URI。
 
 ### `OAuthProvider`
 
@@ -1670,7 +1720,7 @@ user_assertion_ref 与 user_id 互斥。authorization_state 与 callback_url 成
 | `name` | `str` | 必填 | 最少字符 `1` |
 | `path` | `str` | 必填 | 正则 `^/` |
 
-name 是当前 Team 下的卷名。path 使用规范化绝对路径，同一请求可多次绑定同一卷，每个目录只能出现一次。根目录、系统目录和隐藏目录禁止挂载，服务还会校验现有绑定和卷身份配置。
+`name` 填当前 Team 的卷名，`path` 填实例内的绝对路径。同一卷可以挂到不同目录，每个目录只可使用一次。根目录、系统目录和隐藏目录不能挂载。
 
 ### `SnapshotEnvelope`
 
@@ -1735,7 +1785,7 @@ name 是当前 Team 下的卷名。path 使用规范化绝对路径，同一请�
 | `type` | `'USER' / 'WORKDIR' / 'ENV' / 'RUN'` | 必填 | — |
 | `args` | `list[str]` | 必填 | 每项正则 `^[^\u0000]*$` |
 
-各步骤按数组顺序执行，args 的每一项都是字符串且不含 NUL。非空步骤仅适用于 linux-amd64，服务归一化后的 steps JSON 上限为 16 KiB。
+按列表顺序执行。每个 `args` 都是字符串列表，字符串不能含空字符。自定义步骤只支持 `linux-amd64`，整份步骤按服务的 JSON 格式计算最多 16 KiB。
 
 | type | args 的值及顺序 |
 | --- | --- |

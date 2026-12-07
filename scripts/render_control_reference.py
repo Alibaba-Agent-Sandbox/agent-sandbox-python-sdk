@@ -66,8 +66,9 @@ EXAMPLES = {
 # Select useful public fields rather than printing secrets or interpreter-dependent object addresses.
 READ = {
     "ApiKey": "result.api_key.api_key_id",
-    "Snapshot": "result.snapshot.snapshot_id", "Team": "result.team.name",
-    "Template": "result.template.template_id", "TemplateCache": "result.template_cache.status",
+    "Sandbox": "result.sandbox_id, result.state",
+    "Snapshot": "result.snapshot.snapshot_id", "Team": "result.team.team_id, result.team.name",
+    "Template": "result.template.template_id, result.template.status.state", "TemplateCache": "result.template_cache.status",
     "Volume": "result.volume.volume_id", "WarmPool": "result.warm_pool.template_id",
     "Quota": "result.quota.cpu",
 }
@@ -77,39 +78,74 @@ ROW = {
     "Volume": "volume_id", "WarmPool": "template_id", "Quota": "tag_value", "Sandbox": "sandbox_id",
 }
 
+# Some useful result members are absent from the print examples, including secret values.
+EXTRA_OUTPUT_FIELDS = {
+    "CreateApiKey": ("result.api_key.api_key_value",),
+    "ResetApiKey": ("result.api_key.api_key_value",),
+    "GetTeamQuota": ("result.usage.cpu",),
+    "UpdateTeamQuota": ("result.usage.cpu",),
+    "ListTemplates": ("item.status.state",),
+    "DescribeWarmPool": ("result.warm_pool.ready", "result.warm_pool.target_capacity", "result.warm_pool.current_error"),
+    "DeleteWarmPool": ('result.api_metadata.headers.get("retry-after")',),
+}
 
-NOTES = {
-    "CreateTeam": "创建成功后从 `result.team.team_id` 取得新 Team ID。",
-    "CreateApiKey": "在指定 Team 中创建长期凭据。`allowed_vpcs` 可省略、传 None 或传空列表，三种情况都表示不限制来源 VPC。需要取新凭据时读 `result.api_key.api_key_value` 并妥善保存。",
-    "UpdateApiKey": "只想修改某一项时传入该项。单独传 `empty_body=True` 会清空所有 IP 和 VPC 来源限制。两个 IP 名单均省略或传 None 时保留原值。任一侧发送数组时，另一侧省略或传 None 会清空该侧。两份非空名单互斥。`allowed_vpcs=None` 保留 VPC 限制，`[]` 清空。",
-    "ResetApiKey": "重置会替换长期凭据，保留同一 Team 下的 Key ID、IP 名单和来源 VPC 集合。响应中的集合从 `result.api_key.allowed_vpcs` 读取。",
-    "ListTeams": "用同一组筛选条件继续下一页。Team 名称是 `items[i].name`，枚举值从 `items[i].qos` 读取。",
-    "GetTeamQuota": "从 `result.quota` 读配置、`result.usage` 读已用额度。CPU 单位为 vCPU，内存单位为 MB。",
-    "UpdateTeamQuota": "至少传一个配额维度。CPU 按整核、内存按 MB 配置，清除两项时同时传 -1。scaling_cpu_per_minute 接受 -1、0、正整数或 None。-1 清除独占速率并恢复共享账号剩余速率，0 禁止新增 CPU 容量，正整数设置每分钟可新增的独占 vCPU 核数，None 或省略保留原值。",
-    "CreateSandbox": "从 template_id、template_name、snapshot_id、snapshot_name 中选择一项，snapshot_id 使用 UUID。显式指定正数 timeout 和 idle_timeout 时，idle_timeout 须小于归一化后的 timeout。timeout=0 或省略时由服务确定总时长。metadata 用于用户键。自定义实例 ID 用 sandbox_id，Layer 挂载用 layer_template_mounts。metadata 中的 fc.sandbox.id 和 layerTemplateMounts 会在提交前被拒绝，其他平台保留键由服务检查。命名卷使用本 Team 下的卷名，每个规范化挂载目录只能出现一次。client_token 支持同账号、Team、操作内使用原参数在 24 小时内重试，去重取决于服务部署。使用标准地域地址时，SDK 会尝试连接新实例。连接成功后可以直接用 `sb.commands` 和 `sb.files`。",
-    "ListSandboxes": "可见范围由 RAM 权限、Team 和服务留存确定。可返回仍可见的 terminated 记录。用列表传入所需状态或资源标签，例如 `state=[\"running\", \"paused\"]`。",
-    "GetSandbox": "返回 `SandboxInfo`。服务仍保留的终态记录可有 state='terminated'；不可见或已清除的实例可返回 404。",
-    "UpdateSandbox": "需要使用新版实例接口创建且正在运行的实例。timeout、idle_timeout、network、volume_mounts 至少传一项。idle_timeout=None 清除空闲时长，同次提交两个数值时，idle_timeout 须小于归一化后的 timeout。只传一个计时器时，由服务结合当前设置校验。network 整组替换。volume_mounts 是完整目标列表，规范化目录不能重复，已有挂载和顺序须保留，只能在末尾追加。",
-    "PauseSandbox": "也可暂停升级前创建的二代实例。模板支持时，`memory=False` 只保存文件系统。",
-    "ConnectSandbox": "也可重连升级前创建的实例。省略 timeout 时默认为 300 秒，续期只会延长剩余时长。用 `memory=False` 从只保存了文件系统的状态冷启动。请使用这次连接返回的实例继续操作。",
-    "AllocateSandboxL4Endpoint": "protocol 只接受 TCP，大小写均可，省略时默认为 tcp。管理端口 49983 禁止映射。实例须运行中且创建时已配置入站端口转发 VPC。返回的 host、port 是直连地址。",
-    "CreateTemplate": "创建普通二代或 Layer 模板都要填写 name 和 build_config.image。普通模板的套餐在创建后用 `Template.update(qos=...)` 单独修改。创建 Layer 时传 `template_type=\"layer\"`，构建配置可填 image、vpc_config 和 registry_config，runtime_config 与 qos 留空。普通模板也可传 client.Template().from_image(...) 生成的配方作为 build_config。创建受理后从 result.template.status 读取构建状态。地域支持重复请求去重时，在 24 小时内重试同一次创建可复用 client_token。",
-    "ListTemplates": "返回授权范围内的二代普通模板及 Layer；单个条目的 status 表示读取该条目时的构建状态。",
-    "UpdateTemplate": "只可更新二代普通模板。qos 须单独提交。配置对象递归合并，省略保留，允许 None 的字段清除覆盖，数组整体替换。构建受理后查 result.template.status；构建成功后新配置才对新实例生效。",
-    "CreateSnapshot": "为升级前已创建的二代实例新拍快照时，地域服务可能根据实例最初的创建方式拒绝请求。这项限制还没有在新版服务上测实。查询和删除已有快照按快照所属 Team 和权限处理。snapshot_retention 指定本次快照的保留秒数，省略时使用地域默认值。",
-    "ListSnapshots": "用相同的 Team 和筛选条件读取下一页，`pages.next_items()` 返回本页快照列表。",
-    "CreateVolume": "需要且仅能选择一种存储配置。role 用于 OSS、Agentic Bucket 或 AgenticFS；vpc_config 用于 AgenticFS 或 JuiceFS。挂载时使用卷名称。",
-    "UpdateVolume": "仅 AVAILABLE 或 ERROR 状态可更新。role、vpc_config 省略表示保留，显式 None 可清除。提供 VPC 或存储对象会整体替换该对象。",
-    "DeleteWarmPool": "删除在后台完成。需要等待时，用同一 Team 和模板调用 WarmPool.get_info，直到返回 WarmPoolNotFound。服务给出的建议等待时间可从 result.api_metadata.headers.get(\"retry-after\") 读取。",
-    "DescribeWarmPool": "在详情中读取 ready、target_capacity、current_error 等运行数据；列表仅返回配置摘要。",
+# Additional Python input rules that cannot be read from an individual schema field.
+INPUT_GROUPS = {
+    "CreateSandbox": "从 `template_id`、`template_name`、`snapshot_id`、`snapshot_name` 中选择一项。",
+    "UpdateSandbox": "`timeout`、`idle_timeout`、`network`、`volume_mounts` 至少传一项。",
+    "UpdateTeamQuota": "至少传一项配额。",
+    "CreateVolume": "四种存储配置任选一项。",
+}
+
+INPUT_FIELDS = {
+    ("CreateApiKey", "allowed_vpcs"): "省略、传 None 或 [] 均允许从任意 VPC 使用",
+    ("UpdateApiKey", "ip_whitelist"): "与黑名单不能同时非空。传列表时，未填或为 None 的黑名单会清空",
+    ("UpdateApiKey", "ip_blacklist"): "传列表时，未填或为 None 的白名单会清空。两份名单都未传列表时保留原值",
+    ("UpdateApiKey", "allowed_vpcs"): "省略或传 None 保留，[] 清空",
+    ("UpdateTeamQuota", "cpu"): "单位 vCPU。与 memory_size 同时传 -1 可清除两项配额",
+    ("UpdateTeamQuota", "memory_size"): "单位 MB",
+    ("UpdateTeamQuota", "scaling_cpu_per_minute"): "每分钟可新增的 vCPU 核数。0 禁止增加，-1 使用账号共享额度，省略或传 None 保留",
+    ("CreateSandbox", "snapshot_name"): "格式 `TeamName/name[:tag]`",
+    ("CreateSandbox", "sandbox_id"): "自定义实例 ID",
+    ("CreateSandbox", "timeout"): "总时长（秒）。省略或传 0 时使用地域默认值，1 至 59 按 60 秒计算",
+    ("CreateSandbox", "idle_timeout"): "空闲时长（秒），须小于实际总时长",
+    ("CreateSandbox", "paused_retention"): "暂停后的保留秒数",
+    ("CreateSandbox", "metadata"): "自定义键值，不能使用平台保留键",
+    ("ListSandboxes", "state"): "按状态筛选，例如 `[\"terminated\"]`",
+    ("UpdateSandbox", "sandbox_id"): "该团队使用本版接口创建且正在运行的实例 ID",
+    ("UpdateSandbox", "timeout"): "总时长（秒）。1 至 59 按 60 秒计算",
+    ("UpdateSandbox", "idle_timeout"): "空闲时长（秒），须小于实际总时长。None 取消空闲超时",
+    ("UpdateSandbox", "network"): "完整的新网络规则",
+    ("UpdateSandbox", "volume_mounts"): "完整挂载列表，原有项顺序不变，新卷加在末尾",
+    ("PauseSandbox", "memory"): "支持的模板可传 False，仅保存文件系统",
+    ("ConnectSandbox", "memory"): "从仅保留文件系统的暂停状态恢复时传 False",
+    ("ConnectSandbox", "timeout"): "运行秒数，仅延长剩余运行时间",
+    ("AllocateSandboxL4Endpoint", "sandbox_id"): "创建时已设置 ingress_vpc_config 的运行中实例 ID",
+    ("AllocateSandboxL4Endpoint", "internal_port"): "不能映射管理端口 49983",
+    ("AllocateSandboxL4Endpoint", "protocol"): "仅支持 TCP，大小写均可",
+    ("CreateTemplate", "name"): "团队内唯一的模板名称",
+    ("CreateTemplate", "build_config"): "image 必填。普通模板也可传 `client.Template().from_image(image)` 返回的配方",
+    ("CreateTemplate", "runtime_config"): "Layer 模板只可省略或传 None",
+    ("CreateTemplate", "template_type"): "Layer 的 build_config 仅接受 image、vpc_config、registry_config",
+    ("UpdateTemplate", "template_id"): "二代普通模板 ID",
+    ("UpdateTemplate", "runtime_config"): "省略的字段保留原值。允许为空的字段传 None 恢复默认值，列表须完整填写",
+    ("UpdateTemplate", "build_config"): "省略的字段保留原值。允许为空的字段传 None 恢复默认值，列表须完整填写",
+    ("UpdateTemplate", "qos"): "普通模板套餐。单独传入，None 恢复默认值",
+    ("CreateSnapshot", "sandbox_id"): "该团队使用本版接口创建的实例 ID",
+    ("CreateSnapshot", "snapshot_retention"): "快照保留秒数，省略时使用地域默认值",
+    ("CreateVolume", "role"): "OSS、Agentic Bucket 或 AgenticFS 使用的角色 ARN",
+    ("CreateVolume", "vpc_config"): "AgenticFS 或 JuiceFS 使用的 VPC 配置",
+    ("UpdateVolume", "volume_id"): "状态为 AVAILABLE 或 ERROR 的卷 ID",
+    ("UpdateVolume", "role"): "省略保留，None 清除",
+    ("UpdateVolume", "vpc_config"): "省略保留，None 清除。传字典时填写完整配置",
 }
 
 MODEL_NOTES = {
-    "CreateLayerTemplateBuildConfig": "registry_config.auth_config 可省略或传空字典。提供仓库认证时须同时填写 user_name 和 password。",
-    "OAuthConfiguration": "user_assertion_ref 与 user_id 互斥。authorization_state 与 callback_url 成对提供，callback_url 使用 URI。凭据归属及可访问范围由服务校验。",
-    "SandboxVolumeMount": "name 是当前 Team 下的卷名。path 使用规范化绝对路径，同一请求可多次绑定同一卷，每个目录只能出现一次。根目录、系统目录和隐藏目录禁止挂载，服务还会校验现有绑定和卷身份配置。",
+    "CreateLayerTemplateBuildConfig": "镜像仓库需要认证时，在 `registry_config[\"auth_config\"]` 中同时填写 `user_name` 和 `password`。其他情况下可省略或传空字典。",
+    "OAuthConfiguration": "`user_assertion_ref` 和 `user_id` 最多填一项。`authorization_state` 和 `callback_url` 需同时填写，后者使用 URI。",
+    "SandboxVolumeMount": "`name` 填当前 Team 的卷名，`path` 填实例内的绝对路径。同一卷可以挂到不同目录，每个目录只可使用一次。根目录、系统目录和隐藏目录不能挂载。",
     "TemplateBuildStep": (
-        "各步骤按数组顺序执行，args 的每一项都是字符串且不含 NUL。非空步骤仅适用于 linux-amd64，服务归一化后的 steps JSON 上限为 16 KiB。\n\n"
+        "按列表顺序执行。每个 `args` 都是字符串列表，字符串不能含空字符。自定义步骤只支持 `linux-amd64`，整份步骤按服务的 JSON 格式计算最多 16 KiB。\n\n"
         "| type | args 的值及顺序 |\n| --- | --- |\n"
         "| `USER` | 用户名或十进制 UID，可附同类型的组，如 `app:app` 或 `1000:1000`。可选第二项是字符串 `\"true\"` 或 `\"false\"`，控制免密 sudo。 |\n"
         "| `WORKDIR` | 一个非空路径。相对路径基于当前工作目录，初始目录为根目录。 |\n"
@@ -291,7 +327,7 @@ def render():
         raise ValueError("Every SDK method needs a documented example and an exposed POP operation")
     lines = ["""# 控制方法、参数与返回值
 
-本页介绍面向 2026-12-15 服务的 Python 0.0.1 候选版。杭州地域本次查询返回 `CloudApiError`，错误码为 `InvalidVersion`。请先确认使用的地域支持这一版本。下面给出可调用的 Python 方法和返回值的读取方式，新版服务的成功返回仍待实测。
+这些方法适用于 Python SDK 0.0.1 候选版。请使用已开放 `2026-12-15` API 的地域。若遇到 `InvalidVersion`，可先用团队列表检查地域支持情况。[检查地域](README.md#判断地域是否提供此版本)
 
 ```python
 import os
@@ -301,13 +337,17 @@ from agent_sandbox_sdk import AgentSandbox
 client = AgentSandbox(endpoint=os.environ["SANDBOX_POP_ENDPOINT"])
 ```
 
-示例中的 ID 请替换成自己有权访问的资源。使用模板时，`image` 是可用的镜像地址。创建 OSS 卷时可传 `oss_volume_config={"bucket_name": "你的存储桶名称", "endpoint": "oss-cn-hangzhou.aliyuncs.com"}`，并把 `role_arn` 换为用于挂载的角色 ARN。配额示例的 `cpu_limit` 和 `memory_limit_mb` 分别以 vCPU 和 MB 为单位。
+把示例中的资源 ID 和镜像地址 `image` 换成自己的值。创建 OSS 卷时，`oss_volume_config={"bucket_name": "你的存储桶名称", "endpoint": "oss-cn-hangzhou.aliyuncs.com"}`，`role_arn` 是用于挂载的角色 ARN。设置配额时，`cpu_limit` 以 vCPU 为单位，`memory_limit_mb` 以 MB 为单位。
 
-同步调用使用 `client.Team` 等入口，异步调用使用 `await client.AsyncTeam.get_info(...)` 等入口。两种模式的 `list(...)` 都直接返回分页器。用 `pages.next_items()` 或 `await pages.next_items()` 读取一页，用 `pages.has_next` 判断是否继续。
+异步查询用 `await client.AsyncTeam.get_info(...)`。同步和异步的 `list(...)` 都直接返回分页器 `pages`。用 `pages.has_next` 判断是否还有下一页。
 
-所有方法还接受 `request_timeout`（单次请求超时秒数）和 `api_headers`（附加请求头）。服务拒绝请求时，捕获 `CloudApiError` 并读取 `exc.code`。服务若要求稍后重试，可从 `exc.headers.get("retry-after")` 读取建议等待时间。支持 `client_token` 的创建操作在重试同一次请求时复用原值。写入结果未知时，先查询资源再决定是否重试。
+| 分页方法 | 入参 | 出参 |
+| --- | --- | --- |
+| `pages.next_items()`，异步为 `await pages.next_items()` | `request_timeout`、`api_headers`（均可省略） | 本页记录列表。例如 `Team.list` 对应 `list[TeamInfo]`。 |
 
-表中的字段使用 Python 名称。嵌套配置用字典传入，`env_vars` 和 `metadata` 中自定义的键保持原样。表中的结构名可以在页末查到。用 Python 整数传递 `max_results` 等整数字段。`UNSET` 表示服务省略了可选值，`None` 表示明确返回了空值。API Key、实例访问令牌和流量令牌请妥善保管。"""]
+各方法还可传 `request_timeout`（请求超时秒数）和 `api_headers`（请求头字典）。支持 `client_token` 的地域允许在 24 小时内对同一次创建使用相同值和参数重试。
+
+嵌套配置用字典填写，字段见页末。`env_vars` 和 `metadata` 中自定义的键保持原样。返回值为 `UNSET` 表示该字段缺省，`None` 表示该字段为空。"""]
     used = set()
     groups = ["Team", "ApiKey", "Quota", "Sandbox", "Template", "Snapshot", "Volume", "TemplateCache", "WarmPool"]
     for resource in groups:
@@ -318,31 +358,40 @@ client = AgentSandbox(endpoint=os.environ["SANDBOX_POP_ENDPOINT"])
                 continue
             _, _, path_item, op = operations[action]
             used.update(used_schemas(op))
-            lines.extend(["", f"### `{group}.{method}`", ""])
+            lines.extend(["", f"### `{group}.{method}`", "", ("**入参**　" + INPUT_GROUPS.get(action, "")).rstrip()])
+            lines.extend(["", "| Python 参数 | 类型或子结构 | 填写条件 | 含义与限制 |", "| --- | --- | --- | --- |"])
+            for name, wire, _, typ, required, limits in root_parameters(path_item, op, components):
+                if wire in NULL_INPUTS.get(action, set()) and "None" not in typ:
+                    typ += " / None"
+                if action == "CreateTemplate" and name == "build_config":
+                    typ += " / FinalTemplateRecipe"
+                meaning = INPUT_FIELDS.get((action, name))
+                if meaning:
+                    limits = meaning if limits == "—" else f"{meaning}。{limits}"
+                lines.append(f"| `{name}` | `{typ}` | {required} | {limits} |")
+            if action == "UpdateApiKey":
+                lines.append("| `empty_body` | `bool` | 可省 | 单独传 True 清空全部 IP 和 VPC 来源限制 |")
+
             example = f"client.{group}.{method}({args})"
             if method == "list":
+                output_fields = [f"item.{ROW[group]}"]
                 sample = f"pages = {example}\nitems = pages.next_items()\nprint([item.{ROW[group]} for item in items])"
             elif action in {"CreateSandbox", "ConnectSandbox"}:
+                output_fields = ["sb.sandbox_id", "sb.result.sandbox.state"]
                 sample = f"sb = {example}\nprint(sb.sandbox_id, sb.result.sandbox.state)"
                 returns = "Sandbox"
             else:
                 if returns == "OperationSuccessResult":
                     read = 'dict(result)'
-                elif "Sandbox" in action:
-                    read = "result.host, result.port" if action == "AllocateSandboxL4Endpoint" else "result.sandbox_id, result.state"
+                    output_fields = ["result.code", "result.message", "result.request_id"]
                 else:
-                    read = READ[group]
+                    read = "result.host, result.port" if action == "AllocateSandboxL4Endpoint" else READ[group]
+                    output_fields = read.split(", ")
                 sample = f"result = {example}\nprint({read})"
-            lines.extend(["```python", sample, "```", "", f"**Python 返回**　`{returns}`。"])
-            lines.extend(["", "| Python 参数 | 类型或子结构 | 填写条件 | 取值限制 |", "| --- | --- | --- | --- |"])
-            for name, wire, _, typ, required, limits in root_parameters(path_item, op, components):
-                if wire in NULL_INPUTS.get(action, set()) and "None" not in typ:
-                    typ += " / None"
-                lines.append(f"| `{name}` | `{typ}` | {required} | {limits} |")
-            if action == "UpdateApiKey":
-                lines.append("| `empty_body` | `bool` | 可省 | 单独传 True 清空全部 IP 和 VPC 来源限制 |")
-            if action in NOTES:
-                lines.extend(["", NOTES[action]])
+            output_fields.extend(EXTRA_OUTPUT_FIELDS.get(action, ()))
+            fields_text = "、".join(f"`{field}`" for field in output_fields)
+            fields_label = "`pages.next_items()` 返回本页列表，每项可读取" if method == "list" else "可读取"
+            lines.extend(["", f"**出参**　`{returns}`。{fields_label} {fields_text}。", "", "```python", sample, "```"])
     lines.extend(["", "## 嵌套字段", "", "输入示例中的配置按字典填写，返回对象用属性读取。表中必填表示使用这项配置时需要提供该字段。"])
     pending = sorted(used)
     while pending:

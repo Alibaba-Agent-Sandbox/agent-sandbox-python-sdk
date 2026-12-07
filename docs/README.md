@@ -1,6 +1,6 @@
 # 使用 Agent Sandbox Python SDK 0.0.1
 
-本指南适用于面向阿里云 `2026-12-15` API 的候选 SDK。请使用 Python 3.10 或更高版本。可通过 `help(client.Team.create)` 查看当前安装包接受的参数，本版本的团队名称参数为 `name`。[安装步骤](../README.md#从候选源码安装) · [从 preview 升级](versions.md)
+用 Python 3.10 或更高版本，在支持 `2026-12-15` API 的地域使用 0.0.1 候选版。[安装步骤](../README.md#从候选源码安装) · [从 preview 升级](versions.md)
 
 ## 从模板创建实例、写文件和执行命令
 
@@ -25,13 +25,13 @@ finally:
     sb.kill()
 ```
 
-命令成功时打印 `ready`。创建来源可以在 `template_id`、`template_name`、`snapshot_id` 或 `snapshot_name` 中任选一个。`finally` 删除这个实例，模板可以继续使用。
+命令成功时打印 `ready`。`finally` 删除本次创建的实例，模板可继续使用。
 
-要访问已有实例，用 `sb = client.Sandbox.connect(sandbox_id, team_id=team_id)`。当标准地域服务返回实例信息并能提供 envd 版本时，即可使用 `sb.commands`、`sb.files`、`sb.pty`。异步代码通过 `await client.AsyncSandbox.connect(...)` 连接，然后用 `await sb.commands.run(...)` 执行命令。自定义地址或暂时无法连接 envd 时，请参考数据操作指南。[连接到实例](data.md) · [判断实例状态](sandbox-states.md)
+已有实例可用 `sb = client.Sandbox.connect(sandbox_id, team_id=team_id)` 连接，然后用 `sb.commands`、`sb.files` 和 `sb.pty` 操作。异步代码用 `await client.AsyncSandbox.connect(...)` 和 `await sb.commands.run(...)`。若命令或文件方法抛出 `DataConnectionUnavailable`，请查看实例连接设置。[连接到实例](data.md) · [判断实例状态](sandbox-states.md)
 
 ## 查询团队
 
-在有 `sandbox:ListTeams` 权限的 RAM 身份下，用上一节的客户端读取可见团队的 ID 和名称。
+使用具有 `sandbox:ListTeams` 权限的 RAM 身份，可列出有权查看的团队 ID 和名称。
 
 ```python
 pages = client.Team.list(max_results=10)
@@ -44,7 +44,7 @@ while pages.has_next:
 
 ### 判断地域是否提供此版本
 
-下面是在杭州用有权列出 Team 的 RAM 身份运行这个版本时实际收到的错误。
+下面是在杭州查询团队列表时收到的错误。
 
 ```python
 from agent_sandbox_sdk import AgentSandbox, CloudApiError
@@ -60,19 +60,19 @@ except CloudApiError as exc:
 ('CloudApiError', 400, 'InvalidVersion')
 ```
 
-看到 `InvalidVersion` 时，请核实地域的 `2026-12-15` 服务可用性。仍使用旧地域服务的应用可留在 preview。
+若所选地域尚未开放此版本，可继续使用 preview。
 
 ## 参数与错误
 
 使用 `client.Sandbox` 和 `client.Template` 管理实例和模板。`Team`、`ApiKey` 和 `Quota` 分别管理团队、团队凭据和配额。`Volume`、`Snapshot`、`TemplateCache` 和 `WarmPool` 分别管理存储卷、快照、模板缓存和预热池。每组都提供对应的 `Async` 入口。[逐方法参数和返回值](control.md)
 
-参数使用下划线命名，例如 `team_id`、`template_id` 和 `name`。可选参数省略时不发送。只有支持空值的字段才能显式传 `None`。对单次控制调用，可通过 `request_timeout` 设置客户端超时（秒），通过 `api_headers` 提供额外请求头。
+参数使用下划线命名，如 `team_id`、`template_id`。只有标注可为空的参数才接受 `None`。每次调用可用 `request_timeout` 设置超时秒数，用 `api_headers` 添加请求头。
 
 失败时，`CloudApiError` 提供服务返回的 `code` 和 `request_id`。写操作超时后，请先查询资源状态。对于支持 `client_token` 的操作，重试同一请求应使用原来的值和相同参数。
 
 ## 上传本地文件
 
-下面的 `sb` 是已连接到 envd 的实例。`local_path` 指向本机文件，`remote_path` 指向实例内有写权限的位置。`FileContent.open` 在上传期间保持文件打开，退出 `with` 后关闭。
+下面的 `sb` 来自 `Sandbox.create` 或 `Sandbox.connect`。`local_path` 是本机文件路径，`remote_path` 是实例内可写的目标路径。
 
 ```python
 from agent_sandbox_sdk import FileContent

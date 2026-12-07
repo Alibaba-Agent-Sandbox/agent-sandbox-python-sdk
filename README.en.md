@@ -4,11 +4,11 @@
 
 Create an Alibaba Cloud Agent Sandbox from a ready template to run commands, work with files, or open a terminal from Python. Use `client.Sandbox` for synchronous code and `client.AsyncSandbox` for asynchronous code.
 
-The `0.0.1` candidate targets the Alibaba Cloud Sandbox `2026-12-15` control API. Confirm availability in your region. The Hangzhou service has returned `InvalidVersion` when listing teams with this version. The preview on `main` supports the current Express service. [Preview SDK](https://github.com/Alibaba-Agent-Sandbox/agent-sandbox-python-sdk/tree/main)
+The `0.0.1` candidate targets the Alibaba Cloud Sandbox `2026-12-15` control API. If your region returns `InvalidVersion`, use the preview on `main`. [Preview SDK](https://github.com/Alibaba-Agent-Sandbox/agent-sandbox-python-sdk/tree/main)
 
 ## Install the candidate from source
 
-Use Python 3.10 or later. Run these commands in Bash from the candidate source directory containing `pyproject.toml`. The last line prints the installed package version, `0.0.1`. [Candidate source](https://github.com/Alibaba-Agent-Sandbox/agent-sandbox-python-sdk/tree/feat/target-openapi-20261215)
+Use Python 3.10 or later. Run these commands from the candidate source directory. The last command prints `0.0.1`. [Candidate source](https://github.com/Alibaba-Agent-Sandbox/agent-sandbox-python-sdk/tree/feat/target-openapi-20261215)
 
 ```bash
 python3 -m venv .venv
@@ -40,7 +40,7 @@ finally:
     sb.kill()
 ```
 
-On success the command prints `Hello from the sandbox!`. The `finally` block releases the instance. When using the standard regional endpoint, the SDK automatically queries the instance's envd version. After connecting to an existing instance with `client.Sandbox.connect(...)`, use the same command, file, and terminal methods. [Connections and data operations (Chinese)](docs/data.md)
+The command prints `Hello from the sandbox!`, and `sb.kill()` releases the instance. At a standard regional endpoint, use the same command and file methods after calling `client.Sandbox.connect(...)` on an existing instance. [Connections and data operations (Chinese)](docs/data.md)
 
 ## Documentation and contributing
 
