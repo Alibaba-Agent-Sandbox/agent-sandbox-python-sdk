@@ -1,0 +1,738 @@
+{
+  "target_openapi_sha256": "975a5c6fc57a4cb2681defcb11b06ea3768c1d6189b1ac3184aa0f51dd9cd170",
+  "controls": 46,
+  "sync_async_signatures_compared": 92,
+  "identical_signatures": true,
+  "declaration_comparison": {
+    "AgenticBucketVolumeConfigInfo": [
+      "agentic_bucket",
+      "bucket_name",
+      "endpoint"
+    ],
+    "ApiKeyCreateResult": [
+      "code",
+      "message",
+      "request_id"
+    ],
+    "ApiKeyGetResult": [
+      "code",
+      "message",
+      "request_id"
+    ],
+    "ApiKeyResetResult": [
+      "code",
+      "message",
+      "request_id"
+    ],
+    "ApiKeyUpdateResult": [
+      "code",
+      "message",
+      "request_id"
+    ],
+    "JuiceFSVolumeConfigInfo": [
+      "name",
+      "base_url"
+    ],
+    "L4EndpointAllocateResult": [
+      "code",
+      "message",
+      "request_id"
+    ],
+    "OSSVolumeConfigInfo": [
+      "endpoint"
+    ],
+    "QuotaGetResult": [
+      "request_id",
+      "code",
+      "message"
+    ],
+    "QuotaUpdateResult": [
+      "usage",
+      "request_id",
+      "code",
+      "message"
+    ],
+    "SandboxConnectionInfo": [
+      "team_id",
+      "state",
+      "on_timeout",
+      "auto_resume",
+      "domain",
+      "access_token"
+    ],
+    "SandboxConnectionResult": [
+      "code",
+      "message",
+      "request_id"
+    ],
+    "SandboxInfo": [
+      "sandbox_id",
+      "team_id",
+      "state",
+      "on_timeout",
+      "auto_resume"
+    ],
+    "SandboxPage": [
+      "code",
+      "message",
+      "request_id",
+      "max_results"
+    ],
+    "SandboxResult": [
+      "code",
+      "message",
+      "request_id"
+    ],
+    "SnapshotCreateResult": [
+      "code",
+      "message",
+      "request_id"
+    ],
+    "SnapshotGetResult": [
+      "code",
+      "message",
+      "request_id"
+    ],
+    "TeamCreateResult": [
+      "code",
+      "message",
+      "request_id"
+    ],
+    "TeamGetResult": [
+      "code",
+      "message",
+      "request_id"
+    ],
+    "TeamUpdateResult": [
+      "code",
+      "message",
+      "request_id"
+    ],
+    "TemplateCacheCreateResult": [
+      "code",
+      "message",
+      "request_id"
+    ],
+    "TemplateCacheGetResult": [
+      "code",
+      "message",
+      "request_id"
+    ],
+    "TemplateCreateResult": [
+      "code",
+      "message",
+      "request_id"
+    ],
+    "TemplateGetResult": [
+      "code",
+      "message",
+      "request_id"
+    ],
+    "TemplateInfo": [
+      "name",
+      "team_id",
+      "status",
+      "resource_tags"
+    ],
+    "TemplateUpdateResult": [
+      "code",
+      "message",
+      "request_id"
+    ],
+    "VolumeCreateResult": [
+      "code",
+      "message",
+      "request_id"
+    ],
+    "VolumeGetResult": [
+      "code",
+      "message",
+      "request_id"
+    ],
+    "VolumeUpdateResult": [
+      "code",
+      "message",
+      "request_id"
+    ],
+    "WarmPoolCreateResult": [
+      "code",
+      "message",
+      "request_id"
+    ],
+    "WarmPoolGetResult": [
+      "code",
+      "message",
+      "request_id"
+    ],
+    "WarmPoolPage": [
+      "next_token"
+    ],
+    "WarmPoolUpdateResult": [
+      "code",
+      "message",
+      "request_id"
+    ]
+  },
+  "declaration_fields_changed": 102,
+  "scope": "Read-only public contract and locally installed wheels. Preview service observations are from existing evidence. No December success is asserted.",
+  "control_review": {
+    "Sandbox.allocate_l4_endpoint": {
+      "operation": "AllocateSandboxL4Endpoint",
+      "finding": "Team Key vs RAM permission to allocate; the nested model always has the same attributes"
+    },
+    "Sandbox.connect": {
+      "operation": "ConnectSandbox",
+      "finding": "Team credentials, memory=False, idle/timeout, SandboxConnectionInfo and routing"
+    },
+    "ApiKey.create": {
+      "operation": "CreateApiKey",
+      "finding": "team_id/team_qos, common response fields"
+    },
+    "Sandbox.create": {
+      "operation": "CreateSandbox",
+      "finding": "Team credentials/lookup, qualified source, idle and pause options, tags, Oauth, layers, client_token, SandboxConnectionInfo, command/file/terminal binding"
+    },
+    "Snapshot.create": {
+      "operation": "CreateSnapshot",
+      "finding": "source ID, client_token, retention, common response fields"
+    },
+    "Team.create": {
+      "operation": "CreateTeam",
+      "finding": "qos (input/output), common response fields"
+    },
+    "Template.create": {
+      "operation": "CreateTemplate",
+      "finding": "client_token, required/optional properties of result.template, conditional qos, common response fields"
+    },
+    "TemplateCache.create": {
+      "operation": "CreateTemplateCache",
+      "finding": "common response fields"
+    },
+    "Volume.create": {
+      "operation": "CreateVolume",
+      "finding": "nested storage config return fields, common response fields"
+    },
+    "WarmPool.create": {
+      "operation": "CreateWarmPool",
+      "finding": "common response fields"
+    },
+    "ApiKey.delete": {
+      "operation": "DeleteApiKey",
+      "finding": "RAM read permission, dictionary receipt"
+    },
+    "Sandbox.kill": {
+      "operation": "DeleteSandbox",
+      "finding": "Team credentials, acknowledgement dictionary"
+    },
+    "Snapshot.delete": {
+      "operation": "DeleteSnapshot",
+      "finding": "expired ID per target description, dictionary receipt"
+    },
+    "Team.delete": {
+      "operation": "DeleteTeam",
+      "finding": "dictionary receipt"
+    },
+    "Quota.delete": {
+      "operation": "DeleteTeamQuota",
+      "finding": "dictionary receipt"
+    },
+    "Template.delete": {
+      "operation": "DeleteTemplate",
+      "finding": "RAM read permission, dictionary receipt"
+    },
+    "TemplateCache.delete": {
+      "operation": "DeleteTemplateCache",
+      "finding": "dictionary receipt"
+    },
+    "Volume.delete": {
+      "operation": "DeleteVolume",
+      "finding": "dictionary receipt"
+    },
+    "WarmPool.delete": {
+      "operation": "DeleteWarmPool",
+      "finding": "dictionary receipt"
+    },
+    "ApiKey.get_info": {
+      "operation": "DescribeApiKey",
+      "finding": "team_id/team_qos, common response fields"
+    },
+    "TemplateCache.get_info": {
+      "operation": "DescribeTemplateCache",
+      "finding": "common response fields"
+    },
+    "WarmPool.get_info": {
+      "operation": "DescribeWarmPool",
+      "finding": "common response fields"
+    },
+    "Sandbox.get_info": {
+      "operation": "GetSandbox",
+      "finding": "Team credentials, state/404; SandboxInfo, sparse fields and raw units"
+    },
+    "Snapshot.get_info": {
+      "operation": "GetSnapshot",
+      "finding": "common response fields"
+    },
+    "Team.get_info": {
+      "operation": "GetTeam",
+      "finding": "qos (output), common response fields"
+    },
+    "Quota.get_info": {
+      "operation": "GetTeamQuota",
+      "finding": "common three response fields"
+    },
+    "Template.get_info": {
+      "operation": "GetTemplate",
+      "finding": "ordinary qos and type, response fields"
+    },
+    "Volume.get_info": {
+      "operation": "GetVolume",
+      "finding": "nested storage config return fields, common response fields"
+    },
+    "ApiKey.list": {
+      "operation": "ListApiKeys",
+      "finding": "max_results, cursor, counters, item.team_id/team_qos"
+    },
+    "Quota.list": {
+      "operation": "ListQuota",
+      "finding": "no user-visible difference found"
+    },
+    "Sandbox.list": {
+      "operation": "ListSandboxes",
+      "finding": "Team credentials, state filters and item/status fields including future and terminated records, resource_tags, template_id, cursor/max_results, common response fields"
+    },
+    "Snapshot.list": {
+      "operation": "ListSnapshots",
+      "finding": "item.team_id, cursor scope"
+    },
+    "Team.list": {
+      "operation": "ListTeams",
+      "finding": "qos (input/output), cursor/counters/total"
+    },
+    "TemplateCache.list": {
+      "operation": "ListTemplateCache",
+      "finding": "item.team_id"
+    },
+    "Template.list": {
+      "operation": "ListTemplates",
+      "finding": "cursor, max_results, ordinary qos and type, result template fields"
+    },
+    "Volume.list": {
+      "operation": "ListVolumes",
+      "finding": "item.team_id and nested storage config fields"
+    },
+    "WarmPool.list": {
+      "operation": "ListWarmPools",
+      "finding": "item.team_id; end cursor"
+    },
+    "Sandbox.pause": {
+      "operation": "PauseSandbox",
+      "finding": "Team credentials, memory=False, acknowledgement dictionary"
+    },
+    "ApiKey.reset": {
+      "operation": "ResetApiKey",
+      "finding": "RAM read permission, team_id/team_qos, common response fields"
+    },
+    "ApiKey.update": {
+      "operation": "UpdateApiKey",
+      "finding": "RAM read permission, team_id/team_qos, common response fields"
+    },
+    "Sandbox.update": {
+      "operation": "UpdateSandbox",
+      "finding": "Team credentials, Team/source, grouped changes, idle, mounts, paused error, SandboxInfo and sparse update"
+    },
+    "Team.update": {
+      "operation": "UpdateTeam",
+      "finding": "qos (input/output), common response fields"
+    },
+    "Quota.update": {
+      "operation": "UpdateTeamQuota",
+      "finding": "memory_size, usage, common response fields"
+    },
+    "Template.update": {
+      "operation": "UpdateTemplate",
+      "finding": "RAM read permission, qos and 30 independently checked nullable paths plus nullable qos; result.template fields, common response fields"
+    },
+    "Volume.update": {
+      "operation": "UpdateVolume",
+      "finding": "separate nullable role and VPC config parameters, nested storage config and common response fields"
+    },
+    "WarmPool.update": {
+      "operation": "UpdateWarmPool",
+      "finding": "common response fields"
+    }
+  },
+  "data_helpers_review": {
+    "sb.is_running": "unchanged signature, native implementation and return type; cloud data availability after control create/connect is covered in the Sandbox section",
+    "sb.download_url": "unchanged signature, native implementation and return type; cloud data availability after control create/connect is covered in the Sandbox section",
+    "sb.upload_url": "unchanged signature, native implementation and return type; cloud data availability after control create/connect is covered in the Sandbox section",
+    "sb.get_host": "unchanged signature, native implementation and return type; cloud data availability after control create/connect is covered in the Sandbox section",
+    "sb.commands.list": "unchanged signature, native implementation and return type; cloud data availability after control create/connect is covered in the Sandbox section",
+    "sb.commands.kill": "unchanged signature, native implementation and return type; cloud data availability after control create/connect is covered in the Sandbox section",
+    "sb.commands.send_stdin": "unchanged signature, native implementation and return type; cloud data availability after control create/connect is covered in the Sandbox section",
+    "sb.commands.close_stdin": "unchanged signature, native implementation and return type; cloud data availability after control create/connect is covered in the Sandbox section",
+    "sb.commands.run": "unchanged signature, native implementation and return type; cloud data availability after control create/connect is covered in the Sandbox section",
+    "sb.commands.connect": "unchanged signature, native implementation and return type; cloud data availability after control create/connect is covered in the Sandbox section",
+    "sb.pty.kill": "unchanged signature, native implementation and return type; cloud data availability after control create/connect is covered in the Sandbox section",
+    "sb.pty.send_stdin": "unchanged signature, native implementation and return type; cloud data availability after control create/connect is covered in the Sandbox section",
+    "sb.pty.create": "unchanged signature, native implementation and return type; cloud data availability after control create/connect is covered in the Sandbox section",
+    "sb.pty.connect": "unchanged signature, native implementation and return type; cloud data availability after control create/connect is covered in the Sandbox section",
+    "sb.pty.resize": "unchanged signature, native implementation and return type; cloud data availability after control create/connect is covered in the Sandbox section",
+    "sb.files.read": "unchanged signature, native implementation and return type; cloud data availability after control create/connect is covered in the Sandbox section",
+    "sb.files.write": "unchanged signature, native implementation and return type; cloud data availability after control create/connect is covered in the Sandbox section",
+    "sb.files.write_files": "unchanged signature, native implementation and return type; cloud data availability after control create/connect is covered in the Sandbox section",
+    "sb.files.list": "unchanged signature, native implementation and return type; cloud data availability after control create/connect is covered in the Sandbox section",
+    "sb.files.exists": "unchanged signature, native implementation and return type; cloud data availability after control create/connect is covered in the Sandbox section",
+    "sb.files.get_info": "unchanged signature, native implementation and return type; cloud data availability after control create/connect is covered in the Sandbox section",
+    "sb.files.remove": "unchanged signature, native implementation and return type; cloud data availability after control create/connect is covered in the Sandbox section",
+    "sb.files.rename": "unchanged signature, native implementation and return type; cloud data availability after control create/connect is covered in the Sandbox section",
+    "sb.files.make_dir": "unchanged signature, native implementation and return type; cloud data availability after control create/connect is covered in the Sandbox section",
+    "sb.files.watch_dir": "unchanged signature, native implementation and return type; cloud data availability after control create/connect is covered in the Sandbox section",
+    "CommandHandle.disconnect": "unchanged signature, native implementation and return type; cloud data availability after control create/connect is covered in the Sandbox section",
+    "CommandHandle.wait": "unchanged signature, native implementation and return type; cloud data availability after control create/connect is covered in the Sandbox section",
+    "CommandHandle.kill": "unchanged signature, native implementation and return type; cloud data availability after control create/connect is covered in the Sandbox section",
+    "CommandHandle.send_stdin": "unchanged signature, native implementation and return type; cloud data availability after control create/connect is covered in the Sandbox section",
+    "CommandHandle.close_stdin": "unchanged signature, native implementation and return type; cloud data availability after control create/connect is covered in the Sandbox section",
+    "WatchHandle.stop": "unchanged signature, native implementation and return type; cloud data availability after control create/connect is covered in the Sandbox section",
+    "WatchHandle.get_new_events": "unchanged signature, native implementation and return type; cloud data availability after control create/connect is covered in the Sandbox section",
+    "FileStreamReader.close": "unchanged signature, native implementation and return type; cloud data availability after control create/connect is covered in the Sandbox section",
+    "AsyncFileStreamReader.aclose": "unchanged signature, native implementation and return type; cloud data availability after control create/connect is covered in the Sandbox section",
+    "WriteInfo.from_dict": "unchanged signature, native implementation and return type; cloud data availability after control create/connect is covered in the Sandbox section",
+    "CloudPaginator.next_items": "unchanged public method; per-resource cursor/page/metadata differences covered in table",
+    "Template.from_image": "unchanged signature, native implementation and return type; cloud data availability after control create/connect is covered in the Sandbox section",
+    "TemplateRecipe.run_cmd": "unchanged signature, native implementation and return type; cloud data availability after control create/connect is covered in the Sandbox section",
+    "TemplateRecipe.set_user": "unchanged signature, native implementation and return type; cloud data availability after control create/connect is covered in the Sandbox section",
+    "TemplateRecipe.set_workdir": "unchanged signature, native implementation and return type; cloud data availability after control create/connect is covered in the Sandbox section",
+    "TemplateRecipe.set_envs": "unchanged signature, native implementation and return type; cloud data availability after control create/connect is covered in the Sandbox section",
+    "TemplateRecipe.set_start_cmd": "unchanged signature, native implementation and return type; cloud data availability after control create/connect is covered in the Sandbox section",
+    "TemplateRecipe.set_ready_cmd": "unchanged signature, native implementation and return type; cloud data availability after control create/connect is covered in the Sandbox section",
+    "FileContent.from_path": "unchanged signature, native implementation and return type; cloud data availability after control create/connect is covered in the Sandbox section",
+    "FileContent.from_base64": "unchanged signature, native implementation and return type; cloud data availability after control create/connect is covered in the Sandbox section",
+    "FileContent.open": "unchanged signature, native implementation and return type; cloud data availability after control create/connect is covered in the Sandbox section"
+  },
+  "changed_exports": [
+    "PreviewTeamKeyError removed"
+  ],
+  "input_comparison": {
+    "control_cases_per_package": 62,
+    "cases": [
+      {
+        "input": "CreateTeam-qos",
+        "preview": false,
+        "target": true
+      },
+      {
+        "input": "UpdateTeam-qos",
+        "preview": false,
+        "target": true
+      },
+      {
+        "input": "ListTeams-qos",
+        "preview": false,
+        "target": true
+      },
+      {
+        "input": "page-1",
+        "preview": true,
+        "target": true
+      },
+      {
+        "input": "page-100",
+        "preview": true,
+        "target": true
+      },
+      {
+        "input": "page-101",
+        "preview": false,
+        "target": true
+      },
+      {
+        "input": "page-2147483648",
+        "preview": false,
+        "target": false
+      },
+      {
+        "input": "sandbox-token",
+        "preview": false,
+        "target": true
+      },
+      {
+        "input": "template-token",
+        "preview": false,
+        "target": true
+      },
+      {
+        "input": "snapshot-token",
+        "preview": false,
+        "target": true
+      },
+      {
+        "input": "snapshot retention",
+        "preview": false,
+        "target": true
+      },
+      {
+        "input": "create-idle_timeout",
+        "preview": false,
+        "target": true
+      },
+      {
+        "input": "create-paused_retention",
+        "preview": false,
+        "target": true
+      },
+      {
+        "input": "create-resource_tags",
+        "preview": false,
+        "target": true
+      },
+      {
+        "input": "create-layer_template_mounts",
+        "preview": false,
+        "target": true
+      },
+      {
+        "input": "create-oauth",
+        "preview": false,
+        "target": true
+      },
+      {
+        "input": "create-on_timeout",
+        "preview": false,
+        "target": true
+      },
+      {
+        "input": "create-auto_resume",
+        "preview": false,
+        "target": true
+      },
+      {
+        "input": "snapshot-uuid",
+        "preview": false,
+        "target": true
+      },
+      {
+        "input": "template-uuid",
+        "preview": false,
+        "target": true
+      },
+      {
+        "input": "memory-false-pause",
+        "preview": false,
+        "target": true
+      },
+      {
+        "input": "memory-false-connect",
+        "preview": false,
+        "target": true
+      },
+      {
+        "input": "update-timer-and-network",
+        "preview": false,
+        "target": true
+      },
+      {
+        "input": "update-idle-none",
+        "preview": false,
+        "target": true
+      },
+      {
+        "input": "update-append-volume",
+        "preview": false,
+        "target": true
+      },
+      {
+        "input": "list-tag",
+        "preview": false,
+        "target": true
+      },
+      {
+        "input": "list-template",
+        "preview": false,
+        "target": true
+      },
+      {
+        "input": "list-state",
+        "preview": false,
+        "target": true
+      },
+      {
+        "input": "nullable runtime_config",
+        "preview": false,
+        "target": true
+      },
+      {
+        "input": "nullable build_config",
+        "preview": false,
+        "target": true
+      },
+      {
+        "input": "nullable qos",
+        "preview": false,
+        "target": true
+      },
+      {
+        "input": "nullable runtime_config.cpu",
+        "preview": false,
+        "target": true
+      },
+      {
+        "input": "nullable runtime_config.memory_size",
+        "preview": false,
+        "target": true
+      },
+      {
+        "input": "nullable runtime_config.disk_size",
+        "preview": false,
+        "target": true
+      },
+      {
+        "input": "nullable runtime_config.allow_internet_access",
+        "preview": false,
+        "target": true
+      },
+      {
+        "input": "nullable runtime_config.allowed_vpcs",
+        "preview": false,
+        "target": true
+      },
+      {
+        "input": "nullable runtime_config.egress_vpc_config",
+        "preview": false,
+        "target": true
+      },
+      {
+        "input": "nullable runtime_config.egress_vpc_config.vpc_id",
+        "preview": false,
+        "target": true
+      },
+      {
+        "input": "nullable runtime_config.egress_vpc_config.v_switch_ids",
+        "preview": false,
+        "target": true
+      },
+      {
+        "input": "nullable runtime_config.egress_vpc_config.security_group_id",
+        "preview": false,
+        "target": true
+      },
+      {
+        "input": "nullable runtime_config.egress_vpc_config.role",
+        "preview": false,
+        "target": true
+      },
+      {
+        "input": "nullable runtime_config.log_config",
+        "preview": false,
+        "target": true
+      },
+      {
+        "input": "nullable runtime_config.log_config.project",
+        "preview": false,
+        "target": true
+      },
+      {
+        "input": "nullable runtime_config.log_config.logstore",
+        "preview": false,
+        "target": true
+      },
+      {
+        "input": "nullable build_config.image",
+        "preview": false,
+        "target": true
+      },
+      {
+        "input": "nullable build_config.network_config",
+        "preview": false,
+        "target": true
+      },
+      {
+        "input": "nullable build_config.registry_config",
+        "preview": false,
+        "target": true
+      },
+      {
+        "input": "nullable build_config.start_command",
+        "preview": false,
+        "target": true
+      },
+      {
+        "input": "nullable build_config.ready_command",
+        "preview": false,
+        "target": true
+      },
+      {
+        "input": "nullable build_config.steps",
+        "preview": false,
+        "target": true
+      },
+      {
+        "input": "nullable build_config.install_storage_clients",
+        "preview": false,
+        "target": true
+      },
+      {
+        "input": "nullable build_config.network_config.vpc_id",
+        "preview": false,
+        "target": true
+      },
+      {
+        "input": "nullable build_config.network_config.v_switch_id",
+        "preview": false,
+        "target": true
+      },
+      {
+        "input": "nullable build_config.network_config.security_group_id",
+        "preview": false,
+        "target": true
+      },
+      {
+        "input": "nullable build_config.registry_config.auth_config",
+        "preview": false,
+        "target": true
+      },
+      {
+        "input": "nullable build_config.registry_config.cert_config",
+        "preview": false,
+        "target": true
+      },
+      {
+        "input": "nullable build_config.registry_config.auth_config.user_name",
+        "preview": false,
+        "target": true
+      },
+      {
+        "input": "nullable build_config.registry_config.auth_config.password",
+        "preview": false,
+        "target": true
+      },
+      {
+        "input": "nullable build_config.registry_config.cert_config.insecure",
+        "preview": false,
+        "target": true
+      },
+      {
+        "input": "quota-1536",
+        "preview": false,
+        "target": true
+      },
+      {
+        "input": "volume-clear-role",
+        "preview": false,
+        "target": true
+      },
+      {
+        "input": "volume-clear-vpc_config",
+        "preview": false,
+        "target": true
+      }
+    ]
+  },
+  "markdown_checks": {
+    "table_rows_including_headings": 90,
+    "tables_by_column_count": {
+      "2": 10,
+      "3": 1
+    },
+    "compiled_python_examples": 5
+  }
+}
