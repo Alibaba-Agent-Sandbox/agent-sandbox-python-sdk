@@ -2,6 +2,7 @@
 
 | Task | Current entry |
 | --- | --- |
+| Release-branch guides, distribution license and migration | [Decision](notes/implemented/process/2026-12-07-release-usage-review.md), [checks](evidence/verify/2026-12-07-release-usage-review.md) |
 | Second-generation templates, snapshot eligibility, pause receipts and terminal checks | [Decision](notes/implemented/process/2026-12-07-generation-two-migration.md), [installed SDK examples](evidence/verify/2026-12-07-generation-two-migration.md) |
 | Clarify migration outcomes and repair the installed-wheel envd probe | [Decision](notes/implemented/process/2026-12-07-migration-harness-cleanup.md), [verification](evidence/verify/2026-12-07-migration-harness-cleanup.md) |
 | Identify the installed 0.0.1 source and the aligned preview | [Decision](notes/implemented/process/2026-12-05-migration-source-selection.md), [verification](evidence/verify/2026-12-05-migration-source-selection.md) |
