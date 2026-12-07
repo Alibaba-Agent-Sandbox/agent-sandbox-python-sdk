@@ -17,7 +17,7 @@
   - `api_key`（原选填，`str`）preview 的 Team API Key，须与 `api_key_team_id` 一起传。
   - `api_key_team_id`（原选填，`str`）Team API Key 所属的 Team ID。
   - `create_api_key_if_missing`（原选填，`bool`）默认 `False`。只有传 `True` 且指定 Team 没有有效 Key 时，preview 才可自动创建 Key。
-  - `sandbox_endpoint`（原选填，`str`）preview 的 Sandbox 控制地址。0.0.1 统一使用 `endpoint` 指定地域。
+  - `sandbox_endpoint`（原选填，`str`）preview 的 Sandbox 控制地址。0.0.1 使用必填的 `endpoint`（`str`）指定地域。
 - **调整**
   - `credential`（选填，`CredentialClient`）已有 RAM 配置可沿用。preview 未传 `api_key` 时，用 RAM 凭据查找 Team 中唯一有效且可读取完整值的 Key。0.0.1 直接用 RAM 权限操作 Sandbox。移除 `PreviewTeamKeyError`。
 
@@ -74,6 +74,12 @@
   - `sb.result.sandbox.timeout`（可缺，`int`）总时长，单位为秒。
   - `sb.result.sandbox.idle_timeout`（可缺，`int`）空闲时限，单位为秒。
   - `sb.result.sandbox.paused_retention`（可缺，`int`）暂停后的保留时长，单位为秒。
+- **删除**
+  - `sb.result.sandbox.extra_fields["alias"]`（原可缺，`str | int | None`）模板别名。
+  - `sb.result.sandbox.extra_fields["clientID"]`（原可缺，`str | int | None`）客户端 ID。
+  - `sb.result.sandbox.extra_fields["envdVersion"]`（原必返，非空 `str`）实例内的 envd 版本。
+  - `sb.result.sandbox.extra_fields["memoryMB"]`（原可缺，`int | None`）原始内存容量，单位为 MiB。
+  - `sb.result.sandbox.extra_fields["diskSizeMB"]`（原可缺，`int | None`）原始磁盘容量，单位为 MiB。
 - **调整**
   - `sb`（必返，`Sandbox`）缺少 envd 版本时，preview 抛 `CloudResponseContractError`。0.0.1 在标准地域端点且实例域名同地域时自动查询版本。若仍缺版本，返回的实例可用于控制操作，`commands`、`files`、`pty`、`is_running()`、`download_url()`、`upload_url()` 抛 `DataConnectionUnavailable`。已知端口域名时 `get_host(port)` 仍可用。
   - `sb.result.request_id`（必返，`str`）请求 ID。preview 可能缺失。
@@ -85,7 +91,6 @@
   - `sb.result.sandbox.cpu`（可缺，`int | float`）vCPU 核数从仅整数扩展为可含小数。
   - `sb.result.sandbox.memory_size`（可缺，`int`）内存容量，单位为 MB。preview 仅在原始容量能精确换算为 32 位整数 MB 时返回。
   - `sb.result.sandbox.disk_size`（可缺，`int`）磁盘容量，单位为 MB。preview 仅在原始容量能精确换算为 32 位整数 MB 时返回。
-  - `sb.result.sandbox.extra_fields`（始终可读，`dict`）preview 可含 `alias`、`clientID`、`envdVersion` 和以 MiB 计的 `memoryMB`、`diskSizeMB`。0.0.1 未约定这些键。
 
 </td>
 </tr>
@@ -115,6 +120,12 @@
   - `sb.result.sandbox.timeout`（可缺，`int`）总时长，单位为秒。
   - `sb.result.sandbox.idle_timeout`（可缺，`int`）空闲时限，单位为秒。
   - `sb.result.sandbox.paused_retention`（可缺，`int`）暂停后的保留时长，单位为秒。
+- **删除**
+  - `sb.result.sandbox.extra_fields["alias"]`（原可缺，`str | int | None`）模板别名。
+  - `sb.result.sandbox.extra_fields["clientID"]`（原可缺，`str | int | None`）客户端 ID。
+  - `sb.result.sandbox.extra_fields["envdVersion"]`（原必返，非空 `str`）实例内的 envd 版本。
+  - `sb.result.sandbox.extra_fields["memoryMB"]`（原可缺，`int | None`）原始内存容量，单位为 MiB。
+  - `sb.result.sandbox.extra_fields["diskSizeMB"]`（原可缺，`int | None`）原始磁盘容量，单位为 MiB。
 - **调整**
   - `sb`（必返，`Sandbox`）缺少 envd 版本时，preview 抛 `CloudResponseContractError`。0.0.1 在标准地域端点且实例域名同地域时自动查询版本。若仍缺版本，返回的实例可用于控制操作，`commands`、`files`、`pty`、`is_running()`、`download_url()`、`upload_url()` 抛 `DataConnectionUnavailable`。已知端口域名时 `get_host(port)` 仍可用。
   - `sb.result.request_id`（必返，`str`）请求 ID。preview 可能缺失。
@@ -126,7 +137,6 @@
   - `sb.result.sandbox.cpu`（可缺，`int | float`）vCPU 核数从仅整数扩展为可含小数。
   - `sb.result.sandbox.memory_size`（可缺，`int`）内存容量，单位为 MB。preview 仅在原始容量能精确换算为 32 位整数 MB 时返回。
   - `sb.result.sandbox.disk_size`（可缺，`int`）磁盘容量，单位为 MB。preview 仅在原始容量能精确换算为 32 位整数 MB 时返回。
-  - `sb.result.sandbox.extra_fields`（始终可读，`dict`）preview 可含 `alias`、`clientID`、`envdVersion` 和以 MiB 计的 `memoryMB`、`diskSizeMB`。0.0.1 未约定这些键。
 
 </td>
 </tr>
@@ -167,6 +177,12 @@
   - `info.api_metadata.envelope_fields["code"]`（必返，`str`）结果码。
   - `info.api_metadata.envelope_fields["message"]`（必返，`str`）结果消息。
   - `info.api_metadata.envelope_fields["requestId"]`（必返，`str`）请求 ID。
+- **删除**
+  - `info.extra_fields["alias"]`（原可缺，`str | int | None`）模板别名。
+  - `info.extra_fields["clientID"]`（原可缺，`str | int | None`）客户端 ID。
+  - `info.extra_fields["envdVersion"]`（原可缺，`str | int | None`）实例内的 envd 版本。
+  - `info.extra_fields["memoryMB"]`（原可缺，`int | None`）原始内存容量，单位为 MiB。
+  - `info.extra_fields["diskSizeMB"]`（原可缺，`int | None`）原始磁盘容量，单位为 MiB。
 - **调整**
   - `info.state`（必返，`str`）preview 将恢复中显示为 `running`，将暂停中、暂停失败、恢复失败显示为 `paused`。0.0.1 分别返回 `resuming`、`pausing`、`pause_fail`、`resume_fail`。查询终止实例时，preview 返回 404，0.0.1 对仍可见的记录返回 `terminated`，已清除或不可见时仍返回 404。
   - `info.team_id`（必返，`str`）所属 Team ID。preview 可能缺失。
@@ -176,7 +192,6 @@
   - `info.cpu`（可缺，`int | float`）vCPU 核数从仅整数扩展为可含小数。
   - `info.memory_size`（可缺，`int`）内存容量，单位为 MB。preview 仅在原始容量能精确换算为 32 位整数 MB 时返回。
   - `info.disk_size`（可缺，`int`）磁盘容量，单位为 MB。preview 仅在原始容量能精确换算为 32 位整数 MB 时返回。
-  - `info.extra_fields`（始终可读，`dict`）preview 可含 `alias`、`clientID`、`envdVersion` 和以 MiB 计的 `memoryMB`、`diskSizeMB`。0.0.1 未约定这些键。
 
 </td>
 </tr>
@@ -212,6 +227,12 @@
   - `item.timeout`（可缺，`int`）总时长，单位为秒。
   - `item.idle_timeout`（可缺，`int`）空闲时限，单位为秒。
   - `item.paused_retention`（可缺，`int`）暂停后的保留时长，单位为秒。
+- **删除**
+  - `item.extra_fields["alias"]`（原可缺，`str | int | None`）模板别名。
+  - `item.extra_fields["clientID"]`（原可缺，`str | int | None`）客户端 ID。
+  - `item.extra_fields["envdVersion"]`（原可缺，`str | int | None`）实例内的 envd 版本。
+  - `item.extra_fields["memoryMB"]`（原可缺，`int | None`）原始内存容量，单位为 MiB。
+  - `item.extra_fields["diskSizeMB"]`（原可缺，`int | None`）原始磁盘容量，单位为 MiB。
 - **调整**
   - `page.request_id`（必返，`str`）本页请求 ID。preview 可能缺失。
   - `item.state`（必返，`str`）新增 `pausing`、`resuming`、`pause_fail`、`resume_fail`。
@@ -222,7 +243,6 @@
   - `item.cpu`（可缺，`int | float`）vCPU 核数从仅整数扩展为可含小数。
   - `item.memory_size`（可缺，`int`）内存容量，单位为 MB。preview 仅在原始容量能精确换算为 32 位整数 MB 时返回。
   - `item.disk_size`（可缺，`int`）磁盘容量，单位为 MB。preview 仅在原始容量能精确换算为 32 位整数 MB 时返回。
-  - `item.extra_fields`（始终可读，`dict`）preview 可含 `alias`、`clientID`、`envdVersion` 和以 MiB 计的 `memoryMB`、`diskSizeMB`。0.0.1 未约定这些键。
 
 </td>
 </tr>
