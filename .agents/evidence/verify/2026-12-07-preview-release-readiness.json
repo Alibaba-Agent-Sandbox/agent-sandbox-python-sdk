@@ -1,0 +1,2073 @@
+{
+  "date": "2026-12-07",
+  "package_version": "0.0.1rc0",
+  "wheel_sha256": "878561c019678f3591a0e336dd9dc211e7070be6a1da9b47ee1e154779d5d0e0",
+  "region": "cn-hangzhou",
+  "runtime": {
+    "phase": "ready",
+    "wheel_sha256": "878561c019678f3591a0e336dd9dc211e7070be6a1da9b47ee1e154779d5d0e0",
+    "python": "3.10.12",
+    "e2b": "2.51.0",
+    "package": "0.0.1rc0",
+    "wheel_members": 24,
+    "locked_runtime_dependencies": 59
+  },
+  "regional_envd": "0.6.1",
+  "workstation_envd": "0.6.1",
+  "method_source": "Method headings in docs/preview-methods.md. Sync and async share the same name here. both indicates identical observations for both directions.",
+  "data_driver": {
+    "path": "tests/live/envd_methods.py",
+    "sha256": "3ac5acd55625ad69dbce91fe45b49daed302e8d86b4bdee941a39cbfaae111bf"
+  },
+  "counts": {
+    "methods": 92,
+    "by_kind": {
+      "control": 46,
+      "data": 25,
+      "handle": 9,
+      "local_model": 1,
+      "paginator": 1,
+      "local_helper": 10
+    },
+    "helper_total": 21,
+    "current_control_by_direction": {
+      "sync": {
+        "positive": 41,
+        "service_refusal": 1,
+        "first_generation_not_retested": 4
+      },
+      "async": {
+        "positive": 41,
+        "service_refusal": 1,
+        "first_generation_not_retested": 4
+      }
+    },
+    "control_with_positive_at_any_recorded_time_including_first_generation": {
+      "sync": 45,
+      "async": 45
+    },
+    "local_documented_outputs": 11,
+    "local_installed_wheel_pytest": {
+      "3.10.20": 486,
+      "3.12.15": 486
+    },
+    "gen2_regional_data": {
+      "sync": {
+        "PASS": 25
+      },
+      "async": {
+        "PASS": 25
+      }
+    },
+    "gen2_regional_handles": {
+      "sync": {
+        "PASS": 8,
+        "N/A": 1
+      },
+      "async": {
+        "PASS": 7,
+        "N/A": 2
+      }
+    },
+    "workstation_shared_data": {
+      "sync": {
+        "PASS": 4,
+        "method_raised": 8,
+        "setup_before_method": 13
+      },
+      "async": {
+        "PASS": 5,
+        "cleanup_masked_method_outcome": 1,
+        "method_raised": 7,
+        "setup_before_method": 12
+      }
+    },
+    "workstation_fresh_data": {
+      "sync": {
+        "method_raised": 9,
+        "PASS": 11,
+        "post_return_effect_check": 1
+      },
+      "async": {
+        "cleanup_masked_method_outcome": 1,
+        "method_raised": 8,
+        "post_return_effect_check": 2,
+        "PASS": 9
+      }
+    },
+    "workstation_shared_handles": {
+      "sync": {
+        "setup_before_method": 8,
+        "N/A": 1
+      },
+      "async": {
+        "setup_before_method": 7,
+        "N/A": 2
+      }
+    },
+    "workstation_fresh_handles": {
+      "sync": {
+        "post_return_cleanup": 1,
+        "PASS": 4,
+        "post_return_assertion": 1,
+        "method_raised": 2
+      },
+      "async": {
+        "post_return_cleanup": 1,
+        "PASS": 3,
+        "method_raised": 3
+      }
+    },
+    "workstation_shared_or_fresh_data": {
+      "sync": {
+        "PASS": 15,
+        "FAIL": 10
+      },
+      "async": {
+        "PASS": 14,
+        "FAIL": 11
+      }
+    },
+    "workstation_shared_or_fresh_handles": {
+      "sync": {
+        "FAIL": 4,
+        "PASS": 4,
+        "N/A": 1
+      },
+      "async": {
+        "FAIL": 4,
+        "PASS": 3,
+        "N/A": 2
+      }
+    }
+  },
+  "interpretation": {
+    "controls": "positive requires the bound current method with a real response and the recorded effect. An empty cache list or a missing cache does not qualify as a successful first-generation cache lifecycle. L4 was called in a dedicated terminal probe; the lifecycle-only runner skipped that step. The dedicated L4 result is the operator’s observed stdout in both modes, not a field from the lifecycle capture.",
+    "instance": "The same second-generation instance and wheel were used from Hangzhou and the workstation. Hangzhou return contains Python object type, printed expression, and repr of that expression. A URL is recorded by query field names only. Status PASS covers the complete business assertion. fresh means only failed shared-client cases were rerun, one case per new process. Shared and fresh passes are counted by method, once. Failure positions are in the pinned driver. A cleanup exception can hide the target outcome.",
+    "helpers": "Nine native handle names apply to eight sync and seven async forms. WriteInfo.from_dict, Template.from_image, recipe and FileContent helpers are local; running the literal example from both resource styles does not make an async function or a cloud call. CloudPaginator.next_items read actual regional pages.",
+    "scope": "Layer create previously returned 403. There is no successful L4 address or private TCP exchange. File metadata and advanced watch options requiring newer envd versions have no positive regional coverage here. The four TemplateCache lifecycle successes use the historical first-generation wheel only. Tests do not cover every possible combination of arguments.",
+    "redactions": "Owned IDs, credentials, signed URLs and random path components are omitted or replaced. Returns are data projections from the listed run."
+  },
+  "history": {
+    "first_generation_wheel_sha256": "3a4643058c846d734b945ae5725b182099dc406f4f334a2213b1fbed5eccf56b",
+    "first_generation_cache_file": "2026-12-07-preview-methods/control.json",
+    "previous_layer_and_vpc": "2026-12-07-gen2-sdk-review.md"
+  },
+  "cleanup": {
+    "shared_gen2_instance": {
+      "same_instance_confirmed_in_both_ownership_records": true,
+      "delete_http": 204,
+      "independent_detail_http": 404
+    },
+    "control_fixtures": "Both directions confirmed removal of their temporary teams, credentials, templates, volumes, snapshots and pools; the associated independent checks are in their method rows.",
+    "sandbox_lifecycle_and_examples": "The state runner verified both instance deletions by subsequent HTTP 404. The workload examples, including the failed terminal example, also confirmed their own instance no longer existed.",
+    "extra_documentation_examples": {
+      "team": "404 and exact-name list empty",
+      "sandbox": "404"
+    }
+  },
+  "method_evidence": {
+    "Sandbox.create": {
+      "kind": "control",
+      "evidence_source": "sandbox_lifecycle",
+      "current": {
+        "both": {
+          "status": "positive",
+          "create": {
+            "envd_version": "0.6.1",
+            "independently_confirmed": 200
+          },
+          "envd_health": {
+            "health": "ready"
+          },
+          "commands_run": true,
+          "file_inputs_before_pause": {
+            "inputs": [
+              "from_path",
+              "from_base64",
+              "open"
+            ],
+            "source_bytes": "b'sandbox file\\x00\\xff\\n'"
+          },
+          "from_snapshot": {
+            "http": 201,
+            "read_type": "bytearray",
+            "byte_count": 26,
+            "separate_instance": true
+          }
+        }
+      },
+      "extra_sync_example": "{'sandbox_id': '<sandbox-id>', 'template_id': '<template-reference>'}"
+    },
+    "Sandbox.list": {
+      "kind": "control",
+      "evidence_source": "sandbox_lifecycle",
+      "current": {
+        "sync": {
+          "status": "positive",
+          "list_running": {
+            "attempts": 2,
+            "found": true,
+            "http": 200,
+            "state": "running"
+          },
+          "list_paused": {
+            "attempts": 1,
+            "found": true,
+            "http": 200,
+            "state": "paused"
+          },
+          "list_terminated": {
+            "attempts": 1,
+            "found": false,
+            "http": 200
+          }
+        },
+        "async": {
+          "status": "positive",
+          "list_running": {
+            "attempts": 1,
+            "found": true,
+            "http": 200,
+            "state": "running"
+          },
+          "list_paused": {
+            "attempts": 1,
+            "found": true,
+            "http": 200,
+            "state": "paused"
+          },
+          "list_terminated": {
+            "attempts": 1,
+            "found": true,
+            "http": 200,
+            "state": "terminated"
+          }
+        }
+      }
+    },
+    "Sandbox.get_info": {
+      "kind": "control",
+      "evidence_source": "sandbox_lifecycle",
+      "current": {
+        "both": {
+          "status": "positive",
+          "get_info": {
+            "http": 200,
+            "state": "running"
+          }
+        }
+      }
+    },
+    "Sandbox.update": {
+      "kind": "control",
+      "evidence_source": "sandbox_lifecycle",
+      "current": {
+        "both": {
+          "status": "positive",
+          "update_timeout": {
+            "http": 204
+          },
+          "update_timeout_readback": true,
+          "egress_before": {
+            "observations": [
+              "http_200"
+            ]
+          },
+          "update_network": {
+            "http": 204
+          },
+          "egress_restriction_observed": {
+            "observations": [
+              "curl_28",
+              "curl_28",
+              "curl_28"
+            ]
+          },
+          "restore_network": {
+            "http": 204
+          },
+          "egress_restoration_observed": {
+            "observations": [
+              "http_200"
+            ]
+          }
+        }
+      }
+    },
+    "Sandbox.pause": {
+      "kind": "control",
+      "evidence_source": "sandbox_lifecycle",
+      "current": {
+        "both": {
+          "status": "positive",
+          "pause": {
+            "fields": [],
+            "http": 204,
+            "type": "OperationSuccessResult"
+          },
+          "get_after_pause": {
+            "http": 200,
+            "state": "paused"
+          },
+          "memory_false": "PreviewUnsupportedError"
+        }
+      }
+    },
+    "Sandbox.connect": {
+      "kind": "control",
+      "evidence_source": "sandbox_lifecycle",
+      "current": {
+        "both": {
+          "status": "positive",
+          "connect": {
+            "after_pause_accepted": true
+          },
+          "get_after_connect": {
+            "http": 200,
+            "state": "running"
+          },
+          "file_inputs_after_connect": {
+            "base64": "b'sandbox file\\x00\\xff\\n'",
+            "path": "b'sandbox file\\x00\\xff\\n'",
+            "stream": "b'sandbox file\\x00\\xff\\n'"
+          },
+          "commands_after_connect": true
+        }
+      }
+    },
+    "Sandbox.kill": {
+      "kind": "control",
+      "evidence_source": "sandbox_lifecycle",
+      "current": {
+        "both": {
+          "status": "positive",
+          "kill": {
+            "fields": [],
+            "http": 204,
+            "type": "OperationSuccessResult"
+          },
+          "get_after_kill": {
+            "http": 404
+          },
+          "independent_final_get": {
+            "http": 404
+          }
+        }
+      }
+    },
+    "Sandbox.allocate_l4_endpoint": {
+      "kind": "control",
+      "evidence_source": "separate_l4_terminal_probe",
+      "current": {
+        "both": {
+          "status": "service_refusal",
+          "error": "CloudApiError",
+          "http": 503,
+          "code": "503",
+          "internal_port": 8080,
+          "had_ingress_vpc": false
+        }
+      }
+    },
+    "Template.create": {
+      "kind": "control",
+      "evidence_source": "templates",
+      "current": {
+        "both": {
+          "status": "positive",
+          "http": 200,
+          "template_type": "default",
+          "template_id_matches_list": true
+        }
+      }
+    },
+    "Template.list": {
+      "kind": "control",
+      "evidence_source": "templates",
+      "current": {
+        "both": {
+          "status": "positive",
+          "http": 200,
+          "template_type": "default",
+          "state": "ready",
+          "matched_owned_tag": true
+        }
+      }
+    },
+    "Template.get_info": {
+      "kind": "control",
+      "evidence_source": "templates",
+      "current": {
+        "both": {
+          "status": "positive",
+          "http": 200,
+          "memory_size_before_after": [
+            2048,
+            3072
+          ]
+        }
+      }
+    },
+    "Template.update": {
+      "kind": "control",
+      "evidence_source": "templates",
+      "current": {
+        "both": {
+          "status": "positive",
+          "http": 200,
+          "independent_get_memory_size": 3072
+        }
+      }
+    },
+    "Template.delete": {
+      "kind": "control",
+      "evidence_source": "templates",
+      "current": {
+        "both": {
+          "status": "positive",
+          "http": 200,
+          "independent_detail": {
+            "http": 404,
+            "code": "TemplateNotFound"
+          },
+          "independent_filtered_items": []
+        }
+      }
+    },
+    "Team.create": {
+      "kind": "control",
+      "evidence_source": "team-quota",
+      "current": {
+        "both": {
+          "status": "positive",
+          "http": 200,
+          "owned_team_fields_checked": [
+            "team.team_id",
+            "team.name"
+          ]
+        }
+      },
+      "extra_sync_example": "{'team_id': '<team-id>', 'name': '<team-name>', 'status': 'active'}"
+    },
+    "Team.list": {
+      "kind": "control",
+      "evidence_source": "reads",
+      "current": {
+        "both": {
+          "status": "positive",
+          "http": 200,
+          "nonempty": true
+        }
+      }
+    },
+    "Team.get_info": {
+      "kind": "control",
+      "evidence_source": "team-quota",
+      "current": {
+        "both": {
+          "status": "positive",
+          "http": 200,
+          "owned_team_fields_checked": [
+            "team.team_id",
+            "team.description"
+          ]
+        }
+      },
+      "extra_sync_example": "{'name': '<team-name>', 'description': '每日报表'}"
+    },
+    "Team.update": {
+      "kind": "control",
+      "evidence_source": "team-quota",
+      "current": {
+        "both": {
+          "status": "positive",
+          "http": 200,
+          "owned_team_fields_checked": [
+            "team.team_id",
+            "team.description"
+          ]
+        }
+      },
+      "extra_sync_example": "{'name': '<team-name>', 'description': '每周报表'}"
+    },
+    "Team.delete": {
+      "kind": "control",
+      "evidence_source": "team-quota",
+      "current": {
+        "both": {
+          "status": "positive",
+          "http": 200,
+          "independent_detail": {
+            "http": 404,
+            "code": "TeamNotFound"
+          },
+          "independent_filtered_items": []
+        }
+      }
+    },
+    "ApiKey.create": {
+      "kind": "control",
+      "evidence_source": "keys",
+      "current": {
+        "both": {
+          "status": "positive",
+          "http": 200,
+          "return_type": "ApiKeyCreateResult",
+          "sample_stdout": "ApiKeyCreateResult {'http': 200, 'name': '<key-name>', 'status': 'active', 'has_value': True}",
+          "new_key_sandbox_http": 200
+        }
+      }
+    },
+    "ApiKey.list": {
+      "kind": "control",
+      "evidence_source": "reads",
+      "current": {
+        "both": {
+          "status": "positive",
+          "http": 200,
+          "nonempty": true
+        }
+      }
+    },
+    "ApiKey.get_info": {
+      "kind": "control",
+      "evidence_source": "reads",
+      "current": {
+        "both": {
+          "status": "positive",
+          "http": 200
+        }
+      }
+    },
+    "ApiKey.update": {
+      "kind": "control",
+      "evidence_source": "keys",
+      "current": {
+        "both": {
+          "status": "positive",
+          "http": 200,
+          "return_type": "ApiKeyUpdateResult",
+          "sample_stdout": "ApiKeyUpdateResult {'http': 200, 'code': '200', 'message': 'success'}",
+          "renamed_same_id": true,
+          "disabled_credential_http": 401
+        }
+      }
+    },
+    "ApiKey.reset": {
+      "kind": "control",
+      "evidence_source": "keys",
+      "current": {
+        "both": {
+          "status": "positive",
+          "http": 200,
+          "return_type": "ApiKeyResetResult",
+          "sample_stdout": "ApiKeyResetResult {'http': 200, 'same_key_id': True, 'has_value': True}",
+          "new_sandbox_http": 200,
+          "old_sandbox_http": 401
+        }
+      }
+    },
+    "ApiKey.delete": {
+      "kind": "control",
+      "evidence_source": "keys",
+      "current": {
+        "both": {
+          "status": "positive",
+          "http": 200,
+          "return_type": "OperationSuccessResult",
+          "sample_stdout": "OperationSuccessResult {'http': 200, 'code': '200', 'message': 'success'}",
+          "detail_http": 404,
+          "detail_code": "ApiKeyNotFound",
+          "filtered_items": []
+        }
+      }
+    },
+    "Quota.list": {
+      "kind": "control",
+      "evidence_source": "team-quota",
+      "current": {
+        "both": {
+          "status": "positive",
+          "http": 200,
+          "matched_quota_fields": {
+            "cpu": 0,
+            "memory_size": 0,
+            "instance_count": 0
+          }
+        }
+      }
+    },
+    "Quota.get_info": {
+      "kind": "control",
+      "evidence_source": "team-quota",
+      "current": {
+        "both": {
+          "status": "positive",
+          "http": 200,
+          "quota_instance_count": 0
+        }
+      }
+    },
+    "Quota.update": {
+      "kind": "control",
+      "evidence_source": "team-quota",
+      "current": {
+        "both": {
+          "status": "positive",
+          "http": 200,
+          "quota_instance_count": 0
+        }
+      }
+    },
+    "Quota.delete": {
+      "kind": "control",
+      "evidence_source": "team-quota",
+      "current": {
+        "both": {
+          "status": "positive",
+          "http": 200,
+          "independent_detail": {
+            "http": 404,
+            "code": "ResourceQuotaNotFound"
+          }
+        }
+      }
+    },
+    "Volume.create": {
+      "kind": "control",
+      "evidence_source": "volumes",
+      "current": {
+        "both": {
+          "status": "positive",
+          "http": 201,
+          "effect": "created_with_identity_and_configuration"
+        }
+      }
+    },
+    "Volume.list": {
+      "kind": "control",
+      "evidence_source": "volumes",
+      "current": {
+        "both": {
+          "status": "positive",
+          "http": 200,
+          "effect": "filtered_page_contains_owned_id"
+        }
+      },
+      "extra_sync_example": "[]",
+      "extra_sync_owned_example": "[{'name': '<volume-name>', 'storage_class': 'OSS'}]"
+    },
+    "Volume.get_info": {
+      "kind": "control",
+      "evidence_source": "volumes",
+      "current": {
+        "both": {
+          "status": "positive",
+          "http": 200,
+          "effect": "identity_and_initial_configuration_match"
+        }
+      }
+    },
+    "Volume.update": {
+      "kind": "control",
+      "evidence_source": "volumes",
+      "current": {
+        "both": {
+          "status": "positive",
+          "http": 200,
+          "effect": "changed_path_independently_read_back"
+        }
+      }
+    },
+    "Volume.delete": {
+      "kind": "control",
+      "evidence_source": "volumes",
+      "current": {
+        "both": {
+          "status": "positive",
+          "http": 200,
+          "effect": "detail_is_VolumeNotFound_and_filtered_list_is_empty"
+        }
+      },
+      "extra_sync_owned_example": "{'code': '200', 'message': 'success'}"
+    },
+    "Snapshot.create": {
+      "kind": "control",
+      "evidence_source": "snapshots",
+      "current": {
+        "both": {
+          "status": "positive",
+          "http": 201,
+          "matched_source_id": true,
+          "matched_snapshot_name": true
+        }
+      }
+    },
+    "Snapshot.list": {
+      "kind": "control",
+      "evidence_source": "snapshots",
+      "current": {
+        "both": {
+          "status": "positive",
+          "http": 200,
+          "matched_owned_snapshot": true,
+          "state": "Available"
+        }
+      }
+    },
+    "Snapshot.get_info": {
+      "kind": "control",
+      "evidence_source": "snapshots",
+      "current": {
+        "both": {
+          "status": "positive",
+          "http": 200,
+          "state": "Available"
+        }
+      }
+    },
+    "Snapshot.delete": {
+      "kind": "control",
+      "evidence_source": "snapshots",
+      "current": {
+        "both": {
+          "status": "positive",
+          "http": 200,
+          "independent_detail": {
+            "http": 404,
+            "code": "SnapshotNotFound"
+          },
+          "independent_filtered_items": []
+        }
+      }
+    },
+    "TemplateCache.create": {
+      "kind": "control",
+      "evidence_source": "reads",
+      "historical_source": "2026-12-07-preview-methods/control.json#/methods/TemplateCache.create",
+      "current": {
+        "both": {
+          "status": "first_generation_not_retested",
+          "historical_stdout": "{'type': 'TemplateCacheCreateResult', 'http': 200, 'status': 'creating', 'progress': 0}"
+        }
+      }
+    },
+    "TemplateCache.list": {
+      "kind": "control",
+      "evidence_source": "reads",
+      "historical_source": "2026-12-07-preview-methods/control.json#/methods/TemplateCache.list",
+      "current": {
+        "sync": {
+          "status": "first_generation_not_retested",
+          "historical_stdout": "CloudPaginator TemplateCachePage [{'type': 'TemplateCacheInfo', 'status': 'ready', 'progress': 100}]",
+          "current_observation": {
+            "http": 200,
+            "items": []
+          }
+        },
+        "async": {
+          "status": "first_generation_not_retested",
+          "historical_stdout": "AsyncCloudPaginator TemplateCachePage [{'type': 'TemplateCacheInfo', 'status': 'ready', 'progress': 100}]",
+          "current_observation": {
+            "http": 200,
+            "items": []
+          }
+        }
+      }
+    },
+    "TemplateCache.get_info": {
+      "kind": "control",
+      "evidence_source": "reads",
+      "historical_source": "2026-12-07-preview-methods/control.json#/methods/TemplateCache.get_info",
+      "current": {
+        "both": {
+          "status": "first_generation_not_retested",
+          "historical_stdout": "{'type': 'TemplateCacheGetResult', 'http': 200, 'status': 'ready', 'progress': 100}",
+          "current_observation": {
+            "http": 404,
+            "code": "TemplateCacheNotFound"
+          }
+        }
+      }
+    },
+    "TemplateCache.delete": {
+      "kind": "control",
+      "evidence_source": "reads",
+      "historical_source": "2026-12-07-preview-methods/control.json#/methods/TemplateCache.delete",
+      "current": {
+        "both": {
+          "status": "first_generation_not_retested",
+          "historical_stdout": "{'type': 'OperationSuccessResult', 'http': 200}"
+        }
+      }
+    },
+    "WarmPool.create": {
+      "kind": "control",
+      "evidence_source": "warm-pools",
+      "current": {
+        "both": {
+          "status": "positive",
+          "http": 200
+        }
+      }
+    },
+    "WarmPool.list": {
+      "kind": "control",
+      "evidence_source": "warm-pools",
+      "current": {
+        "both": {
+          "status": "positive",
+          "http": 200,
+          "matches": 1,
+          "min_ready_sandboxes": 0
+        }
+      }
+    },
+    "WarmPool.get_info": {
+      "kind": "control",
+      "evidence_source": "warm-pools",
+      "current": {
+        "both": {
+          "status": "positive",
+          "http": 200,
+          "target": 1,
+          "ready": 1
+        }
+      }
+    },
+    "WarmPool.update": {
+      "kind": "control",
+      "evidence_source": "warm-pools",
+      "current": {
+        "both": {
+          "status": "positive",
+          "http": 200,
+          "independent_detail": {
+            "target": 1,
+            "ready": 1
+          }
+        }
+      }
+    },
+    "WarmPool.delete": {
+      "kind": "control",
+      "evidence_source": "warm-pools",
+      "current": {
+        "both": {
+          "status": "positive",
+          "http": 202,
+          "detail_http": 404,
+          "list_absent": true
+        }
+      }
+    },
+    "sb.is_running": {
+      "kind": "data",
+      "case": "D01",
+      "hangzhou": {
+        "both": {
+          "return": [
+            {
+              "expression": "result",
+              "repr": "True",
+              "type": "bool"
+            }
+          ]
+        }
+      },
+      "workstation_shared": {
+        "both": "PASS"
+      }
+    },
+    "sb.download_url": {
+      "kind": "data",
+      "case": "D02",
+      "hangzhou": {
+        "both": {
+          "return": [
+            {
+              "expression": "sorted(parse_qs(urlsplit(result).query))",
+              "repr": "['path', 'signature', 'signature_expiration']",
+              "type": "str"
+            }
+          ],
+          "url_only_http": 403,
+          "authorized_http": 200
+        }
+      },
+      "workstation_shared": {
+        "both": "PASS"
+      }
+    },
+    "sb.upload_url": {
+      "kind": "data",
+      "case": "D03",
+      "hangzhou": {
+        "both": {
+          "return": [
+            {
+              "expression": "sorted(parse_qs(urlsplit(result).query))",
+              "repr": "['path', 'signature', 'signature_expiration']",
+              "type": "str"
+            }
+          ],
+          "url_only_http": 403,
+          "authorized_http": 200
+        }
+      },
+      "workstation_shared": {
+        "both": "PASS"
+      }
+    },
+    "sb.get_host": {
+      "kind": "data",
+      "case": "D04",
+      "hangzhou": {
+        "both": {
+          "return": [
+            {
+              "expression": "result.replace(sandbox_id, '<sandbox-id>')",
+              "repr": "'49983-<sandbox-id>.cn-hangzhou.e2b.fc.aliyuncs.com'",
+              "type": "str"
+            }
+          ],
+          "health_http": 204
+        }
+      },
+      "workstation_shared": {
+        "both": "PASS"
+      }
+    },
+    "sb.commands.list": {
+      "kind": "data",
+      "case": "D05",
+      "hangzhou": {
+        "sync": {
+          "return": [
+            {
+              "expression": "[(p.pid, p.cmd, p.args) for p in result if p.pid == handle.pid]",
+              "repr": "[(939, '/bin/bash', ['-l', '-c', 'exec sleep 23'])]",
+              "type": "list"
+            }
+          ]
+        },
+        "async": {
+          "return": [
+            {
+              "expression": "[(p.pid, p.cmd, p.args) for p in result if p.pid == handle.pid]",
+              "repr": "[(934, '/bin/bash', ['-l', '-c', 'exec sleep 23'])]",
+              "type": "list"
+            }
+          ]
+        }
+      },
+      "workstation_shared": {
+        "sync": {
+          "stage": "method_raised",
+          "error": "TimeoutException",
+          "driver_line": 134
+        },
+        "async": {
+          "stage": "cleanup_masked_method_outcome",
+          "error": "CancelledError",
+          "driver_line": 139
+        }
+      },
+      "workstation_fresh_after_failure": {
+        "sync": {
+          "stage": "method_raised",
+          "error": "TimeoutException",
+          "driver_line": 134
+        },
+        "async": {
+          "stage": "cleanup_masked_method_outcome",
+          "error": "CancelledError",
+          "driver_line": 139
+        }
+      }
+    },
+    "sb.commands.kill": {
+      "kind": "data",
+      "case": "D06",
+      "hangzhou": {
+        "both": {
+          "return": [
+            {
+              "expression": "result",
+              "repr": "True",
+              "type": "bool"
+            }
+          ]
+        }
+      },
+      "workstation_shared": {
+        "both": {
+          "stage": "method_raised",
+          "error": "TimeoutException",
+          "driver_line": 143
+        }
+      },
+      "workstation_fresh_after_failure": {
+        "both": {
+          "stage": "method_raised",
+          "error": "TimeoutException",
+          "driver_line": 143
+        }
+      }
+    },
+    "sb.commands.send_stdin": {
+      "kind": "data",
+      "case": "D07",
+      "hangzhou": {
+        "both": {
+          "return": [
+            {
+              "expression": "result",
+              "repr": "None",
+              "type": "NoneType"
+            }
+          ]
+        }
+      },
+      "workstation_shared": {
+        "sync": {
+          "stage": "setup_before_method",
+          "error": "ConnectError",
+          "driver_line": 147
+        },
+        "async": {
+          "stage": "setup_before_method",
+          "error": "TimeoutException",
+          "driver_line": 147
+        }
+      },
+      "workstation_fresh_after_failure": {
+        "both": {
+          "stage": "method_raised",
+          "error": "TimeoutException",
+          "driver_line": 148
+        }
+      }
+    },
+    "sb.commands.close_stdin": {
+      "kind": "data",
+      "case": "D08",
+      "hangzhou": {
+        "both": {
+          "return": [
+            {
+              "expression": "result",
+              "repr": "None",
+              "type": "NoneType"
+            }
+          ]
+        }
+      },
+      "workstation_shared": {
+        "sync": {
+          "stage": "setup_before_method",
+          "error": "ConnectError",
+          "driver_line": 153
+        },
+        "async": {
+          "stage": "setup_before_method",
+          "error": "CancelledError",
+          "driver_line": 153
+        }
+      },
+      "workstation_fresh_after_failure": {
+        "both": {
+          "stage": "method_raised",
+          "error": "TimeoutException",
+          "driver_line": 154
+        }
+      }
+    },
+    "sb.commands.run": {
+      "kind": "data",
+      "case": "D09",
+      "hangzhou": {
+        "both": {
+          "return": [
+            {
+              "expression": "result",
+              "repr": "CommandResult(stderr='', stdout='worked', exit_code=0, error=None)",
+              "type": "CommandResult"
+            }
+          ]
+        }
+      },
+      "workstation_shared": {
+        "sync": {
+          "stage": "method_raised",
+          "error": "ConnectError",
+          "driver_line": 158
+        },
+        "async": "PASS"
+      },
+      "workstation_fresh_after_failure": {
+        "sync": "PASS"
+      }
+    },
+    "sb.commands.connect": {
+      "kind": "data",
+      "case": "D10",
+      "hangzhou": {
+        "sync": {
+          "return": [
+            {
+              "expression": "result.pid",
+              "repr": "986",
+              "type": "CommandHandle"
+            }
+          ]
+        },
+        "async": {
+          "return": [
+            {
+              "expression": "result.pid",
+              "repr": "957",
+              "type": "AsyncCommandHandle"
+            }
+          ]
+        }
+      },
+      "workstation_shared": {
+        "sync": {
+          "stage": "setup_before_method",
+          "error": "ConnectError",
+          "driver_line": 172
+        },
+        "async": {
+          "stage": "method_raised",
+          "error": "ConnectError",
+          "driver_line": 175
+        }
+      },
+      "workstation_fresh_after_failure": {
+        "both": {
+          "stage": "method_raised",
+          "error": "ConnectError",
+          "driver_line": 175
+        }
+      }
+    },
+    "sb.pty.kill": {
+      "kind": "data",
+      "case": "D11",
+      "hangzhou": {
+        "both": {
+          "return": [
+            {
+              "expression": "result",
+              "repr": "True",
+              "type": "bool"
+            }
+          ]
+        }
+      },
+      "workstation_shared": {
+        "both": {
+          "stage": "setup_before_method",
+          "error": "ConnectError",
+          "driver_line": 182
+        }
+      },
+      "workstation_fresh_after_failure": {
+        "both": {
+          "stage": "method_raised",
+          "error": "TimeoutException",
+          "driver_line": 183
+        }
+      }
+    },
+    "sb.pty.send_stdin": {
+      "kind": "data",
+      "case": "D12",
+      "hangzhou": {
+        "both": {
+          "return": [
+            {
+              "expression": "result",
+              "repr": "None",
+              "type": "NoneType"
+            }
+          ]
+        }
+      },
+      "workstation_shared": {
+        "both": {
+          "stage": "setup_before_method",
+          "error": "ConnectError",
+          "driver_line": 188
+        }
+      },
+      "workstation_fresh_after_failure": {
+        "both": {
+          "stage": "method_raised",
+          "error": "TimeoutException",
+          "driver_line": 189
+        }
+      }
+    },
+    "sb.pty.create": {
+      "kind": "data",
+      "case": "D13",
+      "hangzhou": {
+        "sync": {
+          "return": [
+            {
+              "expression": "result.pid",
+              "repr": "1088",
+              "type": "CommandHandle"
+            }
+          ]
+        },
+        "async": {
+          "return": [
+            {
+              "expression": "result.pid",
+              "repr": "1008",
+              "type": "AsyncCommandHandle"
+            }
+          ]
+        }
+      },
+      "workstation_shared": {
+        "both": {
+          "stage": "method_raised",
+          "error": "ConnectError",
+          "driver_line": 196
+        }
+      },
+      "workstation_fresh_after_failure": {
+        "sync": {
+          "stage": "post_return_effect_check",
+          "error": "NotFoundException",
+          "driver_line": 199,
+          "returned": [
+            {
+              "expression": "result.pid",
+              "repr": "1299",
+              "type": "CommandHandle"
+            }
+          ]
+        },
+        "async": {
+          "stage": "post_return_effect_check",
+          "error": "CancelledError",
+          "driver_line": 199,
+          "returned": [
+            {
+              "expression": "result.pid",
+              "repr": "1486",
+              "type": "AsyncCommandHandle"
+            }
+          ]
+        }
+      }
+    },
+    "sb.pty.connect": {
+      "kind": "data",
+      "case": "D14",
+      "hangzhou": {
+        "sync": {
+          "return": [
+            {
+              "expression": "result.pid",
+              "repr": "1128",
+              "type": "CommandHandle"
+            }
+          ]
+        },
+        "async": {
+          "return": [
+            {
+              "expression": "result.pid",
+              "repr": "1048",
+              "type": "AsyncCommandHandle"
+            }
+          ]
+        }
+      },
+      "workstation_shared": {
+        "both": {
+          "stage": "setup_before_method",
+          "error": "ConnectError",
+          "driver_line": 204
+        }
+      },
+      "workstation_fresh_after_failure": {
+        "both": {
+          "stage": "method_raised",
+          "error": "ConnectError",
+          "driver_line": 208
+        }
+      }
+    },
+    "sb.pty.resize": {
+      "kind": "data",
+      "case": "D15",
+      "hangzhou": {
+        "both": {
+          "return": [
+            {
+              "expression": "result",
+              "repr": "None",
+              "type": "NoneType"
+            }
+          ]
+        }
+      },
+      "workstation_shared": {
+        "both": {
+          "stage": "setup_before_method",
+          "error": "ConnectError",
+          "driver_line": 217
+        }
+      },
+      "workstation_fresh_after_failure": {
+        "both": {
+          "stage": "method_raised",
+          "error": "TimeoutException",
+          "driver_line": 218
+        }
+      }
+    },
+    "sb.files.read": {
+      "kind": "data",
+      "case": "D16",
+      "hangzhou": {
+        "both": {
+          "return": [
+            {
+              "expression": "result",
+              "repr": "bytearray(b'data\\x00\\xff')",
+              "type": "bytearray"
+            }
+          ]
+        }
+      },
+      "workstation_shared": {
+        "both": {
+          "stage": "setup_before_method",
+          "error": "ConnectError",
+          "driver_line": 225
+        }
+      },
+      "workstation_fresh_after_failure": {
+        "both": "PASS"
+      }
+    },
+    "sb.files.write": {
+      "kind": "data",
+      "case": "D17",
+      "hangzhou": {
+        "both": {
+          "return": [
+            {
+              "expression": "result",
+              "repr": "WriteInfo(name='written', type=<FileType.FILE: 'file'>, path='/tmp/sdk-acceptance-<run>/written', metadata=None)",
+              "type": "WriteInfo"
+            }
+          ]
+        }
+      },
+      "workstation_shared": {
+        "both": {
+          "stage": "method_raised",
+          "error": "RemoteProtocolError",
+          "driver_line": 231
+        }
+      },
+      "workstation_fresh_after_failure": {
+        "both": "PASS"
+      }
+    },
+    "sb.files.write_files": {
+      "kind": "data",
+      "case": "D18",
+      "hangzhou": {
+        "both": {
+          "return": [
+            {
+              "expression": "result",
+              "repr": "[WriteInfo(name='batch1', type=<FileType.FILE: 'file'>, path='/tmp/sdk-acceptance-<run>/batch1', metadata=None), WriteInfo(name='batch2', type=<FileType.FILE: 'file'>, path='/tmp/sdk-acceptance-<run>/batch2', metadata=None)]",
+              "type": "list"
+            }
+          ]
+        }
+      },
+      "workstation_shared": {
+        "both": {
+          "stage": "method_raised",
+          "error": "RemoteProtocolError",
+          "driver_line": 238
+        }
+      },
+      "workstation_fresh_after_failure": {
+        "both": "PASS"
+      }
+    },
+    "sb.files.list": {
+      "kind": "data",
+      "case": "D19",
+      "hangzhou": {
+        "both": {
+          "return": [
+            {
+              "expression": "[(r.name, r.type.value) for r in result]",
+              "repr": "[('child', 'dir'), ('file', 'file')]",
+              "type": "list"
+            }
+          ]
+        }
+      },
+      "workstation_shared": {
+        "both": {
+          "stage": "setup_before_method",
+          "error": "ConnectError",
+          "driver_line": 246
+        }
+      },
+      "workstation_fresh_after_failure": {
+        "both": "PASS"
+      }
+    },
+    "sb.files.exists": {
+      "kind": "data",
+      "case": "D20",
+      "hangzhou": {
+        "both": {
+          "return": [
+            {
+              "expression": "result",
+              "repr": "False",
+              "type": "bool"
+            },
+            {
+              "expression": "result",
+              "repr": "True",
+              "type": "bool"
+            }
+          ]
+        }
+      },
+      "workstation_shared": {
+        "both": {
+          "stage": "method_raised",
+          "error": "ConnectError",
+          "driver_line": 253
+        }
+      },
+      "workstation_fresh_after_failure": {
+        "both": "PASS"
+      }
+    },
+    "sb.files.get_info": {
+      "kind": "data",
+      "case": "D21",
+      "hangzhou": {
+        "both": {
+          "return": [
+            {
+              "expression": "(result.name, result.size, result.type.value)",
+              "repr": "('info', 7, 'file')",
+              "type": "EntryInfo"
+            }
+          ]
+        }
+      },
+      "workstation_shared": {
+        "both": {
+          "stage": "setup_before_method",
+          "error": "RemoteProtocolError",
+          "driver_line": 259
+        }
+      },
+      "workstation_fresh_after_failure": {
+        "both": "PASS"
+      }
+    },
+    "sb.files.remove": {
+      "kind": "data",
+      "case": "D22",
+      "hangzhou": {
+        "both": {
+          "return": [
+            {
+              "expression": "result",
+              "repr": "None",
+              "type": "NoneType"
+            }
+          ]
+        }
+      },
+      "workstation_shared": {
+        "both": {
+          "stage": "setup_before_method",
+          "error": "RemoteProtocolError",
+          "driver_line": 267
+        }
+      },
+      "workstation_fresh_after_failure": {
+        "both": "PASS"
+      }
+    },
+    "sb.files.rename": {
+      "kind": "data",
+      "case": "D23",
+      "hangzhou": {
+        "sync": {
+          "return": [
+            {
+              "expression": "result",
+              "repr": "EntryInfo(name='after', type=<FileType.FILE: 'file'>, path='/tmp/sdk-acceptance-<run>/after', metadata=None, size=9, mode=420, permissions='-rw-r--r--', owner='user', group='user', modified_time=datetime.datetime(2026, 12, 7, 8, 45, 17, 191782, tzinfo=datetime.timezone.utc), symlink_target=None)",
+              "type": "EntryInfo"
+            }
+          ]
+        },
+        "async": {
+          "return": [
+            {
+              "expression": "result",
+              "repr": "EntryInfo(name='after', type=<FileType.FILE: 'file'>, path='/tmp/sdk-acceptance-<run>/after', metadata=None, size=9, mode=420, permissions='-rw-r--r--', owner='user', group='user', modified_time=datetime.datetime(2026, 12, 7, 8, 45, 17, 173782, tzinfo=datetime.timezone.utc), symlink_target=None)",
+              "type": "EntryInfo"
+            }
+          ]
+        }
+      },
+      "workstation_shared": {
+        "both": {
+          "stage": "setup_before_method",
+          "error": "RemoteProtocolError",
+          "driver_line": 273
+        }
+      },
+      "workstation_fresh_after_failure": {
+        "both": "PASS"
+      }
+    },
+    "sb.files.make_dir": {
+      "kind": "data",
+      "case": "D24",
+      "hangzhou": {
+        "both": {
+          "return": [
+            {
+              "expression": "result",
+              "repr": "True",
+              "type": "bool"
+            },
+            {
+              "expression": "result",
+              "repr": "False",
+              "type": "bool"
+            }
+          ]
+        }
+      },
+      "workstation_shared": {
+        "both": {
+          "stage": "method_raised",
+          "error": "ConnectError",
+          "driver_line": 281
+        }
+      },
+      "workstation_fresh_after_failure": {
+        "both": "PASS"
+      }
+    },
+    "sb.files.watch_dir": {
+      "kind": "data",
+      "case": "D25",
+      "hangzhou": {
+        "sync": {
+          "return": [
+            {
+              "expression": "type(result).__name__",
+              "repr": "'WatchHandle'",
+              "type": "WatchHandle"
+            }
+          ]
+        },
+        "async": {
+          "return": [
+            {
+              "expression": "type(result).__name__",
+              "repr": "'AsyncWatchHandle'",
+              "type": "AsyncWatchHandle"
+            }
+          ]
+        }
+      },
+      "workstation_shared": {
+        "both": {
+          "stage": "setup_before_method",
+          "error": "ConnectError",
+          "driver_line": 287
+        }
+      },
+      "workstation_fresh_after_failure": {
+        "sync": "PASS",
+        "async": {
+          "stage": "post_return_effect_check",
+          "error": "ReadTimeout",
+          "driver_line": 294,
+          "returned": [
+            {
+              "expression": "type(result).__name__",
+              "repr": "'AsyncWatchHandle'",
+              "type": "AsyncWatchHandle"
+            }
+          ]
+        }
+      }
+    },
+    "CommandHandle.disconnect": {
+      "kind": "handle",
+      "case": "H01",
+      "hangzhou": {
+        "both": {
+          "return": [
+            {
+              "expression": "result",
+              "repr": "None",
+              "type": "NoneType"
+            }
+          ]
+        }
+      },
+      "workstation_shared": {
+        "both": {
+          "stage": "setup_before_method",
+          "error": "ConnectError",
+          "driver_line": 314
+        }
+      },
+      "workstation_fresh_after_failure": {
+        "both": {
+          "stage": "post_return_cleanup",
+          "error": "ConnectError",
+          "driver_line": 319,
+          "returned": [
+            {
+              "expression": "result",
+              "repr": "None",
+              "type": "NoneType"
+            }
+          ]
+        }
+      }
+    },
+    "CommandHandle.wait": {
+      "kind": "handle",
+      "case": "H02",
+      "hangzhou": {
+        "both": {
+          "return": [
+            {
+              "expression": "result",
+              "repr": "CommandResult(stderr='', stdout='waiter', exit_code=0, error=None)",
+              "type": "CommandResult"
+            }
+          ]
+        }
+      },
+      "workstation_shared": {
+        "both": {
+          "stage": "setup_before_method",
+          "error": "ConnectError",
+          "driver_line": 324
+        }
+      },
+      "workstation_fresh_after_failure": {
+        "both": "PASS"
+      }
+    },
+    "CommandHandle.kill": {
+      "kind": "handle",
+      "case": "H03",
+      "hangzhou": {
+        "both": {
+          "return": [
+            {
+              "expression": "result",
+              "repr": "True",
+              "type": "bool"
+            }
+          ]
+        }
+      },
+      "workstation_shared": {
+        "both": {
+          "stage": "setup_before_method",
+          "error": "ConnectError",
+          "driver_line": 331
+        }
+      },
+      "workstation_fresh_after_failure": {
+        "sync": {
+          "stage": "post_return_assertion",
+          "error": "AssertionError",
+          "driver_line": 332,
+          "returned": [
+            {
+              "expression": "result",
+              "repr": "False",
+              "type": "bool"
+            }
+          ]
+        },
+        "async": {
+          "stage": "method_raised",
+          "error": "CancelledError",
+          "driver_line": 332
+        }
+      }
+    },
+    "CommandHandle.send_stdin": {
+      "kind": "handle",
+      "case": "H04",
+      "hangzhou": {
+        "both": {
+          "return": [
+            {
+              "expression": "result",
+              "repr": "None",
+              "type": "NoneType"
+            }
+          ]
+        }
+      },
+      "workstation_shared": {
+        "both": {
+          "stage": "setup_before_method",
+          "error": "ConnectError",
+          "driver_line": 336
+        }
+      },
+      "workstation_fresh_after_failure": {
+        "both": {
+          "stage": "method_raised",
+          "error": "TimeoutException",
+          "driver_line": 337
+        }
+      }
+    },
+    "CommandHandle.close_stdin": {
+      "kind": "handle",
+      "case": "H05",
+      "hangzhou": {
+        "both": {
+          "return": [
+            {
+              "expression": "result",
+              "repr": "None",
+              "type": "NoneType"
+            }
+          ]
+        }
+      },
+      "workstation_shared": {
+        "both": {
+          "stage": "setup_before_method",
+          "error": "ConnectError",
+          "driver_line": 341
+        }
+      },
+      "workstation_fresh_after_failure": {
+        "both": {
+          "stage": "method_raised",
+          "error": "TimeoutException",
+          "driver_line": 342
+        }
+      }
+    },
+    "WatchHandle.stop": {
+      "kind": "handle",
+      "case": "H06",
+      "hangzhou": {
+        "both": {
+          "return": [
+            {
+              "expression": "result",
+              "repr": "None",
+              "type": "NoneType"
+            }
+          ]
+        }
+      },
+      "workstation_shared": {
+        "both": {
+          "stage": "setup_before_method",
+          "error": "ConnectError",
+          "driver_line": 348
+        }
+      },
+      "workstation_fresh_after_failure": {
+        "both": "PASS"
+      }
+    },
+    "WatchHandle.get_new_events": {
+      "kind": "handle",
+      "case": "H07",
+      "hangzhou": {
+        "sync": {
+          "return": [
+            {
+              "expression": "[(e.name, e.type.value) for e in result if e.name == 'event.txt']",
+              "repr": "[('event.txt', 'create'), ('event.txt', 'chmod'), ('event.txt', 'write')]",
+              "type": "list"
+            }
+          ]
+        },
+        "async": "not_applicable"
+      },
+      "workstation_shared": {
+        "sync": {
+          "stage": "setup_before_method",
+          "error": "ConnectError",
+          "driver_line": 287
+        },
+        "async": "N/A"
+      },
+      "workstation_fresh_after_failure": {
+        "sync": "PASS"
+      }
+    },
+    "FileStreamReader.close": {
+      "kind": "handle",
+      "case": "H08",
+      "hangzhou": {
+        "sync": {
+          "return": [
+            {
+              "expression": "result",
+              "repr": "None",
+              "type": "NoneType"
+            }
+          ]
+        },
+        "async": "not_applicable"
+      },
+      "workstation_shared": {
+        "sync": {
+          "stage": "setup_before_method",
+          "error": "RemoteProtocolError",
+          "driver_line": 368
+        },
+        "async": "N/A"
+      },
+      "workstation_fresh_after_failure": {
+        "sync": "PASS"
+      }
+    },
+    "AsyncFileStreamReader.aclose": {
+      "kind": "handle",
+      "case": "H09",
+      "hangzhou": {
+        "sync": "not_applicable",
+        "async": {
+          "return": [
+            {
+              "expression": "result",
+              "repr": "None",
+              "type": "NoneType"
+            }
+          ]
+        }
+      },
+      "workstation_shared": {
+        "sync": "N/A",
+        "async": {
+          "stage": "setup_before_method",
+          "error": "RemoteProtocolError",
+          "driver_line": 380
+        }
+      },
+      "workstation_fresh_after_failure": {
+        "async": "PASS"
+      }
+    },
+    "WriteInfo.from_dict": {
+      "kind": "local_model",
+      "current": {
+        "scope": "shared_local_function",
+        "sync_and_async_resource_examples": "pass",
+        "stdout": "WriteInfo(name='payload', type=<FileType.FILE: 'file'>, path='/work/payload', metadata=None)"
+      }
+    },
+    "CloudPaginator.next_items": {
+      "kind": "paginator",
+      "current": {
+        "sync": {
+          "status": "positive",
+          "wrapper": "CloudPaginator",
+          "complete_page_type": "SandboxPage",
+          "items": [],
+          "http": 200,
+          "separate_nonempty_sandbox_page": true
+        },
+        "async": {
+          "status": "positive",
+          "wrapper": "AsyncCloudPaginator",
+          "complete_page_type": "SandboxPage",
+          "items": [],
+          "http": 200,
+          "separate_nonempty_sandbox_page": true
+        }
+      }
+    },
+    "Template.from_image": {
+      "kind": "local_helper",
+      "current": {
+        "scope": "shared_local_function",
+        "sync_and_async_resource_examples": "pass",
+        "stdout": "TemplateRecipe"
+      }
+    },
+    "TemplateRecipe.run_cmd": {
+      "kind": "local_helper",
+      "current": {
+        "scope": "shared_local_function",
+        "sync_and_async_resource_examples": "pass",
+        "stdout": "TemplateRecipe\nTrue"
+      }
+    },
+    "TemplateRecipe.set_user": {
+      "kind": "local_helper",
+      "current": {
+        "scope": "shared_local_function",
+        "sync_and_async_resource_examples": "pass",
+        "stdout": "TemplateRecipe\nTrue"
+      }
+    },
+    "TemplateRecipe.set_workdir": {
+      "kind": "local_helper",
+      "current": {
+        "scope": "shared_local_function",
+        "sync_and_async_resource_examples": "pass",
+        "stdout": "TemplateRecipe\nTrue"
+      }
+    },
+    "TemplateRecipe.set_envs": {
+      "kind": "local_helper",
+      "current": {
+        "scope": "shared_local_function",
+        "sync_and_async_resource_examples": "pass",
+        "stdout": "TemplateRecipe\nTrue"
+      }
+    },
+    "TemplateRecipe.set_start_cmd": {
+      "kind": "local_helper",
+      "current": {
+        "scope": "shared_local_function",
+        "sync_and_async_resource_examples": "pass",
+        "stdout": "FinalTemplateRecipe\nFalse"
+      }
+    },
+    "TemplateRecipe.set_ready_cmd": {
+      "kind": "local_helper",
+      "current": {
+        "scope": "shared_local_function",
+        "sync_and_async_resource_examples": "pass",
+        "stdout": "FinalTemplateRecipe\nFalse"
+      }
+    },
+    "FileContent.from_path": {
+      "kind": "local_helper",
+      "current": {
+        "scope": "shared_local_function",
+        "sync_and_async_resource_examples": "pass",
+        "stdout": "b'A\\r\\n'\n'A\\r\\n'"
+      }
+    },
+    "FileContent.from_base64": {
+      "kind": "local_helper",
+      "current": {
+        "scope": "shared_local_function",
+        "sync_and_async_resource_examples": "pass",
+        "stdout": "b'A\\x00'\n'Hi'"
+      }
+    },
+    "FileContent.open": {
+      "kind": "local_helper",
+      "current": {
+        "scope": "shared_local_function",
+        "sync_and_async_resource_examples": "pass",
+        "stdout": "BufferedReader b'A\\x00' False\nTrue"
+      }
+    }
+  },
+  "runnable_examples": {
+    "home": {
+      "name": "readme",
+      "stdout": "Hello from the sandbox!\n",
+      "independent_404": true
+    },
+    "batch": {
+      "name": "batch",
+      "exit": 0,
+      "stdout": [
+        "4 bytes received"
+      ],
+      "error_type": null,
+      "independent_404": true
+    },
+    "files": {
+      "name": "files",
+      "exit": 0,
+      "stdout": [
+        "Uploaded and downloaded sdk-review-upload.bin, SHA-256 e455c4211512c762f923de1b2ee8ed8f277cbb18aa6bd7a0ea01b44a7f5a6a0e"
+      ],
+      "error_type": null,
+      "independent_404": true
+    },
+    "terminal": {
+      "name": "terminal",
+      "exit": 1,
+      "stdout": [],
+      "error_type": "TimeoutException",
+      "independent_404": true
+    },
+    "inventory": {
+      "name": "inventory",
+      "exit": 0,
+      "contains_template_id": true
+    }
+  },
+  "source_capture_sha256": {
+    "reads_sync": "30558f906511d75ccfdc815861c5ed9afd60284a5beba0d9ed990d2355ea7a67",
+    "team-quota_sync": "2d804501e54025c6e4bf9bb6303b0ed68f9f1aa99f8cd29cffeb6fb39722491f",
+    "templates_sync": "21ebd7f07c9ad76a2771a9ba697c4794416c8fb543607fc7f8c99ebee706ba2c",
+    "keys_sync": "d95adc6f30b817eaf43900227a197f939d04594fc86f449935758497aff0278b",
+    "snapshots_sync": "54f5c4dbe7db4512dd8716479eeff82c47b2eb3bb2c543f42c726a5285a02fd9",
+    "warm-pools_sync": "f85849b3c6be92c58c2ac36a99f412209b92450874beeda77f656fb2e3144928",
+    "volumes_sync": "1636dcd4b72b3d8a2cbd4f2fe30c185ceab7402896c0fc44b17d5cf5e45927a7",
+    "reads_async": "4159be0cb3566d311f17509d80d9ad9a7e0d9ec685c5edb81ecc41dc26aad1ab",
+    "team-quota_async": "d46476f1b9f874b6338ced4f1630d475401905034e0089b3f94799b9cc310d87",
+    "templates_async": "8303da40bc9a104219eaf39f62af76df0213130da72612e365de8af51bee96e2",
+    "keys_async": "360c30ac206b40c2e8b5c74c5dcaa09597d1b7e39983a3b9aae150b466b932fc",
+    "snapshots_async": "ead7b18df477a276d6135546ceadac3d8ea88c0210b0d5cd46186444d19d5e62",
+    "warm-pools_async": "d2a52f49a0d647ff18b65578833968835f1d4eb3779430757b56d31d16507aed",
+    "volumes_async": "306c8516c5c9aebee026c06771d65d3fac51c3d2bbb89213f26c3aa527e61ddb",
+    "sandbox_lifecycle": "50fc8cff6a4278da1197af1ce8778ab696439dc19d7af2e1964795e3db391ad1",
+    "user_examples": "996c2de8272a0f0fae374b6ade83d0103b93d8592b98985732e1422df30107dc",
+    "oss_volume_examples": "3ac02757adbc9c3a2e72ce463f723cd77f2c79b35839e75ff7a8041db1b8a365",
+    "regional_instance": "051a678ea49c9e98f9a7c36afbadce0d7c149b3ff9ac5d5939b195c58aad42dd",
+    "workstation_shared_sync": "ebf072ec812349d4e95d3d13bbf21ccffd96048f9821a57af3212d8c38789226",
+    "workstation_shared_async": "93c2324b664caa0f1400fa3448833da4883f0986a72011eb2863ec2c8d32a0f7",
+    "workstation_fresh_exit_codes": "d36eaf9e4864ba422626bf62fb43b66083cf79631f57793293cd527bba2fc82a",
+    "example_home": "5070a4b88beaab468b4c67d61141b1a8072aaf13345fbd735bc48da415a98d14",
+    "example_batch": "9bd4347c8d018eed901bd20b10cabd8898b955cdea023d2310c705f9f5174db7",
+    "example_files": "2a2a5a0571faa6fc1ced126b208046bcfe57941004ecf559b0d447760c32a847",
+    "example_terminal": "c055c211bb20dd8cc3d311273a2d160b9a0feb3d7a577876bfa419e6e929a3ee",
+    "example_inventory": "91871ee3d1e7c498cbc94d28441d827f714dcd2804fda3a852b9482555655665"
+  },
+  "local_documentation_async_script": {
+    "exit": 0,
+    "names_printed": 2
+  }
+}

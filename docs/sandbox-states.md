@@ -1,6 +1,6 @@
 # Sandbox 状态
 
-用 `sb.get_info().state` 查询已连接实例的状态。只有实例 ID 时，调用 `client.Sandbox.get_info(sandbox_id, team_id=team_id)`。需要判断是否能执行命令时，用 `sb.is_running()` 检查实例中的命令和文件服务。
+用 `sb.get_info().state` 查询已连接实例的状态。只有实例 ID 时，调用 `client.Sandbox.get_info(sandbox_id, team_id=team_id)`。
 
 | 想知道什么 | 查询结果 |
 | --- | --- |
@@ -39,22 +39,6 @@ while pages.has_next:
 ```
 
 `next_items()` 读取一页。异步入口为 `client.AsyncSandbox.list(...)`，用 `await pages.next_items()` 取页。[查询的参数和返回示例](preview-methods.md#sandboxlist)
-
-下面读取杭州一个 Team 的第一页。输出依次是整页类型、首项类型、本页条数、首项状态和是否缺少 `max_results`。
-
-```python
-from agent_sandbox_sdk import UNSET
-
-pages = client.Sandbox.list(team_id=team_id)
-first = pages.next_items()
-if first:
-    print(type(pages.last_result).__name__, type(first[0]).__name__, len(first),
-          first[0].state, pages.last_result.max_results is UNSET)
-```
-
-```text
-SandboxPage SandboxInfo 20 terminated True
-```
 
 ## 检查实例是否可用
 

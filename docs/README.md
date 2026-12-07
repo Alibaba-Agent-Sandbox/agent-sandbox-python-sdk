@@ -31,11 +31,11 @@ finally:
 
 程序打印实例 ID 和 `ready`，最后释放实例。使用标准地域地址时，`create()` 和 `connect()` 返回的实例可以直接执行命令、读写文件和使用终端。[命令、终端和文件](data.md)
 
-要保留文件和进程，可以暂停支持完整暂停的实例，稍后重连。用 `sb.pause()` 暂停，用 `sb.connect()` 恢复，恢复后继续从 `sb.files` 读取文件。若要让 VPC 中的其他客户端访问实例内的 TCP 服务，还需在账号开通入站 VPC，并在创建实例时配置它。[模板管理](preview-methods.md#template) · [四层端点](preview-methods.md#sandboxallocate_l4_endpoint) · [Sandbox 状态说明](sandbox-states.md)
+支持完整暂停的实例可以用 `sb.pause()` 暂停，用 `sb.connect()` 恢复。恢复后可以继续读取原来的文件。[Sandbox 状态](sandbox-states.md)
 
 ## 从快照恢复文件
 
-在自己的临时实例 `sb` 上独立运行此例。`marker` 填一个新的快照名称，`team_name` 填该实例所属 Team 的名称。先写入文件，再创建快照。
+在仍在运行的临时实例 `sb` 上执行此例。`marker` 填新的快照名，`team_name` 填实例所属团队的名称。创建和读取快照需要有 `sandbox:CreateSnapshot` 和 `sandbox:GetSnapshot` 权限的 RAM 身份。
 
 ```python
 sb.files.write("/tmp/sdk-gen2-roundtrip", b"hello from the snapshot\n")
@@ -87,7 +87,7 @@ while pages.has_next:
 
 Python 参数和配置字典使用小写加下划线。创建 Team 使用 `name`，按模板 ID 创建 Sandbox 使用 `template_id`，每页条数使用 `max_results`。用户自定义的环境变量、请求头和元数据键保留原样。可用 `help(client.Team.create)` 查看方法签名。
 
-只有允许空值的字段才可传 `None`。例如 `Sandbox.connect()` 省略 `timeout` 时，连接后的实例时限为 300 秒。`Sandbox.get_info()` 返回的 `started_at`、`end_at` 分别是启动和到期时间，以 `Z` 结尾表示 UTC。
+可选参数可以省略。需要传 `None` 时，请先查看该方法的参数表。例如 `Sandbox.connect()` 的 `timeout` 可省略，默认 300 秒。
 
 资源方法用 `request_timeout` 设置单次请求的超时（秒）。默认连接超时为 5 秒，读、写和等待可用连接各为 10 秒。传正数可把各项设为同一时限，传 `0` 可关闭这些超时。一次 SDK 调用可能包含多个请求，实际等待时间可能更长。可在单次调用中覆盖 `request_timeout` 和 `api_headers`。[实例内命令和文件的超时](data.md)
 

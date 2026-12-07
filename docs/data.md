@@ -19,7 +19,7 @@ print(result.stdout, end="")
 | Python 调用 | 用途和结果 |
 | --- | --- |
 | `sb.is_running()` | 检查实例内的命令与文件服务是否可访问。网关返回 502 时得到 `False`，认证失败或请求超时会抛出异常。 |
-| `sb.get_host(port)` | 返回指定端口的主机名。访问实例中运行的受保护业务服务时，使用该实例的 `traffic_access_token`。 |
+| `sb.get_host(port)` | 返回指定端口的主机名。访问受保护的 Web 服务时，在请求头 `e2b-traffic-access-token` 中传 `sb.traffic_access_token`。 |
 | `sb.commands.run(cmd, ...)` | 前台返回 `CommandResult`，可读取 `stdout`、`stderr`、`exit_code`。非零退出抛 `CommandExitException`。`background=True` 返回进程句柄，`stdin=True` 开启输入。支持 `envs`、`cwd`、`user` 和输出回调。 |
 | `sb.commands.list()` | 返回 `ProcessInfo` 列表，包含进程 ID、命令、参数和可用的工作目录等。 |
 | `sb.commands.connect(pid)` | 连接已有进程的输出并返回命令句柄。异步形式可在连接时传 `on_stdout` 和 `on_stderr`。 |
@@ -38,7 +38,7 @@ print(result.stdout, end="")
 
 命令或终端的等待时间由 `timeout` 设置，通常默认 60 秒。异步调用还可用 `request_timeout` 限制等待第一条消息的时间。同步流式调用只用 `timeout` 控制流的时长。
 
-从工作站连接杭州实例时，后台命令或终端可能超时，已启动的进程仍可能在运行。若已取得 PID，可用另一个客户端连接同一实例，用 `commands.list()` 查看进程，再决定是否重新执行。
+从本地电脑连接杭州实例时，后台命令或终端可能超时。已启动的进程可能仍在运行。如果已取得 PID，可以用新进程连接同一实例，调用 `commands.list()` 查找它，再决定是否重新执行。
 
 ## 文件与目录
 
@@ -51,7 +51,7 @@ print(result.stdout, end="")
 | `sb.files.exists(path)`、`sb.files.make_dir(path)` | `exists` 查询路径是否存在。`make_dir` 递归创建目录。在杭州二代 envd 0.6.1 上，首次创建返回 `True`、重复创建同一目录返回 `False`，同步和异步一致。若仍使用旧实例，envd 0.5.2 对已有目录也可能返回 `True`。 |
 | `sb.files.rename(old_path, new_path)`、`sb.files.remove(path)` | 移动／重命名返回目的条目，删除成功返回 `None`。 |
 | `sb.files.watch_dir(path, ...)` | 同步句柄用 `get_new_events()` 拉取事件并可 `stop()`。异步调用需提供 `on_event` 回调，以 `await handle.stop()` 停止监听。 |
-| `sb.upload_url(path, ...)`、`sb.download_url(path, ...)` | 生成外部程序可用的文件传输 URL，可设置 `user` 和签名有效期 `use_signature_expiration`。对受保护的杭州实例，外部程序还需在请求头 `X-Access-Token` 中提供同一实例的 envd 令牌。使用 `sb.files` 时 SDK 自动提供令牌。 |
+| `sb.upload_url(path, ...)`、`sb.download_url(path, ...)` | 返回文件传输 URL。`use_signature_expiration` 是签名有效秒数。访问受保护实例时，外部程序还要在请求头 `X-Access-Token` 中传 `sb.result.sandbox.access_token`。使用 `sb.files` 时 SDK 会自动填写。 |
 
 等待文件时，先注册监听再触发写入，并为等待设置期限。若未及时收到事件，可按目标路径读取文件，确认写入是否已经完成。
 

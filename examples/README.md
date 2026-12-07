@@ -10,7 +10,7 @@
 | 创建和轮换一把测试 Key | `python examples/team_key_lifecycle.py --endpoint sandbox.cn-hangzhou.aliyuncs.com --team-id "$SANDBOX_TEAM_ID"` | 创建 Key，更名、轮换、停用并删除。用新旧 Key 分别查询 Sandbox，检查轮换是否生效。 |
 | 上传并校验一个本地文件 | `python examples/sandbox_files.py ./report.pdf` | 上传到新实例，在实例中计算 SHA-256，流式下载后与本地摘要比较，匹配时打印文件名及摘要。 |
 | 异步批量处理两个文件 | `python examples/sandbox_batch.py` | 在新实例写入文本和从 Base64 解码的二进制数据，列出文件、重命名、读回字节，最后打印 `4 bytes received`。 |
-| 异步终端与目录监听 | `python examples/sandbox_terminal.py` | 终端写出订单号，程序等待文件事件并核对终端输出与文件内容。若长连接中断，等待文件事件可能超时。 |
+| 异步终端与目录监听 | `python examples/sandbox_terminal.py` | 成功时打印 `Observed result.txt containing order-0042`。从本地电脑连接杭州实例时，终端或目录监听可能超时。 |
 
 `control_inventory.py` 还支持 `keys`、`volumes`、`snapshots`、`caches`、`warm-pools` 和 `sandboxes`。
 
@@ -18,7 +18,7 @@
 
 资源查询使用阿里云 RAM 凭据。查询 Sandbox 或运行实例示例时，用 `SANDBOX_TEAM_ID` 指定团队，可从上面的 Team 列表取得 ID。如果已有该 Team 的 API Key，通过 `SANDBOX_API_KEY` 提供。只配置 RAM 凭据时，SDK 可复用该 Team 中唯一有效且能读取明文的 Key。[配置 Team API Key](../docs/configuration.md#配置-team-api-key)
 
-文件和终端示例需要就绪的二代 Linux 模板。文件校验需要 `sha256sum`，终端示例需要 Shell 和 `tee`。
+文件、批处理和终端示例使用就绪的二代 Linux 模板。文件校验需要 `sha256sum`，终端示例需要 Shell 和 `tee`。
 
 ```bash
 export SANDBOX_TEAM_ID="你的 Team ID"
