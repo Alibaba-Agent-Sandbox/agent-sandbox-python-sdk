@@ -17,13 +17,13 @@ python -m pip install .
 python -c "import agent_sandbox_sdk; print(agent_sandbox_sdk.__version__)"
 ```
 
-The last command imports the SDK locally and prints the installed package version, `0.0.1`. It runs without cloud credentials.
+The last command prints the installed version, `0.0.1`.
 
 ## Create a sandbox and run a command
 
-Use a ready second-generation Linux template and an Alibaba Cloud RAM identity with permission to create, connect to, and delete sandboxes in its team. Set `SANDBOX_POP_ENDPOINT`, `SANDBOX_TEAM_ID`, and `SANDBOX_TEMPLATE_ID` to the regional service endpoint, team ID, and template ID. In Hangzhou, listing sandboxes with this version has returned `InvalidAction.NotFound`. Confirm that the Sandbox APIs used by this version are available in your region before running the example. [Configure RAM credentials](https://help.aliyun.com/zh/sdk/developer-reference/v2-manage-python-access-credentials)
+Choose a ready second-generation Linux template in a region that supports this SDK. Your Alibaba Cloud RAM identity needs permission to create and delete sandboxes in the template's team. Set `SANDBOX_POP_ENDPOINT`, `SANDBOX_TEAM_ID`, and `SANDBOX_TEMPLATE_ID` to the regional service endpoint, team ID, and template ID. [Configure RAM credentials](https://help.aliyun.com/zh/sdk/developer-reference/v2-manage-python-access-credentials)
 
-You can manage the instance as soon as creation succeeds. To run a command, this version also requires the instance's envd version and HTTPS URL. The example prints the instance ID so you can identify its connection details before entering them. [Connect to commands and files (Chinese)](https://github.com/Alibaba-Agent-Sandbox/agent-sandbox-python-sdk/blob/0.0.1/docs/data.md)
+The example prints the new sandbox ID. Enter the version and HTTPS URL of its command and file service (envd), then run a command with `data.commands.run(...)`. [Connection parameters (Chinese)](https://github.com/Alibaba-Agent-Sandbox/agent-sandbox-python-sdk/blob/0.0.1/docs/data.md)
 
 ```python
 import os
