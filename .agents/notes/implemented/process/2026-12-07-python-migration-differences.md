@@ -1,0 +1,31 @@
+# Document version differences at the Python call site
+
+Status: implemented
+
+## Problem
+
+The migration guide listed every service route and repeated shared behavior. A reader looking up a Python method had to decide which details required an application change.
+
+## Decision
+
+Use one row per Python call that has a meaningful migration difference. Describe accepted arguments, access requirements, observable results and actions the caller takes. Identify the compared packages with the public Team signature.
+
+## API design
+
+This change affects the release migration guide and its navigation. The SDK interfaces and package versions are unchanged.
+
+## Alternatives considered
+
+A complete method directory already exists in the user reference. A route inventory and test results serve maintainers and remain available in the fixed historical records.
+
+## Dependencies
+
+The comparison uses the aligned preview and the December candidate. The named release branch also contains an earlier package with a different Team signature.
+
+## Test strategy
+
+Read both Python implementations and the supplied contract, challenge the draft against the method results, and check the Markdown, links and rendered table. [Verification](../../../evidence/verify/2026-12-07-python-migration-differences.md)
+
+## Acceptance criteria
+
+Both target sources present the same two-column comparison. Every listed method represents a difference in SDK use. The candidate is identified separately from the earlier installation with the same version number.

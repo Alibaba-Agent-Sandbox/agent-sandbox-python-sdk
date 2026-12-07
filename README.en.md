@@ -49,8 +49,6 @@ finally:
 
 Once connected, the program runs `printf` inside the sandbox and writes its standard output to your terminal. The `finally` block releases the instance. This create-to-command example still awaits a successful response from the target control API in Hangzhou. [Connections and instance data methods (Chinese)](docs/data.md)
 
-All 46 control methods use RAM credentials. The native Alibaba Cloud POP APIs manage custom domains, resource groups and tags, and expose metrics and resource usage. [Native POP operations by task (Chinese)](docs/versions.md#自定义域名资源治理和监控)
-
 ## Documentation and contributing
 
 - [Control methods, parameters and return values (Chinese)](docs/control.md)

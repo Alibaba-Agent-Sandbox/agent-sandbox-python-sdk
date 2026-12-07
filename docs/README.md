@@ -1,6 +1,6 @@
 # 使用 Agent Sandbox Python SDK 0.0.1
 
-本指南使用面向 POP `2026-12-15` 的候选 SDK，要求 Python 3.10 或更高版本。请从候选源码根目录执行 `python -m pip install .`，或安装由同一源码构建的 wheel，导入名为 `agent_sandbox_sdk`。较早的源码也使用包版本 `0.0.1`，可通过 `Team.create` 和 `Team.list` 的签名识别。[候选版安装步骤](../README.md#从候选源码安装) · [区分两个同版本号的安装包](versions.md#安装和凭据)
+本指南使用 `0.0.1` 候选 SDK，要求 Python 3.10 或更高版本。安装后可运行 `help(client.Team.create)` 查看参数，本版使用 `name`，早期同版本号的安装包使用 `team_name`。[候选版安装步骤](../README.md#从候选源码安装)
 
 将 `SANDBOX_POP_ENDPOINT` 设为阿里云已提供 `2026-12-15` API 的地域主机名。只读的团队查询可验证当前身份对该操作的权限及地域对该 API 版本的支持。各操作的字段、返回和迁移条件见[控制方法参考](control.md)和[从 preview 迁移](versions.md)。
 
@@ -78,8 +78,6 @@ def run_on_existing(client, connection, envd_version, envd_url):
 ## 控制参数与错误
 
 客户端按九类资源提供控制方法，可通过 `client.Team`、`client.ApiKey`、`client.Quota`、`client.Template`、`client.Sandbox`、`client.TemplateCache`、`client.WarmPool`、`client.Snapshot`、`client.Volume` 访问。异步入口添加 `Async` 前缀，例如 `client.AsyncTeam`。Python 参数按公开 wire 字段拼写，例如 `teamId → team_id`，`templateId → template_id`，`name → name`。创建 Team 和 API Key 使用 `name`。
-
-自定义域名和证书、资源组、资源标签、指标与资源用量使用对应的阿里云原生 POP 操作。已有资源仍可使用各自的字段，例如 `Team.list(resource_group_id=...)`、`Snapshot.create(..., resource_tags=...)` 和 `Quota.get_info(...).usage`。[按任务选择原生 POP 操作](versions.md#自定义域名资源治理和监控)
 
 可选参数省略时不发送。`None` 只用于接受空值的字段。控制请求可以单独设置 `request_timeout`（秒）和 `api_headers`。列表返回懒分页器，取页成功后读 `pages.last_result` 获得当前页，读 `pages.last_metadata.status_code` 获取 HTTP 状态。每次读完一页后检查 `pages.has_next`。`CloudApiError` 包含服务给出的 `status_code`、`code` 和 `request_id`。写操作遇到网络错误时用已知身份核实资源，有幂等合同的创建操作还要求同次重试使用原 `client_token` 和相同参数。
 
