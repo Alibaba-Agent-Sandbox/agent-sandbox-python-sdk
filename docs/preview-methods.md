@@ -1201,19 +1201,23 @@ print({'type': type(result).__name__, 'http': result.api_metadata.status_code,
 
 列表返回配置摘要 `WarmPoolConfigInfo`。实际就绪容量从单项详情中读取。
 
-**返回类型**　`CloudPaginator[WarmPoolConfigInfo, WarmPoolPage]`。
+**返回类型**　同步为 `CloudPaginator[WarmPoolConfigInfo, WarmPoolPage]`，异步为 `AsyncCloudPaginator[WarmPoolConfigInfo, WarmPoolPage]`。
 
 ```python
 pages = client.AsyncWarmPool.list(team_id=team_id)
-items = await pages.next_items()
-result = pages.last_result
-print({'type': type(result).__name__, 'http': result.api_metadata.status_code, 'count': len(result.warm_pools)})
+items = []
+while pages.has_next and not items:
+    items.extend(row for row in await pages.next_items()
+                 if row.team_id == team_id and row.template_id == template_id)
+print(type(pages).__name__, type(pages.last_result).__name__,
+      [{'type': type(row).__name__, 'min_ready_sandboxes': row.capacity_policy.min_ready_sandboxes,
+        'deleting': row.deleting} for row in items])
 ```
 
 **杭州服务实测输出**
 
 ```text
-{'type': 'WarmPoolPage', 'http': 200, 'count': 1}
+AsyncCloudPaginator WarmPoolPage [{'type': 'WarmPoolConfigInfo', 'min_ready_sandboxes': 0, 'deleting': False}]
 ```
 
 | Python 参数 | API 字段和位置 | 类型或结构 | 传参 | 约束 |
@@ -2390,6 +2394,32 @@ True
 ```
 
 with 绑定的是二进制文件对象。最后一行在离开上下文后执行。
+
+要把本地文件写入已有实例，将打开的流传给 `sb.files.write`。异步调用也要在 `with` 内等待写入完成。下面读取同一个远端文件，最后释放本例创建的文件。
+
+```python
+from pathlib import Path
+from secrets import token_hex
+from tempfile import TemporaryDirectory
+
+remote = "/tmp/preview-sdk-file-" + token_hex(5)
+with TemporaryDirectory() as directory:
+    path = Path(directory) / "payload.bin"
+    path.write_bytes(b"A\x00\xff\r\npreview\n")
+    try:
+        with FileContent.open(path) as contents:
+            sb.files.write(remote, contents, request_timeout=7)
+        print(repr(sb.files.read(remote, format="bytes", request_timeout=7)))
+    finally:
+        if sb.files.exists(remote, request_timeout=7):
+            sb.files.remove(remote, request_timeout=7)
+```
+
+**杭州服务实测输出**
+
+```text
+bytearray(b'A\x00\xff\r\npreview\n')
+```
 
 <a id="currentsandboxconnection-from_response"></a>
 

@@ -1,0 +1,4095 @@
+{
+  "source_commit": "f100dec28a6144b1da2945e82e942d917941977b",
+  "wheel_sha256": "3a4643058c846d734b945ae5725b182099dc406f4f334a2213b1fbed5eccf56b",
+  "driver": "tests/live/envd_methods.py",
+  "driver_sha256": "3ac5acd55625ad69dbce91fe45b49daed302e8d86b4bdee941a39cbfaae111bf",
+  "input_by_case": {
+    "D01": {
+      "method": "sb.is_running",
+      "sync_input": "sb.is_running(request_timeout=7)",
+      "async_input": "await sb.is_running(request_timeout=7)"
+    },
+    "D02": {
+      "method": "sb.download_url",
+      "sync_input": "sb.download_url(path, use_signature_expiration=60)",
+      "async_input": "sb.download_url(path, use_signature_expiration=60)"
+    },
+    "D03": {
+      "method": "sb.upload_url",
+      "sync_input": "sb.upload_url(path, use_signature_expiration=60)",
+      "async_input": "sb.upload_url(path, use_signature_expiration=60)"
+    },
+    "D04": {
+      "method": "sb.get_host",
+      "sync_input": "sb.get_host(49983)",
+      "async_input": "sb.get_host(49983)"
+    },
+    "D05": {
+      "method": "sb.commands.list",
+      "sync_input": "sb.commands.list(request_timeout=7)",
+      "async_input": "await sb.commands.list(request_timeout=7)"
+    },
+    "D06": {
+      "method": "sb.commands.kill",
+      "sync_input": "sb.commands.kill(handle.pid, request_timeout=7)",
+      "async_input": "await sb.commands.kill(handle.pid, request_timeout=7)"
+    },
+    "D07": {
+      "method": "sb.commands.send_stdin",
+      "sync_input": "sb.commands.send_stdin(handle.pid, \"method-7\\n\", request_timeout=7)",
+      "async_input": "await sb.commands.send_stdin(handle.pid, \"method-7\\n\", request_timeout=7)"
+    },
+    "D08": {
+      "method": "sb.commands.close_stdin",
+      "sync_input": "sb.commands.close_stdin(handle.pid, request_timeout=7)",
+      "async_input": "await sb.commands.close_stdin(handle.pid, request_timeout=7)"
+    },
+    "D09": {
+      "method": "sb.commands.run",
+      "sync_input": "sb.commands.run(\"printf worked\", timeout=18, request_timeout=7)",
+      "async_input": "await sb.commands.run(\"printf worked\", timeout=18, request_timeout=7)"
+    },
+    "D10": {
+      "method": "sb.commands.connect",
+      "sync_input": "sb.commands.connect(original.pid, timeout=18, request_timeout=7)",
+      "async_input": "await sb.commands.connect(original.pid, timeout=18, request_timeout=7)"
+    },
+    "D11": {
+      "method": "sb.pty.kill",
+      "sync_input": "sb.pty.kill(handle.pid, request_timeout=7)",
+      "async_input": "await sb.pty.kill(handle.pid, request_timeout=7)"
+    },
+    "D12": {
+      "method": "sb.pty.send_stdin",
+      "sync_input": "sb.pty.send_stdin(handle.pid, b\"printf 'reply-%03d\\\\n' 12; exit\\n\", request_timeout=7)",
+      "async_input": "await sb.pty.send_stdin(handle.pid, b\"printf 'reply-%03d\\\\n' 12; exit\\n\", request_timeout=7)"
+    },
+    "D13": {
+      "method": "sb.pty.create",
+      "sync_input": "sb.pty.create(PtySize(rows=28, cols=82), timeout=22, request_timeout=7)",
+      "async_input": "await sb.pty.create(PtySize(rows=28, cols=82), timeout=22, request_timeout=7, on_data=output.append)"
+    },
+    "D14": {
+      "method": "sb.pty.connect",
+      "sync_input": "sb.pty.connect(original.pid, timeout=20, request_timeout=7)",
+      "async_input": "await sb.pty.connect(original.pid, timeout=20, request_timeout=7, on_data=output.append)"
+    },
+    "D15": {
+      "method": "sb.pty.resize",
+      "sync_input": "sb.pty.resize(handle.pid, PtySize(rows=37, cols=97), request_timeout=7)",
+      "async_input": "await sb.pty.resize(handle.pid, PtySize(rows=37, cols=97), request_timeout=7)"
+    },
+    "D16": {
+      "method": "sb.files.read",
+      "sync_input": "sb.files.read(path, format='bytes', request_timeout=7)",
+      "async_input": "await sb.files.read(path, format='bytes', request_timeout=7)"
+    },
+    "D17": {
+      "method": "sb.files.write",
+      "sync_input": "sb.files.write(path, b'file\\x00\\xff', request_timeout=7)",
+      "async_input": "await sb.files.write(path, b'file\\x00\\xff', request_timeout=7)"
+    },
+    "D18": {
+      "method": "sb.files.write_files",
+      "sync_input": "sb.files.write_files([{'path': p, 'data': v} for p, v in zip(paths, [b'one', b'two\\x00\\xff'])], request_timeout=7)",
+      "async_input": "await sb.files.write_files([{'path': p, 'data': v} for p, v in zip(paths, [b'one', b'two\\x00\\xff'])], request_timeout=7)"
+    },
+    "D19": {
+      "method": "sb.files.list",
+      "sync_input": "sb.files.list(path, depth=2, request_timeout=7)",
+      "async_input": "await sb.files.list(path, depth=2, request_timeout=7)"
+    },
+    "D20": {
+      "method": "sb.files.exists",
+      "sync_input": "sb.files.exists(path, request_timeout=7)",
+      "async_input": "await sb.files.exists(path, request_timeout=7)"
+    },
+    "D21": {
+      "method": "sb.files.get_info",
+      "sync_input": "sb.files.get_info(path, request_timeout=7)",
+      "async_input": "await sb.files.get_info(path, request_timeout=7)"
+    },
+    "D22": {
+      "method": "sb.files.remove",
+      "sync_input": "sb.files.remove(path, request_timeout=7)",
+      "async_input": "await sb.files.remove(path, request_timeout=7)"
+    },
+    "D23": {
+      "method": "sb.files.rename",
+      "sync_input": "sb.files.rename(before, after, request_timeout=7)",
+      "async_input": "await sb.files.rename(before, after, request_timeout=7)"
+    },
+    "D24": {
+      "method": "sb.files.make_dir",
+      "sync_input": "sb.files.make_dir(path, request_timeout=7)",
+      "async_input": "await sb.files.make_dir(path, request_timeout=7)"
+    },
+    "D25": {
+      "method": "sb.files.watch_dir",
+      "sync_input": "sb.files.watch_dir(path, request_timeout=7)",
+      "async_input": "await sb.files.watch_dir(path, request_timeout=7, on_event=events.append, timeout=18)"
+    },
+    "H01": {
+      "method": "CommandHandle.disconnect",
+      "sync_input": "handle.disconnect()",
+      "async_input": "await handle.disconnect()"
+    },
+    "H02": {
+      "method": "CommandHandle.wait",
+      "sync_input": "handle.wait(on_stdout=out.append)",
+      "async_input": "await handle.wait()"
+    },
+    "H03": {
+      "method": "CommandHandle.kill",
+      "sync_input": "handle.kill()",
+      "async_input": "await handle.kill()"
+    },
+    "H04": {
+      "method": "CommandHandle.send_stdin",
+      "sync_input": "handle.send_stdin(b'04\\n', request_timeout=7)",
+      "async_input": "await handle.send_stdin(b'04\\n', request_timeout=7)"
+    },
+    "H05": {
+      "method": "CommandHandle.close_stdin",
+      "sync_input": "handle.close_stdin(request_timeout=7)",
+      "async_input": "await handle.close_stdin(request_timeout=7)"
+    },
+    "H06": {
+      "method": "WatchHandle.stop",
+      "sync_input": "watcher.stop()",
+      "async_input": "await watcher.stop()"
+    },
+    "H07": {
+      "method": "WatchHandle.get_new_events",
+      "sync_input": "watcher.get_new_events(request_timeout=7)",
+      "async_input": null
+    },
+    "H08": {
+      "method": "FileStreamReader.close",
+      "sync_input": "stream.close()",
+      "async_input": null
+    },
+    "H09": {
+      "method": "AsyncFileStreamReader.aclose",
+      "sync_input": null,
+      "async_input": "await stream.aclose()"
+    }
+  },
+  "scope_and_cleanup": {
+    "gen2": {
+      "imported_distribution": {
+        "python": "3.10.12",
+        "e2b": "2.51.0",
+        "sdk": "0.0.1rc0",
+        "wheel_sha256": "3a4643058c846d734b945ae5725b182099dc406f4f334a2213b1fbed5eccf56b",
+        "driver_sha256": "3ac5acd55625ad69dbce91fe45b49daed302e8d86b4bdee941a39cbfaae111bf",
+        "wheel_source_files_identical": 22,
+        "utc": "2026-12-07T05:26:11.853281+00:00",
+        "route": "public HTTPS",
+        "region": "cn-hangzhou"
+      },
+      "control_and_cleanup": {
+        "started_utc": "2026-12-07T05:26:02.608281+00:00",
+        "generation": "gen2",
+        "create": 201,
+        "independent_get": 200,
+        "envd_version": "0.6.1",
+        "region": "cn-hangzhou",
+        "region_workers": {
+          "workers": {
+            "sync": 0,
+            "async": 0
+          }
+        },
+        "workstation_workers": {
+          "workstation-sync": 1,
+          "workstation-async": 1
+        },
+        "independent_case_processes": 56,
+        "bound_kill": {
+          "mode": "async",
+          "handle_type": "AsyncSandbox",
+          "same_id": true,
+          "kill": {
+            "type": "OperationSuccessResult",
+            "http_status": 204,
+            "code": "UNSET"
+          },
+          "independent_get_status": 404
+        },
+        "delete": 404,
+        "independent_final_get": 404,
+        "finished_utc": "2026-12-07T05:27:48.215951+00:00"
+      }
+    },
+    "base": {
+      "imported_distribution": {
+        "python": "3.13.13",
+        "e2b": "2.51.0",
+        "sdk": "0.0.1rc0",
+        "wheel_sha256": "3a4643058c846d734b945ae5725b182099dc406f4f334a2213b1fbed5eccf56b",
+        "driver_sha256": "3ac5acd55625ad69dbce91fe45b49daed302e8d86b4bdee941a39cbfaae111bf",
+        "wheel_source_files_identical": 22,
+        "utc": "2026-12-07T05:26:11.094983+00:00",
+        "route": "public HTTPS",
+        "region": "cn-hangzhou"
+      },
+      "control_and_cleanup": {
+        "started_utc": "2026-12-07T05:26:02.704370+00:00",
+        "generation": "base",
+        "create": 201,
+        "independent_get": 200,
+        "envd_version": "0.5.2",
+        "region": "cn-hangzhou",
+        "region_workers": {
+          "workers": {
+            "sync": 1,
+            "async": 1
+          }
+        },
+        "workstation_workers": {
+          "workstation-sync": 1,
+          "workstation-async": 1
+        },
+        "bound_kill": {
+          "mode": "sync",
+          "handle_type": "Sandbox",
+          "same_id": true,
+          "kill": {
+            "type": "OperationSuccessResult",
+            "http_status": 204,
+            "code": "UNSET"
+          },
+          "independent_get_status": 404
+        },
+        "delete": 404,
+        "independent_final_get": 404,
+        "finished_utc": "2026-12-07T05:27:00.126844+00:00"
+      }
+    }
+  },
+  "phase_definitions": {
+    "PASS": "all numbered method business assertions passed",
+    "setup_before_target": "fixture setup failed before calling the numbered method",
+    "target_call_failed": "numbered method call threw before recording a return value",
+    "cleanup_after_target_without_recorded_return": "cleanup in finally raised after entering the target call; the driver recorded no return value and the cleanup can mask an earlier exception",
+    "returned_value_failed_assertion": "numbered method returned and that actual value failed the assertion",
+    "returned_then_cleanup_failed": "numbered method returned; cleanup raised, and can mask an intermediate error",
+    "returned_then_effect_check_failed": "numbered method returned; an operation to exercise or confirm its effect subsequently failed",
+    "N/A": "this method belongs to the other synchronous/asynchronous type",
+    "not_run": "driver did not reach this case"
+  },
+  "runs": {
+    "gen2-regional-sync": {
+      "binding": "current-response",
+      "envd_version": "0.6.1",
+      "finished_utc": "2026-12-07T05:26:14+00:00",
+      "mode": "sync",
+      "observations": {
+        "D02_authorized_http": 200,
+        "D02_url_only_http": 403,
+        "D03_authorized_http": 200,
+        "D03_stage": "url-with-instance-header",
+        "D03_url_only_http": 403,
+        "D04_health_http": 204
+      },
+      "started_utc": "2026-12-07T05:26:12+00:00",
+      "version": "0.0.1rc0",
+      "methods": {
+        "D01": {
+          "returned": [
+            {
+              "expression": "result",
+              "repr": "True",
+              "type": "bool"
+            }
+          ],
+          "status": "PASS"
+        },
+        "D02": {
+          "authorized_http": 200,
+          "returned": [
+            {
+              "expression": "sorted(parse_qs(urlsplit(result).query))",
+              "repr": "['path', 'signature', 'signature_expiration']",
+              "type": "str"
+            }
+          ],
+          "status": "PASS",
+          "url_only_http": 403
+        },
+        "D03": {
+          "authorized_http": 200,
+          "returned": [
+            {
+              "expression": "sorted(parse_qs(urlsplit(result).query))",
+              "repr": "['path', 'signature', 'signature_expiration']",
+              "type": "str"
+            }
+          ],
+          "status": "PASS",
+          "url_only_http": 403
+        },
+        "D04": {
+          "health_http": 204,
+          "returned": [
+            {
+              "expression": "result.replace(sandbox_id, '<sandbox-id>')",
+              "repr": "'49983-<sandbox-id>.cn-hangzhou.e2b.fc.aliyuncs.com'",
+              "type": "str"
+            }
+          ],
+          "status": "PASS"
+        },
+        "D05": {
+          "returned": [
+            {
+              "expression": "[(p.pid, p.cmd, p.args) for p in result if p.pid == handle.pid]",
+              "repr": "[(596, '/bin/bash', ['-l', '-c', 'exec sleep 23'])]",
+              "type": "list"
+            }
+          ],
+          "status": "PASS"
+        },
+        "D06": {
+          "returned": [
+            {
+              "expression": "result",
+              "repr": "True",
+              "type": "bool"
+            }
+          ],
+          "status": "PASS"
+        },
+        "D07": {
+          "returned": [
+            {
+              "expression": "result",
+              "repr": "None",
+              "type": "NoneType"
+            }
+          ],
+          "status": "PASS"
+        },
+        "D08": {
+          "returned": [
+            {
+              "expression": "result",
+              "repr": "None",
+              "type": "NoneType"
+            }
+          ],
+          "status": "PASS"
+        },
+        "D09": {
+          "returned": [
+            {
+              "expression": "result",
+              "repr": "CommandResult(stderr='', stdout='worked', exit_code=0, error=None)",
+              "type": "CommandResult"
+            }
+          ],
+          "status": "PASS"
+        },
+        "D10": {
+          "returned": [
+            {
+              "expression": "result.pid",
+              "repr": "625",
+              "type": "CommandHandle"
+            }
+          ],
+          "status": "PASS"
+        },
+        "D11": {
+          "returned": [
+            {
+              "expression": "result",
+              "repr": "True",
+              "type": "bool"
+            }
+          ],
+          "status": "PASS"
+        },
+        "D12": {
+          "returned": [
+            {
+              "expression": "result",
+              "repr": "None",
+              "type": "NoneType"
+            }
+          ],
+          "status": "PASS"
+        },
+        "D13": {
+          "returned": [
+            {
+              "expression": "result.pid",
+              "repr": "726",
+              "type": "CommandHandle"
+            }
+          ],
+          "status": "PASS"
+        },
+        "D14": {
+          "returned": [
+            {
+              "expression": "result.pid",
+              "repr": "766",
+              "type": "CommandHandle"
+            }
+          ],
+          "status": "PASS"
+        },
+        "D15": {
+          "returned": [
+            {
+              "expression": "result",
+              "repr": "None",
+              "type": "NoneType"
+            }
+          ],
+          "status": "PASS"
+        },
+        "D16": {
+          "returned": [
+            {
+              "expression": "result",
+              "repr": "bytearray(b'data\\x00\\xff')",
+              "type": "bytearray"
+            }
+          ],
+          "status": "PASS"
+        },
+        "D17": {
+          "returned": [
+            {
+              "expression": "result",
+              "repr": "WriteInfo(name='written', type=<FileType.FILE: 'file'>, path='/tmp/sdk-acceptance-6f167afc449b2076/written', metadata=None)",
+              "type": "WriteInfo"
+            }
+          ],
+          "status": "PASS"
+        },
+        "D18": {
+          "returned": [
+            {
+              "expression": "result",
+              "repr": "[WriteInfo(name='batch1', type=<FileType.FILE: 'file'>, path='/tmp/sdk-acceptance-6f167afc449b2076/batch1', metadata=None), WriteInfo(name='batch2', type=<FileType.FILE: 'file'>, path='/tmp/sdk-acceptance-6f167afc449b2076/batch2', metadata=None)]",
+              "type": "list"
+            }
+          ],
+          "status": "PASS"
+        },
+        "D19": {
+          "returned": [
+            {
+              "expression": "[(r.name, r.type.value) for r in result]",
+              "repr": "[('child', 'dir'), ('file', 'file')]",
+              "type": "list"
+            }
+          ],
+          "status": "PASS"
+        },
+        "D20": {
+          "returned": [
+            {
+              "expression": "result",
+              "repr": "False",
+              "type": "bool"
+            },
+            {
+              "expression": "result",
+              "repr": "True",
+              "type": "bool"
+            }
+          ],
+          "status": "PASS"
+        },
+        "D21": {
+          "returned": [
+            {
+              "expression": "(result.name, result.size, result.type.value)",
+              "repr": "('info', 7, 'file')",
+              "type": "EntryInfo"
+            }
+          ],
+          "status": "PASS"
+        },
+        "D22": {
+          "returned": [
+            {
+              "expression": "result",
+              "repr": "None",
+              "type": "NoneType"
+            }
+          ],
+          "status": "PASS"
+        },
+        "D23": {
+          "returned": [
+            {
+              "expression": "result",
+              "repr": "EntryInfo(name='after', type=<FileType.FILE: 'file'>, path='/tmp/sdk-acceptance-6f167afc449b2076/after', metadata=None, size=9, mode=420, permissions='-rw-r--r--', owner='user', group='user', modified_time=datetime.datetime(2026, 12, 7, 5, 26, 13, 720809, tzinfo=datetime.timezone.utc), symlink_target=None)",
+              "type": "EntryInfo"
+            }
+          ],
+          "status": "PASS"
+        },
+        "D24": {
+          "returned": [
+            {
+              "expression": "result",
+              "repr": "True",
+              "type": "bool"
+            },
+            {
+              "expression": "result",
+              "repr": "False",
+              "type": "bool"
+            }
+          ],
+          "status": "PASS"
+        },
+        "D25": {
+          "returned": [
+            {
+              "expression": "type(result).__name__",
+              "repr": "'WatchHandle'",
+              "type": "WatchHandle"
+            }
+          ],
+          "status": "PASS"
+        },
+        "H01": {
+          "returned": [
+            {
+              "expression": "result",
+              "repr": "None",
+              "type": "NoneType"
+            }
+          ],
+          "status": "PASS"
+        },
+        "H02": {
+          "returned": [
+            {
+              "expression": "result",
+              "repr": "CommandResult(stderr='', stdout='waiter', exit_code=0, error=None)",
+              "type": "CommandResult"
+            }
+          ],
+          "status": "PASS"
+        },
+        "H03": {
+          "returned": [
+            {
+              "expression": "result",
+              "repr": "True",
+              "type": "bool"
+            }
+          ],
+          "status": "PASS"
+        },
+        "H04": {
+          "returned": [
+            {
+              "expression": "result",
+              "repr": "None",
+              "type": "NoneType"
+            }
+          ],
+          "status": "PASS"
+        },
+        "H05": {
+          "returned": [
+            {
+              "expression": "result",
+              "repr": "None",
+              "type": "NoneType"
+            }
+          ],
+          "status": "PASS"
+        },
+        "H06": {
+          "returned": [
+            {
+              "expression": "result",
+              "repr": "None",
+              "type": "NoneType"
+            }
+          ],
+          "status": "PASS"
+        },
+        "H07": {
+          "returned": [
+            {
+              "expression": "[(e.name, e.type.value) for e in result if e.name == 'event.txt']",
+              "repr": "[('event.txt', 'create'), ('event.txt', 'chmod'), ('event.txt', 'write')]",
+              "type": "list"
+            }
+          ],
+          "status": "PASS"
+        },
+        "H08": {
+          "returned": [
+            {
+              "expression": "result",
+              "repr": "None",
+              "type": "NoneType"
+            }
+          ],
+          "status": "PASS"
+        },
+        "H09": {
+          "status": "N/A"
+        }
+      }
+    },
+    "gen2-regional-async": {
+      "binding": "current-response",
+      "envd_version": "0.6.1",
+      "finished_utc": "2026-12-07T05:26:14+00:00",
+      "mode": "async",
+      "observations": {
+        "D02_authorized_http": 200,
+        "D02_url_only_http": 403,
+        "D03_authorized_http": 200,
+        "D03_stage": "url-with-instance-header",
+        "D03_url_only_http": 403,
+        "D04_health_http": 204
+      },
+      "started_utc": "2026-12-07T05:26:12+00:00",
+      "version": "0.0.1rc0",
+      "methods": {
+        "D01": {
+          "returned": [
+            {
+              "expression": "result",
+              "repr": "True",
+              "type": "bool"
+            }
+          ],
+          "status": "PASS"
+        },
+        "D02": {
+          "authorized_http": 200,
+          "returned": [
+            {
+              "expression": "sorted(parse_qs(urlsplit(result).query))",
+              "repr": "['path', 'signature', 'signature_expiration']",
+              "type": "str"
+            }
+          ],
+          "status": "PASS",
+          "url_only_http": 403
+        },
+        "D03": {
+          "authorized_http": 200,
+          "returned": [
+            {
+              "expression": "sorted(parse_qs(urlsplit(result).query))",
+              "repr": "['path', 'signature', 'signature_expiration']",
+              "type": "str"
+            }
+          ],
+          "status": "PASS",
+          "url_only_http": 403
+        },
+        "D04": {
+          "health_http": 204,
+          "returned": [
+            {
+              "expression": "result.replace(sandbox_id, '<sandbox-id>')",
+              "repr": "'49983-<sandbox-id>.cn-hangzhou.e2b.fc.aliyuncs.com'",
+              "type": "str"
+            }
+          ],
+          "status": "PASS"
+        },
+        "D05": {
+          "returned": [
+            {
+              "expression": "[(p.pid, p.cmd, p.args) for p in result if p.pid == handle.pid]",
+              "repr": "[(594, '/bin/bash', ['-l', '-c', 'exec sleep 23'])]",
+              "type": "list"
+            }
+          ],
+          "status": "PASS"
+        },
+        "D06": {
+          "returned": [
+            {
+              "expression": "result",
+              "repr": "True",
+              "type": "bool"
+            }
+          ],
+          "status": "PASS"
+        },
+        "D07": {
+          "returned": [
+            {
+              "expression": "result",
+              "repr": "None",
+              "type": "NoneType"
+            }
+          ],
+          "status": "PASS"
+        },
+        "D08": {
+          "returned": [
+            {
+              "expression": "result",
+              "repr": "None",
+              "type": "NoneType"
+            }
+          ],
+          "status": "PASS"
+        },
+        "D09": {
+          "returned": [
+            {
+              "expression": "result",
+              "repr": "CommandResult(stderr='', stdout='worked', exit_code=0, error=None)",
+              "type": "CommandResult"
+            }
+          ],
+          "status": "PASS"
+        },
+        "D10": {
+          "returned": [
+            {
+              "expression": "result.pid",
+              "repr": "618",
+              "type": "AsyncCommandHandle"
+            }
+          ],
+          "status": "PASS"
+        },
+        "D11": {
+          "returned": [
+            {
+              "expression": "result",
+              "repr": "True",
+              "type": "bool"
+            }
+          ],
+          "status": "PASS"
+        },
+        "D12": {
+          "returned": [
+            {
+              "expression": "result",
+              "repr": "None",
+              "type": "NoneType"
+            }
+          ],
+          "status": "PASS"
+        },
+        "D13": {
+          "returned": [
+            {
+              "expression": "result.pid",
+              "repr": "704",
+              "type": "AsyncCommandHandle"
+            }
+          ],
+          "status": "PASS"
+        },
+        "D14": {
+          "returned": [
+            {
+              "expression": "result.pid",
+              "repr": "732",
+              "type": "AsyncCommandHandle"
+            }
+          ],
+          "status": "PASS"
+        },
+        "D15": {
+          "returned": [
+            {
+              "expression": "result",
+              "repr": "None",
+              "type": "NoneType"
+            }
+          ],
+          "status": "PASS"
+        },
+        "D16": {
+          "returned": [
+            {
+              "expression": "result",
+              "repr": "bytearray(b'data\\x00\\xff')",
+              "type": "bytearray"
+            }
+          ],
+          "status": "PASS"
+        },
+        "D17": {
+          "returned": [
+            {
+              "expression": "result",
+              "repr": "WriteInfo(name='written', type=<FileType.FILE: 'file'>, path='/tmp/sdk-acceptance-e90aa03feb0ef1b6/written', metadata=None)",
+              "type": "WriteInfo"
+            }
+          ],
+          "status": "PASS"
+        },
+        "D18": {
+          "returned": [
+            {
+              "expression": "result",
+              "repr": "[WriteInfo(name='batch1', type=<FileType.FILE: 'file'>, path='/tmp/sdk-acceptance-e90aa03feb0ef1b6/batch1', metadata=None), WriteInfo(name='batch2', type=<FileType.FILE: 'file'>, path='/tmp/sdk-acceptance-e90aa03feb0ef1b6/batch2', metadata=None)]",
+              "type": "list"
+            }
+          ],
+          "status": "PASS"
+        },
+        "D19": {
+          "returned": [
+            {
+              "expression": "[(r.name, r.type.value) for r in result]",
+              "repr": "[('child', 'dir'), ('file', 'file')]",
+              "type": "list"
+            }
+          ],
+          "status": "PASS"
+        },
+        "D20": {
+          "returned": [
+            {
+              "expression": "result",
+              "repr": "False",
+              "type": "bool"
+            },
+            {
+              "expression": "result",
+              "repr": "True",
+              "type": "bool"
+            }
+          ],
+          "status": "PASS"
+        },
+        "D21": {
+          "returned": [
+            {
+              "expression": "(result.name, result.size, result.type.value)",
+              "repr": "('info', 7, 'file')",
+              "type": "EntryInfo"
+            }
+          ],
+          "status": "PASS"
+        },
+        "D22": {
+          "returned": [
+            {
+              "expression": "result",
+              "repr": "None",
+              "type": "NoneType"
+            }
+          ],
+          "status": "PASS"
+        },
+        "D23": {
+          "returned": [
+            {
+              "expression": "result",
+              "repr": "EntryInfo(name='after', type=<FileType.FILE: 'file'>, path='/tmp/sdk-acceptance-e90aa03feb0ef1b6/after', metadata=None, size=9, mode=420, permissions='-rw-r--r--', owner='user', group='user', modified_time=datetime.datetime(2026, 12, 7, 5, 26, 13, 701809, tzinfo=datetime.timezone.utc), symlink_target=None)",
+              "type": "EntryInfo"
+            }
+          ],
+          "status": "PASS"
+        },
+        "D24": {
+          "returned": [
+            {
+              "expression": "result",
+              "repr": "True",
+              "type": "bool"
+            },
+            {
+              "expression": "result",
+              "repr": "False",
+              "type": "bool"
+            }
+          ],
+          "status": "PASS"
+        },
+        "D25": {
+          "returned": [
+            {
+              "expression": "type(result).__name__",
+              "repr": "'AsyncWatchHandle'",
+              "type": "AsyncWatchHandle"
+            }
+          ],
+          "status": "PASS"
+        },
+        "H01": {
+          "returned": [
+            {
+              "expression": "result",
+              "repr": "None",
+              "type": "NoneType"
+            }
+          ],
+          "status": "PASS"
+        },
+        "H02": {
+          "returned": [
+            {
+              "expression": "result",
+              "repr": "CommandResult(stderr='', stdout='waiter', exit_code=0, error=None)",
+              "type": "CommandResult"
+            }
+          ],
+          "status": "PASS"
+        },
+        "H03": {
+          "returned": [
+            {
+              "expression": "result",
+              "repr": "True",
+              "type": "bool"
+            }
+          ],
+          "status": "PASS"
+        },
+        "H04": {
+          "returned": [
+            {
+              "expression": "result",
+              "repr": "None",
+              "type": "NoneType"
+            }
+          ],
+          "status": "PASS"
+        },
+        "H05": {
+          "returned": [
+            {
+              "expression": "result",
+              "repr": "None",
+              "type": "NoneType"
+            }
+          ],
+          "status": "PASS"
+        },
+        "H06": {
+          "returned": [
+            {
+              "expression": "result",
+              "repr": "None",
+              "type": "NoneType"
+            }
+          ],
+          "status": "PASS"
+        },
+        "H07": {
+          "status": "N/A"
+        },
+        "H08": {
+          "status": "N/A"
+        },
+        "H09": {
+          "returned": [
+            {
+              "expression": "result",
+              "repr": "None",
+              "type": "NoneType"
+            }
+          ],
+          "status": "PASS"
+        }
+      }
+    },
+    "gen2-workstation-sync": {
+      "binding": "current-response",
+      "envd_version": "0.6.1",
+      "finished_utc": "2026-12-07T05:26:34+00:00",
+      "mode": "sync",
+      "observations": {
+        "D02_authorized_http": 200,
+        "D02_url_only_http": 403,
+        "D03_authorized_http": 200,
+        "D03_stage": "url-with-instance-header",
+        "D03_url_only_http": 403,
+        "D04_health_http": 204
+      },
+      "started_utc": "2026-12-07T05:26:06+00:00",
+      "version": "0.0.1rc0",
+      "methods": {
+        "D01": {
+          "returned": [
+            {
+              "expression": "result",
+              "repr": "True",
+              "type": "bool"
+            }
+          ],
+          "status": "PASS"
+        },
+        "D02": {
+          "authorized_http": 200,
+          "returned": [
+            {
+              "expression": "sorted(parse_qs(urlsplit(result).query))",
+              "repr": "['path', 'signature', 'signature_expiration']",
+              "type": "str"
+            }
+          ],
+          "status": "PASS",
+          "url_only_http": 403
+        },
+        "D03": {
+          "authorized_http": 200,
+          "returned": [
+            {
+              "expression": "sorted(parse_qs(urlsplit(result).query))",
+              "repr": "['path', 'signature', 'signature_expiration']",
+              "type": "str"
+            }
+          ],
+          "status": "PASS",
+          "url_only_http": 403
+        },
+        "D04": {
+          "health_http": 204,
+          "returned": [
+            {
+              "expression": "result.replace(sandbox_id, '<sandbox-id>')",
+              "repr": "'49983-<sandbox-id>.cn-hangzhou.e2b.fc.aliyuncs.com'",
+              "type": "str"
+            }
+          ],
+          "status": "PASS"
+        },
+        "D05": {
+          "case_frames": [
+            "D05_commands_list:134",
+            "call:29"
+          ],
+          "category": "timed out",
+          "error": "TimeoutException",
+          "status": "FAIL",
+          "phase": "target_call_failed",
+          "driver_line": 134
+        },
+        "D06": {
+          "case_frames": [
+            "D06_commands_kill:143",
+            "call:29"
+          ],
+          "category": "timed out",
+          "error": "TimeoutException",
+          "status": "FAIL",
+          "phase": "target_call_failed",
+          "driver_line": 143
+        },
+        "D07": {
+          "case_frames": [
+            "D07_commands_send_stdin:147",
+            "command:62",
+            "call:29"
+          ],
+          "error": "ConnectError",
+          "rpc_code": "INTERNAL",
+          "status": "FAIL",
+          "phase": "setup_before_target",
+          "driver_line": 147
+        },
+        "D08": {
+          "case_frames": [
+            "D08_commands_close_stdin:153",
+            "command:62",
+            "call:29"
+          ],
+          "error": "ConnectError",
+          "rpc_code": "INTERNAL",
+          "status": "FAIL",
+          "phase": "setup_before_target",
+          "driver_line": 153
+        },
+        "D09": {
+          "case_frames": [
+            "D09_commands_run:158",
+            "command:62",
+            "call:29"
+          ],
+          "error": "ConnectError",
+          "rpc_code": "INTERNAL",
+          "status": "FAIL",
+          "phase": "target_call_failed",
+          "driver_line": 158
+        },
+        "D10": {
+          "case_frames": [
+            "D10_commands_connect:172",
+            "command:62",
+            "call:29"
+          ],
+          "error": "ConnectError",
+          "rpc_code": "INTERNAL",
+          "status": "FAIL",
+          "phase": "setup_before_target",
+          "driver_line": 172
+        },
+        "D11": {
+          "case_frames": [
+            "D11_pty_kill:182",
+            "terminal:66",
+            "call:29"
+          ],
+          "error": "ConnectError",
+          "rpc_code": "INTERNAL",
+          "status": "FAIL",
+          "phase": "setup_before_target",
+          "driver_line": 182
+        },
+        "D12": {
+          "case_frames": [
+            "D12_pty_send_stdin:188",
+            "terminal:66",
+            "call:29"
+          ],
+          "error": "ConnectError",
+          "rpc_code": "INTERNAL",
+          "status": "FAIL",
+          "phase": "setup_before_target",
+          "driver_line": 188
+        },
+        "D13": {
+          "case_frames": [
+            "D13_pty_create:196",
+            "terminal:66",
+            "call:29"
+          ],
+          "error": "ConnectError",
+          "rpc_code": "INTERNAL",
+          "status": "FAIL",
+          "phase": "target_call_failed",
+          "driver_line": 196
+        },
+        "D14": {
+          "case_frames": [
+            "D14_pty_connect:204",
+            "terminal:66",
+            "call:29"
+          ],
+          "error": "ConnectError",
+          "rpc_code": "INTERNAL",
+          "status": "FAIL",
+          "phase": "setup_before_target",
+          "driver_line": 204
+        },
+        "D15": {
+          "case_frames": [
+            "D15_pty_resize:217",
+            "terminal:66",
+            "call:29"
+          ],
+          "error": "ConnectError",
+          "rpc_code": "INTERNAL",
+          "status": "FAIL",
+          "phase": "setup_before_target",
+          "driver_line": 217
+        },
+        "D16": {
+          "case_frames": [
+            "D16_files_read:225",
+            "command:62",
+            "call:29"
+          ],
+          "error": "ConnectError",
+          "rpc_code": "INTERNAL",
+          "status": "FAIL",
+          "phase": "setup_before_target",
+          "driver_line": 225
+        },
+        "D17": {
+          "case_frames": [
+            "D17_files_write:231",
+            "write:59",
+            "call:29"
+          ],
+          "error": "RemoteProtocolError",
+          "status": "FAIL",
+          "phase": "target_call_failed",
+          "driver_line": 231
+        },
+        "D18": {
+          "case_frames": [
+            "D18_files_write_files:238",
+            "call:29"
+          ],
+          "error": "RemoteProtocolError",
+          "status": "FAIL",
+          "phase": "target_call_failed",
+          "driver_line": 238
+        },
+        "D19": {
+          "case_frames": [
+            "D19_files_list:246",
+            "command:62",
+            "call:29"
+          ],
+          "error": "ConnectError",
+          "rpc_code": "INTERNAL",
+          "status": "FAIL",
+          "phase": "setup_before_target",
+          "driver_line": 246
+        },
+        "D20": {
+          "case_frames": [
+            "D20_files_exists:253",
+            "call:29"
+          ],
+          "error": "ConnectError",
+          "rpc_code": "UNAVAILABLE",
+          "status": "FAIL",
+          "phase": "target_call_failed",
+          "driver_line": 253
+        },
+        "D21": {
+          "case_frames": [
+            "D21_files_get_info:259",
+            "write:59",
+            "call:29"
+          ],
+          "error": "RemoteProtocolError",
+          "status": "FAIL",
+          "phase": "setup_before_target",
+          "driver_line": 259
+        },
+        "D22": {
+          "case_frames": [
+            "D22_files_remove:267",
+            "write:59",
+            "call:29"
+          ],
+          "error": "RemoteProtocolError",
+          "status": "FAIL",
+          "phase": "setup_before_target",
+          "driver_line": 267
+        },
+        "D23": {
+          "case_frames": [
+            "D23_files_rename:273",
+            "write:59",
+            "call:29"
+          ],
+          "error": "RemoteProtocolError",
+          "status": "FAIL",
+          "phase": "setup_before_target",
+          "driver_line": 273
+        },
+        "D24": {
+          "case_frames": [
+            "D24_files_make_dir:281",
+            "call:29"
+          ],
+          "error": "ConnectError",
+          "rpc_code": "UNAVAILABLE",
+          "status": "FAIL",
+          "phase": "target_call_failed",
+          "driver_line": 281
+        },
+        "D25": {
+          "case_frames": [
+            "D25_files_watch_dir:311",
+            "watch_event:287",
+            "call:29"
+          ],
+          "error": "ConnectError",
+          "rpc_code": "UNAVAILABLE",
+          "status": "FAIL",
+          "phase": "setup_before_target",
+          "driver_line": 287
+        },
+        "H01": {
+          "case_frames": [
+            "H01_disconnect:314",
+            "command:62",
+            "call:29"
+          ],
+          "error": "ConnectError",
+          "rpc_code": "INTERNAL",
+          "status": "FAIL",
+          "phase": "setup_before_target",
+          "driver_line": 314
+        },
+        "H02": {
+          "case_frames": [
+            "H02_wait:324",
+            "command:62",
+            "call:29"
+          ],
+          "error": "ConnectError",
+          "rpc_code": "INTERNAL",
+          "status": "FAIL",
+          "phase": "setup_before_target",
+          "driver_line": 324
+        },
+        "H03": {
+          "case_frames": [
+            "H03_kill:331",
+            "command:62",
+            "call:29"
+          ],
+          "error": "ConnectError",
+          "rpc_code": "INTERNAL",
+          "status": "FAIL",
+          "phase": "setup_before_target",
+          "driver_line": 331
+        },
+        "H04": {
+          "case_frames": [
+            "H04_send_stdin:336",
+            "command:62",
+            "call:29"
+          ],
+          "error": "ConnectError",
+          "rpc_code": "INTERNAL",
+          "status": "FAIL",
+          "phase": "setup_before_target",
+          "driver_line": 336
+        },
+        "H05": {
+          "case_frames": [
+            "H05_close_stdin:341",
+            "command:62",
+            "call:29"
+          ],
+          "error": "ConnectError",
+          "rpc_code": "INTERNAL",
+          "status": "FAIL",
+          "phase": "setup_before_target",
+          "driver_line": 341
+        },
+        "H06": {
+          "case_frames": [
+            "H06_watch_stop:348",
+            "call:29"
+          ],
+          "error": "ConnectError",
+          "rpc_code": "UNAVAILABLE",
+          "status": "FAIL",
+          "phase": "setup_before_target",
+          "driver_line": 348
+        },
+        "H07": {
+          "case_frames": [
+            "H07_watch_get_new_events:364",
+            "watch_event:287",
+            "call:29"
+          ],
+          "error": "ConnectError",
+          "rpc_code": "UNAVAILABLE",
+          "status": "FAIL",
+          "phase": "setup_before_target",
+          "driver_line": 287
+        },
+        "H08": {
+          "case_frames": [
+            "H08_stream_close:368",
+            "write:59",
+            "call:29"
+          ],
+          "error": "RemoteProtocolError",
+          "status": "FAIL",
+          "phase": "setup_before_target",
+          "driver_line": 368
+        },
+        "H09": {
+          "status": "N/A"
+        }
+      }
+    },
+    "gen2-workstation-async": {
+      "binding": "current-response",
+      "envd_version": "0.6.1",
+      "finished_utc": "2026-12-07T05:26:45+00:00",
+      "mode": "async",
+      "observations": {
+        "D02_authorized_http": 200,
+        "D02_url_only_http": 403,
+        "D03_authorized_http": 200,
+        "D03_stage": "url-with-instance-header",
+        "D03_url_only_http": 403,
+        "D04_health_http": 204
+      },
+      "started_utc": "2026-12-07T05:26:06+00:00",
+      "version": "0.0.1rc0",
+      "methods": {
+        "D01": {
+          "returned": [
+            {
+              "expression": "result",
+              "repr": "True",
+              "type": "bool"
+            }
+          ],
+          "status": "PASS"
+        },
+        "D02": {
+          "authorized_http": 200,
+          "returned": [
+            {
+              "expression": "sorted(parse_qs(urlsplit(result).query))",
+              "repr": "['path', 'signature', 'signature_expiration']",
+              "type": "str"
+            }
+          ],
+          "status": "PASS",
+          "url_only_http": 403
+        },
+        "D03": {
+          "authorized_http": 200,
+          "returned": [
+            {
+              "expression": "sorted(parse_qs(urlsplit(result).query))",
+              "repr": "['path', 'signature', 'signature_expiration']",
+              "type": "str"
+            }
+          ],
+          "status": "PASS",
+          "url_only_http": 403
+        },
+        "D04": {
+          "health_http": 204,
+          "returned": [
+            {
+              "expression": "result.replace(sandbox_id, '<sandbox-id>')",
+              "repr": "'49983-<sandbox-id>.cn-hangzhou.e2b.fc.aliyuncs.com'",
+              "type": "str"
+            }
+          ],
+          "status": "PASS"
+        },
+        "D05": {
+          "case_frames": [
+            "D05_commands_list:139",
+            "call:30"
+          ],
+          "error": "CancelledError",
+          "status": "FAIL",
+          "phase": "cleanup_after_target_without_recorded_return",
+          "driver_line": 139
+        },
+        "D06": {
+          "case_frames": [
+            "D06_commands_kill:143",
+            "call:30"
+          ],
+          "category": "timed out",
+          "error": "TimeoutException",
+          "status": "FAIL",
+          "phase": "target_call_failed",
+          "driver_line": 143
+        },
+        "D07": {
+          "case_frames": [
+            "D07_commands_send_stdin:147",
+            "command:62",
+            "call:30"
+          ],
+          "category": "timed out",
+          "error": "TimeoutException",
+          "status": "FAIL",
+          "phase": "setup_before_target",
+          "driver_line": 147
+        },
+        "D08": {
+          "case_frames": [
+            "D08_commands_close_stdin:153",
+            "command:62",
+            "call:30"
+          ],
+          "error": "CancelledError",
+          "status": "FAIL",
+          "phase": "setup_before_target",
+          "driver_line": 153
+        },
+        "D09": {
+          "returned": [
+            {
+              "expression": "result",
+              "repr": "CommandResult(stderr='', stdout='worked', exit_code=0, error=None)",
+              "type": "CommandResult"
+            }
+          ],
+          "status": "PASS"
+        },
+        "D10": {
+          "case_frames": [
+            "D10_commands_connect:175",
+            "call:30"
+          ],
+          "error": "ConnectError",
+          "rpc_code": "INTERNAL",
+          "status": "FAIL",
+          "phase": "target_call_failed",
+          "driver_line": 175
+        },
+        "D11": {
+          "case_frames": [
+            "D11_pty_kill:182",
+            "terminal:66",
+            "call:30"
+          ],
+          "error": "ConnectError",
+          "rpc_code": "INTERNAL",
+          "status": "FAIL",
+          "phase": "setup_before_target",
+          "driver_line": 182
+        },
+        "D12": {
+          "case_frames": [
+            "D12_pty_send_stdin:188",
+            "terminal:66",
+            "call:30"
+          ],
+          "error": "ConnectError",
+          "rpc_code": "INTERNAL",
+          "status": "FAIL",
+          "phase": "setup_before_target",
+          "driver_line": 188
+        },
+        "D13": {
+          "case_frames": [
+            "D13_pty_create:196",
+            "terminal:66",
+            "call:30"
+          ],
+          "error": "ConnectError",
+          "rpc_code": "INTERNAL",
+          "status": "FAIL",
+          "phase": "target_call_failed",
+          "driver_line": 196
+        },
+        "D14": {
+          "case_frames": [
+            "D14_pty_connect:204",
+            "terminal:66",
+            "call:30"
+          ],
+          "error": "ConnectError",
+          "rpc_code": "INTERNAL",
+          "status": "FAIL",
+          "phase": "setup_before_target",
+          "driver_line": 204
+        },
+        "D15": {
+          "case_frames": [
+            "D15_pty_resize:217",
+            "terminal:66",
+            "call:30"
+          ],
+          "error": "ConnectError",
+          "rpc_code": "INTERNAL",
+          "status": "FAIL",
+          "phase": "setup_before_target",
+          "driver_line": 217
+        },
+        "D16": {
+          "case_frames": [
+            "D16_files_read:225",
+            "command:62",
+            "call:30"
+          ],
+          "error": "ConnectError",
+          "rpc_code": "INTERNAL",
+          "status": "FAIL",
+          "phase": "setup_before_target",
+          "driver_line": 225
+        },
+        "D17": {
+          "case_frames": [
+            "D17_files_write:231",
+            "write:59",
+            "call:30"
+          ],
+          "error": "RemoteProtocolError",
+          "status": "FAIL",
+          "phase": "target_call_failed",
+          "driver_line": 231
+        },
+        "D18": {
+          "case_frames": [
+            "D18_files_write_files:238",
+            "call:30"
+          ],
+          "error": "RemoteProtocolError",
+          "status": "FAIL",
+          "phase": "target_call_failed",
+          "driver_line": 238
+        },
+        "D19": {
+          "case_frames": [
+            "D19_files_list:246",
+            "command:62",
+            "call:30"
+          ],
+          "error": "ConnectError",
+          "rpc_code": "INTERNAL",
+          "status": "FAIL",
+          "phase": "setup_before_target",
+          "driver_line": 246
+        },
+        "D20": {
+          "case_frames": [
+            "D20_files_exists:253",
+            "call:30"
+          ],
+          "error": "ConnectError",
+          "rpc_code": "UNAVAILABLE",
+          "status": "FAIL",
+          "phase": "target_call_failed",
+          "driver_line": 253
+        },
+        "D21": {
+          "case_frames": [
+            "D21_files_get_info:259",
+            "write:59",
+            "call:30"
+          ],
+          "error": "RemoteProtocolError",
+          "status": "FAIL",
+          "phase": "setup_before_target",
+          "driver_line": 259
+        },
+        "D22": {
+          "case_frames": [
+            "D22_files_remove:267",
+            "write:59",
+            "call:30"
+          ],
+          "error": "RemoteProtocolError",
+          "status": "FAIL",
+          "phase": "setup_before_target",
+          "driver_line": 267
+        },
+        "D23": {
+          "case_frames": [
+            "D23_files_rename:273",
+            "write:59",
+            "call:30"
+          ],
+          "error": "RemoteProtocolError",
+          "status": "FAIL",
+          "phase": "setup_before_target",
+          "driver_line": 273
+        },
+        "D24": {
+          "case_frames": [
+            "D24_files_make_dir:281",
+            "call:30"
+          ],
+          "error": "ConnectError",
+          "rpc_code": "UNAVAILABLE",
+          "status": "FAIL",
+          "phase": "target_call_failed",
+          "driver_line": 281
+        },
+        "D25": {
+          "case_frames": [
+            "D25_files_watch_dir:311",
+            "watch_event:287",
+            "call:30"
+          ],
+          "error": "ConnectError",
+          "rpc_code": "UNAVAILABLE",
+          "status": "FAIL",
+          "phase": "setup_before_target",
+          "driver_line": 287
+        },
+        "H01": {
+          "case_frames": [
+            "H01_disconnect:314",
+            "command:62",
+            "call:30"
+          ],
+          "error": "ConnectError",
+          "rpc_code": "INTERNAL",
+          "status": "FAIL",
+          "phase": "setup_before_target",
+          "driver_line": 314
+        },
+        "H02": {
+          "case_frames": [
+            "H02_wait:324",
+            "command:62",
+            "call:30"
+          ],
+          "error": "ConnectError",
+          "rpc_code": "INTERNAL",
+          "status": "FAIL",
+          "phase": "setup_before_target",
+          "driver_line": 324
+        },
+        "H03": {
+          "case_frames": [
+            "H03_kill:331",
+            "command:62",
+            "call:30"
+          ],
+          "error": "ConnectError",
+          "rpc_code": "INTERNAL",
+          "status": "FAIL",
+          "phase": "setup_before_target",
+          "driver_line": 331
+        },
+        "H04": {
+          "case_frames": [
+            "H04_send_stdin:336",
+            "command:62",
+            "call:30"
+          ],
+          "error": "ConnectError",
+          "rpc_code": "INTERNAL",
+          "status": "FAIL",
+          "phase": "setup_before_target",
+          "driver_line": 336
+        },
+        "H05": {
+          "case_frames": [
+            "H05_close_stdin:341",
+            "command:62",
+            "call:30"
+          ],
+          "error": "ConnectError",
+          "rpc_code": "INTERNAL",
+          "status": "FAIL",
+          "phase": "setup_before_target",
+          "driver_line": 341
+        },
+        "H06": {
+          "case_frames": [
+            "H06_watch_stop:348",
+            "call:30"
+          ],
+          "error": "ConnectError",
+          "rpc_code": "UNAVAILABLE",
+          "status": "FAIL",
+          "phase": "setup_before_target",
+          "driver_line": 348
+        },
+        "H07": {
+          "status": "N/A"
+        },
+        "H08": {
+          "status": "N/A"
+        },
+        "H09": {
+          "case_frames": [
+            "H09_stream_aclose:380",
+            "write:59",
+            "call:30"
+          ],
+          "error": "RemoteProtocolError",
+          "status": "FAIL",
+          "phase": "setup_before_target",
+          "driver_line": 380
+        }
+      }
+    },
+    "gen2-workstation-fresh-retries-sync": {
+      "methods": {
+        "D05": {
+          "case_frames": [
+            "D05_commands_list:134",
+            "call:29"
+          ],
+          "category": "timed out",
+          "error": "TimeoutException",
+          "status": "FAIL",
+          "started_utc": "2026-12-07T05:26:46+00:00",
+          "finished_utc": "2026-12-07T05:27:05+00:00",
+          "phase": "target_call_failed",
+          "driver_line": 134
+        },
+        "D06": {
+          "case_frames": [
+            "D06_commands_kill:143",
+            "call:29"
+          ],
+          "category": "timed out",
+          "error": "TimeoutException",
+          "status": "FAIL",
+          "started_utc": "2026-12-07T05:26:46+00:00",
+          "finished_utc": "2026-12-07T05:26:54+00:00",
+          "phase": "target_call_failed",
+          "driver_line": 143
+        },
+        "D07": {
+          "case_frames": [
+            "D07_commands_send_stdin:148",
+            "call:29"
+          ],
+          "category": "timed out",
+          "error": "TimeoutException",
+          "status": "FAIL",
+          "started_utc": "2026-12-07T05:26:46+00:00",
+          "finished_utc": "2026-12-07T05:26:53+00:00",
+          "phase": "target_call_failed",
+          "driver_line": 148
+        },
+        "D08": {
+          "case_frames": [
+            "D08_commands_close_stdin:154",
+            "call:29"
+          ],
+          "category": "timed out",
+          "error": "TimeoutException",
+          "status": "FAIL",
+          "started_utc": "2026-12-07T05:26:46+00:00",
+          "finished_utc": "2026-12-07T05:26:54+00:00",
+          "phase": "target_call_failed",
+          "driver_line": 154
+        },
+        "D09": {
+          "returned": [
+            {
+              "expression": "result",
+              "repr": "CommandResult(stderr='', stdout='worked', exit_code=0, error=None)",
+              "type": "CommandResult"
+            }
+          ],
+          "status": "PASS",
+          "started_utc": "2026-12-07T05:26:46+00:00",
+          "finished_utc": "2026-12-07T05:26:47+00:00"
+        },
+        "D10": {
+          "case_frames": [
+            "D10_commands_connect:175",
+            "call:29"
+          ],
+          "error": "ConnectError",
+          "rpc_code": "INTERNAL",
+          "status": "FAIL",
+          "started_utc": "2026-12-07T05:26:46+00:00",
+          "finished_utc": "2026-12-07T05:26:47+00:00",
+          "phase": "target_call_failed",
+          "driver_line": 175
+        },
+        "D11": {
+          "case_frames": [
+            "D11_pty_kill:183",
+            "call:29"
+          ],
+          "category": "timed out",
+          "error": "TimeoutException",
+          "status": "FAIL",
+          "started_utc": "2026-12-07T05:26:47+00:00",
+          "finished_utc": "2026-12-07T05:26:55+00:00",
+          "phase": "target_call_failed",
+          "driver_line": 183
+        },
+        "D12": {
+          "case_frames": [
+            "D12_pty_send_stdin:189",
+            "call:29"
+          ],
+          "category": "timed out",
+          "error": "TimeoutException",
+          "status": "FAIL",
+          "started_utc": "2026-12-07T05:26:47+00:00",
+          "finished_utc": "2026-12-07T05:26:55+00:00",
+          "phase": "target_call_failed",
+          "driver_line": 189
+        },
+        "D13": {
+          "case_frames": [
+            "D13_pty_create:199",
+            "call:29"
+          ],
+          "category": "not found",
+          "error": "NotFoundException",
+          "returned": [
+            {
+              "expression": "result.pid",
+              "repr": "957",
+              "type": "CommandHandle"
+            }
+          ],
+          "status": "FAIL",
+          "started_utc": "2026-12-07T05:26:54+00:00",
+          "finished_utc": "2026-12-07T05:27:17+00:00",
+          "phase": "returned_then_effect_check_failed",
+          "driver_line": 199
+        },
+        "D14": {
+          "case_frames": [
+            "D14_pty_connect:208",
+            "call:29"
+          ],
+          "error": "ConnectError",
+          "rpc_code": "INTERNAL",
+          "status": "FAIL",
+          "started_utc": "2026-12-07T05:26:54+00:00",
+          "finished_utc": "2026-12-07T05:26:55+00:00",
+          "phase": "target_call_failed",
+          "driver_line": 208
+        },
+        "D15": {
+          "case_frames": [
+            "D15_pty_resize:218",
+            "call:29"
+          ],
+          "category": "timed out",
+          "error": "TimeoutException",
+          "status": "FAIL",
+          "started_utc": "2026-12-07T05:26:54+00:00",
+          "finished_utc": "2026-12-07T05:27:02+00:00",
+          "phase": "target_call_failed",
+          "driver_line": 218
+        },
+        "D16": {
+          "returned": [
+            {
+              "expression": "result",
+              "repr": "bytearray(b'data\\x00\\xff')",
+              "type": "bytearray"
+            }
+          ],
+          "status": "PASS",
+          "started_utc": "2026-12-07T05:26:55+00:00",
+          "finished_utc": "2026-12-07T05:26:56+00:00"
+        },
+        "D17": {
+          "returned": [
+            {
+              "expression": "result",
+              "repr": "WriteInfo(name='written', type=<FileType.FILE: 'file'>, path='/tmp/sdk-acceptance-a0b8febcfcfbb8ec/written', metadata=None)",
+              "type": "WriteInfo"
+            }
+          ],
+          "status": "PASS",
+          "started_utc": "2026-12-07T05:26:55+00:00",
+          "finished_utc": "2026-12-07T05:26:56+00:00"
+        },
+        "D18": {
+          "returned": [
+            {
+              "expression": "result",
+              "repr": "[WriteInfo(name='batch1', type=<FileType.FILE: 'file'>, path='/tmp/sdk-acceptance-1325cca9198cd1d2/batch1', metadata=None), WriteInfo(name='batch2', type=<FileType.FILE: 'file'>, path='/tmp/sdk-acceptance-1325cca9198cd1d2/batch2', metadata=None)]",
+              "type": "list"
+            }
+          ],
+          "status": "PASS",
+          "started_utc": "2026-12-07T05:26:56+00:00",
+          "finished_utc": "2026-12-07T05:26:56+00:00"
+        },
+        "D19": {
+          "returned": [
+            {
+              "expression": "[(r.name, r.type.value) for r in result]",
+              "repr": "[('child', 'dir'), ('file', 'file')]",
+              "type": "list"
+            }
+          ],
+          "status": "PASS",
+          "started_utc": "2026-12-07T05:26:57+00:00",
+          "finished_utc": "2026-12-07T05:26:57+00:00"
+        },
+        "D20": {
+          "returned": [
+            {
+              "expression": "result",
+              "repr": "False",
+              "type": "bool"
+            },
+            {
+              "expression": "result",
+              "repr": "True",
+              "type": "bool"
+            }
+          ],
+          "status": "PASS",
+          "started_utc": "2026-12-07T05:26:57+00:00",
+          "finished_utc": "2026-12-07T05:26:57+00:00"
+        },
+        "D21": {
+          "returned": [
+            {
+              "expression": "(result.name, result.size, result.type.value)",
+              "repr": "('info', 7, 'file')",
+              "type": "EntryInfo"
+            }
+          ],
+          "status": "PASS",
+          "started_utc": "2026-12-07T05:26:57+00:00",
+          "finished_utc": "2026-12-07T05:26:57+00:00"
+        },
+        "D22": {
+          "returned": [
+            {
+              "expression": "result",
+              "repr": "None",
+              "type": "NoneType"
+            }
+          ],
+          "status": "PASS",
+          "started_utc": "2026-12-07T05:26:58+00:00",
+          "finished_utc": "2026-12-07T05:26:59+00:00"
+        },
+        "D23": {
+          "returned": [
+            {
+              "expression": "result",
+              "repr": "EntryInfo(name='after', type=<FileType.FILE: 'file'>, path='/tmp/sdk-acceptance-c1b870e67fd2947e/after', metadata=None, size=9, mode=420, permissions='-rw-r--r--', owner='user', group='user', modified_time=datetime.datetime(2026, 12, 7, 5, 26, 58, 789671, tzinfo=datetime.timezone.utc), symlink_target=None)",
+              "type": "EntryInfo"
+            }
+          ],
+          "status": "PASS",
+          "started_utc": "2026-12-07T05:26:58+00:00",
+          "finished_utc": "2026-12-07T05:26:59+00:00"
+        },
+        "D24": {
+          "returned": [
+            {
+              "expression": "result",
+              "repr": "True",
+              "type": "bool"
+            },
+            {
+              "expression": "result",
+              "repr": "False",
+              "type": "bool"
+            }
+          ],
+          "status": "PASS",
+          "started_utc": "2026-12-07T05:26:58+00:00",
+          "finished_utc": "2026-12-07T05:26:59+00:00"
+        },
+        "D25": {
+          "returned": [
+            {
+              "expression": "type(result).__name__",
+              "repr": "'WatchHandle'",
+              "type": "WatchHandle"
+            }
+          ],
+          "status": "PASS",
+          "started_utc": "2026-12-07T05:26:59+00:00",
+          "finished_utc": "2026-12-07T05:27:00+00:00"
+        },
+        "H01": {
+          "case_frames": [
+            "H01_disconnect:319",
+            "call:29"
+          ],
+          "error": "ConnectError",
+          "returned": [
+            {
+              "expression": "result",
+              "repr": "None",
+              "type": "NoneType"
+            }
+          ],
+          "rpc_code": "UNAVAILABLE",
+          "status": "FAIL",
+          "started_utc": "2026-12-07T05:26:59+00:00",
+          "finished_utc": "2026-12-07T05:27:00+00:00",
+          "phase": "returned_then_cleanup_failed",
+          "driver_line": 319
+        },
+        "H02": {
+          "returned": [
+            {
+              "expression": "result",
+              "repr": "CommandResult(stderr='', stdout='waiter', exit_code=0, error=None)",
+              "type": "CommandResult"
+            }
+          ],
+          "status": "PASS",
+          "started_utc": "2026-12-07T05:26:59+00:00",
+          "finished_utc": "2026-12-07T05:27:00+00:00"
+        },
+        "H03": {
+          "case_frames": [
+            "H03_kill:332"
+          ],
+          "error": "AssertionError",
+          "returned": [
+            {
+              "expression": "result",
+              "repr": "False",
+              "type": "bool"
+            }
+          ],
+          "status": "FAIL",
+          "started_utc": "2026-12-07T05:27:00+00:00",
+          "finished_utc": "2026-12-07T05:27:19+00:00",
+          "phase": "returned_value_failed_assertion",
+          "driver_line": 332
+        },
+        "H04": {
+          "case_frames": [
+            "H04_send_stdin:337",
+            "call:29"
+          ],
+          "category": "timed out",
+          "error": "TimeoutException",
+          "status": "FAIL",
+          "started_utc": "2026-12-07T05:27:01+00:00",
+          "finished_utc": "2026-12-07T05:27:08+00:00",
+          "phase": "target_call_failed",
+          "driver_line": 337
+        },
+        "H05": {
+          "case_frames": [
+            "H05_close_stdin:342",
+            "call:29"
+          ],
+          "category": "timed out",
+          "error": "TimeoutException",
+          "status": "FAIL",
+          "started_utc": "2026-12-07T05:27:01+00:00",
+          "finished_utc": "2026-12-07T05:27:08+00:00",
+          "phase": "target_call_failed",
+          "driver_line": 342
+        },
+        "H06": {
+          "returned": [
+            {
+              "expression": "result",
+              "repr": "None",
+              "type": "NoneType"
+            }
+          ],
+          "status": "PASS",
+          "started_utc": "2026-12-07T05:27:02+00:00",
+          "finished_utc": "2026-12-07T05:27:03+00:00"
+        },
+        "H07": {
+          "returned": [
+            {
+              "expression": "[(e.name, e.type.value) for e in result if e.name == 'event.txt']",
+              "repr": "[('event.txt', 'create'), ('event.txt', 'chmod'), ('event.txt', 'write')]",
+              "type": "list"
+            }
+          ],
+          "status": "PASS",
+          "started_utc": "2026-12-07T05:27:04+00:00",
+          "finished_utc": "2026-12-07T05:27:05+00:00"
+        },
+        "H08": {
+          "returned": [
+            {
+              "expression": "result",
+              "repr": "None",
+              "type": "NoneType"
+            }
+          ],
+          "status": "PASS",
+          "started_utc": "2026-12-07T05:27:05+00:00",
+          "finished_utc": "2026-12-07T05:27:06+00:00"
+        }
+      }
+    },
+    "gen2-workstation-fresh-retries-async": {
+      "methods": {
+        "D05": {
+          "case_frames": [
+            "D05_commands_list:139",
+            "call:30"
+          ],
+          "error": "CancelledError",
+          "status": "FAIL",
+          "started_utc": "2026-12-07T05:27:05+00:00",
+          "finished_utc": "2026-12-07T05:27:24+00:00",
+          "phase": "cleanup_after_target_without_recorded_return",
+          "driver_line": 139
+        },
+        "D06": {
+          "case_frames": [
+            "D06_commands_kill:143",
+            "call:30"
+          ],
+          "category": "timed out",
+          "error": "TimeoutException",
+          "status": "FAIL",
+          "started_utc": "2026-12-07T05:27:07+00:00",
+          "finished_utc": "2026-12-07T05:27:14+00:00",
+          "phase": "target_call_failed",
+          "driver_line": 143
+        },
+        "D07": {
+          "case_frames": [
+            "D07_commands_send_stdin:148",
+            "call:30"
+          ],
+          "category": "timed out",
+          "error": "TimeoutException",
+          "status": "FAIL",
+          "started_utc": "2026-12-07T05:27:09+00:00",
+          "finished_utc": "2026-12-07T05:27:16+00:00",
+          "phase": "target_call_failed",
+          "driver_line": 148
+        },
+        "D08": {
+          "case_frames": [
+            "D08_commands_close_stdin:154",
+            "call:30"
+          ],
+          "category": "timed out",
+          "error": "TimeoutException",
+          "status": "FAIL",
+          "started_utc": "2026-12-07T05:27:09+00:00",
+          "finished_utc": "2026-12-07T05:27:16+00:00",
+          "phase": "target_call_failed",
+          "driver_line": 154
+        },
+        "D10": {
+          "case_frames": [
+            "D10_commands_connect:175",
+            "call:30"
+          ],
+          "error": "ConnectError",
+          "rpc_code": "INTERNAL",
+          "status": "FAIL",
+          "started_utc": "2026-12-07T05:27:15+00:00",
+          "finished_utc": "2026-12-07T05:27:15+00:00",
+          "phase": "target_call_failed",
+          "driver_line": 175
+        },
+        "D11": {
+          "case_frames": [
+            "D11_pty_kill:183",
+            "call:30"
+          ],
+          "category": "timed out",
+          "error": "TimeoutException",
+          "status": "FAIL",
+          "started_utc": "2026-12-07T05:27:16+00:00",
+          "finished_utc": "2026-12-07T05:27:23+00:00",
+          "phase": "target_call_failed",
+          "driver_line": 183
+        },
+        "D12": {
+          "case_frames": [
+            "D12_pty_send_stdin:189",
+            "call:30"
+          ],
+          "category": "timed out",
+          "error": "TimeoutException",
+          "status": "FAIL",
+          "started_utc": "2026-12-07T05:27:17+00:00",
+          "finished_utc": "2026-12-07T05:27:24+00:00",
+          "phase": "target_call_failed",
+          "driver_line": 189
+        },
+        "D13": {
+          "case_frames": [
+            "D13_pty_create:199",
+            "call:30"
+          ],
+          "error": "CancelledError",
+          "returned": [
+            {
+              "expression": "result.pid",
+              "repr": "1145",
+              "type": "AsyncCommandHandle"
+            }
+          ],
+          "status": "FAIL",
+          "started_utc": "2026-12-07T05:27:17+00:00",
+          "finished_utc": "2026-12-07T05:27:39+00:00",
+          "phase": "returned_then_effect_check_failed",
+          "driver_line": 199
+        },
+        "D14": {
+          "case_frames": [
+            "D14_pty_connect:208",
+            "call:30"
+          ],
+          "error": "ConnectError",
+          "rpc_code": "INTERNAL",
+          "status": "FAIL",
+          "started_utc": "2026-12-07T05:27:17+00:00",
+          "finished_utc": "2026-12-07T05:27:18+00:00",
+          "phase": "target_call_failed",
+          "driver_line": 208
+        },
+        "D15": {
+          "case_frames": [
+            "D15_pty_resize:218",
+            "call:30"
+          ],
+          "category": "timed out",
+          "error": "TimeoutException",
+          "status": "FAIL",
+          "started_utc": "2026-12-07T05:27:18+00:00",
+          "finished_utc": "2026-12-07T05:27:26+00:00",
+          "phase": "target_call_failed",
+          "driver_line": 218
+        },
+        "D16": {
+          "returned": [
+            {
+              "expression": "result",
+              "repr": "bytearray(b'data\\x00\\xff')",
+              "type": "bytearray"
+            }
+          ],
+          "status": "PASS",
+          "started_utc": "2026-12-07T05:27:20+00:00",
+          "finished_utc": "2026-12-07T05:27:20+00:00"
+        },
+        "D17": {
+          "returned": [
+            {
+              "expression": "result",
+              "repr": "WriteInfo(name='written', type=<FileType.FILE: 'file'>, path='/tmp/sdk-acceptance-d59598de63dcd682/written', metadata=None)",
+              "type": "WriteInfo"
+            }
+          ],
+          "status": "PASS",
+          "started_utc": "2026-12-07T05:27:21+00:00",
+          "finished_utc": "2026-12-07T05:27:21+00:00"
+        },
+        "D18": {
+          "returned": [
+            {
+              "expression": "result",
+              "repr": "[WriteInfo(name='batch1', type=<FileType.FILE: 'file'>, path='/tmp/sdk-acceptance-5ea392dfda16c142/batch1', metadata=None), WriteInfo(name='batch2', type=<FileType.FILE: 'file'>, path='/tmp/sdk-acceptance-5ea392dfda16c142/batch2', metadata=None)]",
+              "type": "list"
+            }
+          ],
+          "status": "PASS",
+          "started_utc": "2026-12-07T05:27:22+00:00",
+          "finished_utc": "2026-12-07T05:27:23+00:00"
+        },
+        "D19": {
+          "returned": [
+            {
+              "expression": "[(r.name, r.type.value) for r in result]",
+              "repr": "[('child', 'dir'), ('file', 'file')]",
+              "type": "list"
+            }
+          ],
+          "status": "PASS",
+          "started_utc": "2026-12-07T05:27:23+00:00",
+          "finished_utc": "2026-12-07T05:27:24+00:00"
+        },
+        "D20": {
+          "returned": [
+            {
+              "expression": "result",
+              "repr": "False",
+              "type": "bool"
+            },
+            {
+              "expression": "result",
+              "repr": "True",
+              "type": "bool"
+            }
+          ],
+          "status": "PASS",
+          "started_utc": "2026-12-07T05:27:24+00:00",
+          "finished_utc": "2026-12-07T05:27:24+00:00"
+        },
+        "D21": {
+          "returned": [
+            {
+              "expression": "(result.name, result.size, result.type.value)",
+              "repr": "('info', 7, 'file')",
+              "type": "EntryInfo"
+            }
+          ],
+          "status": "PASS",
+          "started_utc": "2026-12-07T05:27:24+00:00",
+          "finished_utc": "2026-12-07T05:27:25+00:00"
+        },
+        "D22": {
+          "returned": [
+            {
+              "expression": "result",
+              "repr": "None",
+              "type": "NoneType"
+            }
+          ],
+          "status": "PASS",
+          "started_utc": "2026-12-07T05:27:24+00:00",
+          "finished_utc": "2026-12-07T05:27:25+00:00"
+        },
+        "D23": {
+          "returned": [
+            {
+              "expression": "result",
+              "repr": "EntryInfo(name='after', type=<FileType.FILE: 'file'>, path='/tmp/sdk-acceptance-145782069a2cde0f/after', metadata=None, size=9, mode=420, permissions='-rw-r--r--', owner='user', group='user', modified_time=datetime.datetime(2026, 12, 7, 5, 27, 26, 35867, tzinfo=datetime.timezone.utc), symlink_target=None)",
+              "type": "EntryInfo"
+            }
+          ],
+          "status": "PASS",
+          "started_utc": "2026-12-07T05:27:25+00:00",
+          "finished_utc": "2026-12-07T05:27:26+00:00"
+        },
+        "D24": {
+          "returned": [
+            {
+              "expression": "result",
+              "repr": "True",
+              "type": "bool"
+            },
+            {
+              "expression": "result",
+              "repr": "False",
+              "type": "bool"
+            }
+          ],
+          "status": "PASS",
+          "started_utc": "2026-12-07T05:27:25+00:00",
+          "finished_utc": "2026-12-07T05:27:26+00:00"
+        },
+        "D25": {
+          "case_frames": [
+            "D25_files_watch_dir:311",
+            "watch_event:294",
+            "write:59",
+            "call:30"
+          ],
+          "category": "timed out",
+          "error": "ReadTimeout",
+          "returned": [
+            {
+              "expression": "type(result).__name__",
+              "repr": "'AsyncWatchHandle'",
+              "type": "AsyncWatchHandle"
+            }
+          ],
+          "status": "FAIL",
+          "started_utc": "2026-12-07T05:27:26+00:00",
+          "finished_utc": "2026-12-07T05:27:40+00:00",
+          "phase": "returned_then_effect_check_failed",
+          "driver_line": 294
+        },
+        "H01": {
+          "case_frames": [
+            "H01_disconnect:319",
+            "call:30"
+          ],
+          "error": "ConnectError",
+          "returned": [
+            {
+              "expression": "result",
+              "repr": "None",
+              "type": "NoneType"
+            }
+          ],
+          "rpc_code": "UNAVAILABLE",
+          "status": "FAIL",
+          "started_utc": "2026-12-07T05:27:26+00:00",
+          "finished_utc": "2026-12-07T05:27:26+00:00",
+          "phase": "returned_then_cleanup_failed",
+          "driver_line": 319
+        },
+        "H02": {
+          "returned": [
+            {
+              "expression": "result",
+              "repr": "CommandResult(stderr='', stdout='waiter', exit_code=0, error=None)",
+              "type": "CommandResult"
+            }
+          ],
+          "status": "PASS",
+          "started_utc": "2026-12-07T05:27:27+00:00",
+          "finished_utc": "2026-12-07T05:27:27+00:00"
+        },
+        "H03": {
+          "case_frames": [
+            "H03_kill:332",
+            "call:30"
+          ],
+          "error": "CancelledError",
+          "status": "FAIL",
+          "started_utc": "2026-12-07T05:27:27+00:00",
+          "finished_utc": "2026-12-07T05:27:45+00:00",
+          "phase": "target_call_failed",
+          "driver_line": 332
+        },
+        "H04": {
+          "case_frames": [
+            "H04_send_stdin:337",
+            "call:30"
+          ],
+          "category": "timed out",
+          "error": "TimeoutException",
+          "status": "FAIL",
+          "started_utc": "2026-12-07T05:27:27+00:00",
+          "finished_utc": "2026-12-07T05:27:34+00:00",
+          "phase": "target_call_failed",
+          "driver_line": 337
+        },
+        "H05": {
+          "case_frames": [
+            "H05_close_stdin:342",
+            "call:30"
+          ],
+          "category": "timed out",
+          "error": "TimeoutException",
+          "status": "FAIL",
+          "started_utc": "2026-12-07T05:27:27+00:00",
+          "finished_utc": "2026-12-07T05:27:35+00:00",
+          "phase": "target_call_failed",
+          "driver_line": 342
+        },
+        "H06": {
+          "returned": [
+            {
+              "expression": "result",
+              "repr": "None",
+              "type": "NoneType"
+            }
+          ],
+          "status": "PASS",
+          "started_utc": "2026-12-07T05:27:28+00:00",
+          "finished_utc": "2026-12-07T05:27:28+00:00"
+        },
+        "H09": {
+          "returned": [
+            {
+              "expression": "result",
+              "repr": "None",
+              "type": "NoneType"
+            }
+          ],
+          "status": "PASS",
+          "started_utc": "2026-12-07T05:27:29+00:00",
+          "finished_utc": "2026-12-07T05:27:30+00:00"
+        }
+      }
+    },
+    "base-regional-sync": {
+      "binding": "current-response",
+      "envd_version": "0.5.2",
+      "finished_utc": "2026-12-07T05:26:13+00:00",
+      "mode": "sync",
+      "observations": {
+        "D02_authorized_http": 200,
+        "D02_url_only_http": 403,
+        "D03_authorized_http": 201,
+        "D03_stage": "url-with-instance-header",
+        "D03_url_only_http": 403,
+        "D04_health_http": 200
+      },
+      "started_utc": "2026-12-07T05:26:12+00:00",
+      "version": "0.0.1rc0",
+      "methods": {
+        "D01": {
+          "returned": [
+            {
+              "expression": "result",
+              "repr": "True",
+              "type": "bool"
+            }
+          ],
+          "status": "PASS"
+        },
+        "D02": {
+          "authorized_http": 200,
+          "returned": [
+            {
+              "expression": "sorted(parse_qs(urlsplit(result).query))",
+              "repr": "['path', 'signature', 'signature_expiration']",
+              "type": "str"
+            }
+          ],
+          "status": "PASS",
+          "url_only_http": 403
+        },
+        "D03": {
+          "authorized_http": 201,
+          "returned": [
+            {
+              "expression": "sorted(parse_qs(urlsplit(result).query))",
+              "repr": "['path', 'signature', 'signature_expiration']",
+              "type": "str"
+            }
+          ],
+          "status": "PASS",
+          "url_only_http": 403
+        },
+        "D04": {
+          "health_http": 200,
+          "returned": [
+            {
+              "expression": "result.replace(sandbox_id, '<sandbox-id>')",
+              "repr": "'49983-<sandbox-id>.cn-hangzhou.e2b.fc.aliyuncs.com'",
+              "type": "str"
+            }
+          ],
+          "status": "PASS"
+        },
+        "D05": {
+          "returned": [
+            {
+              "expression": "[(p.pid, p.cmd, p.args) for p in result if p.pid == handle.pid]",
+              "repr": "[(10, '/bin/bash', ['-l', '-c', 'exec sleep 23'])]",
+              "type": "list"
+            }
+          ],
+          "status": "PASS"
+        },
+        "D06": {
+          "returned": [
+            {
+              "expression": "result",
+              "repr": "True",
+              "type": "bool"
+            }
+          ],
+          "status": "PASS"
+        },
+        "D07": {
+          "returned": [
+            {
+              "expression": "result",
+              "repr": "None",
+              "type": "NoneType"
+            }
+          ],
+          "status": "PASS"
+        },
+        "D08": {
+          "returned": [
+            {
+              "expression": "result",
+              "repr": "None",
+              "type": "NoneType"
+            }
+          ],
+          "status": "PASS"
+        },
+        "D09": {
+          "returned": [
+            {
+              "expression": "result",
+              "repr": "CommandResult(stderr='', stdout='worked', exit_code=0, error=None)",
+              "type": "CommandResult"
+            }
+          ],
+          "status": "PASS"
+        },
+        "D10": {
+          "returned": [
+            {
+              "expression": "result.pid",
+              "repr": "21",
+              "type": "CommandHandle"
+            }
+          ],
+          "status": "PASS"
+        },
+        "D11": {
+          "returned": [
+            {
+              "expression": "result",
+              "repr": "True",
+              "type": "bool"
+            }
+          ],
+          "status": "PASS"
+        },
+        "D12": {
+          "returned": [
+            {
+              "expression": "result",
+              "repr": "None",
+              "type": "NoneType"
+            }
+          ],
+          "status": "PASS"
+        },
+        "D13": {
+          "returned": [
+            {
+              "expression": "result.pid",
+              "repr": "27",
+              "type": "CommandHandle"
+            }
+          ],
+          "status": "PASS"
+        },
+        "D14": {
+          "returned": [
+            {
+              "expression": "result.pid",
+              "repr": "29",
+              "type": "CommandHandle"
+            }
+          ],
+          "status": "PASS"
+        },
+        "D15": {
+          "returned": [
+            {
+              "expression": "result",
+              "repr": "None",
+              "type": "NoneType"
+            }
+          ],
+          "status": "PASS"
+        },
+        "D16": {
+          "returned": [
+            {
+              "expression": "result",
+              "repr": "bytearray(b'data\\x00\\xff')",
+              "type": "bytearray"
+            }
+          ],
+          "status": "PASS"
+        },
+        "D17": {
+          "returned": [
+            {
+              "expression": "result",
+              "repr": "WriteInfo(name='written', type=None, path='/tmp/sdk-acceptance-bbcc9535fd34e18e/written', metadata=None)",
+              "type": "WriteInfo"
+            }
+          ],
+          "status": "PASS"
+        },
+        "D18": {
+          "returned": [
+            {
+              "expression": "result",
+              "repr": "[WriteInfo(name='batch1', type=None, path='/tmp/sdk-acceptance-bbcc9535fd34e18e/batch1', metadata=None), WriteInfo(name='batch2', type=None, path='/tmp/sdk-acceptance-bbcc9535fd34e18e/batch2', metadata=None)]",
+              "type": "list"
+            }
+          ],
+          "status": "PASS"
+        },
+        "D19": {
+          "returned": [
+            {
+              "expression": "[(r.name, r.type.value) for r in result]",
+              "repr": "[('child', 'dir'), ('file', 'file')]",
+              "type": "list"
+            }
+          ],
+          "status": "PASS"
+        },
+        "D20": {
+          "returned": [
+            {
+              "expression": "result",
+              "repr": "False",
+              "type": "bool"
+            },
+            {
+              "expression": "result",
+              "repr": "True",
+              "type": "bool"
+            }
+          ],
+          "status": "PASS"
+        },
+        "D21": {
+          "returned": [
+            {
+              "expression": "(result.name, result.size, result.type.value)",
+              "repr": "('info', 7, 'file')",
+              "type": "EntryInfo"
+            }
+          ],
+          "status": "PASS"
+        },
+        "D22": {
+          "returned": [
+            {
+              "expression": "result",
+              "repr": "None",
+              "type": "NoneType"
+            }
+          ],
+          "status": "PASS"
+        },
+        "D23": {
+          "returned": [
+            {
+              "expression": "result",
+              "repr": "EntryInfo(name='after', type=<FileType.FILE: 'file'>, path='/tmp/sdk-acceptance-bbcc9535fd34e18e/after', metadata=None, size=9, mode=420, permissions='-rw-r--r--', owner='1000', group='1000', modified_time=datetime.datetime(2026, 12, 7, 5, 26, 13, tzinfo=datetime.timezone.utc), symlink_target=None)",
+              "type": "EntryInfo"
+            }
+          ],
+          "status": "PASS"
+        },
+        "D24": {
+          "assertion": "existing directory",
+          "case_frames": [
+            "D24_files_make_dir:283"
+          ],
+          "error": "AssertionError",
+          "returned": [
+            {
+              "expression": "result",
+              "repr": "True",
+              "type": "bool"
+            },
+            {
+              "expression": "result",
+              "repr": "True",
+              "type": "bool"
+            }
+          ],
+          "status": "FAIL",
+          "phase": "returned_value_failed_assertion",
+          "driver_line": 283
+        },
+        "D25": {
+          "returned": [
+            {
+              "expression": "type(result).__name__",
+              "repr": "'WatchHandle'",
+              "type": "WatchHandle"
+            }
+          ],
+          "status": "PASS"
+        },
+        "H01": {
+          "returned": [
+            {
+              "expression": "result",
+              "repr": "None",
+              "type": "NoneType"
+            }
+          ],
+          "status": "PASS"
+        },
+        "H02": {
+          "returned": [
+            {
+              "expression": "result",
+              "repr": "CommandResult(stderr='', stdout='waiter', exit_code=0, error=None)",
+              "type": "CommandResult"
+            }
+          ],
+          "status": "PASS"
+        },
+        "H03": {
+          "returned": [
+            {
+              "expression": "result",
+              "repr": "True",
+              "type": "bool"
+            }
+          ],
+          "status": "PASS"
+        },
+        "H04": {
+          "returned": [
+            {
+              "expression": "result",
+              "repr": "None",
+              "type": "NoneType"
+            }
+          ],
+          "status": "PASS"
+        },
+        "H05": {
+          "returned": [
+            {
+              "expression": "result",
+              "repr": "None",
+              "type": "NoneType"
+            }
+          ],
+          "status": "PASS"
+        },
+        "H06": {
+          "returned": [
+            {
+              "expression": "result",
+              "repr": "None",
+              "type": "NoneType"
+            }
+          ],
+          "status": "PASS"
+        },
+        "H07": {
+          "returned": [
+            {
+              "expression": "[(e.name, e.type.value) for e in result if e.name == 'event.txt']",
+              "repr": "[('event.txt', 'create'), ('event.txt', 'write'), ('event.txt', 'chmod')]",
+              "type": "list"
+            }
+          ],
+          "status": "PASS"
+        },
+        "H08": {
+          "returned": [
+            {
+              "expression": "result",
+              "repr": "None",
+              "type": "NoneType"
+            }
+          ],
+          "status": "PASS"
+        },
+        "H09": {
+          "status": "N/A"
+        }
+      }
+    },
+    "base-regional-async": {
+      "binding": "current-response",
+      "envd_version": "0.5.2",
+      "finished_utc": "2026-12-07T05:26:13+00:00",
+      "mode": "async",
+      "observations": {
+        "D02_authorized_http": 200,
+        "D02_url_only_http": 403,
+        "D03_authorized_http": 201,
+        "D03_stage": "url-with-instance-header",
+        "D03_url_only_http": 403,
+        "D04_health_http": 200
+      },
+      "started_utc": "2026-12-07T05:26:12+00:00",
+      "version": "0.0.1rc0",
+      "methods": {
+        "D01": {
+          "returned": [
+            {
+              "expression": "result",
+              "repr": "True",
+              "type": "bool"
+            }
+          ],
+          "status": "PASS"
+        },
+        "D02": {
+          "authorized_http": 200,
+          "returned": [
+            {
+              "expression": "sorted(parse_qs(urlsplit(result).query))",
+              "repr": "['path', 'signature', 'signature_expiration']",
+              "type": "str"
+            }
+          ],
+          "status": "PASS",
+          "url_only_http": 403
+        },
+        "D03": {
+          "authorized_http": 201,
+          "returned": [
+            {
+              "expression": "sorted(parse_qs(urlsplit(result).query))",
+              "repr": "['path', 'signature', 'signature_expiration']",
+              "type": "str"
+            }
+          ],
+          "status": "PASS",
+          "url_only_http": 403
+        },
+        "D04": {
+          "health_http": 200,
+          "returned": [
+            {
+              "expression": "result.replace(sandbox_id, '<sandbox-id>')",
+              "repr": "'49983-<sandbox-id>.cn-hangzhou.e2b.fc.aliyuncs.com'",
+              "type": "str"
+            }
+          ],
+          "status": "PASS"
+        },
+        "D05": {
+          "returned": [
+            {
+              "expression": "[(p.pid, p.cmd, p.args) for p in result if p.pid == handle.pid]",
+              "repr": "[(9, '/bin/bash', ['-l', '-c', 'exec sleep 23'])]",
+              "type": "list"
+            }
+          ],
+          "status": "PASS"
+        },
+        "D06": {
+          "returned": [
+            {
+              "expression": "result",
+              "repr": "True",
+              "type": "bool"
+            }
+          ],
+          "status": "PASS"
+        },
+        "D07": {
+          "returned": [
+            {
+              "expression": "result",
+              "repr": "None",
+              "type": "NoneType"
+            }
+          ],
+          "status": "PASS"
+        },
+        "D08": {
+          "returned": [
+            {
+              "expression": "result",
+              "repr": "None",
+              "type": "NoneType"
+            }
+          ],
+          "status": "PASS"
+        },
+        "D09": {
+          "returned": [
+            {
+              "expression": "result",
+              "repr": "CommandResult(stderr='', stdout='worked', exit_code=0, error=None)",
+              "type": "CommandResult"
+            }
+          ],
+          "status": "PASS"
+        },
+        "D10": {
+          "returned": [
+            {
+              "expression": "result.pid",
+              "repr": "22",
+              "type": "AsyncCommandHandle"
+            }
+          ],
+          "status": "PASS"
+        },
+        "D11": {
+          "returned": [
+            {
+              "expression": "result",
+              "repr": "True",
+              "type": "bool"
+            }
+          ],
+          "status": "PASS"
+        },
+        "D12": {
+          "returned": [
+            {
+              "expression": "result",
+              "repr": "None",
+              "type": "NoneType"
+            }
+          ],
+          "status": "PASS"
+        },
+        "D13": {
+          "returned": [
+            {
+              "expression": "result.pid",
+              "repr": "28",
+              "type": "AsyncCommandHandle"
+            }
+          ],
+          "status": "PASS"
+        },
+        "D14": {
+          "returned": [
+            {
+              "expression": "result.pid",
+              "repr": "30",
+              "type": "AsyncCommandHandle"
+            }
+          ],
+          "status": "PASS"
+        },
+        "D15": {
+          "returned": [
+            {
+              "expression": "result",
+              "repr": "None",
+              "type": "NoneType"
+            }
+          ],
+          "status": "PASS"
+        },
+        "D16": {
+          "returned": [
+            {
+              "expression": "result",
+              "repr": "bytearray(b'data\\x00\\xff')",
+              "type": "bytearray"
+            }
+          ],
+          "status": "PASS"
+        },
+        "D17": {
+          "returned": [
+            {
+              "expression": "result",
+              "repr": "WriteInfo(name='written', type=None, path='/tmp/sdk-acceptance-4247dc3716c28ad9/written', metadata=None)",
+              "type": "WriteInfo"
+            }
+          ],
+          "status": "PASS"
+        },
+        "D18": {
+          "returned": [
+            {
+              "expression": "result",
+              "repr": "[WriteInfo(name='batch1', type=None, path='/tmp/sdk-acceptance-4247dc3716c28ad9/batch1', metadata=None), WriteInfo(name='batch2', type=None, path='/tmp/sdk-acceptance-4247dc3716c28ad9/batch2', metadata=None)]",
+              "type": "list"
+            }
+          ],
+          "status": "PASS"
+        },
+        "D19": {
+          "returned": [
+            {
+              "expression": "[(r.name, r.type.value) for r in result]",
+              "repr": "[('child', 'dir'), ('file', 'file')]",
+              "type": "list"
+            }
+          ],
+          "status": "PASS"
+        },
+        "D20": {
+          "returned": [
+            {
+              "expression": "result",
+              "repr": "False",
+              "type": "bool"
+            },
+            {
+              "expression": "result",
+              "repr": "True",
+              "type": "bool"
+            }
+          ],
+          "status": "PASS"
+        },
+        "D21": {
+          "returned": [
+            {
+              "expression": "(result.name, result.size, result.type.value)",
+              "repr": "('info', 7, 'file')",
+              "type": "EntryInfo"
+            }
+          ],
+          "status": "PASS"
+        },
+        "D22": {
+          "returned": [
+            {
+              "expression": "result",
+              "repr": "None",
+              "type": "NoneType"
+            }
+          ],
+          "status": "PASS"
+        },
+        "D23": {
+          "returned": [
+            {
+              "expression": "result",
+              "repr": "EntryInfo(name='after', type=<FileType.FILE: 'file'>, path='/tmp/sdk-acceptance-4247dc3716c28ad9/after', metadata=None, size=9, mode=420, permissions='-rw-r--r--', owner='1000', group='1000', modified_time=datetime.datetime(2026, 12, 7, 5, 26, 13, tzinfo=datetime.timezone.utc), symlink_target=None)",
+              "type": "EntryInfo"
+            }
+          ],
+          "status": "PASS"
+        },
+        "D24": {
+          "assertion": "existing directory",
+          "case_frames": [
+            "D24_files_make_dir:283"
+          ],
+          "error": "AssertionError",
+          "returned": [
+            {
+              "expression": "result",
+              "repr": "True",
+              "type": "bool"
+            },
+            {
+              "expression": "result",
+              "repr": "True",
+              "type": "bool"
+            }
+          ],
+          "status": "FAIL",
+          "phase": "returned_value_failed_assertion",
+          "driver_line": 283
+        },
+        "D25": {
+          "returned": [
+            {
+              "expression": "type(result).__name__",
+              "repr": "'AsyncWatchHandle'",
+              "type": "AsyncWatchHandle"
+            }
+          ],
+          "status": "PASS"
+        },
+        "H01": {
+          "returned": [
+            {
+              "expression": "result",
+              "repr": "None",
+              "type": "NoneType"
+            }
+          ],
+          "status": "PASS"
+        },
+        "H02": {
+          "returned": [
+            {
+              "expression": "result",
+              "repr": "CommandResult(stderr='', stdout='waiter', exit_code=0, error=None)",
+              "type": "CommandResult"
+            }
+          ],
+          "status": "PASS"
+        },
+        "H03": {
+          "returned": [
+            {
+              "expression": "result",
+              "repr": "True",
+              "type": "bool"
+            }
+          ],
+          "status": "PASS"
+        },
+        "H04": {
+          "returned": [
+            {
+              "expression": "result",
+              "repr": "None",
+              "type": "NoneType"
+            }
+          ],
+          "status": "PASS"
+        },
+        "H05": {
+          "returned": [
+            {
+              "expression": "result",
+              "repr": "None",
+              "type": "NoneType"
+            }
+          ],
+          "status": "PASS"
+        },
+        "H06": {
+          "returned": [
+            {
+              "expression": "result",
+              "repr": "None",
+              "type": "NoneType"
+            }
+          ],
+          "status": "PASS"
+        },
+        "H07": {
+          "status": "N/A"
+        },
+        "H08": {
+          "status": "N/A"
+        },
+        "H09": {
+          "returned": [
+            {
+              "expression": "result",
+              "repr": "None",
+              "type": "NoneType"
+            }
+          ],
+          "status": "PASS"
+        }
+      }
+    },
+    "base-workstation-sync": {
+      "binding": "current-response",
+      "envd_version": "0.5.2",
+      "finished_utc": "2026-12-07T05:26:39+00:00",
+      "mode": "sync",
+      "observations": {
+        "D02_authorized_http": 200,
+        "D02_url_only_http": 403,
+        "D03_authorized_http": 201,
+        "D03_stage": "url-with-instance-header",
+        "D03_url_only_http": 403,
+        "D04_health_http": 200
+      },
+      "started_utc": "2026-12-07T05:26:06+00:00",
+      "version": "0.0.1rc0",
+      "methods": {
+        "D01": {
+          "returned": [
+            {
+              "expression": "result",
+              "repr": "True",
+              "type": "bool"
+            }
+          ],
+          "status": "PASS"
+        },
+        "D02": {
+          "authorized_http": 200,
+          "returned": [
+            {
+              "expression": "sorted(parse_qs(urlsplit(result).query))",
+              "repr": "['path', 'signature', 'signature_expiration']",
+              "type": "str"
+            }
+          ],
+          "status": "PASS",
+          "url_only_http": 403
+        },
+        "D03": {
+          "authorized_http": 201,
+          "returned": [
+            {
+              "expression": "sorted(parse_qs(urlsplit(result).query))",
+              "repr": "['path', 'signature', 'signature_expiration']",
+              "type": "str"
+            }
+          ],
+          "status": "PASS",
+          "url_only_http": 403
+        },
+        "D04": {
+          "health_http": 200,
+          "returned": [
+            {
+              "expression": "result.replace(sandbox_id, '<sandbox-id>')",
+              "repr": "'49983-<sandbox-id>.cn-hangzhou.e2b.fc.aliyuncs.com'",
+              "type": "str"
+            }
+          ],
+          "status": "PASS"
+        },
+        "D05": {
+          "case_frames": [
+            "D05_commands_list:134",
+            "call:29"
+          ],
+          "category": "timed out",
+          "error": "TimeoutException",
+          "status": "FAIL",
+          "phase": "target_call_failed",
+          "driver_line": 134
+        },
+        "D06": {
+          "case_frames": [
+            "D06_commands_kill:143",
+            "call:29"
+          ],
+          "category": "timed out",
+          "error": "TimeoutException",
+          "status": "FAIL",
+          "phase": "target_call_failed",
+          "driver_line": 143
+        },
+        "D07": {
+          "case_frames": [
+            "D07_commands_send_stdin:147",
+            "command:62",
+            "call:29"
+          ],
+          "error": "ConnectError",
+          "rpc_code": "INTERNAL",
+          "status": "FAIL",
+          "phase": "setup_before_target",
+          "driver_line": 147
+        },
+        "D08": {
+          "case_frames": [
+            "D08_commands_close_stdin:153",
+            "command:62",
+            "call:29"
+          ],
+          "error": "ConnectError",
+          "rpc_code": "INTERNAL",
+          "status": "FAIL",
+          "phase": "setup_before_target",
+          "driver_line": 153
+        },
+        "D09": {
+          "case_frames": [
+            "D09_commands_run:158",
+            "command:62",
+            "call:29"
+          ],
+          "error": "ConnectError",
+          "rpc_code": "INTERNAL",
+          "status": "FAIL",
+          "phase": "target_call_failed",
+          "driver_line": 158
+        },
+        "D10": {
+          "case_frames": [
+            "D10_commands_connect:172",
+            "command:62",
+            "call:29"
+          ],
+          "error": "ConnectError",
+          "rpc_code": "INTERNAL",
+          "status": "FAIL",
+          "phase": "setup_before_target",
+          "driver_line": 172
+        },
+        "D11": {
+          "case_frames": [
+            "D11_pty_kill:182",
+            "terminal:66",
+            "call:29"
+          ],
+          "error": "ConnectError",
+          "rpc_code": "INTERNAL",
+          "status": "FAIL",
+          "phase": "setup_before_target",
+          "driver_line": 182
+        },
+        "D12": {
+          "case_frames": [
+            "D12_pty_send_stdin:188",
+            "terminal:66",
+            "call:29"
+          ],
+          "error": "ConnectError",
+          "rpc_code": "INTERNAL",
+          "status": "FAIL",
+          "phase": "setup_before_target",
+          "driver_line": 188
+        },
+        "D13": {
+          "case_frames": [
+            "D13_pty_create:196",
+            "terminal:66",
+            "call:29"
+          ],
+          "error": "ConnectError",
+          "rpc_code": "INTERNAL",
+          "status": "FAIL",
+          "phase": "target_call_failed",
+          "driver_line": 196
+        },
+        "D14": {
+          "case_frames": [
+            "D14_pty_connect:204",
+            "terminal:66",
+            "call:29"
+          ],
+          "error": "ConnectError",
+          "rpc_code": "INTERNAL",
+          "status": "FAIL",
+          "phase": "setup_before_target",
+          "driver_line": 204
+        },
+        "D15": {
+          "case_frames": [
+            "D15_pty_resize:217",
+            "terminal:66",
+            "call:29"
+          ],
+          "error": "ConnectError",
+          "rpc_code": "INTERNAL",
+          "status": "FAIL",
+          "phase": "setup_before_target",
+          "driver_line": 217
+        },
+        "D16": {
+          "case_frames": [
+            "D16_files_read:225",
+            "command:62",
+            "call:29"
+          ],
+          "error": "ConnectError",
+          "rpc_code": "INTERNAL",
+          "status": "FAIL",
+          "phase": "setup_before_target",
+          "driver_line": 225
+        },
+        "D17": {
+          "case_frames": [
+            "D17_files_write:231",
+            "write:59",
+            "call:29"
+          ],
+          "error": "RemoteProtocolError",
+          "status": "FAIL",
+          "phase": "target_call_failed",
+          "driver_line": 231
+        },
+        "D18": {
+          "case_frames": [
+            "D18_files_write_files:238",
+            "call:29"
+          ],
+          "error": "RemoteProtocolError",
+          "status": "FAIL",
+          "phase": "target_call_failed",
+          "driver_line": 238
+        },
+        "D19": {
+          "case_frames": [
+            "D19_files_list:246",
+            "command:62",
+            "call:29"
+          ],
+          "error": "ConnectError",
+          "rpc_code": "INTERNAL",
+          "status": "FAIL",
+          "phase": "setup_before_target",
+          "driver_line": 246
+        },
+        "D20": {
+          "case_frames": [
+            "D20_files_exists:253",
+            "call:29"
+          ],
+          "error": "ConnectError",
+          "rpc_code": "UNAVAILABLE",
+          "status": "FAIL",
+          "phase": "target_call_failed",
+          "driver_line": 253
+        },
+        "D21": {
+          "case_frames": [
+            "D21_files_get_info:259",
+            "write:59",
+            "call:29"
+          ],
+          "error": "RemoteProtocolError",
+          "status": "FAIL",
+          "phase": "setup_before_target",
+          "driver_line": 259
+        },
+        "D22": {
+          "case_frames": [
+            "D22_files_remove:267",
+            "write:59",
+            "call:29"
+          ],
+          "error": "RemoteProtocolError",
+          "status": "FAIL",
+          "phase": "setup_before_target",
+          "driver_line": 267
+        },
+        "D23": {
+          "case_frames": [
+            "D23_files_rename:273",
+            "write:59",
+            "call:29"
+          ],
+          "error": "RemoteProtocolError",
+          "status": "FAIL",
+          "phase": "setup_before_target",
+          "driver_line": 273
+        },
+        "D24": {
+          "case_frames": [
+            "D24_files_make_dir:281",
+            "call:29"
+          ],
+          "error": "ConnectError",
+          "rpc_code": "UNAVAILABLE",
+          "status": "FAIL",
+          "phase": "target_call_failed",
+          "driver_line": 281
+        },
+        "D25": {
+          "case_frames": [
+            "D25_files_watch_dir:311",
+            "watch_event:287",
+            "call:29"
+          ],
+          "error": "ConnectError",
+          "rpc_code": "UNAVAILABLE",
+          "status": "FAIL",
+          "phase": "setup_before_target",
+          "driver_line": 287
+        },
+        "H01": {
+          "case_frames": [
+            "H01_disconnect:314",
+            "command:62",
+            "call:29"
+          ],
+          "error": "ConnectError",
+          "rpc_code": "INTERNAL",
+          "status": "FAIL",
+          "phase": "setup_before_target",
+          "driver_line": 314
+        },
+        "H02": {
+          "case_frames": [
+            "H02_wait:324",
+            "command:62",
+            "call:29"
+          ],
+          "error": "ConnectError",
+          "rpc_code": "INTERNAL",
+          "status": "FAIL",
+          "phase": "setup_before_target",
+          "driver_line": 324
+        },
+        "H03": {
+          "case_frames": [
+            "H03_kill:331",
+            "command:62",
+            "call:29"
+          ],
+          "error": "ConnectError",
+          "rpc_code": "INTERNAL",
+          "status": "FAIL",
+          "phase": "setup_before_target",
+          "driver_line": 331
+        },
+        "H04": {
+          "case_frames": [
+            "H04_send_stdin:336",
+            "command:62",
+            "call:29"
+          ],
+          "error": "ConnectError",
+          "rpc_code": "INTERNAL",
+          "status": "FAIL",
+          "phase": "setup_before_target",
+          "driver_line": 336
+        },
+        "H05": {
+          "case_frames": [
+            "H05_close_stdin:341",
+            "command:62",
+            "call:29"
+          ],
+          "error": "ConnectError",
+          "rpc_code": "INTERNAL",
+          "status": "FAIL",
+          "phase": "setup_before_target",
+          "driver_line": 341
+        },
+        "H06": {
+          "case_frames": [
+            "H06_watch_stop:348",
+            "call:29"
+          ],
+          "error": "ConnectError",
+          "rpc_code": "UNAVAILABLE",
+          "status": "FAIL",
+          "phase": "setup_before_target",
+          "driver_line": 348
+        },
+        "H07": {
+          "case_frames": [
+            "H07_watch_get_new_events:364",
+            "watch_event:287",
+            "call:29"
+          ],
+          "error": "ConnectError",
+          "rpc_code": "UNAVAILABLE",
+          "status": "FAIL",
+          "phase": "setup_before_target",
+          "driver_line": 287
+        },
+        "H08": {
+          "case_frames": [
+            "H08_stream_close:368",
+            "write:59",
+            "call:29"
+          ],
+          "error": "RemoteProtocolError",
+          "status": "FAIL",
+          "phase": "setup_before_target",
+          "driver_line": 368
+        },
+        "H09": {
+          "status": "N/A"
+        }
+      }
+    },
+    "base-workstation-async": {
+      "binding": "current-response",
+      "envd_version": "0.5.2",
+      "finished_utc": "2026-12-07T05:26:57+00:00",
+      "mode": "async",
+      "observations": {
+        "D02_authorized_http": 200,
+        "D02_url_only_http": 403,
+        "D03_authorized_http": 201,
+        "D03_stage": "url-with-instance-header",
+        "D03_url_only_http": 403,
+        "D04_health_http": 200
+      },
+      "started_utc": "2026-12-07T05:26:06+00:00",
+      "version": "0.0.1rc0",
+      "methods": {
+        "D01": {
+          "returned": [
+            {
+              "expression": "result",
+              "repr": "True",
+              "type": "bool"
+            }
+          ],
+          "status": "PASS"
+        },
+        "D02": {
+          "authorized_http": 200,
+          "returned": [
+            {
+              "expression": "sorted(parse_qs(urlsplit(result).query))",
+              "repr": "['path', 'signature', 'signature_expiration']",
+              "type": "str"
+            }
+          ],
+          "status": "PASS",
+          "url_only_http": 403
+        },
+        "D03": {
+          "authorized_http": 201,
+          "returned": [
+            {
+              "expression": "sorted(parse_qs(urlsplit(result).query))",
+              "repr": "['path', 'signature', 'signature_expiration']",
+              "type": "str"
+            }
+          ],
+          "status": "PASS",
+          "url_only_http": 403
+        },
+        "D04": {
+          "health_http": 200,
+          "returned": [
+            {
+              "expression": "result.replace(sandbox_id, '<sandbox-id>')",
+              "repr": "'49983-<sandbox-id>.cn-hangzhou.e2b.fc.aliyuncs.com'",
+              "type": "str"
+            }
+          ],
+          "status": "PASS"
+        },
+        "D05": {
+          "case_frames": [
+            "D05_commands_list:139",
+            "call:30"
+          ],
+          "error": "CancelledError",
+          "status": "FAIL",
+          "phase": "cleanup_after_target_without_recorded_return",
+          "driver_line": 139
+        },
+        "D06": {
+          "case_frames": [
+            "D06_commands_kill:143",
+            "call:30"
+          ],
+          "category": "timed out",
+          "error": "TimeoutException",
+          "status": "FAIL",
+          "phase": "target_call_failed",
+          "driver_line": 143
+        },
+        "D07": {
+          "case_frames": [
+            "D07_commands_send_stdin:147",
+            "command:62",
+            "call:30"
+          ],
+          "error": "CancelledError",
+          "status": "FAIL",
+          "phase": "setup_before_target",
+          "driver_line": 147
+        },
+        "D08": {
+          "case_frames": [
+            "D08_commands_close_stdin:153",
+            "command:62",
+            "call:30"
+          ],
+          "error": "CancelledError",
+          "status": "FAIL",
+          "phase": "setup_before_target",
+          "driver_line": 153
+        },
+        "D09": {
+          "returned": [
+            {
+              "expression": "result",
+              "repr": "CommandResult(stderr='', stdout='worked', exit_code=0, error=None)",
+              "type": "CommandResult"
+            }
+          ],
+          "status": "PASS"
+        },
+        "D10": {
+          "case_frames": [
+            "D10_commands_connect:175",
+            "call:30"
+          ],
+          "error": "ConnectError",
+          "rpc_code": "INTERNAL",
+          "status": "FAIL",
+          "phase": "target_call_failed",
+          "driver_line": 175
+        },
+        "D11": {
+          "case_frames": [
+            "D11_pty_kill:182",
+            "terminal:66",
+            "call:30"
+          ],
+          "error": "ConnectError",
+          "rpc_code": "INTERNAL",
+          "status": "FAIL",
+          "phase": "setup_before_target",
+          "driver_line": 182
+        },
+        "D12": {
+          "case_frames": [
+            "D12_pty_send_stdin:188",
+            "terminal:66",
+            "call:30"
+          ],
+          "error": "ConnectError",
+          "rpc_code": "INTERNAL",
+          "status": "FAIL",
+          "phase": "setup_before_target",
+          "driver_line": 188
+        },
+        "D13": {
+          "case_frames": [
+            "D13_pty_create:196",
+            "terminal:66",
+            "call:30"
+          ],
+          "error": "ConnectError",
+          "rpc_code": "INTERNAL",
+          "status": "FAIL",
+          "phase": "target_call_failed",
+          "driver_line": 196
+        },
+        "D14": {
+          "case_frames": [
+            "D14_pty_connect:204",
+            "terminal:66",
+            "call:30"
+          ],
+          "error": "ConnectError",
+          "rpc_code": "INTERNAL",
+          "status": "FAIL",
+          "phase": "setup_before_target",
+          "driver_line": 204
+        },
+        "D15": {
+          "case_frames": [
+            "D15_pty_resize:217",
+            "terminal:66",
+            "call:30"
+          ],
+          "error": "ConnectError",
+          "rpc_code": "INTERNAL",
+          "status": "FAIL",
+          "phase": "setup_before_target",
+          "driver_line": 217
+        },
+        "D16": {
+          "case_frames": [
+            "D16_files_read:225",
+            "command:62",
+            "call:30"
+          ],
+          "error": "ConnectError",
+          "rpc_code": "INTERNAL",
+          "status": "FAIL",
+          "phase": "setup_before_target",
+          "driver_line": 225
+        },
+        "D17": {
+          "case_frames": [
+            "D17_files_write:231",
+            "write:59",
+            "call:30"
+          ],
+          "error": "RemoteProtocolError",
+          "status": "FAIL",
+          "phase": "target_call_failed",
+          "driver_line": 231
+        },
+        "D18": {
+          "case_frames": [
+            "D18_files_write_files:238",
+            "call:30"
+          ],
+          "error": "RemoteProtocolError",
+          "status": "FAIL",
+          "phase": "target_call_failed",
+          "driver_line": 238
+        },
+        "D19": {
+          "case_frames": [
+            "D19_files_list:246",
+            "command:62",
+            "call:30"
+          ],
+          "error": "ConnectError",
+          "rpc_code": "INTERNAL",
+          "status": "FAIL",
+          "phase": "setup_before_target",
+          "driver_line": 246
+        },
+        "D20": {
+          "case_frames": [
+            "D20_files_exists:253",
+            "call:30"
+          ],
+          "error": "ConnectError",
+          "rpc_code": "UNAVAILABLE",
+          "status": "FAIL",
+          "phase": "target_call_failed",
+          "driver_line": 253
+        },
+        "D21": {
+          "case_frames": [
+            "D21_files_get_info:259",
+            "write:59",
+            "call:30"
+          ],
+          "error": "RemoteProtocolError",
+          "status": "FAIL",
+          "phase": "setup_before_target",
+          "driver_line": 259
+        },
+        "D22": {
+          "case_frames": [
+            "D22_files_remove:267",
+            "write:59",
+            "call:30"
+          ],
+          "error": "RemoteProtocolError",
+          "status": "FAIL",
+          "phase": "setup_before_target",
+          "driver_line": 267
+        },
+        "D23": {
+          "case_frames": [
+            "D23_files_rename:273",
+            "write:59",
+            "call:30"
+          ],
+          "error": "RemoteProtocolError",
+          "status": "FAIL",
+          "phase": "setup_before_target",
+          "driver_line": 273
+        },
+        "D24": {
+          "case_frames": [
+            "D24_files_make_dir:281",
+            "call:30"
+          ],
+          "error": "ConnectError",
+          "rpc_code": "UNAVAILABLE",
+          "status": "FAIL",
+          "phase": "target_call_failed",
+          "driver_line": 281
+        },
+        "D25": {
+          "case_frames": [
+            "D25_files_watch_dir:311",
+            "watch_event:287",
+            "call:30"
+          ],
+          "error": "ConnectError",
+          "rpc_code": "UNAVAILABLE",
+          "status": "FAIL",
+          "phase": "setup_before_target",
+          "driver_line": 287
+        },
+        "H01": {
+          "case_frames": [
+            "H01_disconnect:314",
+            "command:62",
+            "call:30"
+          ],
+          "error": "ConnectError",
+          "rpc_code": "INTERNAL",
+          "status": "FAIL",
+          "phase": "setup_before_target",
+          "driver_line": 314
+        },
+        "H02": {
+          "case_frames": [
+            "H02_wait:324",
+            "command:62",
+            "call:30"
+          ],
+          "error": "ConnectError",
+          "rpc_code": "INTERNAL",
+          "status": "FAIL",
+          "phase": "setup_before_target",
+          "driver_line": 324
+        },
+        "H03": {
+          "case_frames": [
+            "H03_kill:331",
+            "command:62",
+            "call:30"
+          ],
+          "error": "ConnectError",
+          "rpc_code": "INTERNAL",
+          "status": "FAIL",
+          "phase": "setup_before_target",
+          "driver_line": 331
+        },
+        "H04": {
+          "case_frames": [
+            "H04_send_stdin:336",
+            "command:62",
+            "call:30"
+          ],
+          "error": "ConnectError",
+          "rpc_code": "INTERNAL",
+          "status": "FAIL",
+          "phase": "setup_before_target",
+          "driver_line": 336
+        },
+        "H05": {
+          "case_frames": [
+            "H05_close_stdin:341",
+            "command:62",
+            "call:30"
+          ],
+          "error": "ConnectError",
+          "rpc_code": "INTERNAL",
+          "status": "FAIL",
+          "phase": "setup_before_target",
+          "driver_line": 341
+        },
+        "H06": {
+          "case_frames": [
+            "H06_watch_stop:348",
+            "call:30"
+          ],
+          "error": "ConnectError",
+          "rpc_code": "UNAVAILABLE",
+          "status": "FAIL",
+          "phase": "setup_before_target",
+          "driver_line": 348
+        },
+        "H07": {
+          "status": "N/A"
+        },
+        "H08": {
+          "status": "N/A"
+        },
+        "H09": {
+          "case_frames": [
+            "H09_stream_aclose:380",
+            "write:59",
+            "call:30"
+          ],
+          "error": "RemoteProtocolError",
+          "status": "FAIL",
+          "phase": "setup_before_target",
+          "driver_line": 380
+        }
+      }
+    }
+  }
+}
