@@ -2,6 +2,7 @@
 
 | Task | Current entry |
 | --- | --- |
+| Python upgrade overview by method | [Format](notes/implemented/process/2026-12-07-migration-method-index.md), [coverage and links](evidence/verify/2026-12-07-migration-method-index.md) |
 | All changes in the Python upgrade overview | [Decision](notes/implemented/process/2026-12-07-complete-migration-overview.md), [per-method coverage and rendering checks](evidence/verify/2026-12-07-complete-migration-overview.md) |
 | Method and parameter audit of the Python upgrade guide | [Decision](notes/implemented/process/2026-12-07-upgrade-field-audit.md), [field audit and two review rounds](evidence/verify/2026-12-07-upgrade-field-audit.md) |
 | Breaking changes in the Python upgrade table | [Formatting decision](notes/implemented/process/2026-12-07-upgrade-compatibility-emphasis.md), [rendering checks](evidence/verify/2026-12-07-upgrade-compatibility-emphasis.md) |
