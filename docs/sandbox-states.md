@@ -11,7 +11,7 @@
 
 ## 停止跟踪一个实例
 
-对之前能查询的实例，继续使用同一地域、Team 和身份查询。如果读到 `terminated`，可以确认实例已终止。如果收到 404，只能确定当前查不到该实例。两种情况都可以停止轮询。需要区分「已终止」和「不可见」时，保留两种结果。
+对同一地域和 Team 中的实例，读到 `terminated` 表示已终止，收到 404 表示当前身份查不到该实例。下面的函数遇到这两种情况就停止轮询，其他错误会抛给调用方。
 
 ```python
 from agent_sandbox_sdk import CloudApiError
@@ -40,7 +40,7 @@ while pages.has_next:
 
 `next_items()` 读取一页。异步入口为 `client.AsyncSandbox.list(...)`，用 `await pages.next_items()` 取页。[查询的参数和返回示例](preview-methods.md#sandboxlist)
 
-以下是杭州一个 Team 的实际第一页。代码打印整页类型、首项类型、本页条数、首项状态，以及服务是否省略了 `max_results`。
+下面读取杭州一个 Team 的第一页。输出依次是整页类型、首项类型、本页条数、首项状态和是否缺少 `max_results`。
 
 ```python
 from agent_sandbox_sdk import UNSET

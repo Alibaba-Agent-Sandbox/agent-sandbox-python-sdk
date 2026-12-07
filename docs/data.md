@@ -1,6 +1,6 @@
 # 在 Sandbox 中运行命令、使用终端和传文件
 
-从标准地域地址调用 `client.Sandbox.create()` 或 `client.Sandbox.connect()` 后，返回的实例可以直接使用 `commands`、`files` 和 `pty`。这三个入口保留 E2B Python 2.51.0 的参数和返回类型。SDK 自动取得运行在实例内的文件与命令服务（envd）的版本和访问令牌。[配置凭据与创建实例](README.md)
+通过标准地域地址创建或连接实例后，可以直接用 `sb.commands` 运行命令、用 `sb.files` 读写文件、用 `sb.pty` 操作终端。它们的参数和返回值沿用 E2B Python 2.51.0。无需手动填写实例内命令与文件服务（envd）的版本或令牌。[配置凭据与创建实例](README.md)
 
 ## 在已有实例中执行命令
 
@@ -28,9 +28,17 @@ print(result.stdout, end="")
 | `sb.pty.create(size)`、`sb.pty.connect(pid)` | 创建或连接交互终端并返回句柄。尺寸使用 `e2b.PtySize(rows=24, cols=80)`。同步句柄用 `handle.wait(on_pty=callback)` 接收终端字节，异步创建或连接时须传 `on_data=callback`。 |
 | `sb.pty.resize(pid, size)`、`sb.pty.send_stdin(pid, data)`、`sb.pty.kill(pid)` | 调整终端尺寸、向终端发送字节或关闭进程。 |
 
-命令句柄提供 `wait()`、`disconnect()` 和 `kill()`。运行中断开输出后进程可以继续执行。命令来源的句柄支持 `send_stdin()` 和 `close_stdin()`。PTY 来源的句柄调用这两个方法会在本地抛出 `SandboxException`。终端输入通过 `sb.pty.send_stdin(pid, data)` 发送。同步后台命令将文本输出回调传给 `handle.wait(on_stdout=..., on_stderr=...)`。异步后台命令将回调传给 `run` 或 `connect` 后再 `await handle.wait()`。异步 PTY 的 `on_data` 回调接收字节。
+后台命令和终端都返回句柄。`handle.wait()` 等待进程结束，`handle.disconnect()` 断开输出，`handle.kill()` 结束进程。断开输出后，进程可以继续运行。
 
-命令流和终端流的 `timeout` 以秒为单位，通常默认 60 秒。同步流式调用保留 `request_timeout` 形参，流的期限由 `timeout` 控制。异步调用还用 `request_timeout` 限制等待首个事件的时间。从工作站连接杭州实例时，后台命令或终端可能超时。已启动的进程可能继续运行。若保留了 PID，可用另一个已连接到同一实例的客户端调用 `commands.list()` 核实，再决定是否重新执行。
+| 操作 | 后台命令 | 交互终端 |
+| --- | --- | --- |
+| 发送输入 | `handle.send_stdin(data)`，结束输入用 `handle.close_stdin()` | `sb.pty.send_stdin(pid, data)`，传入字节。在终端句柄上调用前一列的两个方法会抛出 `SandboxException`。 |
+| 接收同步输出 | `handle.wait(on_stdout=..., on_stderr=...)` | `handle.wait(on_pty=...)` |
+| 接收异步输出 | 在 `run` 或 `connect` 时传入回调，然后 `await handle.wait()` | 在 `create` 或 `connect` 时传入 `on_data`，接收终端字节 |
+
+命令或终端的等待时间由 `timeout` 设置，通常默认 60 秒。异步调用还可用 `request_timeout` 限制等待第一条消息的时间。同步流式调用只用 `timeout` 控制流的时长。
+
+从工作站连接杭州实例时，后台命令或终端可能超时，已启动的进程仍可能在运行。若已取得 PID，可用另一个客户端连接同一实例，用 `commands.list()` 查看进程，再决定是否重新执行。
 
 ## 文件与目录
 
@@ -49,11 +57,25 @@ print(result.stdout, end="")
 
 对 `format="stream"` 的下载，显式的 `request_timeout` 限制整次传输。异步接口还可用 `stream_idle_timeout` 限制等待响应头或下一块数据的时间，每收到一块重新计时，传 `0` 关闭此空闲超时。同步接口由传输层管理空闲读取超时，忽略单次调用传入的 `stream_idle_timeout`。
 
-上传时，envd 从 0.5.7 起支持 octet-stream 和 gzip。默认情况下，打开的文件对象在可用时使用 octet-stream，旧版本使用未压缩 multipart。杭州二代 Linux 模板的 envd 0.6.1 可同步或异步上传单个或批量文件，并保留原始字节。下载时 `gzip=True` 表示接受压缩，该环境也会返回未压缩内容。
+上传普通文本、字节或本地文件时，可直接调用 `files.write`。envd 0.5.7 起支持 `octet-stream` 和 gzip 上传。打开的文件对象默认优先使用 `octet-stream`，较早版本会使用未压缩的 `multipart`。下载时 `gzip=True` 表示接受压缩，服务仍可能返回未压缩的内容。
 
-在 `files.write` 和 `files.write_files` 中，E2B 2.51.0 以每个上传请求为单位处理 `request_timeout`。传入内存中的字符串或字节时，它限制缓冲上传的总时长。打开的文件对象经 octet-stream 上传时，E2B 关闭该请求的客户端总时限。multipart 中含打开的二进制文件时也会关闭总时限。只含文本文件对象时，multipart 会先读取内容再应用缓冲上传的超时。批量 octet-stream 上传会为每个文件分别发出请求。
+`files.write` 和 `files.write_files` 的 `request_timeout` 按每个上传请求计算。
 
-写入时请省略自定义文件 `metadata`。极速版将它列为未支持。普通文件读写和目录监听可继续使用。监听子目录（`recursive=True`）需要 envd 0.1.4 或更高版本。监听事件包含条目详情（`include_entry=True`）和网络挂载点（`allow_network_mounts=True`）分别要求至少 0.6.3 和 0.6.4。在 0.6.1 上开启其中任一项会抛出 `TemplateException`。更高版本能否使用这些选项还取决于地域服务。[阿里云极速版兼容说明](https://help.aliyun.com/zh/agent-sandbox/e2b-compatibility-explanation)
+| 上传内容 | 超时如何计算 |
+| --- | --- |
+| 内存中的字符串或字节 | 限制这次上传的总时长。 |
+| 打开的文件，以 `octet-stream` 上传 | 文件传输没有客户端总时限。批量上传时，每个文件单独请求。 |
+| 打开的文件，以 `multipart` 上传 | 含二进制文件时没有客户端总时限。只有文本文件时，先读取内容，再对上传计时。 |
+
+极速版写文件时请省略自定义 `metadata`。监听目录时，可选参数取决于实例中的 envd 版本。
+
+| `files.watch_dir` 参数 | 用途 | 最低 envd 版本 |
+| --- | --- | --- |
+| `recursive=True` | 同时监听子目录 | 0.1.4 |
+| `include_entry=True` | 在事件中返回文件或目录详情 | 0.6.3 |
+| `allow_network_mounts=True` | 允许监听网络挂载点 | 0.6.4 |
+
+在 envd 0.6.1 上，后两项会抛出 `TemplateException`。更高版本还需地域服务支持相应功能。[阿里云极速版兼容说明](https://help.aliyun.com/zh/agent-sandbox/e2b-compatibility-explanation)
 
 下面的示例从本机读取 `report.pdf`，在自己实例的可写 `/tmp` 目录中创建或覆盖两个文件，再将 PDF 下载到本机的 `downloaded.pdf`。
 
@@ -78,7 +100,7 @@ with sb.files.read(info.path, format="stream") as chunks:
 
 ## 手动指定实例地址
 
-使用自定义网关时，SDK 可能无法从地域地址识别实例内的 envd。此时可以用 `sb.result` 和服务提供方确认的实例信息重新建立本地连接。版本和地址都须属于同一个实例。签名文件链接还需要能从调用方直接访问该实例的 `envd_direct_url`。
+如果使用自定义网关，请向服务提供方获取该实例的 envd 地址和版本，再传入下列参数。生成供外部程序使用的签名文件链接时，`envd_direct_url` 须能从该程序所在网络访问。
 
 ```python
 data = client.Sandbox(

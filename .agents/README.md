@@ -3,6 +3,7 @@
 | Task | Current entry |
 | --- | --- |
 | 二代 preview 公开方法、用户示例、两处云测与剩余条件 | [审查记录](notes/implemented/process/2026-12-07-gen2-sdk-review.md)、[逐项验收](evidence/verify/2026-12-07-gen2-sdk-review.md) |
+| Preview guides for method arguments and results | [Decision](notes/implemented/process/2026-12-07-public-method-guide-preview.md), [checks](evidence/verify/2026-12-07-public-method-guide-preview.md) |
 | 二代模板 CRUD、沙箱来源及回执、入站和出站 VPC | [实现决定](notes/implemented/feature/2026-12-07-gen2-preview-templates.md)，[安装包与云端调用](evidence/verify/2026-12-07-gen2-preview-templates.md)，[VPC 与端口实测](evidence/verify/2026-12-07-preview-vpc-l4.md) |
 | 杭州 preview 安装包的 92 项逐方法验收 | [实测结果与逐项输入输出](evidence/verify/2026-12-07-preview-method-acceptance.md)，[验收范围](notes/implemented/process/2026-12-07-preview-method-acceptance.md) |
 | Simplify the preview POP signer and model conversion | [Decision](notes/implemented/process/2026-12-07-preview-control-cleanup.md), [verification](evidence/verify/2026-12-07-preview-control-cleanup.md) |
