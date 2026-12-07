@@ -1,0 +1,10 @@
+# Migration table field and rendering checks
+
+Compared preview `eb35628` and December SDK candidate `0ca79aa` with the supplied December OpenAPI (SHA-256 `975a5c6fc57a4cb2681defcb11b06ea3768c1d6189b1ac3184aa0f51dd9cd170`). The [operation inventory](2026-12-07-migration-field-review.json) and [previous table checks](2026-12-07-upgrade-single-table.md) identify the scope.
+
+- Three reviewers first checked the Sandbox, Template/Team/ApiKey and other resource families, then cross-reviewed each other's findings. Against the preview adapter and December schema they verified the four-way Sandbox source choice, OAuth field nesting, optional `auto_resume`, template return fields, nullable updates and conditional Volume fields.
+- A preview empty `OperationSuccessResult` exposes `code` and `message` as `None` and may expose a request ID by attribute. The candidate requires three string keys on success. The guide distinguishes the mapping from its attributes. In the current service metadata, deleting an expired snapshot is allowed while the record exists. The December contract specifies a 404 for that case.
+- Locally rendered both identical files with cmark-gfm and inspected the HTML tree. There is one table with two columns and 47 unique data rows: 45 of the 46 control methods and two constructors. The earlier comparison found no public change to `Quota.list`. Every changes cell contains only input/output sections and populated addition/removal/adjustment lists. Nested items were validated as real lists. The 50 occurrences of changed top-level inputs of resource methods were matched to Python method parameters.
+- Ran `python scripts/check_docs.py` and `git diff --check` on each destination branch. The candidate's generated-code comparison is also current.
+
+This review covered documentation, source contracts and the previously recorded preview behavior. The December service has no positive Hangzhou result in the referenced comparison. No new cloud calls or package releases were required for this change.
