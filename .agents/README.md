@@ -2,6 +2,7 @@
 
 | Task | Current entry |
 | --- | --- |
+| Simplify the preview POP signer and model conversion | [Decision](notes/implemented/process/2026-12-07-preview-control-cleanup.md), [verification](evidence/verify/2026-12-07-preview-control-cleanup.md) |
 | Preview method inputs, real sync and async outputs, and warm-pool null handling | [Method-by-method verification](evidence/verify/2026-12-05-preview-live-methods.md), [decision](notes/implemented/feature/2026-12-05-preview-live-methods.md) |
 | One public Python control contract on the current service | [Decision](notes/implemented/feature/2026-12-05-preview-canonical-control.md), [verification](evidence/verify/2026-12-05-preview-canonical-control.md) |
 | Python names for Sandbox connection, detail and list fields | [Decision](notes/implemented/feature/2026-12-05-preview-sandbox-response-names.md), [contract and cloud checks](evidence/verify/2026-12-05-preview-sandbox-response-names.md) |

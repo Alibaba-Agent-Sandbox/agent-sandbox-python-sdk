@@ -20,9 +20,9 @@ from rfc3986_validator import validate_rfc3986
 from . import _models as models
 from . import _native_schema
 from ._common import UNSET
-from ._model_base import ApiMetadata, CloudInfo, EmptyOperationResult
+from ._model_base import ApiMetadata, CloudInfo
 from ._pagination import AsyncCloudPaginator, CloudPaginator
-from ._recipe import FinalTemplateRecipe, TemplateRecipe, validate_template_build
+from ._recipe import FinalTemplateRecipe, validate_template_build
 from ._schema_data import OPERATIONS, SCHEMAS, TARGET_INPUT_OVERRIDES, TARGET_OUTPUT_OVERRIDES
 from ._transport import PreviewUnsupportedError, _PREVIEW_LIMITS
 
@@ -67,8 +67,6 @@ def _metadata(status, headers, payload):
 
 @lru_cache(maxsize=1024)
 def _snake(name):
-    if name in models._PYTHON_NAMES:
-        return models._PYTHON_NAMES[name]
     split = re.sub(r"(.)([A-Z][a-z]+)", r"\1_\2", name)
     return re.sub(r"([a-z0-9])([A-Z])", r"\1_\2", split).lower()
 
@@ -278,7 +276,7 @@ def _prepare(action, arguments):
         value = arguments[python]
         if value is UNSET:
             continue
-        if action == "CreateTemplate" and python == "build_config" and isinstance(value, (TemplateRecipe, FinalTemplateRecipe)):
+        if action == "CreateTemplate" and python == "build_config" and isinstance(value, FinalTemplateRecipe):
             if arguments.get("template_type") == "layer":
                 raise InvalidArgumentException("A template recipe is supported only for a regular template")
             value = value._to_config()

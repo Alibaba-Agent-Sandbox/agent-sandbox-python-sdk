@@ -427,24 +427,7 @@ def error_detail(exc):
     return detail
 
 
-async def main():
-    parser = argparse.ArgumentParser()
-    parser.add_argument("--mode", choices=("sync", "async"), required=True)
-    parser.add_argument("--output", required=True)
-    parser.add_argument("--only", nargs="+")
-    options = parser.parse_args()
-    if not __debug__:
-        parser.error("run without Python optimization so assertions are enabled")
-    method_names = {name.split("_", 1)[0]: name for name in vars(Checks)
-                    if "_" in name and name[0] in "DH" and name[1:3].isdigit() and name[3] == "_"}
-    if options.only and (set(options.only) - method_names.keys() or len(set(options.only)) != len(options.only)):
-        parser.error("unknown or duplicate method ID")
-    selected_ids = set(options.only or method_names)
-    not_applicable = {"H07", "H08"} if options.mode == "async" else {"H09"}
-    if not selected_ids - not_applicable:
-        parser.error("none of the selected methods apply to this mode")
-    source = json.load(sys.stdin)
-    installed = version("agent-sandbox-python-sdk")
+def bind_sandbox(source, installed, mode):
     client = AgentSandbox(endpoint="sandbox." + source["region"] + ".aliyuncs.com")
     direct = "https://49983-" + source["sandboxID"] + "." + source["domain"]
     if installed == "0.0.1rc0":
@@ -463,14 +446,39 @@ async def main():
             api_metadata=meta, team_id="test-fixture-only", state="running", on_timeout="kill",
             auto_resume=False, sandbox_id=source["sandboxID"], domain=source["domain"],
             access_token=source["envdAccessToken"])
-        binding = models.SandboxConnectionResult(api_metadata=meta, sandbox=sandbox, success=True,
-                    http_status_code=200, request_id="fixture", code="OK", message="")
+        # The two 0.0.1 artifacts use different POP receipt models.
+        receipt = {"request_id": "fixture", "code": "OK", "message": ""}
+        if "http_status_code" in inspect.signature(models.SandboxConnectionResult).parameters:
+            receipt.update(success=True, http_status_code=200)
+        binding = models.SandboxConnectionResult(api_metadata=meta, sandbox=sandbox, **receipt)
         method = "fixture-target-envelope-real-current-envd"
     else:
         raise ValueError("unrecognized test release")
-    sandbox_type = client.AsyncSandbox if options.mode == "async" else client.Sandbox
+    sandbox_type = client.AsyncSandbox if mode == "async" else client.Sandbox
     sb = sandbox_type(connection=binding, envd_version=source["envdVersion"],
                       envd_url=direct, envd_direct_url=direct)
+    return sb, direct, method
+
+
+async def main():
+    parser = argparse.ArgumentParser()
+    parser.add_argument("--mode", choices=("sync", "async"), required=True)
+    parser.add_argument("--output", required=True)
+    parser.add_argument("--only", nargs="+")
+    options = parser.parse_args()
+    if not __debug__:
+        parser.error("run without Python optimization so assertions are enabled")
+    method_names = {name.split("_", 1)[0]: name for name in vars(Checks)
+                    if "_" in name and name[0] in "DH" and name[1:3].isdigit() and name[3] == "_"}
+    if options.only and (set(options.only) - method_names.keys() or len(set(options.only)) != len(options.only)):
+        parser.error("unknown or duplicate method ID")
+    selected_ids = set(options.only or method_names)
+    not_applicable = {"H07", "H08"} if options.mode == "async" else {"H09"}
+    if not selected_ids - not_applicable:
+        parser.error("none of the selected methods apply to this mode")
+    source = json.load(sys.stdin)
+    installed = version("agent-sandbox-python-sdk")
+    sb, direct, method = bind_sandbox(source, installed, options.mode)
     checks = Checks(sb, source, options.mode, direct)
     report = {"started_utc": datetime.now(timezone.utc).isoformat(timespec="seconds"), "version": installed, "mode": options.mode, "binding": method,
               "envd_version": source["envdVersion"], "observations": checks.observations,
