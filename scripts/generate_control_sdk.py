@@ -90,7 +90,7 @@ def api_operations(target, native):
     return actions
 
 
-def model_module(document, native_owners, selected_native):
+def model_module(document, native_owners, selected_native, response_models):
     section = document.split("## 5. 全部控制参数", 1)[1].split("\n## 6.", 1)[0]
     declarations = []
     aliases = []
@@ -124,7 +124,11 @@ def model_module(document, native_owners, selected_native):
             for member in statement.body:
                 if isinstance(member, ast.AnnAssign):
                     anno = member.annotation
-                    if isinstance(anno, ast.Subscript) and isinstance(anno.value, ast.Name) and anno.value.id == "Required":
+                    if (statement.name in response_models and member.target.id in {"code", "message", "request_id"}
+                            and isinstance(member.value, ast.Name) and member.value.id == "UNSET"):
+                        member.annotation = ast.Constant("Optional[str]")
+                        member.value = ast.Constant(None)
+                    elif isinstance(anno, ast.Subscript) and isinstance(anno.value, ast.Name) and anno.value.id == "Required":
                         anno.slice = ast.Constant(ast.unparse(anno.slice))
                     else:
                         member.annotation = ast.Constant(ast.unparse(anno))
@@ -298,13 +302,14 @@ def main():
     operations, schemas, classes, input_overrides, output_overrides = compile_public(design, target, native)
     native_owners = sorted(native["apis"].keys() | native["components"]["schemas"].keys(), key=len, reverse=True)
     selected_native = schemas["Native"].keys() | {action for action, op in operations.items() if op["namespace"] == "Native"}
+    response_models = {model for op in operations.values() for model, _ in op["responses"].values()}
     fmt = lambda obj: pprint.pformat(obj, width=110, sort_dicts=False)
     preview = (ROOT / "VERSION").read_text().strip() != "0.0.1"
     catalog = GENERATED + '"""Wire contracts for the selected public resource operations."""\n\n'
     generated = {"_schema_data.py": catalog + "OPERATIONS = " + fmt(operations) + "\n\nSCHEMAS = " + fmt(schemas)
                  + "\n\nNATIVE_INPUT_OVERRIDES = " + fmt(input_overrides) + "\n\nNATIVE_OUTPUT_OVERRIDES = "
                  + fmt(output_overrides) + "\n",
-                 "_models.py": model_module(design, native_owners, selected_native), "_resources.py": resource_module(classes),
+                 "_models.py": model_module(design, native_owners, selected_native, response_models), "_resources.py": resource_module(classes),
                  "client.pyi": GENERATED + client_stub(classes, (SOURCE / "client.py").read_text(), preview=preview),
                  "__init__.pyi": GENERATED + init_stub((SOURCE / "__init__.py").read_text(), preview=preview)}
     for name, content in generated.items():

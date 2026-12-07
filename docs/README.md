@@ -59,6 +59,8 @@ while pages.has_next:
 
 在 Python 中用 `help(client.Team.create)` 查看参数。异步方法在资源名前加 `Async`，例如 `client.AsyncSandbox.create`。每页条数在 `Team.list` 中用 `page_size`，在 `Sandbox.list` 中用 `max_results`。查询模板缓存时要传 `client.TemplateCache.list(team_id=team_id)`。
 
+`WarmPool.create()`、`WarmPool.get_info()` 和 `TemplateCache.delete()` 的结果都可以直接读 `result.code`、`result.message`、`result.request_id`。可选值缺失时为 `None`。请求 ID 优先取返回正文中的值，正文省略时取响应头中的值。
+
 没有要填写的可选参数时直接省略。只有允许空值的参数才可传 `None`。用 `request_timeout` 设置单次请求的超时秒数，`api_headers` 可传额外的请求头。遇到 `CloudApiError` 可读取 `code` 和 `request_id`。创建或更新超时后，先按 ID 或名称查询资源，再决定是否重试。
 
 如果查询实例时收到 `InvalidAction.NotFound`，请确认 `endpoint` 对应的地域已经开放该方法。

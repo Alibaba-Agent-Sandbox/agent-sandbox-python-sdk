@@ -258,6 +258,8 @@ def _result(action, response):
         raise CloudResponseContractError(failure[0], metadata)
     model = getattr(models, type_name)
     result = _typed(model, payload, metadata)
+    if "requestId" in models._WIRE_FIELDS[type_name] and "requestId" not in payload and isinstance(metadata.request_id, str):
+        result = replace(result, request_id=metadata.request_id)
     if "project" in op:
         member = op["project"]
         outer = {wire: value for wire, value in payload.items() if wire != member}
