@@ -2,6 +2,7 @@
 
 | Task | Current entry |
 | --- | --- |
+| Optional control receipt values and method return fields | [Decision](notes/implemented/feature/2026-12-07-control-receipts-and-method-returns.md), [verification](evidence/verify/2026-12-07-control-receipts-and-method-returns.md) |
 | Per-field input and output lists in the migration table | [Decision](notes/implemented/process/2026-12-07-migration-parameter-lists.md), [checks](evidence/verify/2026-12-07-migration-parameter-lists.md) |
 | Release-branch guides, distribution license and migration | [Decision](notes/implemented/process/2026-12-07-release-usage-review.md), [checks](evidence/verify/2026-12-07-release-usage-review.md) |
 | Release-branch user guides and migration by Python method | [Decision](notes/implemented/process/2026-12-07-public-method-guide-release.md), [checks](evidence/verify/2026-12-07-public-method-guide-release.md) |

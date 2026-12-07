@@ -631,9 +631,9 @@ class TemplateDetailInfo(CloudInfo):
     status: 'TemplateStatusInfo'
     resource_tags: 'List[TemplateDetailTagInfo]'
     template_type: 'Union[str, UnsetType]' = UNSET
-    request_id: 'Union[str, UnsetType]' = UNSET
-    code: 'Union[str, UnsetType]' = UNSET
-    message: 'Union[str, UnsetType]' = UNSET
+    request_id: 'Optional[str]' = None
+    code: 'Optional[str]' = None
+    message: 'Optional[str]' = None
 
 
 @dataclass(frozen=True, kw_only=True, repr=False)
@@ -712,9 +712,9 @@ class TemplateCreateTagOptions(TypedDict, total=False):
 
 @dataclass(frozen=True, kw_only=True, repr=False)
 class TemplatePage(CloudInfo):
-    request_id: 'Union[str, UnsetType]' = UNSET
-    code: 'Union[str, UnsetType]' = UNSET
-    message: 'Union[str, UnsetType]' = UNSET
+    request_id: 'Optional[str]' = None
+    code: 'Optional[str]' = None
+    message: 'Optional[str]' = None
     templates: 'List[TemplateInfo]'
     next_token: 'Union[str, UnsetType]' = UNSET
     max_results: 'Union[int, UnsetType]' = UNSET
@@ -777,9 +777,9 @@ class ApiKeyInfo(CloudInfo):
 @dataclass(frozen=True, kw_only=True, repr=False)
 class ApiKeyCreateResult(CloudInfo):
     api_key: 'Union[ApiKeyInfo, UnsetType]' = UNSET
-    request_id: 'Union[str, UnsetType]' = UNSET
-    code: 'Union[str, UnsetType]' = UNSET
-    message: 'Union[str, UnsetType]' = UNSET
+    request_id: 'Optional[str]' = None
+    code: 'Optional[str]' = None
+    message: 'Optional[str]' = None
     ip_whitelist: 'Union[List[ApiKeyIpRuleInfo], UnsetType]' = UNSET
     ip_blacklist: 'Union[List[ApiKeyIpRuleInfo], UnsetType]' = UNSET
 
@@ -795,10 +795,10 @@ class ApiKeyCreateOptions(TypedDict, total=False):
 
 @dataclass(frozen=True, kw_only=True, repr=False)
 class SnapshotCreateResult(CloudInfo):
-    request_id: 'Union[str, UnsetType]' = UNSET
+    request_id: 'Optional[str]' = None
     success: 'Union[bool, UnsetType]' = UNSET
-    code: 'Union[str, UnsetType]' = UNSET
-    message: 'Union[str, UnsetType]' = UNSET
+    code: 'Optional[str]' = None
+    message: 'Optional[str]' = None
     http_status_code: 'Union[int, UnsetType]' = UNSET
     snapshot: 'Union[SnapshotInfo, UnsetType]' = UNSET
 
@@ -822,9 +822,9 @@ class SnapshotCreateTagOptions(TypedDict, total=False):
 
 @dataclass(frozen=True, kw_only=True, repr=False)
 class TeamCreateResult(CloudInfo):
-    request_id: 'Union[str, UnsetType]' = UNSET
-    code: 'Union[str, UnsetType]' = UNSET
-    message: 'Union[str, UnsetType]' = UNSET
+    request_id: 'Optional[str]' = None
+    code: 'Optional[str]' = None
+    message: 'Optional[str]' = None
     team: 'Union[TeamInfo, UnsetType]' = UNSET
 
 
@@ -837,9 +837,9 @@ class TeamCreateOptions(TypedDict, total=False):
 
 @dataclass(frozen=True, kw_only=True, repr=False)
 class TemplateCacheCreateResult(CloudInfo):
-    request_id: 'Union[str, UnsetType]' = UNSET
-    code: 'Union[str, UnsetType]' = UNSET
-    message: 'Union[str, UnsetType]' = UNSET
+    request_id: 'Optional[str]' = None
+    code: 'Optional[str]' = None
+    message: 'Optional[str]' = None
     template_cache: 'Union[TemplateCacheInfo, UnsetType]' = UNSET
 
 
@@ -851,9 +851,9 @@ class TemplateCacheCreateOptions(TypedDict, total=False):
 @dataclass(frozen=True, kw_only=True, repr=False)
 class VolumeCreateResult(CloudInfo):
     volume: 'Union[VolumeInfo, UnsetType]' = UNSET
-    request_id: 'Union[str, UnsetType]' = UNSET
-    code: 'Union[str, UnsetType]' = UNSET
-    message: 'Union[str, UnsetType]' = UNSET
+    request_id: 'Optional[str]' = None
+    code: 'Optional[str]' = None
+    message: 'Optional[str]' = None
 
 
 class VolumeCreateAgenticFSConfig(TypedDict, total=False):
@@ -902,9 +902,9 @@ class VolumeCreateMountVpcConfig(TypedDict, total=False):
 
 @dataclass(frozen=True, kw_only=True, repr=False)
 class WarmPoolCreateResult(CloudInfo):
-    request_id: 'Union[str, UnsetType]' = UNSET
-    code: 'Union[str, UnsetType]' = UNSET
-    message: 'Union[str, UnsetType]' = UNSET
+    request_id: 'Optional[str]' = None
+    code: 'Optional[str]' = None
+    message: 'Optional[str]' = None
     warm_pool: 'Union[WarmPoolConfigInfo, UnsetType]' = UNSET
 
 
@@ -915,58 +915,58 @@ class WarmPoolCreateOptions(TypedDict, total=False):
 
 @dataclass(frozen=True, kw_only=True, repr=False)
 class ApiKeyDeleteResult(CloudInfo):
-    message: 'Union[str, UnsetType]' = UNSET
-    code: 'Union[str, UnsetType]' = UNSET
-    request_id: 'Union[str, UnsetType]' = UNSET
+    message: 'Optional[str]' = None
+    code: 'Optional[str]' = None
+    request_id: 'Optional[str]' = None
 
 
 @dataclass(frozen=True, kw_only=True, repr=False)
 class QuotaDeleteResult(CloudInfo):
-    request_id: 'Union[str, UnsetType]' = UNSET
-    code: 'Union[str, UnsetType]' = UNSET
-    message: 'Union[str, UnsetType]' = UNSET
+    request_id: 'Optional[str]' = None
+    code: 'Optional[str]' = None
+    message: 'Optional[str]' = None
 
 
 @dataclass(frozen=True, kw_only=True, repr=False)
 class SnapshotDeleteResult(CloudInfo):
-    request_id: 'Union[str, UnsetType]' = UNSET
-    code: 'Union[str, UnsetType]' = UNSET
-    message: 'Union[str, UnsetType]' = UNSET
+    request_id: 'Optional[str]' = None
+    code: 'Optional[str]' = None
+    message: 'Optional[str]' = None
 
 
 @dataclass(frozen=True, kw_only=True, repr=False)
 class TeamDeleteResult(CloudInfo):
-    request_id: 'Union[str, UnsetType]' = UNSET
-    code: 'Union[str, UnsetType]' = UNSET
-    message: 'Union[str, UnsetType]' = UNSET
+    request_id: 'Optional[str]' = None
+    code: 'Optional[str]' = None
+    message: 'Optional[str]' = None
 
 
 @dataclass(frozen=True, kw_only=True, repr=False)
 class TemplateCacheDeleteResult(CloudInfo):
-    request_id: 'Union[str, UnsetType]' = UNSET
-    code: 'Union[str, UnsetType]' = UNSET
-    message: 'Union[str, UnsetType]' = UNSET
+    request_id: 'Optional[str]' = None
+    code: 'Optional[str]' = None
+    message: 'Optional[str]' = None
 
 
 @dataclass(frozen=True, kw_only=True, repr=False)
 class VolumeDeleteResult(CloudInfo):
-    message: 'Union[str, UnsetType]' = UNSET
-    code: 'Union[str, UnsetType]' = UNSET
-    request_id: 'Union[str, UnsetType]' = UNSET
+    message: 'Optional[str]' = None
+    code: 'Optional[str]' = None
+    request_id: 'Optional[str]' = None
 
 
 @dataclass(frozen=True, kw_only=True, repr=False)
 class WarmPoolDeleteResult(CloudInfo):
-    request_id: 'Union[str, UnsetType]' = UNSET
-    code: 'Union[str, UnsetType]' = UNSET
-    message: 'Union[str, UnsetType]' = UNSET
+    request_id: 'Optional[str]' = None
+    code: 'Optional[str]' = None
+    message: 'Optional[str]' = None
 
 
 @dataclass(frozen=True, kw_only=True, repr=False)
 class ApiKeyGetResult(CloudInfo):
-    message: 'Union[str, UnsetType]' = UNSET
-    code: 'Union[str, UnsetType]' = UNSET
-    request_id: 'Union[str, UnsetType]' = UNSET
+    message: 'Optional[str]' = None
+    code: 'Optional[str]' = None
+    request_id: 'Optional[str]' = None
     api_key: 'Union[ApiKeyInfo, UnsetType]' = UNSET
     ip_whitelist: 'Union[List[ApiKeyIpRuleInfo], UnsetType]' = UNSET
     ip_blacklist: 'Union[List[ApiKeyIpRuleInfo], UnsetType]' = UNSET
@@ -976,24 +976,24 @@ class ApiKeyGetResult(CloudInfo):
 class QuotaGetResult(CloudInfo):
     quota: 'Union[QuotaInfo, UnsetType]' = UNSET
     usage: 'Union[QuotaUsageInfo, UnsetType]' = UNSET
-    request_id: 'Union[str, UnsetType]' = UNSET
-    code: 'Union[str, UnsetType]' = UNSET
-    message: 'Union[str, UnsetType]' = UNSET
+    request_id: 'Optional[str]' = None
+    code: 'Optional[str]' = None
+    message: 'Optional[str]' = None
 
 
 @dataclass(frozen=True, kw_only=True, repr=False)
 class TemplateCacheGetResult(CloudInfo):
-    request_id: 'Union[str, UnsetType]' = UNSET
-    code: 'Union[str, UnsetType]' = UNSET
-    message: 'Union[str, UnsetType]' = UNSET
+    request_id: 'Optional[str]' = None
+    code: 'Optional[str]' = None
+    message: 'Optional[str]' = None
     template_cache: 'Union[TemplateCacheInfo, UnsetType]' = UNSET
 
 
 @dataclass(frozen=True, kw_only=True, repr=False)
 class WarmPoolGetResult(CloudInfo):
-    request_id: 'Union[str, UnsetType]' = UNSET
-    code: 'Union[str, UnsetType]' = UNSET
-    message: 'Union[str, UnsetType]' = UNSET
+    request_id: 'Optional[str]' = None
+    code: 'Optional[str]' = None
+    message: 'Optional[str]' = None
     warm_pool: 'Union[WarmPoolInfo, UnsetType]' = UNSET
 
 
@@ -1056,27 +1056,27 @@ class VolumeInfo(CloudInfo):
 
 @dataclass(frozen=True, kw_only=True, repr=False)
 class SnapshotGetResult(CloudInfo):
-    request_id: 'Union[str, UnsetType]' = UNSET
+    request_id: 'Optional[str]' = None
     success: 'Union[bool, UnsetType]' = UNSET
-    code: 'Union[str, UnsetType]' = UNSET
-    message: 'Union[str, UnsetType]' = UNSET
+    code: 'Optional[str]' = None
+    message: 'Optional[str]' = None
     http_status_code: 'Union[int, UnsetType]' = UNSET
     snapshot: 'Union[SnapshotInfo, UnsetType]' = UNSET
 
 
 @dataclass(frozen=True, kw_only=True, repr=False)
 class TeamGetResult(CloudInfo):
-    request_id: 'Union[str, UnsetType]' = UNSET
-    code: 'Union[str, UnsetType]' = UNSET
-    message: 'Union[str, UnsetType]' = UNSET
+    request_id: 'Optional[str]' = None
+    code: 'Optional[str]' = None
+    message: 'Optional[str]' = None
     team: 'Union[TeamInfo, UnsetType]' = UNSET
 
 
 @dataclass(frozen=True, kw_only=True, repr=False)
 class VolumeGetResult(CloudInfo):
-    message: 'Union[str, UnsetType]' = UNSET
-    code: 'Union[str, UnsetType]' = UNSET
-    request_id: 'Union[str, UnsetType]' = UNSET
+    message: 'Optional[str]' = None
+    code: 'Optional[str]' = None
+    request_id: 'Optional[str]' = None
     volume: 'Union[VolumeInfo, UnsetType]' = UNSET
 
 
@@ -1110,9 +1110,9 @@ class JuiceFSVolumeConfigInfo(CloudInfo):
 
 @dataclass(frozen=True, kw_only=True, repr=False)
 class ApiKeyPage(CloudInfo):
-    request_id: 'Union[str, UnsetType]' = UNSET
-    code: 'Union[str, UnsetType]' = UNSET
-    message: 'Union[str, UnsetType]' = UNSET
+    request_id: 'Optional[str]' = None
+    code: 'Optional[str]' = None
+    message: 'Optional[str]' = None
     api_keys: 'Union[List[ApiKeyInfo], UnsetType]' = UNSET
     page_number: 'Union[int, UnsetType]' = UNSET
     page_size: 'Union[int, UnsetType]' = UNSET
@@ -1123,17 +1123,17 @@ class ApiKeyPage(CloudInfo):
 class QuotaPage(CloudInfo):
     quotas: 'Union[List[QuotaInfo], UnsetType]' = UNSET
     next_token: 'Union[str, UnsetType]' = UNSET
-    request_id: 'Union[str, UnsetType]' = UNSET
-    code: 'Union[str, UnsetType]' = UNSET
-    message: 'Union[str, UnsetType]' = UNSET
+    request_id: 'Optional[str]' = None
+    code: 'Optional[str]' = None
+    message: 'Optional[str]' = None
     max_results: 'Union[int, UnsetType]' = UNSET
 
 
 @dataclass(frozen=True, kw_only=True, repr=False)
 class SnapshotPage(CloudInfo):
-    request_id: 'Union[str, UnsetType]' = UNSET
-    code: 'Union[str, UnsetType]' = UNSET
-    message: 'Union[str, UnsetType]' = UNSET
+    request_id: 'Optional[str]' = None
+    code: 'Optional[str]' = None
+    message: 'Optional[str]' = None
     snapshots: 'Union[List[SnapshotInfo], UnsetType]' = UNSET
     next_token: 'Union[str, UnsetType]' = UNSET
     max_results: 'Union[int, UnsetType]' = UNSET
@@ -1147,9 +1147,9 @@ class SnapshotListTagOptions(TypedDict, total=False):
 
 @dataclass(frozen=True, kw_only=True, repr=False)
 class TeamPage(CloudInfo):
-    request_id: 'Union[str, UnsetType]' = UNSET
-    code: 'Union[str, UnsetType]' = UNSET
-    message: 'Union[str, UnsetType]' = UNSET
+    request_id: 'Optional[str]' = None
+    code: 'Optional[str]' = None
+    message: 'Optional[str]' = None
     teams: 'Union[List[TeamInfo], UnsetType]' = UNSET
     page_number: 'Union[int, UnsetType]' = UNSET
     page_size: 'Union[int, UnsetType]' = UNSET
@@ -1158,9 +1158,9 @@ class TeamPage(CloudInfo):
 
 @dataclass(frozen=True, kw_only=True, repr=False)
 class TemplateCachePage(CloudInfo):
-    request_id: 'Union[str, UnsetType]' = UNSET
-    code: 'Union[str, UnsetType]' = UNSET
-    message: 'Union[str, UnsetType]' = UNSET
+    request_id: 'Optional[str]' = None
+    code: 'Optional[str]' = None
+    message: 'Optional[str]' = None
     template_caches: 'Union[List[TemplateCacheInfo], UnsetType]' = UNSET
     next_token: 'Union[str, UnsetType]' = UNSET
     max_results: 'Union[int, UnsetType]' = UNSET
@@ -1168,9 +1168,9 @@ class TemplateCachePage(CloudInfo):
 
 @dataclass(frozen=True, kw_only=True, repr=False)
 class VolumePage(CloudInfo):
-    request_id: 'Union[str, UnsetType]' = UNSET
-    code: 'Union[str, UnsetType]' = UNSET
-    message: 'Union[str, UnsetType]' = UNSET
+    request_id: 'Optional[str]' = None
+    code: 'Optional[str]' = None
+    message: 'Optional[str]' = None
     volumes: 'Union[List[VolumeInfo], UnsetType]' = UNSET
     max_results: 'Union[int, UnsetType]' = UNSET
     next_token: 'Union[str, UnsetType]' = UNSET
@@ -1178,9 +1178,9 @@ class VolumePage(CloudInfo):
 
 @dataclass(frozen=True, kw_only=True, repr=False)
 class WarmPoolPage(CloudInfo):
-    request_id: 'Union[str, UnsetType]' = UNSET
-    code: 'Union[str, UnsetType]' = UNSET
-    message: 'Union[str, UnsetType]' = UNSET
+    request_id: 'Optional[str]' = None
+    code: 'Optional[str]' = None
+    message: 'Optional[str]' = None
     warm_pools: 'Union[List[WarmPoolConfigInfo], UnsetType]' = UNSET
     max_results: 'Union[int, UnsetType]' = UNSET
     next_token: 'Union[Optional[str], UnsetType]' = UNSET
@@ -1276,9 +1276,9 @@ class QuotaUsageInfo(CloudInfo):
 
 @dataclass(frozen=True, kw_only=True, repr=False)
 class ApiKeyResetResult(CloudInfo):
-    message: 'Union[str, UnsetType]' = UNSET
-    code: 'Union[str, UnsetType]' = UNSET
-    request_id: 'Union[str, UnsetType]' = UNSET
+    message: 'Optional[str]' = None
+    code: 'Optional[str]' = None
+    request_id: 'Optional[str]' = None
     api_key: 'Union[ApiKeyInfo, UnsetType]' = UNSET
     ip_whitelist: 'Union[List[ApiKeyIpRuleInfo], UnsetType]' = UNSET
     ip_blacklist: 'Union[List[ApiKeyIpRuleInfo], UnsetType]' = UNSET
@@ -1286,9 +1286,9 @@ class ApiKeyResetResult(CloudInfo):
 
 @dataclass(frozen=True, kw_only=True, repr=False)
 class ApiKeyUpdateResult(CloudInfo):
-    message: 'Union[str, UnsetType]' = UNSET
-    code: 'Union[str, UnsetType]' = UNSET
-    request_id: 'Union[str, UnsetType]' = UNSET
+    message: 'Optional[str]' = None
+    code: 'Optional[str]' = None
+    request_id: 'Optional[str]' = None
     api_key: 'Union[ApiKeyInfo, UnsetType]' = UNSET
     ip_whitelist: 'Union[List[ApiKeyIpRuleInfo], UnsetType]' = UNSET
     ip_blacklist: 'Union[List[ApiKeyIpRuleInfo], UnsetType]' = UNSET
@@ -1306,16 +1306,16 @@ class ApiKeyUpdateOptions(TypedDict, total=False):
 @dataclass(frozen=True, kw_only=True, repr=False)
 class QuotaUpdateResult(CloudInfo):
     quota: 'Union[QuotaInfo, UnsetType]' = UNSET
-    request_id: 'Union[str, UnsetType]' = UNSET
-    code: 'Union[str, UnsetType]' = UNSET
-    message: 'Union[str, UnsetType]' = UNSET
+    request_id: 'Optional[str]' = None
+    code: 'Optional[str]' = None
+    message: 'Optional[str]' = None
 
 
 @dataclass(frozen=True, kw_only=True, repr=False)
 class TeamUpdateResult(CloudInfo):
-    request_id: 'Union[str, UnsetType]' = UNSET
-    code: 'Union[str, UnsetType]' = UNSET
-    message: 'Union[str, UnsetType]' = UNSET
+    request_id: 'Optional[str]' = None
+    code: 'Optional[str]' = None
+    message: 'Optional[str]' = None
     team: 'Union[TeamInfo, UnsetType]' = UNSET
 
 
@@ -1328,9 +1328,9 @@ class TeamUpdateOptions(TypedDict, total=False):
 
 @dataclass(frozen=True, kw_only=True, repr=False)
 class VolumeUpdateResult(CloudInfo):
-    message: 'Union[str, UnsetType]' = UNSET
-    code: 'Union[str, UnsetType]' = UNSET
-    request_id: 'Union[str, UnsetType]' = UNSET
+    message: 'Optional[str]' = None
+    code: 'Optional[str]' = None
+    request_id: 'Optional[str]' = None
     volume: 'Union[VolumeInfo, UnsetType]' = UNSET
 
 
@@ -1378,9 +1378,9 @@ class VolumeUpdateMountVpcConfig(TypedDict, total=False):
 
 @dataclass(frozen=True, kw_only=True, repr=False)
 class WarmPoolUpdateResult(CloudInfo):
-    request_id: 'Union[str, UnsetType]' = UNSET
-    code: 'Union[str, UnsetType]' = UNSET
-    message: 'Union[str, UnsetType]' = UNSET
+    request_id: 'Optional[str]' = None
+    code: 'Optional[str]' = None
+    message: 'Optional[str]' = None
     warm_pool: 'Union[WarmPoolConfigInfo, UnsetType]' = UNSET
 
 

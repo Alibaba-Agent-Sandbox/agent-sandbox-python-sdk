@@ -44,6 +44,24 @@ def ok(body):
     return 200, {"x-acs-request-id": "request-1"}, body
 
 
+def test_optional_receipt_attributes_on_typed_results():
+    client, _ = client_with((200, {}, {}), ok({"code": "200", "message": ""}),
+                            ok({"code": "200", "requestId": "body-id"}))
+    created = client.WarmPool.create("tmpl", team_id="team", capacity_policy={"min_ready_sandboxes": 0})
+    assert (created.code, created.message, created.request_id) == (None, None, None)
+    assert created.warm_pool is UNSET
+    detail = asyncio.run(client.AsyncWarmPool.get_info("tmpl", team_id="team"))
+    assert (detail.code, detail.message, detail.request_id) == ("200", "", "request-1")
+    deleted = client.TemplateCache.delete("tmpl", team_id="team")
+    assert (deleted.code, deleted.message, deleted.request_id) == ("200", None, "body-id")
+
+
+def test_required_sandbox_receipt_still_requires_a_body_request_id():
+    client, _ = client_with(ok({"success": True, "code": "200", "message": "OK", "httpStatusCode": 200}))
+    with pytest.raises(CloudResponseContractError):
+        client.Sandbox.kill("sandbox", team_id="team")
+
+
 def test_team_and_template_use_service_field_names_and_nesting():
     client, transport = client_with(ok({"code": "200", "team": {"teamName": "sales", "teamID": "id"}}))
     result = client.Team.create(team_name="sales", plan="eco")
