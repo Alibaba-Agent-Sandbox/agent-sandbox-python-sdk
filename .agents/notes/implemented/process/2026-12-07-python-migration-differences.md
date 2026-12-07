@@ -12,6 +12,8 @@ Use one row per Python call that has a meaningful migration difference. Describe
 
 For client initialization, show the upgrade action for an explicit Team Key and for RAM-only code. Identify the destination Team permissions and when preview could obtain an existing key or issue one.
 
+Label each difference by its effect on the caller. Show concrete creation calls for a shared template ID, a template name with mounts, and a snapshot with an idempotency token. Qualify changes that affect only a particular input, resource or success-code check.
+
 ## API design
 
 This change affects the release migration guide and its navigation. The SDK interfaces and package versions are unchanged.
@@ -29,6 +31,8 @@ The comparison uses the aligned preview and the December candidate. The named re
 Read both Python implementations and the supplied contract, challenge the draft against the method results, and check the Markdown, links and rendered table. [Verification](../../../evidence/verify/2026-12-07-python-migration-differences.md)
 
 Check the two RAM constructor forms and the preview-only keywords in the wheels. [Credential migration verification](../../../evidence/verify/2026-12-07-migration-credentials.md)
+
+Run the shared creation example with preview and compare the additional source forms with the installed candidate and the supplied contract. [Creation example verification](../../../evidence/verify/2026-12-07-sandbox-create-migration-examples.md)
 
 ## Acceptance criteria
 
