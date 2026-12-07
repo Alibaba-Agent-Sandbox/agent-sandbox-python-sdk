@@ -2,6 +2,7 @@
 
 | Task | Current entry |
 | --- | --- |
+| Breaking changes in the Python upgrade table | [Formatting decision](notes/implemented/process/2026-12-07-upgrade-compatibility-emphasis.md), [rendering checks](evidence/verify/2026-12-07-upgrade-compatibility-emphasis.md) |
 | Optional control receipt values and method return fields | [Decision](notes/implemented/feature/2026-12-07-control-receipts-and-method-returns.md), [verification](evidence/verify/2026-12-07-control-receipts-and-method-returns.md) |
 | Per-field input and output lists in the migration table | [Decision](notes/implemented/process/2026-12-07-migration-parameter-lists.md), [checks](evidence/verify/2026-12-07-migration-parameter-lists.md) |
 | December SDK user guide by method, argument and result | [Decision](notes/implemented/process/2026-12-07-public-method-guide-target.md), [checks](evidence/verify/2026-12-07-public-method-guide-target.md) |
