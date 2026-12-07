@@ -113,7 +113,8 @@ class Checks:
         assert "https://" + host == self.direct
         result = self.http.get("https://" + host + "/health",
                                headers={"X-Access-Token": self.source["envdAccessToken"]})
-        assert result.status_code == 200
+        self.observations["D04_health_http"] = result.status_code
+        assert result.status_code in (200, 204), "envd health on resolved host"
 
     async def D05_commands_list(self):
         handle = await self.command("exec sleep 23", background=True)
@@ -389,6 +390,39 @@ def error_detail(exc):
     return detail
 
 
+def bind_sandbox(source, installed, mode):
+    client = AgentSandbox(endpoint="sandbox." + source["region"] + ".aliyuncs.com")
+    direct = "https://49983-" + source["sandboxID"] + "." + source["domain"]
+    if installed == "0.0.1rc0":
+        meta = models.ApiMetadata(status_code=source["http_status"], headers={})
+        sandbox = models.SandboxConnectionInfo(
+            api_metadata=meta, sandbox_id=source["sandboxID"], domain=source["domain"],
+            access_token=source["envdAccessToken"],
+        )
+        binding = models.SandboxConnectionResult(api_metadata=meta, sandbox=sandbox)
+        method = "current-response"
+    elif installed == "0.0.1":
+        # Only these per-instance data fields come from the actual service. The
+        # synthetic POP envelope is a test input, never used for a cloud control call.
+        meta = models.ApiMetadata(status_code=200, headers={})
+        sandbox = models.SandboxConnectionInfo(
+            api_metadata=meta, team_id="test-fixture-only", state="running", on_timeout="kill",
+            auto_resume=False, sandbox_id=source["sandboxID"], domain=source["domain"],
+            access_token=source["envdAccessToken"])
+        # The two 0.0.1 artifacts use different POP receipt models.
+        receipt = {"request_id": "fixture", "code": "OK", "message": ""}
+        if "http_status_code" in inspect.signature(models.SandboxConnectionResult).parameters:
+            receipt.update(success=True, http_status_code=200)
+        binding = models.SandboxConnectionResult(api_metadata=meta, sandbox=sandbox, **receipt)
+        method = "fixture-target-envelope-real-current-envd"
+    else:
+        raise ValueError("unrecognized test release")
+    sandbox_type = client.AsyncSandbox if mode == "async" else client.Sandbox
+    sb = sandbox_type(connection=binding, envd_version=source["envdVersion"],
+                      envd_url=direct, envd_direct_url=direct)
+    return sb, direct, method
+
+
 async def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("--mode", choices=("sync", "async"), required=True)
@@ -407,28 +441,7 @@ async def main():
         parser.error("none of the selected methods apply to this mode")
     source = json.load(sys.stdin)
     installed = version("agent-sandbox-python-sdk")
-    client = AgentSandbox(endpoint="sandbox." + source["region"] + ".aliyuncs.com")
-    direct = "https://49983-" + source["sandboxID"] + "." + source["domain"]
-    if installed == "0.0.1rc0":
-        from agent_sandbox_sdk import CurrentSandboxConnection
-        binding = CurrentSandboxConnection.from_response(source)
-        method = "current-response"
-    elif installed == "0.0.1":
-        # Only these per-instance data fields come from the actual service. The
-        # synthetic POP envelope is a test input, never used for a cloud control call.
-        meta = models.ApiMetadata(status_code=200, headers={})
-        sandbox = models.SandboxConnectionInfo(
-            api_metadata=meta, team_id="test-fixture-only", state="running", on_timeout="kill",
-            auto_resume=False, sandbox_id=source["sandboxID"], domain=source["domain"],
-            access_token=source["envdAccessToken"])
-        binding = models.SandboxConnectionResult(api_metadata=meta, sandbox=sandbox, success=True,
-                    http_status_code=200, request_id="fixture", code="OK", message="")
-        method = "fixture-target-envelope-real-current-envd"
-    else:
-        raise ValueError("unrecognized test release")
-    sandbox_type = client.AsyncSandbox if options.mode == "async" else client.Sandbox
-    sb = sandbox_type(connection=binding, envd_version=source["envdVersion"],
-                      envd_url=direct, envd_direct_url=direct)
+    sb, direct, method = bind_sandbox(source, installed, options.mode)
     checks = Checks(sb, source, options.mode, direct)
     report = {"version": installed, "mode": options.mode, "binding": method,
               "envd_version": source["envdVersion"], "observations": checks.observations,

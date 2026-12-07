@@ -2,6 +2,7 @@
 
 | Task | Current entry |
 | --- | --- |
+| Clarify migration outcomes and repair the installed-wheel envd probe | [Decision](notes/implemented/process/2026-12-07-migration-harness-cleanup.md), [verification](evidence/verify/2026-12-07-migration-harness-cleanup.md) |
 | Identify the installed 0.0.1 source and the aligned preview | [Decision](notes/implemented/process/2026-12-05-migration-source-selection.md), [verification](evidence/verify/2026-12-05-migration-source-selection.md) |
 | Native POP scope for the five service-management tasks | [Decision](notes/implemented/feature/2026-12-05-native-pop-scope.md), [Release branch checks](evidence/verify/2026-12-05-native-pop-branch.md) |
 | Scope, version branches, public sandbox types and field ownership | [Implementation decision](notes/implemented/feature/2026-12-02-python-sdk.md) |
