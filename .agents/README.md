@@ -2,6 +2,7 @@
 
 | Task | Current entry |
 | --- | --- |
+| All changes in the Python upgrade overview | [Decision](notes/implemented/process/2026-12-07-complete-migration-overview.md), [per-method coverage and rendering checks](evidence/verify/2026-12-07-complete-migration-overview.md) |
 | Method and parameter audit of the Python upgrade guide | [Decision](notes/implemented/process/2026-12-07-upgrade-field-audit.md), [field audit and two review rounds](evidence/verify/2026-12-07-upgrade-field-audit.md) |
 | Breaking changes in the Python upgrade table | [Formatting decision](notes/implemented/process/2026-12-07-upgrade-compatibility-emphasis.md), [rendering checks](evidence/verify/2026-12-07-upgrade-compatibility-emphasis.md) |
 | Optional control receipt values and method return fields | [Decision](notes/implemented/feature/2026-12-07-control-receipts-and-method-returns.md), [verification](evidence/verify/2026-12-07-control-receipts-and-method-returns.md) |
