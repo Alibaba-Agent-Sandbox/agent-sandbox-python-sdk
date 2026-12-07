@@ -1,31 +1,31 @@
-# Select CPU when creating a sandbox
+# Select CPU and memory when creating a sandbox
 
 Status: proposed
 
 ## Problem
 
-A developer needs to reuse one template ID or name for sandboxes of different sizes. The earlier proposal required choosing a physical member and introduced public batch results.
+A developer needs to start instances with different CPU and memory allocations from one template ID or name. The same CPU count can be offered with more than one memory size.
 
 ## Decision
 
-The product requirement places the choice on `Sandbox.create(cpu=...)`. Template CRUD retains one public identity and each launch returns one ordinary sandbox. The [design](../../../../design/多规格模板与批量操作设计.md) specifies the proposed defaulting and compatibility behavior.
+The product requirement puts both `cpu` (vCPU) and `memory_size` (MB) on `Sandbox.create` and `AsyncSandbox.create`. Ordinary template creation needs no size arguments. Every launch returns one sandbox. [Design](../../../../design/多规格模板与批量操作设计.md)
 
 ## API design
 
-Creating an ordinary second-generation template requires the build configuration. CPU selects memory at instance creation, with built-in pairs of 2/4096, 4/8192 and 8/16384 in vCPU and MB. The configuration-file format, first-entry default for new templates and physical naming scheme are proposals.
+The built-in pairs are 2/4096, 4/8192 and 8/16384 in vCPU and MB. The proposal matches both supplied values exactly. A single value must identify one pair. Omission selects the template default. Configured pairs can share either value. The configuration file, first-entry default for new templates and physical naming scheme are proposed choices.
 
 ## Alternatives considered
 
-The previous [design revision](https://github.com/Alibaba-Agent-Sandbox/agent-sandbox-python-sdk/blob/98f734d/design/多规格模板与批量操作设计.md) introduced public group selection and fan-out. Those calls would allocate extra instances and return a different Python object. The current design keeps any physical template preparation inside the adapter.
+One public template and one launch preserve the caller's template ID and return type. A CPU-only lookup cannot select between 4 vCPU with 8192 MB and 4 vCPU with 12288 MB. Any physical template preparation belongs inside the adapter.
 
 ## Dependencies
 
-The supplied current and December interfaces place CPU and memory on ordinary templates. They do not yet support CPU selection on an instance create request. A compatibility adapter requires reliable cloud-side association and the relevant read and write permissions. A native launch path depends on a service contract for startup sizing.
+The supplied December create request and the current preview adapter have no launch fields for either size. Ordinary templates already have both fields in the runtime configuration. A compatibility adapter needs a durable association from each pair to its verified physical template in the same region and team. A native launch path depends on a service contract for both inputs.
 
 ## Test strategy
 
-Static checks verify the source fields and Python examples. The design lists separate installed-SDK and cloud acceptance cases for resource identity, actual CPU and memory, launch count, recovery, fixed templates and snapshot restore.
+Check the supplied API, generated stubs and both examples. Future cloud acceptance covers same-CPU instances with different memory, actual allocations, ambiguous and missing pairs, fixed templates and snapshot restore.
 
 ## Acceptance criteria
 
-A caller uses one template ID and one launch call per instance. Cross-machine reads resolve the same public ID and existing single-size callers retain their original behavior. Runtime implementation and cloud acceptance remain pending. [Design checks](../../../evidence/verify/2026-12-07-template-launch-cpu.md)
+A caller can select each configured pair from the same template. Reads on a second client resolve the same public ID. A caller with a fixed-size template can still omit both inputs. The proposal awaits implementation and cloud acceptance. [Current design checks](../../../evidence/verify/2026-12-07-template-launch-cpu-memory.md) · [Earlier CPU-only review](../../../evidence/verify/2026-12-07-template-launch-cpu.md)
