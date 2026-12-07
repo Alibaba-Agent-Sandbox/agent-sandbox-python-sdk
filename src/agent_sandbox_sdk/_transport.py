@@ -11,7 +11,7 @@ from urllib.parse import quote, urlencode, urlsplit
 
 import httpx
 from alibabacloud_credentials.client import Client as CredentialClient
-from alibabacloud_tea_openapi.utils import Utils, get_canonicalized_headers, signature_method
+from alibabacloud_tea_openapi.utils import Utils
 from darabonba.request import DaraRequest
 
 from ._common import UNSET
@@ -79,14 +79,14 @@ def _path_segment(value: str) -> str:
     return quote(value, safe="")
 
 
-def _query_pairs(operation_id: str, query: dict) -> list[tuple[str, str]]:
-    pairs = []
+def _query_params(query: dict) -> dict[str, str]:
+    params = {}
     for key, value in sorted(query.items()):
         if isinstance(value, (list, dict, bool)):
-            pairs.append((key, json.dumps(value, ensure_ascii=False, separators=(",", ":"), allow_nan=False)))
+            params[key] = json.dumps(value, ensure_ascii=False, separators=(",", ":"), allow_nan=False)
         else:
-            pairs.append((key, str(value)))
-    return pairs
+            params[key] = str(value)
+    return params
 
 
 def _headers(additional: dict | None) -> dict[str, str]:
@@ -113,7 +113,7 @@ def _client_timeout(seconds: float | None):
     return None if seconds == 0 else seconds
 
 
-def _authorize(request: httpx.Request, pairs: list[tuple[str, str]], credential) -> None:
+def _authorize(request: httpx.Request, query: dict[str, str], credential) -> None:
     if not credential.access_key_id or not credential.access_key_secret:
         raise ValueError("POP requires an access-key or temporary role credential")
     payload_hash = Utils.hash(request.content, _ALGORITHM).hex()
@@ -136,20 +136,10 @@ def _authorize(request: httpx.Request, pairs: list[tuple[str, str]], credential)
     canonical.method = request.method
     canonical.pathname = request.url.raw_path.partition(b"?")[0].decode("ascii")
     canonical.headers = signed_headers
-    canonical.query = dict(pairs)
-    if len(canonical.query) == len(pairs):
-        authorization = Utils.get_authorization(
-            canonical, _ALGORITHM, payload_hash, credential.access_key_id, credential.access_key_secret
-        )
-    else:
-        # The generic POP client accepts a dict and loses repeated query keys.
-        # Use the same official signing primitives on the exact transmitted query.
-        head, names = get_canonicalized_headers(signed_headers)
-        query_string = request.url.query.decode("ascii")
-        canonical_request = "\n".join((request.method, canonical.pathname, query_string, head, names, payload_hash))
-        string_to_sign = _ALGORITHM + "\n" + Utils.hash(canonical_request.encode(), _ALGORITHM).hex()
-        signature = signature_method(credential.access_key_secret, string_to_sign, _ALGORITHM).hex()
-        authorization = f"{_ALGORITHM} Credential={credential.access_key_id},SignedHeaders={names},Signature={signature}"
+    canonical.query = query
+    authorization = Utils.get_authorization(
+        canonical, _ALGORITHM, payload_hash, credential.access_key_id, credential.access_key_secret
+    )
     request.headers.update(signed_headers)
     request.headers["Authorization"] = authorization
 
@@ -178,27 +168,27 @@ class Transport:
 
         validate_native_request(operation_id, path, query, body)
         pathname = operation["path"].format_map({k: _path_segment(v) for k, v in path.items()})
-        pairs = _query_pairs(operation_id, query)
-        encoded_query = urlencode(pairs, quote_via=quote, safe="~").encode("ascii")
-        url = self._endpoint.copy_with(raw_path=pathname.encode("ascii") + (b"?" + encoded_query if pairs else b""))
+        query_params = _query_params(query)
+        encoded_query = urlencode(query_params, quote_via=quote, safe="~").encode("ascii")
+        url = self._endpoint.copy_with(raw_path=pathname.encode("ascii") + (b"?" + encoded_query if query_params else b""))
         outgoing = _headers(headers)
         outgoing.update({"x-acs-action": operation_id, "x-acs-version": _API_VERSION})
         content = None
         if body is not UNSET:
             content = json.dumps(body, ensure_ascii=False, separators=(",", ":"), allow_nan=False).encode()
             outgoing["content-type"] = "application/json; charset=utf-8"
-        return httpx.Request(operation["method"], url, headers=outgoing, content=content), pairs
+        return httpx.Request(operation["method"], url, headers=outgoing, content=content), query_params
 
     def request(self, operation_id, *, path, query, body, headers, request_timeout):
-        request, pairs = self._prepare(operation_id, path, query, body, headers)
+        request, query_params = self._prepare(operation_id, path, query, body, headers)
         timeout = _client_timeout(request_timeout)
-        _authorize(request, pairs, self._credential.get_credential())
+        _authorize(request, query_params, self._credential.get_credential())
         with httpx.Client(timeout=timeout, follow_redirects=False) as client:
             return _result(client.send(request))
 
     async def request_async(self, operation_id, *, path, query, body, headers, request_timeout):
-        request, pairs = self._prepare(operation_id, path, query, body, headers)
+        request, query_params = self._prepare(operation_id, path, query, body, headers)
         timeout = _client_timeout(request_timeout)
-        _authorize(request, pairs, await self._credential.get_credential_async())
+        _authorize(request, query_params, await self._credential.get_credential_async())
         async with httpx.AsyncClient(timeout=timeout, follow_redirects=False) as client:
             return _result(await client.send(request))

@@ -109,3 +109,22 @@ def test_create_with_unrelated_response_identity_cleans_only_the_marked_allocati
     with pytest.raises(AssertionError), module.owned_instance({}):
         pytest.fail("unrelated identity accepted")
     assert deleted == ["/sandboxes/ours"]
+
+
+@pytest.mark.parametrize("mode", ["sync", "async"])
+def test_worker_binds_the_installed_model_before_running_envd_methods(mode):
+    spec = importlib.util.spec_from_file_location("envd_methods", PROGRAM_DIR / "envd_methods.py")
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    source = {
+        "region": "cn-hangzhou", "sandboxID": "sandbox-test", "domain": "cn-hangzhou.e2b.fc.aliyuncs.com",
+        "envdVersion": "0.5.2", "envdAccessToken": "sample-instance-token", "http_status": 201,
+    }
+    installed = module.version("agent-sandbox-python-sdk")
+    sandbox, direct, binding = module.bind_sandbox(source, installed, mode)
+    assert sandbox.sandbox_id == source["sandboxID"]
+    assert direct == "https://49983-sandbox-test.cn-hangzhou.e2b.fc.aliyuncs.com"
+    if installed == "0.0.1rc0":
+        assert binding == "current-response" and sandbox.result.api_metadata.status_code == 201
+    else:
+        assert binding == "fixture-target-envelope-real-current-envd" and sandbox.result.api_metadata.status_code == 200

@@ -184,7 +184,6 @@ class ModelWriter:
         self.outputs = outputs
         self.models = {}
         self.wires = {}
-        self.python_names = {}
 
     def component(self, ref, output):
         name = ref.rsplit("/", 1)[-1]
@@ -243,7 +242,6 @@ class ModelWriter:
             if python in mapping.values():
                 raise ValueError("Two fields map to " + python)
             mapping[wire] = python
-            self.python_names[wire] = python
             typ = self.type_for(field, name + pascal(wire), output)
             fields.append((python, typ, wire in shape.get("required", ())))
         if output:
@@ -273,8 +271,7 @@ class ModelWriter:
                 lines.append(f"    {key}: {anno}")
             if not fields:
                 lines.append("    pass")
-        lines.extend(["", "", "_WIRE_FIELDS = " + fmt(self.wires), "", "_PYTHON_NAMES = " + fmt(self.python_names),
-                      "", "__all__ = " + fmt(sorted(exports)), ""])
+        lines.extend(["", "", "_WIRE_FIELDS = " + fmt(self.wires), "", "__all__ = " + fmt(sorted(exports)), ""])
         return "\n".join(lines)
 
 
@@ -460,15 +457,17 @@ def resource_module(classes, operations):
             else:
                 invoke = "await invoke_async" if isinstance(fn, ast.AsyncFunctionDef) else "invoke"
                 lines.append(f'        return {invoke}(cls, "{action}", locals())')
-    base_types = {"Any", "List", "Dict", "Literal", "Optional", "Union", "Self", "UnsetType", "TemplateRecipe",
-                  "FinalTemplateRecipe", "CloudPaginator", "AsyncCloudPaginator", "bool", "float", "int", "str"}
+    typing_types = {"Any", "Dict", "List", "Literal", "Optional", "Union"}
+    base_types = typing_types | {"Self", "UnsetType", "FinalTemplateRecipe", "CloudPaginator", "AsyncCloudPaginator",
+                                 "bool", "float", "int", "str"}
     header = (
         '"""Resource methods bound to an AgentSandbox client by its constructor."""\n'
-        "from __future__ import annotations\n\nfrom typing import Any, Dict, List, Literal, Optional, Union\n"
+        "from __future__ import annotations\n\n"
+        f"from typing import {', '.join(sorted(type_names & typing_types))}\n"
         "from typing_extensions import Self\n\nfrom ._common import UNSET, UnsetType\n"
         "from ._control import invoke, invoke_async, paginator\n"
         "from ._pagination import AsyncCloudPaginator, CloudPaginator\n"
-        "from ._recipe import FinalTemplateRecipe, TemplateRecipe\nfrom ._models import (\n"
+        "from ._recipe import FinalTemplateRecipe\nfrom ._models import (\n"
     )
     imports = "".join(f"    {name},\n" for name in sorted(type_names - base_types))
     mapping = "\n".join(f'    "{name}": {name},' for name in classes)
