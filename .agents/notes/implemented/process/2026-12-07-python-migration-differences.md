@@ -10,6 +10,8 @@ The migration guide listed every service route and repeated shared behavior. A r
 
 Use one row per Python call that has a meaningful migration difference. Describe accepted arguments, access requirements, observable results and actions the caller takes. Identify the compared packages with the public Team signature.
 
+For client initialization, show the upgrade action for an explicit Team Key and for RAM-only code. Identify the destination Team permissions and when preview could obtain an existing key or issue one.
+
 ## API design
 
 This change affects the release migration guide and its navigation. The SDK interfaces and package versions are unchanged.
@@ -25,6 +27,8 @@ The comparison uses the aligned preview and the December candidate. The named re
 ## Test strategy
 
 Read both Python implementations and the supplied contract, challenge the draft against the method results, and check the Markdown, links and rendered table. [Verification](../../../evidence/verify/2026-12-07-python-migration-differences.md)
+
+Check the two RAM constructor forms and the preview-only keywords in the wheels. [Credential migration verification](../../../evidence/verify/2026-12-07-migration-credentials.md)
 
 ## Acceptance criteria
 
