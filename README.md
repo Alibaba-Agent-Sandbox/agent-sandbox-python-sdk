@@ -6,7 +6,7 @@
 
 ## 从源码安装
 
-需要 Git 和 Python 3.10 或更高版本。以下命令适用于 macOS 和 Linux 的 Bash 环境。
+使用 Git 和 Python 3.10 或更高版本，在 macOS 或 Linux 的 Bash 中运行以下命令。
 
 ```bash
 git clone --branch 0.0.1 --single-branch https://github.com/Alibaba-Agent-Sandbox/agent-sandbox-python-sdk.git
@@ -17,13 +17,13 @@ python -m pip install .
 python -c "import agent_sandbox_sdk; print(agent_sandbox_sdk.__version__)"
 ```
 
-最后一行在本地导入 SDK，并打印已安装的包版本 `0.0.1`。这一步无需云凭据。
+最后一行打印已安装的版本 `0.0.1`。
 
 ## 从模板创建实例并运行命令
 
-准备一个可用的二代 Linux 模板，并配置有权在该 Team 创建、连接和删除 Sandbox 的阿里云 RAM 身份。将地域服务端点、Team ID、模板 ID 分别设为 `SANDBOX_POP_ENDPOINT`、`SANDBOX_TEAM_ID`、`SANDBOX_TEMPLATE_ID`。在杭州，使用此版本查询实例列表曾返回 `InvalidAction.NotFound`。运行前请确认所选地域已开放相应的 Sandbox 接口。[配置 RAM 凭据](https://help.aliyun.com/zh/sdk/developer-reference/v2-manage-python-access-credentials)
+在支持此 SDK 的地域准备一个已就绪的二代 Linux 模板。阿里云 RAM 身份需要在模板所属团队创建和删除实例的权限。将地域服务地址、团队 ID 和模板 ID 分别填入 `SANDBOX_POP_ENDPOINT`、`SANDBOX_TEAM_ID` 和 `SANDBOX_TEMPLATE_ID`。[配置 RAM 凭据](https://help.aliyun.com/zh/sdk/developer-reference/v2-manage-python-access-credentials)
 
-此版本的创建结果可直接用于管理实例。要在实例里执行命令，还需知道该实例的 envd 版本和 HTTPS 地址。下面的示例打印实例 ID，方便你确认并输入这两项信息。[命令和文件的连接设置](https://github.com/Alibaba-Agent-Sandbox/agent-sandbox-python-sdk/blob/0.0.1/docs/data.md)
+示例会先打印新实例的 ID。输入该实例的命令和文件服务（envd）的版本和 HTTPS 地址，再用 `data.commands.run(...)` 执行命令。[连接参数](https://github.com/Alibaba-Agent-Sandbox/agent-sandbox-python-sdk/blob/0.0.1/docs/data.md)
 
 ```python
 import os
