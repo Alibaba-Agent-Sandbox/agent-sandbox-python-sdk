@@ -2,7 +2,7 @@
 
 `0.0.1` 分支的 Python 包版本为 `0.0.1`，导入名为 `agent_sandbox_sdk`。使用 Python 3.10 或更高版本，在该分支的源码根目录执行 `python -m pip install .`。如已取得对应 wheel，也可把本地 wheel 文件路径交给 `python -m pip install`。
 
-Team、Quota、Volume 等云资源使用现行 POP API。Sandbox 和 Template 控制操作要求服务端部署对应的新版 Team 路由，请先向服务提供方确认端点。需要通过现行兼容服务创建实例时，可使用 `main` 分支的 preview。[两个版本的差异与迁移](versions.md)
+本页示例适用于 `Team.create` 接受 `team_name` 的早期 `0.0.1` 安装包。使用 `Team.create(name=...)` 的候选版时，请查阅[从 preview 升级后的方法差异](versions.md)。
 
 ## 查询云资源
 
@@ -63,8 +63,6 @@ def run_on_existing(client, connection, envd_version, envd_url):
 省略可选参数时 SDK 不发送该字段，只有允许空值的字段接受显式 `None`。可在单次控制调用上覆盖 `request_timeout`（秒）与 `api_headers`。`CloudApiError` 提供 `status_code`、`code` 和 `request_id`。写操作超时后云资源可能已经变更，再次提交前请按资源身份查询当前状态。
 
 通过现行杭州 POP 查询模板缓存时，请向 `client.TemplateCache.list` 显式传入 `team_id`。预热池列表可按 `pages.has_next` 取页。
-
-管理自定义域名、资源组和标签，或查询指标和资源用量时，请直接调用相应的阿里云 POP API。[原生操作与迁移对照](versions.md#直接调用阿里云-pop-api)
 
 ## 上传本地文件
 
