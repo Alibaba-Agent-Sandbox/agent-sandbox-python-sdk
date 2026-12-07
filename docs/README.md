@@ -1,14 +1,14 @@
 # 使用 Agent Sandbox Python SDK 预览版
 
-`main` 分支的 `0.0.1-preview` 对接现行阿里云 Agent Sandbox 极速版服务。Python 包版本为 `0.0.1rc0`，导入名为 `agent_sandbox_sdk`。使用 Python 3.10 或更高版本，在该分支的源码根目录执行 `python -m pip install .`。如已取得对应 wheel，也可把本地 wheel 文件路径交给 `python -m pip install`。
+使用 Python 3.10 或更高版本。在 SDK 源码目录运行 `python -m pip install .`，或用 `python -m pip install <wheel 文件路径>` 安装已有的 wheel。预览版的包版本为 `0.0.1rc0`，导入名为 `agent_sandbox_sdk`。
 
-需要查询某个方法时，手册提供 Python 参数、取值代码和运行输出。示例可直接运行，包含文件上传、异步批处理、终端监听、云资源查询和 Team Key 轮换。[逐方法手册](preview-methods.md) · [可运行的 Python 示例](../examples/README.md)
+按方法查看参数和真实输出，或直接运行文件上传、异步批处理、终端和凭据管理示例。[逐方法手册](preview-methods.md) · [Python 示例](../examples/README.md)
 
 ## 创建实例、运行命令与清理
 
 运行前，设置目标 Team 的 ID（`SANDBOX_TEAM_ID`）和该 Team 中已就绪的二代 Linux 模板 ID（`SANDBOX_TEMPLATE_ID`）。Team ID 可以向管理员获取，也可以用下文的 `Team.list()` 查询。已有这个 Team 的 API Key 时，通过运行环境设置 `SANDBOX_API_KEY`。
 
-只提供 Team ID 时，客户端用 RAM 在该 Team 查找唯一有效且可读取明文的已有 Key，需要 `sandbox:ListApiKeys` 和 `sandbox:DescribeApiKey` 权限。未找到可用 Key、存在多个候选或服务只返回掩码时，请显式提供所选 Key。默认配置只查找已有凭据。[配置 Team API Key](configuration.md#配置-team-api-key)
+只用 RAM 凭据时，身份需要该 Team 的 `sandbox:ListApiKeys` 和 `sandbox:DescribeApiKey` 权限。SDK 会尝试使用唯一有效且能读取完整值的 Key。找不到、找到多个或只能读到掩码时，请配置所选的 Key。[配置 Team API Key](configuration.md#配置-team-api-key)
 
 ```python
 import os
@@ -29,13 +29,45 @@ finally:
     sb.kill()
 ```
 
-程序输出实例 ID 和 `ready`，随后释放本次创建的实例。在标准地域地址上，`create()` 和 `connect()` 返回的实例都可以直接执行命令、读写文件、操作终端。SDK 会读取实例中文件与命令服务（envd）的版本和凭据。[命令、终端和文件](data.md)
+程序打印实例 ID 和 `ready`，最后释放实例。使用标准地域地址时，`create()` 和 `connect()` 返回的实例可以直接执行命令、读写文件和使用终端。[命令、终端和文件](data.md)
 
 要保留文件和进程，可以暂停支持完整暂停的实例，稍后重连。用 `sb.pause()` 暂停，用 `sb.connect()` 恢复，恢复后继续从 `sb.files` 读取文件。若要让 VPC 中的其他客户端访问实例内的 TCP 服务，还需在账号开通入站 VPC，并在创建实例时配置它。[模板管理](preview-methods.md#template) · [四层端点](preview-methods.md#sandboxallocate_l4_endpoint) · [Sandbox 状态说明](sandbox-states.md)
 
+## 从快照恢复文件
+
+在自己的临时实例 `sb` 上独立运行此例。`marker` 填一个新的快照名称，`team_name` 填该实例所属 Team 的名称。先写入文件，再创建快照。
+
+```python
+sb.files.write("/tmp/sdk-gen2-roundtrip", b"hello from the snapshot\n")
+result = client.Snapshot.create(
+    team_id=team_id, sandbox_id=sb.sandbox_id, name=marker, request_timeout=90,
+)
+snapshot_id = result.snapshot.snapshot_id
+```
+
+`client.Snapshot.get_info(snapshot_id, team_id=team_id).snapshot.status` 为 `"Available"` 后，可以按快照全名创建另一个实例。
+
+```python
+copy = client.Sandbox.create(team_id=team_id, snapshot_name=f"{team_name}/{marker}", timeout=480)
+try:
+    print(copy.sandbox_id != sb.sandbox_id)
+    print(bytes(copy.files.read("/tmp/sdk-gen2-roundtrip", format="bytes")))
+finally:
+    copy.kill()
+```
+
+**杭州二代实例实测输出**
+
+```text
+True
+b'hello from the snapshot\n'
+```
+
+释放源实例请调用 `sb.kill()`。快照可单独保留，需要删除时调用 `client.Snapshot.delete(snapshot_id, team_id=team_id)`。
+
 ## 查询云资源
 
-下面的只读示例需要所选地域的 `sandbox:ListTeams` RAM 权限。客户端使用阿里云官方凭据链，可以复用已配置的角色、STS 临时凭据或访问密钥，也可用 `credential=` 传入已有的 `alibabacloud_credentials.client.Client`。示例使用杭州 POP 端点。其他地域请使用对应的服务端点。[官方凭据配置](https://help.aliyun.com/zh/sdk/developer-reference/v2-manage-python-access-credentials)
+查询团队列表需要目标地域的 `sandbox:ListTeams` 权限。SDK 会读取已配置的角色、STS 临时凭据或访问密钥。也可以通过 `credential=` 传入 `alibabacloud_credentials.client.Client`。下面以杭州为例。[阿里云凭据配置](https://help.aliyun.com/zh/sdk/developer-reference/v2-manage-python-access-credentials)
 
 ```python
 from agent_sandbox_sdk import AgentSandbox
@@ -55,13 +87,13 @@ while pages.has_next:
 
 Python 参数和配置字典使用小写加下划线。创建 Team 使用 `name`，按模板 ID 创建 Sandbox 使用 `template_id`，每页条数使用 `max_results`。用户自定义的环境变量、请求头和元数据键保留原样。可用 `help(client.Team.create)` 查看方法签名。
 
-可选业务参数按各方法的约定处理。只有允许空值的字段接受显式 `None`。例如，preview 的 `Sandbox.connect()` 省略 `timeout` 时，客户端会发送 `300`，用于设置连接后的实例时限（秒）。可从 `Sandbox.get_info()` 的结果读取服务返回的 `started_at`（实例启动时间）和 `end_at`（到期时间）。以 `Z` 结尾的时间使用 UTC。
+只有允许空值的字段才可传 `None`。例如 `Sandbox.connect()` 省略 `timeout` 时，连接后的实例时限为 300 秒。`Sandbox.get_info()` 返回的 `started_at`、`end_at` 分别是启动和到期时间，以 `Z` 结尾表示 UTC。
 
-各资源的控制方法都使用 `request_timeout` 设置客户端 HTTP 超时，单位为秒。缺省时，连接超时为 5 秒，读取、写入和等待连接池的超时各为 10 秒。传入正数会为这些阶段分别设置相同的时限，传 `0` 会关闭这些 HTTP 超时。一次调用可能经历多个阶段，经 RAM 查找 Team Key 也可能发出多个请求，因此调用总耗时可以超过该值。单次控制调用可覆盖客户端的 `request_timeout` 和 `api_headers`。实例内的命令和文件操作使用各自的 E2B 超时参数。[命令与文件的超时](data.md)
+资源方法用 `request_timeout` 设置单次请求的超时（秒）。默认连接超时为 5 秒，读、写和等待可用连接各为 10 秒。传正数可把各项设为同一时限，传 `0` 可关闭这些超时。一次 SDK 调用可能包含多个请求，实际等待时间可能更长。可在单次调用中覆盖 `request_timeout` 和 `api_headers`。[实例内命令和文件的超时](data.md)
 
-`CloudApiError` 提供 `status_code`、`code`、`request_id` 和响应头。服务返回 `Retry-After` 时，可据此安排下一次查询。控制方法没有通用的写入幂等键，也不会自动重发写请求。写入超时后请先查询资源，确认是否已生效。
+调用失败时，可从 `CloudApiError` 读取 `code`、`request_id`、`status_code` 和响应头。只读查询遇到 `Retry-After` 时可按提示稍后重试。SDK 不会自动重试写操作。
 
-创建卷后从 `result.volume.volume_id` 取 ID，创建快照后从 `result.snapshot.snapshot_id` 取 ID。如果创建超时或拿不到 ID，先按唯一卷名或按源实例和快照名查询，确认资源是否已经创建，再决定是否重试。
+创建卷或快照超时，或没有拿到 ID 时，先按唯一的卷名，或按源实例和快照名查询。查到已创建的资源即可继续使用，避免重复创建。
 
 ## 上传本地文件
 
