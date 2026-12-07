@@ -238,12 +238,14 @@ class ModelWriter:
             "from dataclasses import dataclass", "from typing import Any, Dict, List, Literal, Union",
             "from typing_extensions import Required, TypedDict", "",
             "from ._common import UNSET, UnsetType",
-            "from ._model_base import ApiMetadata, CloudInfo, EmptyOperationResult",
+            "from ._model_base import ApiMetadata, CloudInfo, EmptyOperationResult, OperationSuccessResult",
         ]
         exports = ["ApiMetadata", "CloudInfo", "EmptyOperationResult"]
         for name, (output, _, fields) in sorted(self.models.items()):
-            lines.extend(["", ""])
             exports.append(name)
+            if name == "OperationSuccessResult":
+                continue  # Acknowledgements expose only the fields received.
+            lines.extend(["", ""])
             if output:
                 lines.append("@dataclass(frozen=True, kw_only=True, repr=False)")
             lines.append(f'class {name}({"CloudInfo" if output else "TypedDict, total=False"}):')

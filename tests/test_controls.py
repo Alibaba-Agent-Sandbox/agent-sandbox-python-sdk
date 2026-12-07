@@ -175,6 +175,43 @@ def test_strict_response_and_authorized_extensions():
     assert isinstance(client.Template.delete("tpl", team_id="t"), models.OperationSuccessResult)
 
 
+@pytest.mark.parametrize("status,payload,path", [
+    (201, envelope(), "$.snapshot"),
+    (201, envelope(snapshot={}), "$.snapshot.snapshotId"),
+    (202, envelope(snapshot={"snapshotId": "snap"}), "$.status"),
+    (204, None, "$.status"),
+])
+def test_create_success_requires_resource_envelope(status, payload, path):
+    client, transport = client_with((status, {"x-acs-request-id": "r"}, payload))
+    with pytest.raises(CloudResponseContractError) as err:
+        client.Snapshot.create(team_id="team", sandbox_id="sandbox")
+    assert (err.value.status_code, err.value.field_path) == (status, path)
+    assert len(transport.calls) == 1
+
+
+def test_created_status_does_not_turn_a_read_or_acknowledgement_into_a_success():
+    client, _ = client_with((201, {}, envelope(team={"teamId": "team"})), (201, {}, envelope()))
+    for lookup in (lambda: client.Team.get_info("team"),
+                   lambda: client.Sandbox.pause("sandbox", team_id="team")):
+        with pytest.raises(CloudResponseContractError) as err:
+            lookup()
+        assert (err.value.status_code, err.value.field_path) == (201, "$.status")
+
+
+@pytest.mark.parametrize("use_async", [False, True], ids=["sync", "async"])
+def test_pause_needs_its_business_receipt_even_if_a_header_has_a_request_id(use_async):
+    client, transport = client_with(ok(None), ok({"code": "200", "message": "ok"}))
+    bound = client.AsyncSandbox if use_async else client.Sandbox
+    for missing in ("$", "$.requestId"):
+        with pytest.raises(CloudResponseContractError) as caught:
+            result = bound.pause("sandbox", team_id="team")
+            if use_async:
+                asyncio.run(result)
+        assert caught.value.field_path == missing
+        assert caught.value.request_id == "request-1"
+    assert len(transport.calls) == 2
+
+
 def test_errors_preserve_service_details_and_missing_success_fields_are_rejected():
     client, _ = client_with((403, {"Set-Cookie": "sensitive", "X-Request-Id": "rid"},
                              {"Code": "Denied", "Message": "sensitive", "AccessDeniedDetail": {"scope": "team"}}),

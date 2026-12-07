@@ -96,7 +96,7 @@ NOTES = {
     "CreateTemplate": "普通二代和 Layer 分支各有约束。两者都需要 name、build_config.image。普通分支无 qos；Layer 须显式 template_type='layer'、支持的构建字段为 image/vpc_config/registry_config，runtime_config 和 qos 只可省略或传 None。普通模板也可传 client.Template().from_image(...) 生成的配方作为 build_config。创建受理后从 result.template.status 读取构建状态。幂等 token 的 24 小时窗口依赖后端支持。",
     "ListTemplates": "返回授权范围内的二代普通模板及 Layer；单个条目的 status 表示读取该条目时的构建状态。",
     "UpdateTemplate": "只可更新二代普通模板。qos 须单独提交。配置对象递归合并，省略保留，允许 None 的字段清除覆盖，数组整体替换。构建受理后查 result.template.status；构建成功后新配置才对新实例生效。",
-    "CreateSnapshot": "源实例须由新 POP 入口创建。snapshot_retention 的单位为秒，省略沿用服务保留策略。幂等 token 和快照保留都需后端支持。",
+    "CreateSnapshot": "为现有实例新拍快照时，十二月接口约定服务检查源实例的创建入口。同一台二代实例如果经 preview 的 Sandbox 创建入口创建，使用新版凭据重连后，创建来源仍为 E2B。按该约定，对可见的这类实例新拍快照会返回 403。该来源检查尚待网关实现。读取、列出或删除已有快照时，服务检查快照的账号、Team 和权限。snapshot_retention 按秒设置本次快照的保留时间，省略时使用服务默认策略。幂等 token 和按次保留期均需地域支持。",
     "ListSnapshots": "分页查询限定账号、Team 和筛选条件，游标仅在原查询内续用。根字段为 snapshots、nextToken、maxResults；HTTP 请求 ID 可从 pages.last_metadata 读取。",
     "CreateVolume": "需要且仅能选择一种存储配置。role 用于 OSS、Agentic Bucket 或 AgenticFS；vpc_config 用于 AgenticFS 或 JuiceFS。挂载时使用卷名称。",
     "UpdateVolume": "仅 AVAILABLE 或 ERROR 状态可更新。role、vpc_config 省略表示保留，显式 None 可清除。提供 VPC 或存储对象会整体替换该对象。",
@@ -312,6 +312,8 @@ client = AgentSandbox(endpoint=os.environ["SANDBOX_POP_ENDPOINT"])
 整数字段传 Python `int`，例如 `max_results=1`。标记为 `int32` 或 `int64` 的字段还受相应有符号整数范围限制。模板与配额的 `cpu` 接受单精度浮点数范围内的整核数值。通过快照 ID 创建 Sandbox 时，`snapshot_id` 使用带连字符的 UUID。OAuth 回调 `callback_url` 接受绝对 URI，包括 `myapp:/oauth/callback`。
 
 服务错误抛出 `CloudApiError`。从 `exc.headers.get("retry-after")` 读取服务提供的等待时间，HTTP 头以小写键和字符串值返回。预热池删除返回 202 时，从 `result.api_metadata.headers` 获取 `retry-after` 和进度路径 `location`。可用原 Team 和模板 ID 调用 `WarmPool.get_info` 查询。三个创建操作的 `client_token` 由调用方在首次请求时提供，重试同一业务请求时保持原值。SDK 不自动重放不确定的写入。
+
+创建资源或调用 `Sandbox.connect` 时，只要服务用 HTTP 200 或 201 返回相应的成功对象，就可以直接读取结果，例如创建实例后取 `sb.sandbox_id`。需要查看实际 HTTP 状态码时，使用 `result.api_metadata.status_code`，实例用 `sb.result.api_metadata.status_code`。
 
 参数表中 JSON 表示请求体根字段，嵌套输入使用 Python 蛇形键，SDK 将其编码成列出的 wire 名。业务字典如 `metadata`、`env_vars` 的自定义键保持原样。服务默认值在省略参数后生效。账号权限、资源归属、运行状态和现有配置由目标服务校验。模型名在本页末尾的字段字典展开。服务可省略的输出字段由 `UNSET` 表示。请从日志中移除 `api_key_value`、`access_token` 和 `traffic_access_token`。"""]
     used = set()

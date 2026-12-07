@@ -327,8 +327,12 @@ def _typed(typ, value, metadata):
         return {key: _typed(item_type, item, metadata) for key, item in value.items()}
     if not isinstance(typ, type) or not issubclass(typ, CloudInfo):
         return value
-    known = _annotations(typ)
     wire_fields = models._WIRE_FIELDS[typ.__name__]
+    if typ is models.OperationSuccessResult:
+        return typ(api_metadata=metadata,
+                   **{name: value[wire] for wire, name in wire_fields.items() if wire in value},
+                   extra_fields={wire: deepcopy(item) for wire, item in value.items() if wire not in wire_fields})
+    known = _annotations(typ)
     attrs, extra = {}, {}
     for wire, item in value.items():
         name = wire_fields.get(wire)
@@ -349,12 +353,16 @@ def _result(action, response):
                             message=obj.get("message", obj.get("Message", "")),
                             request_id=metadata.request_id, headers=headers, details=obj.get("details", UNSET),
                             access_denied_detail=obj.get("accessDeniedDetail", obj.get("AccessDeniedDetail", UNSET)))
-    if status not in op["responses"]:
+    schema_status = status
+    if status == 201 and 201 not in op["responses"] and (action.startswith("Create") or action == "ConnectSandbox"):
+        # A gateway can return the same resource or connection representation with HTTP Created.
+        schema_status = 200
+    if schema_status not in op["responses"]:
         raise CloudResponseContractError("$.status", metadata)
-    failure = _violation(action, status, payload)
+    failure = _violation(action, schema_status, payload)
     if failure:
         raise CloudResponseContractError(failure[0], metadata)
-    model = getattr(models, op["responses"][status][0])
+    model = getattr(models, op["responses"][schema_status][0])
     result = _typed(model, payload, metadata)
     if "project" in op:
         member = op["project"]

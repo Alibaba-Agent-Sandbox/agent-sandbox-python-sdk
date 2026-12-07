@@ -2,6 +2,7 @@
 
 | Task | Current entry |
 | --- | --- |
+| Decode created resource representations and clarify snapshot eligibility | [Decision](notes/implemented/feature/2026-12-07-created-resource-receipts.md), [installed-wheel tests and regional reads](evidence/verify/2026-12-07-created-resource-receipts.md) |
 | Migrate from the tested preview to the December control API | [Decision](notes/implemented/process/2026-12-05-preview-migration-retest.md), [verification](evidence/verify/2026-12-05-preview-migration-retest.md) |
 | Remove legacy branches from the December control client | [Decision](notes/implemented/process/2026-12-07-december-control-cleanup.md), [verification](evidence/verify/2026-12-07-december-control-cleanup.md) |
 | Clarify migration outcomes and repair the installed-wheel envd probe | [Decision](notes/implemented/process/2026-12-07-migration-harness-cleanup.md), [verification](evidence/verify/2026-12-07-migration-harness-cleanup.md) |

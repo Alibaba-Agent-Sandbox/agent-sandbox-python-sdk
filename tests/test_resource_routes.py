@@ -43,7 +43,8 @@ def gateway():
             captures.append((self.command, self.path, self.headers, body))
             action = self.headers.get("x-acs-action")
             case = CASES_BY_ACTION[action]
-            status, payload = int(case["status"]), RESULTS[case["response"]]["payload"]
+            status = int(self.headers.get("X-Test-Success-Status", case["status"]))
+            payload = RESULTS[case["response"]]["payload"]
             if self.headers.get("X-Test-Scenario") == "denied":
                 status = 403
                 payload = {"Code": "Forbidden", "Message": "insufficient privilege", "RequestId": "denied-request"}
@@ -123,7 +124,7 @@ async def run_operation(bound, case, arguments, use_async, captures, *, denied=F
     resource, method = case["resource_method"].split(".")
     example = RESULTS[case["response"]]
     before = len(captures)
-    scope = {"X-Test-Scenario": "denied"} if denied else {}
+    scope = {"X-Test-Scenario": "denied"} if denied else {"X-Test-Success-Status": str(case["status"])}
     value = getattr(bound, method)(**arguments, api_headers=scope)
     result_type = case["result_type"]
     if method == "list":
@@ -147,6 +148,10 @@ async def run_operation(bound, case, arguments, use_async, captures, *, denied=F
         result_type = "SandboxConnectionResult"
     assert isinstance(result, getattr(models, result_type)), (resource, method)
     check_fields(result, example["fields"])
+    if result_type == "OperationSuccessResult":
+        assert isinstance(result, dict)
+        assert json.loads(json.dumps(result)) == example["fields"]
+        assert result.request_id == result["request_id"] == "body-request"
     assert result.api_metadata.status_code == int(case["status"])
     assert result.api_metadata.headers["x-acs-request-id"] == "header-request"
 
@@ -168,6 +173,23 @@ def test_public_operation_reaches_its_signed_route(case, use_async, gateway, mon
         asyncio.run(run_operation(bound, case, arguments, use_async, captures, denied=True))
     assert (err.value.status_code, err.value.code, err.value.request_id) == (403, "Forbidden", "denied-request")
     assert len(captures) == before + 2
+    verify_signed_route(case, captures[-1])
+
+
+@pytest.mark.parametrize("action", [
+    "CreateApiKey", "CreateTeam", "CreateSandbox", "ConnectSandbox", "CreateTemplate",
+    "CreateTemplateCache", "CreateWarmPool", "CreateSnapshot", "CreateVolume",
+])
+@pytest.mark.parametrize("use_async", [False, True], ids=["sync", "async"])
+def test_created_response_returns_same_resource_and_original_status(action, use_async, gateway, monkeypatch):
+    monkeypatch.setenv("NO_PROXY", "127.0.0.1")
+    client, captures = gateway
+    case = dict(CASES_BY_ACTION[action], status=201)
+    resource = case["resource_method"].split(".")[0]
+    bound = getattr(client, ("Async" if use_async else "") + resource)
+    before = len(captures)
+    asyncio.run(run_operation(bound, case, json.loads(case["arguments"]), use_async, captures))
+    assert len(captures) == before + 1
     verify_signed_route(case, captures[-1])
 
 
