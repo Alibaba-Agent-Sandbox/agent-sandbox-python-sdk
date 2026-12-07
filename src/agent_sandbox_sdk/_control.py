@@ -310,7 +310,7 @@ def _annotations(cls):
     return {f.name: annotations[f.name] for f in fields(cls) if f.name not in {"api_metadata", "extra_fields"}}
 
 
-def _typed(typ, value, metadata):
+def _typed(typ, value, metadata, *, top_level=False):
     if value is None:
         return None
     origin = get_origin(typ)
@@ -340,6 +340,8 @@ def _typed(typ, value, metadata):
             attrs[name] = _typed(known[name], item, metadata)
         else:
             extra[wire] = deepcopy(item)
+    if top_level and "request_id" in known and isinstance(metadata.request_id, str):
+        attrs.setdefault("request_id", metadata.request_id)
     return typ(api_metadata=metadata, extra_fields=extra, **attrs)
 
 
@@ -363,7 +365,7 @@ def _result(action, response):
     if failure:
         raise CloudResponseContractError(failure[0], metadata)
     model = getattr(models, op["responses"][schema_status][0])
-    result = _typed(model, payload, metadata)
+    result = _typed(model, payload, metadata, top_level=True)
     if "project" in op:
         member = op["project"]
         outer = {wire: value for wire, value in payload.items() if wire != member}

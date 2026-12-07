@@ -969,21 +969,21 @@ True
 
 **入参**　`(start_cmd, ready_cmd)`。`start_cmd` 是启动命令，`ready_cmd` 是就绪检查，可传命令字符串或 E2B 的 `ReadyCmd`。
 
-**出参**　`FinalTemplateRecipe`，一个新的配方对象。
+**出参**　`FinalTemplateRecipe`，包含启动命令和就绪检查命令的新配方。将返回对象直接传给普通模板的 `Template.create(..., build_config=result)`。
 
 **调用示例**
 
 ```python
 recipe = client.Template().from_image("python:3.12-slim")
 result = recipe.set_start_cmd("python -m http.server 8000", "curl -fsS http://localhost:8000/")
-print(result)
+print(type(result).__name__)
 print(result is recipe)
 ```
 
 **实际输出**
 
 ```text
-<agent_sandbox_sdk._recipe.FinalTemplateRecipe object at <memory-address>>
+FinalTemplateRecipe
 False
 ```
 
@@ -993,21 +993,21 @@ False
 
 **入参**　`(ready_cmd)`。`ready_cmd` 是就绪检查，可传命令字符串或 E2B 的 `ReadyCmd`。
 
-**出参**　`FinalTemplateRecipe`，一个新的配方对象。
+**出参**　`FinalTemplateRecipe`，包含新就绪检查命令的配方。将返回对象直接传给普通模板的 `Template.create(..., build_config=result)`。
 
 **调用示例**
 
 ```python
 recipe = client.Template().from_image("python:3.12-slim")
 result = recipe.set_ready_cmd("test -s /tmp/ready")
-print(result)
+print(type(result).__name__)
 print(result is recipe)
 ```
 
 **实际输出**
 
 ```text
-<agent_sandbox_sdk._recipe.FinalTemplateRecipe object at <memory-address>>
+FinalTemplateRecipe
 False
 ```
 

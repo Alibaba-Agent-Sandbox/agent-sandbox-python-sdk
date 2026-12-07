@@ -1,8 +1,8 @@
 # Python SDK 从 0.0.1-preview 到 0.0.1 的变化
 
-以下变化同样适用于异步方法。0.0.1 的云端行为按接口约定列出。截至 2026 年 12 月 7 日，杭州尚无新版接口成功调用记录。[0.0.1 候选版](https://github.com/Alibaba-Agent-Sandbox/agent-sandbox-python-sdk/blob/feat/target-openapi-20261215/README.md#从候选源码安装)
+下表对比 preview 和使用 `2026-12-15` 接口的 0.0.1 候选版，也适用于异步方法。0.0.1 的云端行为按接口约定列出。截至 2026 年 12 月 7 日，杭州尚无该接口版本的成功调用记录。[0.0.1 候选版](https://github.com/Alibaba-Agent-Sandbox/agent-sandbox-python-sdk/blob/feat/target-openapi-20261215/README.md#从候选源码安装)
 
-“新增”也包括 preview 已保留名称、到 0.0.1 才能传入或读到值的字段。箭头表示从 preview 到 0.0.1 的变化。`UNSET` 表示结果缺少该字段。列表中的 `page` 指 `pages.last_result`，`item` 指 `pages.next_items()` 返回的一项。
+“新增”也包括 preview 已保留名称、到 0.0.1 才能传入或读到值的字段。箭头表示从 preview 到 0.0.1 的变化。两版都可以用属性读取已有的 `code`、`message`、`request_id`。`str | None` 表示有值时为字符串，缺值时为 `None`。其他标为 `UNSET` 的属性表示服务省略了该字段。列表中的 `page` 指 `pages.last_result`，`item` 指 `pages.next_items()` 返回的一项。
 
 <table>
 <thead><tr><th align="left">方法</th><th align="left">变化</th></tr></thead>
@@ -61,8 +61,6 @@
 **出参**
 
 - **新增**
-  - `sb.result.code`（必返，`str`）结果码。
-  - `sb.result.message`（必返，`str`）结果消息。
   - `sb.result.sandbox.template_name`（可缺，`str`）模板名称。
   - `sb.result.sandbox.snapshot_id`（可缺，`str`）源快照 ID。
   - `sb.result.sandbox.pause_mode`（暂停完成后可返回，`str`）`full` 表示同时保存内存和文件系统，`filesystem` 表示仅保存文件系统。
@@ -82,7 +80,9 @@
   - `sb.result.sandbox.extra_fields["diskSizeMB"]`（原可缺，`int | None`）原始磁盘容量，单位为 MiB。
 - **调整**
   - `sb`（必返，`Sandbox`）缺少 envd 版本时，preview 抛 `CloudResponseContractError`。0.0.1 在标准地域端点且实例域名同地域时自动查询版本。若仍缺版本，返回的实例可用于控制操作，`commands`、`files`、`pty`、`is_running()`、`download_url()`、`upload_url()` 抛 `DataConnectionUnavailable`。已知端口域名时 `get_host(port)` 仍可用。
-  - `sb.result.request_id`（必返，`str`）请求 ID。preview 可能缺失。
+  - `sb.result.code`　`str | None` → `str`（必返）。
+  - `sb.result.message`　`str | None` → `str`（必返）。
+  - `sb.result.request_id`　`str | None` → `str`（必返）。
   - `sb.result.sandbox.state`（必返，`str`）实例状态。preview 可能缺失。
   - `sb.result.sandbox.team_id`（必返，`str`）所属 Team ID。preview 可能缺失。
   - `sb.result.sandbox.on_timeout`（必返，`str`）preview 可能缺失。`kill`、`pause` 以外新增 `pause_filesystem`。
@@ -107,8 +107,6 @@
 **出参**
 
 - **新增**
-  - `sb.result.code`（必返，`str`）结果码。
-  - `sb.result.message`（必返，`str`）结果消息。
   - `sb.result.sandbox.template_name`（可缺，`str`）模板名称。
   - `sb.result.sandbox.snapshot_id`（可缺，`str`）源快照 ID。
   - `sb.result.sandbox.pause_mode`（暂停完成后可返回，`str`）`full` 表示同时保存内存和文件系统，`filesystem` 表示仅保存文件系统。
@@ -128,7 +126,9 @@
   - `sb.result.sandbox.extra_fields["diskSizeMB"]`（原可缺，`int | None`）原始磁盘容量，单位为 MiB。
 - **调整**
   - `sb`（必返，`Sandbox`）缺少 envd 版本时，preview 抛 `CloudResponseContractError`。0.0.1 在标准地域端点且实例域名同地域时自动查询版本。若仍缺版本，返回的实例可用于控制操作，`commands`、`files`、`pty`、`is_running()`、`download_url()`、`upload_url()` 抛 `DataConnectionUnavailable`。已知端口域名时 `get_host(port)` 仍可用。
-  - `sb.result.request_id`（必返，`str`）请求 ID。preview 可能缺失。
+  - `sb.result.code`　`str | None` → `str`（必返）。
+  - `sb.result.message`　`str | None` → `str`（必返）。
+  - `sb.result.request_id`　`str | None` → `str`（必返）。
   - `sb.result.sandbox.state`（必返，`str`）实例状态。preview 可能缺失。
   - `sb.result.sandbox.team_id`（必返，`str`）所属 Team ID。preview 可能缺失。
   - `sb.result.sandbox.on_timeout`（必返，`str`）preview 可能缺失。`kill`、`pause` 以外新增 `pause_filesystem`。
@@ -213,8 +213,6 @@
 **出参**
 
 - **新增**
-  - `page.code`（必返，`str`）本页结果码。
-  - `page.message`（必返，`str`）本页结果消息。
   - `page.max_results`（必返，`int`）本页最多返回的实例数。
   - `item.template_name`（可缺，`str`）模板名称。
   - `item.snapshot_id`（可缺，`str`）源快照 ID。
@@ -234,7 +232,9 @@
   - `item.extra_fields["memoryMB"]`（原可缺，`int | None`）原始内存容量，单位为 MiB。
   - `item.extra_fields["diskSizeMB"]`（原可缺，`int | None`）原始磁盘容量，单位为 MiB。
 - **调整**
-  - `page.request_id`（必返，`str`）本页请求 ID。preview 可能缺失。
+  - `page.code`　`None` → `str`（必返）。
+  - `page.message`　`None` → `str`（必返）。
+  - `page.request_id`　`str | None` → `str`（必返）。
   - `item.state`（必返，`str`）新增 `pausing`、`resuming`、`pause_fail`、`resume_fail`。
   - `item.team_id`（必返，`str`）所属 Team ID。preview 可能缺失。
   - `item.on_timeout`（必返，`str`）preview 可能缺失。`kill`、`pause` 以外新增 `pause_filesystem`。
@@ -375,9 +375,9 @@
   - `result.template.runtime_config`（可缺，`PublicTemplateRuntimeConfigInfo`）运行配置。
   - `result.template.build_config`（可缺，`PublicTemplateBuildConfigInfo`）构建配置。
 - **调整**
-  - `result.code`（`str`）可缺 → 必返。
-  - `result.message`（`str`）可缺 → 必返。
-  - `result.request_id`（`str`）可缺 → 必返。
+  - `result.code`　`str | None` → `str`（必返）。
+  - `result.message`　`str | None` → `str`（必返）。
+  - `result.request_id`　`str | None` → `str`（必返）。
 
 </td>
 </tr>
@@ -394,9 +394,9 @@
   - `result.template.resource_tags`（`list[TemplateInfoResourceTagsItem]`）标签列表，可缺 → 必返。无标签时为 `[]`。
   - `result.template.status`（`PublicTemplateStatusInfo`）可缺 → 必返，可以直接读取 `state`。
   - `result.template.template_type`（普通模板，`str`）preview 必返 `default`。0.0.1 仍约定返回 `default`，SDK 也接受字段缺失。
-  - `result.code`（`str`）可缺 → 必返。
-  - `result.message`（`str`）可缺 → 必返。
-  - `result.request_id`（`str`）可缺 → 必返。
+  - `result.code`　`str | None` → `str`（必返）。
+  - `result.message`　`str | None` → `str`（必返）。
+  - `result.request_id`　`str | None` → `str`（必返）。
 
 </td>
 </tr>
@@ -485,9 +485,9 @@
   - `result.template.runtime_config`（可缺，`PublicTemplateRuntimeConfigInfo`）运行配置。
   - `result.template.build_config`（可缺，`PublicTemplateBuildConfigInfo`）构建配置。
 - **调整**
-  - `result.code`（`str`）可缺 → 必返。
-  - `result.message`（`str`）可缺 → 必返。
-  - `result.request_id`（`str`）可缺 → 必返。
+  - `result.code`　`str | None` → `str`（必返）。
+  - `result.message`　`str | None` → `str`（必返）。
+  - `result.request_id`　`str | None` → `str`（必返）。
 
 </td>
 </tr>
@@ -503,9 +503,9 @@
 **出参**
 
 - **调整**
-  - `result["code"]`（`str`）字典键由可缺改为必有。
-  - `result["message"]`（`str`）字典键由可缺改为必有。
-  - `result["request_id"]`（`str`）字典键由可缺改为必有。
+  - `result.code`　`str | None` → `str`（必返）。字典键 `"code"` 从可缺改为必有。
+  - `result.message`　`str | None` → `str`（必返）。字典键 `"message"` 从可缺改为必有。
+  - `result.request_id`　`str | None` → `str`（必返）。字典键 `"request_id"` 从可缺改为必有。
 
 </td>
 </tr>
@@ -521,9 +521,9 @@
 **出参**
 
 - **调整**
-  - `result.code`（`str`）可缺 → 必返。
-  - `result.message`（`str`）可缺 → 必返。
-  - `result.request_id`（`str`）可缺 → 必返。
+  - `result.code`　`str | None` → `str`（必返）。
+  - `result.message`　`str | None` → `str`（必返）。
+  - `result.request_id`　`str | None` → `str`（必返）。
 
 </td>
 </tr>
@@ -534,9 +534,9 @@
 **出参**
 
 - **调整**
-  - `result.code`（`str`）可缺 → 必返。
-  - `result.message`（`str`）可缺 → 必返。
-  - `result.request_id`（`str`）可缺 → 必返。
+  - `result.code`　`str | None` → `str`（必返）。
+  - `result.message`　`str | None` → `str`（必返）。
+  - `result.request_id`　`str | None` → `str`（必返）。
 
 </td>
 </tr>
@@ -575,9 +575,9 @@
 **出参**
 
 - **调整**
-  - `result.code`（`str`）可缺 → 必返。
-  - `result.message`（`str`）可缺 → 必返。
-  - `result.request_id`（`str`）可缺 → 必返。
+  - `result.code`　`str | None` → `str`（必返）。
+  - `result.message`　`str | None` → `str`（必返）。
+  - `result.request_id`　`str | None` → `str`（必返）。
 
 </td>
 </tr>
@@ -588,9 +588,9 @@
 **出参**
 
 - **调整**
-  - `result["code"]`（`str`）字典键由可缺改为必有。
-  - `result["message"]`（`str`）字典键由可缺改为必有。
-  - `result["request_id"]`（`str`）字典键由可缺改为必有。
+  - `result.code`　`str | None` → `str`（必返）。字典键 `"code"` 从可缺改为必有。
+  - `result.message`　`str | None` → `str`（必返）。字典键 `"message"` 从可缺改为必有。
+  - `result.request_id`　`str | None` → `str`（必返）。字典键 `"request_id"` 从可缺改为必有。
 
 </td>
 </tr>
@@ -602,9 +602,9 @@
 
 - **调整**
   - `result.api_key.team_id`（`str`）所属 Team ID，必返 → 可缺。
-  - `result.code`（`str`）可缺 → 必返。
-  - `result.message`（`str`）可缺 → 必返。
-  - `result.request_id`（`str`）可缺 → 必返。
+  - `result.code`　`str | None` → `str`（必返）。
+  - `result.message`　`str | None` → `str`（必返）。
+  - `result.request_id`　`str | None` → `str`（必返）。
 
 </td>
 </tr>
@@ -616,9 +616,9 @@
 
 - **调整**
   - `result.api_key.team_id`（`str`）所属 Team ID，必返 → 可缺。
-  - `result.code`（`str`）可缺 → 必返。
-  - `result.message`（`str`）可缺 → 必返。
-  - `result.request_id`（`str`）可缺 → 必返。
+  - `result.code`　`str | None` → `str`（必返）。
+  - `result.message`　`str | None` → `str`（必返）。
+  - `result.request_id`　`str | None` → `str`（必返）。
 
 </td>
 </tr>
@@ -657,9 +657,9 @@
 
 - **调整**
   - `result.api_key.team_id`（`str`）所属 Team ID，必返 → 可缺。
-  - `result.code`（`str`）可缺 → 必返。
-  - `result.message`（`str`）可缺 → 必返。
-  - `result.request_id`（`str`）可缺 → 必返。
+  - `result.code`　`str | None` → `str`（必返）。
+  - `result.message`　`str | None` → `str`（必返）。
+  - `result.request_id`　`str | None` → `str`（必返）。
 
 </td>
 </tr>
@@ -676,9 +676,9 @@
 
 - **调整**
   - `result.api_key.team_id`（`str`）所属 Team ID，必返 → 可缺。
-  - `result.code`（`str`）可缺 → 必返。
-  - `result.message`（`str`）可缺 → 必返。
-  - `result.request_id`（`str`）可缺 → 必返。
+  - `result.code`　`str | None` → `str`（必返）。
+  - `result.message`　`str | None` → `str`（必返）。
+  - `result.request_id`　`str | None` → `str`（必返）。
 
 </td>
 </tr>
@@ -694,9 +694,9 @@
 **出参**
 
 - **调整**
-  - `result["code"]`（`str`）字典键由可缺改为必有。
-  - `result["message"]`（`str`）字典键由可缺改为必有。
-  - `result["request_id"]`（`str`）字典键由可缺改为必有。
+  - `result.code`　`str | None` → `str`（必返）。字典键 `"code"` 从可缺改为必有。
+  - `result.message`　`str | None` → `str`（必返）。字典键 `"message"` 从可缺改为必有。
+  - `result.request_id`　`str | None` → `str`（必返）。字典键 `"request_id"` 从可缺改为必有。
 
 </td>
 </tr>
@@ -707,9 +707,9 @@
 **出参**
 
 - **调整**
-  - `result.code`（`str`）可缺 → 必返。
-  - `result.message`（`str`）可缺 → 必返。
-  - `result.request_id`（`str`）可缺 → 必返。
+  - `result.code`　`str | None` → `str`（必返）。
+  - `result.message`　`str | None` → `str`（必返）。
+  - `result.request_id`　`str | None` → `str`（必返）。
 
 </td>
 </tr>
@@ -726,9 +726,9 @@
 
 - **调整**
   - `result.usage`（`QuotaUsageInfo`）已用配额，可缺 → 必返。
-  - `result.code`（`str`）可缺 → 必返。
-  - `result.message`（`str`）可缺 → 必返。
-  - `result.request_id`（`str`）可缺 → 必返。
+  - `result.code`　`str | None` → `str`（必返）。
+  - `result.message`　`str | None` → `str`（必返）。
+  - `result.request_id`　`str | None` → `str`（必返）。
 
 </td>
 </tr>
@@ -739,9 +739,9 @@
 **出参**
 
 - **调整**
-  - `result["code"]`（`str`）字典键由可缺改为必有。
-  - `result["message"]`（`str`）字典键由可缺改为必有。
-  - `result["request_id"]`（`str`）字典键由可缺改为必有。
+  - `result.code`　`str | None` → `str`（必返）。字典键 `"code"` 从可缺改为必有。
+  - `result.message`　`str | None` → `str`（必返）。字典键 `"message"` 从可缺改为必有。
+  - `result.request_id`　`str | None` → `str`（必返）。字典键 `"request_id"` 从可缺改为必有。
 
 </td>
 </tr>
@@ -761,9 +761,9 @@
   - `result.volume.juice_fs_volume_config` 返回该配置时
     - `name`（`str`）可缺 → 必返。
     - `base_url`（`str`）可缺 → 必返。
-  - `result.code`（`str`）可缺 → 必返。
-  - `result.message`（`str`）可缺 → 必返。
-  - `result.request_id`（`str`）可缺 → 必返。
+  - `result.code`　`str | None` → `str`（必返）。
+  - `result.message`　`str | None` → `str`（必返）。
+  - `result.request_id`　`str | None` → `str`（必返）。
 
 </td>
 </tr>
@@ -783,9 +783,9 @@
   - `result.volume.juice_fs_volume_config` 返回该配置时
     - `name`（`str`）可缺 → 必返。
     - `base_url`（`str`）可缺 → 必返。
-  - `result.code`（`str`）可缺 → 必返。
-  - `result.message`（`str`）可缺 → 必返。
-  - `result.request_id`（`str`）可缺 → 必返。
+  - `result.code`　`str | None` → `str`（必返）。
+  - `result.message`　`str | None` → `str`（必返）。
+  - `result.request_id`　`str | None` → `str`（必返）。
 
 </td>
 </tr>
@@ -834,9 +834,9 @@
   - `result.volume.juice_fs_volume_config` 返回该配置时
     - `name`（`str`）可缺 → 必返。
     - `base_url`（`str`）可缺 → 必返。
-  - `result.code`（`str`）可缺 → 必返。
-  - `result.message`（`str`）可缺 → 必返。
-  - `result.request_id`（`str`）可缺 → 必返。
+  - `result.code`　`str | None` → `str`（必返）。
+  - `result.message`　`str | None` → `str`（必返）。
+  - `result.request_id`　`str | None` → `str`（必返）。
 
 </td>
 </tr>
@@ -847,9 +847,9 @@
 **出参**
 
 - **调整**
-  - `result["code"]`（`str`）字典键由可缺改为必有。
-  - `result["message"]`（`str`）字典键由可缺改为必有。
-  - `result["request_id"]`（`str`）字典键由可缺改为必有。
+  - `result.code`　`str | None` → `str`（必返）。字典键 `"code"` 从可缺改为必有。
+  - `result.message`　`str | None` → `str`（必返）。字典键 `"message"` 从可缺改为必有。
+  - `result.request_id`　`str | None` → `str`（必返）。字典键 `"request_id"` 从可缺改为必有。
 
 </td>
 </tr>
@@ -868,9 +868,9 @@
 **出参**
 
 - **调整**
-  - `result.code`（`str`）可缺 → 必返。
-  - `result.message`（`str`）可缺 → 必返。
-  - `result.request_id`（`str`）可缺 → 必返。
+  - `result.code`　`str | None` → `str`（必返）。
+  - `result.message`　`str | None` → `str`（必返）。
+  - `result.request_id`　`str | None` → `str`（必返）。
 
 </td>
 </tr>
@@ -881,9 +881,9 @@
 **出参**
 
 - **调整**
-  - `result.code`（`str`）可缺 → 必返。
-  - `result.message`（`str`）可缺 → 必返。
-  - `result.request_id`（`str`）可缺 → 必返。
+  - `result.code`　`str | None` → `str`（必返）。
+  - `result.message`　`str | None` → `str`（必返）。
+  - `result.request_id`　`str | None` → `str`（必返）。
 
 </td>
 </tr>
@@ -916,9 +916,9 @@
 **出参**
 
 - **调整**
-  - `result["code"]`（`str`）字典键由可缺改为必有。
-  - `result["message"]`（`str`）字典键由可缺改为必有。
-  - `result["request_id"]`（`str`）字典键由可缺改为必有。
+  - `result.code`　`str | None` → `str`（必返）。字典键 `"code"` 从可缺改为必有。
+  - `result.message`　`str | None` → `str`（必返）。字典键 `"message"` 从可缺改为必有。
+  - `result.request_id`　`str | None` → `str`（必返）。字典键 `"request_id"` 从可缺改为必有。
 
 </td>
 </tr>
@@ -929,9 +929,9 @@
 **出参**
 
 - **调整**
-  - `result.code`（`str`）可缺 → 必返。
-  - `result.message`（`str`）可缺 → 必返。
-  - `result.request_id`（`str`）可缺 → 必返。
+  - `result.code`　`str | None` → `str`（必返）。
+  - `result.message`　`str | None` → `str`（必返）。
+  - `result.request_id`　`str | None` → `str`（必返）。
 
 </td>
 </tr>
@@ -942,9 +942,9 @@
 **出参**
 
 - **调整**
-  - `result.code`（`str`）可缺 → 必返。
-  - `result.message`（`str`）可缺 → 必返。
-  - `result.request_id`（`str`）可缺 → 必返。
+  - `result.code`　`str | None` → `str`（必返）。
+  - `result.message`　`str | None` → `str`（必返）。
+  - `result.request_id`　`str | None` → `str`（必返）。
 
 </td>
 </tr>
@@ -971,9 +971,9 @@
 **出参**
 
 - **调整**
-  - `result["code"]`（`str`）字典键由可缺改为必有。
-  - `result["message"]`（`str`）字典键由可缺改为必有。
-  - `result["request_id"]`（`str`）字典键由可缺改为必有。
+  - `result.code`　`str | None` → `str`（必返）。字典键 `"code"` 从可缺改为必有。
+  - `result.message`　`str | None` → `str`（必返）。字典键 `"message"` 从可缺改为必有。
+  - `result.request_id`　`str | None` → `str`（必返）。字典键 `"request_id"` 从可缺改为必有。
 
 </td>
 </tr>
@@ -984,9 +984,9 @@
 **出参**
 
 - **调整**
-  - `result.code`（`str`）可缺 → 必返。
-  - `result.message`（`str`）可缺 → 必返。
-  - `result.request_id`（`str`）可缺 → 必返。
+  - `result.code`　`str | None` → `str`（必返）。
+  - `result.message`　`str | None` → `str`（必返）。
+  - `result.request_id`　`str | None` → `str`（必返）。
 
 </td>
 </tr>
@@ -997,9 +997,9 @@
 **出参**
 
 - **调整**
-  - `result.code`（`str`）可缺 → 必返。
-  - `result.message`（`str`）可缺 → 必返。
-  - `result.request_id`（`str`）可缺 → 必返。
+  - `result.code`　`str | None` → `str`（必返）。
+  - `result.message`　`str | None` → `str`（必返）。
+  - `result.request_id`　`str | None` → `str`（必返）。
 
 </td>
 </tr>
@@ -1022,9 +1022,9 @@
 **出参**
 
 - **调整**
-  - `result.code`（`str`）可缺 → 必返。
-  - `result.message`（`str`）可缺 → 必返。
-  - `result.request_id`（`str`）可缺 → 必返。
+  - `result.code`　`str | None` → `str`（必返）。
+  - `result.message`　`str | None` → `str`（必返）。
+  - `result.request_id`　`str | None` → `str`（必返）。
 
 </td>
 </tr>
@@ -1035,9 +1035,9 @@
 **出参**
 
 - **调整**
-  - `result["code"]`（`str`）字典键由可缺改为必有。
-  - `result["message"]`（`str`）字典键由可缺改为必有。
-  - `result["request_id"]`（`str`）字典键由可缺改为必有。
+  - `result.code`　`str | None` → `str`（必返）。字典键 `"code"` 从可缺改为必有。
+  - `result.message`　`str | None` → `str`（必返）。字典键 `"message"` 从可缺改为必有。
+  - `result.request_id`　`str | None` → `str`（必返）。字典键 `"request_id"` 从可缺改为必有。
 
 </td>
 </tr>

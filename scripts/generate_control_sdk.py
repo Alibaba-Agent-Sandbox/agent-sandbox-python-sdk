@@ -232,7 +232,8 @@ class ModelWriter:
         if output:
             self.wires[name] = mapping
 
-    def render(self):
+    def render(self, operations):
+        responses = {model for op in operations.values() for model, _ in op["responses"].values()}
         lines = [
             GENERATED.rstrip(), '"""Typed request fields and response models for the target POP API."""',
             "from dataclasses import dataclass", "from typing import Any, Dict, List, Literal, Union",
@@ -250,7 +251,9 @@ class ModelWriter:
                 lines.append("@dataclass(frozen=True, kw_only=True, repr=False)")
             lines.append(f'class {name}({"CloudInfo" if output else "TypedDict, total=False"}):')
             for key, typ, required in fields:
-                if output:
+                if not required and name in responses and key in {"code", "message", "request_id"}:
+                    anno = f"{union(typ, 'None')!r} = None"
+                elif output:
                     anno = repr(typ) if required else f"{union(typ, 'UnsetType')!r} = UNSET"
                 else:
                     anno = f"Required[{typ!r}]" if required else repr(typ)
@@ -414,7 +417,7 @@ def compile_sdk(contract):
     normalized = {key: norm(schema) for key, schema in original.items() if key in referenced}
     inputs = {k: norm(input_schemas[k]) for k in NULLABLE_INPUTS}
     outputs = {key: view for key, shape in normalized.items() if (view := output_view(shape)) != shape}
-    return operations, normalized, classes, writer.render(), inputs, outputs
+    return operations, normalized, classes, writer.render(operations), inputs, outputs
 
 
 def resource_module(classes, operations):
