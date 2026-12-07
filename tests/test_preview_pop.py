@@ -239,7 +239,30 @@ def test_receipt_uses_header_id_without_inventing_body_fields(session):
     teams, _ = session("Team", response({"team": {"teamID": "t"}}))
     record = run(teams.get_info("t"))
     assert record.request_id == record.api_metadata.request_id == "request"
-    assert record.code is UNSET and record.message is UNSET
+    assert record.code is record.message is None
+
+
+def test_warm_pool_receipts_preserve_body_values_and_default_only_absent_fields(session):
+    body = {"warmPool": {"teamID": "t", "templateID": "tpl"}}
+    pools, _ = session("WarmPool", (200, {}, body), response(body),
+                       response({**body, "code": "200", "message": "", "requestId": "body-id"}),
+                       response({**body, "requestId": ""}))
+    created = run(pools.create("tpl", team_id="t", capacity_policy={"min_ready_sandboxes": 0}))
+    assert created.code is created.message is created.request_id is None
+    assert created.api_metadata.request_id is UNSET
+    assert created.warm_pool.ready is UNSET
+    from_header = run(pools.get_info("tpl", team_id="t"))
+    assert (from_header.code, from_header.message, from_header.request_id) == (None, None, "request")
+    from_body = run(pools.get_info("tpl", team_id="t"))
+    assert (from_body.code, from_body.message, from_body.request_id) == ("200", "", "body-id")
+    assert run(pools.get_info("tpl", team_id="t")).request_id == ""
+
+
+def test_cache_delete_keeps_a_header_only_acknowledgement_empty(session):
+    caches, _ = session("TemplateCache", response({}))
+    deleted = run(caches.delete("tpl", team_id="t"))
+    assert deleted == {} and deleted.get("request_id") is None
+    assert (deleted.code, deleted.message, deleted.request_id) == (None, None, "request")
 
 
 def test_qos_uses_only_a_literal_the_service_reported(session):
@@ -279,6 +302,7 @@ def test_template_create_and_read_preserve_independent_runtime_and_build_setting
             "sandboxConfig": {"generation": 2, "image": "registry/base", "registryConfig": {
                 "authConfig": {"userName": "reader", "password": "test-secret"}, "networkConfig": {"vpcId": "image-vpc"}}}}})
     assert (result.template.template_id, result.template.name, result.template.resource_tags) == ("tpl", UNSET, UNSET)
+    assert (result.code, result.message, result.request_id) == (None, None, "request")
     item = run(templates.get_info("tpl", team_id="team")).template
     assert (item.team_id, item.runtime_config.cpu, item.runtime_config.allowed_vpcs) == ("team", 4, ["vp-1"])
     assert item.runtime_config.egress_vpc_config.vpc_id == "egress-vpc"
@@ -298,6 +322,8 @@ def test_template_pagination_filters_before_filling_and_keeps_real_resume_token(
     assert [(item.template_id, item.template_type) for item in run(listing.next_items())] == [
         ("two", "default"), ("layer", "layer")]
     assert listing.next_token == "p3"
+    page = listing.last_result
+    assert (page.code, page.message, page.request_id) == (None, None, "request")
     resumed = pages.list(team_id="team", max_results=2, resource_tags=[{"tag_key": "p"}],
                          next_token=listing.next_token)
     assert [item.template_id for item in run(resumed.next_items())] == ["three"]
