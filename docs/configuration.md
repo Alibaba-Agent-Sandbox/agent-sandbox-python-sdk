@@ -2,7 +2,7 @@
 
 ## 配置 RAM 凭据
 
-查询 Team、管理模板、卷、快照和 API Key 时，使用阿里云 RAM 凭据。SDK 可以读取已配置的角色、STS 临时凭据或访问密钥，也可以用 `AgentSandbox(credential=...)` 传入 `alibabacloud_credentials.client.Client`。通过环境变量配置时，请在导入 SDK 前设置。杭州地域的地址为 `sandbox.cn-hangzhou.aliyuncs.com`。[阿里云 Python 凭据配置](https://help.aliyun.com/zh/sdk/developer-reference/v2-manage-python-access-credentials)
+查询 Team 或管理模板、卷、快照和 API Key 时，使用有相应权限的 RAM 身份。例如，创建模板需要 `sandbox:CreateTemplate`，列出模板需要 `sandbox:ListTemplates`。SDK 可以读取已配置的角色、STS 临时凭据或访问密钥，也可以用 `AgentSandbox(credential=...)` 传入 `alibabacloud_credentials.client.Client`。通过环境变量配置时，请在导入 SDK 前设置。杭州地域的地址为 `sandbox.cn-hangzhou.aliyuncs.com`。[阿里云 Python 凭据配置](https://help.aliyun.com/zh/sdk/developer-reference/v2-manage-python-access-credentials)
 
 ## 配置 Team API Key
 
@@ -36,7 +36,7 @@ client = AgentSandbox(
 
 使用标准地域地址时，只需设置 `endpoint`。使用自定义地址时，另用 `sandbox_endpoint` 指定该地域的 Sandbox 服务地址。杭州的 Sandbox 服务地址是 `https://api.cn-hangzhou.e2b.fc.aliyuncs.com`。
 
-通过标准地域地址创建或连接实例后，可直接调用 `sb.commands.run(...)`、`sb.files` 和 `sb.pty`。访问实例中受保护的业务服务时，使用该实例的流量令牌。
+通过标准地域地址创建或连接实例后，可直接使用 `sb.commands`、`sb.files` 和 `sb.pty`。访问实例内受保护的 Web 服务时，把 `sb.traffic_access_token` 放到请求头 `e2b-traffic-access-token` 中。
 
 对已有实例调用 `sb.connect()` 后，从 `sb` 重新获取 `commands`、`files` 或 `pty`。之前保存的子对象仍使用旧连接。若使用自定义入口，并已从服务提供方取得实例的确切地址和版本，可用已有的 `sb.result` 连接。[手动指定实例地址](data.md#手动指定实例地址)
 

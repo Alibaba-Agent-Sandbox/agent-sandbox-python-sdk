@@ -6,7 +6,7 @@
 
 ## 从源码安装
 
-需要 Git、Python 3.10 或更高版本，以及 Bash。
+SDK 需要 Python 3.10 或更高版本。下列安装命令使用 Git 和 Bash。
 
 ```bash
 git clone --branch main --single-branch https://github.com/Alibaba-Agent-Sandbox/agent-sandbox-python-sdk.git
@@ -21,7 +21,7 @@ python -c "import agent_sandbox_sdk; print(agent_sandbox_sdk.__version__)"
 
 ## 从模板创建沙箱并运行 Python
 
-将 `SANDBOX_TEMPLATE_ID` 设为 Team 中已就绪的二代 Linux 模板 ID。模板需包含 Python 3。没有模板时，可从含 Python 3 的镜像创建。[用 Python 创建模板](https://github.com/Alibaba-Agent-Sandbox/agent-sandbox-python-sdk/blob/main/docs/preview-methods.md#templatecreate) · [控制台创建模板](https://help.aliyun.com/zh/agent-sandbox/console-management-custom-templates)
+把杭州 Team 中已就绪的二代 Linux 模板 ID 设为 `SANDBOX_TEMPLATE_ID`。模板需包含 Python 3。如果要用 SDK 创建自己的模板，需要有 `sandbox:CreateTemplate` 权限的 RAM 身份。[用 Python 创建模板](https://github.com/Alibaba-Agent-Sandbox/agent-sandbox-python-sdk/blob/main/docs/preview-methods.md#templatecreate) · [控制台创建模板](https://help.aliyun.com/zh/agent-sandbox/console-management-custom-templates)
 
 向管理员获取杭州 Team 的 ID 和 API Key，分别设为 `SANDBOX_TEAM_ID` 和 `SANDBOX_API_KEY`。将示例保存为 `hello_sandbox.py`，运行 `python hello_sandbox.py`。[凭据配置](https://github.com/Alibaba-Agent-Sandbox/agent-sandbox-python-sdk/blob/main/docs/configuration.md#配置-team-api-key)
 

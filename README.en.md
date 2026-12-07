@@ -6,7 +6,7 @@ Create an Alibaba Cloud Agent Sandbox Express instance from a template, then run
 
 ## Install from source
 
-Use Git, Python 3.10 or later, and Bash.
+The SDK requires Python 3.10 or later. The installation commands below use Git and Bash.
 
 ```bash
 git clone --branch main --single-branch https://github.com/Alibaba-Agent-Sandbox/agent-sandbox-python-sdk.git
@@ -21,7 +21,7 @@ The last command prints the installed version, `0.0.1rc0`.
 
 ## Create a sandbox from a template and run Python
 
-Set `SANDBOX_TEMPLATE_ID` to a ready second-generation Linux template in your team. The template must include Python 3. If you need one, create it from an image with Python 3. [Create a template in Python](https://github.com/Alibaba-Agent-Sandbox/agent-sandbox-python-sdk/blob/main/docs/preview-methods.md#templatecreate) · [Console instructions](https://help.aliyun.com/en/agent-sandbox/console-management-custom-templates)
+Set `SANDBOX_TEMPLATE_ID` to the ID of a ready second-generation Linux template in your Hangzhou team. The template must include Python 3. To create your own template with the SDK, use a RAM identity with the `sandbox:CreateTemplate` permission. [Create a template in Python (Chinese)](https://github.com/Alibaba-Agent-Sandbox/agent-sandbox-python-sdk/blob/main/docs/preview-methods.md#templatecreate) · [Console instructions](https://help.aliyun.com/en/agent-sandbox/console-management-custom-templates)
 
 Ask your Hangzhou team administrator for the team ID and API key. Set `SANDBOX_TEAM_ID` and `SANDBOX_API_KEY` to these values. Save the example as `hello_sandbox.py` and run `python hello_sandbox.py`. [Credential setup (Chinese)](https://github.com/Alibaba-Agent-Sandbox/agent-sandbox-python-sdk/blob/main/docs/configuration.md#配置-team-api-key)
 
