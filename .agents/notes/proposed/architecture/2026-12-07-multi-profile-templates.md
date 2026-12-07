@@ -1,31 +1,31 @@
-# Select CPU and memory when creating a sandbox
+# Create and manage one template across multiple sizes
 
 Status: proposed
 
 ## Problem
 
-A developer needs to start instances with different CPU and memory allocations from one template ID or name. The same CPU count can be offered with more than one memory size.
+An ordinary second-generation template needs the CPU and memory requested at creation in addition to the three built-in sizes. A client may receive the real ID of any of the physical templates from the console and still needs to manage one template through the SDK.
 
 ## Decision
 
-The product requirement puts both `cpu` (vCPU) and `memory_size` (MB) on `Sandbox.create` and `AsyncSandbox.create`. Ordinary template creation needs no size arguments. Every launch returns one sandbox. [Design](../../../../design/多规格模板与批量操作设计.md)
+Take the requested pair from the existing template runtime configuration. Include it once alongside 2/4096, 4/8192 and 8/16384 in vCPU and MB. The caller still creates a single sandbox per launch. [Full design](../../../../design/多规格模板与批量操作设计.md)
 
 ## API design
 
-The built-in pairs are 2/4096, 4/8192 and 8/16384 in vCPU and MB. The proposal matches both supplied values exactly. A single value must identify one pair. Omission selects the template default. Configured pairs can share either value. The configuration file, first-entry default for new templates and physical naming scheme are proposed choices.
+The proposal uses the requested size as the default launch size and treats a custom JSON file as additive. The template has one public ID. The physical name convention starts discovery. Scoped template details, a creation identifier and matching real IDs establish the affected resources. Shared template updates and deletions can fan out. Instance creation selects one. Warm-pool capacities keep their physical targets.
 
 ## Alternatives considered
 
-One public template and one launch preserve the caller's template ID and return type. A CPU-only lookup cannot select between 4 vCPU with 8192 MB and 4 vCPU with 12288 MB. Any physical template preparation belongs inside the adapter.
+The previous proposal omitted the pair at template creation and allowed the file to replace the defaults. Those rules give different results for a caller requesting 1/2048. Recognizing members solely by name could include manual resources or reuse a deleted template's identity. In the proposed write order the anchor is created with the actual secondary IDs, without requiring metadata edits through UpdateTemplate.
 
 ## Dependencies
 
-The supplied December create request and the current preview adapter have no launch fields for either size. Ordinary templates already have both fields in the runtime configuration. A compatibility adapter needs a durable association from each pair to its verified physical template in the same region and team. A native launch path depends on a service contract for both inputs.
+The current sandbox-create contracts only accept an existing source. The adapter needs reliable, authorized template reads, creation-time tags, sufficient tag capacity, and verifiable ownership during partial cleanup. A preview Team Key alone cannot distinguish the default and secondary IDs. Keeping a cold raw-ID launch working with only that key and the proposed common default would require a verified resolution path for that credential.
 
 ## Test strategy
 
-Check the supplied API, generated stubs and both examples. Future cloud acceptance covers same-CPU instances with different memory, actual allocations, ambiguous and missing pairs, fixed templates and snapshot restore.
+Verify the union and selection rules, both public call forms, and each of the 13 public operations accepting a primary template ID. Future service tests cover resource identity, filtered pagination, actual allocations, concurrent creates, partial deletion, errors and cleanup. [Design verification](../../../evidence/verify/2026-12-07-template-create-profile-resolution.md)
 
 ## Acceptance criteria
 
-A caller can select each configured pair from the same template. Reads on a second client resolve the same public ID. A caller with a fixed-size template can still omit both inputs. The proposal awaits implementation and cloud acceptance. [Current design checks](../../../evidence/verify/2026-12-07-template-launch-cpu-memory.md) · [Earlier CPU-only review](../../../evidence/verify/2026-12-07-template-launch-cpu.md)
+The proposal is reviewable independently of the version migration guide. An implementation must produce four sizes for 1/2048, three for an already included pair, one public template and one sandbox per successful launch. Recovery must preserve unrelated resources, pool capacity and established IDs. [Previous review of launch selection](../../../evidence/verify/2026-12-07-template-launch-cpu-memory.md)

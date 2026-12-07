@@ -2,7 +2,7 @@
 
 | Task | Current entry |
 | --- | --- |
-| Proposed CPU and memory selection at sandbox creation | [Design](../design/多规格模板与批量操作设计.md), [decision record](notes/proposed/architecture/2026-12-07-multi-profile-templates.md), [contract and example checks](evidence/verify/2026-12-07-template-launch-cpu-memory.md) |
+| Proposed additional template sizes and lookup by physical template ID | [Design](../design/多规格模板与批量操作设计.md), [decision record](notes/proposed/architecture/2026-12-07-multi-profile-templates.md), [contract, examples and review](evidence/verify/2026-12-07-template-create-profile-resolution.md) |
 | Optional control receipt values and method return fields | [Decision](notes/implemented/feature/2026-12-07-control-receipts-and-method-returns.md), [verification](evidence/verify/2026-12-07-control-receipts-and-method-returns.md) |
 | Public method return fields and the complete SandboxInfo table | [Decision](notes/implemented/process/2026-12-07-preview-return-field-tables.md), [checks](evidence/verify/2026-12-07-preview-return-field-tables.md) |
 | Preview package, user examples and second-generation release status | [Decision](notes/implemented/process/2026-12-07-preview-release-readiness.md), [live results](evidence/verify/2026-12-07-preview-release-readiness.md), [92 methods](evidence/verify/2026-12-07-preview-release-readiness.json) |
