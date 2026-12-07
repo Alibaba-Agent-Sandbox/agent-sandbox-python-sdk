@@ -7,6 +7,8 @@ name = "agent-sandbox-python-sdk"
 dynamic = ["version"]
 description = "Python client for Alibaba Cloud Agent Sandbox resources and E2B sandbox data."
 readme = "README.md"
+license = "Apache-2.0"
+license-files = ["LICENSE"]
 requires-python = ">=3.10"
 dependencies = [
     "alibabacloud-credentials==1.0.12",
