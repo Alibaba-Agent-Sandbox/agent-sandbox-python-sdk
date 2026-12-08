@@ -49,6 +49,8 @@ def client_stub(classes, runtime_source):
         ")",
         "from ._pagination import AsyncCloudPaginator, CloudPaginator",
         "from ._recipe import TemplateBuilder",
+        "from ._profile_operations import AsyncTemplateOperation, TemplateOperation",
+        "from ._profile_registry import TemplateProfileStore",
     ]
     lines += [
         "", "_R = TypeVar('_R', covariant=True)",
@@ -93,9 +95,13 @@ def client_stub(classes, runtime_source):
                 args = _args(method).replace("self,", "cls,", 1)
                 lines += ["    @classmethod", f"    {'async ' if async_call else ''}def {method.name}({args}) -> {result}: ..."]
 
-    lines.extend(["", "class _Template(TemplateBuilder, resources.Template): ...",
-                  "class _AsyncTemplate(TemplateBuilder, resources.AsyncTemplate): ...",
-                  "", "class AgentSandbox:"])
+    for template, resource in (("_Template", "Template"), ("_AsyncTemplate", "AsyncTemplate")):
+        lines.extend(["", f"class {template}(TemplateBuilder, resources.{resource}):"])
+        for fn in nodes[template].body:
+            if isinstance(fn, (ast.FunctionDef, ast.AsyncFunctionDef)):
+                modifier = "async " if isinstance(fn, ast.AsyncFunctionDef) else ""
+                lines.extend(["    @classmethod", f"    {modifier}def {fn.name}({_constructor_arguments(fn)}) -> {ast.unparse(fn.returns)}: ..."])
+    lines.extend(["", "class AgentSandbox:"])
     for node in nodes["AgentSandbox"].body:
         if isinstance(node, ast.AnnAssign) and not node.target.id.startswith("_"):
             lines.append("    " + ast.unparse(node))

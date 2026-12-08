@@ -439,7 +439,18 @@ def preview_model(model, payload, metadata):
 
 def _arguments(client, action, arguments):
     timeout, headers = client._options(arguments["request_timeout"], arguments["api_headers"])
-    return {**_prepare(action, arguments), "request_timeout": timeout, "headers": headers}
+    options = {**_prepare(action, arguments), "request_timeout": timeout, "headers": headers}
+    if action == "CreateSandbox":
+        cpu, memory = arguments.get("cpu", UNSET), arguments.get("memory_size", UNSET)
+        if cpu is not UNSET or memory is not UNSET:
+            from ._template_sizes import cpu_count, memory_mb
+            if options["body"].keys() & {"snapshotId", "snapshotName"}:
+                raise ValueError("snapshots preserve their original size; omit cpu and memory_size")
+            options["size"] = (
+                UNSET if cpu is UNSET else cpu_count(cpu),
+                UNSET if memory is UNSET else memory_mb(memory),
+            )
+    return options
 
 
 def _backend(client, action):
@@ -452,6 +463,9 @@ def _backend(client, action):
 def invoke(cls, action, arguments):
     options = _arguments(cls._client, action, arguments)
     try:
+        from . import _profile_operations
+        if _profile_operations.handles(cls._client, action, options):
+            return _profile_operations.call(cls, action, options, asynchronous=False)
         return _backend(cls._client, action).call(cls, action, options)
     except httpx.TransportError as error:
         raise CloudApiError(message="Cloud request transport failed", cause=error) from None
@@ -460,6 +474,9 @@ def invoke(cls, action, arguments):
 async def invoke_async(cls, action, arguments):
     options = _arguments(cls._client, action, arguments)
     try:
+        from . import _profile_operations
+        if _profile_operations.handles(cls._client, action, options):
+            return await _profile_operations.call(cls, action, options, asynchronous=True)
         return await _backend(cls._client, action).call_async(cls, action, options)
     except httpx.TransportError as error:
         raise CloudApiError(message="Cloud request transport failed", cause=error) from None

@@ -33,6 +33,8 @@ finally:
 
 支持完整暂停的实例可以用 `sb.pause()` 暂停，用 `sb.connect()` 恢复。恢复后可以继续读取原来的文件。[Sandbox 状态](sandbox-states.md)
 
+要用同一个镜像准备多个 CPU 和内存组合，可以在创建模板时设置默认规格，并在启动实例时选档。[创建多规格模板](template-profiles.md)
+
 ## 从快照恢复文件
 
 此例需要仍在运行且支持快照的 MicroSandbox 实例 `sb`。`marker` 填新的快照名，`team_name` 填实例所属团队的名称。创建和读取快照需要有 `sandbox:CreateSnapshot` 和 `sandbox:GetSnapshot` 权限的 RAM 身份。

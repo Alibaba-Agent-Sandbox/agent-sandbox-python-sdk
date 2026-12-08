@@ -502,6 +502,8 @@ class Sandbox:
         volume_mounts: Union[List[SandboxVolumeMountOptions], UnsetType] = UNSET,
         sandbox_id: Union[str, UnsetType] = UNSET,
         layer_template_mounts: Union[List[LayerTemplateMountOptions], UnsetType] = UNSET,
+        cpu: Union[float, UnsetType] = UNSET,
+        memory_size: Union[int, UnsetType] = UNSET,
         request_timeout: Optional[float] = None,
         api_headers: Optional[Dict[str, str]] = None,
     ) -> Self:
@@ -624,6 +626,8 @@ class AsyncSandbox:
         volume_mounts: Union[List[SandboxVolumeMountOptions], UnsetType] = UNSET,
         sandbox_id: Union[str, UnsetType] = UNSET,
         layer_template_mounts: Union[List[LayerTemplateMountOptions], UnsetType] = UNSET,
+        cpu: Union[float, UnsetType] = UNSET,
+        memory_size: Union[int, UnsetType] = UNSET,
         request_timeout: Optional[float] = None,
         api_headers: Optional[Dict[str, str]] = None,
     ) -> Self:

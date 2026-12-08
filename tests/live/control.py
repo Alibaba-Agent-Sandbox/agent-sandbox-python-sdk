@@ -299,7 +299,7 @@ async def owned_template(calls):
     try:
         result = await calls.call("Template.create", stage="create-owned", team_id=team, name=name,
                                   resource_tags=tags, build_config={"image": image, "os_type": "linux-amd64"},
-                                  runtime_config={"cpu": 2, "memory_size": 2048})
+                                  runtime_config={"memory_size": 2048})
         if result is not None:
             receipt_id = result.template.template_id
         for delay in (0, 2, 4, 8, 15, 30, 60):
@@ -311,7 +311,7 @@ async def owned_template(calls):
                 require(receipt_id is None or receipt_id == template_id)
                 if row.status.state == "ready":
                     break
-                require(row.status.state != "failed")
+                require(row.status.state != "error")
         else:
             raise RuntimeError("the tagged template did not become ready")
         args = {"team_id": team, "template_id": template_id}

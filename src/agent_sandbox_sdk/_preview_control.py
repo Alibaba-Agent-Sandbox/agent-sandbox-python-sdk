@@ -13,6 +13,7 @@ from ._common import UNSET
 from ._control import CloudApiError, CloudResponseContractError, _metadata, _snake, preview_model
 from ._data import _header_text
 from ._preview_keys import PreviewTeamKeys
+from ._template_sizes import looks_managed, select_template
 from ._transport import PreviewUnsupportedError, _client_timeout, _endpoint_url, _headers, _path_segment, _result
 
 
@@ -321,7 +322,19 @@ class CurrentSandboxApi:
             while pages.has_next:
                 matches.update(_matching_templates(pages.next_items(), options["body"]["templateName"]))
             request["json"]["templateID"] = _physical_template_id(matches)
+        if "size" in options:
+            item = cls._client.Template.get_info(
+                request["json"]["templateID"], team_id=team, request_timeout=options["request_timeout"])
+            if looks_managed(item.template.name) and cls._client._profile_store is None:
+                raise PreviewUnsupportedError(action, "configure the Team's template_profile_store to verify this size")
+            if item.template.profiles is not UNSET:
+                raise ValueError("template ownership changed during size selection; look up the original ID again")
+            request["json"]["templateID"] = _template_source(select_template(
+                item.template, *options["size"], launching=True))
         request["headers"]["X-API-Key"] = self._key or self._keys.get(team, request_timeout=options["request_timeout"])
+        return self.send_prepared(cls, action, options, request, timeout)
+
+    def send_prepared(self, cls, action, options, request, timeout):
         with httpx.Client(timeout=timeout, follow_redirects=False) as client:
             response = client.send(httpx.Request(**request))
         return self._finish(cls, action, options, response)
@@ -334,7 +347,19 @@ class CurrentSandboxApi:
             while pages.has_next:
                 matches.update(_matching_templates(await pages.next_items(), options["body"]["templateName"]))
             request["json"]["templateID"] = _physical_template_id(matches)
+        if "size" in options:
+            item = await cls._client.AsyncTemplate.get_info(
+                request["json"]["templateID"], team_id=team, request_timeout=options["request_timeout"])
+            if looks_managed(item.template.name) and cls._client._profile_store is None:
+                raise PreviewUnsupportedError(action, "configure the Team's template_profile_store to verify this size")
+            if item.template.profiles is not UNSET:
+                raise ValueError("template ownership changed during size selection; look up the original ID again")
+            request["json"]["templateID"] = _template_source(select_template(
+                item.template, *options["size"], launching=True))
         request["headers"]["X-API-Key"] = self._key or await self._keys.get_async(team, request_timeout=options["request_timeout"])
+        return await self.send_prepared_async(cls, action, options, request, timeout)
+
+    async def send_prepared_async(self, cls, action, options, request, timeout):
         async with httpx.AsyncClient(timeout=timeout, follow_redirects=False) as client:
             response = await client.send(httpx.Request(**request))
         return self._finish(cls, action, options, response)
@@ -379,6 +404,8 @@ class CurrentSandboxApi:
                         and all(payload.get(key) in (None, path["teamId"]) for key in ("teamID", "teamId"))):
                     # Never identify another Team's resource as a cleanup candidate.
                     error.sandbox_id = sid
+                    if isinstance(payload.get("templateID"), str):
+                        error.template_id = payload["templateID"]
                 raise error from None
         if action == "AllocateSandboxL4Endpoint":
             if status != 200:
