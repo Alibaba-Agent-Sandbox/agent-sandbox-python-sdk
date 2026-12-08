@@ -121,12 +121,16 @@ def _record(row, kind):
     return data
 
 
-def _detail(action, request, response):
+def _detail(action, request, response, *, has_profile_store=False):
     metadata, row = native_payload("GetTemplate", response)
     _identify(row, request["query"]["teamID"], request["path"]["templateID"], metadata)
     kind = _kind(row)
     if kind is None:
         raise PreviewUnsupportedError(action, "this ordinary template cannot be identified as second generation")
+    if action in ("UpdateTemplate", "DeleteTemplate") and kind == "default" and not has_profile_store:
+        from ._template_sizes import looks_managed
+        if looks_managed(row.get("name")):
+            raise PreviewUnsupportedError(action, "configure the Team's template_profile_store to check this template's membership")
     if action == "UpdateTemplate" and kind == "layer":
         raise PreviewUnsupportedError(action, "Layer templates cannot be updated")
     if action == "GetTemplate":
@@ -194,7 +198,8 @@ def call(cls, action, options):
             if page is not None:
                 return page
     if action != "CreateTemplate":
-        detail = _detail(action, request, send("GetTemplate", **{**request, "body": UNSET}))
+        detail = _detail(action, request, send("GetTemplate", **{**request, "body": UNSET}),
+                         has_profile_store=cls._client._profile_store is not None)
         if action == "GetTemplate":
             return detail
     return _write_result(action, request, send(action, **request))
@@ -210,7 +215,8 @@ async def call_async(cls, action, options):
             if page is not None:
                 return page
     if action != "CreateTemplate":
-        detail = _detail(action, request, await send("GetTemplate", **{**request, "body": UNSET}))
+        detail = _detail(action, request, await send("GetTemplate", **{**request, "body": UNSET}),
+                         has_profile_store=cls._client._profile_store is not None)
         if action == "GetTemplate":
             return detail
     return _write_result(action, request, await send(action, **request))

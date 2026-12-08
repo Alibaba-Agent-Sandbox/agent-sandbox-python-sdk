@@ -9,11 +9,13 @@ from typing import Optional
 from alibabacloud_credentials.client import Client as CredentialClient
 
 from . import _resources as resources
-from ._common import UNSET
+from ._common import UNSET, UnsetType
 from ._control import CloudResponseContractError
 from ._data import AsyncSandboxData, SandboxData
 from ._models import SandboxConnectionResult
 from ._preview_control import CurrentSandboxApi
+from ._profile_operations import AsyncTemplateOperation, TemplateOperation, get_operation, resolve_id
+from ._profile_registry import TemplateProfileStore
 from ._recipe import TemplateBuilder
 from ._transport import Transport
 
@@ -92,11 +94,30 @@ for handle, controls in ((Sandbox, resources.Sandbox), (AsyncSandbox, resources.
 
 
 class _Template(TemplateBuilder, resources.Template):
-    pass
+    @classmethod
+    def get_operation(cls, operation_id: Optional[str] = None, *, team_id: str, client_token: Optional[str] = None,
+                      request_timeout: Optional[float] = None, api_headers: Optional[dict[str, str]] = None) -> TemplateOperation:
+        return get_operation(cls, operation_id, team_id, client_token, request_timeout, api_headers, asynchronous=False)
+
+    @classmethod
+    def resolve_id(cls, template_id: str, *, team_id: str, cpu: float | UnsetType = UNSET,
+                   memory_size: int | UnsetType = UNSET, request_timeout: Optional[float] = None,
+                   api_headers: Optional[dict[str, str]] = None) -> str:
+        """Return the physical template ID for a size without creating an instance."""
+        return resolve_id(cls, template_id, team_id, cpu, memory_size, request_timeout, api_headers, asynchronous=False)
 
 
 class _AsyncTemplate(TemplateBuilder, resources.AsyncTemplate):
-    pass
+    @classmethod
+    async def get_operation(cls, operation_id: Optional[str] = None, *, team_id: str, client_token: Optional[str] = None,
+                            request_timeout: Optional[float] = None, api_headers: Optional[dict[str, str]] = None) -> AsyncTemplateOperation:
+        return await get_operation(cls, operation_id, team_id, client_token, request_timeout, api_headers, asynchronous=True)
+
+    @classmethod
+    async def resolve_id(cls, template_id: str, *, team_id: str, cpu: float | UnsetType = UNSET,
+                         memory_size: int | UnsetType = UNSET, request_timeout: Optional[float] = None,
+                         api_headers: Optional[dict[str, str]] = None) -> str:
+        return await resolve_id(cls, template_id, team_id, cpu, memory_size, request_timeout, api_headers, asynchronous=True)
 
 
 class AgentSandbox:
@@ -127,7 +148,9 @@ class AgentSandbox:
         api_headers: Optional[dict[str, str]] = None,
         api_key: Optional[str] = None, api_key_team_id: Optional[str] = None,
         sandbox_endpoint: Optional[str] = None, create_api_key_if_missing: bool = False,
+        template_profile_store: Optional[TemplateProfileStore] = None,
     ) -> None:
+        self._profile_store = template_profile_store
         self._transport = Transport(endpoint, credential)
         self._request_timeout = request_timeout
         self._api_headers = dict(api_headers or {})

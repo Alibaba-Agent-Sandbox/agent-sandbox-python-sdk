@@ -419,7 +419,7 @@ class KeyProbe:
             try:
                 created = await resolve(api.create(name, team_id=self.team_id, resource_tags=tags,
                     build_config={"image": self.gen2_image, "os_type": "linux-amd64"},
-                    runtime_config={"cpu": 2, "memory_size": 2048}))
+                    runtime_config={"memory_size": 2048}))
             except CloudApiError as error:
                 if error.status_code in {400, 401, 403, 404, 409, 422}:
                     submitted = False
@@ -432,7 +432,7 @@ class KeyProbe:
                 row = await lookup()
                 if row is None:
                     return False
-                require(row.template_id == receipt_id and row.status.state != "failed",
+                require(row.template_id == receipt_id and row.status.state != "error",
                         "template identity changed or build failed")
                 return row.status.state == "ready"
 

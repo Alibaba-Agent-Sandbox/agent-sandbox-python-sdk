@@ -1,0 +1,1424 @@
+{
+  "date_utc": "2026-12-08",
+  "language": "python",
+  "version": "0.0.1-preview",
+  "region": "cn-hangzhou",
+  "artifacts": {
+    "final": {
+      "runtime_files": 28,
+      "runtime_tree_sha256": "34ecb7c3a1b50f415b8d785daad9da76ad798396467ac2d82364608cb2a16173",
+      "wheel_sha256": "3f5b03aa0255cc374ead7771165d902fc4fe8ce02560041c2a47975bec4a949c",
+      "python": "3.12.15"
+    },
+    "happy_path_wheel_sha256": "b2f165b7485ec9ad8a0a0ad680e73ae4e900407e901fa17fa32f60c5fd9853c9",
+    "earlier_python_wheel_sha256": [
+      "443eb390871b46d9b20e2f407414fa1e0248eba0eb72286cbd4d163e21bad89b",
+      "251732acf00ffec25e6d8346afdd7501cda32b33704c3efe0e9ad41b09e9bc3e"
+    ],
+    "delta_from_happy_path_wheel": [
+      "agent_sandbox_sdk/_profile_operations.py"
+    ]
+  },
+  "source_digest": "SHA-256 of the sorted UTF-8 file records: relative path, NUL, lowercase file SHA-256, LF. Python paths are wheel members under agent_sandbox_sdk/ and were compared to the checkout. Go files came from go list -deps for the SDK packages used by the verifier plus go.mod and go.sum. The Go executable digest identifies the verifier.",
+  "live_services": [
+    "Alibaba Cloud Sandbox POP template operations",
+    "Team-scoped Sandbox lifecycle",
+    "Protected envd command execution",
+    "A temporary SQLite CAS service in an owned, protected cloud Sandbox. Independent Python and Go processes communicated with it via HTTPS."
+  ],
+  "store_probe": {
+    "anonymous_http": 403,
+    "incorrect_app_auth_http": 403,
+    "python_initial_write_revision": 1,
+    "go_rejected_stale_revision": true,
+    "python_observed_final_revision": 2,
+    "final_value_utf8": "go",
+    "tablestore_list_instances_http": 200,
+    "visible_hangzhou_tablestore_instances": 0
+  },
+  "runs": {
+    "three_sizes_go_created": "Go submitted the original creation. First build independently read ready on all three physical templates.",
+    "four_sizes": "Python selected 1 vCPU and 2048 MB at template creation. First build independently read ready on all four. Both languages replayed the other SDK's token in these runs.",
+    "final_pair": "Final Go SDK and the happy-path Python wheel each launched a distinct, protected instance from one three-size template. Both clients paged the same two simultaneously running instances.",
+    "interrupted_delete": "A verification-only client refused a registry claim before forwarding it after one real child delete. All provider reads/deletes and recovery used the actual cloud services.",
+    "interrupted_create": "A verification-only client interrupted the second registry claim before any second physical create. Each language cancelled a separate original request, each with one real native template.",
+    "final_wheel": "Python revalidated the final wheel against live resources after its change to incomplete-operation details.",
+    "final_mode_sync": "Independent sync process loaded the final wheel, created a protected business Sandbox, and used a 4-size template. The initial physical template creation in the separate cancel case was deliberately prevented by rejecting its first registry claim.",
+    "final_mode_async": "Independent async process loaded the final wheel, created a protected business Sandbox, and used a 3-size template. The initial physical template creation in the separate cancel case was deliberately prevented by rejecting its first registry claim."
+  },
+  "method_results": [
+    {
+      "run": "four_sizes",
+      "method": "client.Template.create",
+      "input": {
+        "team_id": "<team-id>",
+        "client_token": "<client-token>",
+        "name": "<logical-name>",
+        "runtime_config": {
+          "cpu": 1,
+          "memory_size": 2048
+        },
+        "build_config": {
+          "image": "<existing-image>",
+          "os_type": "linux-amd64"
+        },
+        "resource_tags": [
+          {
+            "tag_key": "sdk-multisize-test",
+            "tag_value": "<unique-tag>"
+          }
+        ]
+      },
+      "observed_output": {
+        "type": "TemplateCreateResult",
+        "code": "200",
+        "message": "success",
+        "template": {
+          "template_id": "<default-id>",
+          "name": "<logical-name>"
+        }
+      },
+      "independent_check": {
+        "physical_count": 4,
+        "all_states": "ready",
+        "sizes_vcpu_mb": [
+          [
+            1,
+            2048
+          ],
+          [
+            2,
+            4096
+          ],
+          [
+            4,
+            8192
+          ],
+          [
+            8,
+            16384
+          ]
+        ],
+        "default_name_suffix": "_d",
+        "same_token_replay_by_go": true
+      }
+    },
+    {
+      "run": "three_sizes_go_created",
+      "method": "client.Template.create",
+      "input": {
+        "team_id": "<team-id>",
+        "client_token": "<client-token>",
+        "name": "<logical-name>",
+        "runtime_config": {
+          "cpu": 2,
+          "memory_size": 4096
+        },
+        "build_config": {
+          "image": "<existing-image>",
+          "os_type": "linux-amd64"
+        },
+        "resource_tags": [
+          {
+            "tag_key": "sdk-multisize-test",
+            "tag_value": "<unique-tag>"
+          }
+        ]
+      },
+      "observed_output": {
+        "template.template_id": "<default-id>"
+      },
+      "independent_check": {
+        "existing_native_ids_unchanged": 3,
+        "same_token_replay": true
+      }
+    },
+    {
+      "run": "four_sizes",
+      "method": "client.Template.get_info",
+      "input": {
+        "team_id": "<team-id>",
+        "template_id": "<default-id>"
+      },
+      "observed_output": {
+        "template_id": "<default-id>",
+        "name": "<logical-name>",
+        "management": {
+          "state": "active"
+        },
+        "profiles": [
+          {
+            "cpu": 1,
+            "memory_size": 2048,
+            "template_id": "<default-id>",
+            "operation_state": "done",
+            "status": {
+              "state": "ready"
+            }
+          },
+          {
+            "cpu": 2,
+            "memory_size": 4096,
+            "template_id": "<id-2c>",
+            "operation_state": "done",
+            "status": {
+              "state": "ready"
+            }
+          },
+          {
+            "cpu": 4,
+            "memory_size": 8192,
+            "template_id": "<physical-4c-id>",
+            "operation_state": "done",
+            "status": {
+              "state": "ready"
+            }
+          },
+          {
+            "cpu": 8,
+            "memory_size": 16384,
+            "template_id": "<id-8c>",
+            "operation_state": "done",
+            "status": {
+              "state": "ready"
+            }
+          }
+        ]
+      }
+    },
+    {
+      "run": "four_sizes",
+      "method": "client.AsyncTemplate.get_info",
+      "input": {
+        "template_id": "<physical-4c-id>",
+        "team_id": "<team-id>"
+      },
+      "observed_output": {
+        "template.template_id": "<default-id>",
+        "template.name": "<logical-name>",
+        "length(template.profiles)": 4
+      }
+    },
+    {
+      "run": "four_sizes",
+      "method": "client.AsyncTemplate.list(...).next_items()",
+      "input": {
+        "team_id": "<team-id>",
+        "resource_tags": [
+          {
+            "tag_key": "sdk-multisize-test",
+            "tag_value": "<unique-tag>"
+          }
+        ]
+      },
+      "observed_output": [
+        {
+          "template_id": "<default-id>"
+        }
+      ],
+      "independent_check": {
+        "native_rows_matching_tags": 4
+      }
+    },
+    {
+      "run": "four_sizes",
+      "method": "client.AsyncTemplate.resolve_id",
+      "input": {
+        "template_id": "<physical-4c-id>",
+        "team_id": "<team-id>"
+      },
+      "observed_output": "<default-id>"
+    },
+    {
+      "run": "four_sizes",
+      "method": "client.AsyncTemplate.resolve_id",
+      "input": {
+        "team_id": "<team-id>",
+        "template_id": "<default-id>",
+        "cpu": 4,
+        "memory_size": 8192
+      },
+      "observed_output": "<physical-4c-id>"
+    },
+    {
+      "run": "four_sizes",
+      "method": "client.Template.get_operation",
+      "input": {
+        "team_id": "<team-id>",
+        "client_token": "<client-token>"
+      },
+      "observed_output": {
+        "result_type": "TemplateOperation",
+        "state": "active",
+        "client_token": "<token>",
+        "members": [
+          {
+            "cpu": 1,
+            "memory_size": 2048,
+            "template_id": "<default-id>",
+            "operation_state": "done"
+          },
+          {
+            "cpu": 2,
+            "memory_size": 4096,
+            "template_id": "<id-2c>",
+            "operation_state": "done"
+          },
+          {
+            "cpu": 4,
+            "memory_size": 8192,
+            "template_id": "<physical-4c-id>",
+            "operation_state": "done"
+          },
+          {
+            "cpu": 8,
+            "memory_size": 16384,
+            "template_id": "<id-8c>",
+            "operation_state": "done"
+          }
+        ]
+      }
+    },
+    {
+      "run": "four_sizes",
+      "method": "client.AsyncTemplate.get_operation",
+      "input": {
+        "team_id": "<team-id>",
+        "client_token": "<client-token>"
+      },
+      "observed_output": {
+        "members[0].template_id": "<default-id>"
+      }
+    },
+    {
+      "run": "four_sizes",
+      "method": "client.Sandbox.create",
+      "input": {
+        "team_id": "<team-id>",
+        "template_id": "<physical-4c-id>",
+        "timeout": 180,
+        "network": {
+          "allow_public_traffic": false
+        },
+        "metadata": {
+          "multi-profile-test": "<owned-sandbox-marker>"
+        }
+      },
+      "observed_output": {
+        "sandbox_id": "<python-instance>",
+        "result.sandbox.template_id": "<default-id>"
+      },
+      "independent_check": {
+        "native.cpu": 1,
+        "native.extra_fields.memoryMB": 2048
+      }
+    },
+    {
+      "run": "four_sizes",
+      "method": "sb.commands.run",
+      "input": {
+        "command": "printf python-profile-ready"
+      },
+      "observed_output": {
+        "stdout": "python-profile-ready",
+        "exit_code": 0
+      }
+    },
+    {
+      "run": "four_sizes",
+      "method": "client.Sandbox.connect",
+      "input": {
+        "team_id": "<team-id>",
+        "sandbox_id": "<go-instance>"
+      },
+      "observed_output": {
+        "sandbox_id": "<go-instance>",
+        "result.sandbox.template_id": "<default-id>"
+      }
+    },
+    {
+      "run": "four_sizes",
+      "method": "sb.get_info",
+      "input": {
+        "bound_instance": "<python-instance>"
+      },
+      "observed_output": {
+        "template_id": "<default-id>"
+      }
+    },
+    {
+      "run": "three_sizes_go_created",
+      "method": "client.Template.update",
+      "input": {
+        "template_id": "<physical-4c-id>",
+        "team_id": "<team-id>",
+        "runtime_config": {
+          "allow_internet_access": false
+        }
+      },
+      "observed_output": {
+        "call_completed": true
+      },
+      "independent_check": {
+        "physical_allow_internet_access": [
+          false,
+          false,
+          false
+        ]
+      }
+    },
+    {
+      "run": "three_sizes_go_created",
+      "method": "client.Template.delete",
+      "input": {
+        "template_id": "<physical-4c-id>",
+        "team_id": "<team-id>"
+      },
+      "observed_output": {
+        "call_completed": true
+      },
+      "independent_check": {
+        "native_detail_status": [
+          404,
+          404,
+          404
+        ],
+        "native_tagged_rows": []
+      }
+    },
+    {
+      "run": "final_pair",
+      "method": "client.AsyncSandbox.create",
+      "input": {
+        "team_id": "<team-id>",
+        "template_name": "<logical-name>",
+        "timeout": 240,
+        "network": {
+          "allow_public_traffic": false
+        },
+        "metadata": {
+          "multi-profile-test": "<owned-sandbox-marker>"
+        }
+      },
+      "observed_output": {
+        "sandbox_id": "<python-instance>",
+        "result.sandbox.template_id": "<default-id>"
+      },
+      "independent_check": {
+        "native.cpu": 2,
+        "native.extra_fields.memoryMB": 4096
+      }
+    },
+    {
+      "run": "final_pair",
+      "method": "sb.commands.run (async)",
+      "input": {
+        "command": "printf final-python-ready",
+        "timeout": 10,
+        "request_timeout": 10
+      },
+      "observed_output": {
+        "stdout": "final-python-ready",
+        "exit_code": 0
+      }
+    },
+    {
+      "run": "final_pair",
+      "method": "client.AsyncSandbox.list(...).next_items()",
+      "input": {
+        "team_id": "<team-id>",
+        "template_id": "<default-id>",
+        "max_results": 1,
+        "state": [
+          "running"
+        ]
+      },
+      "observed_output": {
+        "page_lengths": [
+          1,
+          1,
+          0
+        ],
+        "sandbox_ids_as_set": [
+          "<go-instance>",
+          "<python-instance>"
+        ],
+        "item.template_id_by_nonempty_page": [
+          "<default-id>",
+          "<default-id>"
+        ],
+        "exhausted": true
+      }
+    },
+    {
+      "run": "final_pair",
+      "method": "client.AsyncSandbox.connect",
+      "input": {
+        "team_id": "<team-id>",
+        "sandbox_id": "<go-instance>"
+      },
+      "observed_output": {
+        "sandbox_id": "<go-instance>",
+        "result.sandbox.template_id": "<default-id>"
+      }
+    },
+    {
+      "run": "final_pair",
+      "method": "sb.get_info (async)",
+      "input": {
+        "bound_instance": "<go-instance>"
+      },
+      "observed_output": {
+        "sandbox_id": "<go-instance>"
+      }
+    },
+    {
+      "run": "final_pair",
+      "method": "sb.kill (async)",
+      "input": {
+        "bound_instance": "<python-instance>"
+      },
+      "observed_output": {},
+      "independent_check": {
+        "native_detail_status": 404
+      }
+    },
+    {
+      "run": "final_pair",
+      "method": "client.AsyncTemplate.update",
+      "input": {
+        "template_id": "<physical-4c-id>",
+        "team_id": "<team-id>",
+        "runtime_config": {
+          "allow_internet_access": false
+        }
+      },
+      "observed_output": {
+        "call_completed": true
+      },
+      "independent_check": {
+        "physical_allow_internet_access": [
+          false,
+          false,
+          false
+        ]
+      }
+    },
+    {
+      "run": "interrupted_delete",
+      "method": "client.Template.get_info",
+      "input": {
+        "team_id": "<team-id>",
+        "template_id": "<already-deleted-physical-id>"
+      },
+      "observed_output": {
+        "template.template_id": "<default-id>",
+        "template.management.state": "deleting"
+      },
+      "independent_check": {
+        "native_members_present": [
+          true,
+          false,
+          true,
+          true
+        ],
+        "missing_member_http_status": 404
+      }
+    },
+    {
+      "run": "interrupted_delete",
+      "method": "client.Template.get_operation",
+      "input": {
+        "team_id": "<team-id>",
+        "operation_id": "<current-operation-id>"
+      },
+      "observed_output": {
+        "state": "deleting",
+        "member_states": [
+          "pending",
+          "done",
+          "pending",
+          "pending"
+        ]
+      }
+    },
+    {
+      "run": "interrupted_delete",
+      "method": "TemplateOperation.resume",
+      "input": {
+        "bound_operation": "<current-operation-id>",
+        "prior_state": "deleted"
+      },
+      "observed_output": {
+        "type": "OperationSuccessResult",
+        "code": "200",
+        "message": "success"
+      },
+      "independent_check": {
+        "native_detail_status": [
+          404,
+          404,
+          404,
+          404
+        ]
+      }
+    },
+    {
+      "run": "interrupted_create",
+      "method": "client.AsyncTemplate.create",
+      "input": {
+        "team_id": "<team-id>",
+        "client_token": "<client-token>",
+        "name": "<logical-name>",
+        "runtime_config": {
+          "cpu": 2,
+          "memory_size": 4096
+        },
+        "build_config": {
+          "image": "<existing-image>",
+          "os_type": "linux-amd64"
+        },
+        "resource_tags": [
+          {
+            "tag_key": "sdk-multisize-test",
+            "tag_value": "<unique-tag>"
+          }
+        ]
+      },
+      "observed_output": {
+        "exception": "TemplateOperationIncomplete",
+        "operation_id": "<current-operation-id>"
+      },
+      "independent_check": {
+        "native_template_count": 1
+      }
+    },
+    {
+      "run": "interrupted_create",
+      "method": "AsyncTemplateOperation.cancel",
+      "input": {
+        "bound_operation": "<current-operation-id>"
+      },
+      "observed_output": {
+        "type": "OperationSuccessResult",
+        "code": "200",
+        "message": "success"
+      },
+      "independent_check": {
+        "before": [
+          "done",
+          "pending",
+          "pending"
+        ],
+        "after": "cancelled",
+        "native_detail_status": 404
+      }
+    },
+    {
+      "run": "final_wheel",
+      "method": "client.Template.get_info",
+      "input": {
+        "team_id": "<team-id>",
+        "template_id": "<existing-single-id>"
+      },
+      "observed_output": {
+        "template.template_id": "<existing-single-id>",
+        "template.status.state": "ready"
+      }
+    },
+    {
+      "run": "final_wheel",
+      "method": "client.Template.get_operation",
+      "input": {
+        "team_id": "<team-id>",
+        "operation_id": "<current-operation-id>"
+      },
+      "observed_output": {
+        "state": "deleted",
+        "member_count": 3
+      }
+    },
+    {
+      "run": "final_wheel",
+      "method": "client.Sandbox.connect + sb.commands.run",
+      "input": {
+        "team_id": "<team-id>",
+        "sandbox_id": "<cas-instance>",
+        "command": "printf final-wheel-ready"
+      },
+      "observed_output": {
+        "same_instance": true,
+        "stdout": "final-wheel-ready",
+        "exit_code": 0
+      }
+    },
+    {
+      "run": "final_mode_sync",
+      "method": "client.Template.create",
+      "input": {
+        "team_id": "<team-id>",
+        "name": "<logical-name>",
+        "client_token": "<client-token>",
+        "runtime_config": {
+          "cpu": 1,
+          "memory_size": 2048
+        },
+        "build_config": {
+          "image": "<existing-image>",
+          "os_type": "linux-amd64"
+        },
+        "resource_tags": [
+          {
+            "tag_key": "sdk-multisize-test",
+            "tag_value": "<unique-tag>"
+          }
+        ]
+      },
+      "observed_output": {
+        "type": "TemplateCreateResult",
+        "code": "200",
+        "message": "success",
+        "request_id": "<request-id>",
+        "template": {
+          "template_id": "<default-id>",
+          "name": "<logical-name>"
+        }
+      }
+    },
+    {
+      "run": "final_mode_sync",
+      "method": "client.Template.list(...).next_items()",
+      "input": {
+        "team_id": "<team-id>",
+        "max_results": 1,
+        "resource_tags": [
+          {
+            "tag_key": "sdk-multisize-test",
+            "tag_value": "<unique-tag>"
+          }
+        ]
+      },
+      "observed_output": {
+        "page_lengths": [
+          1
+        ],
+        "items": [
+          {
+            "type": "TemplateInfo",
+            "template_id": "<default-id>",
+            "name": "<logical-name>"
+          }
+        ]
+      },
+      "independent_check": {
+        "native_matching_physical_count": 4
+      }
+    },
+    {
+      "run": "final_mode_sync",
+      "method": "client.Template.get_info",
+      "input": {
+        "team_id": "<team-id>",
+        "template_id": "<physical-4c-id>"
+      },
+      "observed_output": {
+        "template": {
+          "template_id": "<default-id>",
+          "name": "<logical-name>",
+          "management": {
+            "state": "active"
+          },
+          "profiles": [
+            {
+              "cpu": 1,
+              "memory_size": 2048,
+              "template_id": "<default-id>",
+              "operation_state": "done",
+              "status": {
+                "state": "ready"
+              }
+            },
+            {
+              "cpu": 2,
+              "memory_size": 4096,
+              "template_id": "<physical-2c-id>",
+              "operation_state": "done",
+              "status": {
+                "state": "ready"
+              }
+            },
+            {
+              "cpu": 4,
+              "memory_size": 8192,
+              "template_id": "<physical-4c-id>",
+              "operation_state": "done",
+              "status": {
+                "state": "ready"
+              }
+            },
+            {
+              "cpu": 8,
+              "memory_size": 16384,
+              "template_id": "<physical-8c-id>",
+              "operation_state": "done",
+              "status": {
+                "state": "ready"
+              }
+            }
+          ]
+        }
+      }
+    },
+    {
+      "run": "final_mode_sync",
+      "method": "client.Template.resolve_id",
+      "input": {
+        "team_id": "<team-id>",
+        "template_id": "<physical-4c-id>"
+      },
+      "observed_output": "<default-id>"
+    },
+    {
+      "run": "final_mode_sync",
+      "method": "client.Template.resolve_id",
+      "input": {
+        "team_id": "<team-id>",
+        "template_id": "<physical-4c-id>",
+        "cpu": 4,
+        "memory_size": 8192
+      },
+      "observed_output": "<physical-4c-id>"
+    },
+    {
+      "run": "final_mode_sync",
+      "method": "client.Template.get_operation",
+      "input": {
+        "team_id": "<team-id>",
+        "client_token": "<client-token>"
+      },
+      "observed_output": {
+        "type": "TemplateOperation",
+        "operation_id": "<creation-id>",
+        "state": "active",
+        "members": [
+          {
+            "cpu": 1,
+            "memory_size": 2048,
+            "template_id": "<default-id>",
+            "operation_state": "done"
+          },
+          {
+            "cpu": 2,
+            "memory_size": 4096,
+            "template_id": "<physical-2c-id>",
+            "operation_state": "done"
+          },
+          {
+            "cpu": 4,
+            "memory_size": 8192,
+            "template_id": "<physical-4c-id>",
+            "operation_state": "done"
+          },
+          {
+            "cpu": 8,
+            "memory_size": 16384,
+            "template_id": "<physical-8c-id>",
+            "operation_state": "done"
+          }
+        ]
+      }
+    },
+    {
+      "run": "final_mode_sync",
+      "method": "TemplateOperation.resume",
+      "input": {
+        "bound_operation": "<creation-id>",
+        "arguments": []
+      },
+      "observed_output": {
+        "type": "TemplateCreateResult",
+        "code": "200",
+        "message": "success",
+        "request_id": "<request-id>",
+        "template": {
+          "template_id": "<default-id>",
+          "name": "<logical-name>"
+        }
+      },
+      "independent_check": {
+        "physical_ids_unchanged": 4
+      }
+    },
+    {
+      "run": "final_mode_sync",
+      "method": "client.Sandbox.create",
+      "input": {
+        "team_id": "<team-id>",
+        "template_id": "<physical-4c-id>",
+        "cpu": 4,
+        "memory_size": 8192,
+        "timeout": 240,
+        "network": {
+          "allow_public_traffic": false
+        },
+        "metadata": {
+          "multi-profile-test": "<owned-sandbox-marker>"
+        }
+      },
+      "observed_output": {
+        "type": "Sandbox",
+        "sandbox_id": "<instance-id>",
+        "result.sandbox.template_id": "<default-id>"
+      },
+      "independent_check": {
+        "native.cpu": 4,
+        "native.extra_fields.memoryMB": 8192
+      }
+    },
+    {
+      "run": "final_mode_sync",
+      "method": "client.Sandbox.list(...).next_items()",
+      "input": {
+        "team_id": "<team-id>",
+        "template_id": "<physical-4c-id>",
+        "state": [
+          "running"
+        ],
+        "max_results": 1
+      },
+      "observed_output": {
+        "page_lengths": [
+          1,
+          0
+        ],
+        "items": [
+          {
+            "type": "SandboxInfo",
+            "sandbox_id": "<instance-id>",
+            "template_id": "<default-id>",
+            "state": "running"
+          }
+        ]
+      }
+    },
+    {
+      "run": "final_mode_sync",
+      "method": "client.Sandbox.get_info",
+      "input": {
+        "sandbox_id": "<instance-id>",
+        "team_id": "<team-id>"
+      },
+      "observed_output": {
+        "type": "SandboxInfo",
+        "sandbox_id": "<instance-id>",
+        "template_id": "<default-id>",
+        "state": "running"
+      }
+    },
+    {
+      "run": "final_mode_sync",
+      "method": "client.Sandbox.connect",
+      "input": {
+        "sandbox_id": "<instance-id>",
+        "team_id": "<team-id>"
+      },
+      "observed_output": {
+        "type": "Sandbox",
+        "sandbox_id": "<instance-id>",
+        "result.sandbox.template_id": "<default-id>"
+      }
+    },
+    {
+      "run": "final_mode_sync",
+      "method": "client.Sandbox.commands.run",
+      "input": {
+        "command": "printf sync-final-methods",
+        "timeout": 12,
+        "request_timeout": 12
+      },
+      "observed_output": {
+        "stdout": "sync-final-methods",
+        "stderr": "",
+        "exit_code": 0
+      }
+    },
+    {
+      "run": "final_mode_sync",
+      "method": "client.Sandbox.kill",
+      "input": {
+        "sandbox_id": "<instance-id>",
+        "team_id": "<team-id>"
+      },
+      "observed_output": {},
+      "independent_check": {
+        "return_type": "OperationSuccessResult",
+        "native_detail_status": 404
+      }
+    },
+    {
+      "run": "final_mode_sync",
+      "method": "client.Template.update",
+      "input": {
+        "team_id": "<team-id>",
+        "template_id": "<physical-4c-id>",
+        "runtime_config": {
+          "allow_internet_access": false
+        }
+      },
+      "observed_output": {
+        "type": "TemplateUpdateResult",
+        "code": "200",
+        "message": "success",
+        "request_id": "<request-id>",
+        "template": {
+          "template_id": "<default-id>",
+          "name": "<logical-name>"
+        }
+      },
+      "independent_check": {
+        "physical_allow_internet_access": [
+          false,
+          false,
+          false,
+          false
+        ]
+      }
+    },
+    {
+      "run": "final_mode_sync",
+      "method": "client.Template.delete",
+      "input": {
+        "team_id": "<team-id>",
+        "template_id": "<physical-4c-id>"
+      },
+      "observed_output": {
+        "type": "OperationSuccessResult",
+        "code": "200",
+        "message": "success",
+        "request_id": "<request-id>"
+      },
+      "independent_check": {
+        "native_detail_status": [
+          404,
+          404,
+          404,
+          404
+        ],
+        "native_tagged_rows": []
+      }
+    },
+    {
+      "run": "final_mode_sync",
+      "method": "TemplateOperation.cancel",
+      "input": {
+        "bound_operation": "<creation-id>",
+        "arguments": []
+      },
+      "observed_output": null,
+      "independent_check": {
+        "fault": "first registry claim rejected locally before submission",
+        "pending_members_before": 4,
+        "cloud_state_after": "cancelled",
+        "physical_template_count_before": 0,
+        "physical_template_count_after": 0
+      }
+    },
+    {
+      "run": "final_mode_async",
+      "method": "client.AsyncTemplate.create",
+      "input": {
+        "team_id": "<team-id>",
+        "name": "<logical-name>",
+        "client_token": "<client-token>",
+        "runtime_config": {
+          "cpu": 2,
+          "memory_size": 4096
+        },
+        "build_config": {
+          "image": "<existing-image>",
+          "os_type": "linux-amd64"
+        },
+        "resource_tags": [
+          {
+            "tag_key": "sdk-multisize-test",
+            "tag_value": "<unique-tag>"
+          }
+        ]
+      },
+      "observed_output": {
+        "type": "TemplateCreateResult",
+        "code": "200",
+        "message": "success",
+        "request_id": "<request-id>",
+        "template": {
+          "template_id": "<default-id>",
+          "name": "<logical-name>"
+        }
+      }
+    },
+    {
+      "run": "final_mode_async",
+      "method": "client.AsyncTemplate.list(...).next_items()",
+      "input": {
+        "team_id": "<team-id>",
+        "max_results": 1,
+        "resource_tags": [
+          {
+            "tag_key": "sdk-multisize-test",
+            "tag_value": "<unique-tag>"
+          }
+        ]
+      },
+      "observed_output": {
+        "page_lengths": [
+          1
+        ],
+        "items": [
+          {
+            "type": "TemplateInfo",
+            "template_id": "<default-id>",
+            "name": "<logical-name>"
+          }
+        ]
+      },
+      "independent_check": {
+        "native_matching_physical_count": 3
+      }
+    },
+    {
+      "run": "final_mode_async",
+      "method": "client.AsyncTemplate.get_info",
+      "input": {
+        "team_id": "<team-id>",
+        "template_id": "<physical-4c-id>"
+      },
+      "observed_output": {
+        "template": {
+          "template_id": "<default-id>",
+          "name": "<logical-name>",
+          "management": {
+            "state": "active"
+          },
+          "profiles": [
+            {
+              "cpu": 2,
+              "memory_size": 4096,
+              "template_id": "<default-id>",
+              "operation_state": "done",
+              "status": {
+                "state": "ready"
+              }
+            },
+            {
+              "cpu": 4,
+              "memory_size": 8192,
+              "template_id": "<physical-4c-id>",
+              "operation_state": "done",
+              "status": {
+                "state": "ready"
+              }
+            },
+            {
+              "cpu": 8,
+              "memory_size": 16384,
+              "template_id": "<physical-8c-id>",
+              "operation_state": "done",
+              "status": {
+                "state": "ready"
+              }
+            }
+          ]
+        }
+      }
+    },
+    {
+      "run": "final_mode_async",
+      "method": "client.AsyncTemplate.resolve_id",
+      "input": {
+        "team_id": "<team-id>",
+        "template_id": "<physical-4c-id>"
+      },
+      "observed_output": "<default-id>"
+    },
+    {
+      "run": "final_mode_async",
+      "method": "client.AsyncTemplate.resolve_id",
+      "input": {
+        "team_id": "<team-id>",
+        "template_id": "<physical-4c-id>",
+        "cpu": 4,
+        "memory_size": 8192
+      },
+      "observed_output": "<physical-4c-id>"
+    },
+    {
+      "run": "final_mode_async",
+      "method": "client.AsyncTemplate.get_operation",
+      "input": {
+        "team_id": "<team-id>",
+        "client_token": "<client-token>"
+      },
+      "observed_output": {
+        "type": "AsyncTemplateOperation",
+        "operation_id": "<creation-id>",
+        "state": "active",
+        "members": [
+          {
+            "cpu": 2,
+            "memory_size": 4096,
+            "template_id": "<default-id>",
+            "operation_state": "done"
+          },
+          {
+            "cpu": 4,
+            "memory_size": 8192,
+            "template_id": "<physical-4c-id>",
+            "operation_state": "done"
+          },
+          {
+            "cpu": 8,
+            "memory_size": 16384,
+            "template_id": "<physical-8c-id>",
+            "operation_state": "done"
+          }
+        ]
+      }
+    },
+    {
+      "run": "final_mode_async",
+      "method": "AsyncTemplateOperation.resume",
+      "input": {
+        "bound_operation": "<creation-id>",
+        "arguments": []
+      },
+      "observed_output": {
+        "type": "TemplateCreateResult",
+        "code": "200",
+        "message": "success",
+        "request_id": "<request-id>",
+        "template": {
+          "template_id": "<default-id>",
+          "name": "<logical-name>"
+        }
+      },
+      "independent_check": {
+        "physical_ids_unchanged": 3
+      }
+    },
+    {
+      "run": "final_mode_async",
+      "method": "client.AsyncSandbox.create",
+      "input": {
+        "team_id": "<team-id>",
+        "template_name": "<logical-name>",
+        "timeout": 240,
+        "network": {
+          "allow_public_traffic": false
+        },
+        "metadata": {
+          "multi-profile-test": "<owned-sandbox-marker>"
+        }
+      },
+      "observed_output": {
+        "type": "AsyncSandbox",
+        "sandbox_id": "<instance-id>",
+        "result.sandbox.template_id": "<default-id>"
+      },
+      "independent_check": {
+        "native.cpu": 2,
+        "native.extra_fields.memoryMB": 4096
+      }
+    },
+    {
+      "run": "final_mode_async",
+      "method": "client.AsyncSandbox.list(...).next_items()",
+      "input": {
+        "team_id": "<team-id>",
+        "template_id": "<default-id>",
+        "state": [
+          "running"
+        ],
+        "max_results": 1
+      },
+      "observed_output": {
+        "page_lengths": [
+          1,
+          0
+        ],
+        "items": [
+          {
+            "type": "SandboxInfo",
+            "sandbox_id": "<instance-id>",
+            "template_id": "<default-id>",
+            "state": "running"
+          }
+        ]
+      }
+    },
+    {
+      "run": "final_mode_async",
+      "method": "client.AsyncSandbox.get_info",
+      "input": {
+        "sandbox_id": "<instance-id>",
+        "team_id": "<team-id>"
+      },
+      "observed_output": {
+        "type": "SandboxInfo",
+        "sandbox_id": "<instance-id>",
+        "template_id": "<default-id>",
+        "state": "running"
+      }
+    },
+    {
+      "run": "final_mode_async",
+      "method": "client.AsyncSandbox.connect",
+      "input": {
+        "sandbox_id": "<instance-id>",
+        "team_id": "<team-id>"
+      },
+      "observed_output": {
+        "type": "AsyncSandbox",
+        "sandbox_id": "<instance-id>",
+        "result.sandbox.template_id": "<default-id>"
+      }
+    },
+    {
+      "run": "final_mode_async",
+      "method": "client.AsyncSandbox.commands.run",
+      "input": {
+        "command": "printf async-final-methods",
+        "timeout": 12,
+        "request_timeout": 12
+      },
+      "observed_output": {
+        "stdout": "async-final-methods",
+        "stderr": "",
+        "exit_code": 0
+      }
+    },
+    {
+      "run": "final_mode_async",
+      "method": "client.AsyncSandbox.kill",
+      "input": {
+        "sandbox_id": "<instance-id>",
+        "team_id": "<team-id>"
+      },
+      "observed_output": {},
+      "independent_check": {
+        "return_type": "OperationSuccessResult",
+        "native_detail_status": 404
+      }
+    },
+    {
+      "run": "final_mode_async",
+      "method": "client.AsyncTemplate.update",
+      "input": {
+        "team_id": "<team-id>",
+        "template_id": "<physical-4c-id>",
+        "runtime_config": {
+          "allow_internet_access": false
+        }
+      },
+      "observed_output": {
+        "type": "TemplateUpdateResult",
+        "code": "200",
+        "message": "success",
+        "request_id": "<request-id>",
+        "template": {
+          "template_id": "<default-id>",
+          "name": "<logical-name>"
+        }
+      },
+      "independent_check": {
+        "physical_allow_internet_access": [
+          false,
+          false,
+          false
+        ]
+      }
+    },
+    {
+      "run": "final_mode_async",
+      "method": "client.AsyncTemplate.delete",
+      "input": {
+        "team_id": "<team-id>",
+        "template_id": "<physical-4c-id>"
+      },
+      "observed_output": {
+        "type": "OperationSuccessResult",
+        "code": "200",
+        "message": "success",
+        "request_id": "<request-id>"
+      },
+      "independent_check": {
+        "native_detail_status": [
+          404,
+          404,
+          404
+        ],
+        "native_tagged_rows": []
+      }
+    },
+    {
+      "run": "final_mode_async",
+      "method": "AsyncTemplateOperation.cancel",
+      "input": {
+        "bound_operation": "<creation-id>",
+        "arguments": []
+      },
+      "observed_output": null,
+      "independent_check": {
+        "fault": "first registry claim rejected locally before submission",
+        "pending_members_before": 3,
+        "cloud_state_after": "cancelled",
+        "physical_template_count_before": 0,
+        "physical_template_count_after": 0
+      }
+    }
+  ],
+  "cleanup": {
+    "active_business_sandboxes": 0,
+    "cas_before_cleanup": "healthy",
+    "families_checked": 7,
+    "known_physical_ids_404": 20,
+    "tagged_templates_remaining": 0,
+    "cas_sandbox_after_delete": 404,
+    "local_test_bearers_cleared": true,
+    "temporary_management_keys_created": 0,
+    "scope": "Original cross-language run; the final-wheel call-mode run and combined totals appear below."
+  },
+  "boundaries": [
+    "Input and output examples select the listed, observed fields. Account, resource and request identifiers, the image and test tags are redacted. Instance ID order is recorded as a set where only membership was asserted.",
+    "No Tablestore data-row operation ran against a customer table.",
+    "A pre-existing template reported ready. The first attempt to start the CAS Sandbox received HTTP 400 due to OCI pull authorization. Another pre-existing ready template started successfully.",
+    "The service did not spontaneously lose an acknowledgement in these runs. Intentional interruptions above occur at the registry boundary. No actual Packet/POP transport timeout, physical creation denial under a managed template operation, or first-build error for a managed member is claimed.",
+    "One early fixture expected create to include profiles. Another looked up a non-creation operation using the original create token. Both fixture assumptions were corrected. Returned physical IDs and unique-tag inventories were checked independently."
+  ],
+  "final_python_call_modes": {
+    "wheel_sha256": "3f5b03aa0255cc374ead7771165d902fc4fe8ce02560041c2a47975bec4a949c",
+    "private_test_store": "One additional protected cloud Sandbox served SQLite CAS. Both Python processes used the same cloud data store. The earlier Cloud CAS had already been released.",
+    "table_service": "Native Tablestore row I/O was not available. The SQLite service recorded the real POP operations.",
+    "observation": "Two template families were physically created. Two further logical creations were intentionally interrupted before their first native write to verify cancellation with zero owned physical IDs.",
+    "independent_inventory": {
+      "active_business_sandboxes": 0,
+      "business_instance_ids_404": 2,
+      "cas_before_cleanup": "healthy",
+      "families_checked": 4,
+      "known_physical_ids_404": 7,
+      "tagged_templates_remaining": 0
+    },
+    "cas_sandbox_after_delete": 404,
+    "entries_each_call_mode": 16,
+    "distinct_methods_each_call_mode": 15,
+    "repeat_case": "resolve_id with the declared size and an explicit alternate size"
+  },
+  "combined_cleanup": {
+    "logical_operation_registrations": 11,
+    "unique_physical_template_ids_independently_404": 27,
+    "unique_tags_with_remaining_templates": 0,
+    "active_owned_business_sandboxes": 0,
+    "temporary_cloud_CAS_sandboxes_released_and_independently_404": 2,
+    "management_keys_created": 0,
+    "tablestore_tables_created": 0
+  }
+}

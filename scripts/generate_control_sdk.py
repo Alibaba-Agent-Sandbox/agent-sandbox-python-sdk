@@ -276,8 +276,24 @@ class ModelWriter:
                 else:
                     anno = f"Required[{typ!r}]" if required else repr(typ)
                 lines.append(f"    {key}: {anno}")
+            if name == "TemplateInfo":
+                lines.extend([
+                    "    profiles: 'Union[List[TemplateProfileInfo], UnsetType]' = UNSET",
+                    "    management: 'Union[TemplateManagementInfo, UnsetType]' = UNSET",
+                ])
             if not fields:
                 lines.append("    pass")
+        exports.extend(["TemplateProfileErrorInfo", "TemplateProfileInfo", "TemplateManagementInfo"])
+        lines.extend([
+            "", "", "@dataclass(frozen=True, kw_only=True)", "class TemplateProfileErrorInfo:",
+            "    code: Union[str, UnsetType] = UNSET", "    request_id: Union[str, UnsetType] = UNSET",
+            "", "", "@dataclass(frozen=True, kw_only=True)", "class TemplateProfileInfo:",
+            "    cpu: int", "    memory_size: int", "    template_id: Union[str, UnsetType] = UNSET",
+            "    operation_state: str", "    status: Union[PublicTemplateStatusInfo, UnsetType] = UNSET",
+            "    error: Union[TemplateProfileErrorInfo, UnsetType] = UNSET",
+            "", "", "@dataclass(frozen=True, kw_only=True)", "class TemplateManagementInfo:",
+            "    state: str", "    operation_id: str",
+        ])
         lines.extend(["", "", "_WIRE_FIELDS = " + fmt(self.wires), "", "__all__ = " + fmt(sorted(exports)), ""])
         return "\n".join(lines)
 
@@ -358,6 +374,11 @@ def compile_sdk(contract):
             for python, (_, _, _, required) in params.items():
                 if not required:
                     args[python] = union(args[python], "UnsetType") + " = UNSET"
+            if action == "CreateSandbox":
+                # Preview selects an existing physical template locally. These
+                # options do not become parameters of the POP operation.
+                args["cpu"] = "Union[float, UnsetType] = UNSET"
+                args["memory_size"] = "Union[int, UnsetType] = UNSET"
             if action == "UpdateApiKey":
                 args["empty_body"] = "bool = False"
 

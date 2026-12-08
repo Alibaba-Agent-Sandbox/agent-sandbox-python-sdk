@@ -38,3 +38,7 @@ python tests/live/control.py --endpoint sandbox.cn-hangzhou.aliyuncs.com \
 Check the assertion and resource identity recorded for each method. An empty page can verify pagination without exercising item fields. A service rejection records the error path. A POST acknowledgement confirms acceptance, while an independent detail read, file readback or business request verifies the reported effect.
 
 To check for new or removed current-service POP operations, download the official [Sandbox 2026-08-20 catalog](https://api.aliyun.com/meta/v1/products/Sandbox/versions/2026-08-20/api-docs.json) and run `python -I tests/live/check_pop_catalog.py /path/to/api-docs.json` with the preview wheel installed. It compares the catalog with both public receivers and the private operation table, without making cloud calls. A new unclassified operation makes the check fail. Parameter alignment and service behavior have separate tests above.
+
+### 多规格模板与真实云表
+
+`SDK_LIVE_TEMPLATE_PROFILES=1 python -m pytest -q tests/live/test_template_profiles_service.py` 使用已有测试 Team、镜像和表格存储表。配置 `SANDBOX_ENDPOINT`、`SANDBOX_TEAM_ID`、`SDK_ACCEPTANCE_TEMPLATE_IMAGE`、`OTS_ENDPOINT`、`OTS_INSTANCE`、`OTS_TABLE` 以及 RAM 凭据。`SANDBOX_API_KEY` 可指向该 Team 的既有 Key。测试使用新名称，创建并清理自己的模板和实例，逐个检查删除结果。表中保留此次操作的历史。请使用专用测试表。[运行条件及所需权限](../docs/template-profiles.md)

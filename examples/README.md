@@ -7,6 +7,7 @@
 | 列出 Team | `python examples/control_inventory.py teams --endpoint sandbox.cn-hangzhou.aliyuncs.com` | 打印可见团队的 ID、名称、套餐（如有）和数量。 |
 | 列出普通模板和 Layer | `python examples/control_inventory.py templates --endpoint sandbox.cn-hangzhou.aliyuncs.com --team-id "$SANDBOX_TEAM_ID"` | 打印模板 ID、名称和类型。 |
 | 查看 Team 配额 | `python examples/control_inventory.py quota --endpoint sandbox.cn-hangzhou.aliyuncs.com --team-id "$SANDBOX_TEAM_ID"` | 打印配额和已用量。该 Team 尚未配置配额时会给出提示。 |
+| 从同一模板选规格启动 | `python examples/template_profiles.py --image "$SANDBOX_TEMPLATE_IMAGE"` | 创建三档模板，用 4 核 8192 MB 启动一台实例，执行命令并清理 |
 | 创建和轮换一把测试 Key | `python examples/team_key_lifecycle.py --endpoint sandbox.cn-hangzhou.aliyuncs.com --team-id "$SANDBOX_TEAM_ID"` | 创建 Key，更名、轮换、停用并删除。用新旧 Key 分别查询 Sandbox，检查轮换是否生效。 |
 | 上传并校验一个本地文件 | `python examples/sandbox_files.py ./report.pdf` | 上传到新实例，在实例中计算 SHA-256，流式下载后与本地摘要比较，匹配时打印文件名及摘要。 |
 | 异步批量处理两个文件 | `python examples/sandbox_batch.py` | 在新实例写入文本和从 Base64 解码的二进制数据，列出文件、重命名、读回字节，最后打印 `4 bytes received`。 |
@@ -27,3 +28,5 @@ python examples/sandbox_batch.py
 ```
 
 三个示例都在结束时释放实例，实例超时设为 180 秒。默认地域为杭州。其他地域设置 `SANDBOX_POP_ENDPOINT`，自定义地址还需设置同地域的 `SANDBOX_ENDPOINT`。[命令、终端与文件接口](../docs/data.md)
+
+多规格示例另需安装表格存储依赖。将 `OTS_ENDPOINT`、`OTS_INSTANCE`、`OTS_TABLE` 设为同一张专用表的访问地址、实例名和表名。`SANDBOX_TEMPLATE_IMAGE` 指向本地域可拉取的 Linux 镜像。模板操作部分成功时，示例会打印用于查询进度的操作 ID。[配置表与访问权限](../docs/template-profiles.md)

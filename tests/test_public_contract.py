@@ -75,6 +75,9 @@ def test_public_signature_wire_bindings_and_requiredness(path, verb, operation, 
         parameters = dict(inspect.signature(call).parameters)
         assert parameters.pop("request_timeout").default is None
         assert parameters.pop("api_headers").default is None
+        if action == "CreateSandbox":
+            assert parameters.pop("cpu").default is UNSET
+            assert parameters.pop("memory_size").default is UNSET
         if action == "UpdateApiKey":
             assert parameters.pop("empty_body").default is False
         assert set(parameters) == set(expected)

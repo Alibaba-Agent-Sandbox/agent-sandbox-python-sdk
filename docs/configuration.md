@@ -32,6 +32,10 @@ client = AgentSandbox(
 
 配置私网 TCP 访问时，Team Key 需要 `sandbox.runtime.vpc.configure` 权限。给端口分配地址还需要 `sandbox-endpoint:allocate` 权限。[四层端点](preview-methods.md#sandboxallocate_l4_endpoint)
 
+## 配置多规格模板
+
+在创建模板时同时填写 CPU 和内存，须向客户端传入 `template_profile_store`。创建、选档和查询进度的各个客户端使用同一张云表。仅使用单规格模板时可以省略。[配置表格存储及 RAM 权限](template-profiles.md)
+
 ## 连接实例
 
 使用标准地域地址时，只需设置 `endpoint`。使用自定义地址时，另用 `sandbox_endpoint` 指定该地域的 Sandbox 服务地址。杭州的 Sandbox 服务地址是 `https://api.cn-hangzhou.e2b.fc.aliyuncs.com`。

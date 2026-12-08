@@ -754,6 +754,8 @@ class TemplateInfo(CloudInfo):
     status: 'Union[PublicTemplateStatusInfo, UnsetType]' = UNSET
     resource_tags: 'Union[List[TemplateInfoResourceTagsItem], UnsetType]' = UNSET
     template_type: "Union[Literal['default', 'layer'], UnsetType]" = UNSET
+    profiles: 'Union[List[TemplateProfileInfo], UnsetType]' = UNSET
+    management: 'Union[TemplateManagementInfo, UnsetType]' = UNSET
 
 
 @dataclass(frozen=True, kw_only=True, repr=False)
@@ -963,6 +965,28 @@ class WarmPoolUpdateResult(CloudInfo):
     message: 'Union[str, None]' = None
     request_id: 'Union[str, None]' = None
     warm_pool: 'WarmPoolInfo'
+
+
+@dataclass(frozen=True, kw_only=True)
+class TemplateProfileErrorInfo:
+    code: Union[str, UnsetType] = UNSET
+    request_id: Union[str, UnsetType] = UNSET
+
+
+@dataclass(frozen=True, kw_only=True)
+class TemplateProfileInfo:
+    cpu: int
+    memory_size: int
+    template_id: Union[str, UnsetType] = UNSET
+    operation_state: str
+    status: Union[PublicTemplateStatusInfo, UnsetType] = UNSET
+    error: Union[TemplateProfileErrorInfo, UnsetType] = UNSET
+
+
+@dataclass(frozen=True, kw_only=True)
+class TemplateManagementInfo:
+    state: str
+    operation_id: str
 
 
 _WIRE_FIELDS = {'QuotaInfo': {'tagValue': 'tag_value',
@@ -1405,7 +1429,10 @@ __all__ = ['AgenticBucketVolumeConfig',
  'TemplateGetResult',
  'TemplateInfo',
  'TemplateInfoResourceTagsItem',
+ 'TemplateManagementInfo',
  'TemplatePage',
+ 'TemplateProfileErrorInfo',
+ 'TemplateProfileInfo',
  'TemplateRuntimeConfig',
  'TemplateRuntimeUpdateConfig',
  'TemplateUpdateResult',
