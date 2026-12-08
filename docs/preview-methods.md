@@ -101,31 +101,27 @@ asyncio.run(main())
 
 **入参**
 
-| 参数 | 类型 | 传参 | 说明 |
+`template_id`、`template_name`、`snapshot_name` 必须三选一。
+
+| 参数 | 类型 | 是否必填 | 说明 |
 | --- | --- | --- | --- |
-| `template_id` | `str` | 按模板 ID 创建时必填 | 与 `template_name`、`snapshot_name` 只填一个。请填模板的实际 ID，preview 不接受 UUID 格式的模板 ID |
+| `template_id` | `str` | 非必填 | 模板的实际 ID，须为非 UUID 格式 |
 | `team_id` | `str` | 必填 | Team ID |
-| `client_token` | `str` | 请省略 | — |
-| `template_name` | `str` | 可省 | 目标 Team 中唯一匹配的二代普通模板名称。需要 RAM 的 `sandbox:ListTemplates` 权限 |
-| `snapshot_id` | `str` | 请省略 | 按快照全名创建时传 `snapshot_name` |
-| `snapshot_name` | `str` | 可省 | 使用 `TeamName/name[:tag]`。无法覆盖源实例的环境变量、挂载卷、VPC 或身份配置 |
-| `timeout` | `int` | 可省 | 实例运行时限，0 至 604800 秒。传 0 使用服务默认值，1 至 59 秒按 60 秒计算 |
-| `on_timeout` | `str` | 可省 | 到期动作。默认 `"kill"`，终止实例。传 `"pause"` 保存内存和文件系统后暂停，要求模板支持完整暂停。preview 不支持 `"pause_filesystem"` |
-| `auto_resume` | `bool` | 可省 | 默认 `False`。传 `True` 时须同时传 `on_timeout="pause"`，访问已完整暂停的实例可触发恢复。已终止的实例无法恢复 |
-| `idle_timeout` | `int` | 请省略 | — |
-| `paused_retention` | `int` | 请省略 | — |
-| `metadata` | `dict[str, str]` | 可省 | 自定义键值对。键不能以 `fc.sandbox.` 开头，也不能使用 `layerTemplateMounts` |
-| `env_vars` | `dict[str, str]` | 可省 | 实例环境变量 |
-| `resource_tags` | `list[ResourceTagOptions]` | 请省略 | — |
-| `network` | `SandboxNetworkCreateConfig` | 可省 | 传 `{"allow_public_traffic": False}` 可禁止匿名访问业务端口 |
-| `iam` | `SandboxIdentityConfig` | 可省 | 可设置托管身份的名称、会话策略、角色域名和失败策略。请选择托管身份，省略 OAuth 配置 |
-| `ingress_vpc_config` | `VpcConfig` | 可省 | 入站 VPC、交换机和安全组，须先开通入站 VPC |
-| `egress_vpc_config` | `VpcConfig` | 可省 | 同地域的出口 VPC、交换机和安全组 |
-| `volume_mounts` | `list[SandboxVolumeMountOptions]` | 可省 | 从模板创建时按卷名和绝对路径挂载 |
-| `sandbox_id` | `str` | 可省 | 使用获准的自定义实例 ID |
-| `layer_template_mounts` | `list[LayerTemplateMountOptions]` | 请省略 | — |
-| `request_timeout` | `float / None` | 可省 | 本次请求的超时秒数 |
-| `api_headers` | `dict[str, str] / None` | 可省 | 附加请求头 |
+| `template_name` | `str` | 非必填 | 目标 Team 中唯一匹配的二代普通模板名称。需要 RAM 的 `sandbox:ListTemplates` 权限 |
+| `snapshot_name` | `str` | 非必填 | 使用 `TeamName/name[:tag]`。无法覆盖源实例的环境变量、挂载卷、VPC 或身份配置 |
+| `timeout` | `int` | 非必填 | 实例运行时限，0 至 604800 秒。传 0 使用服务默认值，1 至 59 秒按 60 秒计算 |
+| `on_timeout` | `str` | 非必填 | 到期动作。默认 `"kill"`，终止实例。`"pause"` 保存内存和文件系统，要求模板支持完整暂停 |
+| `auto_resume` | `bool` | 非必填 | 默认 `False`。传 `True` 时须同时传 `on_timeout="pause"`，访问已完整暂停的实例可触发恢复。已终止的实例无法恢复 |
+| `metadata` | `dict[str, str]` | 非必填 | 自定义键值对。键不能以 `fc.sandbox.` 开头，也不能使用 `layerTemplateMounts` |
+| `env_vars` | `dict[str, str]` | 非必填 | 实例环境变量 |
+| `network` | `SandboxNetworkCreateConfig` | 非必填 | 传 `{"allow_public_traffic": False}` 可禁止匿名访问业务端口 |
+| `iam` | `SandboxIdentityConfig` | 非必填 | 托管身份。可设置名称、会话策略、角色域名和失败策略 |
+| `ingress_vpc_config` | `VpcConfig` | 非必填 | 入站 VPC、交换机和安全组，须先开通入站 VPC |
+| `egress_vpc_config` | `VpcConfig` | 非必填 | 同地域的出口 VPC、交换机和安全组 |
+| `volume_mounts` | `list[SandboxVolumeMountOptions]` | 非必填 | 从模板创建时按卷名和绝对路径挂载 |
+| `sandbox_id` | `str` | 非必填 | 使用获准的自定义实例 ID |
+| `request_timeout` | `float / None` | 非必填 | 本次请求的超时秒数 |
+| `api_headers` | `dict[str, str] / None` | 非必填 | 附加请求头 |
 
 **出参**　同步返回 `Sandbox`，异步返回 `AsyncSandbox`。
 
@@ -212,16 +208,14 @@ print({"sandbox_id": sb.sandbox_id, "template_id": sb.result.sandbox.template_id
 
 **入参**
 
-| 参数 | 类型 | 传参 | 说明 |
+| 参数 | 类型 | 是否必填 | 说明 |
 | --- | --- | --- | --- |
 | `team_id` | `str` | 必填 | Team ID |
-| `next_token` | `str / None` | 可省 | 上一页的续页标记，查第一页时省略 |
-| `template_id` | `str` | 请省略 | — |
-| `max_results` | `int` | 可省 | 服务默认 `20`，范围 1 至 100 |
-| `state` | `list[str]` | 可省 | 省略时返回可见状态。可选 `running`、`paused`、`snapshotting`、`snapshot_failed`、`terminated` |
-| `resource_tags` | `list[ResourceTagOptions]` | 请省略 | — |
-| `request_timeout` | `float / None` | 可省 | 本次请求的超时秒数 |
-| `api_headers` | `dict[str, str] / None` | 可省 | 附加请求头 |
+| `next_token` | `str / None` | 非必填 | 上一页的续页标记，查第一页时省略 |
+| `max_results` | `int` | 非必填 | 服务默认 `20`，范围 1 至 100 |
+| `state` | `list[str]` | 非必填 | 省略时返回可见状态。可选 `running`、`paused`、`snapshotting`、`snapshot_failed`、`terminated` |
+| `request_timeout` | `float / None` | 非必填 | 本次请求的超时秒数 |
+| `api_headers` | `dict[str, str] / None` | 非必填 | 附加请求头 |
 
 **出参**　同步返回 `CloudPaginator[SandboxInfo, SandboxPage]`，异步返回 `AsyncCloudPaginator[SandboxInfo, SandboxPage]`。
 
@@ -309,12 +303,12 @@ print([{"sandbox_id": s.sandbox_id, "state": s.state} for s in items])
 
 **入参**
 
-| 参数 | 类型 | 传参 | 说明 |
+| 参数 | 类型 | 是否必填 | 说明 |
 | --- | --- | --- | --- |
 | `sandbox_id` | `str` | 必填 | 实例 ID |
 | `team_id` | `str` | 必填 | Team ID |
-| `request_timeout` | `float / None` | 可省 | 本次请求的超时秒数 |
-| `api_headers` | `dict[str, str] / None` | 可省 | 附加请求头 |
+| `request_timeout` | `float / None` | 非必填 | 本次请求的超时秒数 |
+| `api_headers` | `dict[str, str] / None` | 非必填 | 附加请求头 |
 
 **出参**　`SandboxInfo`。
 
@@ -395,16 +389,16 @@ print({"response_type": type(info).__name__,
 
 **入参**
 
-| 参数 | 类型 | 传参 | 说明 |
+`timeout` 和 `network` 必须二选一。
+
+| 参数 | 类型 | 是否必填 | 说明 |
 | --- | --- | --- | --- |
 | `sandbox_id` | `str` | 必填 | 实例 ID |
 | `team_id` | `str` | 必填 | Team ID |
-| `timeout` | `int` | 可省 | 与 `network` 只填一个。1 至 604740 秒，1 至 59 秒按 60 秒计算 |
-| `idle_timeout` | `int / None` | 请省略 | — |
-| `network` | `SandboxNetworkUpdateOptions` | 可省 | 与 `timeout` 只填一个，请包含所有要保留的网络规则 |
-| `volume_mounts` | `list[SandboxVolumeMountOptions]` | 请省略 | — |
-| `request_timeout` | `float / None` | 可省 | 本次请求的超时秒数 |
-| `api_headers` | `dict[str, str] / None` | 可省 | 附加请求头 |
+| `timeout` | `int` | 非必填 | 实例运行时限，1 至 604740 秒。1 至 59 秒按 60 秒计算 |
+| `network` | `SandboxNetworkUpdateOptions` | 非必填 | 完整的网络策略，包含本次要保留的所有规则 |
+| `request_timeout` | `float / None` | 非必填 | 本次请求的超时秒数 |
+| `api_headers` | `dict[str, str] / None` | 非必填 | 附加请求头 |
 
 **出参**　`SandboxInfo`。更新成功时，以下实例属性均为 `UNSET`。
 
@@ -459,13 +453,13 @@ print({"response_type": type(result).__name__,
 
 **入参**
 
-| 参数 | 类型 | 传参 | 说明 |
+| 参数 | 类型 | 是否必填 | 说明 |
 | --- | --- | --- | --- |
 | `sandbox_id` | `str` | 必填 | 支持完整暂停的二代实例 ID |
 | `team_id` | `str` | 必填 | Team ID |
-| `memory` | `bool` | 可省 | 省略或传 `True` 时，手动暂停并保存内存和文件系统。preview 不支持 `False` |
-| `request_timeout` | `float / None` | 可省 | 本次请求的超时秒数 |
-| `api_headers` | `dict[str, str] / None` | 可省 | 附加请求头 |
+| `memory` | `bool` | 非必填 | 省略或传 `True` 时，手动暂停并保存内存和文件系统。preview 不支持 `False` |
+| `request_timeout` | `float / None` | 非必填 | 本次请求的超时秒数 |
+| `api_headers` | `dict[str, str] / None` | 非必填 | 附加请求头 |
 
 **出参**　`OperationSuccessResult`，可按字典读取。响应正文为空时，`dict(result)` 为 `{}`。正文中实际返回的键才出现在字典里。
 
@@ -500,14 +494,14 @@ print(result)
 
 **入参**
 
-| 参数 | 类型 | 传参 | 说明 |
+| 参数 | 类型 | 是否必填 | 说明 |
 | --- | --- | --- | --- |
 | `sandbox_id` | `str` | 必填 | 实例 ID。连接已暂停的实例会恢复运行 |
 | `team_id` | `str` | 必填 | Team ID |
-| `timeout` | `int` | 可省 | 服务默认 `300`，1 至 604740 秒。1 至 59 秒按 60 秒计算 |
-| `memory` | `bool` | 可省 | 省略或传 `True` 时，连接已完整暂停的实例会恢复其内存和文件系统，无需开启 `auto_resume`。preview 不支持 `False` |
-| `request_timeout` | `float / None` | 可省 | 本次请求的超时秒数 |
-| `api_headers` | `dict[str, str] / None` | 可省 | 附加请求头 |
+| `timeout` | `int` | 非必填 | 服务默认 `300`，1 至 604740 秒。1 至 59 秒按 60 秒计算 |
+| `memory` | `bool` | 非必填 | 省略或传 `True` 时，连接已完整暂停的实例会恢复其内存和文件系统，无需开启 `auto_resume`。preview 不支持 `False` |
+| `request_timeout` | `float / None` | 非必填 | 本次请求的超时秒数 |
+| `api_headers` | `dict[str, str] / None` | 非必填 | 附加请求头 |
 
 **出参**　同步返回 `Sandbox`，异步返回 `AsyncSandbox`。
 
@@ -593,12 +587,12 @@ print({"response_type": type(result).__name__,
 
 **入参**
 
-| 参数 | 类型 | 传参 | 说明 |
+| 参数 | 类型 | 是否必填 | 说明 |
 | --- | --- | --- | --- |
 | `sandbox_id` | `str` | 必填 | 实例 ID |
 | `team_id` | `str` | 必填 | Team ID |
-| `request_timeout` | `float / None` | 可省 | 本次请求的超时秒数 |
-| `api_headers` | `dict[str, str] / None` | 可省 | 附加请求头 |
+| `request_timeout` | `float / None` | 非必填 | 本次请求的超时秒数 |
+| `api_headers` | `dict[str, str] / None` | 非必填 | 附加请求头 |
 
 **出参**　`OperationSuccessResult`，可按字典读取。响应正文为空时，`dict(result)` 为 `{}`。正文中实际返回的键才出现在字典里。
 
@@ -646,14 +640,14 @@ print((result.code, result.message, bool(result.request_id)))
 
 **入参**
 
-| 参数 | 类型 | 传参 | 说明 |
+| 参数 | 类型 | 是否必填 | 说明 |
 | --- | --- | --- | --- |
 | `sandbox_id` | `str` | 必填 | 已配置入站 VPC 的运行中实例 ID |
 | `team_id` | `str` | 必填 | 实例所属 Team |
 | `internal_port` | `int` | 必填 | 实例在 `0.0.0.0` 监听的 TCP 端口，范围 1 至 65535，49983 为保留端口 |
-| `protocol` | `str` | 可省 | TCP，默认 `tcp` |
-| `request_timeout` | `float / None` | 可省 | 本次请求的超时秒数 |
-| `api_headers` | `dict[str, str] / None` | 可省 | 附加请求头 |
+| `protocol` | `str` | 非必填 | TCP，默认 `tcp` |
+| `request_timeout` | `float / None` | 非必填 | 本次请求的超时秒数 |
+| `api_headers` | `dict[str, str] / None` | 非必填 | 附加请求头 |
 
 **出参**　`L4EndpointInfo`。
 
@@ -695,18 +689,16 @@ CloudApiError 503 503
 
 **入参**
 
-| 参数 | 类型 | 传参 | 说明 |
+| 参数 | 类型 | 是否必填 | 说明 |
 | --- | --- | --- | --- |
 | `name` | `str` | 必填 | Team 内唯一的模板名 |
 | `team_id` | `str` | 必填 | Team ID |
-| `client_token` | `str` | 请省略 | — |
-| `runtime_config` | `TemplateRuntimeConfig / None` | 可省 | 普通模板可传配置字典。Layer 模板请省略或传 `None` |
+| `runtime_config` | `TemplateRuntimeConfig / None` | 非必填 | 普通模板可省略或传配置字典。Layer 模板可省略或传 `None` |
 | `build_config` | `TemplateBuildConfig / LayerTemplateBuildConfig / FinalTemplateRecipe` | 必填 | 填写含 `image` 的字典，镜像需本地域可拉取。普通模板也接受本地配方 |
-| `resource_tags` | `list[CreateTemplateResourceTagsItem]` | 可省 | 资源标签 |
-| `template_type` | `'default' / 'layer'` | 普通模板可省，Layer 模板必填 | 普通模板为 `default`。创建 `layer` 需要 Layer 权限 |
-| `qos` | `None` | 仅适用于 Layer 模板，可省 | Layer 模板可传 `None`，普通模板请省略 |
-| `request_timeout` | `float / None` | 可省 | 本次请求的超时秒数 |
-| `api_headers` | `dict[str, str] / None` | 可省 | 附加请求头 |
+| `resource_tags` | `list[CreateTemplateResourceTagsItem]` | 非必填 | 资源标签 |
+| `template_type` | `'default' / 'layer'` | 非必填 | 默认 `"default"`，创建普通模板。创建 Layer 模板时须传 `"layer"`，并具备 Layer 权限 |
+| `request_timeout` | `float / None` | 非必填 | 本次请求的超时秒数 |
+| `api_headers` | `dict[str, str] / None` | 非必填 | 附加请求头 |
 
 每次调用创建一个模板。普通模板的规格填在 `runtime_config` 字典中，两个字段均可单独传入。
 
@@ -790,16 +782,14 @@ print((result.code, result.message, bool(result.request_id)))
 
 **入参**
 
-| 参数 | 类型 | 传参 | 说明 |
+| 参数 | 类型 | 是否必填 | 说明 |
 | --- | --- | --- | --- |
 | `team_id` | `str` | 必填 | 要查询二代普通模板和 Layer 的 Team ID |
-| `max_results` | `int` | 可省 | 每页 1 至 100 个模板，默认 20 |
-| `next_token` | `str / None` | 可省 | 上一页的续页标记 |
-| `resource_tags` | `list[ListTemplatesResourceTagsItem]` | 可省 | 资源标签 |
-| `resource_tags[].tag_key` | `str` | 可省 | 标签名 |
-| `resource_tags[].tag_value` | `str` | 可省 | 标签值 |
-| `request_timeout` | `float / None` | 可省 | 本次请求的超时秒数 |
-| `api_headers` | `dict[str, str] / None` | 可省 | 附加请求头 |
+| `max_results` | `int` | 非必填 | 每页 1 至 100 个模板，默认 20 |
+| `next_token` | `str / None` | 非必填 | 上一页的续页标记 |
+| `resource_tags` | `list[ListTemplatesResourceTagsItem]` | 非必填 | 标签筛选，例如 `[{"tag_key": "stage", "tag_value": "dev"}]`。每项的 `tag_key`、`tag_value` 均非必填 |
+| `request_timeout` | `float / None` | 非必填 | 本次请求的超时秒数 |
+| `api_headers` | `dict[str, str] / None` | 非必填 | 附加请求头 |
 
 **出参**　同步返回 `CloudPaginator[TemplateInfo, TemplatePage]`，异步返回 `AsyncCloudPaginator[TemplateInfo, TemplatePage]`。
 
@@ -901,12 +891,12 @@ print([{"template_id": t.template_id, "name": t.name, "template_type": t.templat
 
 **入参**
 
-| 参数 | 类型 | 传参 | 说明 |
+| 参数 | 类型 | 是否必填 | 说明 |
 | --- | --- | --- | --- |
 | `template_id` | `str` | 必填 | 二代普通模板或 Layer 模板的 ID。下例读取普通模板的运行配置 |
 | `team_id` | `str` | 必填 | Team ID |
-| `request_timeout` | `float / None` | 可省 | 本次请求的超时秒数 |
-| `api_headers` | `dict[str, str] / None` | 可省 | 附加请求头 |
+| `request_timeout` | `float / None` | 非必填 | 本次请求的超时秒数 |
+| `api_headers` | `dict[str, str] / None` | 非必填 | 附加请求头 |
 
 **出参**　`TemplateGetResult`。
 
@@ -994,15 +984,16 @@ TemplateGetResult {'template_id': '<template-id>', 'state': 'ready', 'memory_siz
 
 **入参**
 
-| 参数 | 类型 | 传参 | 说明 |
+`runtime_config` 和 `build_config` 至少填一项。
+
+| 参数 | 类型 | 是否必填 | 说明 |
 | --- | --- | --- | --- |
 | `template_id` | `str` | 必填 | 二代普通模板 ID。需要该模板的查询和更新权限 |
 | `team_id` | `str` | 必填 | Team ID |
-| `runtime_config` | `TemplateRuntimeUpdateConfig` | 可省 | 只传要修改的字段，整项和内部字段都不能传 `None`。清空入站 VPC 列表用 `{"allowed_vpcs": []}` |
-| `build_config` | `TemplateBuildUpdateConfig` | 可省 | 只传要修改的字段，整项和内部字段都不能传 `None` |
-| `qos` | `'economy' / 'default' / 'performance' / None` | 请省略 | — |
-| `request_timeout` | `float / None` | 可省 | 本次请求的超时秒数 |
-| `api_headers` | `dict[str, str] / None` | 可省 | 附加请求头 |
+| `runtime_config` | `TemplateRuntimeUpdateConfig` | 非必填 | 只传要修改的字段，整项和内部字段都不能传 `None`。清空入站 VPC 列表用 `{"allowed_vpcs": []}` |
+| `build_config` | `TemplateBuildUpdateConfig` | 非必填 | 只传要修改的字段，整项和内部字段都不能传 `None` |
+| `request_timeout` | `float / None` | 非必填 | 本次请求的超时秒数 |
+| `api_headers` | `dict[str, str] / None` | 非必填 | 附加请求头 |
 
 修改普通模板的规格时，只填写要改的 `runtime_config` 字段。
 
@@ -1062,12 +1053,12 @@ TemplateUpdateResult {'template_id': '<template-id>'}
 
 **入参**
 
-| 参数 | 类型 | 传参 | 说明 |
+| 参数 | 类型 | 是否必填 | 说明 |
 | --- | --- | --- | --- |
 | `template_id` | `str` | 必填 | 需有查询和删除权限的模板 ID。Layer 仍被引用时可能无法删除 |
 | `team_id` | `str` | 必填 | Team ID |
-| `request_timeout` | `float / None` | 可省 | 本次请求的超时秒数 |
-| `api_headers` | `dict[str, str] / None` | 可省 | 附加请求头 |
+| `request_timeout` | `float / None` | 非必填 | 本次请求的超时秒数 |
+| `api_headers` | `dict[str, str] / None` | 非必填 | 附加请求头 |
 
 **出参**　`OperationSuccessResult`，可按字典读取。响应正文为空时，`dict(result)` 为 `{}`。正文中实际返回的键才出现在字典里。
 
@@ -1102,14 +1093,13 @@ OperationSuccessResult {'code': '200', 'message': 'success'}
 
 **入参**
 
-| 参数 | 类型 | 传参 | 说明 |
+| 参数 | 类型 | 是否必填 | 说明 |
 | --- | --- | --- | --- |
-| `name` | `str` | 可省 | 名称 |
-| `description` | `str` | 可省 | 说明 |
-| `resource_group_id` | `str` | 可省 | 资源组 ID |
-| `qos` | `'economy' / 'default' / 'performance'` | 请省略 | — |
-| `request_timeout` | `float / None` | 可省 | 本次请求的超时秒数 |
-| `api_headers` | `dict[str, str] / None` | 可省 | 附加请求头 |
+| `name` | `str` | 非必填 | 名称 |
+| `description` | `str` | 非必填 | 说明 |
+| `resource_group_id` | `str` | 非必填 | 资源组 ID |
+| `request_timeout` | `float / None` | 非必填 | 本次请求的超时秒数 |
+| `api_headers` | `dict[str, str] / None` | 非必填 | 附加请求头 |
 
 **出参**　`TeamCreateResult`。
 
@@ -1160,15 +1150,14 @@ print({"team_id": result.team.team_id, "name": result.team.name, "status": resul
 
 **入参**
 
-| 参数 | 类型 | 传参 | 说明 |
+| 参数 | 类型 | 是否必填 | 说明 |
 | --- | --- | --- | --- |
-| `name` | `str` | 可省 | 名称 |
-| `resource_group_id` | `str` | 可省 | 资源组 ID |
-| `max_results` | `int` | 可省 | 1 至 100，默认 20 |
-| `next_token` | `str / None` | 可省 | 上一页的续页标记，查第一页时省略 |
-| `qos` | `'economy' / 'default' / 'performance'` | 请省略 | — |
-| `request_timeout` | `float / None` | 可省 | 本次请求的超时秒数 |
-| `api_headers` | `dict[str, str] / None` | 可省 | 附加请求头 |
+| `name` | `str` | 非必填 | 名称 |
+| `resource_group_id` | `str` | 非必填 | 资源组 ID |
+| `max_results` | `int` | 非必填 | 1 至 100，默认 20 |
+| `next_token` | `str / None` | 非必填 | 上一页的续页标记，查第一页时省略 |
+| `request_timeout` | `float / None` | 非必填 | 本次请求的超时秒数 |
+| `api_headers` | `dict[str, str] / None` | 非必填 | 附加请求头 |
 
 **出参**　同步返回 `CloudPaginator[TeamInfo, TeamPage]`，异步返回 `AsyncCloudPaginator[TeamInfo, TeamPage]`。
 
@@ -1238,11 +1227,11 @@ print([{"name": item.name, "status": item.status} for item in items])
 
 **入参**
 
-| 参数 | 类型 | 传参 | 说明 |
+| 参数 | 类型 | 是否必填 | 说明 |
 | --- | --- | --- | --- |
 | `team_id` | `str` | 必填 | Team ID |
-| `request_timeout` | `float / None` | 可省 | 本次请求的超时秒数 |
-| `api_headers` | `dict[str, str] / None` | 可省 | 附加请求头 |
+| `request_timeout` | `float / None` | 非必填 | 本次请求的超时秒数 |
+| `api_headers` | `dict[str, str] / None` | 非必填 | 附加请求头 |
 
 **出参**　`TeamGetResult`。
 
@@ -1291,15 +1280,14 @@ print({"name": result.team.name, "description": result.team.description})
 
 **入参**
 
-| 参数 | 类型 | 传参 | 说明 |
+| 参数 | 类型 | 是否必填 | 说明 |
 | --- | --- | --- | --- |
 | `team_id` | `str` | 必填 | Team ID |
-| `description` | `str` | 可省 | 说明 |
-| `name` | `str` | 可省 | 名称 |
-| `resource_group_id` | `str` | 可省 | 资源组 ID |
-| `qos` | `'economy' / 'default' / 'performance'` | 请省略 | — |
-| `request_timeout` | `float / None` | 可省 | 本次请求的超时秒数 |
-| `api_headers` | `dict[str, str] / None` | 可省 | 附加请求头 |
+| `description` | `str` | 非必填 | 说明 |
+| `name` | `str` | 非必填 | 新的团队名称，仅允许改名的团队可修改 |
+| `resource_group_id` | `str` | 非必填 | 资源组 ID |
+| `request_timeout` | `float / None` | 非必填 | 本次请求的超时秒数 |
+| `api_headers` | `dict[str, str] / None` | 非必填 | 附加请求头 |
 
 **出参**　`TeamUpdateResult`。
 
@@ -1348,11 +1336,11 @@ print({"name": result.team.name, "description": result.team.description})
 
 **入参**
 
-| 参数 | 类型 | 传参 | 说明 |
+| 参数 | 类型 | 是否必填 | 说明 |
 | --- | --- | --- | --- |
 | `team_id` | `str` | 必填 | 要删除的 Team ID，请先清理 Team 下的资源 |
-| `request_timeout` | `float / None` | 可省 | 本次请求的超时秒数 |
-| `api_headers` | `dict[str, str] / None` | 可省 | 附加请求头 |
+| `request_timeout` | `float / None` | 非必填 | 本次请求的超时秒数 |
+| `api_headers` | `dict[str, str] / None` | 非必填 | 附加请求头 |
 
 **出参**　`OperationSuccessResult`，可按字典读取。响应正文为空时，`dict(result)` 为 `{}`。正文中实际返回的键才出现在字典里。
 
@@ -1387,16 +1375,16 @@ OperationSuccessResult {'code': '200'}
 
 **入参**
 
-| 参数 | 类型 | 传参 | 说明 |
+| 参数 | 类型 | 是否必填 | 说明 |
 | --- | --- | --- | --- |
 | `team_id` | `str` | 必填 | Team ID |
-| `name` | `str` | 可省 | 名称 |
-| `expire_time` | `str` | 可省 | 过期时间，UTC RFC 3339 |
-| `ip_whitelist` | `list[ApiKeyIpRuleOptions]` | 可省 | 与 `ip_blacklist` 最多填写一个非空列表 |
-| `ip_blacklist` | `list[ApiKeyIpRuleOptions]` | 可省 | 与 `ip_whitelist` 最多填写一个非空列表 |
-| `allowed_vpcs` | `list[str] / None` | 可省 | 允许的 VPC ID 列表 |
-| `request_timeout` | `float / None` | 可省 | 本次请求的超时秒数 |
-| `api_headers` | `dict[str, str] / None` | 可省 | 附加请求头 |
+| `name` | `str` | 非必填 | 名称 |
+| `expire_time` | `str` | 非必填 | 过期时间，UTC RFC 3339 |
+| `ip_whitelist` | `list[ApiKeyIpRuleOptions]` | 非必填 | 与 `ip_blacklist` 最多填写一个非空列表 |
+| `ip_blacklist` | `list[ApiKeyIpRuleOptions]` | 非必填 | 与 `ip_whitelist` 最多填写一个非空列表 |
+| `allowed_vpcs` | `list[str] / None` | 非必填 | 允许使用此 Key 的来源 VPC ID。省略、`None` 或 `[]` 均表示不限来源 VPC |
+| `request_timeout` | `float / None` | 非必填 | 本次请求的超时秒数 |
+| `api_headers` | `dict[str, str] / None` | 非必填 | 附加请求头 |
 
 **出参**　`ApiKeyCreateResult`。
 
@@ -1459,17 +1447,17 @@ ApiKeyCreateResult {'name': 'guide-key', 'status': 'active'}
 
 **入参**
 
-| 参数 | 类型 | 传参 | 说明 |
+| 参数 | 类型 | 是否必填 | 说明 |
 | --- | --- | --- | --- |
 | `team_id` | `str` | 必填 | Team ID |
-| `name` | `str` | 可省 | 名称 |
-| `status` | `str` | 可省 | 状态 |
-| `max_results` | `int` | 可省 | 每页 1 至 100 个 Key，默认 20 |
-| `next_token` | `str / None` | 可省 | 上一页的续页标记，查第一页时省略 |
-| `resource_group_id` | `str` | 可省 | 资源组 ID |
-| `user_id` | `str` | 可省 | 用户 ID |
-| `request_timeout` | `float / None` | 可省 | 本次请求的超时秒数 |
-| `api_headers` | `dict[str, str] / None` | 可省 | 附加请求头 |
+| `name` | `str` | 非必填 | 名称 |
+| `status` | `str` | 非必填 | 状态 |
+| `max_results` | `int` | 非必填 | 每页 1 至 100 个 Key，默认 20 |
+| `next_token` | `str / None` | 非必填 | 上一页的续页标记，查第一页时省略 |
+| `resource_group_id` | `str` | 非必填 | 资源组 ID |
+| `user_id` | `str` | 非必填 | 用户 ID |
+| `request_timeout` | `float / None` | 非必填 | 本次请求的超时秒数 |
+| `api_headers` | `dict[str, str] / None` | 非必填 | 附加请求头 |
 
 **出参**　同步返回 `CloudPaginator[ApiKeyInfo, ApiKeyPage]`，异步返回 `AsyncCloudPaginator[ApiKeyInfo, ApiKeyPage]`。
 
@@ -1550,12 +1538,12 @@ print([{"name": r.name, "status": r.status} for r in items])
 
 **入参**
 
-| 参数 | 类型 | 传参 | 说明 |
+| 参数 | 类型 | 是否必填 | 说明 |
 | --- | --- | --- | --- |
 | `api_key_id` | `str` | 必填 | API Key ID |
 | `team_id` | `str` | 必填 | Team ID |
-| `request_timeout` | `float / None` | 可省 | 本次请求的超时秒数 |
-| `api_headers` | `dict[str, str] / None` | 可省 | 附加请求头 |
+| `request_timeout` | `float / None` | 非必填 | 本次请求的超时秒数 |
+| `api_headers` | `dict[str, str] / None` | 非必填 | 附加请求头 |
 
 **出参**　`ApiKeyGetResult`。
 
@@ -1616,19 +1604,19 @@ ApiKeyGetResult {'name': 'guide-key', 'status': 'active'}
 
 **入参**
 
-| 参数 | 类型 | 传参 | 说明 |
+| 参数 | 类型 | 是否必填 | 说明 |
 | --- | --- | --- | --- |
 | `api_key_id` | `str` | 必填 | API Key ID |
 | `team_id` | `str` | 必填 | Team ID |
-| `name` | `str` | 可省 | 名称 |
-| `status` | `str` | 可省 | `active` 或 `inactive` |
-| `expire_time` | `str` | 可省 | 过期时间，UTC RFC 3339 |
-| `ip_whitelist` | `list[ApiKeyIpRuleOptions] / None` | 可省 | IP 白名单。白名单和黑名单只能有一组非空。传列表时，省略黑名单或传 `None` 会清空黑名单 |
-| `ip_blacklist` | `list[ApiKeyIpRuleOptions] / None` | 可省 | IP 黑名单。传列表时，省略白名单或传 `None` 会清空白名单。两项都未传列表时保留原名单 |
-| `allowed_vpcs` | `list[str] / None` | 可省 | 来源 VPC ID 列表。省略或 `None` 保留原设置，`[]` 移除 VPC 限制 |
-| `empty_body` | `bool` | 可省 | 只传 `True` 会同时清空 IP 和 VPC 限制 |
-| `request_timeout` | `float / None` | 可省 | 本次请求的超时秒数 |
-| `api_headers` | `dict[str, str] / None` | 可省 | 附加请求头 |
+| `name` | `str` | 非必填 | 名称 |
+| `status` | `str` | 非必填 | `active` 或 `inactive` |
+| `expire_time` | `str` | 非必填 | 过期时间，UTC RFC 3339 |
+| `ip_whitelist` | `list[ApiKeyIpRuleOptions] / None` | 非必填 | IP 白名单。白名单和黑名单只能有一组非空。传列表时，省略黑名单或传 `None` 会清空黑名单 |
+| `ip_blacklist` | `list[ApiKeyIpRuleOptions] / None` | 非必填 | IP 黑名单。传列表时，省略白名单或传 `None` 会清空白名单。两项都未传列表时保留原名单 |
+| `allowed_vpcs` | `list[str] / None` | 非必填 | 来源 VPC ID 列表。省略或 `None` 保留原设置，`[]` 移除 VPC 限制 |
+| `empty_body` | `bool` | 非必填 | 只传 `True` 会同时清空 IP 和 VPC 限制 |
+| `request_timeout` | `float / None` | 非必填 | 本次请求的超时秒数 |
+| `api_headers` | `dict[str, str] / None` | 非必填 | 附加请求头 |
 
 **出参**　`ApiKeyUpdateResult`。
 
@@ -1689,12 +1677,12 @@ ApiKeyUpdateResult {'name': 'guide-rotated', 'status': 'active'}
 
 **入参**
 
-| 参数 | 类型 | 传参 | 说明 |
+| 参数 | 类型 | 是否必填 | 说明 |
 | --- | --- | --- | --- |
 | `api_key_id` | `str` | 必填 | API Key ID |
 | `team_id` | `str` | 必填 | Team ID |
-| `request_timeout` | `float / None` | 可省 | 本次请求的超时秒数 |
-| `api_headers` | `dict[str, str] / None` | 可省 | 附加请求头 |
+| `request_timeout` | `float / None` | 非必填 | 本次请求的超时秒数 |
+| `api_headers` | `dict[str, str] / None` | 非必填 | 附加请求头 |
 
 **出参**　`ApiKeyResetResult`。
 
@@ -1755,12 +1743,12 @@ ApiKeyResetResult {'name': 'guide-rotated', 'status': 'active'}
 
 **入参**
 
-| 参数 | 类型 | 传参 | 说明 |
+| 参数 | 类型 | 是否必填 | 说明 |
 | --- | --- | --- | --- |
 | `api_key_id` | `str` | 必填 | 待删除的 Key ID，Key 必须已设为 `inactive` |
 | `team_id` | `str` | 必填 | Team ID |
-| `request_timeout` | `float / None` | 可省 | 本次请求的超时秒数 |
-| `api_headers` | `dict[str, str] / None` | 可省 | 附加请求头 |
+| `request_timeout` | `float / None` | 非必填 | 本次请求的超时秒数 |
+| `api_headers` | `dict[str, str] / None` | 非必填 | 附加请求头 |
 
 **出参**　`OperationSuccessResult`，可按字典读取。响应正文为空时，`dict(result)` 为 `{}`。正文中实际返回的键才出现在字典里。
 
@@ -1795,12 +1783,12 @@ OperationSuccessResult {'code': '200'}
 
 **入参**
 
-| 参数 | 类型 | 传参 | 说明 |
+| 参数 | 类型 | 是否必填 | 说明 |
 | --- | --- | --- | --- |
-| `max_results` | `int` | 可省 | 每页条数，默认 20，取值须在 32 位整数范围内 |
-| `next_token` | `str / None` | 可省 | 上一页的续页标记，查第一页时省略 |
-| `request_timeout` | `float / None` | 可省 | 本次请求的超时秒数 |
-| `api_headers` | `dict[str, str] / None` | 可省 | 附加请求头 |
+| `max_results` | `int` | 非必填 | 每页条数，默认 20 |
+| `next_token` | `str / None` | 非必填 | 上一页的续页标记，查第一页时省略 |
+| `request_timeout` | `float / None` | 非必填 | 本次请求的超时秒数 |
+| `api_headers` | `dict[str, str] / None` | 非必填 | 附加请求头 |
 
 **出参**　同步返回 `CloudPaginator[QuotaInfo, QuotaPage]`，异步返回 `AsyncCloudPaginator[QuotaInfo, QuotaPage]`。
 
@@ -1870,11 +1858,11 @@ print([{"cpu": r.cpu, "memory_size": r.memory_size, "instance_count": r.instance
 
 **入参**
 
-| 参数 | 类型 | 传参 | 说明 |
+| 参数 | 类型 | 是否必填 | 说明 |
 | --- | --- | --- | --- |
 | `team_id` | `str` | 必填 | Team ID |
-| `request_timeout` | `float / None` | 可省 | 本次请求的超时秒数 |
-| `api_headers` | `dict[str, str] / None` | 可省 | 附加请求头 |
+| `request_timeout` | `float / None` | 非必填 | 本次请求的超时秒数 |
+| `api_headers` | `dict[str, str] / None` | 非必填 | 附加请求头 |
 
 **出参**　`QuotaGetResult`。
 
@@ -1933,19 +1921,21 @@ QuotaGetResult {'cpu': 0, 'memory_size': 0, 'instance_count': 0, 'usage_present'
 
 **入参**
 
-| 参数 | 类型 | 传参 | 说明 |
+至少填写一项配额。
+
+| 参数 | 类型 | 是否必填 | 说明 |
 | --- | --- | --- | --- |
 | `team_id` | `str` | 必填 | Team ID |
-| `cpu` | `float` | 可省 | vCPU 核数，整数。取消限额时与 `memory_size` 一起传 `-1` |
-| `memory_size` | `int` | 可省 | MB，正数必须为 1024 的整数倍。取消限额时与 `cpu` 一起传 `-1` |
-| `instance_count` | `int` | 可省 | 实例数量配额，取值须在 32 位整数范围内 |
-| `scaling_cpu_per_minute` | `int / None` | 可省 | 每分钟允许扩充的 vCPU 核数，最小值为 `-1` |
-| `create_snapshot_concurrency` | `int` | 可省 | 创建快照并发数 |
-| `pause_concurrency` | `int` | 可省 | 暂停并发数 |
-| `resume_concurrency` | `int` | 可省 | 恢复并发数 |
-| `create_sandbox_concurrency` | `int` | 可省 | 从快照创建实例的并发数 |
-| `request_timeout` | `float / None` | 可省 | 本次请求的超时秒数 |
-| `api_headers` | `dict[str, str] / None` | 可省 | 附加请求头 |
+| `cpu` | `float` | 非必填 | vCPU 核数，整数。取消限额时与 `memory_size` 一起传 `-1` |
+| `memory_size` | `int` | 非必填 | MB，正数必须为 1024 的整数倍。取消限额时与 `cpu` 一起传 `-1` |
+| `instance_count` | `int` | 非必填 | 实例数量配额，取值须在 32 位整数范围内 |
+| `scaling_cpu_per_minute` | `int / None` | 非必填 | 每分钟允许扩充的 vCPU 核数，最小值为 `-1` |
+| `create_snapshot_concurrency` | `int` | 非必填 | 创建快照并发数 |
+| `pause_concurrency` | `int` | 非必填 | 暂停并发数 |
+| `resume_concurrency` | `int` | 非必填 | 恢复并发数 |
+| `create_sandbox_concurrency` | `int` | 非必填 | 从快照创建实例的并发数 |
+| `request_timeout` | `float / None` | 非必填 | 本次请求的超时秒数 |
+| `api_headers` | `dict[str, str] / None` | 非必填 | 附加请求头 |
 
 **出参**　`QuotaUpdateResult`。
 
@@ -2003,11 +1993,11 @@ QuotaUpdateResult {'cpu': 0, 'memory_size': 0, 'instance_count': 0, 'usage_prese
 
 **入参**
 
-| 参数 | 类型 | 传参 | 说明 |
+| 参数 | 类型 | 是否必填 | 说明 |
 | --- | --- | --- | --- |
 | `team_id` | `str` | 必填 | Team ID |
-| `request_timeout` | `float / None` | 可省 | 本次请求的超时秒数 |
-| `api_headers` | `dict[str, str] / None` | 可省 | 附加请求头 |
+| `request_timeout` | `float / None` | 非必填 | 本次请求的超时秒数 |
+| `api_headers` | `dict[str, str] / None` | 非必填 | 附加请求头 |
 
 **出参**　`OperationSuccessResult`，可按字典读取。响应正文为空时，`dict(result)` 为 `{}`。正文中实际返回的键才出现在字典里。
 
@@ -2044,18 +2034,20 @@ OperationSuccessResult {'code': '200'}
 
 **入参**
 
-| 参数 | 类型 | 传参 | 说明 |
+四种存储配置必须选一项，分别为 `oss_volume_config`、`agentic_bucket_volume_config`、`juice_fs_volume_config`、`agentic_fs_volume_config`。
+
+| 参数 | 类型 | 是否必填 | 说明 |
 | --- | --- | --- | --- |
 | `name` | `str` | 必填 | 最多字符 `128`，正则 `^[a-zA-Z0-9_-]+$` |
 | `team_id` | `str` | 必填 | Team ID |
-| `oss_volume_config` | `OSSVolumeConfig` | 可省 | OSS 卷配置。各存储类型只选一种 |
-| `role` | `str` | 可省 | 挂载卷使用的角色 |
-| `vpc_config` | `CreateVolumeVpcConfig` | 可省 | 挂载卷使用的网络 |
-| `agentic_bucket_volume_config` | `AgenticBucketVolumeConfig` | 可省 | Agentic Bucket 卷配置 |
-| `juice_fs_volume_config` | `JuiceFSVolumeConfig` | 可省 | JuiceFS 卷配置 |
-| `agentic_fs_volume_config` | `CreateVolumeAgenticFsVolumeConfig` | 可省 | Agentic FS 卷配置 |
-| `request_timeout` | `float / None` | 可省 | 本次请求的超时秒数 |
-| `api_headers` | `dict[str, str] / None` | 可省 | 附加请求头 |
+| `oss_volume_config` | `OSSVolumeConfig` | 非必填 | OSS 卷配置。各存储类型只选一种 |
+| `role` | `str` | 非必填 | 挂载卷使用的角色 |
+| `vpc_config` | `CreateVolumeVpcConfig` | 非必填 | 挂载卷使用的网络 |
+| `agentic_bucket_volume_config` | `AgenticBucketVolumeConfig` | 非必填 | Agentic Bucket 卷配置 |
+| `juice_fs_volume_config` | `JuiceFSVolumeConfig` | 非必填 | JuiceFS 卷配置 |
+| `agentic_fs_volume_config` | `CreateVolumeAgenticFsVolumeConfig` | 非必填 | Agentic FS 卷配置 |
+| `request_timeout` | `float / None` | 非必填 | 本次请求的超时秒数 |
+| `api_headers` | `dict[str, str] / None` | 非必填 | 附加请求头 |
 
 **出参**　`VolumeCreateResult`。
 
@@ -2136,18 +2128,18 @@ print({'type': type(result).__name__,
 
 **入参**
 
-| 参数 | 类型 | 传参 | 说明 |
+| 参数 | 类型 | 是否必填 | 说明 |
 | --- | --- | --- | --- |
 | `team_id` | `str` | 必填 | Team ID |
-| `name` | `str` | 可省 | 名称 |
-| `status` | `'CREATING' / 'AVAILABLE' / 'ERROR' / 'DELETING'` | 可省 | 状态 |
-| `resource_group_id` | `str` | 可省 | 资源组 ID |
-| `user_id` | `str` | 可省 | 用户 ID |
-| `max_results` | `int` | 可省 | 1 至 100，默认 20 |
-| `next_token` | `str / None` | 可省 | 上一页的续页标记，查第一页时省略 |
-| `storage_class` | `'OSS' / 'AGENTIC_BUCKET' / 'AGENTIC_FS' / 'JUICE_FS'` | 可省 | 存储类型 |
-| `request_timeout` | `float / None` | 可省 | 本次请求的超时秒数 |
-| `api_headers` | `dict[str, str] / None` | 可省 | 附加请求头 |
+| `name` | `str` | 非必填 | 名称 |
+| `status` | `'CREATING' / 'AVAILABLE' / 'ERROR' / 'DELETING'` | 非必填 | 状态 |
+| `resource_group_id` | `str` | 非必填 | 资源组 ID |
+| `user_id` | `str` | 非必填 | 用户 ID |
+| `max_results` | `int` | 非必填 | 1 至 100，默认 20 |
+| `next_token` | `str / None` | 非必填 | 上一页的续页标记，查第一页时省略 |
+| `storage_class` | `'OSS' / 'AGENTIC_BUCKET' / 'AGENTIC_FS' / 'JUICE_FS'` | 非必填 | 存储类型 |
+| `request_timeout` | `float / None` | 非必填 | 本次请求的超时秒数 |
+| `api_headers` | `dict[str, str] / None` | 非必填 | 附加请求头 |
 
 **出参**　同步返回 `CloudPaginator[VolumeInfo, VolumePage]`，异步返回 `AsyncCloudPaginator[VolumeInfo, VolumePage]`。
 
@@ -2242,12 +2234,12 @@ print([{"name": item.name, "storage_class": item.storage_class} for item in item
 
 **入参**
 
-| 参数 | 类型 | 传参 | 说明 |
+| 参数 | 类型 | 是否必填 | 说明 |
 | --- | --- | --- | --- |
 | `volume_id` | `str` | 必填 | 卷 ID |
 | `team_id` | `str` | 必填 | Team ID |
-| `request_timeout` | `float / None` | 可省 | 本次请求的超时秒数 |
-| `api_headers` | `dict[str, str] / None` | 可省 | 附加请求头 |
+| `request_timeout` | `float / None` | 非必填 | 本次请求的超时秒数 |
+| `api_headers` | `dict[str, str] / None` | 非必填 | 附加请求头 |
 
 **出参**　`VolumeGetResult`。
 
@@ -2324,18 +2316,20 @@ print({'type': type(result).__name__,
 
 **入参**
 
-| 参数 | 类型 | 传参 | 说明 |
+至少填写一项修改。四种存储配置最多选一项。修改挂载设置时，`role` 和 `vpc_config` 必须同时提供。
+
+| 参数 | 类型 | 是否必填 | 说明 |
 | --- | --- | --- | --- |
 | `volume_id` | `str` | 必填 | 卷 ID |
 | `team_id` | `str` | 必填 | Team ID |
-| `oss_volume_config` | `OSSVolumeConfig` | 可省 | OSS 卷配置 |
-| `role` | `str / None` | 可省 | 修改挂载角色时须同时传 `vpc_config` |
-| `vpc_config` | `UpdateVolumeVpcConfig / None` | 可省 | 修改挂载网络时须同时传 `role` |
-| `agentic_bucket_volume_config` | `AgenticBucketVolumeConfig` | 可省 | Agentic Bucket 卷配置 |
-| `juice_fs_volume_config` | `JuiceFSVolumeConfig` | 可省 | JuiceFS 卷配置 |
-| `agentic_fs_volume_config` | `UpdateVolumeAgenticFsVolumeConfig` | 可省 | Agentic FS 卷配置 |
-| `request_timeout` | `float / None` | 可省 | 本次请求的超时秒数 |
-| `api_headers` | `dict[str, str] / None` | 可省 | 附加请求头 |
+| `oss_volume_config` | `OSSVolumeConfig` | 非必填 | OSS 卷配置 |
+| `role` | `str` | 非必填 | 挂载卷使用的角色 |
+| `vpc_config` | `UpdateVolumeVpcConfig` | 非必填 | 挂载卷使用的网络 |
+| `agentic_bucket_volume_config` | `AgenticBucketVolumeConfig` | 非必填 | Agentic Bucket 卷配置 |
+| `juice_fs_volume_config` | `JuiceFSVolumeConfig` | 非必填 | JuiceFS 卷配置 |
+| `agentic_fs_volume_config` | `UpdateVolumeAgenticFsVolumeConfig` | 非必填 | Agentic FS 卷配置 |
+| `request_timeout` | `float / None` | 非必填 | 本次请求的超时秒数 |
+| `api_headers` | `dict[str, str] / None` | 非必填 | 附加请求头 |
 
 **出参**　`VolumeUpdateResult`。
 
@@ -2414,12 +2408,12 @@ print({'type': type(result).__name__,
 
 **入参**
 
-| 参数 | 类型 | 传参 | 说明 |
+| 参数 | 类型 | 是否必填 | 说明 |
 | --- | --- | --- | --- |
 | `volume_id` | `str` | 必填 | 卷 ID |
 | `team_id` | `str` | 必填 | Team ID |
-| `request_timeout` | `float / None` | 可省 | 本次请求的超时秒数 |
-| `api_headers` | `dict[str, str] / None` | 可省 | 附加请求头 |
+| `request_timeout` | `float / None` | 非必填 | 本次请求的超时秒数 |
+| `api_headers` | `dict[str, str] / None` | 非必填 | 附加请求头 |
 
 **出参**　`OperationSuccessResult`，可按字典读取。响应正文为空时，`dict(result)` 为 `{}`。正文中实际返回的键才出现在字典里。
 
@@ -2454,16 +2448,14 @@ print({"code": result.code, "message": result.message})
 
 **入参**
 
-| 参数 | 类型 | 传参 | 说明 |
+| 参数 | 类型 | 是否必填 | 说明 |
 | --- | --- | --- | --- |
 | `sandbox_id` | `str` | 必填 | 可创建快照的二代 MicroSandbox 实例 ID |
 | `team_id` | `str` | 必填 | Team ID |
-| `client_token` | `str` | 请省略 | — |
-| `snapshot_retention` | `int` | 请省略 | — |
-| `name` | `str` | 可省 | 名称 |
-| `resource_tags` | `list[CreateSnapshotResourceTagsItem]` | 可省 | 资源标签 |
-| `request_timeout` | `float / None` | 可省 | 本次请求的超时秒数 |
-| `api_headers` | `dict[str, str] / None` | 可省 | 附加请求头 |
+| `name` | `str` | 非必填 | 名称 |
+| `resource_tags` | `list[CreateSnapshotResourceTagsItem]` | 非必填 | 资源标签 |
+| `request_timeout` | `float / None` | 非必填 | 本次请求的超时秒数 |
+| `api_headers` | `dict[str, str] / None` | 非必填 | 附加请求头 |
 
 **出参**　`SnapshotCreateResult`。
 
@@ -2522,19 +2514,17 @@ SnapshotCreateResult {'snapshot_id': '<snapshot-id>', 'status': 'Available'}
 
 **入参**
 
-| 参数 | 类型 | 传参 | 说明 |
+| 参数 | 类型 | 是否必填 | 说明 |
 | --- | --- | --- | --- |
 | `team_id` | `str` | 必填 | Team ID |
-| `sandbox_id` | `str` | 可省 | 实例 ID |
-| `name` | `str` | 可省 | 名称 |
-| `resource_group_id` | `str` | 可省 | 资源组 ID |
-| `max_results` | `int` | 可省 | 每页条数，默认 20，取值须在 32 位整数范围内 |
-| `next_token` | `str / None` | 可省 | 上一页的续页标记，查第一页时省略 |
-| `resource_tags` | `list[ListSnapshotsResourceTagsItem]` | 可省 | 资源标签 |
-| `resource_tags[].tag_key` | `str` | 可省 | 标签名 |
-| `resource_tags[].tag_value` | `str` | 可省 | 标签值 |
-| `request_timeout` | `float / None` | 可省 | 本次请求的超时秒数 |
-| `api_headers` | `dict[str, str] / None` | 可省 | 附加请求头 |
+| `sandbox_id` | `str` | 非必填 | 实例 ID |
+| `name` | `str` | 非必填 | 名称 |
+| `resource_group_id` | `str` | 非必填 | 资源组 ID |
+| `max_results` | `int` | 非必填 | 每页条数，默认 20，最多 100 |
+| `next_token` | `str / None` | 非必填 | 上一页的续页标记，查第一页时省略 |
+| `resource_tags` | `list[ListSnapshotsResourceTagsItem]` | 非必填 | 标签筛选，例如 `[{"tag_key": "stage", "tag_value": "dev"}]`。每项的 `tag_key`、`tag_value` 均非必填 |
+| `request_timeout` | `float / None` | 非必填 | 本次请求的超时秒数 |
+| `api_headers` | `dict[str, str] / None` | 非必填 | 附加请求头 |
 
 **出参**　同步返回 `CloudPaginator[SnapshotInfo, SnapshotPage]`，异步返回 `AsyncCloudPaginator[SnapshotInfo, SnapshotPage]`。
 
@@ -2609,12 +2599,12 @@ for item in items:
 
 **入参**
 
-| 参数 | 类型 | 传参 | 说明 |
+| 参数 | 类型 | 是否必填 | 说明 |
 | --- | --- | --- | --- |
 | `snapshot_id` | `str` | 必填 | 快照 ID |
 | `team_id` | `str` | 必填 | Team ID |
-| `request_timeout` | `float / None` | 可省 | 本次请求的超时秒数 |
-| `api_headers` | `dict[str, str] / None` | 可省 | 附加请求头 |
+| `request_timeout` | `float / None` | 非必填 | 本次请求的超时秒数 |
+| `api_headers` | `dict[str, str] / None` | 非必填 | 附加请求头 |
 
 **出参**　`SnapshotGetResult`。
 
@@ -2670,12 +2660,12 @@ print({"response_type": type(result).__name__,
 
 **入参**
 
-| 参数 | 类型 | 传参 | 说明 |
+| 参数 | 类型 | 是否必填 | 说明 |
 | --- | --- | --- | --- |
 | `snapshot_id` | `str` | 必填 | 快照 ID |
 | `team_id` | `str` | 必填 | Team ID |
-| `request_timeout` | `float / None` | 可省 | 本次请求的超时秒数 |
-| `api_headers` | `dict[str, str] / None` | 可省 | 附加请求头 |
+| `request_timeout` | `float / None` | 非必填 | 本次请求的超时秒数 |
+| `api_headers` | `dict[str, str] / None` | 非必填 | 附加请求头 |
 
 **出参**　`OperationSuccessResult`，可按字典读取。响应正文为空时，`dict(result)` 为 `{}`。正文中实际返回的键才出现在字典里。
 
@@ -2710,12 +2700,12 @@ OperationSuccessResult {'code': '200'}
 
 **入参**
 
-| 参数 | 类型 | 传参 | 说明 |
+| 参数 | 类型 | 是否必填 | 说明 |
 | --- | --- | --- | --- |
 | `team_id` | `str` | 必填 | Team ID |
 | `template_id` | `str` | 必填 | 支持模板缓存的模板 ID，本例使用一代模板 |
-| `request_timeout` | `float / None` | 可省 | 本次请求的超时秒数 |
-| `api_headers` | `dict[str, str] / None` | 可省 | 附加请求头 |
+| `request_timeout` | `float / None` | 非必填 | 本次请求的超时秒数 |
+| `api_headers` | `dict[str, str] / None` | 非必填 | 附加请求头 |
 
 **出参**　`TemplateCacheCreateResult`。
 
@@ -2766,15 +2756,15 @@ print({'type': type(result).__name__,
 
 **入参**
 
-| 参数 | 类型 | 传参 | 说明 |
+| 参数 | 类型 | 是否必填 | 说明 |
 | --- | --- | --- | --- |
 | `team_id` | `str` | 必填 | Team ID |
-| `template_id` | `str` | 可省 | 模板 ID |
-| `status` | `str` | 可省 | 状态 |
-| `max_results` | `int` | 可省 | 每页条数，默认 20，取值须在 32 位整数范围内 |
-| `next_token` | `str / None` | 可省 | 上一页的续页标记，查第一页时省略 |
-| `request_timeout` | `float / None` | 可省 | 本次请求的超时秒数 |
-| `api_headers` | `dict[str, str] / None` | 可省 | 附加请求头 |
+| `template_id` | `str` | 非必填 | 模板 ID |
+| `status` | `str` | 非必填 | 状态 |
+| `max_results` | `int` | 非必填 | 每页条数，默认 20，最多 100 |
+| `next_token` | `str / None` | 非必填 | 上一页的续页标记，查第一页时省略 |
+| `request_timeout` | `float / None` | 非必填 | 本次请求的超时秒数 |
+| `api_headers` | `dict[str, str] / None` | 非必填 | 附加请求头 |
 
 **出参**　同步返回 `CloudPaginator[TemplateCacheInfo, TemplateCachePage]`，异步返回 `AsyncCloudPaginator[TemplateCacheInfo, TemplateCachePage]`。
 
@@ -2845,12 +2835,12 @@ print({'type': type(rows).__name__,
 
 **入参**
 
-| 参数 | 类型 | 传参 | 说明 |
+| 参数 | 类型 | 是否必填 | 说明 |
 | --- | --- | --- | --- |
 | `template_id` | `str` | 必填 | 模板 ID |
 | `team_id` | `str` | 必填 | Team ID |
-| `request_timeout` | `float / None` | 可省 | 本次请求的超时秒数 |
-| `api_headers` | `dict[str, str] / None` | 可省 | 附加请求头 |
+| `request_timeout` | `float / None` | 非必填 | 本次请求的超时秒数 |
+| `api_headers` | `dict[str, str] / None` | 非必填 | 附加请求头 |
 
 **出参**　`TemplateCacheGetResult`。
 
@@ -2905,12 +2895,12 @@ print({'type': type(result).__name__,
 
 **入参**
 
-| 参数 | 类型 | 传参 | 说明 |
+| 参数 | 类型 | 是否必填 | 说明 |
 | --- | --- | --- | --- |
 | `template_id` | `str` | 必填 | 模板 ID |
 | `team_id` | `str` | 必填 | Team ID |
-| `request_timeout` | `float / None` | 可省 | 本次请求的超时秒数 |
-| `api_headers` | `dict[str, str] / None` | 可省 | 附加请求头 |
+| `request_timeout` | `float / None` | 非必填 | 本次请求的超时秒数 |
+| `api_headers` | `dict[str, str] / None` | 非必填 | 附加请求头 |
 
 **出参**　`OperationSuccessResult`，可按字典读取。响应正文为空时，`dict(result)` 为 `{}`。正文中实际返回的键才出现在字典里。
 
@@ -2945,13 +2935,13 @@ print({'type': type(result).__name__, 'http': result.api_metadata.status_code})
 
 **入参**
 
-| 参数 | 类型 | 传参 | 说明 |
+| 参数 | 类型 | 是否必填 | 说明 |
 | --- | --- | --- | --- |
 | `template_id` | `str` | 必填 | 已开通预热池的二代模板 ID |
 | `team_id` | `str` | 必填 | Team ID |
 | `capacity_policy` | `WarmPoolCapacityPolicyOptions` | 必填 | `min_ready_sandboxes` 指定要预热的实例数 |
-| `request_timeout` | `float / None` | 可省 | 本次请求的超时秒数 |
-| `api_headers` | `dict[str, str] / None` | 可省 | 附加请求头 |
+| `request_timeout` | `float / None` | 非必填 | 本次请求的超时秒数 |
+| `api_headers` | `dict[str, str] / None` | 非必填 | 附加请求头 |
 
 **出参**　`WarmPoolCreateResult`。
 
@@ -3028,13 +3018,13 @@ print((result.code, result.message, bool(result.request_id)))
 
 **入参**
 
-| 参数 | 类型 | 传参 | 说明 |
+| 参数 | 类型 | 是否必填 | 说明 |
 | --- | --- | --- | --- |
 | `team_id` | `str` | 必填 | Team ID |
-| `max_results` | `int` | 可省 | 每页条数，默认 20，取值须在 32 位整数范围内 |
-| `next_token` | `str / None` | 可省 | 上一页的续页标记，查第一页时省略 |
-| `request_timeout` | `float / None` | 可省 | 本次请求的超时秒数 |
-| `api_headers` | `dict[str, str] / None` | 可省 | 附加请求头 |
+| `max_results` | `int` | 非必填 | 每页条数，默认 20 |
+| `next_token` | `str / None` | 非必填 | 上一页的续页标记，查第一页时省略 |
+| `request_timeout` | `float / None` | 非必填 | 本次请求的超时秒数 |
+| `api_headers` | `dict[str, str] / None` | 非必填 | 附加请求头 |
 
 **出参**　同步返回 `CloudPaginator[WarmPoolConfigInfo, WarmPoolPage]`，异步返回 `AsyncCloudPaginator[WarmPoolConfigInfo, WarmPoolPage]`。
 
@@ -3125,12 +3115,12 @@ print((page.code, page.message, bool(page.request_id)))
 
 **入参**
 
-| 参数 | 类型 | 传参 | 说明 |
+| 参数 | 类型 | 是否必填 | 说明 |
 | --- | --- | --- | --- |
 | `template_id` | `str` | 必填 | 模板 ID |
 | `team_id` | `str` | 必填 | Team ID |
-| `request_timeout` | `float / None` | 可省 | 本次请求的超时秒数 |
-| `api_headers` | `dict[str, str] / None` | 可省 | 附加请求头 |
+| `request_timeout` | `float / None` | 非必填 | 本次请求的超时秒数 |
+| `api_headers` | `dict[str, str] / None` | 非必填 | 附加请求头 |
 
 **出参**　`WarmPoolGetResult`。
 
@@ -3220,13 +3210,13 @@ print((result.code, result.message, bool(result.request_id)))
 
 **入参**
 
-| 参数 | 类型 | 传参 | 说明 |
+| 参数 | 类型 | 是否必填 | 说明 |
 | --- | --- | --- | --- |
 | `template_id` | `str` | 必填 | 模板 ID |
 | `team_id` | `str` | 必填 | Team ID |
 | `capacity_policy` | `WarmPoolCapacityPolicyOptions` | 必填 | `min_ready_sandboxes` 指定要预热的实例数 |
-| `request_timeout` | `float / None` | 可省 | 本次请求的超时秒数 |
-| `api_headers` | `dict[str, str] / None` | 可省 | 附加请求头 |
+| `request_timeout` | `float / None` | 非必填 | 本次请求的超时秒数 |
+| `api_headers` | `dict[str, str] / None` | 非必填 | 附加请求头 |
 
 **出参**　`WarmPoolUpdateResult`。
 
@@ -3285,12 +3275,12 @@ print({'type': type(result).__name__,
 
 **入参**
 
-| 参数 | 类型 | 传参 | 说明 |
+| 参数 | 类型 | 是否必填 | 说明 |
 | --- | --- | --- | --- |
 | `template_id` | `str` | 必填 | 模板 ID |
 | `team_id` | `str` | 必填 | Team ID |
-| `request_timeout` | `float / None` | 可省 | 本次请求的超时秒数 |
-| `api_headers` | `dict[str, str] / None` | 可省 | 附加请求头 |
+| `request_timeout` | `float / None` | 非必填 | 本次请求的超时秒数 |
+| `api_headers` | `dict[str, str] / None` | 非必填 | 附加请求头 |
 
 **出参**　`OperationSuccessResult`，可按字典读取。响应正文为空时，`dict(result)` 为 `{}`。正文中实际返回的键才出现在字典里。
 
@@ -3341,9 +3331,9 @@ sb.files.make_dir(root)
 
 **入参**
 
-| 参数 | 类型 | 传参 | 说明 |
+| 参数 | 类型 | 是否必填 | 说明 |
 | --- | --- | --- | --- |
-| `request_timeout` | `float / None` | 默认 `None` | 请求超时，单位为秒 |
+| `request_timeout` | `float / None` | 非必填 | 请求超时，单位为秒。默认 `None` |
 
 **出参**　`bool`。实例内的 envd 健康检查成功时为 `True`，网关返回 502 时为 `False`。请求超时会抛出异常。
 
@@ -3365,11 +3355,11 @@ True
 
 **入参**
 
-| 参数 | 类型 | 传参 | 说明 |
+| 参数 | 类型 | 是否必填 | 说明 |
 | --- | --- | --- | --- |
 | `path` | `str` | 必填 | 实例中的路径 |
-| `user` | `str / None` | 默认 `None` | 实例中的用户名 |
-| `use_signature_expiration` | `int / None` | 默认 `None` | 签名有效时间，单位为秒 |
+| `user` | `str / None` | 非必填 | 实例中的用户名。默认 `None` |
+| `use_signature_expiration` | `int / None` | 非必填 | 签名有效时间，单位为秒。默认 `None` |
 
 **出参**　`str`，指定文件的下载 URL。外部程序下载受保护实例中的文件时，请求头 `X-Access-Token` 需要传入该实例的 `sb.result.sandbox.access_token`。
 
@@ -3395,11 +3385,11 @@ print(repr(sorted(parse_qs(urlsplit(url).query))))
 
 **入参**
 
-| 参数 | 类型 | 传参 | 说明 |
+| 参数 | 类型 | 是否必填 | 说明 |
 | --- | --- | --- | --- |
 | `path` | `str` | 必填 | 实例中的路径 |
-| `user` | `str / None` | 默认 `None` | 实例中的用户名 |
-| `use_signature_expiration` | `int / None` | 默认 `None` | 签名有效时间，单位为秒 |
+| `user` | `str / None` | 非必填 | 实例中的用户名。默认 `None` |
+| `use_signature_expiration` | `int / None` | 非必填 | 签名有效时间，单位为秒。默认 `None` |
 
 **出参**　`str`，向指定路径上传文件的 URL。外部程序向受保护的实例上传时，请求头 `X-Access-Token` 需要传入该实例的 `sb.result.sandbox.access_token`。
 
@@ -3424,7 +3414,7 @@ print(repr(sorted(parse_qs(urlsplit(url).query))))
 
 **入参**
 
-| 参数 | 类型 | 传参 | 说明 |
+| 参数 | 类型 | 是否必填 | 说明 |
 | --- | --- | --- | --- |
 | `port` | `int` | 必填 | 实例中服务监听的端口 |
 
@@ -3449,9 +3439,9 @@ print(repr(host.replace(sb.sandbox_id, "<sandbox-id>")))
 
 **入参**
 
-| 参数 | 类型 | 传参 | 说明 |
+| 参数 | 类型 | 是否必填 | 说明 |
 | --- | --- | --- | --- |
-| `request_timeout` | `float / None` | 默认 `None` | 请求超时，单位为秒 |
+| `request_timeout` | `float / None` | 非必填 | 请求超时，单位为秒。默认 `None` |
 
 **出参**　`list[ProcessInfo]`。`item` 为列表中的一个进程。
 
@@ -3490,10 +3480,10 @@ finally:
 
 **入参**
 
-| 参数 | 类型 | 传参 | 说明 |
+| 参数 | 类型 | 是否必填 | 说明 |
 | --- | --- | --- | --- |
 | `pid` | `int` | 必填 | 实例中已启动的进程或终端 PID |
-| `request_timeout` | `float / None` | 默认 `None` | 请求超时，单位为秒 |
+| `request_timeout` | `float / None` | 非必填 | 请求超时，单位为秒。默认 `None` |
 
 **出参**　`bool`。发出终止信号时为 `True`，未找到进程时为 `False`。
 
@@ -3516,11 +3506,11 @@ True
 
 **入参**
 
-| 参数 | 类型 | 传参 | 说明 |
+| 参数 | 类型 | 是否必填 | 说明 |
 | --- | --- | --- | --- |
 | `pid` | `int` | 必填 | 以 `stdin=True` 启动的命令 PID |
 | `data` | `str / bytes` | 必填 | 写入命令标准输入的文本或字节 |
-| `request_timeout` | `float / None` | 默认 `None` | 请求超时，单位为秒 |
+| `request_timeout` | `float / None` | 非必填 | 请求超时，单位为秒。默认 `None` |
 
 **出参**　`None`。
 
@@ -3545,10 +3535,10 @@ None
 
 **入参**
 
-| 参数 | 类型 | 传参 | 说明 |
+| 参数 | 类型 | 是否必填 | 说明 |
 | --- | --- | --- | --- |
 | `pid` | `int` | 必填 | 以 `stdin=True` 启动的命令 PID，需要 envd 0.5.2 或更高 |
-| `request_timeout` | `float / None` | 默认 `None` | 请求超时，单位为秒 |
+| `request_timeout` | `float / None` | 非必填 | 请求超时，单位为秒。默认 `None` |
 
 **出参**　`None`。
 
@@ -3573,18 +3563,18 @@ None
 
 **入参**
 
-| 参数 | 类型 | 传参 | 说明 |
+| 参数 | 类型 | 是否必填 | 说明 |
 | --- | --- | --- | --- |
 | `cmd` | `str` | 必填 | 要执行的命令 |
-| `background` | `bool / None` | 默认 `None` | `True` 表示后台运行 |
-| `envs` | `dict[str, str] / None` | 默认 `None` | 环境变量名与值 |
-| `user` | `str / None` | 默认 `None` | 实例中的用户名 |
-| `cwd` | `str / None` | 默认 `None` | 进程在实例中的工作目录 |
-| `on_stdout` | `Callable[[str], None] / None` | 默认 `None` | 每次收到标准输出文本时调用。异步接口也接受异步回调 |
-| `on_stderr` | `Callable[[str], None] / None` | 默认 `None` | 每次收到标准错误文本时调用。异步接口也接受异步回调 |
-| `stdin` | `bool / None` | 默认 `None` | 以 `True` 启用标准输入 |
-| `timeout` | `float / None` | 默认 `60` | 最长运行时间，单位为秒 |
-| `request_timeout` | `float / None` | 默认 `None` | 异步等待首个事件的超时秒数。同步命令或终端流使用 `timeout` |
+| `background` | `bool / None` | 非必填 | `True` 表示后台运行。默认 `None` |
+| `envs` | `dict[str, str] / None` | 非必填 | 环境变量名与值。默认 `None` |
+| `user` | `str / None` | 非必填 | 实例中的用户名。默认 `None` |
+| `cwd` | `str / None` | 非必填 | 进程在实例中的工作目录。默认 `None` |
+| `on_stdout` | `Callable[[str], None / Awaitable[None]] / None` | 非必填 | 每次收到标准输出文本时调用。异步调用还接受返回 `Awaitable[None]` 的回调。默认 `None` |
+| `on_stderr` | `Callable[[str], None / Awaitable[None]] / None` | 非必填 | 每次收到标准错误文本时调用。异步调用还接受返回 `Awaitable[None]` 的回调。默认 `None` |
+| `stdin` | `bool / None` | 非必填 | 以 `True` 启用标准输入。默认 `None` |
+| `timeout` | `float / None` | 非必填 | 最长运行时间，单位为秒。默认 `60` |
+| `request_timeout` | `float / None` | 非必填 | 异步等待首个事件的超时秒数。同步命令或终端流使用 `timeout`。默认 `None` |
 
 **出参**　前台运行返回 `CommandResult`。传 `background=True` 时，同步返回 `CommandHandle`，异步返回 `AsyncCommandHandle`。
 
@@ -3625,13 +3615,13 @@ CommandResult(stderr='', stdout='worked', exit_code=0, error=None)
 
 **入参**
 
-| 参数 | 类型 | 传参 | 说明 |
+| 参数 | 类型 | 是否必填 | 说明 |
 | --- | --- | --- | --- |
 | `pid` | `int` | 必填 | 实例中已启动的进程或终端 PID |
-| `timeout` | `float / None` | 默认 `60` | 最长运行时间，单位为秒 |
-| `request_timeout` | `float / None` | 默认 `None` | 异步等待首个事件的超时秒数。同步命令或终端流使用 `timeout` |
-| `on_stdout` | `Callable[[str], None] / None` | 仅异步，默认 `None` | 每次收到标准输出文本时调用。异步接口也接受异步回调 |
-| `on_stderr` | `Callable[[str], None] / None` | 仅异步，默认 `None` | 每次收到标准错误文本时调用。异步接口也接受异步回调 |
+| `timeout` | `float / None` | 非必填 | 最长运行时间，单位为秒。默认 `60` |
+| `request_timeout` | `float / None` | 非必填 | 异步等待首个事件的超时秒数。同步命令或终端流使用 `timeout`。默认 `None` |
+| `on_stdout` | `Callable[[str], None / Awaitable[None]] / None` | 非必填 | 仅异步调用。收到标准输出时调用，支持同步或异步回调。默认 `None` |
+| `on_stderr` | `Callable[[str], None / Awaitable[None]] / None` | 非必填 | 仅异步调用。收到标准错误时调用，支持同步或异步回调。默认 `None` |
 
 **出参**　同步返回 `CommandHandle`，异步返回 `AsyncCommandHandle`。
 
@@ -3667,10 +3657,10 @@ resumed.wait()
 
 **入参**
 
-| 参数 | 类型 | 传参 | 说明 |
+| 参数 | 类型 | 是否必填 | 说明 |
 | --- | --- | --- | --- |
 | `pid` | `int` | 必填 | 实例中已启动的进程或终端 PID |
-| `request_timeout` | `float / None` | 默认 `None` | 请求超时，单位为秒 |
+| `request_timeout` | `float / None` | 非必填 | 请求超时，单位为秒。默认 `None` |
 
 **出参**　`bool`。发出终止信号时为 `True`，未找到终端进程时为 `False`。
 
@@ -3693,11 +3683,11 @@ True
 
 **入参**
 
-| 参数 | 类型 | 传参 | 说明 |
+| 参数 | 类型 | 是否必填 | 说明 |
 | --- | --- | --- | --- |
 | `pid` | `int` | 必填 | 实例中已启动的进程或终端 PID |
 | `data` | `bytes` | 必填 | 终端输入字节 |
-| `request_timeout` | `float / None` | 默认 `None` | 请求超时，单位为秒 |
+| `request_timeout` | `float / None` | 非必填 | 请求超时，单位为秒。默认 `None` |
 
 **出参**　`None`。
 
@@ -3721,15 +3711,15 @@ None
 
 **入参**
 
-| 参数 | 类型 | 传参 | 说明 |
+| 参数 | 类型 | 是否必填 | 说明 |
 | --- | --- | --- | --- |
 | `size` | `PtySize` | 必填 | 终端尺寸，`PtySize(rows=行数, cols=列数)` |
-| `user` | `str / None` | 默认 `None` | 实例中的用户名 |
-| `cwd` | `str / None` | 默认 `None` | 进程在实例中的工作目录 |
-| `envs` | `dict[str, str] / None` | 默认 `None` | 环境变量名与值 |
-| `timeout` | `float / None` | 默认 `60` | 最长运行时间，单位为秒 |
-| `request_timeout` | `float / None` | 默认 `None` | 异步等待首个事件的超时秒数。同步命令或终端流使用 `timeout` |
-| `on_data` | `Callable[[bytes], None]` | 仅异步，必填，第 2 个参数 | 每次收到终端的输出字节时调用。异步接口也接受异步回调 |
+| `user` | `str / None` | 非必填 | 实例中的用户名。默认 `None` |
+| `cwd` | `str / None` | 非必填 | 进程在实例中的工作目录。默认 `None` |
+| `envs` | `dict[str, str] / None` | 非必填 | 环境变量名与值。默认 `None` |
+| `timeout` | `float / None` | 非必填 | 最长运行时间，单位为秒。默认 `60` |
+| `request_timeout` | `float / None` | 非必填 | 异步等待首个事件的超时秒数。同步命令或终端流使用 `timeout`。默认 `None` |
+| `on_data` | `Callable[[bytes], None / Awaitable[None]]` | 必填 | 仅异步调用，第 2 个参数。接收终端输出字节，支持同步或异步回调 |
 
 **出参**　同步返回 `CommandHandle`，异步返回 `AsyncCommandHandle`。
 
@@ -3764,12 +3754,12 @@ h.wait(on_pty=lambda chunk: None)
 
 **入参**
 
-| 参数 | 类型 | 传参 | 说明 |
+| 参数 | 类型 | 是否必填 | 说明 |
 | --- | --- | --- | --- |
 | `pid` | `int` | 必填 | 实例中已启动的进程或终端 PID |
-| `timeout` | `float / None` | 默认 `60` | 最长运行时间，单位为秒 |
-| `request_timeout` | `float / None` | 默认 `None` | 异步等待首个事件的超时秒数。同步命令或终端流使用 `timeout` |
-| `on_data` | `Callable[[bytes], None]` | 仅异步，必填，第 2 个参数 | 每次收到终端的输出字节时调用。异步接口也接受异步回调 |
+| `timeout` | `float / None` | 非必填 | 最长运行时间，单位为秒。默认 `60` |
+| `request_timeout` | `float / None` | 非必填 | 异步等待首个事件的超时秒数。同步命令或终端流使用 `timeout`。默认 `None` |
+| `on_data` | `Callable[[bytes], None / Awaitable[None]]` | 必填 | 仅异步调用，第 2 个参数。接收终端输出字节，支持同步或异步回调 |
 
 **出参**　同步返回 `CommandHandle`，异步返回 `AsyncCommandHandle`。
 
@@ -3806,11 +3796,11 @@ h.wait(on_pty=lambda chunk: None)
 
 **入参**
 
-| 参数 | 类型 | 传参 | 说明 |
+| 参数 | 类型 | 是否必填 | 说明 |
 | --- | --- | --- | --- |
 | `pid` | `int` | 必填 | 实例中已启动的进程或终端 PID |
 | `size` | `PtySize` | 必填 | 终端尺寸，`PtySize(rows=行数, cols=列数)` |
-| `request_timeout` | `float / None` | 默认 `None` | 请求超时，单位为秒 |
+| `request_timeout` | `float / None` | 非必填 | 请求超时，单位为秒。默认 `None` |
 
 **出参**　`None`。
 
@@ -3835,14 +3825,14 @@ None
 
 **入参**
 
-| 参数 | 类型 | 传参 | 说明 |
+| 参数 | 类型 | 是否必填 | 说明 |
 | --- | --- | --- | --- |
 | `path` | `str` | 必填 | 实例中的路径 |
-| `format` | `'text' / 'bytes' / 'stream'` | 默认 `'text'` | `text`、`bytes` 或 `stream` |
-| `user` | `str / None` | 默认 `None` | 实例中的用户名 |
-| `request_timeout` | `float / None` | 默认 `None` | 请求超时，单位为秒 |
-| `gzip` | `bool` | 默认 `False` | 是否接受 gzip 压缩，服务可返回未压缩内容 |
-| `stream_idle_timeout` | `float / None` | 默认 `None` | 异步流等待响应头或下一块的秒数。传 `0` 关闭，同步调用忽略此值 |
+| `format` | `'text' / 'bytes' / 'stream'` | 非必填 | `text`、`bytes` 或 `stream`。默认 `'text'` |
+| `user` | `str / None` | 非必填 | 实例中的用户名。默认 `None` |
+| `request_timeout` | `float / None` | 非必填 | 请求超时，单位为秒。默认 `None` |
+| `gzip` | `bool` | 非必填 | 是否接受 gzip 压缩，服务可返回未压缩内容。默认 `False` |
+| `stream_idle_timeout` | `float / None` | 非必填 | 异步流等待响应头或下一块的秒数。传 `0` 关闭，同步调用忽略此值。默认 `None` |
 
 **出参**　返回类型由 `format` 决定。
 
@@ -3874,15 +3864,14 @@ bytearray(b'data\x00\xff')
 
 **入参**
 
-| 参数 | 类型 | 传参 | 说明 |
+| 参数 | 类型 | 是否必填 | 说明 |
 | --- | --- | --- | --- |
 | `path` | `str` | 必填 | 实例中的路径 |
 | `data` | `str / bytes / IO` | 必填 | 写入文件的内容。字符串按文本写入，已打开的文件按内容上传 |
-| `user` | `str / None` | 默认 `None` | 实例中的用户名 |
-| `request_timeout` | `float / None` | 默认 `None` | 请求超时，单位为秒 |
-| `gzip` | `bool` | 默认 `False` | 使用 gzip 上传需 envd 0.5.7 或更高 |
-| `use_octet_stream` | `bool / None` | 默认 `None` | envd 0.5.7 起，传 `True` 或 `gzip=True` 使用 octet-stream，较早版本使用 multipart |
-| `metadata` | `dict[str, str] / None` | 请省略 | 极速版写文件时请省略 |
+| `user` | `str / None` | 非必填 | 实例中的用户名。默认 `None` |
+| `request_timeout` | `float / None` | 非必填 | 缓冲上传的请求超时秒数。流式上传文件时此值不生效。默认 `None` |
+| `gzip` | `bool` | 非必填 | 使用 gzip 上传需 envd 0.5.7 或更高。默认 `False` |
+| `use_octet_stream` | `bool / None` | 非必填 | envd 0.5.7 起，文件对象默认使用 octet-stream。也可传 `True` 或 `gzip=True` 启用。较早版本使用 multipart。默认 `None` |
 
 **出参**　`WriteInfo`。
 
@@ -3914,14 +3903,13 @@ WriteInfo(name='written', type=<FileType.FILE: 'file'>, path='/tmp/sdk-acceptanc
 
 **入参**
 
-| 参数 | 类型 | 传参 | 说明 |
+| 参数 | 类型 | 是否必填 | 说明 |
 | --- | --- | --- | --- |
 | `files` | `list[WriteEntry]` | 必填 | 每项含实例中的 `path` 和待写入的 `data`（文本、字节或已打开的文件） |
-| `user` | `str / None` | 默认 `None` | 实例中的用户名 |
-| `request_timeout` | `float / None` | 默认 `None` | 请求超时，单位为秒 |
-| `gzip` | `bool` | 默认 `False` | 使用 gzip 上传需 envd 0.5.7 或更高 |
-| `use_octet_stream` | `bool / None` | 默认 `None` | envd 0.5.7 起，传 `True` 或 `gzip=True` 使用 octet-stream，较早版本使用 multipart |
-| `metadata` | `dict[str, str] / None` | 请省略 | 极速版写文件时请省略 |
+| `user` | `str / None` | 非必填 | 实例中的用户名。默认 `None` |
+| `request_timeout` | `float / None` | 非必填 | 缓冲上传的请求超时秒数。流式上传文件时此值不生效。默认 `None` |
+| `gzip` | `bool` | 非必填 | 使用 gzip 上传需 envd 0.5.7 或更高。默认 `False` |
+| `use_octet_stream` | `bool / None` | 非必填 | envd 0.5.7 起，文件对象默认使用 octet-stream。也可传 `True` 或 `gzip=True` 启用。较早版本使用 multipart。默认 `None` |
 
 **出参**　`list[WriteInfo]`。`item` 为列表中的一项。
 
@@ -3952,12 +3940,12 @@ print(repr(sb.files.write_files(files, request_timeout=7)))
 
 **入参**
 
-| 参数 | 类型 | 传参 | 说明 |
+| 参数 | 类型 | 是否必填 | 说明 |
 | --- | --- | --- | --- |
 | `path` | `str` | 必填 | 实例中的路径 |
-| `depth` | `int / None` | 默认 `1` | 列举的目录层数 |
-| `user` | `str / None` | 默认 `None` | 实例中的用户名 |
-| `request_timeout` | `float / None` | 默认 `None` | 请求超时，单位为秒 |
+| `depth` | `int / None` | 非必填 | 列举的目录层数。默认 `1` |
+| `user` | `str / None` | 非必填 | 实例中的用户名。默认 `None` |
+| `request_timeout` | `float / None` | 非必填 | 请求超时，单位为秒。默认 `None` |
 
 **出参**　`list[EntryInfo]`。`item` 为列表中的一项。
 
@@ -3997,11 +3985,11 @@ print(repr([(entry.name, entry.type.value) for entry in entries]))
 
 **入参**
 
-| 参数 | 类型 | 传参 | 说明 |
+| 参数 | 类型 | 是否必填 | 说明 |
 | --- | --- | --- | --- |
 | `path` | `str` | 必填 | 实例中的路径 |
-| `user` | `str / None` | 默认 `None` | 实例中的用户名 |
-| `request_timeout` | `float / None` | 默认 `None` | 请求超时，单位为秒 |
+| `user` | `str / None` | 非必填 | 实例中的用户名。默认 `None` |
+| `request_timeout` | `float / None` | 非必填 | 请求超时，单位为秒。默认 `None` |
 
 **出参**　`bool`。路径存在时为 `True`，不存在时为 `False`。
 
@@ -4027,11 +4015,11 @@ True
 
 **入参**
 
-| 参数 | 类型 | 传参 | 说明 |
+| 参数 | 类型 | 是否必填 | 说明 |
 | --- | --- | --- | --- |
 | `path` | `str` | 必填 | 实例中的路径 |
-| `user` | `str / None` | 默认 `None` | 实例中的用户名 |
-| `request_timeout` | `float / None` | 默认 `None` | 请求超时，单位为秒 |
+| `user` | `str / None` | 非必填 | 实例中的用户名。默认 `None` |
+| `request_timeout` | `float / None` | 非必填 | 请求超时，单位为秒。默认 `None` |
 
 **出参**　`EntryInfo`。
 
@@ -4070,11 +4058,11 @@ print(repr((result.name, result.size, result.type.value)))
 
 **入参**
 
-| 参数 | 类型 | 传参 | 说明 |
+| 参数 | 类型 | 是否必填 | 说明 |
 | --- | --- | --- | --- |
 | `path` | `str` | 必填 | 实例中的路径 |
-| `user` | `str / None` | 默认 `None` | 实例中的用户名 |
-| `request_timeout` | `float / None` | 默认 `None` | 请求超时，单位为秒 |
+| `user` | `str / None` | 非必填 | 实例中的用户名。默认 `None` |
+| `request_timeout` | `float / None` | 非必填 | 请求超时，单位为秒。默认 `None` |
 
 **出参**　`None`。
 
@@ -4098,12 +4086,12 @@ None
 
 **入参**
 
-| 参数 | 类型 | 传参 | 说明 |
+| 参数 | 类型 | 是否必填 | 说明 |
 | --- | --- | --- | --- |
 | `old_path` | `str` | 必填 | 实例中的原路径 |
 | `new_path` | `str` | 必填 | 实例中的目标路径 |
-| `user` | `str / None` | 默认 `None` | 实例中的用户名 |
-| `request_timeout` | `float / None` | 默认 `None` | 请求超时，单位为秒 |
+| `user` | `str / None` | 非必填 | 实例中的用户名。默认 `None` |
+| `request_timeout` | `float / None` | 非必填 | 请求超时，单位为秒。默认 `None` |
 
 **出参**　`EntryInfo`。名称和路径为移动后的值。
 
@@ -4141,11 +4129,11 @@ EntryInfo(name='after', type=<FileType.FILE: 'file'>, path='/tmp/sdk-acceptance-
 
 **入参**
 
-| 参数 | 类型 | 传参 | 说明 |
+| 参数 | 类型 | 是否必填 | 说明 |
 | --- | --- | --- | --- |
 | `path` | `str` | 必填 | 实例中的路径 |
-| `user` | `str / None` | 默认 `None` | 实例中的用户名 |
-| `request_timeout` | `float / None` | 默认 `None` | 请求超时，单位为秒 |
+| `user` | `str / None` | 非必填 | 实例中的用户名。默认 `None` |
+| `request_timeout` | `float / None` | 非必填 | 请求超时，单位为秒。默认 `None` |
 
 **出参**　`bool`。二代 envd 0.6.1 上新建目录返回 `True`，目录已存在时返回 `False`。
 
@@ -4170,17 +4158,17 @@ False
 
 **入参**
 
-| 参数 | 类型 | 传参 | 说明 |
+| 参数 | 类型 | 是否必填 | 说明 |
 | --- | --- | --- | --- |
 | `path` | `str` | 必填 | 实例中的路径 |
-| `user` | `str / None` | 默认 `None` | 实例中的用户名 |
-| `request_timeout` | `float / None` | 默认 `None` | 请求超时，单位为秒 |
-| `recursive` | `bool` | 默认 `False` | `True` 包含子目录，需要 envd 0.1.4 或更高 |
-| `include_entry` | `bool` | 默认 `False` | `True` 在事件中返回条目信息，需要 envd 0.6.3 或更高 |
-| `allow_network_mounts` | `bool` | 默认 `False` | `True` 监听网络挂载点，需要 envd 0.6.4 或更高 |
-| `on_event` | `Callable[[FilesystemEvent], None]` | 仅异步，必填，第 2 个参数 | 每次收到目录事件时调用，可传异步回调 |
-| `on_exit` | `Callable[[Exception / None], None] / None` | 仅异步，默认 `None` | 监听结束时调用，参数为异常或 `None`。异步接口也接受异步回调 |
-| `timeout` | `float / None` | 仅异步，默认 `60` | 异步监听的超时秒数 |
+| `user` | `str / None` | 非必填 | 实例中的用户名。默认 `None` |
+| `request_timeout` | `float / None` | 非必填 | 请求超时，单位为秒。默认 `None` |
+| `recursive` | `bool` | 非必填 | `True` 包含子目录，需要 envd 0.1.4 或更高。默认 `False` |
+| `include_entry` | `bool` | 非必填 | `True` 在事件中返回条目信息，需要 envd 0.6.3 或更高。默认 `False` |
+| `allow_network_mounts` | `bool` | 非必填 | `True` 监听网络挂载点，需要 envd 0.6.4 或更高。默认 `False` |
+| `on_event` | `Callable[[FilesystemEvent], None / Awaitable[None]]` | 必填 | 仅异步调用，第 2 个参数。每次收到目录事件时调用，可传异步回调 |
+| `on_exit` | `Callable[[Exception / None], None / Awaitable[None]] / None` | 非必填 | 仅异步调用。监听结束时传入异常或 `None`，支持同步或异步回调。默认 `None` |
+| `timeout` | `float / None` | 非必填 | 仅异步调用。监听超时秒数，默认 `60` |
 
 **出参**　同步返回 `WatchHandle`，调用 `get_new_events()` 读取新事件。异步返回 `AsyncWatchHandle`，每个事件传给 `on_event(event)`。两者均可调用 `stop()` 停止监听，异步需加 `await`。
 
@@ -4265,11 +4253,11 @@ None
 
 **入参**
 
-| 参数 | 类型 | 传参 | 说明 |
+| 参数 | 类型 | 是否必填 | 说明 |
 | --- | --- | --- | --- |
-| `on_pty` | `Callable[[bytes], None] / None` | 仅同步，默认 `None` | 每次收到终端的输出字节时调用 |
-| `on_stdout` | `Callable[[str], None] / None` | 仅同步，默认 `None` | 每次收到标准输出文本时调用 |
-| `on_stderr` | `Callable[[str], None] / None` | 仅同步，默认 `None` | 每次收到标准错误文本时调用 |
+| `on_pty` | `Callable[[bytes], None] / None` | 非必填 | 仅同步调用。每次收到终端的输出字节时调用。默认 `None` |
+| `on_stdout` | `Callable[[str], None] / None` | 非必填 | 仅同步调用。每次收到标准输出文本时调用。默认 `None` |
+| `on_stderr` | `Callable[[str], None] / None` | 非必填 | 仅同步调用。每次收到标准错误文本时调用。默认 `None` |
 
 **出参**　成功返回 `CommandResult`。进程以非零状态退出时抛出 `CommandExitException`，可从异常读取相同的四个字段。
 
@@ -4321,10 +4309,10 @@ True
 
 **入参**
 
-| 参数 | 类型 | 传参 | 说明 |
+| 参数 | 类型 | 是否必填 | 说明 |
 | --- | --- | --- | --- |
 | `data` | `str / bytes` | 必填 | 写入命令标准输入的文本或字节。限启用了标准输入的命令句柄 |
-| `request_timeout` | `float / None` | 默认 `None` | 请求超时，单位为秒 |
+| `request_timeout` | `float / None` | 非必填 | 请求超时，单位为秒。默认 `None` |
 
 **出参**　`None`。
 
@@ -4349,9 +4337,9 @@ None
 
 **入参**
 
-| 参数 | 类型 | 传参 | 说明 |
+| 参数 | 类型 | 是否必填 | 说明 |
 | --- | --- | --- | --- |
-| `request_timeout` | `float / None` | 默认 `None` | 请求超时，单位为秒。限命令句柄，关闭标准输入需要 envd 0.5.2 或更高 |
+| `request_timeout` | `float / None` | 非必填 | 请求超时，单位为秒。限命令句柄，关闭标准输入需要 envd 0.5.2 或更高。默认 `None` |
 
 **出参**　`None`。
 
@@ -4376,9 +4364,9 @@ None
 
 **入参**
 
-| 参数 | 类型 | 传参 | 说明 |
+| 参数 | 类型 | 是否必填 | 说明 |
 | --- | --- | --- | --- |
-| `request_timeout` | `float / None` | 仅同步，默认 `None` | 请求超时，单位为秒 |
+| `request_timeout` | `float / None` | 非必填 | 仅同步调用。请求超时，单位为秒。默认 `None` |
 
 **出参**　`None`。
 
@@ -4403,9 +4391,9 @@ None
 
 **入参**
 
-| 参数 | 类型 | 传参 | 说明 |
+| 参数 | 类型 | 是否必填 | 说明 |
 | --- | --- | --- | --- |
-| `request_timeout` | `float / None` | 默认 `None` | 请求超时，单位为秒 |
+| `request_timeout` | `float / None` | 非必填 | 请求超时，单位为秒。默认 `None` |
 
 **出参**　同步返回 `list[FilesystemEvent]`，自上次读取以来无新事件时为 `[]`。`event` 为其中一项。
 
@@ -4505,7 +4493,7 @@ None
 
 **入参**
 
-| 参数 | 类型 | 传参 | 说明 |
+| 参数 | 类型 | 是否必填 | 说明 |
 | --- | --- | --- | --- |
 | `payload` | `dict` | 必填 | 必填键为 `name`、`path`，可选键为 `type`、`metadata` |
 
@@ -4537,10 +4525,10 @@ WriteInfo(name='payload', type=<FileType.FILE: 'file'>, path='/work/payload', me
 
 **入参**
 
-| 参数 | 类型 | 传参 | 说明 |
+| 参数 | 类型 | 是否必填 | 说明 |
 | --- | --- | --- | --- |
-| `request_timeout` | `float / None` | 默认 `None`，关键字 | 请求超时，单位为秒 |
-| `api_headers` | `dict[str, str] / None` | 默认 `None`，关键字 | 附加请求头 |
+| `request_timeout` | `float / None` | 非必填 | 用关键字传入。请求超时，单位为秒。默认 `None` |
+| `api_headers` | `dict[str, str] / None` | 非必填 | 用关键字传入。附加请求头。默认 `None` |
 
 **出参**　当前页的列表，没有匹配项时返回 `[]`。异步用 `await pages.next_items()`。
 
@@ -4879,11 +4867,11 @@ print([(type(t).__name__, bool(t.team_id), bool(t.name)) for t in items])
 
 **入参**
 
-| 参数 | 类型 | 传参 | 说明 |
+| 参数 | 类型 | 是否必填 | 说明 |
 | --- | --- | --- | --- |
 | `image` | `str` | 必填 | 镜像地址 |
-| `username` | `str / None` | 默认 `None` | 私有仓库用户名，与 `password` 一起填写 |
-| `password` | `str / None` | 默认 `None` | 镜像仓库密码 |
+| `username` | `str / None` | 非必填 | 私有仓库用户名，与 `password` 一起填写。默认 `None` |
+| `password` | `str / None` | 非必填 | 镜像仓库密码。默认 `None` |
 
 **出参**　`TemplateRecipe`。可继续添加步骤，也可作为 `build_config` 传给 `Template.create` 创建普通模板。
 
@@ -4906,10 +4894,10 @@ TemplateRecipe
 
 **入参**
 
-| 参数 | 类型 | 传参 | 说明 |
+| 参数 | 类型 | 是否必填 | 说明 |
 | --- | --- | --- | --- |
 | `command` | `str / list[str]` | 必填 | 一条命令或按顺序执行的命令列表 |
-| `user` | `str / None` | 默认 `None` | 执行命令的用户名 |
+| `user` | `str / None` | 非必填 | 执行命令的用户名。默认 `None` |
 
 **出参**　当前 `TemplateRecipe` 对象，可继续添加步骤。
 
@@ -4935,7 +4923,7 @@ True
 
 **入参**
 
-| 参数 | 类型 | 传参 | 说明 |
+| 参数 | 类型 | 是否必填 | 说明 |
 | --- | --- | --- | --- |
 | `user` | `str` | 必填 | 实例中的用户名 |
 
@@ -4963,7 +4951,7 @@ True
 
 **入参**
 
-| 参数 | 类型 | 传参 | 说明 |
+| 参数 | 类型 | 是否必填 | 说明 |
 | --- | --- | --- | --- |
 | `workdir` | `str / Path` | 必填 | 模板中的工作目录 |
 
@@ -4991,7 +4979,7 @@ True
 
 **入参**
 
-| 参数 | 类型 | 传参 | 说明 |
+| 参数 | 类型 | 是否必填 | 说明 |
 | --- | --- | --- | --- |
 | `envs` | `dict[str, str]` | 必填 | 环境变量名与值 |
 
@@ -5019,7 +5007,7 @@ True
 
 **入参**
 
-| 参数 | 类型 | 传参 | 说明 |
+| 参数 | 类型 | 是否必填 | 说明 |
 | --- | --- | --- | --- |
 | `start_cmd` | `str` | 必填 | 实例启动命令 |
 | `ready_cmd` | `str / ReadyCmd` | 必填 | 就绪检查命令 |
@@ -5048,7 +5036,7 @@ False
 
 **入参**
 
-| 参数 | 类型 | 传参 | 说明 |
+| 参数 | 类型 | 是否必填 | 说明 |
 | --- | --- | --- | --- |
 | `ready_cmd` | `str / ReadyCmd` | 必填 | 就绪检查命令 |
 
@@ -5076,10 +5064,10 @@ False
 
 **入参**
 
-| 参数 | 类型 | 传参 | 说明 |
+| 参数 | 类型 | 是否必填 | 说明 |
 | --- | --- | --- | --- |
 | `file_path` | `str / Path` | 必填 | 本地文件路径 |
-| `encoding` | `str / None` | 默认 `None`，关键字 | 用于解码文本的字符编码，例如 `utf-8` |
+| `encoding` | `str / None` | 非必填 | 用关键字传入。用于解码文本的字符编码，例如 `utf-8`。默认 `None` |
 
 **出参**　省略 `encoding` 或传 `None` 返回文件的全部字节（`bytes`）。指定编码时按该编码解码，返回 `str`。
 
@@ -5109,10 +5097,10 @@ b'A\r\n'
 
 **入参**
 
-| 参数 | 类型 | 传参 | 说明 |
+| 参数 | 类型 | 是否必填 | 说明 |
 | --- | --- | --- | --- |
 | `base64_data` | `str / bytes` | 必填 | Base64 编码的内容 |
-| `encoding` | `str / None` | 默认 `None`，关键字 | 用于解码文本的字符编码，例如 `utf-8` |
+| `encoding` | `str / None` | 非必填 | 用关键字传入。用于解码文本的字符编码，例如 `utf-8`。默认 `None` |
 
 **出参**　省略 `encoding` 或传 `None` 返回 Base64 解码后的 `bytes`。指定编码时再解码为 `str`。
 
@@ -5138,7 +5126,7 @@ b'A\x00'
 
 **入参**
 
-| 参数 | 类型 | 传参 | 说明 |
+| 参数 | 类型 | 是否必填 | 说明 |
 | --- | --- | --- | --- |
 | `file_path` | `str / Path` | 必填 | 本地文件路径 |
 
@@ -5168,7 +5156,7 @@ True
 
 ## 嵌套输入字段
 
-将配置作为 Python 字典传入。`*` 表示该字典中的必填项。各方法支持的参数见对应方法的参数表。
+将配置作为 Python 字典传入。带 `*` 的字段必填，其余字段非必填。
 
 | 输入类型 | 字段与类型 |
 | --- | --- |
@@ -5192,30 +5180,25 @@ True
 | `LayerTemplateBuildConfigRegistryConfig` | `auth_config: LayerTemplateBuildConfigRegistryConfigAuthConfig` |
 | `LayerTemplateBuildConfigRegistryConfigAuthConfig` | `user_name: str`、`password: str` |
 | `LayerTemplateBuildConfigVpcConfig` | `vpc_id*: str`、`v_switch_id*: str`、`security_group_id*: str` |
-| `LayerTemplateMountOptions` | `mount_dir*: str`、`layer_templates*: list[LayerTemplateRefOptions]` |
-| `LayerTemplateRefOptions` | `layer_template_id*: str` |
 | `ListSnapshotsResourceTagsItem` | `tag_key: str`、`tag_value: str` |
 | `ListTemplatesResourceTagsItem` | `tag_key: str`、`tag_value: str` |
-| `ManagedIdentityConfig` | `name*: str`、`session_policy: dict[str, Any]`、`role_domains: list[str]`、`fail_strategy: 'block' / 'allow'`、`oauth: OAuthConfig` |
-| `OAuthConfig` | `m2m: list[OAuthProviderOptions]`、`user_federation: list[OAuthProviderOptions]`、`user_assertion_ref: str`、`user_id: str`、`authorization_state: str`、`callback_url: str` |
-| `OAuthProviderOptions` | `provider*: str`、`scopes: list[str]`、`credential_ref: str`、`custom_parameters: dict[str, Any]` |
+| `ManagedIdentityConfig` | `name*: str`、`session_policy: dict[str, Any]`、`role_domains: list[str]`、`fail_strategy: 'block' / 'allow'` |
 | `OSSVolumeConfig` | `bucket_name*: str`、`bucket_path: str`、`endpoint*: str`、`read_only: bool` |
-| `PublicUpdateTemplateBuildNetworkConfigOptions` | `vpc_id: str / None`、`v_switch_id: str / None`、`security_group_id: str / None` |
-| `PublicUpdateTemplateLogConfigOptions` | `project: str / None`、`logstore: str / None` |
-| `PublicUpdateTemplateRegistryAuthConfigOptions` | `user_name: str / None`、`password: str / None` |
-| `PublicUpdateTemplateRegistryCertConfigOptions` | `insecure: bool / None` |
-| `PublicUpdateTemplateRegistryConfigOptions` | `auth_config: PublicUpdateTemplateRegistryAuthConfigOptions / None`、`cert_config: PublicUpdateTemplateRegistryCertConfigOptions / None` |
-| `PublicUpdateTemplateVPCConfigOptions` | `vpc_id: str / None`、`security_group_id: str / None`、`v_switch_ids: list[str] / None`、`role: str / None` |
-| `ResourceTagOptions` | `tag_key*: str`、`tag_value*: str` |
+| `PublicUpdateTemplateBuildNetworkConfigOptions` | `vpc_id: str`、`v_switch_id: str`、`security_group_id: str` |
+| `PublicUpdateTemplateLogConfigOptions` | `project: str`、`logstore: str` |
+| `PublicUpdateTemplateRegistryAuthConfigOptions` | `user_name: str`、`password: str` |
+| `PublicUpdateTemplateRegistryCertConfigOptions` | `insecure: bool` |
+| `PublicUpdateTemplateRegistryConfigOptions` | `auth_config: PublicUpdateTemplateRegistryAuthConfigOptions`、`cert_config: PublicUpdateTemplateRegistryCertConfigOptions` |
+| `PublicUpdateTemplateVPCConfigOptions` | `vpc_id: str`、`security_group_id: str`、`v_switch_ids: list[str]`、`role: str` |
 | `SandboxIdentityConfig` | `managed_identity: ManagedIdentityConfig` |
 | `SandboxNetworkCreateConfig` | `allow_internet_access: bool`、`allow_public_traffic: bool`、`allow_out: list[str]`、`deny_out: list[str]`、`mask_request_host: str`、`rules: dict[str, list[HttpHeaderRuleOptions]]` |
 | `SandboxNetworkUpdateOptions` | `allow_out: list[str]`、`deny_out: list[str]`、`allow_internet_access: bool`、`rules: dict[str, list[HttpHeaderRuleOptions]]` |
 | `SandboxVolumeMountOptions` | `name*: str`、`path*: str` |
 | `TemplateBuildConfig` | `image*: str`、`vpc_config: CreateTemplateBuildNetworkConfigOptions`、`registry_config: CreateTemplateRegistryConfigOptions`、`os_type: str`、`start_command: str`、`ready_command: str`、`steps: list[TemplateBuildStepOptions]`、`install_storage_clients: bool` |
 | `TemplateBuildStepOptions` | `type*: 'USER' / 'WORKDIR' / 'ENV' / 'RUN'`、`args*: list[str]` |
-| `TemplateBuildUpdateConfig` | `image: str / None`、`network_config: PublicUpdateTemplateBuildNetworkConfigOptions / None`、`registry_config: PublicUpdateTemplateRegistryConfigOptions / None`、`start_command: str / None`、`ready_command: str / None`、`steps: list[TemplateBuildStepOptions] / None`、`install_storage_clients: bool / None` |
+| `TemplateBuildUpdateConfig` | `image: str`、`network_config: PublicUpdateTemplateBuildNetworkConfigOptions`、`registry_config: PublicUpdateTemplateRegistryConfigOptions`、`start_command: str`、`ready_command: str`、`steps: list[TemplateBuildStepOptions]`、`install_storage_clients: bool` |
 | `TemplateRuntimeConfig` | `cpu: float`、`memory_size: int`、`disk_size: int`、`allow_internet_access: bool`、`egress_vpc_config: CreateTemplateVPCConfigOptions`、`allowed_vpcs: list[str] / None`、`log_config: CreateTemplateLogConfigOptions` |
-| `TemplateRuntimeUpdateConfig` | `cpu: float / None`、`memory_size: int / None`、`disk_size: int / None`、`allow_internet_access: bool / None`、`egress_vpc_config: PublicUpdateTemplateVPCConfigOptions / None`、`allowed_vpcs: list[str] / None`、`log_config: PublicUpdateTemplateLogConfigOptions / None` |
+| `TemplateRuntimeUpdateConfig` | `cpu: float`、`memory_size: int`、`disk_size: int`、`allow_internet_access: bool`、`egress_vpc_config: PublicUpdateTemplateVPCConfigOptions`、`allowed_vpcs: list[str]`、`log_config: PublicUpdateTemplateLogConfigOptions` |
 | `UpdateVolumeAgenticFsVolumeConfig` | `server_addr*: str`、`user_id: int`、`group_id: int` |
 | `UpdateVolumeVpcConfig` | `vpc_id*: str`、`security_group_id*: str`、`v_switch_ids*: list[str]` |
 | `VpcConfig` | `vpc_id: str`、`security_group_id: str`、`v_switch_ids: list[str]` |
