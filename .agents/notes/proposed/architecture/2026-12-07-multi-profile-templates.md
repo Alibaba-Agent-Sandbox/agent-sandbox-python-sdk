@@ -12,19 +12,19 @@ Take the requested pair from the existing template runtime configuration. Includ
 
 ## API design
 
-The proposal uses the requested size as the default launch size and treats a custom JSON file as additive. The template has one public ID. The physical name convention starts discovery. Scoped template details, a creation identifier and matching real IDs establish the affected resources. Shared template updates and deletions can fan out. Instance creation selects one. Warm-pool capacities keep their physical targets.
+The requested size is the proposed default. An optional JSON file adds sizes. The default physical ID identifies the logical template. A regional control service would durably register the scoped names, original IDs, frozen inputs, operation version and per-write receipts. It would create the default size first and publish one template after all physical creates are accepted. Launches wait for the associated builds to complete. A delete freezes its membership before the first write and removes the default size last. Authorized detail lookups by a deleted member ID would still report the original operation until deletion completes. An operation handle would support inspecting, resuming and cancelling an unpublished create. Warm-pool capacities remain per physical template.
 
 ## Alternatives considered
 
-The previous proposal omitted the pair at template creation and allowed the file to replace the defaults. Those rules give different results for a caller requesting 1/2048. Recognizing members solely by name could include manual resources or reuse a deleted template's identity. In the proposed write order the anchor is created with the actual secondary IDs, without requiring metadata edits through UpdateTemplate.
+Creating secondaries first and storing their IDs on the default template can recover membership after publication. It loses the original delete intent when the default template disappears. A local file also loses that information when a different client takes over. A database commit can publish or withdraw one SDK-visible entry. The individual POP writes remain separately observable and can fail or complete at different times.
 
 ## Dependencies
 
-The current sandbox-create contracts only accept an existing source. The adapter needs reliable, authorized template reads, creation-time tags, sufficient tag capacity, and verifiable ownership during partial cleanup. A preview Team Key alone cannot distinguish the default and secondary IDs. Keeping a cold raw-ID launch working with only that key and the proposed common default would require a verified resolution path for that credential.
+The current sandbox-create contracts only accept an existing source. The proposed service needs transactional reservations and progress, permission checks on every lookup and recovery, and evidence of individual provider effects. A timeout, expired lease, ordinary 404 or matching name cannot retire an uncertain write. A step must have a verifiable outcome, replay under proven provider idempotency, or be sealed by the physical receiver before replacement. Existing POP alone has no cross-template transaction or such recovery service. A preview Team Key alone lacks a verified lookup path for physical template membership.
 
 ## Test strategy
 
-Verify the union and selection rules, both public call forms, and each of the 13 public operations accepting a primary template ID. Future service tests cover resource identity, filtered pagination, actual allocations, concurrent creates, partial deletion, errors and cleanup. [Design verification](../../../evidence/verify/2026-12-07-template-create-profile-resolution.md)
+Verify the union and selection rules, both public call forms, and the 13 public operations accepting a primary template ID. Inject crashes at each boundary between a physical write, receipt, index update and logical commit. Read from a fresh client during partial deletion. Exercise concurrent launch, update, delayed writes, permissions and re-creation by name. A local design experiment covers two of the write/receipt gaps. Production acceptance needs the actual resource service. [Contract and example checks](../../../evidence/verify/2026-12-07-template-create-profile-resolution.md) · [Crash experiment and review](../../../evidence/verify/2026-12-08-template-operation-recovery.md)
 
 ## Acceptance criteria
 
