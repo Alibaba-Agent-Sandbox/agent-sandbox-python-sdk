@@ -1,6 +1,6 @@
 # Template creation sizes and lookup by real template ID
 
-Scope: the proposed design on preview base `9541560e668813b0e6f5f82de450bbd04623ce37`. The supplied December OpenAPI SHA-256 is `975a5c6fc57a4cb2681defcb11b06ea3768c1d6189b1ac3184aa0f51dd9cd170`. [Design](../../../design/多规格模板与批量操作设计.md)
+Scope: the proposed design on preview base `9541560e668813b0e6f5f82de450bbd04623ce37`. The supplied December OpenAPI SHA-256 is `975a5c6fc57a4cb2681defcb11b06ea3768c1d6189b1ac3184aa0f51dd9cd170`. [Design](https://github.com/Alibaba-Agent-Sandbox/agent-sandbox-python-sdk/blob/1b2f5a4ecc2795e50d330e553b883bdc807a8092/design/多规格模板与批量操作设计.md)
 
 | Check | Result |
 | --- | --- |

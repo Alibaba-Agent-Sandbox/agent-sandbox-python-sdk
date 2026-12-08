@@ -1,6 +1,6 @@
 # CPU and memory at sandbox creation
 
-Design review against preview `bbe4da0` and the supplied December OpenAPI with SHA-256 `975a5c6fc57a4cb2681defcb11b06ea3768c1d6189b1ac3184aa0f51dd9cd170`. [Reviewed proposal](../../../design/多规格模板与批量操作设计.md)
+Design review against preview `bbe4da0` and the supplied December OpenAPI with SHA-256 `975a5c6fc57a4cb2681defcb11b06ea3768c1d6189b1ac3184aa0f51dd9cd170`. [Reviewed proposal](https://github.com/Alibaba-Agent-Sandbox/agent-sandbox-python-sdk/blob/754b54cae0c5624b78b1fc67d163cdd00635c4ba/design/多规格模板与批量操作设计.md)
 
 | Check | Result |
 | --- | --- |

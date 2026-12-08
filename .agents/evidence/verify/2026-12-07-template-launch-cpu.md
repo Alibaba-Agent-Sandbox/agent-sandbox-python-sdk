@@ -1,6 +1,6 @@
 # Review of CPU selection at sandbox launch
 
-Reviewed the [design](../../../design/多规格模板与批量操作设计.md) against preview base `ab68214`, the versioned control projection, and the supplied original with SHA-256 `975a5c6fc57a4cb2681defcb11b06ea3768c1d6189b1ac3184aa0f51dd9cd170`.
+Reviewed the [design](https://github.com/Alibaba-Agent-Sandbox/agent-sandbox-python-sdk/blob/841a75c93722a5ee6a354e0e844be893ce040a42/design/多规格模板与批量操作设计.md) against preview base `ab68214`, the versioned control projection, and the supplied original with SHA-256 `975a5c6fc57a4cb2681defcb11b06ea3768c1d6189b1ac3184aa0f51dd9cd170`.
 
 | Check | Observed result |
 | --- | --- |

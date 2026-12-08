@@ -1,6 +1,6 @@
 # Preview methods that accept or return a template identity
 
-The [design](../../../design/多规格模板与批量操作设计.md) in [draft PR #77](https://github.com/Alibaba-Agent-Sandbox/agent-sandbox-python-sdk/pull/77) was checked against preview `main@323eed7aafdf792cb940d94200df9bf876d3d671`. The draft base `df77cb02c7d9f7cc39e1f6647fac8879c2cba542` has the same SDK source, control contract and preview method manual.
+The [design](https://github.com/Alibaba-Agent-Sandbox/agent-sandbox-python-sdk/blob/3c17967207d4ff3bfa1fc8d1ea88d11d2e5089e9/design/多规格模板与批量操作设计.md) in [draft PR #77](https://github.com/Alibaba-Agent-Sandbox/agent-sandbox-python-sdk/pull/77) was checked against preview `main@323eed7aafdf792cb940d94200df9bf876d3d671`. The draft base `df77cb02c7d9f7cc39e1f6647fac8879c2cba542` has the same SDK source, control contract and preview method manual.
 
 | Check | Result |
 | --- | --- |

@@ -1,6 +1,6 @@
 # Cloud-authoritative multi-size template selection
 
-Reviewed the [proposal](../../../design/多规格模板与批量操作设计.md) at draft base `6def5628b190371ef5b9cde448571661d491198f` in [PR 77](https://github.com/Alibaba-Agent-Sandbox/agent-sandbox-python-sdk/pull/77). The [preview parameter guide change](https://github.com/Alibaba-Agent-Sandbox/agent-sandbox-python-sdk/pull/78) documents the current single-template calls.
+Reviewed the [proposal](https://github.com/Alibaba-Agent-Sandbox/agent-sandbox-python-sdk/blob/6114f48258e0e95193248e7a1810cc8eeb03b19c/design/多规格模板与批量操作设计.md) at draft base `6def5628b190371ef5b9cde448571661d491198f` in [PR 77](https://github.com/Alibaba-Agent-Sandbox/agent-sandbox-python-sdk/pull/77). The [preview parameter guide change](https://github.com/Alibaba-Agent-Sandbox/agent-sandbox-python-sdk/pull/78) documents the current single-template calls.
 
 ## Contract and examples
 

@@ -1,6 +1,6 @@
 # Multi-size templates from creation to cleanup
 
-Reviewed the [design](../../../design/多规格模板与批量操作设计.md) in [draft PR 77](https://github.com/Alibaba-Agent-Sandbox/agent-sandbox-python-sdk/pull/77). The starting revision was `3c17967207d4ff3bfa1fc8d1ea88d11d2e5089e9`. The current preview supplies the baseline for parameters and return values. The proposed multi-size operations require service support.
+Reviewed the [design](https://github.com/Alibaba-Agent-Sandbox/agent-sandbox-python-sdk/blob/893254c16a77b9d176158f2629d4ad14749e4dc6/design/多规格模板与批量操作设计.md) in [draft PR 77](https://github.com/Alibaba-Agent-Sandbox/agent-sandbox-python-sdk/pull/77). The starting revision was `3c17967207d4ff3bfa1fc8d1ea88d11d2e5089e9`. The current preview supplies the baseline for parameters and return values. The proposed multi-size operations require service support.
 
 ## Two rounds of review
 

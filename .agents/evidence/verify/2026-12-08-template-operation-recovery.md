@@ -1,6 +1,6 @@
 # Recovery of one template backed by several physical templates
 
-Scope: system design revision on top of `1b2f5a4ecc2795e50d330e553b883bdc807a8092`. The affected proposal is [multi-size template management](../../../design/多规格模板与批量操作设计.md) in [draft PR 77](https://github.com/Alibaba-Agent-Sandbox/agent-sandbox-python-sdk/pull/77). The migration guides and SDK code are outside this change.
+Scope: system design revision on top of `1b2f5a4ecc2795e50d330e553b883bdc807a8092`. The affected proposal is [multi-size template management](https://github.com/Alibaba-Agent-Sandbox/agent-sandbox-python-sdk/blob/ff8455e8c677e500700067e13c98ca3c1ce6181b/design/多规格模板与批量操作设计.md) in [draft PR 77](https://github.com/Alibaba-Agent-Sandbox/agent-sandbox-python-sdk/pull/77). The migration guides and SDK code are outside this change.
 
 ## Contract checks
 

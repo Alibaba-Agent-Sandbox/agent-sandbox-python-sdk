@@ -8,7 +8,7 @@ An ordinary second-generation template needs the CPU and memory requested at cre
 
 ## Decision
 
-Take the requested pair from the existing template runtime configuration. Include it once alongside 2/4096, 4/8192 and 8/16384 in vCPU and MB. The caller still creates a single sandbox per launch. [Full design](../../../../design/多规格模板与批量操作设计.md)
+Take the requested pair from the existing template runtime configuration. Include it once alongside 2/4096, 4/8192 and 8/16384 in vCPU and MB. The caller still creates a single sandbox per launch. [Full design](../../../design/多规格模板与批量操作设计.md)
 
 ## API design
 
