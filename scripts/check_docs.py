@@ -16,7 +16,7 @@ from urllib.parse import unquote, urlsplit
 
 
 ROOT = Path(__file__).resolve().parents[1]
-AREAS = ("docs", "design", "src", "tests", "specs", "examples", "scripts", ".github")
+AREAS = ("docs", ".agents/design", "src", "tests", "specs", "examples", "scripts", ".github")
 SKIP_DIRS = {"__pycache__", ".git", ".venv", "node_modules"}
 PUBLIC_ENTRIES = {Path("README.md"), Path("README.en.md"), Path("CONTRIBUTING.md"), Path("examples/README.md")}
 GITHUB_SOURCE_PATH = re.compile(

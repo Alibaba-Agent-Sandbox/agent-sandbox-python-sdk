@@ -1,6 +1,6 @@
 # Multi-profile template design review
 
-Scope: the proposed [Python design](../../../design/多规格模板与批量操作设计.md). The SDK baselines were `main@2ac839ca1e9d3ae81b4cdbfc0d8b3da42141872c` and `0.0.1@30295eecfa37faee027a345ed975de8cf091b4d3`. The supplied `openapi (3).json` had SHA-256 `975a5c6fc57a4cb2681defcb11b06ea3768c1d6189b1ac3184aa0f51dd9cd170`.
+Scope: the proposed [Python design](https://github.com/Alibaba-Agent-Sandbox/agent-sandbox-python-sdk/blob/98f734d2ca41bf316d784a9fb3a7f7e1148e6346/design/多规格模板与批量操作设计.md). The SDK baselines were `main@2ac839ca1e9d3ae81b4cdbfc0d8b3da42141872c` and `0.0.1@30295eecfa37faee027a345ed975de8cf091b4d3`. The supplied `openapi (3).json` had SHA-256 `975a5c6fc57a4cb2681defcb11b06ea3768c1d6189b1ac3184aa0f51dd9cd170`.
 
 ## Independent review
 

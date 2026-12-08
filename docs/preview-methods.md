@@ -90,7 +90,14 @@ asyncio.run(main())
 
 ### `Sandbox.create`
 
-按模板创建时，实例使用该模板的 CPU 和内存。`Sandbox.create` 和 `AsyncSandbox.create` 均不接受 `cpu` 或 `memory_size` 入参。
+按模板启动时，实例使用该模板的规格。当前 preview 在创建普通二代模板时设置 CPU 和内存。
+
+| 想设置的规格 | 传给 `Template.create` 的字段 | 类型和示例 |
+| --- | --- | --- |
+| `cpu` | `runtime_config["cpu"]` | 整核 vCPU，至少 1 核，例如 `4` 或 `4.0` |
+| `memory_size` | `runtime_config["memory_size"]` | 正整数 MB，例如 `8192` |
+
+例如，在 `Template.create` 中传 `runtime_config={"cpu": 4, "memory_size": 8192}`。模板状态为 `ready` 后，把该模板的 ID 传给 `Sandbox.create(team_id=team_id, template_id=template_id)`，即可启动这个规格的实例。直接给 `Sandbox.create` 或 `AsyncSandbox.create` 传 `cpu`、`memory_size` 会抛出 `TypeError`。[创建模板](#templatecreate)
 
 **入参**
 

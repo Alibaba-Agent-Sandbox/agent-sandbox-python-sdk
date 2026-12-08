@@ -119,7 +119,12 @@ def check():
     native = json.loads(NATIVE_PATH.read_text())
     target = json.loads(TARGET_PATH.read_text())
     inv = json.loads((TOPIC / "inventory.json").read_text())
-    doc = (ROOT / "design/Python-SDK统一E2B风格设计.md").read_text()
+    author_draft = "Python-SDK统一E2B风格设计.md"
+    author_sources = ROOT / ".agents" / "design"
+    # Older research workspaces keep both author-maintained inputs in the original directory.
+    if not (author_sources / author_draft).is_file() and (ROOT / "design" / author_draft).is_file():
+        author_sources = ROOT / "design"
+    doc = (author_sources / author_draft).read_text()
     expected = {}
     old = {"CreateTemplate", "GetTemplate", "ListTemplates", "UpdateTemplate", "DeleteTemplate"}
     for name, operation in native["apis"].items():
@@ -173,7 +178,7 @@ def check():
         return dict(re.findall(r"^### ([DH]\d{2}) [^\n]+\n(.*?)(?=^### |^## |\Z)",
                                content, re.M | re.S))
     data = data_sections(doc)
-    baseline = data_sections((ROOT / "design/Python-SDK融合规范.md").read_text())
+    baseline = data_sections((author_sources / "Python-SDK融合规范.md").read_text())
     ids = {f"D{i:02}" for i in range(1, 26)} | {f"H{i:02}" for i in range(1, 11)}
     assert set(data) == ids
     for key in ids:
