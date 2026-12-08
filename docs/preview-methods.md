@@ -90,6 +90,8 @@ asyncio.run(main())
 
 ### `Sandbox.create`
 
+按模板创建时，实例使用该模板的 CPU 和内存。`Sandbox.create` 和 `AsyncSandbox.create` 均不接受 `cpu` 或 `memory_size` 入参。
+
 **入参**
 
 | 参数 | 类型 | 传参 | 说明 |
@@ -101,8 +103,8 @@ asyncio.run(main())
 | `snapshot_id` | `str` | 请省略 | 按快照全名创建时传 `snapshot_name` |
 | `snapshot_name` | `str` | 可省 | 使用 `TeamName/name[:tag]`。无法覆盖源实例的环境变量、挂载卷、VPC 或身份配置 |
 | `timeout` | `int` | 可省 | 实例运行时限，0 至 604800 秒。传 0 使用服务默认值，1 至 59 秒按 60 秒计算 |
-| `on_timeout` | `'kill' / 'pause' / 'pause_filesystem'` | 可省 | 仅接受 `kill` 或 `pause`。完整暂停要求模板支持 |
-| `auto_resume` | `bool` | 可省 | 传 `True` 时同时设置 `on_timeout="pause"` |
+| `on_timeout` | `str` | 可省 | 到期动作。默认 `"kill"`，终止实例。传 `"pause"` 保存内存和文件系统后暂停，要求模板支持完整暂停。preview 不支持 `"pause_filesystem"` |
+| `auto_resume` | `bool` | 可省 | 默认 `False`。传 `True` 时须同时传 `on_timeout="pause"`，访问已完整暂停的实例可触发恢复。已终止的实例无法恢复 |
 | `idle_timeout` | `int` | 请省略 | — |
 | `paused_retention` | `int` | 请省略 | — |
 | `metadata` | `dict[str, str]` | 可省 | 自定义键值对。键不能以 `fc.sandbox.` 开头，也不能使用 `layerTemplateMounts` |
@@ -454,7 +456,7 @@ print({"response_type": type(result).__name__,
 | --- | --- | --- | --- |
 | `sandbox_id` | `str` | 必填 | 支持完整暂停的二代实例 ID |
 | `team_id` | `str` | 必填 | Team ID |
-| `memory` | `bool` | 可省 | preview 仅接受 `True` 或省略 |
+| `memory` | `bool` | 可省 | 省略或传 `True` 时，手动暂停并保存内存和文件系统。preview 不支持 `False` |
 | `request_timeout` | `float / None` | 可省 | 本次请求的超时秒数 |
 | `api_headers` | `dict[str, str] / None` | 可省 | 附加请求头 |
 
@@ -496,7 +498,7 @@ print(result)
 | `sandbox_id` | `str` | 必填 | 实例 ID。连接已暂停的实例会恢复运行 |
 | `team_id` | `str` | 必填 | Team ID |
 | `timeout` | `int` | 可省 | 服务默认 `300`，1 至 604740 秒。1 至 59 秒按 60 秒计算 |
-| `memory` | `bool` | 可省 | preview 仅接受 `True` 或省略 |
+| `memory` | `bool` | 可省 | 省略或传 `True` 时，连接已完整暂停的实例会恢复其内存和文件系统，无需开启 `auto_resume`。preview 不支持 `False` |
 | `request_timeout` | `float / None` | 可省 | 本次请求的超时秒数 |
 | `api_headers` | `dict[str, str] / None` | 可省 | 附加请求头 |
 
@@ -691,13 +693,20 @@ CloudApiError 503 503
 | `name` | `str` | 必填 | Team 内唯一的模板名 |
 | `team_id` | `str` | 必填 | Team ID |
 | `client_token` | `str` | 请省略 | — |
-| `runtime_config` | `TemplateRuntimeConfig / None` | 可省 | 普通模板可设置 CPU、内存等。Layer 模板请省略或传 `None` |
+| `runtime_config` | `TemplateRuntimeConfig / None` | 可省 | 普通模板可传配置字典。Layer 模板请省略或传 `None` |
 | `build_config` | `TemplateBuildConfig / LayerTemplateBuildConfig / FinalTemplateRecipe` | 必填 | 填写含 `image` 的字典，镜像需本地域可拉取。普通模板也接受本地配方 |
 | `resource_tags` | `list[CreateTemplateResourceTagsItem]` | 可省 | 资源标签 |
 | `template_type` | `'default' / 'layer'` | 普通模板可省，Layer 模板必填 | 普通模板为 `default`。创建 `layer` 需要 Layer 权限 |
 | `qos` | `None` | 仅适用于 Layer 模板，可省 | Layer 模板可传 `None`，普通模板请省略 |
 | `request_timeout` | `float / None` | 可省 | 本次请求的超时秒数 |
 | `api_headers` | `dict[str, str] / None` | 可省 | 附加请求头 |
+
+每次调用创建一个模板。普通模板的规格填在 `runtime_config` 字典中，两个字段均可单独传入。
+
+| 字段 | Python 类型 | 取值 |
+| --- | --- | --- |
+| `cpu` | `float`，也接受 `int` | vCPU 核数，大于等于 1 的整核数，如 `2` 或 `2.0` |
+| `memory_size` | `int` | 内存容量，单位 MB，1 至 2,147,483,647。可用规格取决于地域和模板 |
 
 **出参**　`TemplateCreateResult`。
 
@@ -987,6 +996,13 @@ TemplateGetResult {'template_id': '<template-id>', 'state': 'ready', 'memory_siz
 | `qos` | `'economy' / 'default' / 'performance' / None` | 请省略 | — |
 | `request_timeout` | `float / None` | 可省 | 本次请求的超时秒数 |
 | `api_headers` | `dict[str, str] / None` | 可省 | 附加请求头 |
+
+修改普通模板的规格时，只填写要改的 `runtime_config` 字段。
+
+| 字段 | Python 类型 | 取值 |
+| --- | --- | --- |
+| `cpu` | `float`，也接受 `int` | 新的 vCPU 核数，大于等于 1 的整核数。省略保留原值 |
+| `memory_size` | `int` | 新的内存容量，单位 MB，1 至 2,147,483,647。省略保留原值，实际支持的组合由地域和模板决定 |
 
 **出参**　`TemplateUpdateResult`。
 
