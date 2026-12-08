@@ -101,6 +101,15 @@ def main():
         public_page = origin in PUBLIC_ENTRIES or origin.parts[0] == "docs"
         preview_page = public_page and version != release
         content = "\n".join(without_fences(path.read_text(encoding="utf-8")))
+        if origin == Path("docs/preview-methods.md"):
+            for table in re.findall(r"^\| 参数 \|[^\n]*(?:\n\|[^\n]*)*", content, re.MULTILINE):
+                rows = table.splitlines()
+                if rows[0] != "| 参数 | 类型 | 是否必填 | 说明 |":
+                    failures.append(f"{origin}: expected a required/optional column in {rows[0]}")
+                for row in rows[2:]:
+                    cells = [cell.strip() for cell in row.strip("|").split("|")]
+                    if len(cells) != 4 or cells[2] not in {"必填", "非必填"}:
+                        failures.append(f"{origin}: invalid argument row: {row}")
         if preview_page and (mention := release_mention.search(content.replace("`", "").replace("*", ""))):
             failures.append(f"{origin}: preview documentation refers to the release: {mention[0]}")
         for raw in re.findall(r"\[[^\]\n]*\]\(([^)\n]+)\)", content):

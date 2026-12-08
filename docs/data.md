@@ -59,7 +59,7 @@ print(result.stdout, end="")
 
 上传普通文本、字节或本地文件时，可直接调用 `files.write`。envd 0.5.7 起支持 `octet-stream` 和 gzip 上传。打开的文件对象默认优先使用 `octet-stream`，较早版本会使用未压缩的 `multipart`。下载时 `gzip=True` 表示接受压缩，服务仍可能返回未压缩的内容。
 
-`files.write` 和 `files.write_files` 的 `request_timeout` 按每个上传请求计算。
+`files.write` 和 `files.write_files` 的 `request_timeout` 对缓冲上传的请求生效。流式上传文件时没有客户端总时限。
 
 | 上传内容 | 超时如何计算 |
 | --- | --- |
@@ -67,7 +67,7 @@ print(result.stdout, end="")
 | 打开的文件，以 `octet-stream` 上传 | 文件传输没有客户端总时限。批量上传时，每个文件单独请求。 |
 | 打开的文件，以 `multipart` 上传 | 含二进制文件时没有客户端总时限。只有文本文件时，先读取内容，再对上传计时。 |
 
-极速版写文件时请省略自定义 `metadata`。监听目录时，可选参数取决于实例中的 envd 版本。
+目录监听支持的选项取决于实例中的 envd 版本。
 
 | `files.watch_dir` 参数 | 用途 | 最低 envd 版本 |
 | --- | --- | --- |
