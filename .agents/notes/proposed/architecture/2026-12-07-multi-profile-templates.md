@@ -22,6 +22,8 @@ An optional JSON file adds sizes. The default physical ID identifies the logical
 
 Each size retains its create receipt and its first build result separately. A confirmed rejection leaves the batch unpublished. A first build failure on a published template keeps its ID readable and blocks new launches across all sizes. The proposed management state becomes `build_failed`. Details retain the native build state and optional reason. An explicit repair or deletion can proceed once conflicting writes are settled. A polling timeout only ends that wait. [Contract and failure cases](../../../evidence/verify/2026-12-08-template-first-build.md)
 
+A managed launch on a nondefault size returns the default member's physical ID as its public template ID. The instance keeps its own ID. Its source must outlive template deletion and operation replay while that instance is visible. Warm pools use the physical member ID from template details. A snapshot restore has its own source. Lost launch responses, cancellation competing with publication, and a corrective update after a partial rollout have explicit outcomes in the [lifecycle review](../../../evidence/verify/2026-12-08-template-flow-review.md).
+
 ## Alternatives considered
 
 Creating secondaries first and storing their IDs on the default template can recover membership after publication. It loses the original delete intent when the default template disappears. A local file also loses that information when a different client takes over. A database commit can publish or withdraw one SDK-visible entry. The individual POP writes remain separately observable and can fail or complete at different times.
