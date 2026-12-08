@@ -1,6 +1,8 @@
 # Preview multi-size template verification
 
-The change was tested against the hosted Hangzhou preview service using independent Python and Go processes. The applications shared a transactional cloud record through a small SQLite service in one disposable, protected Sandbox. The physical templates, instance creation and commands used the real Alibaba Cloud service. The TableStore adapter has separate coverage.
+The change was tested against the hosted Hangzhou preview service using independent Python and Go processes. In each run the applications shared a transactional cloud record through a small SQLite service in a disposable, protected Sandbox. The physical templates, instance creation and commands used the real Alibaba Cloud service. The TableStore adapter has separate coverage.
+
+[Method-level inputs and observed outputs](2026-12-08-template-profiles-python-live.json) include the exact artifacts, tested method variants and resource cleanup.
 
 ## User-visible observations
 
@@ -11,7 +13,13 @@ The change was tested against the hosted Hangzhou preview service using independ
 
 ## Build and regression checks
 
+The final Python wheel ran 16 cases in each call mode, covering 15 methods. Each mode called `resolve_id` twice, once for the default and once with an explicit size. The cases include create, logical pagination, detail, operation lookup, resume and cancel, update and delete, plus instance create, list, detail, connect, command execution and kill. Each recorded input is paired with the observed return or error. There are 62 Python observations across the two runs.
+
+Across those two runs, the service returned 404 for all 27 owned physical template IDs and both temporary coordination sandboxes after deletion. No owned business sandbox remained. The runs created no management key or TableStore table.
+
 The package was built as an sdist and a wheel. The wheel was installed in fresh, locked CPython 3.10.20 and 3.12.15 environments with the Tablestore extra, and pytest ran with `-I` from outside the checkout. The package's generated control declarations and Markdown links were checked with `scripts/check_docs.py` and `scripts/generate_control_sdk.py --check`.
+
+The installed final wheel SHA-256 is `3f5b03aa0255cc374ead7771165d902fc4fe8ce02560041c2a47975bec4a949c`. On each interpreter the suite reported 537 passed and one explicit skip for the regional TableStore test.
 
 ## Repeating the check
 
