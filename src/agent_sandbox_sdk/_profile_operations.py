@@ -1,4 +1,4 @@
-"""Coordinate SDK-owned template sizes using the current cloud API and a cloud registry."""
+"""Run profile operations against the Sandbox API and optional legacy store."""
 
 from __future__ import annotations
 
@@ -6,6 +6,9 @@ import asyncio
 from dataclasses import replace
 from email.utils import parsedate_to_datetime
 import time
+import errno
+import socket
+import ssl
 
 import httpx
 
@@ -33,7 +36,8 @@ class TemplateOperationIncomplete(Exception):
         self.members = tuple(members)
         self.sandbox_id = sandbox_id
         self.template_id = template_id
-        super().__init__(f"template operation {self.operation_id} is incomplete")
+        message = f"template operation {self.operation_id}" if self.operation_id else "multi-size template operation"
+        super().__init__(f"{message} is incomplete")
 
 
 def _profile(member, status=UNSET):
@@ -81,6 +85,24 @@ def _was_rejected(exc):
             and exc.status_code in {400, 401, 403, 404, 409, 413, 422, 429})
 
 
+def _transient_read_error(exc):
+    if isinstance(exc, CloudApiError):
+        return not isinstance(exc, CloudResponseContractError) and exc.status_code in (429, 502, 503, 504)
+    if isinstance(exc, httpx.TimeoutException):
+        return True
+    cause = exc
+    while cause is not None:
+        if isinstance(cause, ssl.SSLError):
+            return False
+        if isinstance(cause, socket.gaierror):
+            return cause.errno == socket.EAI_AGAIN
+        if isinstance(cause, OSError):
+            return cause.errno in (errno.ECONNABORTED, errno.ECONNREFUSED, errno.ECONNRESET,
+                                   errno.ENETUNREACH, errno.EHOSTUNREACH, errno.ETIMEDOUT, errno.EPIPE)
+        cause = cause.__cause__
+    return isinstance(exc, (httpx.ReadError, httpx.WriteError, httpx.CloseError))
+
+
 def _run_sync(task):
     """The synchronous driver executes all IO inline, including inside an existing event loop."""
     try:
@@ -102,7 +124,8 @@ class _Context:
         self.read_timeout = transport_timeout.read if isinstance(transport_timeout, httpx.Timeout) else transport_timeout
         self.headers = headers
         self.asynchronous = asynchronous
-        self.registry = ProfileRegistry(self.client._profile_store, str(self.client._transport._endpoint), team_id)
+        if self.client._profile_store is not None:
+            self.registry = ProfileRegistry(self.client._profile_store, str(self.client._transport._endpoint), team_id)
 
     async def reg(self, method, *args, **kwargs):
         fn = getattr(self.registry, method)
@@ -129,7 +152,7 @@ class _Context:
             except (CloudApiError, httpx.TransportError) as exc:
                 if attempt + 1 == attempts:
                     raise
-                if isinstance(exc, CloudApiError) and exc.status_code not in (429, 502, 503, 504):
+                if not _transient_read_error(exc):
                     raise
                 delay = float(attempt + 1)
                 headers = getattr(exc, "headers", {})
@@ -161,7 +184,7 @@ class _Context:
             raise ValueError(f"cloud template {member['template_id']} no longer has its registered size")
         return result
 
-    async def write(self, action, template_id, body):
+    async def write(self, action, template_id, body, *, verify_delete=True):
         # member() has just verified the original physical template in this Team.
         wire = native_template._request(action, self.options(template_id=template_id, body=body))
         if self.asynchronous:
@@ -169,11 +192,29 @@ class _Context:
         else:
             response = self.client._transport.request(action, **wire)
         result = native_template._write_result(action, wire, response)
-        if action == "DeleteTemplate" and result.code != "200":
+        if verify_delete and action == "DeleteTemplate" and result.code != "200":
             raise CloudResponseContractError("$.code", result.api_metadata)
         return result
 
-    async def check_names(self, name, names):
+    async def prepare_launch(self, options):
+        service = self.client._current_sandboxes
+        team, request, timeout = service._prepare("CreateSandbox", options)
+        key = service._key
+        if key is None:
+            if self.asynchronous:
+                key = await service._keys.get_async(team, request_timeout=self.timeout)
+            else:
+                key = service._keys.get(team, request_timeout=self.timeout)
+        request["headers"]["X-API-Key"] = key
+        return request, timeout
+
+    async def send_launch(self, options, request, timeout):
+        service = self.client._current_sandboxes
+        if self.asynchronous:
+            return await service.send_prepared_async(self.cls, "CreateSandbox", options, request, timeout)
+        return service.send_prepared(self.cls, "CreateSandbox", options, request, timeout)
+
+    async def check_names(self, name, names, *, related=None):
         cursor = None
         seen = set()
         while True:
@@ -181,7 +222,8 @@ class _Context:
             if cursor is not None:
                 query["nextToken"] = cursor
             page = await self.native("ListTemplates", self.options(query=query))
-            if any(item.name == name or item.name in names for item in page.templates):
+            if any(item.name == name or item.name in names or (related is not None and related(item))
+                   for item in page.templates):
                 raise ValueError("the template name or one of its generated cloud names is already in use")
             cursor = page.next_token
             if cursor is UNSET or not cursor:
@@ -334,8 +376,12 @@ class _Context:
                 item = result.template
                 if action == "UpdateTemplate" and item.template_type == "layer":
                     raise PreviewUnsupportedError(action, "Layer templates cannot be updated")
-                if looks_managed(item.name) and await self.unresolved_name(item.name):
-                    raise PreviewUnsupportedError(action, "the original template creation is unconfirmed")
+                if looks_managed(item.name):
+                    from ._native_profiles import _marked
+                    if _marked(item) is not None:
+                        raise PreviewUnsupportedError(action, "use a client without template_profile_store for this template")
+                    if await self.unresolved_name(item.name):
+                        raise PreviewUnsupportedError(action, "the original template creation is unconfirmed")
                 wire = native_template._request(action, options)
                 send = self.client._transport
                 response = (await send.request_async(action, **wire) if self.asynchronous
@@ -417,22 +463,12 @@ class _Context:
             raw = {k: v for k, v in options.items() if k != "size"}
             raw["body"] = physical_body
             # Validate semantic combinations and Team binding before reserving a launch.
-            team, request, timeout = service._prepare(action, raw)
-            key = service._key
-            if key is None:
-                if self.asynchronous:
-                    key = await service._keys.get_async(team, request_timeout=self.timeout)
-                else:
-                    key = service._keys.get(team, request_timeout=self.timeout)
-            request["headers"]["X-API-Key"] = key
+            request, timeout = await self.prepare_launch(raw)
             wanted = next(m for m in family["members"] if m["template_id"] == physical)
             expected_sources = {physical, wanted["cloud_name"]}
             await self.reg("check_launch", family["id"], family["operation_id"])
             try:
-                if self.asynchronous:
-                    sb = await service.send_prepared_async(self.cls, action, raw, request, timeout)
-                else:
-                    sb = service.send_prepared(self.cls, action, raw, request, timeout)
+                sb = await self.send_launch(raw, request, timeout)
             except Exception as exc:
                 sid = getattr(exc, "sandbox_id", None)
                 if sid or _was_rejected(exc):
@@ -645,8 +681,8 @@ def resolve_id(cls, template_id, team_id, cpu, memory_size, request_timeout, api
         no_status = item.profiles is not UNSET and any(
             p.template_id == selected and p.status is UNSET for p in item.profiles)
         if unregistered or no_status:
-            if cls._client._profile_store is None:
-                raise PreviewUnsupportedError("ResolveTemplateID", "configure the shared template_profile_store to verify this template")
+            if unregistered and cls._client._profile_store is None:
+                raise PreviewUnsupportedError("ResolveTemplateID", "the membership of this unmarked template cannot be verified")
             timeout, headers = cls._client._options(request_timeout, api_headers)
             ctx = _Context(cls, team_id, timeout, headers, asynchronous)
             if unregistered:
@@ -666,7 +702,7 @@ def get_operation(cls, operation_id, team_id, client_token, request_timeout, api
         if value is not None and (not isinstance(value, str) or not value.strip()):
             raise ValueError("operation_id and client_token must be nonempty strings")
     if cls._client._profile_store is None:
-        raise PreviewUnsupportedError("GetTemplateOperation", "configure template_profile_store")
+        raise PreviewUnsupportedError("GetTemplateOperation", "only available for a template created with an explicit profile store")
     timeout, headers = cls._client._options(request_timeout, api_headers)
     task = _Context(cls, team_id, timeout, headers, asynchronous).operation(operation_id, client_token)
     return task if asynchronous else _run_sync(task)
@@ -676,11 +712,8 @@ def handles(client, action, options):
     if action == "CreateTemplate":
         body = options["body"]
         rt = body.get("runtimeConfig") or {}
-        managed = body.get("templateType") != "layer" and "cpu" in rt and "memorySize" in rt
-        if managed and client._profile_store is None:
-            raise PreviewUnsupportedError(action, "configure template_profile_store to prepare multiple sizes")
-        return managed
-    return client._profile_store is not None and action in {
+        return body.get("templateType") != "layer" and "cpu" in rt and "memorySize" in rt
+    return action in {
         "GetTemplate", "ListTemplates", "UpdateTemplate", "DeleteTemplate",
         "CreateSandbox", "GetSandbox", "ConnectSandbox", "ListSandboxes",
     }
@@ -688,5 +721,9 @@ def handles(client, action, options):
 
 def call(cls, action, options, *, asynchronous):
     ctx = _Context(cls, options["path"]["teamId"], options["request_timeout"], options["headers"], asynchronous)
-    task = ctx.template(action, options) if action in native_template.ACTIONS else ctx.sandbox(action, options)
+    if cls._client._profile_store is None:
+        from ._native_profiles import dispatch
+        task = dispatch(ctx, action, options)
+    else:
+        task = ctx.template(action, options) if action in native_template.ACTIONS else ctx.sandbox(action, options)
     return task if asynchronous else _run_sync(task)

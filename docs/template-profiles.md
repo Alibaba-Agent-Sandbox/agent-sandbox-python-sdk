@@ -1,143 +1,121 @@
-# 创建多规格模板
+# 用同一个模板启动不同规格的实例
 
-同一个镜像可以准备多个 CPU 和内存组合。创建模板时指定默认规格。每次创建实例可以沿用默认值，也可以选另一档。命令、文件和终端的用法与普通实例相同。
+创建普通模板时同时填写 CPU 和内存，SDK 会准备多个规格。模板有一个公开名称，默认档使用你填写的 CPU 和内存。每次调用 `Sandbox.create` 只启动一台实例。
 
-## 配置共享存储
+## 创建模板
 
-多规格模板需要共享云存储来保存各档的 ID 和操作进度。Python 和 Go 客户端使用同一份记录，换机器后也可以继续上次的操作。已有支持按版本进行原子条件写入的云存储时，可以实现 `agent_sandbox_sdk.TemplateProfileStore`，通过 `template_profile_store=` 传入。下面使用 SDK 随附的阿里云表格存储适配器。
-
-在 Tablestore 中准备一张专用表。唯一主键为字符串 `scope`，数据生命周期选「永不过期」（TTL 为 `-1`）。同一账号、地域和 Team 的客户端使用同一张表。表级读取权限覆盖整张表，不同账号或需要隔离权限的 Team 请分表。每个 Team 的模板登记占一条记录，受单列字符串 2 MB 上限约束。SDK 不会自动创建实例或表。仅配置 Team Key 时，直接传入物理模板 ID 会按该 ID 启动。
-
-从 SDK 源码目录安装表格存储依赖。
-
-```bash
-python -m pip install '.[tablestore]'
-```
-
-以下代码使用已配置的 RAM 凭据链。表格存储的地域访问地址、实例名和表名取自表格存储控制台。已有 Team API Key 时，将明文作为 `api_key`、对应 Team ID 作为 `api_key_team_id` 一起传给 `AgentSandbox`。也可使用 RAM 凭据读取该 Team 唯一有效的既有 Key。[凭据配置](configuration.md)
+配置有权限的阿里云 RAM 凭据，把 `SANDBOX_TEAM_ID` 设为目标 Team 的 ID，`SANDBOX_TEMPLATE_IMAGE` 设为该地域可拉取的 Linux 镜像。模板和各档规格可通过同一 Team 的 SDK 客户端直接查询。[凭据配置](configuration.md)
 
 ```python
 import os
-from alibabacloud_credentials.client import Client as RAMCredentials
-from tablestore import OTSClient
-from tablestore.credentials import Credentials, CredentialsProvider
-from agent_sandbox_sdk import AgentSandbox
-from agent_sandbox_sdk.tablestore_profiles import TemplateProfileStore
+from agent_sandbox_sdk import AgentSandbox, UNSET
 
-ram = RAMCredentials()
-
-class TableCredentials(CredentialsProvider):
-    def get_credentials(self):
-        value = ram.get_credential()
-        return Credentials(value.access_key_id, value.access_key_secret, value.security_token)
-
-ots = OTSClient(
-    os.environ["OTS_ENDPOINT"],
-    instance_name=os.environ["OTS_INSTANCE"],
-    credentials_provider=TableCredentials(),
-)
-client = AgentSandbox(
-    endpoint="sandbox.cn-hangzhou.aliyuncs.com",
-    credential=ram,
-    template_profile_store=TemplateProfileStore(ots, os.environ["OTS_TABLE"]),
-)
+client = AgentSandbox(endpoint="sandbox.cn-hangzhou.aliyuncs.com")
 team_id = os.environ["SANDBOX_TEAM_ID"]
-```
 
-## 创建、选档和释放
-
-```python
-from uuid import uuid4
-from agent_sandbox_sdk import UNSET
-
-token = uuid4().hex
 result = client.Template.create(
-    name="reports", team_id=team_id, client_token=token,
+    name="reports", team_id=team_id,
     build_config={"image": os.environ["SANDBOX_TEMPLATE_IMAGE"]},
     runtime_config={"cpu": 1, "memory_size": 2048},
 )
 template_id = result.template.template_id
 info = client.Template.get_info(template_id, team_id=team_id).template
 for p in info.profiles:
-    print(p.cpu, p.memory_size, p.template_id, p.status.state if p.status is not UNSET else None)
+    print(p.cpu, p.memory_size, p.template_id,
+          p.status.state if p.status is not UNSET else None)
 ```
 
-本例准备 1 核 2048 MB、2 核 4096 MB、4 核 8192 MB、8 核 16384 MB。第一档是默认值。创建时填写内置的任一组合只准备三档。仅填写 CPU 或内存、或者省略两者，会按现有方式创建一个单规格模板。Layer 保持单独管理。
+本例的默认档为 1 核、2048 MB，另外三档为 2 核、4096 MB，4 核、8192 MB 和 8 核、16384 MB。如果默认档正好是其中一档，只创建三档。每档各占一个模板配额，分别构建。只填 CPU、只填内存或两项都省略时，仍创建单个模板。Layer 独立管理。
 
-要添加其他规格，在创建前设置 `AGENT_SANDBOX_TEMPLATE_PROFILES_FILE` 指向 UTF-8 JSON 文件。例如 `[{"cpu": 4, "memory_size": 12288}]`。相同组合只创建一次，续办已发起的操作无需这个文件。所有档的云模板名称都必须在 36 个字符以内。例如公开名 `reports` 的默认档为 `abx_reports_1_2048_d`，4 核档为 `abx_reports_4_8192`。各档都会占用模板配额并分别构建镜像。使用多规格模板时，构建配置不能填写镜像仓库明文密码。
+要增加规格，在创建前将 `AGENT_SANDBOX_TEMPLATE_PROFILES_FILE` 设为 UTF-8 JSON 文件的路径，例如文件内容为 `[{"cpu": 4, "memory_size": 12288}]`。相同组合只建立一次。查询、启动和删除可直接使用模板 ID，无须再提供文件。
 
-所有档的 `status.state` 为 `ready` 后，可以启动实例。默认和指定规格两种调用都只创建一台。
+在控制台，示例的默认档名为 `abx_reports_1_2048_d`，4 核档名为 `abx_reports_4_8192`。每个生成的名称最长 36 字符。创建时最多可传 18 个自定义资源标签；`abx-profile-set` 和 `abx-profile-sizes` 用于识别同一模板的各档，请保留其值。规格清单（如 `1x2048.2x4096.4x8192.8x16384`）最长 128 字符。
+
+## 选择规格
+
+所有档的 `p.status.state` 为 `"ready"` 后，可以按默认规格启动，或指定这一台实例的规格。
 
 ```python
 sb = client.Sandbox.create(team_id=team_id, template_id=template_id, cpu=4, memory_size=8192)
 try:
-    print(sb.result.sandbox.template_id)  # 默认档 ID
+    print(sb.result.sandbox.template_id)  # 默认档的模板 ID
     print(sb.commands.run("echo ready").stdout, end="")
 finally:
     sb.kill()
 ```
 
-省略 `cpu` 和 `memory_size` 时，本例使用 1 核 2048 MB。只填一项时，必须只有一档匹配。比如额外准备了 4 核 12288 MB，只填 `cpu=4` 会抛出 `ValueError` 并列出两个组合。传两个值但没有匹配项也会抛出 `ValueError`。从快照创建不能指定规格。
-
-| 要做的事 | 调用或结果 |
+| 输入 | 结果 |
 | --- | --- |
-| 查询所有档 | `client.Template.get_info(template_id, team_id=team_id).template.profiles`。可传任一档的原始 ID |
-| 列出模板 | `client.Template.list(team_id=team_id).next_items()`。建齐后只显示公开名称和默认 ID，每项占一个分页名额 |
-| 查预热池对应的真实模板 ID | `client.Template.resolve_id(template_id, team_id=team_id, cpu=4, memory_size=8192)`。将该 ID 传给 `WarmPool`；缓存也按真实 ID 操作 |
-| 修改所有档的共同配置 | `client.Template.update(template_id, team_id=team_id, build_config={"image": image})`。各档保留原 CPU 和内存 |
-| 查看某个模板启动的实例 | `client.Sandbox.list(team_id=team_id, template_id=template_id).next_items()`。只能筛选已登记的多规格模板；来源不清楚时取页报错 |
-| 重连原实例 | `client.Sandbox.connect(sandbox_id, team_id=team_id)`。使用实例 ID，实例的实际规格不变 |
-| 删除所有档 | `client.Template.delete(template_id, team_id=team_id)`。默认档最后删除 |
+| 省略 `cpu` 和 `memory_size` | 使用模板的默认档，本例为 1 核、2048 MB |
+| 两项都传 | 使用同时匹配两个值的规格 |
+| 只传一项 | 使用唯一匹配的规格。有多个匹配或没有匹配时抛出 `ValueError`，并列出可选组合 |
+| 按 `snapshot_name` 恢复 | 沿用快照原规格。指定 CPU 或内存会抛出 `ValueError` |
 
-## 部分成功或构建失败
+按名称或按任一成员 ID 选档，需要该 Team 的模板读取权限。只有 Team API Key 时，省略规格可以直接从已知的物理模板 ID 启动；需要默认档时，传创建结果中的 `result.template.template_id`。从多规格模板创建实例时，`metadata` 的 `abx:profile-default`、`abx:profile-physical`、`abx:profile-name` 为保留键。
 
-多规格创建、更新和删除可能部分成功。调用抛出 `TemplateOperationIncomplete` 时，`exc.operation_id` 是操作 ID，`exc.client_token` 是创建 token，`exc.members` 保存各档 ID 和进度。
+| 操作 | 用法 |
+| --- | --- |
+| 查询各档 | `client.Template.get_info(template_id, team_id=team_id).template.profiles`。可传任一仍可见的原始成员 ID |
+| 列出模板 | `client.Template.list(team_id=team_id).next_items()`。多规格模板按默认档显示一行。带用户标签筛选时，各档都须可见并匹配 |
+| 获取某档的物理 ID | `client.Template.resolve_id(template_id, team_id=team_id, cpu=4, memory_size=8192)`。预热池和模板缓存按该 ID 操作 |
+| 更新配置 | `client.Template.update(template_id, team_id=team_id, build_config={"image": image})` 更新各档的镜像。每档保留已有 CPU 和内存 |
+| 筛选实例 | `client.Sandbox.list(team_id=team_id, template_id=template_id).next_items()` 返回该多规格模板启动的实例。每次读取一页。当前页可为空，`pages.has_next` 仍可为 `True`。候选实例的来源无法确认时，取页抛出 `PreviewUnsupportedError` |
+| 重连实例 | `client.Sandbox.connect(sandbox_id, team_id=team_id)`。省略规格，直接连接同一个实例。无法核实原模板时，查询和重连保留服务返回的来源 |
+| 删除模板 | `client.Template.delete(template_id, team_id=team_id)` 删除当前能核实的各档，默认档最后删。已删除的物理 ID 再查详情会得到 404 |
+
+异步方法使用 `client.AsyncTemplate`、`client.AsyncSandbox`。分页用 `await pages.next_items()`。
+
+## 失败后怎么处理
+
+创建、更新、删除均可能部分成功。捕获 `TemplateOperationIncomplete`，可以读取本次调用已确认的物理 ID 和每档的结果。
 
 ```python
-op = client.Template.get_operation(team_id=team_id, client_token=token)
-for member in op.members:
-    print(member.cpu, member.memory_size, member.template_id, member.operation_state)
-# 确认拒绝原因已经处理后：
-result = op.resume()
+from agent_sandbox_sdk import TemplateOperationIncomplete
+
+try:
+    client.Template.delete(template_id, team_id=team_id)
+except TemplateOperationIncomplete as exc:
+    for p in exc.members:
+        code = p.error.code if p.error is not UNSET else None
+        print(p.cpu, p.memory_size, p.template_id, p.operation_state, code)
+    raise
 ```
 
-| 看到的结果 | 含义和可用操作 |
+| 结果 | 含义 |
 | --- | --- |
-| `pending`、`failed` | 尚未提交或已被服务明确拒绝。可用 `op.resume()` 继续；已成功的档会跳过。可从 `member.error.code` 和 `member.error.request_id` 查看服务返回的错误 |
-| `in_flight`、`unknown` | 已开始发送，结果还未确定。SDK 不会重复提交。保留操作 ID、已知模板 ID 和请求 ID，查询原资源；结果不明确时请联系服务支持 |
-| 操作 `done`，但 `status.state` 为 `building` 或 `error` | 该档已取得 ID。`building` 可按原 ID 继续查询；`error` 可从 `status.reason` 读取原因。所有档均存在后可用 `Template.update` 更正共同配置 |
-| 只有部分档已删除 | 用任一原始成员 ID 查询 `Template.get_info`。再次删除或续办只处理未完成项。全部删除后，旧 ID 的详情返回 404 |
-| 尚未取得所有模板 ID，决定放弃创建 | 用 `op.cancel()` 清理已确认创建的档。仍有结果未确定的写入时，取消会报错 |
-| 创建实例已取得 ID，随后出现异常 | 异常上的 `sandbox_id` 可用于查询、连接和释放该实例。未返回 ID 时，不能确定是否已经创建 |
+| `done`、`pending` | 该档已收到成功回执，或本次尚未执行 |
+| `failed` | 服务明确拒绝，错误可带 `code`、`request_id`。删除时若原名称已属另一批，返回 `TemplateIdentityConflict` 并保留默认档 |
+| `unknown` | 写请求可能已经生效。按已确认的原始 ID 检查资源，避免重复创建 |
+| `missing` | 目前看不到这一档。无法据此判断是否曾经创建或已被删除 |
+| 创建返回了 ID，构建状态为 `building` 或 `error` | `building` 可用原 ID 继续查询。`error` 表示构建失败，原因见 `p.status.reason` |
+| 只有部分档删掉 | 用仍可见的成员 ID 查询，再次删除仍可确认的成员。如果最后一次删除默认档的请求丢失回执，默认档也可能已经删除 |
 
-读取多规格模板详情或分页时，遇到限流、502、503、504 或连接中断最多尝试三次。两次重试分别等待 1 秒、2 秒；服务指定了更晚的 `Retry-After` 时按该值等待。等待将超出本次查询时限时，直接返回错误。
+默认创建不接受 `client_token`，也不生成可恢复的操作 ID。创建失败后，只要默认档仍在，就能用它查看其余可见规格。写请求不会自动重试。模板详情、模板列表及实例列表在 HTTP 429、502、503、504，或网络超时、临时 DNS 解析失败、连接被拒绝、重置或在读写时中断的情况下，最多尝试三次，第二、三次分别至少等待 1 秒、2 秒。若有更晚的 `Retry-After`，按服务给出的时间等待。超出本次读取时限时停止。HTTP 400、401、403、404、409、500，以及证书验证和参数错误都不重试。
 
-异步入口为 `client.AsyncTemplate` 和 `client.AsyncSandbox`。方法调用加 `await`，列表使用 `await pages.next_items()`。共享存储的访问失败时，按模板筛选实例会报错。已知实例 ID 的查询或重连仍可返回云端原有标识。
+之前显式配置过 `template_profile_store` 的客户端，可以继续用原配置管理那批模板及其 `get_operation`、`resume`、`cancel`。普通客户端创建的模板，请用普通客户端更新或删除。[旧配置的操作方法](preview-methods.md#templateget_operation)
 
-## 权限
+## RAM 权限
 
-运行模板管理的身份需要下列 Sandbox 权限。当前这些操作的 RAM 策略使用 `Resource: "*"`。Team ID 仍须与模板所属团队一致。表格存储权限可限定到这一张表。[Sandbox API 授权元数据](https://api.aliyun.com/meta/v1/products/Sandbox/versions/2026-08-20/api-docs.json) · [表格存储资源 ARN](https://www.alibabacloud.com/help/zh/tablestore/table-store-service/authorization-policy-syntax-and-elements) · [表格存储限制](https://www.alibabacloud.com/help/en/tablestore/table-store-service/product-overview/general-limits-of-tablestore/)
+下表各项的 RAM 资源范围均为 `"*"`，请求中填写目标 `team_id`。Sandbox 实例操作还需要所属 Team 的 API Key，可显式传入，也可用 RAM 凭据查询唯一有效且可读取完整值的既有 Key。[Sandbox API 授权元数据](https://api.aliyun.com/meta/v1/products/Sandbox/versions/2026-08-20/api-docs.json)
 
-| 功能 | Sandbox 权限 | Tablestore 权限（仅指定表） |
-| --- | --- | --- |
-| 建立多规格模板 | `sandbox:ListTemplates`、`sandbox:CreateTemplate` | `ots:GetRow`、`ots:PutRow` |
-| 列举模板、按共同标签筛选 | `sandbox:ListTemplates`；筛选多规格模板的标签还需 `sandbox:GetTemplate` | `ots:GetRow` |
-| 查看各档、解析实际 ID | `sandbox:GetTemplate`。删除尚未确认且已读不到任何原始成员时，读取进度还需 `sandbox:ListTemplates` | `ots:GetRow` |
-| 更新或删除各档 | `sandbox:GetTemplate` 和对应的 `sandbox:UpdateTemplate` 或 `sandbox:DeleteTemplate`。重复读取已完成删除的结果还需 `sandbox:ListTemplates` | `ots:GetRow`、`ots:PutRow` |
-| 查询、继续或取消操作 | `sandbox:ListTemplates`。继续还需原操作所需权限；取消已创建的档还需 `sandbox:GetTemplate`、`sandbox:DeleteTemplate` | 查询需 `ots:GetRow`，继续和取消还需 `ots:PutRow` |
-| 按多规格模板启动 | 所属 Team 的 API Key 和 `sandbox:GetTemplate`；按公开名称启动还需 `sandbox:ListTemplates` | `ots:GetRow`、`ots:PutRow` |
-| 读取或重连一个实例 | 所属 Team 的 API Key。用 RAM 查找既有 Key 时，另需 `sandbox:ListApiKeys` 和 `sandbox:DescribeApiKey` | `ots:GetRow` |
-| 列出实例、按模板筛选实例 | 同上 | `ots:GetRow`、`ots:BatchGetRow` |
+| 功能 | RAM Action |
+| --- | --- |
+| 创建多规格模板 | `sandbox:ListTemplates`、`sandbox:CreateTemplate` |
+| 列出模板、按共同标签筛选 | `sandbox:ListTemplates` |
+| 查询各档、解析物理 ID、按多规格模板名或 ID 启动、按模板筛选实例 | `sandbox:GetTemplate`、`sandbox:ListTemplates` |
+| 更新或删除多规格模板 | 上述两个读权限，以及 `sandbox:UpdateTemplate` 或 `sandbox:DeleteTemplate` |
+| 已知实例 ID 时查询或重连 | Team API Key。要返回多规格模板的默认 ID，还需 `sandbox:GetTemplate`、`sandbox:ListTemplates` |
+| 通过 RAM 查找既有 Team API Key | `sandbox:ListApiKeys`、`sandbox:DescribeApiKey` |
 
-以下策略仅用于**按模板 ID 启动多规格实例**，假设应用已配置 Team API Key。把占位符替换为创建表格存储实例的地域、账号 ID、实例名和表名。RAM 管理员在「权限管理 → 权限策略」中新建自定义策略，并将它授予实际运行应用的 RAM 用户或角色。其他任务按上表增加对应 Action。
+已配置 Team Key、仅需选档启动时，RAM 管理员可在「权限管理 → 权限策略」创建下列自定义策略，再授予实际运行应用的 RAM 用户或角色。
 
 ```json
 {
   "Version": "1",
-  "Statement": [
-    {"Effect": "Allow", "Action": ["sandbox:GetTemplate"], "Resource": "*"},
-    {"Effect": "Allow", "Action": ["ots:GetRow", "ots:PutRow"],
-     "Resource": "acs:ots:<region>:<account-id>:instance/<instance-name>/table/<table-name>"}
-  ]
+  "Statement": [{
+    "Effect": "Allow",
+    "Action": ["sandbox:GetTemplate", "sandbox:ListTemplates"],
+    "Resource": "*"
+  }]
 }
 ```

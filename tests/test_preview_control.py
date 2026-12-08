@@ -6,6 +6,7 @@ from unittest.mock import Mock
 
 import httpx
 import pytest
+from alibabacloud_credentials.exceptions import CredentialException
 
 from agent_sandbox_sdk import (
     AgentSandbox, CloudApiError, CloudResponseContractError, DataConnectionUnavailable, PreviewUnsupportedError,
@@ -43,6 +44,11 @@ def client(**changes):
                 credential=Mock(get_credential=Mock(side_effect=AssertionError("unexpected POP lookup")),
                                 get_credential_async=Mock(side_effect=AssertionError("unexpected POP lookup"))))
     return AgentSandbox(**{**args, **changes})
+
+
+def key_only_client():
+    missing = CredentialException("no RAM credentials")
+    return client(credential=Mock(get_credential=Mock(side_effect=missing), get_credential_async=Mock(side_effect=missing)))
 
 
 def args_sent(req, *, method, path, json_value=None, query=None):
@@ -150,7 +156,7 @@ def test_preview_invalid_or_unsupported_inputs_cannot_resolve_a_key_or_send(wire
         ("create", ("base",), {"iam": {"managed_identity": {"name": "workload", "oauth": {"user_id": "id"}}}}),
         ("create", ("base",), {"network": {"rules": {"example.org": [{"transform": {"tls_skip_verify": True}}]}}}), ("update", ("owned",), {"idle_timeout": None}),
         ("update", ("owned",), {"timeout": 200, "network": {"deny_out": []}}),
-        ("list", (), {"template_id": "absent"}), ("pause", ("owned",), {"memory": False}),
+        ("pause", ("owned",), {"memory": False}),
         ("connect", ("owned",), {"memory": False}), ("list", (), {"state": ["resuming"]}), ("list", (), {"resource_tags":[{"tag_key":"env","tag_value":"qa"}]}),
         ("allocate_l4_endpoint", ("owned",), {"internal_port": 49983}),
     ):
@@ -168,7 +174,8 @@ def test_preview_invalid_or_unsupported_inputs_cannot_resolve_a_key_or_send(wire
 
 @pytest.mark.parametrize("asynchronous", [False, True], ids=["sync", "async"])
 def test_create_gen2_sandbox_translates_source_and_settings_without_widening_scope(wire, asynchronous):
-    resource = client().AsyncSandbox if asynchronous else client().Sandbox
+    cloud = key_only_client()  # An already-issued Team Key alone can start an ordinary template.
+    resource = cloud.AsyncSandbox if asynchronous else cloud.Sandbox
     def create(**kwargs):
         result = resource.create(team_id=TEAM, **kwargs)
         return asyncio.run(result) if asynchronous else result
@@ -340,7 +347,8 @@ def test_current_receipt_projects_the_canonical_fields(wire, asynchronous):
         return await value if asynchronous else value
 
     async def exercise():
-        resource = client().AsyncSandbox if asynchronous else client().Sandbox
+        cloud = key_only_client()
+        resource = cloud.AsyncSandbox if asynchronous else cloud.Sandbox
         wire.add(201, {**CONNECTED, "templateID": "returned", "alias": "only-alias", "clientID": "client-id"},
                  **{"x-request-id": "create-request"})
         handle = await run(resource.create("requested", team_id=TEAM))
