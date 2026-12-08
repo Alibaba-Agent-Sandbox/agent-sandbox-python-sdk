@@ -16,8 +16,8 @@
 | 管理存储卷 | `client.Volume` | [create](#volumecreate)、[list](#volumelist)、[get_info](#volumeget_info)、[update](#volumeupdate)、[delete](#volumedelete) |
 | 保存和查询实例快照 | `client.Snapshot` | [create](#snapshotcreate)、[list](#snapshotlist)、[get_info](#snapshotget_info)、[delete](#snapshotdelete) |
 | 管理模板缓存（一代模板示例） | `client.TemplateCache` | [create](#templatecachecreate)、[list](#templatecachelist)、[get_info](#templatecacheget_info)、[delete](#templatecachedelete) |
-| 预热二代模板、调整预热数量 | `client.WarmPool` | [create](#warmpoolcreate)、[list](#warmpoollist)、[get_info](#warmpoolget_info)、[update](#warmpoolupdate)、[delete](#warmpooldelete) |
-| 创建、查询、更新和删除二代模板 | `client.Template` | [create](#templatecreate)、[list](#templatelist)、[get_info](#templateget_info)、[update](#templateupdate)、[delete](#templatedelete) |
+| 预热模板、调整预热数量 | `client.WarmPool` | [create](#warmpoolcreate)、[list](#warmpoollist)、[get_info](#warmpoolget_info)、[update](#warmpoolupdate)、[delete](#warmpooldelete) |
+| 创建、查询、更新和删除模板 | `client.Template` | [create](#templatecreate)、[list](#templatelist)、[get_info](#templateget_info)、[update](#templateupdate)、[delete](#templatedelete) |
 | 从 VPC 访问沙箱内的 TCP 服务 | `client.Sandbox` | [allocate_l4_endpoint](#sandboxallocate_l4_endpoint) |
 
 ### 在实例中执行任务
@@ -90,24 +90,15 @@ asyncio.run(main())
 
 ### `Sandbox.create`
 
-按模板启动时，实例使用该模板的规格。当前 preview 在创建普通二代模板时设置 CPU 和内存。
-
-| 想设置的规格 | 传给 `Template.create` 的字段 | 类型和示例 |
-| --- | --- | --- |
-| `cpu` | `runtime_config["cpu"]` | 整核 vCPU，至少 1 核，例如 `4` 或 `4.0` |
-| `memory_size` | `runtime_config["memory_size"]` | 正整数 MB，例如 `8192` |
-
-例如，在 `Template.create` 中传 `runtime_config={"cpu": 4, "memory_size": 8192}`。模板状态为 `ready` 后，把该模板的 ID 传给 `Sandbox.create(team_id=team_id, template_id=template_id)`，即可启动这个规格的实例。直接给 `Sandbox.create` 或 `AsyncSandbox.create` 传 `cpu`、`memory_size` 会抛出 `TypeError`。[创建模板](#templatecreate)
-
 **入参**
 
 `template_id`、`template_name`、`snapshot_name` 必须三选一。
 
 | 参数 | 类型 | 是否必填 | 说明 |
 | --- | --- | --- | --- |
-| `template_id` | `str` | 非必填 | 模板的实际 ID，须为非 UUID 格式 |
+| `template_id` | `str` | 非必填 | 已就绪模板的 ID（非 UUID 格式）。实例沿用模板的 CPU 和内存。[设置模板规格](#templatecreate) |
 | `team_id` | `str` | 必填 | Team ID |
-| `template_name` | `str` | 非必填 | 目标 Team 中唯一匹配的二代普通模板名称。需要 RAM 的 `sandbox:ListTemplates` 权限 |
+| `template_name` | `str` | 非必填 | 目标 Team 内唯一匹配的普通模板名。实例沿用该模板的 CPU 和内存。按名称查找需要 `sandbox:ListTemplates` 权限 |
 | `snapshot_name` | `str` | 非必填 | 使用 `TeamName/name[:tag]`。无法覆盖源实例的环境变量、挂载卷、VPC 或身份配置 |
 | `timeout` | `int` | 非必填 | 实例运行时限，0 至 604800 秒。传 0 使用服务默认值，1 至 59 秒按 60 秒计算 |
 | `on_timeout` | `str` | 非必填 | 到期动作。默认 `"kill"`，终止实例。`"pause"` 保存内存和文件系统，要求模板支持完整暂停 |
@@ -455,7 +446,7 @@ print({"response_type": type(result).__name__,
 
 | 参数 | 类型 | 是否必填 | 说明 |
 | --- | --- | --- | --- |
-| `sandbox_id` | `str` | 必填 | 支持完整暂停的二代实例 ID |
+| `sandbox_id` | `str` | 必填 | 支持完整暂停的实例 ID |
 | `team_id` | `str` | 必填 | Team ID |
 | `memory` | `bool` | 非必填 | 省略或传 `True` 时，手动暂停并保存内存和文件系统。preview 不支持 `False` |
 | `request_timeout` | `float / None` | 非必填 | 本次请求的超时秒数 |
@@ -683,7 +674,7 @@ CloudApiError 503 503
 
 ## Template
 
-下列示例使用二代普通模板。创建模板需要 RAM 权限 `sandbox:CreateTemplate`。`template_type="layer"` 还需要账号开通 Layer，否则创建会返回 403。
+创建模板需要 RAM 权限 `sandbox:CreateTemplate`。`template_type="layer"` 还需要账号开通 Layer，否则创建会返回 403。
 
 ### `Template.create`
 
@@ -693,19 +684,14 @@ CloudApiError 503 503
 | --- | --- | --- | --- |
 | `name` | `str` | 必填 | Team 内唯一的模板名 |
 | `team_id` | `str` | 必填 | Team ID |
-| `runtime_config` | `TemplateRuntimeConfig / None` | 非必填 | 普通模板可省略或传配置字典。Layer 模板可省略或传 `None` |
+| `runtime_config` | `TemplateRuntimeConfig / None` | 非必填 | 普通模板的运行配置，例如 `{"cpu": 4, "memory_size": 8192}`。创建 Layer 时只能省略此项或传 `None` |
+| `runtime_config["cpu"]` | `int` 或 `float` | 非必填 | vCPU 核数，至少 1 核，只支持整核，例如 `4` 或 `4.0` |
+| `runtime_config["memory_size"]` | `int` | 非必填 | 内存容量（MB），例如 `8192`。SDK 接受 1 至 2,147,483,647，实际可用规格取决于地域和模板 |
 | `build_config` | `TemplateBuildConfig / LayerTemplateBuildConfig / FinalTemplateRecipe` | 必填 | 填写含 `image` 的字典，镜像需本地域可拉取。普通模板也接受本地配方 |
 | `resource_tags` | `list[CreateTemplateResourceTagsItem]` | 非必填 | 资源标签 |
 | `template_type` | `'default' / 'layer'` | 非必填 | 默认 `"default"`，创建普通模板。创建 Layer 模板时须传 `"layer"`，并具备 Layer 权限 |
 | `request_timeout` | `float / None` | 非必填 | 本次请求的超时秒数 |
 | `api_headers` | `dict[str, str] / None` | 非必填 | 附加请求头 |
-
-每次调用创建一个模板。普通模板的规格填在 `runtime_config` 字典中，两个字段均可单独传入。
-
-| 字段 | Python 类型 | 取值 |
-| --- | --- | --- |
-| `cpu` | `float`，也接受 `int` | vCPU 核数，大于等于 1 的整核数，如 `2` 或 `2.0` |
-| `memory_size` | `int` | 内存容量，单位 MB，1 至 2,147,483,647。可用规格取决于地域和模板 |
 
 **出参**　`TemplateCreateResult`。
 
@@ -784,7 +770,7 @@ print((result.code, result.message, bool(result.request_id)))
 
 | 参数 | 类型 | 是否必填 | 说明 |
 | --- | --- | --- | --- |
-| `team_id` | `str` | 必填 | 要查询二代普通模板和 Layer 的 Team ID |
+| `team_id` | `str` | 必填 | 要查询普通模板和 Layer 的 Team ID |
 | `max_results` | `int` | 非必填 | 每页 1 至 100 个模板，默认 20 |
 | `next_token` | `str / None` | 非必填 | 上一页的续页标记 |
 | `resource_tags` | `list[ListTemplatesResourceTagsItem]` | 非必填 | 标签筛选，例如 `[{"tag_key": "stage", "tag_value": "dev"}]`。每项的 `tag_key`、`tag_value` 均非必填 |
@@ -839,7 +825,7 @@ print((result.code, result.message, bool(result.request_id)))
 | `item.build_config` | `PublicTemplateBuildConfigInfo` | 可缺 | 镜像及构建配置。 |
 | `item.created_time` | `str` | 可缺 | 创建时间。 |
 | `item.status` | `PublicTemplateStatusInfo` | 可缺 | 构建状态和失败原因。 |
-| `item.template_type` | `str` | 必返 | 模板类型，`default` 表示普通二代模板，`layer` 表示 Layer。 |
+| `item.template_type` | `str` | 必返 | 模板类型，`default` 表示普通模板，`layer` 表示 Layer。 |
 | `item.qos` | `str` | 始终为 `UNSET` | 模板的套餐。 |
 | `item.runtime_config.cpu` | `float` | 可缺 | 实例 vCPU 核数。 |
 | `item.runtime_config.memory_size` | `int` | 可缺 | 内存容量，单位 MB。 |
@@ -893,7 +879,7 @@ print([{"template_id": t.template_id, "name": t.name, "template_type": t.templat
 
 | 参数 | 类型 | 是否必填 | 说明 |
 | --- | --- | --- | --- |
-| `template_id` | `str` | 必填 | 二代普通模板或 Layer 模板的 ID。下例读取普通模板的运行配置 |
+| `template_id` | `str` | 必填 | 普通模板或 Layer 模板的 ID |
 | `team_id` | `str` | 必填 | Team ID |
 | `request_timeout` | `float / None` | 非必填 | 本次请求的超时秒数 |
 | `api_headers` | `dict[str, str] / None` | 非必填 | 附加请求头 |
@@ -930,7 +916,7 @@ print([{"template_id": t.template_id, "name": t.name, "template_type": t.templat
 | `result.template.build_config` | `PublicTemplateBuildConfigInfo` | 可缺 | 镜像及构建配置。 |
 | `result.template.created_time` | `str` | 可缺 | 创建时间。 |
 | `result.template.status` | `PublicTemplateStatusInfo` | 可缺 | 构建状态和失败原因。 |
-| `result.template.template_type` | `str` | 必返 | 模板类型，`default` 表示普通二代模板，`layer` 表示 Layer。 |
+| `result.template.template_type` | `str` | 必返 | 模板类型，`default` 表示普通模板，`layer` 表示 Layer。 |
 | `result.template.qos` | `str` | 始终为 `UNSET` | 模板的套餐。 |
 | `result.template.runtime_config.cpu` | `float` | 可缺 | 实例 vCPU 核数。 |
 | `result.template.runtime_config.memory_size` | `int` | 可缺 | 内存容量，单位 MB。 |
@@ -988,19 +974,14 @@ TemplateGetResult {'template_id': '<template-id>', 'state': 'ready', 'memory_siz
 
 | 参数 | 类型 | 是否必填 | 说明 |
 | --- | --- | --- | --- |
-| `template_id` | `str` | 必填 | 二代普通模板 ID。需要该模板的查询和更新权限 |
+| `template_id` | `str` | 必填 | 普通模板 ID。需要该模板的查询和更新权限 |
 | `team_id` | `str` | 必填 | Team ID |
-| `runtime_config` | `TemplateRuntimeUpdateConfig` | 非必填 | 只传要修改的字段，整项和内部字段都不能传 `None`。清空入站 VPC 列表用 `{"allowed_vpcs": []}` |
+| `runtime_config` | `TemplateRuntimeUpdateConfig` | 非必填 | 只传要修改的字段，其余保留原值。配置和内部字段均不接受 `None`。传 `{"allowed_vpcs": []}` 可清空入站 VPC 列表 |
+| `runtime_config["cpu"]` | `int` 或 `float` | 非必填 | 新的 vCPU 核数，至少 1 核，只支持整核，例如 `4` 或 `4.0` |
+| `runtime_config["memory_size"]` | `int` | 非必填 | 新的内存容量（MB），例如 `8192`。SDK 接受 1 至 2,147,483,647，实际可用规格取决于地域和模板 |
 | `build_config` | `TemplateBuildUpdateConfig` | 非必填 | 只传要修改的字段，整项和内部字段都不能传 `None` |
 | `request_timeout` | `float / None` | 非必填 | 本次请求的超时秒数 |
 | `api_headers` | `dict[str, str] / None` | 非必填 | 附加请求头 |
-
-修改普通模板的规格时，只填写要改的 `runtime_config` 字段。
-
-| 字段 | Python 类型 | 取值 |
-| --- | --- | --- |
-| `cpu` | `float`，也接受 `int` | 新的 vCPU 核数，大于等于 1 的整核数。省略保留原值 |
-| `memory_size` | `int` | 新的内存容量，单位 MB，1 至 2,147,483,647。省略保留原值，实际支持的组合由地域和模板决定 |
 
 **出参**　`TemplateUpdateResult`。
 
@@ -2450,7 +2431,7 @@ print({"code": result.code, "message": result.message})
 
 | 参数 | 类型 | 是否必填 | 说明 |
 | --- | --- | --- | --- |
-| `sandbox_id` | `str` | 必填 | 可创建快照的二代 MicroSandbox 实例 ID |
+| `sandbox_id` | `str` | 必填 | 支持快照的 MicroSandbox 实例 ID |
 | `team_id` | `str` | 必填 | Team ID |
 | `name` | `str` | 非必填 | 名称 |
 | `resource_tags` | `list[CreateSnapshotResourceTagsItem]` | 非必填 | 资源标签 |
@@ -2937,7 +2918,7 @@ print({'type': type(result).__name__, 'http': result.api_metadata.status_code})
 
 | 参数 | 类型 | 是否必填 | 说明 |
 | --- | --- | --- | --- |
-| `template_id` | `str` | 必填 | 已开通预热池的二代模板 ID |
+| `template_id` | `str` | 必填 | 已开通预热池的模板 ID |
 | `team_id` | `str` | 必填 | Team ID |
 | `capacity_policy` | `WarmPoolCapacityPolicyOptions` | 必填 | `min_ready_sandboxes` 指定要预热的实例数 |
 | `request_timeout` | `float / None` | 非必填 | 本次请求的超时秒数 |
@@ -3313,7 +3294,7 @@ print({'type': type(result).__name__, 'http': result.api_metadata.status_code})
 
 下列示例中的 `sb` 由 `client.Sandbox.create()` 或 `connect()` 返回。异步实例使用 `client.AsyncSandbox`。命令、文件和终端操作使用 `await`。`get_host`、`download_url`、`upload_url` 在两种实例上都直接返回字符串。
 
-实例操作的输出来自杭州的二代 Linux 实例（envd 0.6.1）。使用标准地域地址时无需填写 envd 版本。PID、时间及文件事件顺序可能不同。实例 ID、签名和临时目录名中的随机部分（`<run>`）已隐去。
+实例操作的输出来自杭州的 Linux 实例（envd 0.6.1）。使用标准地域地址时无需填写 envd 版本。PID、时间及文件事件顺序可能不同。实例 ID、签名和临时目录名中的随机部分（`<run>`）已隐去。
 
 需要文件或终端的示例先在自己当前连接的临时实例上运行下面的准备代码。每次重跑请生成新的目录名。异步示例中的 `async_sb` 指向同一个实例。使用完毕后，可以释放自己为示例创建的临时实例。
 
@@ -4135,7 +4116,7 @@ EntryInfo(name='after', type=<FileType.FILE: 'file'>, path='/tmp/sdk-acceptance-
 | `user` | `str / None` | 非必填 | 实例中的用户名。默认 `None` |
 | `request_timeout` | `float / None` | 非必填 | 请求超时，单位为秒。默认 `None` |
 
-**出参**　`bool`。二代 envd 0.6.1 上新建目录返回 `True`，目录已存在时返回 `False`。
+**出参**　`bool`。envd 0.6.1 上新建目录返回 `True`，目录已存在时返回 `False`。
 
 **调用**
 
@@ -4600,7 +4581,7 @@ WriteInfo(name='payload', type=<FileType.FILE: 'file'>, path='/work/payload', me
 | `item.build_config` | `PublicTemplateBuildConfigInfo` | 可缺 | 镜像及构建配置。 |
 | `item.created_time` | `str` | 可缺 | 创建时间。 |
 | `item.status` | `PublicTemplateStatusInfo` | 可缺 | 构建状态和失败原因。 |
-| `item.template_type` | `str` | 必返 | 模板类型，`default` 表示普通二代模板，`layer` 表示 Layer。 |
+| `item.template_type` | `str` | 必返 | 模板类型，`default` 表示普通模板，`layer` 表示 Layer。 |
 | `item.qos` | `str` | 始终为 `UNSET` | 模板的套餐。 |
 | `item.runtime_config.cpu` | `float` | 可缺 | 实例 vCPU 核数。 |
 | `item.runtime_config.memory_size` | `int` | 可缺 | 内存容量，单位 MB。 |

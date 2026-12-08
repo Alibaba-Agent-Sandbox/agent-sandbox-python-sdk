@@ -6,7 +6,7 @@
 
 ## 创建实例、运行命令与清理
 
-运行前，设置目标 Team 的 ID（`SANDBOX_TEAM_ID`）和该 Team 中已就绪的二代 Linux 模板 ID（`SANDBOX_TEMPLATE_ID`）。Team ID 可以向管理员获取，也可以用下文的 `Team.list()` 查询。已有这个 Team 的 API Key 时，通过运行环境设置 `SANDBOX_API_KEY`。
+运行前，设置目标 Team 的 ID（`SANDBOX_TEAM_ID`）和该 Team 中已就绪的 Linux 模板 ID（`SANDBOX_TEMPLATE_ID`）。Team ID 可以向管理员获取，也可以用下文的 `Team.list()` 查询。已有这个 Team 的 API Key 时，通过运行环境设置 `SANDBOX_API_KEY`。
 
 只用 RAM 凭据时，身份需要该 Team 的 `sandbox:ListApiKeys` 和 `sandbox:DescribeApiKey` 权限。SDK 会尝试使用唯一有效且能读取完整值的 Key。找不到、找到多个或只能读到掩码时，请配置所选的 Key。[配置 Team API Key](configuration.md#配置-team-api-key)
 
@@ -35,7 +35,7 @@ finally:
 
 ## 从快照恢复文件
 
-在仍在运行的临时实例 `sb` 上执行此例。`marker` 填新的快照名，`team_name` 填实例所属团队的名称。创建和读取快照需要有 `sandbox:CreateSnapshot` 和 `sandbox:GetSnapshot` 权限的 RAM 身份。
+此例需要仍在运行且支持快照的 MicroSandbox 实例 `sb`。`marker` 填新的快照名，`team_name` 填实例所属团队的名称。创建和读取快照需要有 `sandbox:CreateSnapshot` 和 `sandbox:GetSnapshot` 权限的 RAM 身份。
 
 ```python
 sb.files.write("/tmp/sdk-gen2-roundtrip", b"hello from the snapshot\n")
@@ -56,7 +56,7 @@ finally:
     copy.kill()
 ```
 
-**杭州二代实例实测输出**
+**杭州实例实测输出**
 
 ```text
 True
@@ -83,7 +83,7 @@ while pages.has_next:
 
 ## 控制参数与错误
 
-`Team`、`Quota` 和 `ApiKey` 用于管理团队、配额和凭据。要创建卷或快照，用 `Volume` 或 `Snapshot`。要预热二代模板，用 `WarmPool`。异步入口使用 `Async` 前缀，如 `client.AsyncSandbox`。自定义域名、资源组、资源标签、指标和资源用量通过相应的阿里云 POP API 管理或查询。[原生 POP 操作](configuration.md#原生-pop-操作)
+`Team`、`Quota` 和 `ApiKey` 用于管理团队、配额和凭据。要创建卷或快照，用 `Volume` 或 `Snapshot`。要预热模板，用 `WarmPool`。异步入口使用 `Async` 前缀，如 `client.AsyncSandbox`。自定义域名、资源组、资源标签、指标和资源用量通过相应的阿里云 POP API 管理或查询。[原生 POP 操作](configuration.md#原生-pop-操作)
 
 Python 参数和配置字典使用小写加下划线。创建 Team 使用 `name`，按模板 ID 创建 Sandbox 使用 `template_id`，每页条数使用 `max_results`。用户自定义的环境变量、请求头和元数据键保留原样。每个方法当前可用的参数见[方法手册](preview-methods.md)。
 

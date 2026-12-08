@@ -5,7 +5,7 @@
 | 任务 | 命令 | 结果 |
 | --- | --- | --- |
 | 列出 Team | `python examples/control_inventory.py teams --endpoint sandbox.cn-hangzhou.aliyuncs.com` | 打印可见团队的 ID、名称、套餐（如有）和数量。 |
-| 列出二代模板和 Layer | `python examples/control_inventory.py templates --endpoint sandbox.cn-hangzhou.aliyuncs.com --team-id "$SANDBOX_TEAM_ID"` | 打印模板 ID、名称和类型。 |
+| 列出普通模板和 Layer | `python examples/control_inventory.py templates --endpoint sandbox.cn-hangzhou.aliyuncs.com --team-id "$SANDBOX_TEAM_ID"` | 打印模板 ID、名称和类型。 |
 | 查看 Team 配额 | `python examples/control_inventory.py quota --endpoint sandbox.cn-hangzhou.aliyuncs.com --team-id "$SANDBOX_TEAM_ID"` | 打印配额和已用量。该 Team 尚未配置配额时会给出提示。 |
 | 创建和轮换一把测试 Key | `python examples/team_key_lifecycle.py --endpoint sandbox.cn-hangzhou.aliyuncs.com --team-id "$SANDBOX_TEAM_ID"` | 创建 Key，更名、轮换、停用并删除。用新旧 Key 分别查询 Sandbox，检查轮换是否生效。 |
 | 上传并校验一个本地文件 | `python examples/sandbox_files.py ./report.pdf` | 上传到新实例，在实例中计算 SHA-256，流式下载后与本地摘要比较，匹配时打印文件名及摘要。 |
@@ -18,11 +18,11 @@
 
 资源查询使用阿里云 RAM 凭据。查询 Sandbox 或运行实例示例时，用 `SANDBOX_TEAM_ID` 指定团队，可从上面的 Team 列表取得 ID。如果已有该 Team 的 API Key，通过 `SANDBOX_API_KEY` 提供。只配置 RAM 凭据时，SDK 可复用该 Team 中唯一有效且能读取明文的 Key。[配置 Team API Key](../docs/configuration.md#配置-team-api-key)
 
-文件、批处理和终端示例使用就绪的二代 Linux 模板。文件校验需要 `sha256sum`，终端示例需要 Shell 和 `tee`。
+文件、批处理和终端示例使用就绪的 Linux 模板。文件校验需要 `sha256sum`，终端示例需要 Shell 和 `tee`。
 
 ```bash
 export SANDBOX_TEAM_ID="你的 Team ID"
-export SANDBOX_TEMPLATE_ID="你的二代模板 ID"
+export SANDBOX_TEMPLATE_ID="你的模板 ID"
 python examples/sandbox_batch.py
 ```
 
