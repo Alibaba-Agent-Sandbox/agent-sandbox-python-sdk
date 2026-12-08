@@ -92,13 +92,13 @@ asyncio.run(main())
 
 **入参**
 
-`template_id`、`template_name`、`snapshot_name` 必须三选一。
+`template_id`、`template_name`、`snapshot_name` 必须三选一。按模板启动时，直接填写或按名称查到的模板 ID 如果是 UUID，SDK 会抛出 `PreviewUnsupportedError`。
 
 | 参数 | 类型 | 是否必填 | 说明 |
 | --- | --- | --- | --- |
-| `template_id` | `str` | 非必填 | 已就绪模板的 ID（非 UUID 格式）。实例沿用模板的 CPU 和内存。[设置模板规格](#templatecreate) |
+| `template_id` | `str` | 非必填 | 已就绪模板的 ID，也可填当前 Team 可用的模板别名，如 `"base"`。实例沿用[模板的 CPU 和内存](#templatecreate) |
 | `team_id` | `str` | 必填 | Team ID |
-| `template_name` | `str` | 非必填 | 目标 Team 内唯一匹配的普通模板名。实例沿用该模板的 CPU 和内存。按名称查找需要 `sandbox:ListTemplates` 权限 |
+| `template_name` | `str` | 非必填 | 当前 Team 内唯一匹配的普通模板名。实例沿用模板的 CPU 和内存，按名称查找需要 `sandbox:ListTemplates` 权限 |
 | `snapshot_name` | `str` | 非必填 | 使用 `TeamName/name[:tag]`。无法覆盖源实例的环境变量、挂载卷、VPC 或身份配置 |
 | `timeout` | `int` | 非必填 | 实例运行时限，0 至 604800 秒。传 0 使用服务默认值，1 至 59 秒按 60 秒计算 |
 | `on_timeout` | `str` | 非必填 | 到期动作。默认 `"kill"`，终止实例。`"pause"` 保存内存和文件系统，要求模板支持完整暂停 |
@@ -674,8 +674,6 @@ CloudApiError 503 503
 
 ## Template
 
-创建模板需要 RAM 权限 `sandbox:CreateTemplate`。`template_type="layer"` 还需要账号开通 Layer，否则创建会返回 403。
-
 ### `Template.create`
 
 **入参**
@@ -683,13 +681,13 @@ CloudApiError 503 503
 | 参数 | 类型 | 是否必填 | 说明 |
 | --- | --- | --- | --- |
 | `name` | `str` | 必填 | Team 内唯一的模板名 |
-| `team_id` | `str` | 必填 | Team ID |
-| `runtime_config` | `TemplateRuntimeConfig / None` | 非必填 | 普通模板的运行配置，例如 `{"cpu": 4, "memory_size": 8192}`。创建 Layer 时只能省略此项或传 `None` |
+| `team_id` | `str` | 必填 | 创建模板的 Team ID。需要 `sandbox:CreateTemplate` 权限 |
+| `runtime_config` | `TemplateRuntimeConfig / None` | 非必填 | 普通模板可省略，或传 `{"cpu": 4, "memory_size": 8192}` 这样的字典。CPU 和内存可单独设置。Layer 只能省略或传 `None` |
 | `runtime_config["cpu"]` | `int` 或 `float` | 非必填 | vCPU 核数，至少 1 核，只支持整核，例如 `4` 或 `4.0` |
 | `runtime_config["memory_size"]` | `int` | 非必填 | 内存容量（MB），例如 `8192`。SDK 接受 1 至 2,147,483,647，实际可用规格取决于地域和模板 |
 | `build_config` | `TemplateBuildConfig / LayerTemplateBuildConfig / FinalTemplateRecipe` | 必填 | 填写含 `image` 的字典，镜像需本地域可拉取。普通模板也接受本地配方 |
 | `resource_tags` | `list[CreateTemplateResourceTagsItem]` | 非必填 | 资源标签 |
-| `template_type` | `'default' / 'layer'` | 非必填 | 默认 `"default"`，创建普通模板。创建 Layer 模板时须传 `"layer"`，并具备 Layer 权限 |
+| `template_type` | `'default' / 'layer'` | 非必填 | 默认 `"default"`，创建普通模板。传 `"layer"` 创建 Layer 模板，账号未开通 Layer 时返回 403 |
 | `request_timeout` | `float / None` | 非必填 | 本次请求的超时秒数 |
 | `api_headers` | `dict[str, str] / None` | 非必填 | 附加请求头 |
 
@@ -716,7 +714,7 @@ CloudApiError 503 503
 | `result.template.team_name` | `str` | 始终为 `UNSET` | 模板所属的 Team 名称。 |
 | `result.template.resource_group_id` | `str` | 始终为 `UNSET` | 资源组 ID。 |
 | `result.template.resource_tags` | `list[TemplateInfoResourceTagsItem]` | 始终为 `UNSET` | 资源标签。 |
-| `result.template.runtime_config` | `PublicTemplateRuntimeConfigInfo` | 始终为 `UNSET` | 实例的资源和网络配置。 |
+| `result.template.runtime_config` | `PublicTemplateRuntimeConfigInfo` | 始终为 `UNSET` | 模板的资源与网络配置。 |
 | `result.template.build_config` | `PublicTemplateBuildConfigInfo` | 始终为 `UNSET` | 镜像及构建配置。 |
 | `result.template.created_time` | `str` | 始终为 `UNSET` | 创建时间。 |
 | `result.template.status` | `PublicTemplateStatusInfo` | 始终为 `UNSET` | 构建状态和失败原因。 |
@@ -770,7 +768,7 @@ print((result.code, result.message, bool(result.request_id)))
 
 | 参数 | 类型 | 是否必填 | 说明 |
 | --- | --- | --- | --- |
-| `team_id` | `str` | 必填 | 要查询普通模板和 Layer 的 Team ID |
+| `team_id` | `str` | 必填 | 要查询普通模板和 Layer 的 Team ID。需要 `sandbox:ListTemplates` 权限 |
 | `max_results` | `int` | 非必填 | 每页 1 至 100 个模板，默认 20 |
 | `next_token` | `str / None` | 非必填 | 上一页的续页标记 |
 | `resource_tags` | `list[ListTemplatesResourceTagsItem]` | 非必填 | 标签筛选，例如 `[{"tag_key": "stage", "tag_value": "dev"}]`。每项的 `tag_key`、`tag_value` 均非必填 |
@@ -821,13 +819,13 @@ print((result.code, result.message, bool(result.request_id)))
 | `item.resource_tags` | `list[TemplateInfoResourceTagsItem]` | 可缺 | 资源标签。 |
 | `item.resource_tags[i].tag_key` | `str` | 必返 | 标签键。 |
 | `item.resource_tags[i].tag_value` | `str` | 必返 | 标签值。 |
-| `item.runtime_config` | `PublicTemplateRuntimeConfigInfo` | 普通模板可返回，Layer 始终为 `UNSET` | 实例使用的资源与网络配置。 |
+| `item.runtime_config` | `PublicTemplateRuntimeConfigInfo` | 普通模板可返回，Layer 始终为 `UNSET` | 模板的资源与网络配置。 |
 | `item.build_config` | `PublicTemplateBuildConfigInfo` | 可缺 | 镜像及构建配置。 |
 | `item.created_time` | `str` | 可缺 | 创建时间。 |
 | `item.status` | `PublicTemplateStatusInfo` | 可缺 | 构建状态和失败原因。 |
 | `item.template_type` | `str` | 必返 | 模板类型，`default` 表示普通模板，`layer` 表示 Layer。 |
 | `item.qos` | `str` | 始终为 `UNSET` | 模板的套餐。 |
-| `item.runtime_config.cpu` | `float` | 可缺 | 实例 vCPU 核数。 |
+| `item.runtime_config.cpu` | `int` 或 `float` | 可缺 | 模板配置的 vCPU 核数。 |
 | `item.runtime_config.memory_size` | `int` | 可缺 | 内存容量，单位 MB。 |
 | `item.runtime_config.disk_size` | `int` | 可缺 | 磁盘容量，单位 MB。 |
 | `item.runtime_config.allow_internet_access` | `bool` | 可缺 | 默认是否允许实例访问互联网。 |
@@ -852,7 +850,7 @@ print((result.code, result.message, bool(result.request_id)))
 | `item.build_config.network_config.security_group_id` | `str` | 可缺 | 安全组 ID。 |
 | `item.build_config.steps[i].type` | `str` | 可缺 | 构建指令类型，如 `RUN`、`ENV`、`USER`、`WORKDIR`。 |
 | `item.build_config.steps[i].args` | `list[str]` | 可缺 | 按原顺序排列的指令参数。 |
-| `item.status.state` | `str` | 必返 | 状态。可取 `building`、`ready`、`updating`、`updateFailed`、`error`。 |
+| `item.status.state` | `str` | 必返 | `building` 构建中，`ready` 已就绪，`updating` 更新中，`updateFailed` 更新失败，`error` 构建失败。 |
 | `item.status.reason` | `PublicTemplateStatusReasonInfo` | 可缺 | 失败原因。 |
 | `item.status.finished_at` | `str` | 可缺 | 构建或更新的完成时间。 |
 | `item.status.reason.message` | `str` | 可缺 | 错误说明。 |
@@ -879,7 +877,7 @@ print([{"template_id": t.template_id, "name": t.name, "template_type": t.templat
 
 | 参数 | 类型 | 是否必填 | 说明 |
 | --- | --- | --- | --- |
-| `template_id` | `str` | 必填 | 普通模板或 Layer 模板的 ID |
+| `template_id` | `str` | 必填 | 普通模板或 Layer 模板的 ID。需要 `sandbox:GetTemplate` 权限 |
 | `team_id` | `str` | 必填 | Team ID |
 | `request_timeout` | `float / None` | 非必填 | 本次请求的超时秒数 |
 | `api_headers` | `dict[str, str] / None` | 非必填 | 附加请求头 |
@@ -912,13 +910,13 @@ print([{"template_id": t.template_id, "name": t.name, "template_type": t.templat
 | `result.template.resource_tags` | `list[TemplateInfoResourceTagsItem]` | 可缺 | 资源标签。 |
 | `result.template.resource_tags[i].tag_key` | `str` | 必返 | 标签键。 |
 | `result.template.resource_tags[i].tag_value` | `str` | 必返 | 标签值。 |
-| `result.template.runtime_config` | `PublicTemplateRuntimeConfigInfo` | 普通模板可返回，Layer 始终为 `UNSET` | 实例使用的资源与网络配置。 |
+| `result.template.runtime_config` | `PublicTemplateRuntimeConfigInfo` | 普通模板可返回，Layer 始终为 `UNSET` | 模板的资源与网络配置。 |
 | `result.template.build_config` | `PublicTemplateBuildConfigInfo` | 可缺 | 镜像及构建配置。 |
 | `result.template.created_time` | `str` | 可缺 | 创建时间。 |
 | `result.template.status` | `PublicTemplateStatusInfo` | 可缺 | 构建状态和失败原因。 |
 | `result.template.template_type` | `str` | 必返 | 模板类型，`default` 表示普通模板，`layer` 表示 Layer。 |
 | `result.template.qos` | `str` | 始终为 `UNSET` | 模板的套餐。 |
-| `result.template.runtime_config.cpu` | `float` | 可缺 | 实例 vCPU 核数。 |
+| `result.template.runtime_config.cpu` | `int` 或 `float` | 可缺 | 模板配置的 vCPU 核数。 |
 | `result.template.runtime_config.memory_size` | `int` | 可缺 | 内存容量，单位 MB。 |
 | `result.template.runtime_config.disk_size` | `int` | 可缺 | 磁盘容量，单位 MB。 |
 | `result.template.runtime_config.allow_internet_access` | `bool` | 可缺 | 默认是否允许实例访问互联网。 |
@@ -943,7 +941,7 @@ print([{"template_id": t.template_id, "name": t.name, "template_type": t.templat
 | `result.template.build_config.network_config.security_group_id` | `str` | 可缺 | 安全组 ID。 |
 | `result.template.build_config.steps[i].type` | `str` | 可缺 | 构建指令类型，如 `RUN`、`ENV`、`USER`、`WORKDIR`。 |
 | `result.template.build_config.steps[i].args` | `list[str]` | 可缺 | 按原顺序排列的指令参数。 |
-| `result.template.status.state` | `str` | 必返 | 状态。可取 `building`、`ready`、`updating`、`updateFailed`、`error`。 |
+| `result.template.status.state` | `str` | 必返 | `building` 构建中，`ready` 已就绪，`updating` 更新中，`updateFailed` 更新失败，`error` 构建失败。 |
 | `result.template.status.reason` | `PublicTemplateStatusReasonInfo` | 可缺 | 失败原因。 |
 | `result.template.status.finished_at` | `str` | 可缺 | 构建或更新的完成时间。 |
 | `result.template.status.reason.message` | `str` | 可缺 | 错误说明。 |
@@ -974,7 +972,7 @@ TemplateGetResult {'template_id': '<template-id>', 'state': 'ready', 'memory_siz
 
 | 参数 | 类型 | 是否必填 | 说明 |
 | --- | --- | --- | --- |
-| `template_id` | `str` | 必填 | 普通模板 ID。需要该模板的查询和更新权限 |
+| `template_id` | `str` | 必填 | 普通模板 ID。需要 `sandbox:GetTemplate` 和 `sandbox:UpdateTemplate` 权限 |
 | `team_id` | `str` | 必填 | Team ID |
 | `runtime_config` | `TemplateRuntimeUpdateConfig` | 非必填 | 只传要修改的字段，其余保留原值。配置和内部字段均不接受 `None`。传 `{"allowed_vpcs": []}` 可清空入站 VPC 列表 |
 | `runtime_config["cpu"]` | `int` 或 `float` | 非必填 | 新的 vCPU 核数，至少 1 核，只支持整核，例如 `4` 或 `4.0` |
@@ -1006,7 +1004,7 @@ TemplateGetResult {'template_id': '<template-id>', 'state': 'ready', 'memory_siz
 | `result.template.team_name` | `str` | 始终为 `UNSET` | 模板所属的 Team 名称。 |
 | `result.template.resource_group_id` | `str` | 始终为 `UNSET` | 资源组 ID。 |
 | `result.template.resource_tags` | `list[TemplateInfoResourceTagsItem]` | 始终为 `UNSET` | 资源标签。 |
-| `result.template.runtime_config` | `PublicTemplateRuntimeConfigInfo` | 始终为 `UNSET` | 实例的资源和网络配置。 |
+| `result.template.runtime_config` | `PublicTemplateRuntimeConfigInfo` | 始终为 `UNSET` | 模板的资源与网络配置。 |
 | `result.template.build_config` | `PublicTemplateBuildConfigInfo` | 始终为 `UNSET` | 镜像及构建配置。 |
 | `result.template.created_time` | `str` | 始终为 `UNSET` | 创建时间。 |
 | `result.template.status` | `PublicTemplateStatusInfo` | 始终为 `UNSET` | 构建状态和失败原因。 |
@@ -1036,12 +1034,12 @@ TemplateUpdateResult {'template_id': '<template-id>'}
 
 | 参数 | 类型 | 是否必填 | 说明 |
 | --- | --- | --- | --- |
-| `template_id` | `str` | 必填 | 需有查询和删除权限的模板 ID。Layer 仍被引用时可能无法删除 |
+| `template_id` | `str` | 必填 | 要删除的模板 ID。需要 `sandbox:GetTemplate` 和 `sandbox:DeleteTemplate` 权限。仍被引用的 Layer 可能无法删除 |
 | `team_id` | `str` | 必填 | Team ID |
 | `request_timeout` | `float / None` | 非必填 | 本次请求的超时秒数 |
 | `api_headers` | `dict[str, str] / None` | 非必填 | 附加请求头 |
 
-**出参**　`OperationSuccessResult`，可按字典读取。响应正文为空时，`dict(result)` 为 `{}`。正文中实际返回的键才出现在字典里。
+**出参**　`OperationSuccessResult`。服务返回空的 JSON 对象时，`dict(result)` 为 `{}`。仅在响应头中返回的请求 ID 可用 `result.request_id` 读取。
 
 | 字段 | Python 类型 | 返回情况 | 含义 |
 | --- | --- | --- | --- |
@@ -4577,13 +4575,13 @@ WriteInfo(name='payload', type=<FileType.FILE: 'file'>, path='/work/payload', me
 | `item.resource_tags` | `list[TemplateInfoResourceTagsItem]` | 可缺 | 资源标签。 |
 | `item.resource_tags[i].tag_key` | `str` | 必返 | 标签键。 |
 | `item.resource_tags[i].tag_value` | `str` | 必返 | 标签值。 |
-| `item.runtime_config` | `PublicTemplateRuntimeConfigInfo` | 普通模板可返回，Layer 始终为 `UNSET` | 实例使用的资源与网络配置。 |
+| `item.runtime_config` | `PublicTemplateRuntimeConfigInfo` | 普通模板可返回，Layer 始终为 `UNSET` | 模板的资源与网络配置。 |
 | `item.build_config` | `PublicTemplateBuildConfigInfo` | 可缺 | 镜像及构建配置。 |
 | `item.created_time` | `str` | 可缺 | 创建时间。 |
 | `item.status` | `PublicTemplateStatusInfo` | 可缺 | 构建状态和失败原因。 |
 | `item.template_type` | `str` | 必返 | 模板类型，`default` 表示普通模板，`layer` 表示 Layer。 |
 | `item.qos` | `str` | 始终为 `UNSET` | 模板的套餐。 |
-| `item.runtime_config.cpu` | `float` | 可缺 | 实例 vCPU 核数。 |
+| `item.runtime_config.cpu` | `int` 或 `float` | 可缺 | 模板配置的 vCPU 核数。 |
 | `item.runtime_config.memory_size` | `int` | 可缺 | 内存容量，单位 MB。 |
 | `item.runtime_config.disk_size` | `int` | 可缺 | 磁盘容量，单位 MB。 |
 | `item.runtime_config.allow_internet_access` | `bool` | 可缺 | 默认是否允许实例访问互联网。 |
@@ -4608,7 +4606,7 @@ WriteInfo(name='payload', type=<FileType.FILE: 'file'>, path='/work/payload', me
 | `item.build_config.network_config.security_group_id` | `str` | 可缺 | 安全组 ID。 |
 | `item.build_config.steps[i].type` | `str` | 可缺 | 构建指令类型，如 `RUN`、`ENV`、`USER`、`WORKDIR`。 |
 | `item.build_config.steps[i].args` | `list[str]` | 可缺 | 按原顺序排列的指令参数。 |
-| `item.status.state` | `str` | 必返 | 状态。可取 `building`、`ready`、`updating`、`updateFailed`、`error`。 |
+| `item.status.state` | `str` | 必返 | `building` 构建中，`ready` 已就绪，`updating` 更新中，`updateFailed` 更新失败，`error` 构建失败。 |
 | `item.status.reason` | `PublicTemplateStatusReasonInfo` | 可缺 | 失败原因。 |
 | `item.status.finished_at` | `str` | 可缺 | 构建或更新的完成时间。 |
 | `item.status.reason.message` | `str` | 可缺 | 错误说明。 |
@@ -5178,8 +5176,8 @@ True
 | `TemplateBuildConfig` | `image*: str`、`vpc_config: CreateTemplateBuildNetworkConfigOptions`、`registry_config: CreateTemplateRegistryConfigOptions`、`os_type: str`、`start_command: str`、`ready_command: str`、`steps: list[TemplateBuildStepOptions]`、`install_storage_clients: bool` |
 | `TemplateBuildStepOptions` | `type*: 'USER' / 'WORKDIR' / 'ENV' / 'RUN'`、`args*: list[str]` |
 | `TemplateBuildUpdateConfig` | `image: str`、`network_config: PublicUpdateTemplateBuildNetworkConfigOptions`、`registry_config: PublicUpdateTemplateRegistryConfigOptions`、`start_command: str`、`ready_command: str`、`steps: list[TemplateBuildStepOptions]`、`install_storage_clients: bool` |
-| `TemplateRuntimeConfig` | `cpu: float`、`memory_size: int`、`disk_size: int`、`allow_internet_access: bool`、`egress_vpc_config: CreateTemplateVPCConfigOptions`、`allowed_vpcs: list[str] / None`、`log_config: CreateTemplateLogConfigOptions` |
-| `TemplateRuntimeUpdateConfig` | `cpu: float`、`memory_size: int`、`disk_size: int`、`allow_internet_access: bool`、`egress_vpc_config: PublicUpdateTemplateVPCConfigOptions`、`allowed_vpcs: list[str]`、`log_config: PublicUpdateTemplateLogConfigOptions` |
+| `TemplateRuntimeConfig` | `cpu: int / float`（至少 1 核，只支持整核）、`memory_size: int`（MB）、`disk_size: int`、`allow_internet_access: bool`、`egress_vpc_config: CreateTemplateVPCConfigOptions`、`allowed_vpcs: list[str] / None`、`log_config: CreateTemplateLogConfigOptions` |
+| `TemplateRuntimeUpdateConfig` | `cpu: int / float`（至少 1 核，只支持整核）、`memory_size: int`（MB）、`disk_size: int`、`allow_internet_access: bool`、`egress_vpc_config: PublicUpdateTemplateVPCConfigOptions`、`allowed_vpcs: list[str]`、`log_config: PublicUpdateTemplateLogConfigOptions` |
 | `UpdateVolumeAgenticFsVolumeConfig` | `server_addr*: str`、`user_id: int`、`group_id: int` |
 | `UpdateVolumeVpcConfig` | `vpc_id*: str`、`security_group_id*: str`、`v_switch_ids*: list[str]` |
 | `VpcConfig` | `vpc_id: str`、`security_group_id: str`、`v_switch_ids: list[str]` |
