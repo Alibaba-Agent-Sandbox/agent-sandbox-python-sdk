@@ -18,7 +18,8 @@
 | 管理模板缓存（一代模板示例） | `client.TemplateCache` | [create](#templatecachecreate)、[list](#templatecachelist)、[get_info](#templatecacheget_info)、[delete](#templatecachedelete) |
 | 预热模板、调整预热数量 | `client.WarmPool` | [create](#warmpoolcreate)、[list](#warmpoollist)、[get_info](#warmpoolget_info)、[update](#warmpoolupdate)、[delete](#warmpooldelete) |
 | 创建、查询、更新和删除模板 | `client.Template` | [create](#templatecreate)、[list](#templatelist)、[get_info](#templateget_info)、[update](#templateupdate)、[delete](#templatedelete) |
-| 选择模板规格、查询或继续未完成的操作 | `client.Template` | [resolve_id](#templateresolve_id)、[get_operation](#templateget_operation)、[resume / cancel](#继续或取消模板操作) |
+| 获取指定规格的真实模板 ID | `client.Template` | [resolve_id](#templateresolve_id) |
+| 管理已显式配置 `template_profile_store` 的旧模板操作 | `client.Template` | [get_operation](#templateget_operation)、[resume / cancel](#继续或取消模板操作) |
 | 从 VPC 访问沙箱内的 TCP 服务 | `client.Sandbox` | [allocate_l4_endpoint](#sandboxallocate_l4_endpoint) |
 
 ### 在实例中执行任务
@@ -97,16 +98,16 @@ asyncio.run(main())
 
 | 参数 | 类型 | 是否必填 | 说明 |
 | --- | --- | --- | --- |
-| `template_id` | `str` | 非必填 | 已就绪模板的 ID。多规格模板可填任一档的真实 ID。固定模板也可填当前 Team 可用的别名，如 `"base"` |
+| `template_id` | `str` | 非必填 | 已就绪模板的 ID。有模板读取权限时，多规格模板可填任一仍可见的档位 ID。只有 Team Key 且省略规格时，按填写的物理 ID 启动。固定模板也可填当前 Team 可用的别名，如 `"base"` |
 | `team_id` | `str` | 必填 | Team ID |
-| `template_name` | `str` | 非必填 | 当前 Team 内唯一的普通模板名。多规格模板填写创建时的公开名称。按名查找需要 `sandbox:ListTemplates` 权限 |
+| `template_name` | `str` | 非必填 | 当前 Team 内唯一的普通模板名。多规格模板填写创建时的公开名称。按多规格模板名启动需要 `sandbox:ListTemplates` 和 `sandbox:GetTemplate` 权限 |
 | `snapshot_name` | `str` | 非必填 | 使用 `TeamName/name[:tag]`。无法覆盖源实例的环境变量、挂载卷、VPC 或身份配置 |
 | `cpu` | `int` 或 `float` | 非必填 | 本次实例的 vCPU 核数，正整数或表示整核的浮点数。传一项时须唯一匹配一档 |
 | `memory_size` | `int` | 非必填 | 本次实例的内存（MB），1 至 2,147,483,647。同时填 CPU、内存时须匹配同一档。两项都省略时使用模板默认规格。按快照创建不能指定规格 |
 | `timeout` | `int` | 非必填 | 实例运行时限，0 至 604800 秒。传 0 使用服务默认值，1 至 59 秒按 60 秒计算 |
 | `on_timeout` | `str` | 非必填 | 到期动作。默认 `"kill"`，终止实例。`"pause"` 保存内存和文件系统，要求模板支持完整暂停 |
 | `auto_resume` | `bool` | 非必填 | 默认 `False`。传 `True` 时须同时传 `on_timeout="pause"`，访问已完整暂停的实例可触发恢复。已终止的实例无法恢复 |
-| `metadata` | `dict[str, str]` | 非必填 | 自定义键值对。键不能以 `fc.sandbox.` 开头，也不能使用 `layerTemplateMounts` |
+| `metadata` | `dict[str, str]` | 非必填 | 自定义键值对。键不能以 `fc.sandbox.` 开头，也不能使用 `layerTemplateMounts`。多规格模板另保留 `abx:profile-default`、`abx:profile-physical`、`abx:profile-name` |
 | `env_vars` | `dict[str, str]` | 非必填 | 实例环境变量 |
 | `network` | `SandboxNetworkCreateConfig` | 非必填 | 传 `{"allow_public_traffic": False}` 可禁止匿名访问业务端口 |
 | `iam` | `SandboxIdentityConfig` | 非必填 | 托管身份。可设置名称、会话策略、角色域名和失败策略 |
@@ -198,7 +199,7 @@ print({"sandbox_id": sb.sandbox_id, "template_id": sb.result.sandbox.template_id
 {'sandbox_id': '<sandbox-id>', 'template_id': '<template-reference>'}
 ```
 
-**使用多规格模板的实际输出**（杭州）。传入 4 核档的 ID，省略规格时使用该模板的默认档。
+**使用多规格模板的实际输出**（杭州，显式配置了 `template_profile_store`）。传入 4 核档的 ID，省略规格时使用该模板的默认档。
 
 ```python
 sb = client.Sandbox.create(team_id=team_id, template_id=id_4c)
@@ -222,7 +223,7 @@ python-profile-ready 0
 | 参数 | 类型 | 是否必填 | 说明 |
 | --- | --- | --- | --- |
 | `team_id` | `str` | 必填 | Team ID |
-| `template_id` | `str` | 非必填 | 多规格模板任一档的 ID，只返回该模板直接启动的可见实例。单规格模板不支持此筛选。遇到来源不能确认的候选实例，取页会抛出 `PreviewUnsupportedError` |
+| `template_id` | `str` | 非必填 | 多规格模板任一档的 ID，只返回该模板直接启动的可见实例。每次只读取一页服务结果，本页为空时仍可有下一页。单规格模板不支持此筛选。遇到来源不能确认的候选实例，取页会抛出 `PreviewUnsupportedError` |
 | `next_token` | `str / None` | 非必填 | 上一页的续页标记，查第一页时省略 |
 | `max_results` | `int` | 非必填 | 服务默认 `20`，范围 1 至 100 |
 | `state` | `list[str]` | 非必填 | 省略时返回可见状态。可选 `running`、`paused`、`snapshotting`、`snapshot_failed`、`terminated` |
@@ -254,7 +255,7 @@ python-profile-ready 0
 | `page.message` | `str` 或 `None` | 值为 `None` | 业务结果说明。 |
 | `page.request_id` | `str` 或 `None` | 未返回时为 `None` | 请求 ID。正文省略时取响应头。 |
 | `page.sandboxes` | `list[SandboxInfo]` | 必返 | 本页条目列表，可以为空。 |
-| `page.max_results` | `int` | 配置规格存储时返回 | 请求的每页条数。 |
+| `page.max_results` | `int` | 按多规格模板 ID 筛选时返回 | 请求的每页条数。 |
 | `page.next_token` | `str` | 可缺 | 下一页的游标。 |
 | `page.api_metadata` | `ApiMetadata` | 必返 | 本次请求的响应信息。 |
 | `page.api_metadata.status_code` | `int` | 必返 | HTTP 响应状态码。 |
@@ -702,13 +703,13 @@ CloudApiError 503 503
 | 参数 | 类型 | 是否必填 | 说明 |
 | --- | --- | --- | --- |
 | `name` | `str` | 必填 | Team 内唯一的模板名。多规格模板的名称以字母或数字开头，可含字母、数字、连字符和下划线。拼入规格后的云模板名最长 36 字符 |
-| `team_id` | `str` | 必填 | 创建模板的 Team ID。需要 `sandbox:CreateTemplate` 权限 |
-| `runtime_config` | `TemplateRuntimeConfig / None` | 非必填 | 普通模板同时传 CPU 和内存会创建多规格模板，须配置 `template_profile_store`。省略或只传其中一项创建单规格模板。Layer 只接受省略或 `None` |
+| `team_id` | `str` | 必填 | 创建模板的 Team ID。需要 `sandbox:CreateTemplate` 权限，多规格模板还需 `sandbox:ListTemplates` |
+| `runtime_config` | `TemplateRuntimeConfig / None` | 非必填 | 普通模板同时传 CPU 和内存会创建多规格模板，填写的规格作为默认档。省略或只传其中一项创建单规格模板。Layer 只接受省略或 `None` |
 | `runtime_config["cpu"]` | `int` 或 `float` | 非必填 | 模板默认 vCPU 核数，至少 1 核，支持 `4` 或 `4.0` 等整核值 |
 | `runtime_config["memory_size"]` | `int` | 非必填 | 内存容量（MB），例如 `8192`。SDK 接受 1 至 2,147,483,647，实际可用规格取决于地域和模板 |
-| `client_token` | `str` | 非必填 | 仅多规格模板可用。用非空字符串标识一次创建。相同输入和 token 可继续原创建。省略时自动生成 |
+| `client_token` | `str` | 非必填 | 仅曾显式配置 `template_profile_store` 的客户端支持。默认配置传此参数会抛出 `PreviewUnsupportedError` |
 | `build_config` | `TemplateBuildConfig / LayerTemplateBuildConfig / FinalTemplateRecipe` | 必填 | 填写含 `image` 的字典，镜像需本地域可拉取。普通模板也接受本地配方 |
-| `resource_tags` | `list[CreateTemplateResourceTagsItem]` | 非必填 | 资源标签 |
+| `resource_tags` | `list[CreateTemplateResourceTagsItem]` | 非必填 | 多规格模板最多 18 个自定义标签，`abx-profile-set`、`abx-profile-sizes` 为保留键 |
 | `template_type` | `'default' / 'layer'` | 非必填 | 默认 `"default"`，创建普通模板。传 `"layer"` 创建 Layer 模板，账号未开通 Layer 时返回 403 |
 | `request_timeout` | `float / None` | 非必填 | 本次请求的超时秒数 |
 | `api_headers` | `dict[str, str] / None` | 非必填 | 附加请求头 |
@@ -743,7 +744,7 @@ CloudApiError 503 503
 | `result.template.template_type` | `str` | 始终为 `UNSET` | 模板类型。 |
 | `result.template.qos` | `str` | 始终为 `UNSET` | 模板的套餐。 |
 | `result.template.profiles` | `list[TemplateProfileInfo]` | 为 `UNSET` | 各档的 ID 和状态可用 `Template.get_info` 读取。 |
-| `result.template.management` | `TemplateManagementInfo` | 为 `UNSET` | 可用 `Template.get_info` 读取操作进度。 |
+| `result.template.management` | `TemplateManagementInfo` | 为 `UNSET` | 可用 `Template.get_info` 查询当前可见的各档。 |
 
 上述资源对象及其嵌套对象也可读取 `api_metadata`（同一次响应）和 `extra_fields`（附加字段）。
 
@@ -790,6 +791,17 @@ print((result.code, result.message, bool(result.request_id)))
 
 ```python
 result = client.Template.create(
+    name=template_name, team_id=team_id,
+    runtime_config={"cpu": 1, "memory_size": 2048},
+    build_config={"image": image},
+)
+template_id = result.template.template_id
+```
+
+**使用旧配置的调用与实际返回**（杭州，显式配置了 `template_profile_store`）
+
+```python
+result = client.Template.create(
     name=template_name, team_id=team_id, client_token=token,
     runtime_config={"cpu": 1, "memory_size": 2048},
     resource_tags=[{"tag_key": "sdk-multisize-test", "tag_value": marker}],
@@ -814,9 +826,9 @@ result.message = 'success'
 | 参数 | 类型 | 是否必填 | 说明 |
 | --- | --- | --- | --- |
 | `team_id` | `str` | 必填 | 要查询普通模板和 Layer 的 Team ID。需要 `sandbox:ListTemplates` 权限 |
-| `max_results` | `int` | 非必填 | 每页 1 至 100 个模板，默认 20。已建齐的多规格模板占一项，用公开名称显示 |
+| `max_results` | `int` | 非必填 | 每页 1 至 100 个模板，默认 20。多规格模板按可见的默认档占一项，显示创建时的名称 |
 | `next_token` | `str / None` | 非必填 | 上一页的续页标记 |
-| `resource_tags` | `list[ListTemplatesResourceTagsItem]` | 非必填 | 标签筛选，例如 `[{"tag_key": "stage", "tag_value": "dev"}]`。多规格模板须所有尚存的档位都匹配。每项的 `tag_key`、`tag_value` 均非必填 |
+| `resource_tags` | `list[ListTemplatesResourceTagsItem]` | 非必填 | 标签筛选，例如 `[{"tag_key": "stage", "tag_value": "dev"}]`。多规格模板须各档均可见且都匹配。每项的 `tag_key`、`tag_value` 均非必填 |
 | `request_timeout` | `float / None` | 非必填 | 本次请求的超时秒数 |
 | `api_headers` | `dict[str, str] / None` | 非必填 | 附加请求头 |
 
@@ -870,9 +882,9 @@ result.message = 'success'
 | `item.status` | `PublicTemplateStatusInfo` | 可缺 | 构建状态和失败原因。 |
 | `item.template_type` | `str` | 必返 | 模板类型，`default` 表示普通模板，`layer` 表示 Layer。 |
 | `item.qos` | `str` | 始终为 `UNSET` | 模板的套餐。 |
-| `item.management` | `TemplateManagementInfo` | 多规格模板返回 | 当前模板操作。 |
-| `item.management.state` | `str` | 有 management 时必返 | 创建中 `creating`、可用 `active`、更新中 `updating`、删除中 `deleting` 或取消中 `cancelling`。 |
-| `item.management.operation_id` | `str` | 有 management 时必返 | 可传给 `Template.get_operation` 的操作 ID。 |
+| `item.management` | `TemplateManagementInfo` | 默认列表为 `UNSET` | 用 `Template.get_info` 查看各档是否齐全。 |
+| `item.management.state` | `str` | 仅旧配置可返回 | 创建中 `creating`、可用 `active`、更新中 `updating`、删除中 `deleting` 或取消中 `cancelling`。 |
+| `item.management.operation_id` | `str` | 仅旧配置可返回 | 显式配置 `template_profile_store` 后可用于查询原操作。 |
 | `item.profiles` | `list[TemplateProfileInfo]` | 为 `UNSET` | 用 `Template.get_info` 查询所有规格。 |
 | `item.runtime_config.cpu` | `int` 或 `float` | 可缺 | 模板配置的 vCPU 核数。 |
 | `item.runtime_config.memory_size` | `int` | 可缺 | 内存容量，单位 MB。 |
@@ -926,7 +938,7 @@ print([{"template_id": t.template_id, "name": t.name, "template_type": t.templat
 
 | 参数 | 类型 | 是否必填 | 说明 |
 | --- | --- | --- | --- |
-| `template_id` | `str` | 必填 | 普通模板或 Layer 模板的 ID。多规格模板可用任一原始成员 ID 查询进度。需要 `sandbox:GetTemplate` 权限 |
+| `template_id` | `str` | 必填 | 普通模板或 Layer 模板的 ID。多规格模板可用任一仍可见的原始成员 ID 查询各档，需要 `sandbox:GetTemplate` 和 `sandbox:ListTemplates` 权限。已删除 ID 返回 404 |
 | `team_id` | `str` | 必填 | Team ID |
 | `request_timeout` | `float / None` | 非必填 | 本次请求的超时秒数 |
 | `api_headers` | `dict[str, str] / None` | 非必填 | 附加请求头 |
@@ -965,9 +977,9 @@ print([{"template_id": t.template_id, "name": t.name, "template_type": t.templat
 | `result.template.status` | `PublicTemplateStatusInfo` | 可缺 | 构建状态和失败原因。 |
 | `result.template.template_type` | `str` | 必返 | 模板类型，`default` 表示普通模板，`layer` 表示 Layer。 |
 | `result.template.qos` | `str` | 始终为 `UNSET` | 模板的套餐。 |
-| `result.template.management` | `TemplateManagementInfo` | 多规格模板返回 | 当前模板操作。 |
-| `result.template.management.state` | `str` | 有 management 时必返 | 创建中 `creating`、可用 `active`、更新中 `updating`、删除中 `deleting` 或取消中 `cancelling`。 |
-| `result.template.management.operation_id` | `str` | 有 management 时必返 | 可传给 `Template.get_operation` 的操作 ID。 |
+| `result.template.management` | `TemplateManagementInfo` | 多规格模板返回 | 当前各档是否齐全。 |
+| `result.template.management.state` | `str` | 有 management 时必返 | `active` 表示各档齐全，`incomplete` 表示有档缺失。每档是否构建完成见 `profiles[i].status.state`。旧配置另可返回 `creating`、`updating`、`deleting` 或 `cancelling`。 |
+| `result.template.management.operation_id` | `str` | 仅旧配置可返回 | 显式配置 `template_profile_store` 后可用于查询原操作。 |
 | `result.template.profiles` | `list[TemplateProfileInfo]` | 多规格模板返回 | 第一项为创建时的默认档。 |
 | `result.template.profiles[i].cpu` | `int` | 必返 | vCPU 核数。 |
 | `result.template.profiles[i].memory_size` | `int` | 必返 | 内存容量，单位 MB。 |
@@ -978,7 +990,7 @@ print([{"template_id": t.template_id, "name": t.name, "template_type": t.templat
 | `result.template.profiles[i].status.reason.step` | `str` | 可缺 | 步骤。 |
 | `result.template.profiles[i].status.reason.message` | `str` | 可缺 | 原因。 |
 | `result.template.profiles[i].status.finished_at` | `str` | 可缺 | 构建结束时间。 |
-| `result.template.profiles[i].operation_state` | `str` | 必返 | `pending` 未提交，`in_flight` 已开始，`done` 已完成，`failed` 已拒绝，`unknown` 结果未确定。 |
+| `result.template.profiles[i].operation_state` | `str` | 必返 | 当前详情返回 `done`（已找到该档）或 `missing`（当前不可见）。旧配置另可返回 `pending`、`in_flight`、`failed`、`unknown`。 |
 | `result.template.profiles[i].error` | `TemplateProfileErrorInfo` | 可缺 | 该档写入失败时可读到的错误。 |
 | `result.template.profiles[i].error.code` | `str` | 可缺 | 服务错误码。 |
 | `result.template.profiles[i].error.request_id` | `str` | 可缺 | 发生错误的请求 ID。 |
@@ -1030,7 +1042,7 @@ print(type(result).__name__, {"template_id": item.template_id, "state": item.sta
 TemplateGetResult {'template_id': '<template-id>', 'state': 'ready', 'memory_size': 2048}
 ```
 
-**查询多规格模板的实际输出**（杭州，ID 和名称已替换）。这里传入 4 核档的 ID。
+**查询多规格模板的实际输出**（杭州，显式配置了 `template_profile_store`，ID 和名称已替换）。这里传入 4 核档的 ID。
 
 ```python
 t = client.Template.get_info(id_4c, team_id=team_id).template
@@ -1051,7 +1063,7 @@ print([(p.cpu, p.memory_size, p.template_id, p.status.state, p.operation_state) 
 
 | 参数 | 类型 | 是否必填 | 说明 |
 | --- | --- | --- | --- |
-| `template_id` | `str` | 必填 | 普通模板 ID。多规格模板可用任一成员 ID 更新所有档。需要 `sandbox:GetTemplate` 和 `sandbox:UpdateTemplate` 权限 |
+| `template_id` | `str` | 必填 | 普通模板 ID。多规格模板可用任一仍可见的成员 ID 更新所有档。需要 `sandbox:GetTemplate`、`sandbox:ListTemplates`、`sandbox:UpdateTemplate` 权限 |
 | `team_id` | `str` | 必填 | Team ID |
 | `runtime_config` | `TemplateRuntimeUpdateConfig` | 非必填 | 只传要修改的字段，其余保留原值。配置和内部字段均不接受 `None`。传 `{"allowed_vpcs": []}` 可清空入站 VPC 列表 |
 | `runtime_config["cpu"]` | `int` 或 `float` | 非必填 | 仅单规格模板可修改。新的 vCPU 核数，至少 1 核，只支持整核，例如 `4` 或 `4.0` |
@@ -1090,7 +1102,7 @@ print([(p.cpu, p.memory_size, p.template_id, p.status.state, p.operation_state) 
 | `result.template.template_type` | `str` | 始终为 `UNSET` | 模板类型。 |
 | `result.template.qos` | `str` | 始终为 `UNSET` | 模板的套餐。 |
 | `result.template.profiles` | `list[TemplateProfileInfo]` | 为 `UNSET` | 各档的 ID 和状态可用 `Template.get_info` 读取。 |
-| `result.template.management` | `TemplateManagementInfo` | 为 `UNSET` | 可用 `Template.get_info` 读取操作进度。 |
+| `result.template.management` | `TemplateManagementInfo` | 为 `UNSET` | 可用 `Template.get_info` 查询当前可见的各档。 |
 
 上述资源对象及其嵌套对象也可读取 `api_metadata`（同一次响应）和 `extra_fields`（附加字段）。
 
@@ -1115,7 +1127,7 @@ TemplateUpdateResult {'template_id': '<template-id>'}
 
 | 参数 | 类型 | 是否必填 | 说明 |
 | --- | --- | --- | --- |
-| `template_id` | `str` | 必填 | 要删除的模板 ID。多规格模板可用任一原始成员 ID。全部档位删除成功后返回。部分失败抛出 `TemplateOperationIncomplete`。需要 `sandbox:GetTemplate` 和 `sandbox:DeleteTemplate` 权限。仍被引用的 Layer 可能无法删除 |
+| `template_id` | `str` | 必填 | 要删除的模板 ID。多规格模板可用任一仍可见的成员 ID。删除当前可核实的各档，默认档最后删除。部分失败抛出 `TemplateOperationIncomplete`，逐档结果见 `exc.members`。需要 `sandbox:GetTemplate`、`sandbox:ListTemplates` 和 `sandbox:DeleteTemplate` 权限。仍被引用的 Layer 可能无法删除 |
 | `team_id` | `str` | 必填 | Team ID |
 | `request_timeout` | `float / None` | 非必填 | 本次请求的超时秒数 |
 | `api_headers` | `dict[str, str] / None` | 非必填 | 附加请求头 |
@@ -1166,7 +1178,7 @@ OperationSuccessResult {'code': '200', 'message': 'success'}
 physical_id = client.Template.resolve_id(template_id, team_id=team_id, cpu=4, memory_size=8192)
 ```
 
-**异步调用和实际返回**（杭州，ID 已替换）
+**异步调用和实际返回**（杭州，显式配置了 `template_profile_store`，ID 已替换）
 
 ```python
 default_id = await client.AsyncTemplate.resolve_id(id_4c, team_id=team_id)
@@ -1179,6 +1191,8 @@ physical_id = '<id-4c>'
 ```
 
 ### `Template.get_operation`
+
+此方法只适用于显式配置过 `template_profile_store` 的模板操作。默认创建的模板没有操作 ID，可用 `Template.get_info` 查看仍可见的各档。
 
 **入参**
 
@@ -1216,6 +1230,8 @@ op.client_token = '<token>'
 ```
 
 ### 继续或取消模板操作
+
+以下方法仅适用于以原 `template_profile_store` 取得的操作对象。
 
 | 方法 | 入参 | 出参 |
 | --- | --- | --- |
@@ -4757,7 +4773,7 @@ WriteInfo(name='payload', type=<FileType.FILE: 'file'>, path='/work/payload', me
 | `item.status` | `PublicTemplateStatusInfo` | 可缺 | 构建状态和失败原因。 |
 | `item.template_type` | `str` | 必返 | 模板类型，`default` 表示普通模板，`layer` 表示 Layer。 |
 | `item.profiles` | `list[TemplateProfileInfo]` | 列表为 `UNSET` | 各档 ID、规格和构建状态从 `Template.get_info` 读取。 |
-| `item.management` | `TemplateManagementInfo` | 多规格模板返回 | 操作 ID 和当前状态。 |
+| `item.management` | `TemplateManagementInfo` | 默认列表为 `UNSET` | 用 `Template.get_info` 查询各档。 |
 | `item.qos` | `str` | 始终为 `UNSET` | 模板的套餐。 |
 | `item.runtime_config.cpu` | `int` 或 `float` | 可缺 | 模板配置的 vCPU 核数。 |
 | `item.runtime_config.memory_size` | `int` | 可缺 | 内存容量，单位 MB。 |

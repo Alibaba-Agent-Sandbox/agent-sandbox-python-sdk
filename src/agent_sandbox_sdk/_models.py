@@ -986,7 +986,7 @@ class TemplateProfileInfo:
 @dataclass(frozen=True, kw_only=True)
 class TemplateManagementInfo:
     state: str
-    operation_id: str
+    operation_id: Union[str, UnsetType] = UNSET
 
 
 _WIRE_FIELDS = {'QuotaInfo': {'tagValue': 'tag_value',

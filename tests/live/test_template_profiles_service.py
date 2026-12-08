@@ -1,4 +1,4 @@
-"""Opt in with SDK_LIVE_TEMPLATE_PROFILES=1 and an existing dedicated Tablestore table."""
+"""Opt in to creating real templates and an instance in the supplied Sandbox Team."""
 import os
 import time
 import uuid
@@ -8,26 +8,18 @@ import pytest
 from agent_sandbox_sdk import AgentSandbox, CloudApiError, CloudResponseContractError, TemplateOperationIncomplete, UNSET
 
 
-@pytest.mark.skipif(os.getenv("SDK_LIVE_TEMPLATE_PROFILES") != "1", reason="requires a hosted Team and a shared cloud table")
+@pytest.mark.skipif(os.getenv("SDK_LIVE_TEMPLATE_PROFILES") != "1", reason="requires an authorized Sandbox Team and template image")
 def test_hosted_template_profiles():
-    from alibabacloud_credentials.client import Client as Credentials
-    from agent_sandbox_sdk.tablestore_profiles import TemplateProfileStore
-    from tablestore import OTSClient
-
-    team, endpoint, image, ots_endpoint, instance, table = (os.environ[k] for k in (
-        "SANDBOX_TEAM_ID", "SANDBOX_ENDPOINT", "SDK_ACCEPTANCE_TEMPLATE_IMAGE",
-        "OTS_ENDPOINT", "OTS_INSTANCE", "OTS_TABLE"))
-    ram = Credentials()
-    current = ram.get_credential()
-    ots = OTSClient(ots_endpoint, current.access_key_id, current.access_key_secret, instance,
-                    sts_token=current.security_token or None)
-    config = {"endpoint": endpoint, "credential": ram, "template_profile_store": TemplateProfileStore(ots, table)}
+    team = os.environ["SANDBOX_TEAM_ID"]
+    image = os.environ["SDK_ACCEPTANCE_TEMPLATE_IMAGE"]
+    config = {"endpoint": os.environ.get("SANDBOX_POP_ENDPOINT", "sandbox.cn-hangzhou.aliyuncs.com")}
+    if current := os.getenv("SANDBOX_ENDPOINT"):
+        config["sandbox_endpoint"] = current
     if key := os.getenv("SANDBOX_API_KEY"):
         config.update(api_key=key, api_key_team_id=team)
     client, reader = AgentSandbox(**config), AgentSandbox(**config)
-    native = AgentSandbox(endpoint=endpoint, credential=ram)
     tag = uuid.uuid4().hex[:10]
-    args = dict(team_id=team, name="ms" + tag, client_token=tag, build_config={"image": image},
+    args = dict(team_id=team, name="ms" + tag, build_config={"image": image},
                 runtime_config={"cpu": 1, "memory_size": 2048},
                 resource_tags=[{"tag_key": "sdk-profile-test", "tag_value": tag}])
     default_id, ids, sandbox_id = None, [], None
@@ -35,15 +27,15 @@ def test_hosted_template_profiles():
         try:
             default_id = client.Template.create(**args).template.template_id
         except TemplateOperationIncomplete as exc:
-            client.Template.get_operation(exc.operation_id, team_id=team).cancel()
+            default_id = exc.template_id
+            ids = [p.template_id for p in exc.members if p.template_id is not UNSET]
             raise
-        assert reader.Template.create(**args).template.template_id == default_id
         deadline = time.monotonic() + 300
         while True:
             profiles = reader.Template.get_info(default_id, team_id=team).template.profiles
             assert profiles[0].template_id == default_id
             assert {(p.cpu, p.memory_size) for p in profiles} >= {(1, 2048), (2, 4096), (4, 8192), (8, 16384)}
-            ids = [p.template_id for p in profiles]
+            ids = [p.template_id for p in profiles if p.template_id is not UNSET]
             states = [p.status.state if p.status is not UNSET else None for p in profiles]
             if all(state == "ready" for state in states):
                 break
@@ -63,7 +55,10 @@ def test_hosted_template_profiles():
         assert sb.result.sandbox.template_id == default_id
         fresh = reader.Sandbox.connect(sb.sandbox_id, team_id=team)
         info = fresh.get_info()
-        assert (info.sandbox_id, info.template_id, info.cpu, info.memory_size) == (sb.sandbox_id, default_id, 4, 8192)
+        assert (info.sandbox_id, info.template_id, info.cpu) == (sb.sandbox_id, default_id, 4)
+        # The E2B instance reports MiB; 8192 MiB does not convert to an integer MB.
+        assert info.extra_fields["memoryMB"] == 8192
+        assert info.memory_size is UNSET
         assert fresh.commands.run("printf ready").stdout == "ready"
         for attempt in range(10):
             pages = reader.Sandbox.list(team_id=team, template_id=chosen)
@@ -76,7 +71,14 @@ def test_hosted_template_profiles():
                 pytest.fail("created Sandbox was absent from the filtered list")
             time.sleep(2)
         client.Template.update(chosen, team_id=team, runtime_config={"allow_internet_access": False})
-        assert all(native.Template.get_info(i, team_id=team).template.runtime_config.allow_internet_access is False for i in ids)
+        # Query each actual resource separately; the public get_info projects the default template.
+        from agent_sandbox_sdk._control import native_payload
+        for physical in ids:
+            _, row = native_payload("GetTemplate", reader._transport.request(
+                "GetTemplate", path={"templateID": physical}, query={"teamID": team},
+                body=UNSET, headers={}, request_timeout=20,
+            ))
+            assert row["templateID"] == physical and row["runtimeConfig"]["internetAccess"] is False
     finally:
         try:
             if sandbox_id:
@@ -89,5 +91,5 @@ def test_hosted_template_profiles():
                 client.Template.delete(default_id, team_id=team)
                 for i in ids:
                     with pytest.raises(CloudApiError) as deleted:
-                        native.Template.get_info(i, team_id=team)
+                        reader.Template.get_info(i, team_id=team)
                     assert deleted.value.status_code == 404

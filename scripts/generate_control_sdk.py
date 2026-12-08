@@ -292,7 +292,7 @@ class ModelWriter:
             "    operation_state: str", "    status: Union[PublicTemplateStatusInfo, UnsetType] = UNSET",
             "    error: Union[TemplateProfileErrorInfo, UnsetType] = UNSET",
             "", "", "@dataclass(frozen=True, kw_only=True)", "class TemplateManagementInfo:",
-            "    state: str", "    operation_id: str",
+            "    state: str", "    operation_id: Union[str, UnsetType] = UNSET",
         ])
         lines.extend(["", "", "_WIRE_FIELDS = " + fmt(self.wires), "", "__all__ = " + fmt(sorted(exports)), ""])
         return "\n".join(lines)

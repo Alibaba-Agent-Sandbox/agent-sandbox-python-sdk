@@ -39,6 +39,6 @@ Check the assertion and resource identity recorded for each method. An empty pag
 
 To check for new or removed current-service POP operations, download the official [Sandbox 2026-08-20 catalog](https://api.aliyun.com/meta/v1/products/Sandbox/versions/2026-08-20/api-docs.json) and run `python -I tests/live/check_pop_catalog.py /path/to/api-docs.json` with the preview wheel installed. It compares the catalog with both public receivers and the private operation table, without making cloud calls. A new unclassified operation makes the check fail. Parameter alignment and service behavior have separate tests above.
 
-### 多规格模板与真实云表
+### 多规格模板
 
-`SDK_LIVE_TEMPLATE_PROFILES=1 python -m pytest -q tests/live/test_template_profiles_service.py` 使用已有测试 Team、镜像和表格存储表。配置 `SANDBOX_ENDPOINT`、`SANDBOX_TEAM_ID`、`SDK_ACCEPTANCE_TEMPLATE_IMAGE`、`OTS_ENDPOINT`、`OTS_INSTANCE`、`OTS_TABLE` 以及 RAM 凭据。`SANDBOX_API_KEY` 可指向该 Team 的既有 Key。测试使用新名称，创建并清理自己的模板和实例，逐个检查删除结果。表中保留此次操作的历史。请使用专用测试表。[运行条件及所需权限](../docs/template-profiles.md)
+`SDK_LIVE_TEMPLATE_PROFILES=1 python -m pytest -q tests/live/test_template_profiles_service.py` 使用已有的测试 Team 和镜像，在真实服务上创建四档模板，选一档运行命令，随后按原 ID 清理模板和实例。设置 `SANDBOX_TEAM_ID`、`SDK_ACCEPTANCE_TEMPLATE_IMAGE` 及有相应权限的 RAM 凭据。默认杭州；其他地域用 `SANDBOX_POP_ENDPOINT` 指定 POP 地域端点。`SANDBOX_API_KEY` 可提供该 Team 的既有 Key。调用方使用自动查找时须有读取既有 Key 的权限。[运行条件及所需权限](../docs/template-profiles.md)

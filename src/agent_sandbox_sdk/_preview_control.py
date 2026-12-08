@@ -1,6 +1,7 @@
 """Current Express Sandbox operations for the preview distribution."""
 from __future__ import annotations
 
+from copy import deepcopy
 from dataclasses import replace
 import json
 import re
@@ -199,7 +200,7 @@ def _create_body(body):
 
 
 def _network(action, values, *, creation):
-    network = dict(values)
+    network = deepcopy(values)
     allowed = {"allowInternetAccess", "allowOut", "denyOut", "rules"}
     if creation:
         allowed.update(("allowPublicTraffic", "maskRequestHost"))
@@ -326,7 +327,7 @@ class CurrentSandboxApi:
             item = cls._client.Template.get_info(
                 request["json"]["templateID"], team_id=team, request_timeout=options["request_timeout"])
             if looks_managed(item.template.name) and cls._client._profile_store is None:
-                raise PreviewUnsupportedError(action, "configure the Team's template_profile_store to verify this size")
+                raise PreviewUnsupportedError(action, "the size of this unmarked template cannot be verified")
             if item.template.profiles is not UNSET:
                 raise ValueError("template ownership changed during size selection; look up the original ID again")
             request["json"]["templateID"] = _template_source(select_template(
@@ -351,7 +352,7 @@ class CurrentSandboxApi:
             item = await cls._client.AsyncTemplate.get_info(
                 request["json"]["templateID"], team_id=team, request_timeout=options["request_timeout"])
             if looks_managed(item.template.name) and cls._client._profile_store is None:
-                raise PreviewUnsupportedError(action, "configure the Team's template_profile_store to verify this size")
+                raise PreviewUnsupportedError(action, "the size of this unmarked template cannot be verified")
             if item.template.profiles is not UNSET:
                 raise ValueError("template ownership changed during size selection; look up the original ID again")
             request["json"]["templateID"] = _template_source(select_template(

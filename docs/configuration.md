@@ -34,7 +34,7 @@ client = AgentSandbox(
 
 ## 配置多规格模板
 
-在创建模板时同时填写 CPU 和内存，须向客户端传入 `template_profile_store`。创建、选档和查询进度的各个客户端使用同一张云表。仅使用单规格模板时可以省略。[配置表格存储及 RAM 权限](template-profiles.md)
+创建普通模板时同时填写 CPU 和内存，就能在启动实例时选规格。使用现有的 SDK 客户端和目标 Team 的模板权限即可。[多规格模板用法和 RAM 权限](template-profiles.md)
 
 ## 连接实例
 

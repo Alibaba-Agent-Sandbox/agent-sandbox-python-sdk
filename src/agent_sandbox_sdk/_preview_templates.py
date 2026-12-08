@@ -130,7 +130,7 @@ def _detail(action, request, response, *, has_profile_store=False):
     if action in ("UpdateTemplate", "DeleteTemplate") and kind == "default" and not has_profile_store:
         from ._template_sizes import looks_managed
         if looks_managed(row.get("name")):
-            raise PreviewUnsupportedError(action, "configure the Team's template_profile_store to check this template's membership")
+            raise PreviewUnsupportedError(action, "the membership of this unmarked template cannot be verified")
     if action == "UpdateTemplate" and kind == "layer":
         raise PreviewUnsupportedError(action, "Layer templates cannot be updated")
     if action == "GetTemplate":
