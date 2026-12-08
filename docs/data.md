@@ -48,7 +48,7 @@ print(result.stdout, end="")
 | `sb.files.write(path, data)` | 向实例内的 `path` 写入文本、字节或已打开的文件对象，返回 `WriteInfo`。普通字符串会原样写入文件。 |
 | `sb.files.write_files(files)` | 接受每项有 `path`、`data` 的列表，返回写入结果列表。批量上传中途失败时，请分别核对各目标路径。异步 octet-stream 模式下，其余上传可能仍在运行。 |
 | `sb.files.list(path, depth=1)`、`sb.files.get_info(path)` | 返回目录条目的 `EntryInfo` 列表，或指定路径的单个 `EntryInfo`。 |
-| `sb.files.exists(path)`、`sb.files.make_dir(path)` | `exists` 查询路径是否存在。`make_dir` 递归创建目录。在杭州二代 envd 0.6.1 上，首次创建返回 `True`、重复创建同一目录返回 `False`，同步和异步一致。若仍使用旧实例，envd 0.5.2 对已有目录也可能返回 `True`。 |
+| `sb.files.exists(path)`、`sb.files.make_dir(path)` | `exists` 查询路径是否存在。`make_dir` 递归创建目录。在杭州的 envd 0.6.1 实例上，首次创建返回 `True`、重复创建同一目录返回 `False`，同步和异步一致。若仍使用旧实例，envd 0.5.2 对已有目录也可能返回 `True`。 |
 | `sb.files.rename(old_path, new_path)`、`sb.files.remove(path)` | 移动／重命名返回目的条目，删除成功返回 `None`。 |
 | `sb.files.watch_dir(path, ...)` | 同步句柄用 `get_new_events()` 拉取事件并可 `stop()`。异步调用需提供 `on_event` 回调，以 `await handle.stop()` 停止监听。 |
 | `sb.upload_url(path, ...)`、`sb.download_url(path, ...)` | 返回文件传输 URL。`use_signature_expiration` 是签名有效秒数。访问受保护实例时，外部程序还要在请求头 `X-Access-Token` 中传 `sb.result.sandbox.access_token`。使用 `sb.files` 时 SDK 会自动填写。 |

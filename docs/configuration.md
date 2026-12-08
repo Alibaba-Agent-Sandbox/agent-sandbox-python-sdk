@@ -60,7 +60,7 @@ finally:
     sb.kill()
 ```
 
-**杭州二代实例实测输出**
+**杭州实例实测输出**
 
 ```text
 0 'SDK-EGRESS-CMD\n'
