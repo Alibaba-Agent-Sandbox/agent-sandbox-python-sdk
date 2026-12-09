@@ -140,12 +140,12 @@ def test_sandbox_source_and_update_contracts_are_checked_before_io():
     assert transport.calls == []
 
 
-def test_results_preserve_empty_receipt_and_real_request_id():
-    client, _ = client_with((202, {}, {"code": "200", "message": "accepted", "requestId": "202-result"}))
-    receipt = client.WarmPool.delete("tpl", team_id="t")
+def test_results_preserve_success_receipt_and_real_request_id():
+    client, _ = client_with((200, {}, {"code": "200", "message": "success", "requestId": "delete-result"}))
+    receipt = client.Team.delete("t")
     assert isinstance(receipt, models.OperationSuccessResult)
-    assert receipt.api_metadata.status_code == 202 and receipt.request_id == "202-result"
-    assert receipt == {"code": "200", "message": "accepted", "request_id": "202-result"}
+    assert receipt.api_metadata.status_code == 200 and receipt.request_id == "delete-result"
+    assert receipt == {"code": "200", "message": "success", "request_id": "delete-result"}
 
 
 def test_disabled_or_nonsuccessful_business_response_prevents_success():

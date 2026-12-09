@@ -51,15 +51,15 @@
 | [Snapshot.list](../../../docs/preview-methods.md#snapshotlist) | 云端已验 / 云端已验 | 按来源、名称与 Team 过滤，列表包含本次快照 ID，状态 Available。 |
 | [Snapshot.get_info](../../../docs/preview-methods.md#snapshotget_info) | 云端已验 / 云端已验 | 按 ID 轮询，同一来源及名称的快照到达 Available。 |
 | [Snapshot.delete](../../../docs/preview-methods.md#snapshotdelete) | 云端已验 / 云端已验 | 删除 200，详情 404 SnapshotNotFound，同样条件查询为空。 |
-| [TemplateCache.create](../../../docs/preview-methods.md#templatecachecreate) | 云端已验 / 云端已验 | 一代专用模板上创建 200。Team 与模板匹配，随后独立查询到 ready。 |
-| [TemplateCache.list](../../../docs/preview-methods.md#templatecachelist) | 云端已验 / 云端已验 | 按 Team 与模板筛选，唯一匹配项为 ready。 |
-| [TemplateCache.get_info](../../../docs/preview-methods.md#templatecacheget_info) | 云端已验 / 云端已验 | 按专用模板详情轮询，读到 ready。 |
-| [TemplateCache.delete](../../../docs/preview-methods.md#templatecachedelete) | 云端已验 / 云端已验 | 删除 200，独立详情 404、筛选列表不再含该缓存。 |
-| [WarmPool.create](../../../docs/preview-methods.md#warmpoolcreate) | 云端已验 / 云端已验 | 二代专用 Linux 模板以最小预热数 0 创建 200，独立详情确认原始策略。 |
-| [WarmPool.list](../../../docs/preview-methods.md#warmpoollist) | 云端已验 / 云端已验 | 请求按 team_id 取页，在返回的各页按 template_id 匹配，唯一匹配项的最小预热数为 0。 |
-| [WarmPool.get_info](../../../docs/preview-methods.md#warmpoolget_info) | 云端已验 / 云端已验 | 最小预热数从 0 变为 1，详情最终同时读到 target_capacity=1 和 ready=1。 |
-| [WarmPool.update](../../../docs/preview-methods.md#warmpoolupdate) | 云端已验 / 云端已验 | 更新最小预热数为 1 返回 200；独立确认目标容量 1 且已有 1 个就绪实例。 |
-| [WarmPool.delete](../../../docs/preview-methods.md#warmpooldelete) | 云端已验 / 云端已验 | 删除 202，轮询独立详情至 404，筛选列表无匹配项。 |
+| [TemplateCache.create](https://github.com/Alibaba-Agent-Sandbox/agent-sandbox-python-sdk/blob/ee219a9f056c89a78e2a14a46faad8770ce66c00/docs/preview-methods.md#templatecachecreate) | 云端已验 / 云端已验 | 一代专用模板上创建 200。Team 与模板匹配，随后独立查询到 ready。 |
+| [TemplateCache.list](https://github.com/Alibaba-Agent-Sandbox/agent-sandbox-python-sdk/blob/ee219a9f056c89a78e2a14a46faad8770ce66c00/docs/preview-methods.md#templatecachelist) | 云端已验 / 云端已验 | 按 Team 与模板筛选，唯一匹配项为 ready。 |
+| [TemplateCache.get_info](https://github.com/Alibaba-Agent-Sandbox/agent-sandbox-python-sdk/blob/ee219a9f056c89a78e2a14a46faad8770ce66c00/docs/preview-methods.md#templatecacheget_info) | 云端已验 / 云端已验 | 按专用模板详情轮询，读到 ready。 |
+| [TemplateCache.delete](https://github.com/Alibaba-Agent-Sandbox/agent-sandbox-python-sdk/blob/ee219a9f056c89a78e2a14a46faad8770ce66c00/docs/preview-methods.md#templatecachedelete) | 云端已验 / 云端已验 | 删除 200，独立详情 404、筛选列表不再含该缓存。 |
+| [WarmPool.create](https://github.com/Alibaba-Agent-Sandbox/agent-sandbox-python-sdk/blob/ee219a9f056c89a78e2a14a46faad8770ce66c00/docs/preview-methods.md#warmpoolcreate) | 云端已验 / 云端已验 | 二代专用 Linux 模板以最小预热数 0 创建 200，独立详情确认原始策略。 |
+| [WarmPool.list](https://github.com/Alibaba-Agent-Sandbox/agent-sandbox-python-sdk/blob/ee219a9f056c89a78e2a14a46faad8770ce66c00/docs/preview-methods.md#warmpoollist) | 云端已验 / 云端已验 | 请求按 team_id 取页，在返回的各页按 template_id 匹配，唯一匹配项的最小预热数为 0。 |
+| [WarmPool.get_info](https://github.com/Alibaba-Agent-Sandbox/agent-sandbox-python-sdk/blob/ee219a9f056c89a78e2a14a46faad8770ce66c00/docs/preview-methods.md#warmpoolget_info) | 云端已验 / 云端已验 | 最小预热数从 0 变为 1，详情最终同时读到 target_capacity=1 和 ready=1。 |
+| [WarmPool.update](https://github.com/Alibaba-Agent-Sandbox/agent-sandbox-python-sdk/blob/ee219a9f056c89a78e2a14a46faad8770ce66c00/docs/preview-methods.md#warmpoolupdate) | 云端已验 / 云端已验 | 更新最小预热数为 1 返回 200；独立确认目标容量 1 且已有 1 个就绪实例。 |
+| [WarmPool.delete](https://github.com/Alibaba-Agent-Sandbox/agent-sandbox-python-sdk/blob/ee219a9f056c89a78e2a14a46faad8770ce66c00/docs/preview-methods.md#warmpooldelete) | 云端已验 / 云端已验 | 删除 202，轮询独立详情至 404，筛选列表无匹配项。 |
 
 缓存、预热池的前置模板由固定官方 POP SDK 创建，随后用当前 preview wheel 调用上表的公开方法。两个模式都轮询到预热池实际就绪数为 1。此前某次启用预热池返回 `WarmPoolNotEnabled`，可用性取决于 Team 与模板。两组专用二代模板均出现过清理请求传输异常；随后按本轮模板身份独立核对再清理，详情 404、筛选列表为空。卷使用的临时私有 OSS 桶亦已释放。
 

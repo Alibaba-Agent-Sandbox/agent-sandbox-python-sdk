@@ -24,7 +24,7 @@ _KEY_WRITES_BY_ID = {"UpdateApiKey", "ResetApiKey", "DeleteApiKey"}
 # These are wire spellings. Only use them for declared properties of the corresponding object.
 _NATIVE_NAMES = {
     "teamId": "teamID", "apiKeyId": "apiKeyID", "userId": "userID", "groupId": "groupID",
-    "resourceGroupId": "resourceGroupID", "templateId": "templateID", "sandboxId": "sandboxID",
+    "resourceGroupId": "resourceGroupID", "sandboxId": "sandboxID",
     "snapshotId": "snapshotID", "volumeId": "volumeID", "sourceSandboxId": "sourceSandboxID",
     "accessPointId": "accessPointID", "agenticSpaceId": "agenticSpaceID", "fileSystemId": "fileSystemID",
     "agenticFsVolumeConfig": "agenticFSVolumeConfig", "juiceFsVolumeConfig": "juiceFSVolumeConfig",
@@ -217,17 +217,17 @@ def _guard_scope(action, options, payload, metadata):
             _check_key(payload.get("apiKey"), path["teamId"], path.get("apiKeyId"), metadata)
     if "teamId" not in path:
         return
-    for name in ("team", "volume", "snapshot", "warmPool", "templateCache", "quota"):
+    for name in ("team", "volume", "snapshot", "quota"):
         record = payload.get(name)
         if isinstance(record, dict):
             team_key = "tagValue" if name == "quota" else "teamID"
             if team_key in record and record[team_key] != path["teamId"]:
                 raise CloudResponseContractError(f"$.{name}.{team_key}", metadata)
-            for identifier in ("volumeId", "snapshotId", "templateId"):
+            for identifier in ("volumeId", "snapshotId"):
                 old_id = _NATIVE_NAMES[identifier]
                 if identifier in path and old_id in record and record[old_id] != path[identifier]:
                     raise CloudResponseContractError(f"$.{name}.{old_id}", metadata)
-    for name in ("snapshots", "volumes", "templateCaches", "warmPools"):
+    for name in ("snapshots", "volumes"):
         for record in payload.get(name, []):
             if record.get("teamID") != path["teamId"]:
                 raise CloudResponseContractError(f"$.{name}[].teamID", metadata)

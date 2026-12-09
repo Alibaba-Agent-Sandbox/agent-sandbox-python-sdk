@@ -13,7 +13,7 @@
 | 异步批量处理两个文件 | `python examples/sandbox_batch.py` | 在新实例写入文本和从 Base64 解码的二进制数据，列出文件、重命名、读回字节，最后打印 `4 bytes received`。 |
 | 异步终端与目录监听 | `python examples/sandbox_terminal.py` | 成功时打印 `Observed result.txt containing order-0042`。从本地电脑连接杭州实例时，终端或目录监听可能超时。 |
 
-`control_inventory.py` 还支持 `keys`、`volumes`、`snapshots`、`caches`、`warm-pools` 和 `sandboxes`。
+`control_inventory.py` 还支持 `keys`、`volumes`、`snapshots` 和 `sandboxes`。
 
 运行 Key 示例的 RAM 身份需要该 Team 的 `sandbox:CreateApiKey`、`sandbox:DescribeApiKey`、`sandbox:UpdateApiKey`、`sandbox:ResetApiKey`、`sandbox:DeleteApiKey` 权限。新 Key 需能查询该 Team 的 Sandbox。如果中断，用打印的名称或加上 `-renamed` 的名称找到本次创建的 Key，先停用再删除。[各方法的参数和返回示例](../docs/preview-methods.md#apikey)
 

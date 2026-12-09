@@ -85,7 +85,7 @@ while pages.has_next:
 
 ## 控制参数与错误
 
-`Team`、`Quota` 和 `ApiKey` 用于管理团队、配额和凭据。要创建卷或快照，用 `Volume` 或 `Snapshot`。要预热模板，用 `WarmPool`。异步入口使用 `Async` 前缀，如 `client.AsyncSandbox`。自定义域名、资源组、资源标签、指标和资源用量通过相应的阿里云 POP API 管理或查询。[原生 POP 操作](configuration.md#原生-pop-操作)
+`Team`、`Quota` 和 `ApiKey` 用于管理团队、配额和凭据。要创建卷或快照，用 `Volume` 或 `Snapshot`。异步入口使用 `Async` 前缀，如 `client.AsyncSandbox`。自定义域名、资源组、资源标签、指标和资源用量通过相应的阿里云 POP API 管理或查询。[原生 POP 操作](configuration.md#原生-pop-操作)
 
 Python 参数和配置字典使用小写加下划线。创建 Team 使用 `name`，按模板 ID 创建 Sandbox 使用 `template_id`，每页条数使用 `max_results`。用户自定义的环境变量、请求头和元数据键保留原样。每个方法当前可用的参数见[方法手册](preview-methods.md)。
 

@@ -10,10 +10,12 @@ from agent_sandbox_sdk import AgentSandbox
 from agent_sandbox_sdk._native_schema import OPERATIONS
 
 
-# These account and service management operations are outside this SDK's product scope.
+# The service catalog includes operations outside the preview SDK.
 NATIVE_ONLY = {
     "ChangeResourceGroup", "GetMetricData", "GetResourceUsage", "CreateCustomDomain",
     "GetCustomDomain", "ListCustomDomains", "UpdateCustomDomain", "DeleteCustomDomain",
+    "CreateTemplateCache", "DescribeTemplateCache", "ListTemplateCache", "DeleteTemplateCache",
+    "CreateWarmPool", "DescribeWarmPool", "ListWarmPools", "UpdateWarmPool", "DeleteWarmPool",
 }
 ROUTES = Path(__file__).resolve().parents[1] / "fixtures" / "control_routes.tsv"
 
@@ -36,13 +38,14 @@ def main(catalog: Path) -> int:
         "catalog_operations": len(native),
         "sdk_operations": len(bindings),
         "native_only": sorted(NATIVE_ONLY),
+        "excluded_but_exposed": sorted(bindings.keys() & NATIVE_ONLY),
         "unaccounted_operations": sorted(native - bindings.keys() - NATIVE_ONLY),
         "removed_from_catalog": sorted((bindings.keys() | NATIVE_ONLY) - native),
         "runtime_mapping_differences": sorted(set(OPERATIONS) ^ bindings.keys()),
         "missing_public_methods": sorted(missing_bindings),
     }
     print(json.dumps(report, indent=2))
-    return int(any(report[k] for k in ("unaccounted_operations", "removed_from_catalog",
+    return int(any(report[k] for k in ("excluded_but_exposed", "unaccounted_operations", "removed_from_catalog",
                                         "runtime_mapping_differences", "missing_public_methods")))
 
 

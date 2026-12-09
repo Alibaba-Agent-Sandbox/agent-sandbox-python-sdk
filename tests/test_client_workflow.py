@@ -16,8 +16,8 @@ import pytest
 from e2b import InvalidArgumentException, SandboxException, wait_for_port
 
 from agent_sandbox_sdk import (
-    AgentSandbox, CloudApiError, CloudResponseContractError, DataConnectionUnavailable, FileContent,
-    PreviewUnsupportedError, UNSET, __version__,
+    AgentSandbox, CloudApiError, DataConnectionUnavailable, FileContent,
+    PreviewUnsupportedError, __version__,
 )
 
 
@@ -72,8 +72,6 @@ class Service(BaseHTTPRequestHandler):
         self.server.calls.append((action, parsed.path, data))
         if action == "CreateTemplate":
             return self.reply(200, {"code": "200", "message": "success", "templateID": "tpl"})
-        if action == "ListWarmPools":
-            return self.reply(200, self.server.warm_pool_page)
         if action == "ListSnapshots":
             query = parse_qs(parsed.query)
             self.server.queries.append(query)
@@ -234,34 +232,6 @@ def test_public_paginator_retries_same_page_and_stops(service, async_resource):
 
     asyncio.run(read())
     assert len(server.queries) == 3 and server.queries[1] == server.queries[2]
-
-
-@pytest.mark.parametrize("async_resource", [False, True], ids=["sync", "async"])
-def test_warm_pool_last_page_preserves_null_and_omitted_cursor(service, async_resource):
-    server, _, client = service
-    resource = client.AsyncWarmPool if async_resource else client.WarmPool
-
-    async def read():
-        for cursor, rows in ((None, []), (None, [{"templateID": "tpl", "teamID": "team"}]), (UNSET, []), (42, [])):
-            server.warm_pool_page = {"warmPools": rows, "maxResults": 10}
-            if cursor is not UNSET:
-                server.warm_pool_page["nextToken"] = cursor
-            pager = resource.list(team_id="team")
-            if cursor == 42:
-                with pytest.raises(CloudResponseContractError) as error:
-                    if async_resource:
-                        await pager.next_items()
-                    else:
-                        pager.next_items()
-                assert error.value.field_path == "$.nextToken"
-                continue
-            result = await pager.next_items() if async_resource else pager.next_items()
-            assert [item.template_id for item in result] == [row["templateID"] for row in rows]
-            assert not pager.has_next and pager.last_result.next_token is cursor
-        server.warm_pool_page = {"warmPools": [], "nextToken": None}
-        first = resource.list(team_id="team", next_token=None)
-        assert (await first.next_items() if async_resource else first.next_items()) == []
-    asyncio.run(read())
 
 
 @pytest.mark.parametrize("async_mode", [False, True])
