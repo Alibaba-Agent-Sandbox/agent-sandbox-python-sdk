@@ -94,7 +94,7 @@ asyncio.run(main())
 
 | 参数 | 类型 | 是否必填 | 说明 |
 | --- | --- | --- | --- |
-| `template_id` | `str` | 非必填 | 已就绪模板的 ID。指定规格时，可填任一档的 ID，SDK 查询模板并以匹配 CPU、内存那档的真实 ID 启动。只有 Team Key 且省略规格时，按填写的 ID 启动 |
+| `template_id` | `str` | 非必填 | 已就绪模板的 ID。按 ID 选规格需 `sandbox:GetTemplate`。用默认档 ID 启动默认档只查该 ID。需要查其他档时还需 `sandbox:ListTemplates`。只有 Team Key 且省略规格时，按填写的 ID 启动 |
 | `team_id` | `str` | 必填 | Team ID |
 | `template_name` | `str` | 非必填 | 当前 Team 内唯一的普通模板名。多规格模板填写创建时的公开名称。按名称查找需要 `sandbox:ListTemplates`。指定规格且列表缺少 CPU 或内存时，还需 `sandbox:GetTemplate` |
 | `snapshot_name` | `str` | 非必填 | 使用 `TeamName/name[:tag]`。无法覆盖源实例的环境变量、挂载卷、VPC 或身份配置 |
@@ -103,7 +103,7 @@ asyncio.run(main())
 | `timeout` | `int` | 非必填 | 实例运行时限，0 至 604800 秒。传 0 使用服务默认值，1 至 59 秒按 60 秒计算 |
 | `on_timeout` | `str` | 非必填 | 到期动作。默认 `"kill"`，终止实例。`"pause"` 保存内存和文件系统，要求模板支持完整暂停 |
 | `auto_resume` | `bool` | 非必填 | 默认 `False`。传 `True` 时须同时传 `on_timeout="pause"`，访问已完整暂停的实例可触发恢复。已终止的实例无法恢复 |
-| `metadata` | `dict[str, str]` | 非必填 | 自定义键值对。键不能以 `fc.sandbox.` 开头，也不能使用 `layerTemplateMounts`。按模板创建时还保留 `abx:profile-default`、`abx:profile-physical`、`abx:profile-name` |
+| `metadata` | `dict[str, str]` | 非必填 | 自定义键值对。键不能以 `fc.sandbox.` 开头，也不能使用 `layerTemplateMounts`。按模板创建时还保留 `abx:profile-default`、`abx:profile-physical` |
 | `env_vars` | `dict[str, str]` | 非必填 | 实例环境变量 |
 | `network` | `SandboxNetworkCreateConfig` | 非必填 | 传 `{"allow_public_traffic": False}` 可禁止匿名访问业务端口 |
 | `iam` | `SandboxIdentityConfig` | 非必填 | 托管身份。可设置名称、会话策略、角色域名和失败策略 |
@@ -901,7 +901,7 @@ print([{"template_id": t.template_id, "name": t.name, "template_type": t.templat
 
 | 参数 | 类型 | 是否必填 | 说明 |
 | --- | --- | --- | --- |
-| `template_id` | `str` | 必填 | 普通模板或 Layer 模板的 ID。多规格可传其中任一档的 ID 查询各档，需要 `sandbox:GetTemplate` 和 `sandbox:ListTemplates` 权限。已删除的 ID 返回 404 |
+| `template_id` | `str` | 必填 | 普通模板或 Layer 模板的 ID。查询需要 `sandbox:GetTemplate`。两档及以上可传其中任一档的 ID，还需 `sandbox:ListTemplates`。已删除的 ID 返回 404 |
 | `team_id` | `str` | 必填 | Team ID |
 | `request_timeout` | `float / None` | 非必填 | 本次请求的超时秒数 |
 | `api_headers` | `dict[str, str] / None` | 非必填 | 附加请求头 |
@@ -1010,11 +1010,11 @@ TemplateGetResult {'template_id': '<template-id>', 'state': 'ready', 'memory_siz
 
 | 参数 | 类型 | 是否必填 | 说明 |
 | --- | --- | --- | --- |
-| `template_id` | `str` | 必填 | 普通模板 ID。多规格可传其中任一档的 ID 更新所有档。固定规格需要 `sandbox:GetTemplate`、`sandbox:UpdateTemplate`，多规格还需 `sandbox:ListTemplates` |
+| `template_id` | `str` | 必填 | 普通模板 ID。多规格可传其中任一档的 ID 更新所有档。固定规格需要 `sandbox:GetTemplate`、`sandbox:UpdateTemplate`，两档及以上还需 `sandbox:ListTemplates` |
 | `team_id` | `str` | 必填 | Team ID |
 | `runtime_config` | `TemplateRuntimeUpdateConfig` | 非必填 | 只传要修改的字段，其余保留原值。配置和内部字段均不接受 `None`。传 `{"allowed_vpcs": []}` 可清空入站 VPC 列表 |
-| `runtime_config["cpu"]` | `int` 或 `float` | 非必填 | 仅单规格模板可修改。新的 vCPU 核数，至少 1 核，只支持整核，例如 `4` 或 `4.0` |
-| `runtime_config["memory_size"]` | `int` | 非必填 | 仅单规格模板可修改。新的内存容量（MB），例如 `8192`。SDK 接受 1 至 2,147,483,647，实际可用规格取决于地域和模板 |
+| `runtime_config["cpu"]` | `int` 或 `float` | 非必填 | 仅未使用规格清单创建的普通模板可修改。新的 vCPU 核数，至少 1 核，只支持整核，例如 `4` 或 `4.0` |
+| `runtime_config["memory_size"]` | `int` | 非必填 | 仅未使用规格清单创建的普通模板可修改。新的内存容量（MB），例如 `8192`。SDK 接受 1 至 2,147,483,647，实际可用规格取决于地域和模板 |
 | `build_config` | `TemplateBuildUpdateConfig` | 非必填 | 只传要修改的字段，整项和内部字段都不能传 `None` |
 | `request_timeout` | `float / None` | 非必填 | 本次请求的超时秒数 |
 | `api_headers` | `dict[str, str] / None` | 非必填 | 附加请求头 |
@@ -1075,7 +1075,7 @@ TemplateUpdateResult {'template_id': '<template-id>'}
 
 | 参数 | 类型 | 是否必填 | 说明 |
 | --- | --- | --- | --- |
-| `template_id` | `str` | 必填 | 要删除的模板 ID。需要 `sandbox:GetTemplate`、`sandbox:DeleteTemplate`，多规格还需 `sandbox:ListTemplates`。仍被引用的 Layer 可能无法删除 |
+| `template_id` | `str` | 必填 | 要删除的模板 ID。需要 `sandbox:GetTemplate`、`sandbox:DeleteTemplate`，两档及以上还需 `sandbox:ListTemplates`。仍被引用的 Layer 可能无法删除 |
 | `team_id` | `str` | 必填 | Team ID |
 | `request_timeout` | `float / None` | 非必填 | 本次请求的超时秒数 |
 | `api_headers` | `dict[str, str] / None` | 非必填 | 附加请求头 |
@@ -4227,8 +4227,8 @@ print([(type(t).__name__, bool(t.team_id), bool(t.name)) for t in items])
 | 参数 | 类型 | 是否必填 | 说明 |
 | --- | --- | --- | --- |
 | `image` | `str` | 必填 | 镜像地址 |
-| `username` | `str / None` | 非必填 | 私有仓库用户名，与 `password` 一起填写。默认 `None` |
-| `password` | `str / None` | 非必填 | 镜像仓库密码。默认 `None` |
+| `username` | `str / None` | 非必填 | 私有仓库用户名，与 `password` 一起填写。两项均须为非空字符串。默认 `None` |
+| `password` | `str / None` | 非必填 | 镜像仓库密码，保留原文中的空格。默认 `None` |
 
 **出参**　`TemplateRecipe`。可继续添加步骤，也可作为 `build_config` 传给 `Template.create` 创建普通模板。
 

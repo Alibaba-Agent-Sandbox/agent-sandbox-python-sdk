@@ -129,7 +129,7 @@ bytearray(b'A\x00\xff\r\npreview\n')
 
 ## 手动指定实例地址
 
-如果使用自定义网关，请向服务提供方获取该实例的 envd 地址和版本，再传入下列参数。生成供外部程序使用的签名文件链接时，`envd_direct_url` 须能从该程序所在网络访问。
+如果使用自定义网关，请向服务提供方获取该实例的 envd 地址和版本。回执含实例 ID 和访问令牌时，即使省略 `domain`，也可以用 `envd_url` 检查健康状态、运行命令、操作终端和读写文件。`get_host(port)` 需要已确认的实例端口域名。生成签名文件链接时，还要提供外部程序能访问的实例专属地址 `envd_direct_url`。
 
 ```python
 data = client.Sandbox(

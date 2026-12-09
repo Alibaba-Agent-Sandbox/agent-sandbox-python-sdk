@@ -2,6 +2,7 @@
 
 | Task | Current entry |
 | --- | --- |
+| Preview 模板、凭据、分页和数据连接 | [逐项修复决定](notes/implemented/feature/2026-12-09-preview-review-fixes.md)、[安装包与真实服务验证](evidence/verify/2026-12-09-preview-review-fixes.md) |
 | Multi-size method index, omitted size fields and partial-write risks | [Documentation decision](notes/implemented/process/2026-12-09-template-methods-and-risks.md), [verification](evidence/verify/2026-12-09-template-methods-and-risks.md) |
 | One optional environment variable and exact CPU and memory selection | [Decision](notes/implemented/feature/2026-12-09-inline-template-sizes.md), [installed wheel and regional tests](evidence/verify/2026-12-09-inline-template-sizes.md) |
 | Earlier file-based template configuration and deletion guide | [Documentation decision](notes/implemented/process/2026-12-09-template-profile-guide.md), [verification](evidence/verify/2026-12-09-template-profile-guide.md) |

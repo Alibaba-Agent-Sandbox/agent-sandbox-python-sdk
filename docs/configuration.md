@@ -22,11 +22,11 @@ client = AgentSandbox(
 
 `api_key_team_id` 填这把 Key 所属的 Team ID。通过显式 Key 创建实例时，`sb.team_id` 是你填写的值。
 
-只用 RAM 凭据时，需要 `sandbox:ListApiKeys` 和 `sandbox:DescribeApiKey` 权限。若 Team 里只有一把已启用、未过期且可读取完整值的 Key，SDK 会使用它。若没有可用 Key、存在多把有效 Key 或只能读取掩码，请直接配置要使用的 Key。
+首次用 RAM 凭据查找 Key 时，需要 `sandbox:ListApiKeys` 和 `sandbox:DescribeApiKey` 权限。若 Team 里只有一把已启用、未过期且可读取完整值的 Key，SDK 会使用它。若没有可用 Key、存在多把有效 Key 或只能读取掩码，请直接配置要使用的 Key。
 
 如果希望 Team 没有可用 Key 时自动创建，可设置 `create_api_key_if_missing=True`，并授予 `sandbox:CreateApiKey` 权限。创建的是长期 Key。多个进程共用一个 Team 时，可以预先配置同一把 Key，避免重复创建。
 
-同一个客户端会复用自己创建的 Key。新客户端会重新查找。Key 失效、停用或已轮换时，请提供可用的 Key。
+同一个客户端再次使用自己创建的 Key 时，按该 Key 的 ID 查询详情，只需要 `sandbox:DescribeApiKey` 权限。新客户端会重新查找。Key 失效、停用或已轮换时，请提供可用的 Key。
 
 删除 Key 前，先用 `client.ApiKey.update(key_id, team_id=team_id, status="inactive")` 停用，再调用 `client.ApiKey.delete(key_id, team_id=team_id)`。直接删除活动 Key 会收到 `InvalidApiKeyStatus`。更新、重置和删除 Key 还需要 `sandbox:DescribeApiKey` 权限。[Key 的调用与返回](preview-methods.md#apikey)
 

@@ -12,12 +12,11 @@ import httpx
 from . import _models as models
 from ._common import UNSET
 from ._control import CloudApiError, CloudResponseContractError, _metadata, _snake, preview_model
-from ._data import _header_text
+from ._data import _REGIONAL_DOMAIN, _header_text
 from ._preview_keys import PreviewTeamKeys
 from ._transport import PreviewUnsupportedError, _client_timeout, _endpoint_url, _headers, _path_segment, _result
 
 
-_DOMAIN = re.compile(r"([a-z0-9-]+)\.(?:e2b\.fc|sandbox)\.aliyuncs\.com")
 _ID = re.compile(r"[a-zA-Z0-9](?:[a-zA-Z0-9-]{0,61}[a-zA-Z0-9])?")
 _ACTIONS = {
     "CreateSandbox", "GetSandbox", "DeleteSandbox", "UpdateSandbox",
@@ -282,7 +281,7 @@ class CurrentSandboxApi:
         self._region = None
         if self.endpoint is not None and self.endpoint.scheme == "https" and self.endpoint.port is None:
             if self.endpoint.host.startswith("api."):
-                identified = _DOMAIN.fullmatch(self.endpoint.host.removeprefix("api."))
+                identified = _REGIONAL_DOMAIN.fullmatch(self.endpoint.host.removeprefix("api."))
                 self._region = identified[1] if identified else None
         if match and self._region is not None and match[1] != self._region:
             raise ValueError("official POP and Sandbox endpoints must use the same region")
@@ -360,7 +359,7 @@ class CurrentSandboxApi:
                 result = preview_model(models.SandboxConnectionResult, receipt, meta)
                 result = replace(result, sandbox=replace(result.sandbox, extra_fields=_receipt_fields(payload)))
                 origin = None
-                issued = _DOMAIN.fullmatch(result.sandbox.domain)
+                issued = _REGIONAL_DOMAIN.fullmatch(result.sandbox.domain)
                 if issued and issued[1] == self._region:
                     origin = f"https://49983-{sid}.{result.sandbox.domain}"
                 return cls._from_control_result(

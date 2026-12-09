@@ -19,6 +19,7 @@ from ._transport import PreviewUnsupportedError
 _ACTIONS = {
     "GetTeamQuota": "DescribeQuota", "UpdateTeamQuota": "UpdateQuota", "DeleteTeamQuota": "DeleteQuota",
 }
+_MAX_PAGE_NUMBER = 10_000
 _NUMBERED = {"ListTeams": "teams", "ListApiKeys": "apiKeys"}
 _KEY_WRITES_BY_ID = {"UpdateApiKey", "ResetApiKey", "DeleteApiKey"}
 # These are wire spellings. Only use them for declared properties of the corresponding object.
@@ -70,7 +71,7 @@ def _numbered_page(action, options, values, endpoint):
                 or len(suffix) > 5 or suffix.startswith("0")):
             raise PreviewUnsupportedError(action, "next_token must come from the same preview query")
         number = int(suffix)
-        if not 2 <= number <= 10000:
+        if not 2 <= number <= _MAX_PAGE_NUMBER:
             raise PreviewUnsupportedError(action, "the page number is outside the current service range")
     values.update(pageSize=size, pageNumber=number)
     return prefix
@@ -254,7 +255,8 @@ def _finish(action, options, native, request, page_prefix, response):
             raise CloudResponseContractError("$.pagination", metadata)
         metadata = replace(metadata, envelope_fields=MappingProxyType(counters))
         data["maxResults"] = size
-        if number * size < total:
+        data.pop("nextToken", None)
+        if number * size < total and number < _MAX_PAGE_NUMBER:
             data["nextToken"] = f"{page_prefix}{number + 1}"
     return preview_model(getattr(models, response_type), data, metadata)
 

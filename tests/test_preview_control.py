@@ -149,7 +149,9 @@ def test_preview_invalid_or_unsupported_inputs_cannot_resolve_a_key_or_send(wire
         ("create", ("base",), {"on_timeout": "pause_filesystem"}),
         ("create", ("base",), {"auto_resume": True, "on_timeout": "kill"}),
         ("create", ("base",), {"iam": {"managed_identity": {"name": "workload", "oauth": {"user_id": "id"}}}}),
-        ("create", ("base",), {"network": {"rules": {"example.org": [{"transform": {"tls_skip_verify": True}}]}}}), ("update", ("owned",), {"idle_timeout": None}),
+        ("create", ("base",), {"network": {"rules": {"example.org": [{"transform": {"tls_skip_verify": True}}]}}}),
+        ("create", ("base",), {"network": {"rules": {"example.org": [{"transform": {"tls_skip_verify": False}}]}}}),
+        ("update", ("owned",), {"idle_timeout": None}),
         ("update", ("owned",), {"timeout": 200, "network": {"deny_out": []}}),
         ("pause", ("owned",), {"memory": False}),
         ("connect", ("owned",), {"memory": False}), ("list", (), {"state": ["resuming"]}), ("list", (), {"resource_tags":[{"tag_key":"env","tag_value":"qa"}]}),
@@ -243,7 +245,7 @@ def test_create_by_name_uses_only_an_exact_same_team_gen2_template_id(wire, monk
     assert run(name).sandbox_id == "owned"
     args_sent(wire.sent[-1], method="POST", path="/sandboxes", json_value={
         "templateID": "tmpl-physical", "secure": True, "metadata": {
-            "abx:profile-default": "tmpl-physical", "abx:profile-physical": "tmpl-physical", "abx:profile-name": name}})
+            "abx:profile-default": "tmpl-physical", "abx:profile-physical": "tmpl-physical"}})
     for rows in ([], [{**row, "name": "different"}],
                  [{**row, "runtimeConfig": {"sandboxConfig": {"generation": 1}}}],
                  [row, {**row, "templateID": "duplicate"}]):

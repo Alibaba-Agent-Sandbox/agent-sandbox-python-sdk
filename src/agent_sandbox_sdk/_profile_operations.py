@@ -9,14 +9,13 @@ import errno
 import socket
 import ssl
 
-from alibabacloud_credentials.exceptions import CredentialException
 import httpx
 
 from . import _models as models
 from . import _preview_templates as native_template
 from ._common import UNSET
 from ._control import CloudApiError, CloudResponseContractError
-from ._transport import _client_timeout
+from ._transport import _CredentialLookupFailed, _MissingSigningCredential, _client_timeout
 
 
 class TemplateOperationIncomplete(Exception):
@@ -46,7 +45,7 @@ def _failure(exc):
 
 def _was_rejected(exc):
     # A contract or transport error after submission cannot establish what happened.
-    if isinstance(exc, CredentialException):  # The POP request was never signed or sent.
+    if isinstance(exc, (_CredentialLookupFailed, _MissingSigningCredential)):  # The POP request was never signed or sent.
         return True
     return (isinstance(exc, CloudApiError) and not isinstance(exc, CloudResponseContractError)
             and exc.status_code in {400, 401, 403, 404, 409, 413, 422, 429})

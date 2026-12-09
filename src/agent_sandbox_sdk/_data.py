@@ -20,6 +20,9 @@ from packaging.version import InvalidVersion, Version
 from ._models import SandboxConnectionInfo, SandboxConnectionResult
 
 
+_REGIONAL_DOMAIN = re.compile(r"([a-z0-9-]+)\.(?:e2b\.fc|sandbox)\.aliyuncs\.com")
+
+
 class DataConnectionUnavailable(Exception):
     """A control handle exists but lacks connection information for this operation."""
 
@@ -71,20 +74,29 @@ def _header_text(value: object) -> bool:
 
 def _check_routing(origin: Optional[str], direct: Optional[str], sandbox_id: str, domain: str) -> bool:
     """Recognize E2B port routes while permitting an explicitly trusted custom gateway."""
-    if not _header_text(sandbox_id) or not _header_text(domain):
+    if not _header_text(sandbox_id):
         return False
-    suffix = "." + domain.lower().rstrip(".")
-    expected = f"{ConnectionConfig.envd_port}-{sandbox_id.lower()}{suffix}"
+    expected = f"{ConnectionConfig.envd_port}-{sandbox_id.lower()}"
+    domain = domain.lower().rstrip(".")
+    issued_domain = _REGIONAL_DOMAIN.fullmatch(domain)
+    region = issued_domain[1] if issued_domain else None
     matched = False
     for name, url in (("envd_url", origin), ("envd_direct_url", direct)):
         if url is None:
             continue
-        host = urlsplit(url).hostname.rstrip(".")
-        if host == expected:
-            matched = True
-        elif host.endswith(suffix) and re.fullmatch(r"[0-9]+-[^.]+", host.removesuffix(suffix)):
+        label, _, suffix = urlsplit(url).hostname.rstrip(".").partition(".")
+        regional = _REGIONAL_DOMAIN.fullmatch(suffix)
+        if regional:
+            if region and region != regional[1]:
+                raise ValueError(f"{name} identifies a different region")
+            region = regional[1]
+        if not suffix or (suffix != domain and not regional):
+            continue
+        if label == expected:
+            matched = matched or suffix == domain
+        elif re.fullmatch(r"[0-9]+-[^.]+", label):
             raise ValueError(f"{name} identifies a different instance or service port")
-        elif name == "envd_direct_url" and host == "sandbox" + suffix:
+        elif name == "envd_direct_url" and label == "sandbox":
             # Signed files are consumed by external clients without the
             # sandbox routing headers. A shared E2B gateway cannot route them.
             raise ValueError("envd_direct_url requires an instance-specific file origin")
@@ -156,12 +168,11 @@ class _DataMethods(Generic[_Native]):
             raise ValueError("envd_version must be a valid version") from None
 
         sandbox_id = sandbox.sandbox_id
-        domain = sandbox.domain
+        domain = sandbox.domain if _header_text(sandbox.domain) else ""
         port_route_confirmed = _check_routing(origin, direct, sandbox_id, domain)
         missing = tuple(
             key for key, available in (
                 ("sandbox_id", _header_text(sandbox_id)),
-                ("domain", _header_text(domain)),
                 ("access_token", _header_text(token)),
                 ("envd_version", version is not None),
                 ("envd_url", origin is not None),
@@ -174,7 +185,9 @@ class _DataMethods(Generic[_Native]):
                 "E2b-Sandbox-Port": str(ConnectionConfig.envd_port),
                 "X-Access-Token": token,
             }
-            config = _DataConfig(origin=origin, direct=direct, domain=domain, headers=headers)
+            # E2B otherwise reads its default domain from the process environment.
+            config = _DataConfig(origin=origin, direct=direct, domain=domain or urlsplit(origin).hostname,
+                                 headers=headers)
             native = self._native_type(
                 sandbox_id=sandbox_id,
                 sandbox_domain=domain,

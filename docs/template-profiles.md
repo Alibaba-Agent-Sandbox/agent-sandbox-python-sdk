@@ -38,6 +38,8 @@ for p in info.profiles:
           p.status.state if p.status is not UNSET else None)
 ```
 
+更改环境变量只影响以后新建的模板。同一 Team 中已有同名模板时，再用这个名称创建多规格模板会报错。要用原名称更换规格，先按现有模板 ID 删除，确认删除成功后再创建。新模板会获得新的 ID。
+
 未配置自定义规格时，本例会创建四档。默认档为 1 核、2048 MB，内置三档为 2 核、4096 MB，4 核、8192 MB 和 8 核、16384 MB。相同规格只创建一次。每档各占一个模板配额，分别构建。
 
 只填 CPU、只填内存或都不填时，SDK 只提交一次普通模板创建请求，只发送已填的规格字段。服务拒绝时返回原错误。要明确只建指定的一档，填齐 CPU 和内存，并将 `AGENT_SANDBOX_TEMPLATE_PROFILES` 设为 `[]`。Layer 模板单独创建。
@@ -71,7 +73,9 @@ finally:
 | 只传一项 | 立即抛出 `ValueError`，不会查询模板或创建实例 |
 | 按 `snapshot_name` 恢复 | 沿用快照原规格。指定 CPU 或内存会抛出 `ValueError` |
 
-按名称或按 ID 指定规格，需要该 Team 的模板读取权限。使用 Team Key 直接启动默认档时，传创建结果中的 `result.template.template_id`。创建实例时，`metadata` 的 `abx:profile-default`、`abx:profile-physical`、`abx:profile-name` 为保留键。
+默认档和所选档都有 ID 时，SDK 就会提交启动请求。若其中一档暂时查不到，抛出 `TemplateOperationIncomplete`。
+
+按名称或按 ID 指定规格，需要该 Team 的模板读取权限。使用 Team Key 直接启动默认档时，传创建结果中的 `result.template.template_id`。创建实例时，`metadata` 的 `abx:profile-default`、`abx:profile-physical` 为保留键。
 
 | 操作 | 用法 |
 | --- | --- |
@@ -138,9 +142,10 @@ except TemplateOperationIncomplete as exc:
 | 创建部分失败后清理已确认创建的档 | `sandbox:DeleteTemplate` |
 | 列出模板、按共同标签筛选 | `sandbox:ListTemplates` |
 | 按模板名启动实例 | `sandbox:ListTemplates`。指定规格且列表缺少 CPU 或内存时，还需 `sandbox:GetTemplate` |
-| 按固定模板 ID 选规格或筛选实例 | `sandbox:GetTemplate` |
-| 按多规格模板 ID 查询各档、选规格或筛选实例（含用 `[]` 创建的默认档） | `sandbox:GetTemplate`、`sandbox:ListTemplates` |
-| 更新或删除多规格模板 | 上述两个读权限，以及 `sandbox:UpdateTemplate` 或 `sandbox:DeleteTemplate` |
+| 按 ID 查询、选规格或筛选实例，模板只有一档（含用 `[]` 创建的默认档） | `sandbox:GetTemplate` |
+| 用默认档 ID 启动默认档 | `sandbox:GetTemplate` |
+| 两档及以上，按 ID 查询所有档、从非默认档 ID 选档、从默认档 ID 启动另一档或筛选实例 | `sandbox:GetTemplate`、`sandbox:ListTemplates` |
+| 按 ID 更新或删除模板 | `sandbox:GetTemplate`，以及 `sandbox:UpdateTemplate` 或 `sandbox:DeleteTemplate`。两档及以上还需 `sandbox:ListTemplates` |
 | 按实例 ID 查询、重连、更新、暂停或终止 | 使用所属 Team 的 API Key，无须模板权限 |
 | 通过 RAM 查找既有 Team API Key | `sandbox:ListApiKeys`、`sandbox:DescribeApiKey` |
 

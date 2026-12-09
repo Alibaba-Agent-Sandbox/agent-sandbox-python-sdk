@@ -7,22 +7,19 @@ from dataclasses import dataclass, replace
 import re
 from uuid import uuid4
 
-from alibabacloud_credentials.exceptions import CredentialException
-
 from . import _models as models
 from . import _preview_templates
 from ._common import UNSET
 from ._control import CloudApiError, CloudResponseContractError, validate_native_request
 from ._profile_operations import TemplateOperationIncomplete, _DeadlineExceeded, _failure, _profile, _run_sync, _was_rejected
 from ._template_sizes import Size, check_fixed_size, cpu_count, looks_managed, memory_mb, physical_names, profile_sizes, selected_size
-from ._transport import PreviewUnsupportedError
+from ._transport import PreviewUnsupportedError, _CredentialLookupFailed, _MissingSigningCredential
 
 SET_TAG = "abx-profile-set"
 SIZES_TAG = "abx-profile-sizes"
 _DEFAULT = "abx:profile-default"
 _PHYSICAL = "abx:profile-physical"
-_NAME = "abx:profile-name"
-_SOURCE_KEYS = {_DEFAULT, _PHYSICAL, _NAME}
+_SOURCE_KEYS = {_DEFAULT, _PHYSICAL}
 
 
 @dataclass(frozen=True)
@@ -99,6 +96,8 @@ async def _pages(ctx, query):
 
 async def _members(ctx, family, anchor, *, check_missing=False):
     rows = {anchor.name: anchor}
+    if len(family.sizes) == 1:
+        return rows, set()
     conflicts = set()
 
     async def collect(query, *, inspect_names=False):
@@ -124,8 +123,6 @@ async def _members(ctx, family, anchor, *, check_missing=False):
 
 async def _create(ctx, options):
     body = options["body"]
-    if "clientToken" in body:
-        raise PreviewUnsupportedError("CreateTemplate", "this service does not support idempotent template creation")
     rt = body["runtimeConfig"]
     sizes = profile_sizes(rt["cpu"], rt["memorySize"])
     names = physical_names(body["name"], sizes)
@@ -269,7 +266,7 @@ async def _template(ctx, action, options):
         return await _create(ctx, options)
     if action == "ListTemplates":
         return await _list_templates(ctx, options)
-    _preview_templates._request(action, options)  # Reject unavailable inputs before any cloud lookup.
+    wire = _preview_templates._request(action, options)  # Reject unavailable inputs before any cloud lookup.
     template_id = options["path"]["templateId"]
     anchor = await ctx.native("GetTemplate", ctx.options(template_id=template_id))
     family = _marked(anchor.template)
@@ -288,7 +285,6 @@ async def _template(ctx, action, options):
         runtime = body.get("runtimeConfig", {})
         if runtime is None or runtime.keys() & {"cpu", "memorySize"}:
             raise ValueError("a multi-size template keeps the CPU and memory of each size")
-        wire = _preview_templates._request(action, options)
         validate_native_request(action, wire["path"], wire["query"], wire["body"])
     missing = any(member["operation_state"] == "missing" for member in members)
     if updating and missing:
@@ -408,7 +404,7 @@ async def _list_sandboxes(ctx, options):
         metadata = item.metadata if item.metadata is not UNSET else {}
         physical = metadata.get(_PHYSICAL)
         if raw in names or (physical in names and raw == names[physical] and
-                metadata.get(_DEFAULT) == default and metadata.get(_NAME) == public_name):
+                metadata.get(_DEFAULT) == default):
             items.append(replace(_hide_source(item), template_id=default, template_name=public_name))
         elif not isinstance(raw, str) or not raw or raw in candidate_names:
             actual = "<missing>" if raw is UNSET else repr(raw)
@@ -444,10 +440,10 @@ async def _sandbox(ctx, action, options):
     elif "templateId" in body:
         try:
             source = (await ctx.native("GetTemplate", ctx.options(template_id=body["templateId"]))).template
-        except (CloudApiError, CredentialException) as exc:
+        except (CloudApiError, _CredentialLookupFailed, _MissingSigningCredential) as exc:
             # A direct service selector needs no RAM lookup if the caller supplies only
             # the Team key. Some service aliases are not themselves POP template IDs.
-            no_ram = isinstance(exc, CredentialException) or exc.status_code in (401, 403)
+            no_ram = isinstance(exc, (_CredentialLookupFailed, _MissingSigningCredential)) or exc.status_code in (401, 403)
             alias = isinstance(exc, CloudApiError) and exc.status_code == 404 and exc.code == "TemplateNotFound"
             if "size" not in options and (alias or (no_ram and service._key is not None)):
                 return await ctx.native(action, options)
@@ -457,12 +453,17 @@ async def _sandbox(ctx, action, options):
 
     family = _marked(source)
     if family:
-        rows, _ = await _members(ctx, family, source)
-        if set(rows) != set(family.names):
-            raise TemplateOperationIncomplete(ctx, family, _observed_members(family, rows, "done"))
         chosen = selected_size(family.sizes, options.get("size"))
-        member = rows[family.names[family.sizes.index(chosen)]]
-        default = rows[family.names[0]].template_id
+        chosen_name = family.names[family.sizes.index(chosen)]
+        default_name = family.names[0]
+        rows = {source.name: source}
+        if chosen_name not in rows or default_name not in rows:
+            rows, _ = await _members(ctx, family, source)
+        member = rows.get(chosen_name)
+        default_row = rows.get(default_name)
+        if member is None or default_row is None:
+            raise TemplateOperationIncomplete(ctx, family, _observed_members(family, rows, "done"))
+        default = default_row.template_id
         public_name = family.name
     else:
         check_fixed_size(source, options.get("size"))
@@ -473,7 +474,7 @@ async def _sandbox(ctx, action, options):
     raw["body"]["templateId"] = member.template_id
     if isinstance(public_name, str) and public_name:
         raw["body"]["metadata"] = {**body.get("metadata", {}), _DEFAULT: default,
-                                 _PHYSICAL: member.template_id, _NAME: public_name}
+                                 _PHYSICAL: member.template_id}
     result = await ctx.native(action, raw)
     item = _hide_source(result.result.sandbox)
     if (family or item.template_id is not UNSET) and item.template_id not in (member.template_id, member.name):
