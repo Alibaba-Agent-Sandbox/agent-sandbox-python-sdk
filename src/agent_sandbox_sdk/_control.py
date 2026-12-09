@@ -457,17 +457,25 @@ def _arguments(client, action, arguments):
 def _backend(client, action):
     if client._current_sandboxes.handles(action):
         return client._current_sandboxes
-    from . import _preview_pop, _preview_templates
-    return _preview_templates if action in _preview_templates.ACTIONS else _preview_pop
+    from . import _preview_pop
+    return _preview_pop
+
+
+def _public_result(action, result):
+    if action in ("GetSandbox", "ConnectSandbox", "ListSandboxes"):
+        from ._native_profiles import public_sandbox_result
+        return public_sandbox_result(action, result)
+    return result
 
 
 def invoke(cls, action, arguments):
     options = _arguments(cls._client, action, arguments)
     try:
         from . import _profile_operations
-        if _profile_operations.handles(cls._client, action, options):
+        if _profile_operations.handles(action, options):
             return _profile_operations.call(cls, action, options, asynchronous=False)
-        return _backend(cls._client, action).call(cls, action, options)
+        result = _backend(cls._client, action).call(cls, action, options)
+        return _public_result(action, result)
     except httpx.TransportError as error:
         raise CloudApiError(message="Cloud request transport failed", cause=error) from None
 
@@ -476,9 +484,10 @@ async def invoke_async(cls, action, arguments):
     options = _arguments(cls._client, action, arguments)
     try:
         from . import _profile_operations
-        if _profile_operations.handles(cls._client, action, options):
+        if _profile_operations.handles(action, options):
             return await _profile_operations.call(cls, action, options, asynchronous=True)
-        return await _backend(cls._client, action).call_async(cls, action, options)
+        result = await _backend(cls._client, action).call_async(cls, action, options)
+        return _public_result(action, result)
     except httpx.TransportError as error:
         raise CloudApiError(message="Cloud request transport failed", cause=error) from None
 

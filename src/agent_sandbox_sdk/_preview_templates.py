@@ -64,6 +64,8 @@ def _request(action, options):
     path = {"templateID": public_path["templateId"]} if "templateId" in public_path else {}
     query = {"teamID": team} if action != "CreateTemplate" else {}
     query.update(options["query"])
+    if action == "ListTemplates":
+        query.setdefault("maxResults", 20)
     if "resourceTags" in query:
         query["resourceTags"] = _tags(query["resourceTags"])
     if query.get("nextToken", UNSET) is None:
@@ -121,21 +123,13 @@ def _record(row, kind):
     return data
 
 
-def _detail(action, request, response, *, has_profile_store=False):
+def _detail(request, response):
     metadata, row = native_payload("GetTemplate", response)
     _identify(row, request["query"]["teamID"], request["path"]["templateID"], metadata)
     kind = _kind(row)
     if kind is None:
-        raise PreviewUnsupportedError(action, "this ordinary template cannot be identified as second generation")
-    if action in ("UpdateTemplate", "DeleteTemplate") and kind == "default" and not has_profile_store:
-        from ._template_sizes import looks_managed
-        if looks_managed(row.get("name")):
-            raise PreviewUnsupportedError(action, "the membership of this unmarked template cannot be verified")
-    if action == "UpdateTemplate" and kind == "layer":
-        raise PreviewUnsupportedError(action, "Layer templates cannot be updated")
-    if action == "GetTemplate":
-        return preview_model(models.TemplateGetResult, {**_receipt(row), "template": _record(row, kind)}, metadata)
-    return None
+        raise PreviewUnsupportedError("GetTemplate", "this ordinary template cannot be identified as second generation")
+    return preview_model(models.TemplateGetResult, {**_receipt(row), "template": _record(row, kind)}, metadata)
 
 
 def _write_result(action, request, response):
@@ -154,69 +148,37 @@ def _write_result(action, request, response):
     return preview_model(model, data, metadata)
 
 
-class _Listing:
-    """Read mixed native pages without losing a second-generation item at a page boundary."""
+def _page(request, response):
+    metadata, payload = native_payload("ListTemplates", response)
+    rows = payload.get("templates")
+    limit = request["query"].get("maxResults", 20)
+    if not isinstance(rows, list) or len(rows) > limit:
+        raise CloudResponseContractError("$.templates", metadata)
+    items = []
+    for row in rows:
+        _identify(row, request["query"]["teamID"], None, metadata)
+        kind = _kind(row)
+        if kind is not None:
+            items.append(_record(row, kind))
+    data = {**_receipt(payload), "templates": items, "maxResults": limit}
+    if token := payload.get("nextToken"):
+        data["nextToken"] = token
+    return preview_model(models.TemplatePage, data, metadata)
 
-    def __init__(self, request):
-        self.request = request
-        self.limit = request["query"].get("maxResults", 20)
-        self.items = []
-        self.seen = {request["query"].get("nextToken")}
-        self.request["query"]["maxResults"] = self.limit
 
-    def accept(self, response):
-        metadata, payload = native_payload("ListTemplates", response)
-        rows = payload.get("templates")
-        if not isinstance(rows, list) or len(rows) > self.request["query"]["maxResults"]:
-            raise CloudResponseContractError("$.templates", metadata)
-        for row in rows:
-            _identify(row, self.request["query"]["teamID"], None, metadata)
-            kind = _kind(row)
-            if kind is not None:
-                self.items.append(_record(row, kind))
-        token = payload.get("nextToken")
-        if token and token in self.seen:
-            raise CloudResponseContractError("$.nextToken", metadata)
-        if token and len(self.items) < self.limit:
-            self.seen.add(token)
-            self.request["query"] = {**self.request["query"], "maxResults": self.limit - len(self.items),
-                                     "nextToken": token}
-            return None
-        data = {**_receipt(payload), "templates": self.items, "maxResults": self.limit}
-        if token:
-            data["nextToken"] = token
-        return preview_model(models.TemplatePage, data, metadata)
+def _response(action, request, response):
+    if action == "ListTemplates":
+        return _page(request, response)
+    if action == "GetTemplate":
+        return _detail(request, response)
+    return _write_result(action, request, response)
 
 
 def call(cls, action, options):
-    send = cls._client._transport.request
     request = _request(action, options)
-    if action == "ListTemplates":
-        listing = _Listing(request)
-        while True:
-            page = listing.accept(send(action, **listing.request))
-            if page is not None:
-                return page
-    if action != "CreateTemplate":
-        detail = _detail(action, request, send("GetTemplate", **{**request, "body": UNSET}),
-                         has_profile_store=cls._client._profile_store is not None)
-        if action == "GetTemplate":
-            return detail
-    return _write_result(action, request, send(action, **request))
+    return _response(action, request, cls._client._transport.request(action, **request))
 
 
 async def call_async(cls, action, options):
-    send = cls._client._transport.request_async
     request = _request(action, options)
-    if action == "ListTemplates":
-        listing = _Listing(request)
-        while True:
-            page = listing.accept(await send(action, **listing.request))
-            if page is not None:
-                return page
-    if action != "CreateTemplate":
-        detail = _detail(action, request, await send("GetTemplate", **{**request, "body": UNSET}),
-                         has_profile_store=cls._client._profile_store is not None)
-        if action == "GetTemplate":
-            return detail
-    return _write_result(action, request, await send(action, **request))
+    return _response(action, request, await cls._client._transport.request_async(action, **request))

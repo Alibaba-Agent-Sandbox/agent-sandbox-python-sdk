@@ -21,8 +21,6 @@ from ._models import (
 )
 from ._pagination import AsyncCloudPaginator, CloudPaginator
 from ._recipe import TemplateBuilder
-from ._profile_operations import AsyncTemplateOperation, TemplateOperation
-from ._profile_registry import TemplateProfileStore
 
 _R = TypeVar('_R', covariant=True)
 _ResourceCall = TypeVar('_ResourceCall', covariant=True)
@@ -96,17 +94,9 @@ class AsyncSandbox(_Handle, AsyncSandboxData):
     connect: _BoundOperation[_ResourceConnect[Coroutine[Any, Any, Self]], _HandleConnect[Coroutine[Any, Any, Self]]]
     allocate_l4_endpoint: _BoundOperation[_ResourceAllocateL4Endpoint[Coroutine[Any, Any, L4EndpointInfo]], _HandleAllocateL4Endpoint[Coroutine[Any, Any, L4EndpointInfo]]]
 
-class _Template(TemplateBuilder, resources.Template):
-    @classmethod
-    def get_operation(cls, operation_id: Optional[str]=None, *, team_id: str, client_token: Optional[str]=..., request_timeout: Optional[float]=..., api_headers: Optional[dict[str, str]]=...) -> TemplateOperation: ...
-    @classmethod
-    def resolve_id(cls, template_id: str, *, team_id: str, cpu: float | UnsetType=..., memory_size: int | UnsetType=..., request_timeout: Optional[float]=..., api_headers: Optional[dict[str, str]]=...) -> str: ...
+class _Template(TemplateBuilder, resources.Template): ...
 
-class _AsyncTemplate(TemplateBuilder, resources.AsyncTemplate):
-    @classmethod
-    async def get_operation(cls, operation_id: Optional[str]=None, *, team_id: str, client_token: Optional[str]=..., request_timeout: Optional[float]=..., api_headers: Optional[dict[str, str]]=...) -> AsyncTemplateOperation: ...
-    @classmethod
-    async def resolve_id(cls, template_id: str, *, team_id: str, cpu: float | UnsetType=..., memory_size: int | UnsetType=..., request_timeout: Optional[float]=..., api_headers: Optional[dict[str, str]]=...) -> str: ...
+class _AsyncTemplate(TemplateBuilder, resources.AsyncTemplate): ...
 
 class AgentSandbox:
     Sandbox: type[Sandbox]
@@ -123,4 +113,4 @@ class AgentSandbox:
     AsyncVolume: type[resources.AsyncVolume]
     Snapshot: type[resources.Snapshot]
     AsyncSnapshot: type[resources.AsyncSnapshot]
-    def __init__(self, *, endpoint: str, credential: Optional[CredentialClient]=..., request_timeout: Optional[float]=..., api_headers: Optional[dict[str, str]]=..., api_key: Optional[str]=..., api_key_team_id: Optional[str]=..., sandbox_endpoint: Optional[str]=..., create_api_key_if_missing: bool=..., template_profile_store: Optional[TemplateProfileStore]=...) -> None: ...
+    def __init__(self, *, endpoint: str, credential: Optional[CredentialClient]=..., request_timeout: Optional[float]=..., api_headers: Optional[dict[str, str]]=..., api_key: Optional[str]=..., api_key_team_id: Optional[str]=..., sandbox_endpoint: Optional[str]=..., create_api_key_if_missing: bool=...) -> None: ...

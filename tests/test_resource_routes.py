@@ -240,7 +240,7 @@ def test_contract_cases_cover_the_public_cloud_methods_and_instance_bindings(gat
                         assert not instance.keys() - explicit.keys()
                         bound.add(method)
                 assert bound == expected_bound
-        assert actual == expected | {"Template.resolve_id", "Template.get_operation"}
+        assert actual == expected
 
 
 def test_pop_only_resources_are_absent_from_public_sdk(gateway):

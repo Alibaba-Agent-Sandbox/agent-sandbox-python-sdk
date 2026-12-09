@@ -14,7 +14,6 @@ from ._common import UNSET
 from ._control import CloudApiError, CloudResponseContractError, _metadata, _snake, preview_model
 from ._data import _header_text
 from ._preview_keys import PreviewTeamKeys
-from ._template_sizes import looks_managed, select_template
 from ._transport import PreviewUnsupportedError, _client_timeout, _endpoint_url, _headers, _path_segment, _result
 
 
@@ -50,6 +49,10 @@ def _sandbox_fields(data, meta, *, expected_id, team, connection=False):
         result["templateId"] = template
     elif not connection and template is not None:
         raise CloudResponseContractError("$.templateID", meta)
+
+    snapshot_id = data.get("snapshotID") or data.get("snapshotId")
+    if isinstance(snapshot_id, str) and snapshot_id:
+        result["snapshotId"] = snapshot_id
 
     metadata = data.get("metadata")
     if metadata is not None:
@@ -142,10 +145,6 @@ def _template_source(template_id):
     except ValueError:
         return template_id
     raise PreviewUnsupportedError("CreateSandbox", "the current gateway can interpret this template_id as a snapshot")
-
-
-def _matching_templates(rows, name):
-    return {row.template_id for row in rows if row.name == name and row.template_type == "default"}
 
 
 def _physical_template_id(matches):
@@ -317,21 +316,6 @@ class CurrentSandboxApi:
 
     def call(self, cls, action, options):
         team, request, timeout = self._prepare(action, options)
-        if action == "CreateSandbox" and "templateName" in options["body"]:
-            pages = cls._client.Template.list(team_id=team, max_results=100, request_timeout=options["request_timeout"])
-            matches = set()
-            while pages.has_next:
-                matches.update(_matching_templates(pages.next_items(), options["body"]["templateName"]))
-            request["json"]["templateID"] = _physical_template_id(matches)
-        if "size" in options:
-            item = cls._client.Template.get_info(
-                request["json"]["templateID"], team_id=team, request_timeout=options["request_timeout"])
-            if looks_managed(item.template.name) and cls._client._profile_store is None:
-                raise PreviewUnsupportedError(action, "the size of this unmarked template cannot be verified")
-            if item.template.profiles is not UNSET:
-                raise ValueError("template ownership changed during size selection; look up the original ID again")
-            request["json"]["templateID"] = _template_source(select_template(
-                item.template, *options["size"], launching=True))
         request["headers"]["X-API-Key"] = self._key or self._keys.get(team, request_timeout=options["request_timeout"])
         return self.send_prepared(cls, action, options, request, timeout)
 
@@ -342,21 +326,6 @@ class CurrentSandboxApi:
 
     async def call_async(self, cls, action, options):
         team, request, timeout = self._prepare(action, options)
-        if action == "CreateSandbox" and "templateName" in options["body"]:
-            pages = cls._client.AsyncTemplate.list(team_id=team, max_results=100, request_timeout=options["request_timeout"])
-            matches = set()
-            while pages.has_next:
-                matches.update(_matching_templates(await pages.next_items(), options["body"]["templateName"]))
-            request["json"]["templateID"] = _physical_template_id(matches)
-        if "size" in options:
-            item = await cls._client.AsyncTemplate.get_info(
-                request["json"]["templateID"], team_id=team, request_timeout=options["request_timeout"])
-            if looks_managed(item.template.name) and cls._client._profile_store is None:
-                raise PreviewUnsupportedError(action, "the size of this unmarked template cannot be verified")
-            if item.template.profiles is not UNSET:
-                raise ValueError("template ownership changed during size selection; look up the original ID again")
-            request["json"]["templateID"] = _template_source(select_template(
-                item.template, *options["size"], launching=True))
         request["headers"]["X-API-Key"] = self._key or await self._keys.get_async(team, request_timeout=options["request_timeout"])
         return await self.send_prepared_async(cls, action, options, request, timeout)
 

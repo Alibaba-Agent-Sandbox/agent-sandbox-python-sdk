@@ -22,9 +22,6 @@ dependencies = [
     "typing-extensions>=4.10",
 ]
 
-[project.optional-dependencies]
-tablestore = ["tablestore==6.4.8"]
-
 [project.urls]
 Repository = "https://github.com/Alibaba-Agent-Sandbox/agent-sandbox-python-sdk"
 Documentation = "https://github.com/Alibaba-Agent-Sandbox/agent-sandbox-python-sdk/blob/main/docs/README.md"
