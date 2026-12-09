@@ -132,8 +132,10 @@ async def _create(ctx, options):
     family = _Family(uuid4().hex, body["name"], sizes, names)
     plan = ".".join(f"{size.cpu}x{size.memory_size}" for size in sizes)
     tags = body.get("resourceTags", [])
-    if len(plan) > 128 or len(tags) > 18:
-        raise ValueError("multi-size templates support a 128-character size list and up to 18 user tags")
+    if len(plan) > 128:
+        raise ValueError("the combined template sizes exceed the 128-character limit")
+    if len(tags) > 18:
+        raise ValueError("multi-size templates support up to 18 user tags")
     tags = [*tags, {"tagKey": SET_TAG, "tagValue": family.key}, {"tagKey": SIZES_TAG, "tagValue": plan}]
     requests = []
     for size, name in zip(sizes, names):
@@ -436,9 +438,8 @@ async def _sandbox(ctx, action, options):
         from ._preview_control import _physical_template_id
         source = matches[_physical_template_id(set(matches))]
         # A template list item can already provide the size needed to launch.
-        selection = options.get("size")
-        if selection and (source.runtime_config is UNSET or any(value is not UNSET and field is UNSET for value, field
-                            in zip(selection, (source.runtime_config.cpu, source.runtime_config.memory_size)))):
+        runtime = source.runtime_config
+        if "size" in options and (runtime is UNSET or runtime.cpu is UNSET or runtime.memory_size is UNSET):
             source = (await ctx.native("GetTemplate", ctx.options(template_id=source.template_id))).template
     elif "templateId" in body:
         try:
@@ -459,12 +460,12 @@ async def _sandbox(ctx, action, options):
         rows, _ = await _members(ctx, family, source)
         if set(rows) != set(family.names):
             raise TemplateOperationIncomplete(ctx, family, _observed_members(family, rows, "done"))
-        chosen = selected_size(family.sizes, *options.get("size", (UNSET, UNSET)))
+        chosen = selected_size(family.sizes, options.get("size"))
         member = rows[family.names[family.sizes.index(chosen)]]
         default = rows[family.names[0]].template_id
         public_name = family.name
     else:
-        check_fixed_size(source, *options.get("size", (UNSET, UNSET)))
+        check_fixed_size(source, options.get("size"))
         member = source
         default, public_name = member.template_id, member.name
     raw = {k: v for k, v in options.items() if k != "size"}

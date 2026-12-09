@@ -5,7 +5,6 @@ from __future__ import annotations
 import json
 import os
 from decimal import Decimal
-from pathlib import Path
 import re
 import struct
 from typing import NamedTuple
@@ -19,7 +18,7 @@ class Size(NamedTuple):
 
 
 BUILTIN_SIZES = (Size(2, 4096), Size(4, 8192), Size(8, 16384))
-PROFILES_FILE = "AGENT_SANDBOX_TEMPLATE_PROFILES_FILE"
+_PROFILES_ENV = "AGENT_SANDBOX_TEMPLATE_PROFILES"
 _TEMPLATE_NAME = re.compile(r"[A-Za-z0-9][A-Za-z0-9_-]{0,35}")
 
 
@@ -30,7 +29,7 @@ def looks_managed(name):
 def _unique_object(pairs):
     result = dict(pairs)
     if len(result) != len(pairs):
-        raise ValueError(f"{PROFILES_FILE} contains duplicate JSON keys")
+        raise ValueError(f"{_PROFILES_ENV} contains duplicate JSON keys")
     return result
 
 
@@ -59,16 +58,20 @@ def profile_sizes(cpu, memory_size):
     default = Size(cpu_count(cpu), memory_mb(memory_size))
     if default.cpu >= 2**63:
         raise ValueError("template CPU exceeds the signed 64-bit whole-number range")
-    sizes = set(BUILTIN_SIZES)
-    path = os.environ.get(PROFILES_FILE)
-    if path:
-        with Path(path).open(encoding="utf-8") as source:
-            rows = json.load(source, parse_float=Decimal, object_pairs_hook=_unique_object)
+    value = os.environ.get(_PROFILES_ENV)
+    if not value:
+        sizes = set(BUILTIN_SIZES)
+    else:
+        try:
+            rows = json.loads(value, parse_float=Decimal, object_pairs_hook=_unique_object)
+        except json.JSONDecodeError as exc:
+            raise ValueError(f"{_PROFILES_ENV} must contain valid JSON: {exc}") from exc
         if not isinstance(rows, list):
-            raise ValueError(f"{PROFILES_FILE} must contain a JSON array")
+            raise ValueError(f"{_PROFILES_ENV} must contain a JSON array")
+        sizes = set()
         for row in rows:
             if not isinstance(row, dict) or row.keys() != {"cpu", "memory_size"}:
-                raise ValueError(f"each {PROFILES_FILE} entry requires exactly cpu and memory_size")
+                raise ValueError(f"each {_PROFILES_ENV} entry requires exactly cpu and memory_size")
             cpu = row["cpu"]
             if isinstance(cpu, Decimal):
                 if not cpu.is_finite() or cpu < 1 or cpu > (2**24 - 1) * 2**104 or cpu != cpu.to_integral_value():
@@ -91,33 +94,22 @@ def physical_names(name, sizes):
     return names
 
 
-def selected_size(sizes, cpu=UNSET, memory_size=UNSET):
-    if cpu is UNSET and memory_size is UNSET:
+def selected_size(sizes, requested):
+    if requested is None:
         return sizes[0]
-    if cpu is not UNSET:
-        cpu = cpu_count(cpu)
-    if memory_size is not UNSET:
-        memory_size = memory_mb(memory_size)
-    matches = [s for s in sizes if (cpu is UNSET or cpu == s.cpu)
-               and (memory_size is UNSET or memory_size == s.memory_size)]
-    if len(matches) == 1:
-        return matches[0]
-    values = ", ".join(f"{s.cpu}/{s.memory_size}" for s in (matches or sizes))
-    if matches:
-        raise ValueError(f"multiple matching template profiles: {values} (vCPU/MB); supply both cpu and memory_size")
-    raise ValueError(f"no matching template profile for cpu={cpu!r}, memory_size={memory_size!r}. Available (vCPU/MB): {values}")
+    if requested in sizes:
+        return requested
+    values = ", ".join(f"{s.cpu}/{s.memory_size}" for s in sizes)
+    raise ValueError(f"no matching template profile for cpu={requested.cpu}, memory_size={requested.memory_size}. Available (vCPU/MB): {values}")
 
 
-def check_fixed_size(template, cpu, memory_size):
+def check_fixed_size(template, requested):
     if template.template_type != "default":
         raise ValueError("only ordinary templates can start a sandbox")
-    if cpu is UNSET and memory_size is UNSET:
+    if requested is None:
         return
     runtime = template.runtime_config
-    if (runtime is UNSET or (cpu is not UNSET and runtime.cpu is UNSET)
-            or (memory_size is not UNSET and runtime.memory_size is UNSET)):
+    if runtime is UNSET or runtime.cpu is UNSET or runtime.memory_size is UNSET:
         raise ValueError("the template has no verified value for the requested size")
-    # With one provided component, an older template may omit the other in its response.
-    if (cpu is not UNSET and runtime.cpu != cpu_count(cpu)) or (
-            memory_size is not UNSET and runtime.memory_size != memory_mb(memory_size)):
+    if (runtime.cpu, runtime.memory_size) != requested:
         raise ValueError(f"no matching template profile. Available (vCPU/MB): {runtime.cpu}/{runtime.memory_size}")

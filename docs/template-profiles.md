@@ -2,6 +2,16 @@
 
 创建普通模板时同时填写 CPU 和内存，SDK 会准备多个规格。模板有一个公开名称，默认档使用你填写的 CPU 和内存。每次调用 `Sandbox.create` 只启动一台实例。
 
+## 自定义规格
+
+要用自己的清单替换内置三档，在运行创建模板的程序前设置这个环境变量。
+
+```sh
+export AGENT_SANDBOX_TEMPLATE_PROFILES='[{"cpu":4,"memory_size":12288}]'
+```
+
+变量值是 JSON 数组，每项填写 `cpu`（正整数，单位核）和 `memory_size`（正整数，单位 MB）。下面的示例用 1 核、2048 MB 创建模板，最终只有 1 核、2048 MB（默认）和 4 核、12288 MB 两档。设为 `[]` 只创建填写的默认档。未设置或空字符串时使用内置三档。更改变量只影响以后创建的模板。
+
 ## 创建模板
 
 配置有权限的阿里云 RAM 凭据，把 `SANDBOX_TEAM_ID` 设为目标 Team 的 ID，`SANDBOX_TEMPLATE_IMAGE` 设为该地域可拉取的 Linux 镜像。模板和各档规格可通过同一 Team 的 SDK 客户端直接查询。[凭据配置](configuration.md)
@@ -28,32 +38,23 @@ for p in info.profiles:
           p.status.state if p.status is not UNSET else None)
 ```
 
-本例的默认档为 1 核、2048 MB，另外三档为 2 核、4096 MB，4 核、8192 MB 和 8 核、16384 MB。未配置额外规格时，默认档与内置规格重复就只创建三档。每档各占一个模板配额，分别构建。只填 CPU、只填内存或两项都省略时，仍创建单个模板。Layer 独立管理。
+未配置自定义规格时，本例会创建四档。默认档为 1 核、2048 MB，内置三档为 2 核、4096 MB，4 核、8192 MB 和 8 核、16384 MB。相同规格只创建一次。每档各占一个模板配额，分别构建。创建普通模板时只填 CPU、只填内存或两项都省略，只会创建一个模板。Layer 也只创建一个模板。
 
-在控制台，示例的默认档名为 `abx_reports_1_2048_d`，4 核档名为 `abx_reports_4_8192`。每个生成的名称最长 36 字符。多规格模板最多可传 18 个自定义资源标签。`abx-profile-set` 和 `abx-profile-sizes` 为 SDK 保留的标签键。规格清单（如 `1x2048.2x4096.4x8192.8x16384`）最长 128 字符。
+使用上面的自定义清单时，控制台显示 `abx_reports_1_2048_d`（默认档）和 `abx_reports_4_12288`。每个名称最长 36 字符。SDK 自动写入两个云资源标签。`abx-profile-set` 用于找出同一次创建的模板，`abx-profile-sizes` 用于看出查询时缺了哪一档。你还可以填写 18 个自己的标签。写入标签的规格清单最长 128 个字符。
 
-### 增加自定义规格
+杭州实际返回的规格和 ID 如下。示例用 `<T1>`、`<T2>` 代替本次创建的模板 ID。
 
-例如要增加 4 核、12288 MB，将以下内容保存为 UTF-8 文件 `profiles.json`。数组中每项填写 `cpu`（正整数，单位核）和 `memory_size`（正整数，单位 MB）。
-
-```json
-[{"cpu": 4, "memory_size": 12288}]
+```pycon
+>>> [(p.cpu, p.memory_size, p.template_id) for p in result.template.profiles]
+[(1, 2048, '<T1>'), (4, 12288, '<T2>')]
 ```
-
-在运行创建模板的程序前，设置文件路径。
-
-```sh
-export AGENT_SANDBOX_TEMPLATE_PROFILES_FILE="$PWD/profiles.json"
-```
-
-上例会创建五档，默认仍是 1 核、2048 MB。文件中的规格与默认档或内置档重复时只建一次。修改文件只影响之后创建的模板。查询模板、启动实例或删除模板时都不需要这个文件。
 
 ## 选择规格
 
-SDK 选好规格后提交创建，由云服务判断该档能否启动。需要查看构建状态时，用 `Template.get_info` 读取该档的 `p.status.state`。
+等 4 核、12288 MB 档的构建状态为 `ready` 后，传默认档的 `template_id` 和所需规格。SDK 会查到这档的真实 ID，用它启动实例。
 
 ```python
-sb = client.Sandbox.create(team_id=team_id, template_id=template_id, cpu=4, memory_size=8192)
+sb = client.Sandbox.create(team_id=team_id, template_id=template_id, cpu=4, memory_size=12288)
 try:
     print(sb.result.sandbox.template_id)  # 默认档的模板 ID
     print(sb.commands.run("echo ready").stdout, end="")
@@ -64,8 +65,8 @@ finally:
 | 输入 | 结果 |
 | --- | --- |
 | 省略 `cpu` 和 `memory_size` | 有模板读取权限时使用默认档，本例为 1 核、2048 MB。只有 Team Key 且直接传模板 ID 时，使用该 ID 对应的规格 |
-| 两项都传 | 使用同时匹配两个值的规格 |
-| 只传一项 | 使用唯一匹配的规格。有多个匹配或没有匹配时抛出 `ValueError`，并列出可选组合 |
+| 两项都传 | 按 CPU 和内存查找同一档，使用该档的真实模板 ID。没有这个组合时抛出 `ValueError` |
+| 只传一项 | 立即抛出 `ValueError`，不会查询模板或创建实例 |
 | 按 `snapshot_name` 恢复 | 沿用快照原规格。指定 CPU 或内存会抛出 `ValueError` |
 
 按名称或按 ID 指定规格，需要该 Team 的模板读取权限。使用 Team Key 直接启动默认档时，传创建结果中的 `result.template.template_id`。创建实例时，`metadata` 的 `abx:profile-default`、`abx:profile-physical`、`abx:profile-name` 为保留键。
@@ -75,14 +76,14 @@ finally:
 | 查询各档 | `client.Template.get_info(template_id, team_id=team_id).template.profiles`。可传该模板任一档的 ID |
 | 列出模板 | `client.Template.list(team_id=team_id).next_items()`。多规格模板按默认档显示一行。带用户标签筛选时，各档都须可见并匹配 |
 | 更新配置 | `client.Template.update(template_id, team_id=team_id, build_config={"image": image})` 更新各档的镜像。每档保留已有 CPU 和内存 |
-| 筛选实例 | `client.Sandbox.list(team_id=team_id, template_id=template_id).next_items()` 返回从该模板直接启动的实例，固定规格和多规格均可筛选。缺少某档的真实 ID 时，取页抛出 `TemplateOperationIncomplete`。每次读取一页。当前页可为空，`pages.has_next` 仍可为 `True`。候选实例的来源无法确认时，取页抛出 `PreviewUnsupportedError` |
+| 筛选实例 | `client.Sandbox.list(team_id=team_id, template_id=template_id).next_items()` 返回从该模板直接启动的实例，固定规格和多规格均可筛选。缺少某档的真实 ID 时，取页抛出 `TemplateOperationIncomplete`。每次读取一页。当前页可为空，`pages.has_next` 仍可为 `True`。服务返回的信息不足以判断某台实例是否匹配时，取页抛出 `PreviewUnsupportedError` |
 | 删除模板 | `client.Template.delete(template_id, team_id=team_id)`。单规格只删传入的 ID。多规格可传其中任一档的 ID，SDK 删除同一次创建的各档，默认档最后删。传入的 ID 不存在或无权读取时，直接抛出查询错误 |
 
 异步方法使用 `client.AsyncTemplate`、`client.AsyncSandbox`。分页用 `await pages.next_items()`。
 
 ## 调用和实际返回
 
-以下为杭州同一次调用过程的返回字段。示例用 `<T1>` 至 `<T4>` 代替模板 ID，`<S1>` 代替实例 ID。`image` 是可拉取的 Linux 镜像，`tags` 是本次创建时设置的资源标签。
+以下是在杭州使用内置规格时，同一次调用过程的返回字段。示例用 `<T1>` 至 `<T4>` 代替模板 ID，`<S1>` 代替实例 ID。`image` 是可拉取的 Linux 镜像，`tags` 是本次创建时设置的资源标签。
 
 | Python 调用 | 读取的字段和实际值 |
 | --- | --- |
@@ -134,9 +135,9 @@ except TemplateOperationIncomplete as exc:
 | 创建多规格模板 | `sandbox:ListTemplates`、`sandbox:CreateTemplate` |
 | 创建部分失败后清理已确认创建的档 | `sandbox:DeleteTemplate` |
 | 列出模板、按共同标签筛选 | `sandbox:ListTemplates` |
-| 按模板名启动实例 | `sandbox:ListTemplates`。指定了 CPU 或内存，但列表缺少对应值时，还需 `sandbox:GetTemplate` |
+| 按模板名启动实例 | `sandbox:ListTemplates`。指定规格且列表缺少 CPU 或内存时，还需 `sandbox:GetTemplate` |
 | 按固定模板 ID 选规格或筛选实例 | `sandbox:GetTemplate` |
-| 按多规格模板 ID 查询各档、选规格或筛选实例 | `sandbox:GetTemplate`、`sandbox:ListTemplates` |
+| 按多规格模板 ID 查询各档、选规格或筛选实例（含用 `[]` 创建的默认档） | `sandbox:GetTemplate`、`sandbox:ListTemplates` |
 | 更新或删除多规格模板 | 上述两个读权限，以及 `sandbox:UpdateTemplate` 或 `sandbox:DeleteTemplate` |
 | 按实例 ID 查询、重连、更新、暂停或终止 | 使用所属 Team 的 API Key，无须模板权限 |
 | 通过 RAM 查找既有 Team API Key | `sandbox:ListApiKeys`、`sandbox:DescribeApiKey` |

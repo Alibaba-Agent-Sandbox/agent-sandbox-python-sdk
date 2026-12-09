@@ -93,7 +93,11 @@ def _find_created_sandbox(sandbox, call, team, tag_key, marker):
 @pytest.mark.skipif(os.getenv("SDK_LIVE_TEMPLATE_PROFILES") != "1", reason="requires an authorized Sandbox Team and template image")
 def test_hosted_template_profiles(profile_mode, monkeypatch, request):
     prefix, call = profile_mode
-    monkeypatch.delenv("AGENT_SANDBOX_TEMPLATE_PROFILES_FILE", raising=False)
+    default_size = (2, 4096) if prefix else (1, 2048)
+    configured = [{"cpu": 4, "memory_size": 12288}]
+    if prefix:
+        configured.append({"cpu": 2, "memory_size": 4096})
+    monkeypatch.setenv("AGENT_SANDBOX_TEMPLATE_PROFILES", json.dumps(configured))
     team, image = os.environ["SANDBOX_TEAM_ID"], os.environ["SDK_ACCEPTANCE_TEMPLATE_IMAGE"]
     config = {"endpoint": os.getenv("SANDBOX_POP_ENDPOINT", "sandbox.cn-hangzhou.aliyuncs.com")}
     if endpoint := os.getenv("SANDBOX_ENDPOINT"):
@@ -107,8 +111,8 @@ def test_hosted_template_profiles(profile_mode, monkeypatch, request):
     tag_key, marker = "sdk-profile-test", uuid.uuid4().hex[:10]
     name = "ms" + marker
     tags = [{"tag_key": tag_key, "tag_value": marker}]
-    sizes = {(1, 2048), (2, 4096), (4, 8192), (8, 16384)}
-    names = {f"abx_{name}_{cpu}_{mb}" + ("_d" if (cpu, mb) == (1, 2048) else "") for cpu, mb in sizes}
+    sizes = {default_size, (4, 12288)}
+    names = {f"abx_{name}_{cpu}_{mb}" + ("_d" if (cpu, mb) == default_size else "") for cpu, mb in sizes}
     ids = {}  # Physical IDs and names from this run’s create receipts.
     default_id = sandbox_id = None
     def cleanup_templates():
@@ -166,14 +170,15 @@ def test_hosted_template_profiles(profile_mode, monkeypatch, request):
     request.addfinalizer(cleanup_sandbox)
     try:
         created = call(template.create(name, team_id=team, build_config={"image": image},
-                                       runtime_config={"cpu": 1, "memory_size": 2048, "allow_internet_access": True},
+                                       runtime_config={"cpu": default_size[0], "memory_size": default_size[1],
+                                                       "allow_internet_access": True},
                                        resource_tags=tags))
         ids.update((p.template_id, p.cloud_name) for p in created.template.profiles if isinstance(p.template_id, str) and p.template_id)
         assert isinstance(created.template.template_id, str) and created.template.template_id
         default_id = created.template.template_id
-        ids[default_id] = f"abx_{name}_1_2048_d"
+        ids[default_id] = f"abx_{name}_{default_size[0]}_{default_size[1]}_d"
         received = {(p.cpu, p.memory_size): p.template_id for p in created.template.profiles}
-        assert received.keys() == sizes and received[1, 2048] == default_id and len(ids) == len(sizes)
+        assert received.keys() == sizes and received[default_size] == default_id and len(ids) == len(sizes)
         assert all(p.operation_state == "done" and p.status is UNSET for p in created.template.profiles)
         labels = {p.template_id: f"<T{i}>" for i, p in enumerate(created.template.profiles, 1)}
         assert labels[default_id] == "<T1>"
@@ -184,6 +189,7 @@ def test_hosted_template_profiles(profile_mode, monkeypatch, request):
     except TemplateOperationIncomplete as exc:
         ids.update((p.template_id, p.cloud_name) for p in exc.members if isinstance(p.template_id, str) and p.template_id)
         raise
+    monkeypatch.delenv("AGENT_SANDBOX_TEMPLATE_PROFILES")
 
     deadline = time.monotonic() + 300
 
@@ -210,7 +216,7 @@ def test_hosted_template_profiles(profile_mode, monkeypatch, request):
     response = wait_ready(default_id)
     info = response.template
     profiles = {(p.cpu, p.memory_size): p for p in info.profiles}
-    chosen = profiles[4, 8192].template_id
+    chosen = profiles[4, 12288].template_id
     assert chosen != default_id
     _observed("Template.get_info", response, ids_match_create=True, template={"template_id": labels[info.template_id], "profiles": [
         {"template_id": labels[p.template_id], "cpu": p.cpu, "memory_size": p.memory_size, "state": p.status.state}
@@ -227,7 +233,7 @@ def test_hosted_template_profiles(profile_mode, monkeypatch, request):
     assert listed == [(name, default_id)]
 
     try:
-        sb = call(sandbox.create(team_id=team, template_id=default_id, cpu=4, memory_size=8192,
+        sb = call(sandbox.create(team_id=team, template_id=default_id, cpu=4, memory_size=12288,
                                  metadata={tag_key: marker}, network={"allow_public_traffic": False}, timeout=180))
     except CloudApiError as exc:
         sandbox_id = getattr(exc, "sandbox_id", None)
@@ -243,7 +249,7 @@ def test_hosted_template_profiles(profile_mode, monkeypatch, request):
     fresh = call(read_sandbox.connect(sandbox_id, team_id=team))
     observed = call(fresh.get_info())
     # The instance response reports MiB. Verify the allocated size independently of template selection.
-    assert (observed.sandbox_id, observed.cpu, observed.extra_fields["memoryMB"]) == (sandbox_id, 4, 8192)
+    assert (observed.sandbox_id, observed.cpu, observed.extra_fields["memoryMB"]) == (sandbox_id, 4, 12288)
     assert observed.metadata[tag_key] == marker
     command = call(fresh.commands.run("printf ready"))
     assert (command.stdout, command.exit_code) == ("ready", 0)

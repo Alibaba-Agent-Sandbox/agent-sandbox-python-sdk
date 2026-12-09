@@ -94,12 +94,12 @@ asyncio.run(main())
 
 | 参数 | 类型 | 是否必填 | 说明 |
 | --- | --- | --- | --- |
-| `template_id` | `str` | 非必填 | 已就绪模板的 ID。有模板读取权限时，多规格可填其中任一档的 ID。只有 Team Key 且省略规格时，按填写的 ID 启动。省略规格时也可填写实例服务接受的模板标识 |
+| `template_id` | `str` | 非必填 | 已就绪模板的 ID。指定规格时，可填任一档的 ID，SDK 查询模板并以匹配 CPU、内存那档的真实 ID 启动。只有 Team Key 且省略规格时，按填写的 ID 启动 |
 | `team_id` | `str` | 必填 | Team ID |
-| `template_name` | `str` | 非必填 | 当前 Team 内唯一的普通模板名。多规格模板填写创建时的公开名称。按名称查找需要 `sandbox:ListTemplates`。指定了 CPU 或内存，但列表缺少对应值时，还需 `sandbox:GetTemplate` |
+| `template_name` | `str` | 非必填 | 当前 Team 内唯一的普通模板名。多规格模板填写创建时的公开名称。按名称查找需要 `sandbox:ListTemplates`。指定规格且列表缺少 CPU 或内存时，还需 `sandbox:GetTemplate` |
 | `snapshot_name` | `str` | 非必填 | 使用 `TeamName/name[:tag]`。无法覆盖源实例的环境变量、挂载卷、VPC 或身份配置 |
-| `cpu` | `int` 或 `float` | 非必填 | 本次实例的 vCPU 核数，正整数或表示整核的浮点数。传一项时须唯一匹配一档 |
-| `memory_size` | `int` | 非必填 | 本次实例的内存（MB），1 至 2,147,483,647。同时填 CPU、内存时须匹配同一档。两项都省略时使用模板默认规格。按快照创建不能指定规格 |
+| `cpu` | `int` 或 `float` | 非必填 | 本次实例的 vCPU 核数，正整数或表示整核的浮点数。与 `memory_size` 同时填写或同时省略，只填一项会抛出 `ValueError` |
+| `memory_size` | `int` | 非必填 | 本次实例的内存（MB），1 至 2,147,483,647。与 `cpu` 同时填写时须匹配模板的同一档。按快照创建时两项都应省略 |
 | `timeout` | `int` | 非必填 | 实例运行时限，0 至 604800 秒。传 0 使用服务默认值，1 至 59 秒按 60 秒计算 |
 | `on_timeout` | `str` | 非必填 | 到期动作。默认 `"kill"`，终止实例。`"pause"` 保存内存和文件系统，要求模板支持完整暂停 |
 | `auto_resume` | `bool` | 非必填 | 默认 `False`。传 `True` 时须同时传 `on_timeout="pause"`，访问已完整暂停的实例可触发恢复。已终止的实例无法恢复 |
@@ -675,7 +675,7 @@ CloudApiError 503 503
 
 ## Template
 
-创建多档后，可从同一次返回取出每档的真实 ID。[多规格模板的调用和实际返回](template-profiles.md#调用和实际返回)
+创建多档后，可从同一次返回取出每档的真实 ID。创建时可用 `AGENT_SANDBOX_TEMPLATE_PROFILES` 替换内置三档，`runtime_config` 中填写的默认档始终保留。[自定义规格](template-profiles.md#自定义规格) · [调用和实际返回](template-profiles.md#调用和实际返回)
 
 ### `Template.create`
 
