@@ -32,7 +32,7 @@
 
 本次实际查询了既有 Team Key 的详情并使用该 Team 身份启动实例。客户端自签发后直接按该 ID 复查、签名前凭据错误可再次尝试，以及丢回执禁止再次签发，均有本地 HTTP 回归。本次没有签发新的长期 Team Key。普通列表在并发写入时出现短页的服务含义、HTTP 200 业务拒绝的写入副作用，都没有新的云端保证。
 
-### 逐项执行全部 25 个数据方法
+### 流式调用修复前的逐项数据测试
 
 在杭州实例内用 Python 3.13.13 安装同一 wheel，核对包内模块后，通过公网 HTTPS 访问该实例的 `envd 0.6.1`。另从工作站用 Python 3.12.15 测试同一版本的 envd。每项都执行了准备、目标方法和结果断言。两个地点各自使用独立的测试实例，最后均删除并独立查回 404。
 
@@ -42,3 +42,16 @@
 | 工作站复用客户端 | 4/25 | 5/25 | 1/9 | 1/8 |
 
 杭州的 `commands.run("printf worked")` 返回 `CommandResult(stderr='', stdout='worked', exit_code=0, error=None)`，文件读取返回 `bytearray(b'data\x00\xff')`。签名文件 URL 在受保护实例上只带 URL 返回 403，附实例令牌的上传、下载均返回 200。工作站运行中后台命令流及后续调用出现超时、取消或连接错误，部分用例在准备阶段中断。两处结果单独保留，故障原因尚未确定。[每项实际返回与失败位置](2026-12-09-preview-python-data.json) · [逐项输入及断言](../../../tests/live/envd_methods.py) · [工作站问题 #30](https://github.com/Alibaba-Agent-Sandbox/agent-sandbox-python-sdk/issues/30)
+
+## 最终制品的工作站和杭州复测
+
+修复后的 wheel SHA-256 为 `ed9e8fa71f993f209c61ae3c79100281f3ad73bf7f06a7a3ee803d0fad8ea7c1`，运行时代码为 `b15a1535097c4ad3a4cabc6134592c2514d7a2ab`。工作站和杭州实例内的安装均逐一核对 27 个模块的字节。工作站使用 Python 3.12.15，杭州使用 Python 3.13.13；两地用同一受保护实例的真实 ID 和令牌，连接其公开 HTTPS 路由。云内进程只接收该实例的 envd 身份。
+
+| 运行位置 | 同步数据方法 | 异步数据方法 | 同步句柄方法 | 异步句柄方法 |
+| --- | --- | --- | --- | --- |
+| 工作站 | 25/25 | 25/25 | 8/8 | 7/7 |
+| 杭州地域内 | 25/25 | 25/25 | 8/8 | 7/7 |
+
+另外，本地模型 `WriteInfo.from_dict` 在四组中均通过。`commands.run("printf worked")` 实际返回 `CommandResult(stderr='', stdout='worked', exit_code=0, error=None)`。文件读回 `bytearray(b'data\x00\xff')`。同步、异步省略 `domain`、显式传入该实例的可信地址时，`is_running()` 返回 `True`，`commands.run("printf f11-ready")` 的 stdout 为 `f11-ready`、退出码 `0`。同一制品另行通过了杭州多规格模板的同步和异步正常流程。实例和模板清理后按各自 ID 独立查询均为 404。
+
+同一工作站、同一实例、四个独立进程的对照采用相同的前台命令、后台命令、列表、文件和清理操作。在默认传输配置下，同步和异步各通过 3/7，后台命令仍运行时 `commands.list` 均在约 5 秒超时。只把流式 RPC 预先分到独立 HTTP/1.1 池，两个模式都通过 7/7。该对照同时改变了流使用的协议和连接池，未观测云网关设置。对照与新制品逐方法的实际返回分别保存。[最终制品、逐方法结果及清理](2026-12-09-preview-regional-streams.json)
