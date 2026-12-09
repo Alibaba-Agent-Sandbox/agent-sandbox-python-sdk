@@ -30,13 +30,27 @@ for p in info.profiles:
 
 本例的默认档为 1 核、2048 MB，另外三档为 2 核、4096 MB，4 核、8192 MB 和 8 核、16384 MB。未配置额外规格时，默认档与内置规格重复就只创建三档。每档各占一个模板配额，分别构建。只填 CPU、只填内存或两项都省略时，仍创建单个模板。Layer 独立管理。
 
-要增加规格，在创建前将 `AGENT_SANDBOX_TEMPLATE_PROFILES_FILE` 设为 UTF-8 JSON 文件的路径，例如文件内容为 `[{"cpu": 4, "memory_size": 12288}]`。相同组合只建立一次。查询、启动和删除可直接使用模板 ID，无须再提供文件。
-
 在控制台，示例的默认档名为 `abx_reports_1_2048_d`，4 核档名为 `abx_reports_4_8192`。每个生成的名称最长 36 字符。多规格模板最多可传 18 个自定义资源标签。`abx-profile-set` 和 `abx-profile-sizes` 为 SDK 保留的标签键。规格清单（如 `1x2048.2x4096.4x8192.8x16384`）最长 128 字符。
+
+### 增加自定义规格
+
+例如要增加 4 核、12288 MB，将以下内容保存为 UTF-8 文件 `profiles.json`。数组中每项填写 `cpu`（正整数，单位核）和 `memory_size`（正整数，单位 MB）。
+
+```json
+[{"cpu": 4, "memory_size": 12288}]
+```
+
+在运行创建模板的程序前，设置文件路径。
+
+```sh
+export AGENT_SANDBOX_TEMPLATE_PROFILES_FILE="$PWD/profiles.json"
+```
+
+上例会创建五档，默认仍是 1 核、2048 MB。文件中的规格与默认档或内置档重复时只建一次。修改文件只影响之后创建的模板。查询模板、启动实例或删除模板时都不需要这个文件。
 
 ## 选择规格
 
-所选档的 `p.status.state` 为 `"ready"` 时即可启动。创建成功只表示各档已取得模板 ID，构建状态请用 `Template.get_info` 查询。
+SDK 选好规格后提交创建，由云服务判断该档能否启动。需要查看构建状态时，用 `Template.get_info` 读取该档的 `p.status.state`。
 
 ```python
 sb = client.Sandbox.create(team_id=team_id, template_id=template_id, cpu=4, memory_size=8192)
@@ -49,20 +63,20 @@ finally:
 
 | 输入 | 结果 |
 | --- | --- |
-| 省略 `cpu` 和 `memory_size` | 使用模板的默认档，本例为 1 核、2048 MB |
+| 省略 `cpu` 和 `memory_size` | 有模板读取权限时使用默认档，本例为 1 核、2048 MB。只有 Team Key 且直接传模板 ID 时，使用该 ID 对应的规格 |
 | 两项都传 | 使用同时匹配两个值的规格 |
 | 只传一项 | 使用唯一匹配的规格。有多个匹配或没有匹配时抛出 `ValueError`，并列出可选组合 |
 | 按 `snapshot_name` 恢复 | 沿用快照原规格。指定 CPU 或内存会抛出 `ValueError` |
 
-按名称或按任一成员 ID 选档，需要该 Team 的模板读取权限。只有 Team API Key 时，省略规格可以直接从已知的物理模板 ID 启动；需要默认档时，传创建结果中的 `result.template.template_id`。创建实例时，`metadata` 的 `abx:profile-default`、`abx:profile-physical`、`abx:profile-name` 为保留键。
+按名称或按 ID 指定规格，需要该 Team 的模板读取权限。使用 Team Key 直接启动默认档时，传创建结果中的 `result.template.template_id`。创建实例时，`metadata` 的 `abx:profile-default`、`abx:profile-physical`、`abx:profile-name` 为保留键。
 
 | 操作 | 用法 |
 | --- | --- |
-| 查询各档 | `client.Template.get_info(template_id, team_id=team_id).template.profiles`。可传任一仍可见的原始成员 ID |
+| 查询各档 | `client.Template.get_info(template_id, team_id=team_id).template.profiles`。可传该模板任一档的 ID |
 | 列出模板 | `client.Template.list(team_id=team_id).next_items()`。多规格模板按默认档显示一行。带用户标签筛选时，各档都须可见并匹配 |
 | 更新配置 | `client.Template.update(template_id, team_id=team_id, build_config={"image": image})` 更新各档的镜像。每档保留已有 CPU 和内存 |
 | 筛选实例 | `client.Sandbox.list(team_id=team_id, template_id=template_id).next_items()` 返回从该模板直接启动的实例，固定规格和多规格均可筛选。缺少某档的真实 ID 时，取页抛出 `TemplateOperationIncomplete`。每次读取一页。当前页可为空，`pages.has_next` 仍可为 `True`。候选实例的来源无法确认时，取页抛出 `PreviewUnsupportedError` |
-| 删除模板 | `client.Template.delete(template_id, team_id=team_id)` 删除当前能核实的各档，默认档最后删。已删除的物理 ID 再查详情会得到 404 |
+| 删除模板 | `client.Template.delete(template_id, team_id=team_id)`。单规格只删传入的 ID。多规格可传其中任一档的 ID，SDK 删除同一次创建的各档，默认档最后删。传入的 ID 不存在或无权读取时，直接抛出查询错误 |
 
 异步方法使用 `client.AsyncTemplate`、`client.AsyncSandbox`。分页用 `await pages.next_items()`。
 
@@ -105,7 +119,7 @@ except TemplateOperationIncomplete as exc:
 | `unknown` | 写请求可能已经生效。按已确认的原始 ID 检查资源，避免重复创建 |
 | `missing` | 目前看不到这一档。无法据此判断是否曾经创建或已被删除 |
 | 创建返回了 ID，构建状态为 `building` 或 `error` | `building` 可用原 ID 继续查询。`error` 表示构建失败，原因见 `p.status.reason` |
-| 仅部分档删除成功 | 用仍可见的成员 ID 查询。仅凭列表中缺少某档无法确认它已删除，请用此前记录的真实 ID 核实。需要单独清理某档时，在控制台按该 ID 操作。如果最后一次删除默认档的请求丢失回执，默认档也可能已经删除 |
+| 仅部分档删除成功 | 从 `exc.members` 查看哪一档已删、哪一档失败。可用尚未删除的默认档 ID 查询其余各档。列表缺项时，可用该档原 ID 核实。需要单独清理一档时，可在控制台按该 ID 操作 |
 
 默认档创建被服务拒绝时，直接抛出服务错误。其他档部分创建失败时，SDK 尝试删除这次已确认创建的档。每档的 `cleanup_state` 表示清理成功（`done`）、被拒（`failed`）或结果未知（`unknown`），`cleanup_error` 保留服务错误。仍有其他档可能存在时保留默认档。更新遇错停止，先前已成功的修改保留。异步调用在已经提交模板写入后被取消时，`TemplateOperationIncomplete` 携带各档结果，原因为 `asyncio.CancelledError`。
 

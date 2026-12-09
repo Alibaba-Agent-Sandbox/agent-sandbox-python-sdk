@@ -2,6 +2,7 @@
 
 | Task | Current entry |
 | --- | --- |
+| Template deletion by ID, selected Sandbox size and the optional JSON file | [Documentation decision](notes/implemented/process/2026-12-09-template-profile-guide.md), [verification](evidence/verify/2026-12-09-template-profile-guide.md) |
 | Multi-size template operations in preview | [Implementation](notes/implemented/feature/2026-12-09-preview-template-profiles.md), [installed wheel and regional calls](evidence/verify/2026-12-09-preview-template-profiles.md) |
 | Template selection and instance-only permissions | [Shared design](design/多规格模板与批量操作设计.md), [scope decision](notes/proposed/architecture/2026-12-09-template-selection-scope.md), [review](evidence/verify/2026-12-09-template-selection-scope.md) |
 | Preview control resource scope | [Decision](notes/implemented/feature/2026-12-09-preview-control-scope.md), [verification](evidence/verify/2026-12-09-preview-control-scope.md) |

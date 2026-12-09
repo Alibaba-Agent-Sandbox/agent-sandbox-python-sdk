@@ -94,7 +94,7 @@ asyncio.run(main())
 
 | 参数 | 类型 | 是否必填 | 说明 |
 | --- | --- | --- | --- |
-| `template_id` | `str` | 非必填 | 已就绪模板的 ID。有模板读取权限时，多规格模板可填任一仍可见的档位 ID。只有 Team Key 且省略规格时，按填写的物理 ID 启动。省略规格时也可填写实例服务接受的模板标识 |
+| `template_id` | `str` | 非必填 | 已就绪模板的 ID。有模板读取权限时，多规格可填其中任一档的 ID。只有 Team Key 且省略规格时，按填写的 ID 启动。省略规格时也可填写实例服务接受的模板标识 |
 | `team_id` | `str` | 必填 | Team ID |
 | `template_name` | `str` | 非必填 | 当前 Team 内唯一的普通模板名。多规格模板填写创建时的公开名称。按名称查找需要 `sandbox:ListTemplates`。指定了 CPU 或内存，但列表缺少对应值时，还需 `sandbox:GetTemplate` |
 | `snapshot_name` | `str` | 非必填 | 使用 `TeamName/name[:tag]`。无法覆盖源实例的环境变量、挂载卷、VPC 或身份配置 |
@@ -901,7 +901,7 @@ print([{"template_id": t.template_id, "name": t.name, "template_type": t.templat
 
 | 参数 | 类型 | 是否必填 | 说明 |
 | --- | --- | --- | --- |
-| `template_id` | `str` | 必填 | 普通模板或 Layer 模板的 ID。多规格模板可用任一仍可见的原始成员 ID 查询各档，需要 `sandbox:GetTemplate` 和 `sandbox:ListTemplates` 权限。已删除 ID 返回 404 |
+| `template_id` | `str` | 必填 | 普通模板或 Layer 模板的 ID。多规格可传其中任一档的 ID 查询各档，需要 `sandbox:GetTemplate` 和 `sandbox:ListTemplates` 权限。已删除的 ID 返回 404 |
 | `team_id` | `str` | 必填 | Team ID |
 | `request_timeout` | `float / None` | 非必填 | 本次请求的超时秒数 |
 | `api_headers` | `dict[str, str] / None` | 非必填 | 附加请求头 |
@@ -1010,7 +1010,7 @@ TemplateGetResult {'template_id': '<template-id>', 'state': 'ready', 'memory_siz
 
 | 参数 | 类型 | 是否必填 | 说明 |
 | --- | --- | --- | --- |
-| `template_id` | `str` | 必填 | 普通模板 ID。多规格模板可用任一仍可见的成员 ID 更新所有档。固定规格需要 `sandbox:GetTemplate`、`sandbox:UpdateTemplate`，多规格还需 `sandbox:ListTemplates` |
+| `template_id` | `str` | 必填 | 普通模板 ID。多规格可传其中任一档的 ID 更新所有档。固定规格需要 `sandbox:GetTemplate`、`sandbox:UpdateTemplate`，多规格还需 `sandbox:ListTemplates` |
 | `team_id` | `str` | 必填 | Team ID |
 | `runtime_config` | `TemplateRuntimeUpdateConfig` | 非必填 | 只传要修改的字段，其余保留原值。配置和内部字段均不接受 `None`。传 `{"allowed_vpcs": []}` 可清空入站 VPC 列表 |
 | `runtime_config["cpu"]` | `int` 或 `float` | 非必填 | 仅单规格模板可修改。新的 vCPU 核数，至少 1 核，只支持整核，例如 `4` 或 `4.0` |
@@ -1069,11 +1069,13 @@ TemplateUpdateResult {'template_id': '<template-id>'}
 
 ### `Template.delete`
 
+单规格只删除传入的 ID。多规格可传其中任一档的 ID，SDK 删除同一次创建的各档，默认档最后删。传入的 ID 不存在或无权读取时，直接抛出查询错误。
+
 **入参**
 
 | 参数 | 类型 | 是否必填 | 说明 |
 | --- | --- | --- | --- |
-| `template_id` | `str` | 必填 | 要删除的模板 ID。多规格模板可用任一仍可见的成员 ID。删除当前可核实的各档，默认档最后删除。部分失败抛出 `TemplateOperationIncomplete`，逐档结果见 `exc.members`。删除需要 `sandbox:GetTemplate`、`sandbox:DeleteTemplate`，多规格还需 `sandbox:ListTemplates`。仍被引用的 Layer 可能无法删除 |
+| `template_id` | `str` | 必填 | 要删除的模板 ID。需要 `sandbox:GetTemplate`、`sandbox:DeleteTemplate`，多规格还需 `sandbox:ListTemplates`。仍被引用的 Layer 可能无法删除 |
 | `team_id` | `str` | 必填 | Team ID |
 | `request_timeout` | `float / None` | 非必填 | 本次请求的超时秒数 |
 | `api_headers` | `dict[str, str] / None` | 非必填 | 附加请求头 |
