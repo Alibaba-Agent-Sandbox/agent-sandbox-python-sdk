@@ -57,7 +57,7 @@ finally:
 | --- | --- |
 | 查询各档 | `client.Template.get_info(template_id, team_id=team_id).template.profiles`。可传任一仍可见的原始成员 ID |
 | 列出模板 | `client.Template.list(team_id=team_id).next_items()`。多规格模板按默认档显示一行。带用户标签筛选时，各档都须可见并匹配 |
-| 获取某档的物理 ID | `client.Template.resolve_id(template_id, team_id=team_id, cpu=4, memory_size=8192)`。预热池和模板缓存按该 ID 操作 |
+| 获取某档的物理 ID | `client.Template.resolve_id(template_id, team_id=team_id, cpu=4, memory_size=8192)` |
 | 更新配置 | `client.Template.update(template_id, team_id=team_id, build_config={"image": image})` 更新各档的镜像。每档保留已有 CPU 和内存 |
 | 筛选实例 | `client.Sandbox.list(team_id=team_id, template_id=template_id).next_items()` 返回该多规格模板启动的实例。每次读取一页。当前页可为空，`pages.has_next` 仍可为 `True`。候选实例的来源无法确认时，取页抛出 `PreviewUnsupportedError` |
 | 重连实例 | `client.Sandbox.connect(sandbox_id, team_id=team_id)`。省略规格，直接连接同一个实例。无法核实原模板时，查询和重连保留服务返回的来源 |

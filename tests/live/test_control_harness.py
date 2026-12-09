@@ -15,17 +15,18 @@ spec.loader.exec_module(probe)
 
 
 @pytest.mark.parametrize(("error", "failed", "verdict"), [
-    (probe.PreviewUnsupportedError("DescribeWarmPool", "unsupported"), True, "PREVIEW_REFUSAL"),
-    (probe.CloudApiError(status_code=404, code="WarmPoolNotFound"), False, "RESOURCE_NOT_CONFIGURED"),
+    (probe.PreviewUnsupportedError("GetVolume", "unsupported"), True, "PREVIEW_REFUSAL"),
+    (probe.CloudApiError(status_code=404, code="VolumeNotFound"), False, "NEGATIVE_NOT_FOUND"),
     (probe.CloudApiError(status_code=404, code="UnknownAction"), True, "CLOUD_ERROR"),
 ])
-def test_inventory_distinguishes_an_unsupported_method_from_an_unconfigured_resource(error, failed, verdict):
+def test_inventory_distinguishes_an_unsupported_method_from_an_absent_resource(error, failed, verdict):
     def get_info(**_):
         raise error
 
     report = io.StringIO()
-    calls = probe.Calls(SimpleNamespace(WarmPool=SimpleNamespace(get_info=get_info)), "sync", report)
-    asyncio.run(calls.call("WarmPool.get_info", stage="known-template-read", team_id="owned", template_id="test"))
+    calls = probe.Calls(SimpleNamespace(Volume=SimpleNamespace(get_info=get_info)), "sync", report)
+    asyncio.run(calls.call("Volume.get_info", stage="absent-fixture", want_missing=True,
+                           team_id="owned", volume_id="test"))
     assert calls.failed is failed and json.loads(report.getvalue())["verdict"] == verdict
 
 

@@ -106,8 +106,6 @@ class Calls:
                 "Quota.get_info": {"ResourceQuotaNotFound", "QuotaNotFound"},
                 "Snapshot.get_info": {"SnapshotNotFound"},
                 "Volume.get_info": {"VolumeNotFound"},
-                "WarmPool.get_info": {"WarmPoolNotFound"},
-                "TemplateCache.get_info": {"TemplateCacheNotFound"},
                 "Template.get_info": {"TemplateNotFound", "ResourceNotFound.Template"},
             }
             missing = code in not_found.get(method, set())
@@ -115,10 +113,6 @@ class Calls:
             verdict = "CLOUD_ERROR"
             if want_missing and self.absent:
                 verdict = "NEGATIVE_NOT_FOUND" if stage == "absent-fixture" else "CONFIRMED_ABSENT"
-            if stage == "known-template-read" and self.absent and method in {"TemplateCache.get_info", "WarmPool.get_info"}:
-                verdict = "RESOURCE_NOT_CONFIGURED"
-            if stage == "absent-fixture" and method == "TemplateCache.get_info" and code == "TemplateNotFound" and status == 404:
-                verdict = "NEGATIVE_MISSING_TEMPLATE"
             self.record(method, verdict, stage, http=status, code=code)
         except Exception as exc:
             self.record(method, "ASSERTION_OR_CLIENT_ERROR", stage, error=type(exc).__name__,
@@ -133,9 +127,6 @@ def valid_items(key):
 
 async def reads(calls):
     read_team = os.environ.get("SDK_ACCEPTANCE_READ_TEAM_ID")
-    read_template = os.environ.get("SDK_ACCEPTANCE_READ_TEMPLATE_ID")
-    if bool(read_team) != bool(read_template):
-        raise ValueError("Supply both read-only fixture identities together")
     teams = await calls.call("Team.list", max_results=1, check=valid_items("team_id"))
     team_id = read_team or (teams[0].team_id if teams else None)
     if team_id:
@@ -146,27 +137,20 @@ async def reads(calls):
         ("Volume", {"team_id": team_id, "max_results": 1}, "volume", "volume_id"),
         ("Template", {"team_id": team_id, "max_results": 1}, "template", "template_id"),
         ("Snapshot", {"team_id": team_id, "max_results": 1}, "snapshot", "snapshot_id"),
-        ("TemplateCache", {"team_id": team_id, "max_results": 1}, "template_cache", "template_id"),
         ("Quota", {"max_results": 1}, "quota", "tag_value"),
-        ("WarmPool", {"team_id": team_id, "max_results": 1}, "warm_pool", "template_id"),
     ):
         if group != "Quota" and not team_id:
             continue
         items = await calls.call(f"{group}.list", check=valid_items(key), **list_args)
-        if items == [] and team_id and group in {"Volume", "Snapshot", "TemplateCache", "WarmPool"}:
-            missing_id = uuid.uuid4().hex
-            if group in {"WarmPool", "TemplateCache"}:
-                missing_id = missing_id[:20]
-            negative_args = {key: missing_id, "team_id": team_id}
+        if items == [] and team_id and group in {"Volume", "Snapshot"}:
+            negative_args = {key: uuid.uuid4().hex, "team_id": team_id}
             await calls.call(f"{group}.get_info", stage="absent-fixture", want_missing=True, **negative_args)
         if items:
             item = items[0]
             expected = getattr(item, key)
             arguments = {"team_id" if group == "Quota" else key: expected}
-            if group in {"ApiKey", "Volume", "Snapshot", "Template", "TemplateCache", "WarmPool"}:
+            if group in {"ApiKey", "Volume", "Snapshot", "Template"}:
                 owner = getattr(item, "team_id", UNSET)
-                if owner is UNSET and group == "WarmPool":
-                    owner = team_id
                 if not present(owner):
                     continue
                 arguments["team_id"] = owner
@@ -178,13 +162,6 @@ async def reads(calls):
                     require(obj.team_id == team_id)
 
             await calls.call(f"{group}.get_info", check=same_identity, **arguments)
-    if read_team and read_template:
-        for group, field in (("TemplateCache", "template_cache"), ("WarmPool", "warm_pool")):
-            def check_identity(response):
-                item = getattr(response, field)
-                require(item.team_id == read_team and item.template_id == read_template)
-            await calls.call(group + ".get_info", stage="known-template-read", team_id=read_team,
-                             template_id=read_template, check=check_identity)
     if team_id:
         await calls.call("Sandbox.list", team_id=team_id, max_results=1, check=valid_items("sandbox_id"))
 

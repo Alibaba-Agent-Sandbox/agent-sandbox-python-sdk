@@ -72,8 +72,9 @@ def _snake(name):
 
 def _definitions(namespace, output):
     if namespace == "Native":
-        overrides = _native_schema.NATIVE_OUTPUT_OVERRIDES if output else _native_schema.NATIVE_INPUT_OVERRIDES
-        return {**_native_schema.SCHEMAS, **overrides}
+        if output:
+            return _native_schema.SCHEMAS
+        return {**_native_schema.SCHEMAS, **_native_schema.NATIVE_INPUT_OVERRIDES}
     definitions = SCHEMAS[namespace]
     if not output:
         return {**definitions, **TARGET_INPUT_OVERRIDES}

@@ -23,7 +23,7 @@ def show_pages(pages, fields):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("resource", choices=(
-        "teams", "templates", "keys", "volumes", "snapshots", "caches", "warm-pools", "quota", "sandboxes",
+        "teams", "templates", "keys", "volumes", "snapshots", "quota", "sandboxes",
     ))
     parser.add_argument("--endpoint", required=True, help="regional Sandbox POP endpoint")
     parser.add_argument("--team-id", default=os.environ.get("SANDBOX_TEAM_ID"),
@@ -48,10 +48,6 @@ def main():
         show_pages(client.Volume.list(team_id=team_id, max_results=20), ("volume_id", "name", "status"))
     elif args.resource == "snapshots":
         show_pages(client.Snapshot.list(team_id=team_id, max_results=20), ("snapshot_id", "name", "status"))
-    elif args.resource == "caches":
-        show_pages(client.TemplateCache.list(team_id=team_id, max_results=20), ("template_id", "status"))
-    elif args.resource == "warm-pools":
-        show_pages(client.WarmPool.list(team_id=team_id, max_results=20), ("template_id", "team_id"))
     elif args.resource == "sandboxes":
         show_pages(client.Sandbox.list(team_id=team_id, max_results=20), ("sandbox_id", "state", "template_id"))
     elif args.resource == "quota":

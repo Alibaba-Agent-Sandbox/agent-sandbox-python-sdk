@@ -52,10 +52,6 @@ from ._models import (
     TeamUpdateResult,
     TemplateBuildConfig,
     TemplateBuildUpdateConfig,
-    TemplateCacheCreateResult,
-    TemplateCacheGetResult,
-    TemplateCacheInfo,
-    TemplateCachePage,
     TemplateCreateResult,
     TemplateGetResult,
     TemplateInfo,
@@ -71,12 +67,6 @@ from ._models import (
     VolumePage,
     VolumeUpdateResult,
     VpcConfig,
-    WarmPoolCapacityPolicyOptions,
-    WarmPoolConfigInfo,
-    WarmPoolCreateResult,
-    WarmPoolGetResult,
-    WarmPoolPage,
-    WarmPoolUpdateResult,
 )
 
 
@@ -860,224 +850,6 @@ class AsyncTemplate:
         return await invoke_async(cls, "UpdateTemplate", locals())
 
 
-class TemplateCache:
-    @classmethod
-    def create(
-        cls,
-        *,
-        team_id: str,
-        template_id: str,
-        request_timeout: Optional[float] = None,
-        api_headers: Optional[Dict[str, str]] = None,
-    ) -> TemplateCacheCreateResult:
-        return invoke(cls, "CreateTemplateCache", locals())
-
-    @classmethod
-    def list(
-        cls,
-        *,
-        team_id: str,
-        template_id: Union[str, UnsetType] = UNSET,
-        status: Union[str, UnsetType] = UNSET,
-        max_results: Union[int, UnsetType] = UNSET,
-        next_token: Union[str, None, UnsetType] = UNSET,
-        request_timeout: Optional[float] = None,
-        api_headers: Optional[Dict[str, str]] = None,
-    ) -> CloudPaginator[TemplateCacheInfo, TemplateCachePage]:
-        return paginator(cls, "ListTemplateCache", locals(), asynchronous=False)
-
-    @classmethod
-    def delete(
-        cls,
-        template_id: str,
-        *,
-        team_id: str,
-        request_timeout: Optional[float] = None,
-        api_headers: Optional[Dict[str, str]] = None,
-    ) -> OperationSuccessResult:
-        return invoke(cls, "DeleteTemplateCache", locals())
-
-    @classmethod
-    def get_info(
-        cls,
-        template_id: str,
-        *,
-        team_id: str,
-        request_timeout: Optional[float] = None,
-        api_headers: Optional[Dict[str, str]] = None,
-    ) -> TemplateCacheGetResult:
-        return invoke(cls, "DescribeTemplateCache", locals())
-
-
-class AsyncTemplateCache:
-    @classmethod
-    async def create(
-        cls,
-        *,
-        team_id: str,
-        template_id: str,
-        request_timeout: Optional[float] = None,
-        api_headers: Optional[Dict[str, str]] = None,
-    ) -> TemplateCacheCreateResult:
-        return await invoke_async(cls, "CreateTemplateCache", locals())
-
-    @classmethod
-    def list(
-        cls,
-        *,
-        team_id: str,
-        template_id: Union[str, UnsetType] = UNSET,
-        status: Union[str, UnsetType] = UNSET,
-        max_results: Union[int, UnsetType] = UNSET,
-        next_token: Union[str, None, UnsetType] = UNSET,
-        request_timeout: Optional[float] = None,
-        api_headers: Optional[Dict[str, str]] = None,
-    ) -> AsyncCloudPaginator[TemplateCacheInfo, TemplateCachePage]:
-        return paginator(cls, "ListTemplateCache", locals(), asynchronous=True)
-
-    @classmethod
-    async def delete(
-        cls,
-        template_id: str,
-        *,
-        team_id: str,
-        request_timeout: Optional[float] = None,
-        api_headers: Optional[Dict[str, str]] = None,
-    ) -> OperationSuccessResult:
-        return await invoke_async(cls, "DeleteTemplateCache", locals())
-
-    @classmethod
-    async def get_info(
-        cls,
-        template_id: str,
-        *,
-        team_id: str,
-        request_timeout: Optional[float] = None,
-        api_headers: Optional[Dict[str, str]] = None,
-    ) -> TemplateCacheGetResult:
-        return await invoke_async(cls, "DescribeTemplateCache", locals())
-
-
-class WarmPool:
-    @classmethod
-    def create(
-        cls,
-        template_id: str,
-        *,
-        team_id: str,
-        capacity_policy: WarmPoolCapacityPolicyOptions,
-        request_timeout: Optional[float] = None,
-        api_headers: Optional[Dict[str, str]] = None,
-    ) -> WarmPoolCreateResult:
-        return invoke(cls, "CreateWarmPool", locals())
-
-    @classmethod
-    def list(
-        cls,
-        *,
-        team_id: str,
-        max_results: Union[int, UnsetType] = UNSET,
-        next_token: Union[str, None, UnsetType] = UNSET,
-        request_timeout: Optional[float] = None,
-        api_headers: Optional[Dict[str, str]] = None,
-    ) -> CloudPaginator[WarmPoolConfigInfo, WarmPoolPage]:
-        return paginator(cls, "ListWarmPools", locals(), asynchronous=False)
-
-    @classmethod
-    def delete(
-        cls,
-        template_id: str,
-        *,
-        team_id: str,
-        request_timeout: Optional[float] = None,
-        api_headers: Optional[Dict[str, str]] = None,
-    ) -> OperationSuccessResult:
-        return invoke(cls, "DeleteWarmPool", locals())
-
-    @classmethod
-    def get_info(
-        cls,
-        template_id: str,
-        *,
-        team_id: str,
-        request_timeout: Optional[float] = None,
-        api_headers: Optional[Dict[str, str]] = None,
-    ) -> WarmPoolGetResult:
-        return invoke(cls, "DescribeWarmPool", locals())
-
-    @classmethod
-    def update(
-        cls,
-        template_id: str,
-        *,
-        team_id: str,
-        capacity_policy: WarmPoolCapacityPolicyOptions,
-        request_timeout: Optional[float] = None,
-        api_headers: Optional[Dict[str, str]] = None,
-    ) -> WarmPoolUpdateResult:
-        return invoke(cls, "UpdateWarmPool", locals())
-
-
-class AsyncWarmPool:
-    @classmethod
-    async def create(
-        cls,
-        template_id: str,
-        *,
-        team_id: str,
-        capacity_policy: WarmPoolCapacityPolicyOptions,
-        request_timeout: Optional[float] = None,
-        api_headers: Optional[Dict[str, str]] = None,
-    ) -> WarmPoolCreateResult:
-        return await invoke_async(cls, "CreateWarmPool", locals())
-
-    @classmethod
-    def list(
-        cls,
-        *,
-        team_id: str,
-        max_results: Union[int, UnsetType] = UNSET,
-        next_token: Union[str, None, UnsetType] = UNSET,
-        request_timeout: Optional[float] = None,
-        api_headers: Optional[Dict[str, str]] = None,
-    ) -> AsyncCloudPaginator[WarmPoolConfigInfo, WarmPoolPage]:
-        return paginator(cls, "ListWarmPools", locals(), asynchronous=True)
-
-    @classmethod
-    async def delete(
-        cls,
-        template_id: str,
-        *,
-        team_id: str,
-        request_timeout: Optional[float] = None,
-        api_headers: Optional[Dict[str, str]] = None,
-    ) -> OperationSuccessResult:
-        return await invoke_async(cls, "DeleteWarmPool", locals())
-
-    @classmethod
-    async def get_info(
-        cls,
-        template_id: str,
-        *,
-        team_id: str,
-        request_timeout: Optional[float] = None,
-        api_headers: Optional[Dict[str, str]] = None,
-    ) -> WarmPoolGetResult:
-        return await invoke_async(cls, "DescribeWarmPool", locals())
-
-    @classmethod
-    async def update(
-        cls,
-        template_id: str,
-        *,
-        team_id: str,
-        capacity_policy: WarmPoolCapacityPolicyOptions,
-        request_timeout: Optional[float] = None,
-        api_headers: Optional[Dict[str, str]] = None,
-    ) -> WarmPoolUpdateResult:
-        return await invoke_async(cls, "UpdateWarmPool", locals())
-
-
 class Snapshot:
     @classmethod
     def create(
@@ -1349,10 +1121,6 @@ RESOURCE_CLASSES = {
     "AsyncSandbox": AsyncSandbox,
     "Template": Template,
     "AsyncTemplate": AsyncTemplate,
-    "TemplateCache": TemplateCache,
-    "AsyncTemplateCache": AsyncTemplateCache,
-    "WarmPool": WarmPool,
-    "AsyncWarmPool": AsyncWarmPool,
     "Snapshot": Snapshot,
     "AsyncSnapshot": AsyncSnapshot,
     "Volume": Volume,

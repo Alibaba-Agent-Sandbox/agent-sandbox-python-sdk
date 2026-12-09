@@ -2,6 +2,7 @@
 
 | Task | Current entry |
 | --- | --- |
+| Preview control resource scope | [Decision](notes/implemented/feature/2026-12-09-preview-control-scope.md), [verification](evidence/verify/2026-12-09-preview-control-scope.md) |
 | Multi-size templates on the Sandbox service | [Decision](notes/implemented/feature/2026-12-08-native-template-profiles.md), [verification](evidence/verify/2026-12-08-native-template-profiles.md) |
 | Template sizing, IDs and incomplete operations | [Documentation review](notes/implemented/process/2026-12-08-template-clarity-review.md), [contract and example checks](evidence/verify/2026-12-08-template-clarity-review.md) |
 | Template CPU and memory in the preview input tables | [Documentation decision](notes/implemented/process/2026-12-08-preview-template-sizing-rows.md), [field and example checks](evidence/verify/2026-12-08-preview-template-sizing-rows.md) |

@@ -57,41 +57,6 @@
       "snapshot.resource_tags.0.tag_value": "sdk"
     }
   },
-  "TemplateCache": {
-    "payload": {
-      "code": "200",
-      "message": "success",
-      "requestId": "body-request",
-      "templateCache": {"templateID": "tpl", "teamID": "t", "status": "Success", "progress": 100}
-    },
-    "fields": {
-      "api_metadata.request_id": "body-request",
-      "template_cache.template_id": "tpl",
-      "template_cache.team_id": "t",
-      "template_cache.status": "Success",
-      "template_cache.progress": 100
-    }
-  },
-  "WarmPool": {
-    "payload": {
-      "code": "200",
-      "message": "success",
-      "requestId": "body-request",
-      "warmPool": {
-        "teamID": "t",
-        "templateID": "tpl",
-        "capacityPolicy": {"minReadySandboxes": 2},
-        "deleting": false
-      }
-    },
-    "fields": {
-      "api_metadata.request_id": "body-request",
-      "warm_pool.team_id": "t",
-      "warm_pool.template_id": "tpl",
-      "warm_pool.capacity_policy.min_ready_sandboxes": 2,
-      "warm_pool.deleting": false
-    }
-  },
   "Quota": {
     "payload": {
       "code": "200",
@@ -104,30 +69,6 @@
       "quota.tag_value": "t",
       "quota.cpu": 2,
       "quota.instance_count": 0
-    }
-  },
-  "WarmPoolStatus": {
-    "payload": {
-      "code": "200",
-      "message": "success",
-      "requestId": "body-request",
-      "warmPool": {
-        "teamID": "t",
-        "templateID": "tpl",
-        "capacityPolicy": {"minReadySandboxes": 2},
-        "deleting": false,
-        "ready": 1,
-        "preparing": 2
-      }
-    },
-    "fields": {
-      "api_metadata.request_id": "body-request",
-      "warm_pool.team_id": "t",
-      "warm_pool.template_id": "tpl",
-      "warm_pool.capacity_policy.min_ready_sandboxes": 2,
-      "warm_pool.deleting": false,
-      "warm_pool.ready": 1,
-      "warm_pool.preparing": 2
     }
   },
   "ApiKey": {
@@ -404,22 +345,6 @@
     },
     "items": "teams"
   },
-  "ListTemplateCache": {
-    "payload": {
-      "code": "200",
-      "message": "success",
-      "requestId": "body-request",
-      "templateCaches": [{"templateID": "tpl", "teamID": "t", "status": "Success", "progress": 100}]
-    },
-    "fields": {
-      "api_metadata.request_id": "body-request",
-      "template_caches.0.template_id": "tpl",
-      "template_caches.0.team_id": "t",
-      "template_caches.0.status": "Success",
-      "template_caches.0.progress": 100
-    },
-    "items": "template_caches"
-  },
   "ListVolumes": {
     "payload": {
       "code": "200",
@@ -444,29 +369,6 @@
       "volumes.0.oss_volume_config.read_only": false
     },
     "items": "volumes"
-  },
-  "ListWarmPools": {
-    "payload": {
-      "code": "200",
-      "message": "success",
-      "requestId": "body-request",
-      "warmPools": [
-        {
-          "teamID": "t",
-          "templateID": "tpl",
-          "capacityPolicy": {"minReadySandboxes": 2},
-          "deleting": false
-        }
-      ]
-    },
-    "fields": {
-      "api_metadata.request_id": "body-request",
-      "warm_pools.0.team_id": "t",
-      "warm_pools.0.template_id": "tpl",
-      "warm_pools.0.capacity_policy.min_ready_sandboxes": 2,
-      "warm_pools.0.deleting": false
-    },
-    "items": "warm_pools"
   },
   "ListTemplates": {
     "payload": {

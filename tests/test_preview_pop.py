@@ -162,64 +162,11 @@ def test_volume_restructuring_and_write_only_juicefs_token(session):
     assert len(wire.calls) == 1
 
 
-def test_cache_and_warm_pool_keep_template_identity_and_zero_capacity(session):
-    cache, cache_wire = session("TemplateCache", response({"templateCache": {"teamID": "t", "templateID": "tpl",
-                                                                             "progress": 0}}))
-    result = run(cache.get_info("tpl", team_id="t"))
-    assert (result.template_cache.template_id, result.template_cache.progress) == ("tpl", 0)
-    assert cache_wire.calls[0][1:3] == ({"templateID": "tpl"}, {"teamID": "t"})
-    pools, pool_wire = session("WarmPool", response({"warmPool": {"teamID": "t", "templateID": "tpl", "ready": 0}}))
-    pool = run(pools.get_info(team_id="t", template_id="tpl")).warm_pool
-    assert pool.template_id == "tpl" and pool.ready == 0
-    assert pool_wire.calls[0][1] == {"templateID": "tpl", "teamID": "t"}
-
-
-@pytest.mark.parametrize("wire, attr, valid", [
-    ("ready", "ready", 0),
-    ("preparing", "preparing", 0),
-    ("releasing", "releasing", 0),
-    ("capacityObservedTime", "capacity_observed_time", "2026-12-05T00:00:00Z"),
-    ("currentError", "current_error", ""),
-])
-def test_warm_pool_optional_observations_preserve_null_absence_and_values(session, wire, attr, valid):
-    identity = {"teamID": "t", "templateID": "tpl"}
-    pool, transport = session("WarmPool", *(
-        response({"warmPool": {**identity, **observation}})
-        for observation in ({wire: None}, {}, {wire: valid}, {wire: []})
-    ))
-
-    def get():
-        return run(pool.get_info("tpl", team_id="t")).warm_pool
-
-    assert getattr(get(), attr) is None
-    assert getattr(get(), attr) is UNSET
-    assert getattr(get(), attr) == valid
-    with pytest.raises(CloudResponseContractError) as error:
-        get()
-    assert error.value.field_path == "$.warmPool." + wire
-    assert len(transport.calls) == 4
-
-
-def test_warm_pool_rejects_invalid_nonnullable_fields_and_foreign_identity(session):
-    pool, _ = session("WarmPool", response({"warmPool": {
-        "teamID": "t", "templateID": "tpl", "targetCapacity": None}}),
-        response({"warmPool": {"teamID": "foreign", "templateID": "tpl", "ready": None}}))
-    with pytest.raises(CloudResponseContractError) as counter:
-        run(pool.get_info("tpl", team_id="t"))
-    assert counter.value.field_path == "$.warmPool.targetCapacity"
-    with pytest.raises(CloudResponseContractError) as foreign:
-        run(pool.get_info("tpl", team_id="t"))
-    assert foreign.value.field_path == "$.warmPool.teamID"
-
-
 @pytest.mark.parametrize("family, options, payload", [
     ("ApiKey", {"team_id": "t", "name": "k"}, {"apiKey": {"teamID": "t"}}),
     ("Team", {"name": "team"}, {"team": {}}),
     ("Volume", {"team_id": "t", "name": "work",
                 "oss_volume_config": {"bucket_name": "bucket", "endpoint": "endpoint"}}, {"volume": {"teamID": "t"}}),
-    ("TemplateCache", {"team_id": "t", "template_id": "template"}, {"templateCache": {"teamID": "t"}}),
-    ("WarmPool", {"team_id": "t", "template_id": "template",
-                  "capacity_policy": {"min_ready_sandboxes": 1}}, {"warmPool": {"templateID": "template"}}),
 ])
 def test_incomplete_resource_receipt_cannot_claim_a_successful_identity(session, family, options, payload):
     service, _ = session(family, response(payload))
@@ -242,25 +189,24 @@ def test_receipt_uses_header_id_without_inventing_body_fields(session):
     assert record.code is record.message is None
 
 
-def test_warm_pool_receipts_preserve_body_values_and_default_only_absent_fields(session):
-    body = {"warmPool": {"teamID": "t", "templateID": "tpl"}}
-    pools, _ = session("WarmPool", (200, {}, body), response(body),
+def test_receipts_preserve_body_values_and_default_only_absent_fields(session):
+    body = {"team": {"teamID": "t"}}
+    teams, _ = session("Team", (200, {}, body), response(body),
                        response({**body, "code": "200", "message": "", "requestId": "body-id"}),
                        response({**body, "requestId": ""}))
-    created = run(pools.create("tpl", team_id="t", capacity_policy={"min_ready_sandboxes": 0}))
+    created = run(teams.create(name="reports"))
     assert created.code is created.message is created.request_id is None
     assert created.api_metadata.request_id is UNSET
-    assert created.warm_pool.ready is UNSET
-    from_header = run(pools.get_info("tpl", team_id="t"))
+    from_header = run(teams.get_info("t"))
     assert (from_header.code, from_header.message, from_header.request_id) == (None, None, "request")
-    from_body = run(pools.get_info("tpl", team_id="t"))
+    from_body = run(teams.get_info("t"))
     assert (from_body.code, from_body.message, from_body.request_id) == ("200", "", "body-id")
-    assert run(pools.get_info("tpl", team_id="t")).request_id == ""
+    assert run(teams.get_info("t")).request_id == ""
 
 
-def test_cache_delete_keeps_a_header_only_acknowledgement_empty(session):
-    caches, _ = session("TemplateCache", response({}))
-    deleted = run(caches.delete("tpl", team_id="t"))
+def test_delete_keeps_a_header_only_acknowledgement_empty(session):
+    snapshots, _ = session("Snapshot", response({}))
+    deleted = run(snapshots.delete("snap", team_id="t"))
     assert deleted == {} and deleted.get("request_id") is None
     assert (deleted.code, deleted.message, deleted.request_id) == (None, None, "request")
 
@@ -272,9 +218,9 @@ def test_qos_uses_only_a_literal_the_service_reported(session):
 
 @pytest.mark.parametrize("team", ["", " "])
 def test_required_path_scope_cannot_turn_into_an_empty_native_body(session, team):
-    cache, wire = session("TemplateCache")
-    with pytest.raises(ValueError, match="team_id"):
-        run(cache.create(team_id=team, template_id="tpl"))
+    snapshots, wire = session("Snapshot")
+    with pytest.raises(ValueError, match=r"team(?:Id|_id)"):
+        run(snapshots.create("s", team_id=team))
     assert wire.calls == []
 
 
