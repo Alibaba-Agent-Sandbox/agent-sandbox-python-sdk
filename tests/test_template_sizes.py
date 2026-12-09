@@ -67,16 +67,15 @@ def test_fixed_template_selector_uses_real_team_and_does_not_send_a_write_on_mis
     def run(value):
         return asyncio.run(value) if inspect.isawaitable(value) else value
 
-    sb, template = (client.AsyncSandbox, client.AsyncTemplate) if asynchronous else (client.Sandbox, client.Template)
-    assert run(template.resolve_id("fixed", team_id="team", memory_size=4096)) == "fixed"
+    sb = client.AsyncSandbox if asynchronous else client.Sandbox
     with pytest.raises(ValueError, match="no matching"):
         run(sb.create("fixed", team_id="team", cpu=4.0))
-    assert calls == ["GetTemplate", "GetTemplate"]
+    assert calls == ["GetTemplate"]
     for opts, exc in [({"snapshot_name": "team/snap", "cpu": 2}, ValueError),
                       ({"template_id": "fixed", "memory_size": None}, TypeError)]:
         with pytest.raises(exc):
             run(sb.create(team_id="team", **opts))
-    assert calls == ["GetTemplate", "GetTemplate"]
+    assert calls == ["GetTemplate"]
 
 
 @pytest.mark.parametrize("payload", [

@@ -1,4 +1,7 @@
-"""Opt in to creating real templates and an instance in the supplied Sandbox Team."""
+"""Exercise preview template profiles against an authorized Team and image."""
+
+import asyncio
+import json
 import os
 import time
 import uuid
@@ -6,90 +9,272 @@ import uuid
 import pytest
 
 from agent_sandbox_sdk import AgentSandbox, CloudApiError, CloudResponseContractError, TemplateOperationIncomplete, UNSET
+from agent_sandbox_sdk._control import native_payload
+
+
+def _profile_ready(actual_id, expected_id, state):
+    if actual_id is not UNSET and actual_id:
+        assert actual_id == expected_id, "physical ID changed after Template.create"
+    assert state != "error", "template build failed"
+    return actual_id == expected_id and state == "ready"
+
+
+def test_profile_readiness_checks_creation_receipt():
+    assert not _profile_ready(UNSET, "accepted", "ready")
+    assert not _profile_ready("accepted", "accepted", "building")
+    assert _profile_ready("accepted", "accepted", "ready")
+    with pytest.raises(AssertionError, match="ID changed"):
+        _profile_ready("replacement", "accepted", "building")
+    with pytest.raises(AssertionError, match="build failed"):
+        _profile_ready("accepted", "accepted", "error")
+
+
+@pytest.fixture(params=["sync", "async"])
+def profile_mode(request):
+    if request.param == "sync":
+        yield "", lambda value: value
+    else:
+        loop = asyncio.new_event_loop()
+        try:
+            yield "Async", loop.run_until_complete
+        finally:
+            loop.run_until_complete(loop.shutdown_asyncgens())
+            loop.close()
+
+
+def _observed(method, receipt, **fields):
+    result = {"method": method, "return_type": type(receipt).__name__, "http": receipt.api_metadata.status_code,
+              "code": receipt.code, **fields}
+    print("PROFILE_RESULT", json.dumps(result, sort_keys=True))
+
+
+def _native(reader, action, team, template_id=None, **query):
+    path = {"templateID": template_id} if template_id else {}
+    response = reader._transport.request(
+        action, path=path, query={"teamID": team, **query}, body=UNSET, headers={}, request_timeout=20,
+    )
+    return native_payload(action, response)[1]
+
+
+def _owned_templates(reader, team, names, key, marker):
+    """Recover this run's IDs even when Create or Delete lost its response."""
+    found = {}
+    query = {"resourceTags": [{"key": key, "value": marker}], "maxResults": 100}
+    while True:
+        page = _native(reader, "ListTemplates", team, **query)
+        for row in page["templates"]:
+            if row["teamID"] == team and row["name"] in names and any(
+                tag.get("tagKey") == key and tag.get("tagValue") == marker for tag in row.get("resourceTags", [])
+            ):
+                found[row["templateID"]] = row["name"]
+        token = page.get("nextToken")
+        if not token:
+            return found
+        query["nextToken"] = token
+
+
+def _find_created_sandbox(sandbox, call, team, tag_key, marker):
+    """Use the run's unique metadata if the service accepted Create but its reply was lost."""
+    deadline = time.monotonic() + 30
+    while True:
+        pages = sandbox.list(team_id=team, state=["running"], max_results=100)
+        matching = []
+        while pages.has_next:
+            for item in call(pages.next_items()):
+                if isinstance(item.metadata, dict) and item.metadata.get(tag_key) == marker:
+                    matching.append(item.sandbox_id)
+        if len(matching) == 1:
+            return matching[0]
+        if matching or time.monotonic() >= deadline:
+            raise AssertionError(f"uncertain Sandbox.create: found {len(matching)} running instances with this run's tag")
+        time.sleep(2)
 
 
 @pytest.mark.skipif(os.getenv("SDK_LIVE_TEMPLATE_PROFILES") != "1", reason="requires an authorized Sandbox Team and template image")
-def test_hosted_template_profiles():
-    team = os.environ["SANDBOX_TEAM_ID"]
-    image = os.environ["SDK_ACCEPTANCE_TEMPLATE_IMAGE"]
-    config = {"endpoint": os.environ.get("SANDBOX_POP_ENDPOINT", "sandbox.cn-hangzhou.aliyuncs.com")}
-    if current := os.getenv("SANDBOX_ENDPOINT"):
-        config["sandbox_endpoint"] = current
+def test_hosted_template_profiles(profile_mode, monkeypatch, request):
+    prefix, call = profile_mode
+    monkeypatch.delenv("AGENT_SANDBOX_TEMPLATE_PROFILES_FILE", raising=False)
+    team, image = os.environ["SANDBOX_TEAM_ID"], os.environ["SDK_ACCEPTANCE_TEMPLATE_IMAGE"]
+    config = {"endpoint": os.getenv("SANDBOX_POP_ENDPOINT", "sandbox.cn-hangzhou.aliyuncs.com")}
+    if endpoint := os.getenv("SANDBOX_ENDPOINT"):
+        config["sandbox_endpoint"] = endpoint
     if key := os.getenv("SANDBOX_API_KEY"):
         config.update(api_key=key, api_key_team_id=team)
     client, reader = AgentSandbox(**config), AgentSandbox(**config)
-    tag = uuid.uuid4().hex[:10]
-    args = dict(team_id=team, name="ms" + tag, build_config={"image": image},
-                runtime_config={"cpu": 1, "memory_size": 2048},
-                resource_tags=[{"tag_key": "sdk-profile-test", "tag_value": tag}])
-    default_id, ids, sandbox_id = None, [], None
+    template, read_template = (getattr(c, prefix + "Template") for c in (client, reader))
+    sandbox, read_sandbox = (getattr(c, prefix + "Sandbox") for c in (client, reader))
+
+    tag_key, marker = "sdk-profile-test", uuid.uuid4().hex[:10]
+    name = "ms" + marker
+    tags = [{"tag_key": tag_key, "tag_value": marker}]
+    sizes = {(1, 2048), (2, 4096), (4, 8192), (8, 16384)}
+    names = {f"abx_{name}_{cpu}_{mb}" + ("_d" if (cpu, mb) == (1, 2048) else "") for cpu, mb in sizes}
+    ids = {}  # Physical IDs and names from this run’s create receipts.
+    default_id = sandbox_id = None
+    def cleanup_templates():
+        errors = []
+        if default_id:
+            try:
+                deleted = call(template.delete(default_id, team_id=team))
+                _observed("Template.delete", deleted, request_id_present=bool(deleted.request_id))
+            except Exception as exc:
+                errors.append(f"Template.delete: {exc}")
+        original = dict(ids)
+        try:
+            original.update(_owned_templates(reader, team, names, tag_key, marker))
+        except Exception as exc:
+            errors.append(f"listing owned templates: {exc}")
+        verified = 0
+        manually_removed = []
+        for template_id, cloud_name in sorted(original.items(), key=lambda entry: entry[1].endswith("_d")):
+            try:
+                try:
+                    row = _native(reader, "GetTemplate", team, template_id)
+                except CloudApiError as exc:
+                    if exc.status_code != 404 or exc.code != "TemplateNotFound":
+                        raise
+                else:
+                    if (row["templateID"], row["teamID"], row["name"]) != (template_id, team, cloud_name):
+                        raise AssertionError("physical template identity changed")
+                    _native(reader, "DeleteTemplate", team, template_id)
+                    manually_removed.append(cloud_name)
+                    try:
+                        _native(reader, "GetTemplate", team, template_id)
+                    except CloudApiError as exc:
+                        if exc.status_code != 404 or exc.code != "TemplateNotFound":
+                            raise
+                    else:
+                        raise AssertionError("physical template remains after deletion")
+                verified += 1
+            except Exception as exc:
+                errors.append(f"{cloud_name}: {exc}")
+        print("TEMPLATE_CLEANUP", json.dumps({"verified_404": verified, "owned_ids": len(original),
+                                              "individual_deletions": len(manually_removed)}))
+        if manually_removed:
+            errors.append(f"individual cleanup required for {manually_removed}")
+        assert not errors, errors
+
+    def cleanup_sandbox():
+        if sandbox_id:
+            call(read_sandbox.kill(sandbox_id, team_id=team))
+            with pytest.raises(CloudApiError) as stopped:
+                call(read_sandbox.get_info(sandbox_id, team_id=team))
+            assert stopped.value.status_code == 404
+
+    # Separate teardown reports cleanup even when a business assertion has also failed.
+    request.addfinalizer(cleanup_templates)
+    request.addfinalizer(cleanup_sandbox)
     try:
-        try:
-            default_id = client.Template.create(**args).template.template_id
-        except TemplateOperationIncomplete as exc:
-            default_id = exc.template_id
-            ids = [p.template_id for p in exc.members if p.template_id is not UNSET]
-            raise
-        deadline = time.monotonic() + 300
-        while True:
-            profiles = reader.Template.get_info(default_id, team_id=team).template.profiles
-            assert profiles[0].template_id == default_id
-            assert {(p.cpu, p.memory_size) for p in profiles} >= {(1, 2048), (2, 4096), (4, 8192), (8, 16384)}
-            ids = [p.template_id for p in profiles if p.template_id is not UNSET]
-            states = [p.status.state if p.status is not UNSET else None for p in profiles]
-            if all(state == "ready" for state in states):
-                break
-            assert "error" not in states and time.monotonic() < deadline, states
-            time.sleep(2)
-        chosen = client.Template.resolve_id(default_id, team_id=team, cpu=4, memory_size=8192)
-        assert chosen in ids and chosen != default_id
-        assert reader.Template.resolve_id(chosen, team_id=team) == default_id
-        assert [i.template_id for i in reader.Template.list(team_id=team, resource_tags=args["resource_tags"]).next_items()] == [default_id]
-        try:
-            sb = client.Sandbox.create(template_id=chosen, team_id=team, cpu=4, memory_size=8192,
-                                       metadata={"sdk-profile-test": tag}, network={"allow_public_traffic": False}, timeout=120)
-        except (TemplateOperationIncomplete, CloudResponseContractError) as exc:
-            sandbox_id = getattr(exc, "sandbox_id", None)
-            raise
-        sandbox_id = sb.sandbox_id
-        assert sb.result.sandbox.template_id == default_id
-        fresh = reader.Sandbox.connect(sb.sandbox_id, team_id=team)
-        info = fresh.get_info()
-        assert (info.sandbox_id, info.template_id, info.cpu) == (sb.sandbox_id, default_id, 4)
-        # The E2B instance reports MiB; 8192 MiB does not convert to an integer MB.
-        assert info.extra_fields["memoryMB"] == 8192
-        assert info.memory_size is UNSET
-        assert fresh.commands.run("printf ready").stdout == "ready"
-        for attempt in range(10):
-            pages = reader.Sandbox.list(team_id=team, template_id=chosen)
-            found = False
-            while pages.has_next and not found:
-                found = any(x.sandbox_id == sb.sandbox_id for x in pages.next_items())
-            if found:
-                break
-            if attempt == 9:
-                pytest.fail("created Sandbox was absent from the filtered list")
-            time.sleep(2)
-        client.Template.update(chosen, team_id=team, runtime_config={"allow_internet_access": False})
-        # Query each actual resource separately; the public get_info projects the default template.
-        from agent_sandbox_sdk._control import native_payload
-        for physical in ids:
-            _, row = native_payload("GetTemplate", reader._transport.request(
-                "GetTemplate", path={"templateID": physical}, query={"teamID": team},
-                body=UNSET, headers={}, request_timeout=20,
-            ))
-            assert row["templateID"] == physical and row["runtimeConfig"]["internetAccess"] is False
-    finally:
-        try:
-            if sandbox_id:
-                reader.Sandbox.kill(sandbox_id, team_id=team)
-                with pytest.raises(CloudApiError) as stopped:
-                    reader.Sandbox.get_info(sandbox_id, team_id=team)
-                assert stopped.value.status_code == 404
-        finally:
-            if default_id:
-                client.Template.delete(default_id, team_id=team)
-                for i in ids:
-                    with pytest.raises(CloudApiError) as deleted:
-                        reader.Template.get_info(i, team_id=team)
-                    assert deleted.value.status_code == 404
+        created = call(template.create(name, team_id=team, build_config={"image": image},
+                                       runtime_config={"cpu": 1, "memory_size": 2048, "allow_internet_access": True},
+                                       resource_tags=tags))
+        ids.update((p.template_id, p.cloud_name) for p in created.template.profiles if isinstance(p.template_id, str) and p.template_id)
+        assert isinstance(created.template.template_id, str) and created.template.template_id
+        default_id = created.template.template_id
+        ids[default_id] = f"abx_{name}_1_2048_d"
+        received = {(p.cpu, p.memory_size): p.template_id for p in created.template.profiles}
+        assert received.keys() == sizes and received[1, 2048] == default_id and len(ids) == len(sizes)
+        assert all(p.operation_state == "done" and p.status is UNSET for p in created.template.profiles)
+        labels = {p.template_id: f"<T{i}>" for i, p in enumerate(created.template.profiles, 1)}
+        assert labels[default_id] == "<T1>"
+        _observed("Template.create", created, template={"template_id": labels[default_id], "profiles": [
+            {"cpu": p.cpu, "memory_size": p.memory_size, "template_id": labels[p.template_id], "operation_state": p.operation_state}
+            for p in created.template.profiles
+        ]})
+    except TemplateOperationIncomplete as exc:
+        ids.update((p.template_id, p.cloud_name) for p in exc.members if isinstance(p.template_id, str) and p.template_id)
+        raise
+
+    deadline = time.monotonic() + 300
+
+    def wait_ready(lookup_id):
+        while time.monotonic() < deadline:
+            try:
+                reply = call(read_template.get_info(lookup_id, team_id=team, request_timeout=max(0.1, deadline - time.monotonic())))
+            except CloudApiError as exc:
+                if exc.status_code != 404 or exc.code != "TemplateNotFound":
+                    raise
+            else:
+                item = reply.template
+                assert (item.name, item.template_id) == (name, default_id)
+                members = {(p.cpu, p.memory_size): p for p in item.profiles}
+                assert len(item.profiles) == len(sizes) and members.keys() == sizes
+                assert {p.cloud_name for p in item.profiles} == names
+                ready = [_profile_ready(p.template_id, received[size], p.status.state if p.status is not UNSET else None)
+                         for size, p in members.items()]
+                if all(ready):
+                    return reply
+            time.sleep(min(2, max(0, deadline - time.monotonic())))
+        pytest.fail("some accepted template IDs did not become visible and ready within five minutes")
+
+    response = wait_ready(default_id)
+    info = response.template
+    profiles = {(p.cpu, p.memory_size): p for p in info.profiles}
+    chosen = profiles[4, 8192].template_id
+    assert chosen != default_id
+    _observed("Template.get_info", response, ids_match_create=True, template={"template_id": labels[info.template_id], "profiles": [
+        {"template_id": labels[p.template_id], "cpu": p.cpu, "memory_size": p.memory_size, "state": p.status.state}
+        for p in info.profiles
+    ]})
+    wait_ready(chosen)
+    pages = read_template.list(team_id=team, max_results=1, resource_tags=tags)
+    listed = []
+    while pages.has_next:
+        page = call(pages.next_items())
+        listed.extend((item.name, item.template_id) for item in page)
+        _observed("Template.list", pages.last_result, templates=[{"template_id": labels[x.template_id]} for x in page],
+                  has_next=pages.has_next)
+    assert listed == [(name, default_id)]
+
+    try:
+        sb = call(sandbox.create(team_id=team, template_id=default_id, cpu=4, memory_size=8192,
+                                 metadata={tag_key: marker}, network={"allow_public_traffic": False}, timeout=180))
+    except CloudApiError as exc:
+        sandbox_id = getattr(exc, "sandbox_id", None)
+        uncertain = (isinstance(exc, CloudResponseContractError) or exc.status_code is UNSET
+                     or exc.status_code == 408 or exc.status_code >= 500)
+        if not sandbox_id and uncertain:
+            sandbox_id = _find_created_sandbox(read_sandbox, call, team, tag_key, marker)
+        raise
+    sandbox_id = sb.sandbox_id
+    assert sb.result.sandbox.template_id == default_id
+    _observed("Sandbox.create", sb.result, return_type=type(sb).__name__,
+              sandbox={"sandbox_id": "<S1>", "template_id": labels[sb.result.sandbox.template_id]})
+    fresh = call(read_sandbox.connect(sandbox_id, team_id=team))
+    observed = call(fresh.get_info())
+    # The instance response reports MiB. Verify the allocated size independently of template selection.
+    assert (observed.sandbox_id, observed.cpu, observed.extra_fields["memoryMB"]) == (sandbox_id, 4, 8192)
+    assert observed.metadata[tag_key] == marker
+    command = call(fresh.commands.run("printf ready"))
+    assert (command.stdout, command.exit_code) == ("ready", 0)
+
+    deadline = time.monotonic() + 30
+    while True:
+        pages = read_sandbox.list(team_id=team, template_id=chosen, state=["running"], max_results=10)
+        matching = []
+        while pages.has_next:
+            page = call(pages.next_items())
+            matching.extend(page)
+            if any(item.sandbox_id == sandbox_id for item in page):
+                _observed("Sandbox.list", pages.last_result, sandboxes=[
+                    {"sandbox_id": "<S1>" if item.sandbox_id == sandbox_id else "<other>",
+                     "template_id": labels[item.template_id], "state": item.state} for item in page
+                ], has_next=pages.has_next)
+        if any(item.sandbox_id == sandbox_id for item in matching):
+            assert all(item.template_id == default_id for item in matching)
+            break
+        assert time.monotonic() < deadline, "instance absent from the filtered running list"
+        time.sleep(2)
+
+    updated = call(template.update(chosen, team_id=team, runtime_config={"allow_internet_access": False}))
+    assert updated.template.template_id == default_id
+    _observed("Template.update", updated, template={"template_id": labels[updated.template.template_id]})
+    for template_id in ids:
+        row = _native(reader, "GetTemplate", team, template_id)
+        assert row["templateID"] == template_id and row["runtimeConfig"]["internetAccess"] is False
+    print(json.dumps({
+        "Template.get_info.sizes": sorted(profiles), "Template.list.count": len(listed),
+        "Sandbox.get_info.cpu": observed.cpu, "Sandbox.get_info.memoryMB": observed.extra_fields["memoryMB"],
+        "commands.run": {"stdout": command.stdout, "exit_code": command.exit_code},
+        "Template.update.physical_ids_verified": len(ids),
+    }, sort_keys=True))

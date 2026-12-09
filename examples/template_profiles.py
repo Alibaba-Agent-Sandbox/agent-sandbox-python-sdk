@@ -9,18 +9,20 @@ from agent_sandbox_sdk import CloudResponseContractError, TemplateOperationIncom
 from _config import client_for_team
 
 
-def wait_ready(templates, template_id, team_id, seconds):
+def wait_ready(templates, template_id, team_id, cpu, memory_size, seconds):
     deadline = monotonic() + seconds
     while True:
         info = templates.get_info(template_id, team_id=team_id).template
         for member in info.profiles:
-            if member.status is not UNSET and member.status.state in ("error", "updateFailed"):
+            if (member.cpu, member.memory_size) != (cpu, memory_size) or member.status is UNSET:
+                continue
+            if member.status.state == "ready":
+                return
+            if member.status.state in ("error", "updateFailed"):
                 raise RuntimeError(f"template {member.template_id} build failed")
-        if all(p.status is not UNSET and p.status.state == "ready" for p in info.profiles):
-            return
         remaining = deadline - monotonic()
         if remaining <= 0:
-            raise TimeoutError("template builds are still pending")
+            raise TimeoutError("the selected template size did not reach ready before the timeout")
         sleep(min(3, remaining))
 
 
@@ -39,7 +41,7 @@ def main():
         template_id = result.template.template_id
         print(f"default template ID: {template_id}", flush=True)
         try:
-            wait_ready(client.Template, template_id, team_id, seconds=600)
+            wait_ready(client.Template, template_id, team_id, cpu=4, memory_size=8192, seconds=600)
             try:
                 sb = client.Sandbox.create(team_id=team_id, template_id=template_id, cpu=4, memory_size=8192, timeout=120)
             except (TemplateOperationIncomplete, CloudResponseContractError) as exc:

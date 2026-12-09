@@ -277,20 +277,20 @@ class ModelWriter:
             if name == "TemplateInfo":
                 lines.extend([
                     "    profiles: 'Union[List[TemplateProfileInfo], UnsetType]' = UNSET",
-                    "    management: 'Union[TemplateManagementInfo, UnsetType]' = UNSET",
                 ])
             if not fields:
                 lines.append("    pass")
-        exports.extend(["TemplateProfileErrorInfo", "TemplateProfileInfo", "TemplateManagementInfo"])
+        exports.extend(["TemplateProfileErrorInfo", "TemplateProfileInfo"])
         lines.extend([
             "", "", "@dataclass(frozen=True, kw_only=True)", "class TemplateProfileErrorInfo:",
-            "    code: Union[str, UnsetType] = UNSET", "    request_id: Union[str, UnsetType] = UNSET",
+            "    code: Union[str, UnsetType] = UNSET", "    message: Union[str, UnsetType] = UNSET",
+            "    request_id: Union[str, UnsetType] = UNSET",
             "", "", "@dataclass(frozen=True, kw_only=True)", "class TemplateProfileInfo:",
-            "    cpu: int", "    memory_size: int", "    template_id: Union[str, UnsetType] = UNSET",
+            "    cpu: int", "    memory_size: int", "    cloud_name: str", "    template_id: Union[str, UnsetType] = UNSET",
             "    operation_state: str", "    status: Union[PublicTemplateStatusInfo, UnsetType] = UNSET",
             "    error: Union[TemplateProfileErrorInfo, UnsetType] = UNSET",
-            "", "", "@dataclass(frozen=True, kw_only=True)", "class TemplateManagementInfo:",
-            "    state: str", "    operation_id: Union[str, UnsetType] = UNSET",
+            "    cleanup_state: Union[str, UnsetType] = UNSET",
+            "    cleanup_error: Union[TemplateProfileErrorInfo, UnsetType] = UNSET",
         ])
         lines.extend(["", "", "_WIRE_FIELDS = " + fmt(self.wires), "", "__all__ = " + fmt(sorted(exports)), ""])
         return "\n".join(lines)

@@ -108,29 +108,11 @@ def selected_size(sizes, cpu=UNSET, memory_size=UNSET):
     raise ValueError(f"no matching template profile for cpu={cpu!r}, memory_size={memory_size!r}. Available (vCPU/MB): {values}")
 
 
-def select_template(template, cpu, memory_size, *, launching=False):
-    """Select only from records delivered by the verified cloud lookup."""
-    profiles = getattr(template, "profiles", UNSET)
-    if profiles is not UNSET:
-        allowed = ("active",) if launching else ("active", "updating")
-        if template.management.state not in allowed:
-            raise ValueError(f"template is {template.management.state}")
-        if launching:
-            for item in profiles:
-                if (item.operation_state != "done" or item.status is UNSET
-                        or item.status.state != "ready"):
-                    state = "unknown" if item.status is UNSET else item.status.state
-                    raise ValueError(f"template {item.template_id} ({item.cpu} vCPU/{item.memory_size} MB) is {state}; "
-                                     "all template profiles must be ready before starting a sandbox")
-        choices = {Size(p.cpu, p.memory_size): p for p in profiles}
-        profile = choices[selected_size(list(choices), cpu, memory_size)]
-        if profile.template_id is UNSET:
-            raise ValueError("the selected template size has no confirmed ID")
-        return profile.template_id
+def check_fixed_size(template, cpu, memory_size):
     if template.template_type != "default":
         raise ValueError("only ordinary templates can start a sandbox")
     if cpu is UNSET and memory_size is UNSET:
-        return template.template_id
+        return
     runtime = template.runtime_config
     if (runtime is UNSET or (cpu is not UNSET and runtime.cpu is UNSET)
             or (memory_size is not UNSET and runtime.memory_size is UNSET)):
@@ -139,4 +121,3 @@ def select_template(template, cpu, memory_size, *, launching=False):
     if (cpu is not UNSET and runtime.cpu != cpu_count(cpu)) or (
             memory_size is not UNSET and runtime.memory_size != memory_mb(memory_size)):
         raise ValueError(f"no matching template profile. Available (vCPU/MB): {runtime.cpu}/{runtime.memory_size}")
-    return template.template_id

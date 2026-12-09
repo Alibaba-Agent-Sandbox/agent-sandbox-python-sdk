@@ -2,6 +2,8 @@
 
 | Task | Current entry |
 | --- | --- |
+| Multi-size template operations in preview | [Implementation](notes/implemented/feature/2026-12-09-preview-template-profiles.md), [installed wheel and regional calls](evidence/verify/2026-12-09-preview-template-profiles.md) |
+| Template selection and instance-only permissions | [Shared design](design/多规格模板与批量操作设计.md), [scope decision](notes/proposed/architecture/2026-12-09-template-selection-scope.md), [review](evidence/verify/2026-12-09-template-selection-scope.md) |
 | Preview control resource scope | [Decision](notes/implemented/feature/2026-12-09-preview-control-scope.md), [verification](evidence/verify/2026-12-09-preview-control-scope.md) |
 | Multi-size templates on the Sandbox service | [Decision](notes/implemented/feature/2026-12-08-native-template-profiles.md), [verification](evidence/verify/2026-12-08-native-template-profiles.md) |
 | Template sizing, IDs and incomplete operations | [Documentation review](notes/implemented/process/2026-12-08-template-clarity-review.md), [contract and example checks](evidence/verify/2026-12-08-template-clarity-review.md) |

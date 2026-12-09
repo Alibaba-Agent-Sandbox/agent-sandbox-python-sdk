@@ -41,14 +41,9 @@ def wire(monkeypatch):
 
 def client(**changes):
     args = dict(endpoint="sandbox.cn-hangzhou.aliyuncs.com", api_key="manual-key", api_key_team_id=TEAM,
-                credential=Mock(get_credential=Mock(side_effect=AssertionError("unexpected POP lookup")),
-                                get_credential_async=Mock(side_effect=AssertionError("unexpected POP lookup"))))
+                credential=Mock(get_credential=Mock(side_effect=CredentialException("no RAM credentials")),
+                                get_credential_async=Mock(side_effect=CredentialException("no RAM credentials"))))
     return AgentSandbox(**{**args, **changes})
-
-
-def key_only_client():
-    missing = CredentialException("no RAM credentials")
-    return client(credential=Mock(get_credential=Mock(side_effect=missing), get_credential_async=Mock(side_effect=missing)))
 
 
 def args_sent(req, *, method, path, json_value=None, query=None):
@@ -174,7 +169,7 @@ def test_preview_invalid_or_unsupported_inputs_cannot_resolve_a_key_or_send(wire
 
 @pytest.mark.parametrize("asynchronous", [False, True], ids=["sync", "async"])
 def test_create_gen2_sandbox_translates_source_and_settings_without_widening_scope(wire, asynchronous):
-    cloud = key_only_client()  # An already-issued Team Key alone can start an ordinary template.
+    cloud = client()  # An already-issued Team Key alone can start an ordinary template.
     resource = cloud.AsyncSandbox if asynchronous else cloud.Sandbox
     def create(**kwargs):
         result = resource.create(team_id=TEAM, **kwargs)
@@ -246,7 +241,9 @@ def test_create_by_name_uses_only_an_exact_same_team_gen2_template_id(wire, monk
                                     "templateType": "layer"}], "nextToken": "next"}, {"templates": [row]}])
     wire.add(201, CONNECTED)
     assert run(name).sandbox_id == "owned"
-    args_sent(wire.sent[-1], method="POST", path="/sandboxes", json_value={"templateID": "tmpl-physical", "secure": True})
+    args_sent(wire.sent[-1], method="POST", path="/sandboxes", json_value={
+        "templateID": "tmpl-physical", "secure": True, "metadata": {
+            "abx:profile-default": "tmpl-physical", "abx:profile-physical": "tmpl-physical", "abx:profile-name": name}})
     for rows in ([], [{**row, "name": "different"}],
                  [{**row, "runtimeConfig": {"sandboxConfig": {"generation": 1}}}],
                  [row, {**row, "templateID": "duplicate"}]):
@@ -347,7 +344,7 @@ def test_current_receipt_projects_the_canonical_fields(wire, asynchronous):
         return await value if asynchronous else value
 
     async def exercise():
-        cloud = key_only_client()
+        cloud = client()
         resource = cloud.AsyncSandbox if asynchronous else cloud.Sandbox
         wire.add(201, {**CONNECTED, "templateID": "returned", "alias": "only-alias", "clientID": "client-id"},
                  **{"x-request-id": "create-request"})

@@ -1,19 +1,20 @@
 """Group current Sandbox templates using resource tags created with each physical template."""
 from __future__ import annotations
 
+import asyncio
+from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass, replace
 import re
 from uuid import uuid4
 
 from alibabacloud_credentials.exceptions import CredentialException
-import httpx
 
 from . import _models as models
 from . import _preview_templates
 from ._common import UNSET
 from ._control import CloudApiError, CloudResponseContractError, validate_native_request
-from ._profile_operations import TemplateOperationIncomplete, _failure, _profile, _project_instance, _was_rejected
-from ._template_sizes import Size, cpu_count, looks_managed, memory_mb, physical_names, profile_sizes, select_template
+from ._profile_operations import TemplateOperationIncomplete, _DeadlineExceeded, _failure, _profile, _run_sync, _was_rejected
+from ._template_sizes import Size, check_fixed_size, cpu_count, looks_managed, memory_mb, physical_names, profile_sizes, selected_size
 from ._transport import PreviewUnsupportedError
 
 SET_TAG = "abx-profile-set"
@@ -81,26 +82,11 @@ def _pending(family):
             for size, name in zip(family.sizes, family.names)]
 
 
-def _incomplete(members, cause=None):
-    # No remote operation resource exists in the service. Keep the original
-    # physical IDs, even when an error interrupts the very first request.
-    exc = TemplateOperationIncomplete({"operation_id": None, "token": None, "members": members},
-                                      template_id=members[0]["template_id"] or None)
-    if cause is None:
-        raise exc
-    raise exc from cause
-
-
-def _failed(member, error):
-    member["operation_state"] = "failed" if _was_rejected(error) else "unknown"
-    member["error"] = _failure(error)
-
-
-async def _pages(ctx, action, query):
+async def _pages(ctx, query):
     request = ctx.options(query=dict(query))
-    seen = set()
+    seen = {query.get("nextToken")}
     while True:
-        page = await ctx.native(action, request)
+        page = await ctx.native("ListTemplates", request)
         yield page
         token = page.next_token
         if token is UNSET or not token:
@@ -116,7 +102,7 @@ async def _members(ctx, family, anchor, *, check_missing=False):
     conflicts = set()
 
     async def collect(query, *, inspect_names=False):
-        async for page in _pages(ctx, "ListTemplates", query):
+        async for page in _pages(ctx, query):
             for item in page.templates:
                 tags = () if item.resource_tags is UNSET else item.resource_tags
                 if not any(t.tag_key == SET_TAG and t.tag_value == family.key for t in tags):
@@ -148,8 +134,6 @@ async def _create(ctx, options):
     tags = body.get("resourceTags", [])
     if len(plan) > 128 or len(tags) > 18:
         raise ValueError("multi-size templates support a 128-character size list and up to 18 user tags")
-    if any(t.get("tagKey") in (SET_TAG, SIZES_TAG) for t in tags):
-        raise ValueError(f"{SET_TAG} and {SIZES_TAG} are reserved multi-size tags")
     tags = [*tags, {"tagKey": SET_TAG, "tagValue": family.key}, {"tagKey": SIZES_TAG, "tagValue": plan}]
     requests = []
     for size, name in zip(sizes, names):
@@ -158,57 +142,128 @@ async def _create(ctx, options):
         wire = _preview_templates._write_body("CreateTemplate", value, ctx.team)
         validate_native_request("CreateTemplate", {}, {}, wire)
         requests.append(ctx.options(body=value))
-    def same_logical_template(item):
-        return _matches_logical_name(item, family.name) and _marked(item) is not None
+    async for page in _pages(ctx, {"maxResults": 100}):
+        for item in page.templates:
+            if item.name == family.name or item.name in names or (
+                    _matches_logical_name(item, family.name) and _marked(item) is not None):
+                raise ValueError("the template name or one of its generated cloud names is already in use")
 
-    await ctx.check_names(family.name, set(names), related=same_logical_template)
     members = _pending(family)
-    first = None
-    for member, request in zip(members, requests):
+
+    async def create_member(index):
+        member = members[index]
         try:
-            result = await ctx.native("CreateTemplate", request)
-        except Exception as exc:
-            _failed(member, exc)
-            _incomplete(members, exc)
-        if first is None:
-            first = result
+            result = await ctx.native("CreateTemplate", requests[index])
+        except _DeadlineExceeded:
+            raise
+        except (Exception, asyncio.CancelledError, KeyboardInterrupt) as error:
+            member["operation_state"] = "failed" if _was_rejected(error) else "unknown"
+            member["error"] = _failure(error)
+            raise
         member.update(template_id=result.template.template_id, operation_state="done")
-    return replace(first, template=replace(first.template, name=family.name))
+        return result
+
+    def incomplete():
+        return TemplateOperationIncomplete(ctx, family, members)
+
+    try:
+        first = await create_member(0)
+    except (asyncio.CancelledError, KeyboardInterrupt) as exc:
+        raise incomplete() from exc
+    except Exception as exc:
+        if _was_rejected(exc) or isinstance(exc, _DeadlineExceeded):
+            raise
+        raise incomplete() from exc
+
+    failure = None
+    for start in range(1, len(members), 3):
+        indices = range(start, min(start + 3, len(members)))
+        try:
+            if ctx.asynchronous:
+                results = await asyncio.gather(*(create_member(i) for i in indices), return_exceptions=True)
+            else:
+                with ThreadPoolExecutor(max_workers=len(indices)) as pool:
+                    futures = [pool.submit(_run_sync, create_member(i)) for i in indices]
+                results = [future.exception() for future in futures]
+        except (asyncio.CancelledError, KeyboardInterrupt) as exc:
+            raise incomplete() from exc
+        failure = next((r for r in results if isinstance(r, BaseException)), None)
+        if failure is not None:
+            break
+    if failure is None:
+        return replace(first, template=replace(first.template, name=family.name,
+                                               profiles=[_profile(m) for m in members]))
+    if isinstance(failure, (asyncio.CancelledError, KeyboardInterrupt)):
+        raise incomplete() from failure
+
+    # Only successful create receipts authorize a compensating delete.
+    for member in [*members[1:], members[0]]:
+        if member["operation_state"] != "done":
+            continue
+        if member is members[0] and any(m["operation_state"] == "unknown" or
+                (m["operation_state"] == "done" and m.get("cleanup_state") != "done") for m in members[1:]):
+            break
+        try:
+            await ctx.write("DeleteTemplate", member["template_id"], UNSET)
+        except _DeadlineExceeded:
+            break
+        except (asyncio.CancelledError, KeyboardInterrupt) as exc:
+            member["cleanup_state"] = "unknown"
+            member["cleanup_error"] = _failure(exc)
+            raise incomplete() from exc
+        except Exception as exc:
+            member["cleanup_state"] = "failed" if _was_rejected(exc) else "unknown"
+            member["cleanup_error"] = _failure(exc)
+        else:
+            member["cleanup_state"] = "done"
+    raise incomplete() from failure
 
 
-async def _details(ctx, family, anchor, *, deleting=False, full_detail=False):
-    rows, conflicts = await _members(ctx, family, anchor.template, check_missing=deleting)
+def _observed_members(family, rows, state):
     members = _pending(family)
     for member in members:
         row = rows.get(member["cloud_name"])
-        if row is not None:
-            member.update(template_id=row.template_id, operation_state="done")
-        else:
+        if row is None:
             member["operation_state"] = "missing"
+        else:
+            member.update(template_id=row.template_id, operation_state=state)
+    return members
+
+
+async def _details(ctx, family, anchor, *, action):
+    rows, conflicts = await _members(ctx, family, anchor.template, check_missing=action == "DeleteTemplate")
+    members = _observed_members(family, rows, "done" if action in ("GetTemplate", "ListSandboxes") else "pending")
+    for member in members:
         if member["cloud_name"] in conflicts:
-            member.update(operation_state="failed", error={"code": "TemplateIdentityConflict"})
+            member.update(operation_state="failed", error=models.TemplateProfileErrorInfo(code="TemplateIdentityConflict"))
     if conflicts:
-        _incomplete(members)
+        raise TemplateOperationIncomplete(ctx, family, members)
     default = rows.get(family.names[0])
     if default is None:
-        _incomplete(members)
-    if full_detail and default.template_id != anchor.template.template_id:
+        raise TemplateOperationIncomplete(ctx, family, members)
+    if action != "GetTemplate":
+        return None, members
+    if default.template_id != anchor.template.template_id:
         result = await ctx.native("GetTemplate", ctx.options(template_id=default.template_id))
         default = result.template
         if _marked(default) != family or default.name != family.names[0]:
             raise ValueError("default template membership changed")
         rows[default.name] = default
         anchor = result
-    state = "active" if len(rows) == len(members) else "incomplete"
     profiles = [_profile(m, rows[m["cloud_name"]].status if m["cloud_name"] in rows else UNSET)
                 for m in members]
-    public = replace(_public(default, family), profiles=profiles,
-                     management=models.TemplateManagementInfo(state=state))
+    public = replace(_public(default, family), profiles=profiles)
     return replace(anchor, template=public), members
 
 
 async def _template(ctx, action, options):
     if action == "CreateTemplate":
+        body = options["body"]
+        if any(t.get("tagKey") in (SET_TAG, SIZES_TAG) for t in body.get("resourceTags", [])):
+            raise ValueError(f"{SET_TAG} and {SIZES_TAG} are reserved multi-size tags")
+        runtime = body.get("runtimeConfig") or {}
+        if body.get("templateType") == "layer" or not {"cpu", "memorySize"}.issubset(runtime):
+            return await ctx.native(action, options)
         return await _create(ctx, options)
     if action == "ListTemplates":
         return await _list_templates(ctx, options)
@@ -221,13 +276,8 @@ async def _template(ctx, action, options):
             return anchor
         if action == "UpdateTemplate" and anchor.template.template_type == "layer":
             raise PreviewUnsupportedError(action, "Layer templates cannot be updated")
-        if looks_managed(anchor.template.name):
-            # Old SDK-generated names have no membership markers. Only the
-            # original explicitly configured store can distinguish them.
-            raise PreviewUnsupportedError(action, "cannot verify the membership of this unmarked template. Use the original configuration if it was created with a profile store")
         return await ctx.write(action, template_id, options["body"], verify_delete=False)
-    detail, members = await _details(ctx, family, anchor, deleting=action == "DeleteTemplate",
-                                     full_detail=action == "GetTemplate")
+    detail, members = await _details(ctx, family, anchor, action=action)
     if action == "GetTemplate":
         return detail
     updating = action == "UpdateTemplate"
@@ -238,85 +288,38 @@ async def _template(ctx, action, options):
             raise ValueError("a multi-size template keeps the CPU and memory of each size")
         wire = _preview_templates._request(action, options)
         validate_native_request(action, wire["path"], wire["query"], wire["body"])
-        if detail.template.management.state != "active":
-            _incomplete(members)
-    indices = list(range(len(members))) if updating else [*range(1, len(members)), 0]
-    for member in members:
-        member["operation_state"] = "pending" if member["template_id"] else "missing"
+    missing = any(member["operation_state"] == "missing" for member in members)
+    if updating and missing:
+        raise TemplateOperationIncomplete(ctx, family, members)
+    indices = range(len(members)) if updating else [*range(1, len(members)), 0]
     first_result = None
-    failure = None
-    for i in indices:
-        member = members[i]
-        if not member["template_id"]:
+    for index in indices:
+        member = members[index]
+        if member["operation_state"] == "missing":
             continue
-        if i == 0 and failure and not updating:
-            break
-        physical = member["template_id"]
+        if index == 0 and missing:
+            # Lists have no IDs for missing sizes. Keep the default available for inspection.
+            raise TemplateOperationIncomplete(ctx, family, members)
         try:
-            checked = await ctx.native("GetTemplate", ctx.options(template_id=physical))
-            if _marked(checked.template) != family or checked.template.name != member["cloud_name"]:
-                raise ValueError("physical template membership changed")
+            result = await ctx.write(action, member["template_id"], body)
+        except _DeadlineExceeded as exc:
+            raise TemplateOperationIncomplete(ctx, family, members) from exc
+        except (asyncio.CancelledError, KeyboardInterrupt) as exc:
+            member.update(operation_state="unknown", error=_failure(exc))
+            raise TemplateOperationIncomplete(ctx, family, members) from exc
         except Exception as exc:
-            member["error"] = _failure(exc)
-            _incomplete(members, exc)
-        try:
-            result = await ctx.write(action, physical, body)
-        except Exception as exc:
-            _failed(member, exc)
-            failure = exc
-            if member["operation_state"] == "unknown" or (isinstance(exc, CloudApiError)
-                    and exc.status_code in (401, 403, 429)):
-                break
-        else:
-            member["operation_state"] = "done"
-            if i == 0:
-                first_result = result
-    if failure is not None:
-        _incomplete(members, failure)
+            member.update(operation_state="failed" if _was_rejected(exc) else "unknown", error=_failure(exc))
+            raise TemplateOperationIncomplete(ctx, family, members) from exc
+        member["operation_state"] = "done"
+        if index == 0:
+            first_result = result
     if updating:
         return replace(first_result, template=replace(first_result.template, name=family.name))
     return first_result
 
 
-async def _verified_source(ctx, item, expected=None, cache=None):
-    metadata = item.metadata
-    if metadata is UNSET or not _SOURCE_KEYS.issubset(metadata):
-        return None
-    default, physical, name = (metadata[k] for k in (_DEFAULT, _PHYSICAL, _NAME))
-    if (not all(isinstance(v, str) and v for v in (default, physical, name))
-            or not isinstance(item.template_id, str)
-            or (item.template_id != physical and not looks_managed(item.template_id))):
-        return None
-    if expected is None:
-        try:
-            if cache is not None and physical in cache:
-                expected = cache[physical]
-            else:
-                anchor = await ctx.native("GetTemplate", ctx.options(template_id=physical))
-                family = _marked(anchor.template)
-                if family is not None:
-                    detail, _ = await _details(ctx, family, anchor)
-                    expected = detail.template
-                if cache is not None:
-                    cache[physical] = expected
-                    if expected is not None:
-                        for member in expected.profiles:
-                            if member.template_id is not UNSET:
-                                cache[member.template_id] = expected
-        except (CloudApiError, CredentialException, httpx.TransportError, TemplateOperationIncomplete, ValueError):
-            return None
-    if expected is None or expected.name != name or expected.template_id != default:
-        return None
-    for profile in expected.profiles:
-        if profile.template_id == physical:
-            physical_name = f"abx_{name}_{profile.cpu}_{profile.memory_size}" + ("_d" if default == physical else "")
-            if item.template_id in (physical, physical_name):
-                return expected
-    return None
-
-
 def _hide_source(item):
-    if item.metadata is UNSET or not _SOURCE_KEYS.intersection(item.metadata):
+    if item.metadata is UNSET or not _SOURCE_KEYS.issubset(item.metadata):
         return item
     return replace(item, metadata={k: v for k, v in item.metadata.items() if k not in _SOURCE_KEYS})
 
@@ -327,6 +330,14 @@ def _with_item(result, item):
     binding = result._binding
     result._binding = replace(binding, sandbox=item, result=replace(binding.result, sandbox=item))
     return result
+
+
+def public_sandbox_result(action, result):
+    if action == "ListSandboxes":
+        return replace(result, sandboxes=[_hide_source(item) for item in result.sandboxes])
+    item = result if action == "GetSandbox" else result.result.sandbox
+    public = _hide_source(item)
+    return result if item is public else _with_item(result, public)
 
 
 def _matches_user_tags(row, filters):
@@ -341,7 +352,7 @@ def _matches_user_tags(row, filters):
 async def _list_templates(ctx, options):
     query = dict(options["query"])
     size = query.get("maxResults", 20)
-    accepted, seen = [], set()
+    accepted, seen = [], {query.get("nextToken")}
     while True:
         query["maxResults"] = size - len(accepted)
         page = await ctx.native("ListTemplates", {**options, "query": query})
@@ -369,125 +380,109 @@ async def _list_templates(ctx, options):
 async def _list_sandboxes(ctx, options):
     query = dict(options["query"])
     match_id = query.pop("templateId", None)
-    expected, candidates = None, set()
-    if match_id is not None:
-        ctx.client._current_sandboxes._prepare("ListSandboxes", {**options, "query": query})
-        anchor = await ctx.native("GetTemplate", ctx.options(template_id=match_id))
-        family = _marked(anchor.template)
-        if family is None:
-            raise PreviewUnsupportedError("ListSandboxes", "the service cannot filter instances of a single-size template")
-        detail, _ = await _details(ctx, family, anchor)
-        expected = detail.template
-        candidates.update(family.names)
-        candidates.update(p.template_id for p in expected.profiles if p.template_id is not UNSET)
+    request = {**options, "query": query}
+    ctx.client._current_sandboxes._prepare("ListSandboxes", request)
+    anchor = await ctx.native("GetTemplate", ctx.options(template_id=match_id))
+    template = anchor.template
+    family = _marked(template)
+    if family is None:
+        default, public_name = template.template_id, template.name
+        names = {default: public_name}
+        candidate_names = {public_name}
+    else:
+        _, members = await _details(ctx, family, anchor, action="ListSandboxes")
+        if any(not m["template_id"] for m in members):
+            raise TemplateOperationIncomplete(ctx, family, members)
+        default, public_name = members[0]["template_id"], family.name
+        names = {m["template_id"]: m["cloud_name"] for m in members if m["template_id"]}
+        candidate_names = set(family.names) | {public_name}
 
-    page = await ctx.native("ListSandboxes", {**options, "query": query})
-    items, sources = [], {}
+    page = await ctx.native("ListSandboxes", request)
+    items = []
     for item in page.sandboxes:
-        source = await _verified_source(ctx, item, expected, sources)
-        if source is not None:
-            item = replace(_hide_source(item), template_id=source.template_id, template_name=source.name)
-        elif expected is not None:
-            if item.template_id is UNSET or item.template_id in candidates:
-                raise PreviewUnsupportedError("ListSandboxes", "the source of an instance cannot be verified")
+        raw = item.template_id
+        if (isinstance(item.snapshot_id, str) and item.snapshot_id) or (isinstance(raw, str) and "/" in raw):
             continue
-        items.append(item)
-    if expected is not None:
-        return replace(page, sandboxes=items, max_results=query.get("maxResults", 20))
-    return replace(page, sandboxes=items)
+        metadata = item.metadata if item.metadata is not UNSET else {}
+        physical = metadata.get(_PHYSICAL)
+        if raw in names or (physical in names and raw == names[physical] and
+                metadata.get(_DEFAULT) == default and metadata.get(_NAME) == public_name):
+            items.append(replace(_hide_source(item), template_id=default, template_name=public_name))
+        elif not isinstance(raw, str) or not raw or raw in candidate_names:
+            actual = "<missing>" if raw is UNSET else repr(raw)
+            raise PreviewUnsupportedError("ListSandboxes", f"cannot verify source for sandbox_id={item.sandbox_id!r}, "
+                                          f"template_id={match_id!r}: cloud templateID={actual}")
+    return replace(page, sandboxes=items, max_results=query.get("maxResults", 20))
 
 
 async def _sandbox(ctx, action, options):
     if action == "ListSandboxes":
         return await _list_sandboxes(ctx, options)
-    if action != "CreateSandbox":
-        result = await ctx.native(action, options)
-        original = result if action == "GetSandbox" else result.result.sandbox
-        evidence = original
-        if (action == "ConnectSandbox" and looks_managed(original.template_id) and
-                (original.metadata is UNSET or not _SOURCE_KEYS.issubset(original.metadata))):
-            try:
-                evidence = await ctx.native("GetSandbox", ctx.options() | {"path": options["path"]})
-            except (CloudApiError, httpx.TransportError, CredentialException):
-                return result
-            if evidence.template_id != original.template_id:
-                return result
-        source = await _verified_source(ctx, evidence)
-        if source is not None:
-            projected = replace(_hide_source(original), template_id=source.template_id, template_name=source.name)
-            return _with_item(result, projected)
-        return result
     body = options["body"]
     service = ctx.client._current_sandboxes
     service._prepare(action, options)
+    if _SOURCE_KEYS.intersection(body.get("metadata", {})):
+        raise ValueError("Sandbox metadata contains a reserved template profile key")
     if "templateName" in body:
         name = body["templateName"]
         matches = {}
-        async for page in _pages(ctx, "ListTemplates", {"maxResults": 100}):
-            for row in page.templates:
-                if row.template_type != "default" or (row.name != name and not _matches_logical_name(row, name)):
+        async for page in _pages(ctx, {"maxResults": 100}):
+            for item in page.templates:
+                if item.template_type != "default" or (item.name != name and not _matches_logical_name(item, name)):
                     continue
-                family = _marked(row)
-                if family and family.names[0] != row.name:
-                    continue
-                if (family.name if family else row.name) == name:
-                    matches[row.template_id] = family
+                family = _marked(item)
+                if (family is None and item.name == name) or (family and item.name == family.names[0] and family.name == name):
+                    matches[item.template_id] = item
         from ._preview_control import _physical_template_id
-        candidate = _physical_template_id(set(matches))
-        if matches[candidate] is None and "size" not in options:
-            raw = {k: v for k, v in body.items() if k != "templateName"}
-            return await ctx.native(action, {**options, "body": {**raw, "templateId": candidate}})
+        source = matches[_physical_template_id(set(matches))]
+        # A template list item can already provide the size needed to launch.
+        selection = options.get("size")
+        if selection and (source.runtime_config is UNSET or any(value is not UNSET and field is UNSET for value, field
+                            in zip(selection, (source.runtime_config.cpu, source.runtime_config.memory_size)))):
+            source = (await ctx.native("GetTemplate", ctx.options(template_id=source.template_id))).template
     elif "templateId" in body:
-        candidate = body["templateId"]
-        if "size" not in options and candidate == "base":
-            return await ctx.native(action, options)
+        try:
+            source = (await ctx.native("GetTemplate", ctx.options(template_id=body["templateId"]))).template
+        except (CloudApiError, CredentialException) as exc:
+            # A direct service selector needs no RAM lookup if the caller supplies only
+            # the Team key. Some service aliases are not themselves POP template IDs.
+            no_ram = isinstance(exc, CredentialException) or exc.status_code in (401, 403)
+            alias = isinstance(exc, CloudApiError) and exc.status_code == 404 and exc.code == "TemplateNotFound"
+            if "size" not in options and (alias or (no_ram and service._key is not None)):
+                return await ctx.native(action, options)
+            raise
     else:
         return await ctx.native(action, options)
-    try:
-        anchor = await ctx.native("GetTemplate", ctx.options(template_id=candidate))
-    except (CloudApiError, CredentialException) as exc:
-        # A Team Key can launch a direct source even when the caller has no
-        # separate RAM identity or template read permission. Once a marked
-        # family is identified, its selection and readiness checks are required.
-        no_template = isinstance(exc, CloudApiError) and exc.status_code == 404 and exc.code == "TemplateNotFound"
-        no_ram = isinstance(exc, CredentialException) or isinstance(exc, CloudApiError) and exc.status_code in (401, 403)
-        if ("size" not in options and "templateName" not in body
-                and (no_template or (no_ram and service._key is not None))):
-            return await ctx.native(action, options)
-        raise
-    family = _marked(anchor.template)
+
+    family = _marked(source)
+    if family:
+        rows, _ = await _members(ctx, family, source)
+        if set(rows) != set(family.names):
+            raise TemplateOperationIncomplete(ctx, family, _observed_members(family, rows, "done"))
+        chosen = selected_size(family.sizes, *options.get("size", (UNSET, UNSET)))
+        member = rows[family.names[family.sizes.index(chosen)]]
+        default = rows[family.names[0]].template_id
+        public_name = family.name
+    else:
+        check_fixed_size(source, *options.get("size", (UNSET, UNSET)))
+        member = source
+        default, public_name = member.template_id, member.name
     raw = {k: v for k, v in options.items() if k != "size"}
-    raw["body"] = {k: v for k, v in body.items() if k not in ("templateName", "templateId")}
-    selection = options.get("size", (UNSET, UNSET))
-    if family is None:
-        if looks_managed(anchor.template.name) and "size" in options:
-            raise PreviewUnsupportedError(action, "the membership of this unmarked template cannot be verified")
-        raw["body"]["templateId"] = select_template(anchor.template, *selection, launching=True)
-        return await ctx.native(action, raw)
-    detail, members = await _details(ctx, family, anchor)
-    physical = select_template(detail.template, *selection, launching=True)
-    if _SOURCE_KEYS.intersection(body.get("metadata", {})):
-        raise ValueError("Sandbox metadata contains a reserved template profile key")
-    raw["body"]["metadata"] = {**raw["body"].get("metadata", {}), _DEFAULT: detail.template.template_id,
-                               _PHYSICAL: physical, _NAME: family.name}
-    raw["body"]["templateId"] = physical
-    request, timeout = await ctx.prepare_launch(raw)
-    try:
-        result = await ctx.send_launch(raw, request, timeout)
-    except Exception as exc:
-        if _was_rejected(exc) or getattr(exc, "sandbox_id", None):
-            raise
-        raise TemplateOperationIncomplete({"operation_id": None, "token": None, "members": members},
-                                          template_id=physical) from exc
-    member = next(p for p in detail.template.profiles if p.template_id == physical)
-    physical_name = family.names[family.sizes.index(Size(member.cpu, member.memory_size))]
-    actual = result.result.sandbox.template_id
-    if actual not in (physical, physical_name):
+    raw["body"] = {k: v for k, v in body.items() if k != "templateName"}
+    raw["body"]["templateId"] = member.template_id
+    if isinstance(public_name, str) and public_name:
+        raw["body"]["metadata"] = {**body.get("metadata", {}), _DEFAULT: default,
+                                 _PHYSICAL: member.template_id, _NAME: public_name}
+    result = await ctx.native(action, raw)
+    item = _hide_source(result.result.sandbox)
+    if (family or item.template_id is not UNSET) and item.template_id not in (member.template_id, member.name):
         error = CloudResponseContractError("$.templateID", result.result.api_metadata)
-        raise TemplateOperationIncomplete({"operation_id": None, "token": None, "members": members},
-                                          template_id=physical, sandbox_id=result.sandbox_id) from error
-    _with_item(result, _hide_source(result.result.sandbox))
-    return _project_instance(result, detail.template.template_id, family.name)
+        error.sandbox_id = result.sandbox_id
+        error.template_id = member.template_id
+        raise error
+    if family:
+        item = replace(item, template_id=default, template_name=public_name)
+    return _with_item(result, item)
 
 
 async def dispatch(ctx, action, options):

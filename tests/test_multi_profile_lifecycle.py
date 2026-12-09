@@ -1,7 +1,6 @@
 """Independent POP and Team-key service fixtures. These regressions run without cloud credentials."""
 
 import asyncio
-from collections import Counter
 from copy import deepcopy
 import inspect
 import json
@@ -27,27 +26,11 @@ def run(value):
     return asyncio.run(value) if inspect.isawaitable(value) else value
 
 
-class CloudStore:
-    def __init__(self):
-        self.rows = {}
-        self.lock = Lock()
-
-    def read(self, scope):
-        with self.lock:
-            return self.rows.get(scope, (0, b""))
-
-    def compare_and_swap(self, scope, revision, value):
-        with self.lock:
-            if self.rows.get(scope, (0,))[0] != revision:
-                return False
-            self.rows[scope] = (revision + 1, value)
-            return True
-
-
 class Services:
     def __init__(self, asynchronous, monkeypatch):
         self.asynchronous = asynchronous
-        self.store = CloudStore()
+        self.lock = Lock()
+        self.reads = []
         self.templates = {}
         self.instances = {}
         self.writes = []
@@ -55,20 +38,20 @@ class Services:
         self.errors = {}
         self.count = 0
         self.launch_override = {}
+        self.launch_error = None
         transport = httpx.MockTransport(self.sandbox_http)
         monkeypatch.setattr(_preview_control, "httpx", SimpleNamespace(
             Request=httpx.Request, Client=lambda **kw: httpx.Client(transport=transport, **kw),
             AsyncClient=lambda **kw: httpx.AsyncClient(transport=transport, **kw)))
 
-    def make_client(self, *, store=True, with_ram=False):
+    def make_client(self):
         api = AgentSandbox(endpoint="sandbox.cn-hangzhou.aliyuncs.com", api_key="fixture-key", api_key_team_id=TEAM,
-                           credential=SimpleNamespace() if with_ram else None,
-                           template_profile_store=self.store if store else None)
+                           credential=SimpleNamespace())
 
         async def request_async(*args, **kwargs):
             return self.pop(*args, **kwargs)
 
-        api._transport.request = self.pop
+        api._transport.request = lambda *args, **kwargs: self.pop(*args, **kwargs)
         api._transport.request_async = request_async
         prefix = "Async" if self.asynchronous else ""
         return getattr(api, prefix + "Template"), getattr(api, prefix + "Sandbox")
@@ -78,6 +61,8 @@ class Services:
         key = path.get("templateID") or (body["name"] if action == "CreateTemplate" else "")
         if action in ("CreateTemplate", "UpdateTemplate", "DeleteTemplate"):
             self.writes.append((action, key))
+        else:
+            self.reads.append((action, key))
         error = self.errors.get((action, key))
         if error:
             if isinstance(error, Exception):
@@ -86,8 +71,9 @@ class Services:
         meta = {"x-acs-request-id": "req-fixture"}
         receipt = {"code": "200", "message": "success", "requestId": "req-fixture"}
         if action == "CreateTemplate":
-            self.count += 1
-            physical = f"t-{self.count}"
+            with self.lock:
+                self.count += 1
+                physical = f"t-{self.count}"
             row = {"templateID": physical, "status": {"state": "ready"}, **deepcopy(body)}
             if "resourceTags" in row:
                 row["resourceTags"] = [{"tagKey": tag["key"], "tagValue": tag["value"]} for tag in row["resourceTags"]]
@@ -131,6 +117,8 @@ class Services:
             assert "cpu" not in data and "memorySize" not in data
             physical = data["templateID"]
             self.launches.append(physical)
+            if self.launch_error is not None:
+                return self.launch_error
             sid = f"s-{len(self.launches)}"
             rt = self.templates[physical]["runtimeConfig"]
             self.instances[sid] = {"sandboxID": sid, "templateID": self.templates[physical]["name"],
@@ -158,453 +146,6 @@ def items(page):
     return result
 
 
-def test_managed_template_end_to_end_with_fresh_clients(cloud):
-    tpl, sb = cloud.make_client()
-    assert run(tpl.create("reports", client_token="alpha", **CREATE)).template.template_id == "t-1"
-    assert len(cloud.writes) == 4
-    assert run(tpl.create("reports", client_token="alpha", **CREATE)).template.template_id == "t-1"
-    assert len(cloud.writes) == 4
-    assert [(r["name"], r["runtimeConfig"]["cpu"], r["runtimeConfig"]["memorySize"])
-            for r in cloud.templates.values()] == [
-        ("abx_reports_1_2048_d", 1, 2048), ("abx_reports_2_4096", 2, 4096),
-        ("abx_reports_4_8192", 4, 8192), ("abx_reports_8_16384", 8, 16384)]
-    # Another machine has only the same cloud store and its own client.
-    other, remote = cloud.make_client()
-    info = run(other.get_info("t-3", **AUTH)).template
-    assert (info.name, info.template_id, info.management.state) == ("reports", "t-1", "active")
-    assert [(p.cpu, p.memory_size, p.template_id, p.status.state) for p in info.profiles] == [
-        (1, 2048, "t-1", "ready"), (2, 4096, "t-2", "ready"),
-        (4, 8192, "t-3", "ready"), (8, 16384, "t-4", "ready")]
-    assert run(other.resolve_id("t-3", **AUTH)) == "t-1"
-    assert run(other.resolve_id("t-1", cpu=4, **AUTH)) == "t-3"
-    assert run(other.resolve_id("t-1", memory_size=16384, **AUTH)) == "t-4"
-
-    run(other.create("ordinary", **AUTH, build_config={"image": "base"}))
-    run(other.create("layer", **AUTH, template_type="layer", build_config={"image": "base"}))
-    assert [r.name for r in items(other.list(**AUTH, max_results=1))] == ["reports", "ordinary", "layer"]
-    with pytest.raises(ValueError, match="no matching"):
-        run(sb.create("t-4", cpu=16, **AUTH))
-    assert not cloud.launches
-    selected = run(sb.create("t-1", cpu=4, memory_size=8192, **AUTH))
-    default = run(sb.create("t-4", **AUTH))
-    named = run(remote.create(template_name="reports", memory_size=16384, **AUTH))
-    assert cloud.launches == ["t-3", "t-1", "t-4"]
-    for handle in (selected, default, named):
-        assert (handle.result.sandbox.template_id, handle.result.sandbox.template_name) == ("t-1", "reports")
-    assert run(remote.connect(selected.sandbox_id, **AUTH)).result.sandbox.template_id == "t-1"
-    assert run(remote.get_info(selected.sandbox_id, **AUTH)).template_id == "t-1"
-    cloud.instances["other"] = {"sandboxID":"other", "templateID":"completely-unrelated", "state":"running"}
-    assert [r.sandbox_id for r in items(remote.list(template_id="t-3", **AUTH, max_results=1))] == ["s-1", "s-2", "s-3"]
-    cloud.instances["other"]["templateID"] = "abx_reports_4_8192"
-    with pytest.raises(PreviewUnsupportedError, match="original template"):
-        items(remote.list(template_id="t-1", **AUTH))
-    with pytest.raises(ValueError, match="keeps the CPU"):
-        run(other.update("t-1", **AUTH, runtime_config={"cpu": 8}))
-    run(other.update("t-2", **AUTH, runtime_config={"disk_size": 7168}))
-    assert [cloud.templates[f"t-{i}"]["runtimeConfig"]["diskSize"] for i in (1,2,3,4)] == [7168] * 4
-    assert dict(run(other.delete("t-2", **AUTH))) == {"code":"200", "message":"success","request_id":"req-fixture"}
-    assert [k for action,k in cloud.writes if action == "DeleteTemplate"] == ["t-2","t-3","t-4","t-1"]
-    with pytest.raises(CloudApiError) as rejected:
-        run(tpl.get_info("t-3", **AUTH))
-    assert rejected.value.status_code == 404
-    assert run(remote.connect(selected.sandbox_id, **AUTH)).result.sandbox.template_id == "t-1"
-    assert {r["name"] for r in cloud.templates.values()} == {"ordinary", "layer"}
-
-
-def test_partial_delete_never_deletes_a_same_name_replacement(cloud):
-    tpl, _ = cloud.make_client()
-    run(tpl.create("partial", **CREATE))
-    error = 409, {"x-acs-request-id":"blocked-request"}, {"code":"TemplateInUse"}
-    cloud.errors[("DeleteTemplate","t-3")] = cloud.errors[("DeleteTemplate","t-4")] = error
-    with pytest.raises(TemplateOperationIncomplete) as partial:
-        run(tpl.delete("t-1", **AUTH))
-    assert [p.operation_state for p in partial.value.members] == ["pending","done","failed","failed"]
-    error_info = partial.value.members[2].error
-    assert (error_info.code, error_info.request_id) == ("TemplateInUse", "blocked-request")
-    foreign = {"templateID":"new-id", "teamID":TEAM, "name":"abx_partial_2_4096",
-               "runtimeConfig":{"cpu":2,"memorySize":4096,"sandboxConfig":{"generation":2}}}
-    cloud.templates["new-id"] = foreign
-    other, _ = cloud.make_client()
-    assert run(other.get_info("t-2", **AUTH)).template.management.state == "deleting"
-    assert run(other.get_info("new-id", **AUTH)).template.profiles is UNSET
-    with pytest.raises(ValueError, match="deleting"):
-        run(other.resolve_id("t-2", **AUTH))
-    cloud.errors.clear()
-    op = run(other.get_operation(partial.value.operation_id, **AUTH))
-    run(op.resume())
-    assert list(cloud.templates) == ["new-id"]
-    run(other.delete("t-2", **AUTH))
-    assert Counter(k for a,k in cloud.writes if a == "DeleteTemplate") == {"t-1":1,"t-2":1,"t-3":2,"t-4":2}
-
-
-def test_rejected_write_build_failure_and_unknown_write_have_distinct_recovery(cloud):
-    tpl, sb = cloud.make_client()
-    cloud.errors[("CreateTemplate", "abx_retry_4_8192")] = (409, {}, {"code":"Conflict"})
-    with pytest.raises(TemplateOperationIncomplete) as partial:
-        run(tpl.create("retry", client_token="r", **CREATE))
-    assert [p.operation_state for p in partial.value.members] == ["done","done","failed","done"]
-    assert items(tpl.list(**AUTH, max_results=1)) == []
-    del cloud.errors[("CreateTemplate", "abx_retry_4_8192")]
-    other, _ = cloud.make_client()
-    run(run(other.get_operation(client_token="r", **AUTH)).resume())
-    cloud.templates["t-2"]["status"] = {"state":"error","reason":{"message":"build failed"}}
-    info = run(other.get_info("t-2",**AUTH)).template
-    assert info.profiles[1].status.reason.message == "build failed"
-    with pytest.raises(ValueError, match="error"):
-        run(sb.create("t-1", **AUTH))
-    assert not cloud.launches
-    assert Counter(k for a,k in cloud.writes if a == "CreateTemplate")["abx_retry_4_8192"] == 2
-
-    cloud.errors[("CreateTemplate", "abx_unknown_1_2048_d")] = httpx.ReadTimeout("simulated lost receipt")
-    with pytest.raises(TemplateOperationIncomplete) as missing:
-        run(tpl.create("unknown", client_token="u", **CREATE))
-    assert missing.value.members[0].operation_state == "unknown"
-    with pytest.raises(TemplateOperationIncomplete):
-        run(run(other.get_operation(client_token="u", **AUTH)).resume())
-    assert cloud.writes.count(("CreateTemplate","abx_unknown_1_2048_d")) == 1
-    with pytest.raises(ValueError):
-        run(run(other.get_operation(client_token="u", **AUTH)).cancel())
-
-
-def test_old_unmarked_profile_names_stay_protected_without_original_store(cloud):
-    tpl, _ = cloud.make_client(store=False)
-    other, _ = cloud.make_client()
-    run(other.create("reports", **CREATE))
-    for method, args in ((tpl.delete, {}), (tpl.update, {"runtime_config":{"disk_size": 7168}})):
-        with pytest.raises(PreviewUnsupportedError, match="membership"):
-            run(method("t-3", **AUTH, **args))
-    assert len(cloud.writes) == 4
-
-
-def test_unconfirmed_delete_can_be_inspected_and_cannot_be_replayed(cloud):
-    tpl, sb = cloud.make_client()
-    run(tpl.create("ambiguous", **CREATE))
-    cloud.errors[("DeleteTemplate", "t-2")] = (200, {}, {})
-    with pytest.raises(TemplateOperationIncomplete) as partial:
-        run(tpl.delete("t-1", **AUTH))
-    assert partial.value.members[1].operation_state == "unknown"
-    # A lost acknowledgement followed by absence does not prove that our call deleted it.
-    del cloud.templates["t-2"]
-    fresh, _ = cloud.make_client()
-    info = run(fresh.get_info("t-2", **AUTH)).template
-    assert info.template_id == "t-1" and info.profiles[1].status is UNSET
-    assert info.management.state == "deleting" and info.profiles[1].operation_state == "unknown"
-    with pytest.raises(ValueError, match="deleting"):
-        run(sb.create("t-1", **AUTH))
-    with pytest.raises(TemplateOperationIncomplete):
-        run(run(fresh.get_operation(partial.value.operation_id, **AUTH)).resume())
-    assert cloud.writes.count(("DeleteTemplate","t-2")) == 1 and not cloud.launches
-
-
-def test_cancel_incomplete_default_creation_without_manufacturing_a_delete_receipt(cloud):
-    tpl, _ = cloud.make_client()
-    cloud.errors[("CreateTemplate","abx_abort_1_2048_d")] = (400,{},{"code":"InvalidSize"})
-    with pytest.raises(TemplateOperationIncomplete) as partial:
-        run(tpl.create("abort", client_token="idempotency", **CREATE))
-    assert partial.value.members[0].template_id is UNSET
-    fresh, _ = cloud.make_client()
-    op = run(fresh.get_operation(client_token="idempotency", **AUTH))
-    assert run(op.cancel()) is None
-    assert not any(action == "DeleteTemplate" for action, _ in cloud.writes)
-    assert run(fresh.get_operation(client_token="idempotency", **AUTH)).state == "cancelled"
-    assert items(fresh.list(**AUTH)) == []
-
-
-def test_conflicting_actual_size_partial_update_and_uncertain_hidden_name(cloud):
-    tpl, sb = cloud.make_client()
-    run(tpl.create("drift", **CREATE))
-    cloud.templates["t-3"]["runtimeConfig"]["memorySize"] = 9216
-    with pytest.raises(ValueError, match="registered size"):
-        run(sb.create("t-1", **AUTH))
-    assert not cloud.launches
-    cloud.templates["t-3"]["runtimeConfig"]["memorySize"] = 8192
-    cloud.errors[("UpdateTemplate","t-2")] = (409,{},{"code":"BuildBusy"})
-    with pytest.raises(TemplateOperationIncomplete) as update:
-        run(tpl.update("t-3", **AUTH, runtime_config={"disk_size": 8192}))
-    assert [p.operation_state for p in update.value.members] == ["done","failed","done","done"]
-    assert run(tpl.get_info("t-1", **AUTH)).template.management.state == "updating"
-    with pytest.raises(ValueError, match="updating"):
-        run(sb.create("t-1", **AUTH))
-    cloud.errors.clear()
-    run(run(tpl.get_operation(update.value.operation_id, **AUTH)).resume())
-    assert Counter(k for a,k in cloud.writes if a == "UpdateTemplate") == {"t-1":1,"t-2":2,"t-3":1,"t-4":1}
-
-    cloud.errors[("CreateTemplate","abx_lost_1_2048_d")] = httpx.ReadTimeout("lost")
-    with pytest.raises(TemplateOperationIncomplete):
-        run(tpl.create("lost", **CREATE))
-    # The service exposes the resource now. A matching physical name alone never confers ownership.
-    cloud.templates["new"] = {**cloud.templates["t-1"],"templateID":"new","name":"abx_lost_1_2048_d"}
-    with pytest.raises(PreviewUnsupportedError, match="unconfirmed"):
-        run(tpl.delete("new", **AUTH))
-    assert "new" in cloud.templates
-
-
-def test_reused_sandbox_id_with_a_different_cloud_source_is_not_attributed(cloud):
-    tpl, sb = cloud.make_client()
-    run(tpl.create("source", **CREATE))
-    handle = run(sb.create("t-1", **AUTH, cpu=4))
-    cloud.instances[handle.sandbox_id]["templateID"] = "unrelated-original"
-    _, fresh = cloud.make_client()
-    assert run(fresh.get_info(handle.sandbox_id, **AUTH)).template_id == "unrelated-original"
-    assert run(fresh.connect(handle.sandbox_id, **AUTH)).result.sandbox.template_id == "unrelated-original"
-    with pytest.raises(PreviewUnsupportedError, match="disagrees"):
-        items(fresh.list(template_id="t-1", **AUTH))
-
-
-def test_registry_orders_races_and_remembers_immutable_instance_origins():
-    from concurrent.futures import ThreadPoolExecutor
-    from agent_sandbox_sdk._profile_registry import ProfileRegistry, ProfileConflictError
-
-    store = CloudStore()
-    first = ProfileRegistry(store, 'sandbox.example', 'a')
-    second = ProfileRegistry(store, 'https://SANDBOX.example:443/', 'a')
-    members = [dict(cpu=2, memory_size=4096, cloud_name='abx_report_2_4096_d')]
-    def reserve(pair):
-        registry, token = pair
-        try:
-            return registry.begin_create('report', token, {'name':'report'}, members)
-        except ProfileConflictError:
-            return None
-
-    with ThreadPoolExecutor(2) as pool:
-        records = list(pool.map(reserve, [(first, 'one'), (second, 'two')]))
-    family, = [f for f in records if f is not None]
-    fid, create, token = family['id'], family['operation_id'], family['token']
-    rev = store.read(first.scope)[0]
-    assert second.begin_create('report', token, {'name':'report'}, members)['id'] == fid
-    assert store.read(first.scope)[0] == rev
-    with pytest.raises(ProfileConflictError):
-        first.begin_create('report', token, {'name':'other'}, members)
-    assert second.claim(fid, create, 0)
-    with pytest.raises(ProfileConflictError):
-        first.claim(fid, create, 0)
-    first.finish(fid, create, 0, 'done', 'old-id', {'http_status':'200'})
-    second.check_launch(fid, create)
-    removal = second.begin_change(fid, 'delete', {})
-    assert first.lookup(operation_id=create) is None and first.lookup(client_token=token) is None
-    with pytest.raises(ProfileConflictError):
-        first.check_launch(fid, create)
-    assert first.claim(fid, removal['operation_id'], 0)
-    first.finish(fid, removal['operation_id'], 0, 'done', 'old-id', {'http_status':'200'})
-    reg_before = store.read(first.scope)
-    second.record_instance(fid, 'old-id', 'sandbox-a')
-    first.record_instance(fid, 'old-id', 'sandbox-a')
-    assert store.read(first.scope) == reg_before
-    replacement = second.begin_create('report','new-token',{'name':'report'},members)
-    new = replacement['id']
-    first.claim(new, new, 0)
-    first.finish(new, new, 0, 'done','new-id')
-    with pytest.raises(ProfileConflictError):
-        first.record_instance(new, 'new-id','sandbox-a')
-    assert second.instances(['sandbox-a','missing']) == {'sandbox-a': {
-        'default_id':'old-id','physical_id':'old-id','name':'report','family_id':fid,
-        'physical_name':'abx_report_2_4096_d'}}
-    assert ProfileRegistry(store,'sandbox.example','b').instance('sandbox-a') is None
-
-@pytest.mark.parametrize("store", [True, False])
-def test_inconsistent_creation_exposes_sandbox_id_without_recording_a_false_source(cloud, store):
-    tpl, sb = cloud.make_client(store=store)
-    run(tpl.create("mismatch", **CREATE))
-    cloud.launch_override["templateID"] = "unrelated"
-    with pytest.raises(TemplateOperationIncomplete) as mismatch:
-        run(sb.create("t-1", **AUTH, cpu=4))
-    assert mismatch.value.sandbox_id == "s-1" and cloud.launches == ["t-3"]
-    result = run(sb.get_info("s-1", **AUTH))
-    if store:
-        assert result.template_name is UNSET
-        with pytest.raises(PreviewUnsupportedError, match="original template"):
-            items(sb.list(template_id="t-1", **AUTH))
-    else:
-        # The later independent GetSandbox reports the original selected template.
-        assert result.template_name == "mismatch"
-        assert items(sb.list(template_id="t-1", **AUTH))[0].sandbox_id == "s-1"
-
-
-def test_resume_rechecks_current_ram_read_permission_before_any_mutation(cloud):
-    tpl, _ = cloud.make_client()
-    cloud.errors[("CreateTemplate", "abx_revoked_4_8192")] = (409, {}, {"code":"Conflict"})
-    with pytest.raises(TemplateOperationIncomplete) as failed:
-        run(tpl.create("revoked", **CREATE))
-    op = run(tpl.get_operation(failed.value.operation_id, **AUTH))
-    original_writes = list(cloud.writes)
-    cloud.errors[("ListTemplates", "")] = (403, {}, {"code":"Forbidden"})
-    for method in (op.resume, op.cancel):
-        with pytest.raises(CloudApiError) as refused:
-            run(method())
-        assert refused.value.status_code == 403
-    assert cloud.writes == original_writes
-
-
-def test_opaque_physical_id_from_a_lost_create_receipt_cannot_be_used_to_launch(cloud):
-    tpl, sb = cloud.make_client()
-    cloud.errors[("CreateTemplate", "abx_late_1_2048_d")] = httpx.ReadTimeout("lost")
-    with pytest.raises(TemplateOperationIncomplete):
-        run(tpl.create("late", **CREATE))
-    cloud.templates["uncertain-id"] = {"name":"abx_late_1_2048_d", "templateID":"uncertain-id",
-        "teamID":TEAM, "status":{"state":"ready"}, "runtimeConfig":{"cpu":1,"memorySize":2048,"sandboxConfig":{"generation":2}}}
-    for params in ({}, {"cpu": 1}):
-        with pytest.raises(PreviewUnsupportedError, match="unconfirmed"):
-            run(sb.create("uncertain-id", **AUTH, **params))
-    with pytest.raises(PreviewUnsupportedError, match="unconfirmed"):
-        run(tpl.resolve_id("uncertain-id", **AUTH))
-    assert cloud.launches == []
-
-
-def test_unconfirmed_last_delete_remains_queryable_by_original_id(cloud):
-    tpl, _ = cloud.make_client()
-    run(tpl.create("last", **CREATE))
-    cloud.errors[("DeleteTemplate", "t-1")] = (200, {}, {})
-    with pytest.raises(TemplateOperationIncomplete):
-        run(tpl.delete("t-1", **AUTH))
-    del cloud.templates["t-1"]
-    info = run(tpl.get_info("t-3", **AUTH)).template
-    assert info.template_id == "t-1" and info.management.state == "deleting"
-    assert info.runtime_config is UNSET
-    assert [m.operation_state for m in info.profiles] == ["unknown", "done", "done", "done"]
-    assert all(m.status is UNSET for m in info.profiles)
-
-
-def test_resolve_updates_and_a_present_template_whose_status_is_missing(cloud):
-    tpl, _ = cloud.make_client()
-    run(tpl.create("resolve", **CREATE))
-    del cloud.templates["t-2"]["status"]
-    assert run(tpl.resolve_id("t-1", **AUTH, cpu=2)) == "t-2"
-    cloud.errors[("UpdateTemplate","t-3")] = (409, {}, {"code": "Conflict"})
-    with pytest.raises(TemplateOperationIncomplete):
-        run(tpl.update("t-1", **AUTH, runtime_config={"disk_size": 8192}))
-    assert run(tpl.resolve_id("t-1", **AUTH, cpu=2)) == "t-2"
-
-def test_registration_failure_preserves_acknowledged_physical_id_and_uncertainty(cloud):
-    tpl, _ = cloud.make_client()
-    cas = cloud.store.compare_and_swap
-
-    def lose_receipt(scope, revision, data):
-        state = json.loads(data)
-        f, = state["families"].values()
-        if f["members"][0]["operation_state"] == "done":
-            raise TimeoutError("could not save template receipt")
-        return cas(scope, revision, data)
-
-    cloud.store.compare_and_swap = lose_receipt
-    with pytest.raises(TemplateOperationIncomplete) as missing:
-        run(tpl.create("receipt", **CREATE))
-    assert missing.value.template_id == "t-1"
-    assert missing.value.members[0].template_id == "t-1"
-    assert missing.value.members[0].operation_state == "unknown"
-    assert cloud.writes == [("CreateTemplate", "abx_receipt_1_2048_d")]
-
-
-def test_native_profile_lifecycle_across_clients_without_a_store(cloud):
-    tpl, _ = cloud.make_client(store=False)
-    tags = [{"tag_key":"owner", "tag_value":"qa"}]
-    created = run(tpl.create("reports", resource_tags=tags, **CREATE)).template
-    reader, sb = cloud.make_client(store=False, with_ram=True)
-    info = run(reader.get_info("t-3", **AUTH)).template
-    assert (created.template_id, info.name, info.template_id) == ("t-1", "reports", "t-1")
-    assert [(p.cpu, p.memory_size) for p in info.profiles] == [(1,2048),(2,4096),(4,8192),(8,16384)]
-    assert [(t.tag_key, t.tag_value) for t in info.resource_tags] == [("owner","qa")]
-    assert info.management.operation_id is UNSET
-    assert run(reader.resolve_id("t-3", **AUTH)) == "t-1"
-    assert run(reader.resolve_id("t-1", cpu=4, **AUTH)) == "t-3"
-    other = run(tpl.create("single", **AUTH, build_config={"image":"base"})).template
-    assert [(t.name,t.template_id) for t in items(reader.list(**AUTH, max_results=1))] == [
-        ("reports","t-1"), ("single",other.template_id)]
-    assert [t.name for t in items(reader.list(**AUTH, resource_tags=tags))] == ["reports"]
-    cloud.templates["t-2"]["resourceTags"] = [t for t in cloud.templates["t-2"]["resourceTags"] if t["tagKey"] != "owner"]
-    assert not items(reader.list(**AUTH, resource_tags=tags))
-    default = run(sb.create("t-3", **AUTH))
-    other_size = run(sb.create(template_name="reports", cpu=4, memory_size=8192, metadata={"user":"value"}, **AUTH))
-    assert cloud.launches == ["t-1", "t-3"]
-    assert default.result.sandbox.template_id == other_size.result.sandbox.template_id == "t-1"
-    assert other_size.result.sandbox.metadata == {"user":"value"}
-    assert run(sb.connect(other_size.sandbox_id, **AUTH)).result.sandbox.template_id == "t-1"
-    observed = run(sb.get_info(other_size.sandbox_id, **AUTH))
-    assert (observed.template_id, observed.cpu, observed.extra_fields["memoryMB"]) == ("t-1", 4, 8192)
-    assert observed.memory_size is UNSET
-    assert {r.sandbox_id for r in items(sb.list(template_id="t-3", **AUTH))} == {default.sandbox_id, other_size.sandbox_id}
-    run(reader.update("t-3", runtime_config={"disk_size": 7168}, **AUTH))
-    assert all(cloud.templates[pid]["runtimeConfig"]["diskSize"] == 7168 for pid in ("t-1","t-2","t-3","t-4"))
-    run(reader.delete("t-3", **AUTH))
-    assert cloud.writes[-4:] == [("DeleteTemplate", f"t-{i}") for i in (2,3,4,1)]
-    assert set(cloud.templates) == {other.template_id}
-
-
-def test_native_partial_delete_only_touches_same_batch_and_original_ids(cloud):
-    tpl, _ = cloud.make_client(store=False, with_ram=True)
-    run(tpl.create("partial", **CREATE))
-    for pid in ("t-3","t-4"):
-        cloud.errors[("DeleteTemplate", pid)] = (409, {"x-acs-request-id":"busy"}, {"code":"TemplateInUse"})
-    with pytest.raises(TemplateOperationIncomplete) as partial:
-        run(tpl.delete("t-3", **AUTH))
-    assert partial.value.template_id == "t-1" and partial.value.operation_id is None
-    assert [p.operation_state for p in partial.value.members] == ["pending","done","failed","failed"]
-    assert partial.value.members[2].error.code == "TemplateInUse"
-    assert partial.value.members[2].error.request_id == "busy"
-    other, _ = cloud.make_client(store=False)
-    with pytest.raises(CloudApiError) as gone:
-        run(other.get_info("t-2", **AUTH))
-    assert gone.value.code == "TemplateNotFound"
-    before = run(other.get_info("t-1", **AUTH)).template
-    assert before.management.state == "incomplete"
-    assert before.profiles[1].template_id is UNSET
-    unrelated = deepcopy(cloud.templates["t-3"])
-    unrelated.update(templateID="new-id", name="abx_partial_2_4096", resourceTags=[])
-    cloud.templates["new-id"] = unrelated
-    cloud.errors.clear()
-    with pytest.raises(TemplateOperationIncomplete) as replaced:
-        run(other.delete("t-1", **AUTH))
-    assert replaced.value.members[1].error.code == "TemplateIdentityConflict"
-    assert "t-1" in cloud.templates and "new-id" in cloud.templates
-    del cloud.templates["new-id"]
-    run(other.delete("t-1", **AUTH))
-    assert not cloud.templates
-    assert cloud.writes.count(("DeleteTemplate","t-2")) == 1
-    assert cloud.writes.count(("DeleteTemplate","new-id")) == 0
-
-
-def test_native_create_failure_and_failure_after_creation_are_distinct(cloud):
-    tpl, sb = cloud.make_client(store=False)
-    with pytest.raises(PreviewUnsupportedError, match="idempotent"):
-        run(tpl.create("profiles", client_token="same", **CREATE))
-    with pytest.raises(ValueError, match="reserved"):
-        run(tpl.create("profiles", resource_tags=[{"tag_key":"abx-profile-set", "tag_value":"bad"}], **CREATE))
-    assert not cloud.writes
-    cloud.errors[("CreateTemplate","abx_profiles_4_8192")] = httpx.ReadTimeout("lost after submission")
-    with pytest.raises(TemplateOperationIncomplete) as partial:
-        run(tpl.create("profiles", **CREATE))
-    assert [m.operation_state for m in partial.value.members] == ["done","done","unknown","pending"]
-    assert partial.value.template_id == "t-1"
-    assert cloud.writes.count(("CreateTemplate","abx_profiles_4_8192")) == 1
-    assert run(tpl.get_info("t-1", **AUTH)).template.management.state == "incomplete"
-    with pytest.raises(ValueError, match="incomplete"):
-        run(sb.create("t-1", cpu=1, **AUTH))
-    run(tpl.delete("t-1", **AUTH))
-    cloud.errors.clear()
-    created = run(tpl.create("ready", **CREATE))
-    cloud.templates[created.template.template_id]["status"]["state"] = "error"
-    with pytest.raises(ValueError, match="error"):
-        run(sb.create(created.template.template_id, cpu=4, **AUTH))
-    assert cloud.launches == []
-
-
-def test_native_instance_projection_requires_a_verified_template(cloud):
-    tpl, sb = cloud.make_client(store=False, with_ram=True)
-    run(tpl.create("source", **CREATE))
-    created = run(sb.create("t-3", cpu=4, **AUTH))
-    sid = created.sandbox_id
-    cloud.instances[sid]["metadata"]["abx:profile-default"] = "wrong-id"
-    info = run(sb.get_info(sid, **AUTH))
-    assert info.template_id == "abx_source_4_8192" and info.metadata["abx:profile-default"] == "wrong-id"
-    with pytest.raises(PreviewUnsupportedError, match="source"):
-        items(sb.list(template_id="t-1", **AUTH))
-    cloud.instances[sid]["metadata"] = {"abx:profile-name":"unrelated application value"}
-    assert run(sb.get_info(sid, **AUTH)).metadata == cloud.instances[sid]["metadata"]
-    with pytest.raises(ValueError, match="reserved"):
-        run(sb.create("t-1", metadata={"abx:profile-physical":"fake"}, **AUTH))
-    del cloud.instances[sid]["metadata"]
-    assert run(sb.connect(sid, **AUTH)).result.sandbox.template_id == "abx_source_4_8192"
-
-
 def test_profile_retry_only_for_temporary_reads(cloud, monkeypatch):
     import ssl
     from agent_sandbox_sdk import _profile_operations
@@ -613,7 +154,7 @@ def test_profile_retry_only_for_temporary_reads(cloud, monkeypatch):
         delays.append(delay)
     monkeypatch.setattr(_profile_operations.time, "sleep", delays.append)
     monkeypatch.setattr(_profile_operations.asyncio, "sleep", async_sleep)
-    tpl, _ = cloud.make_client(store=False)
+    tpl, _ = cloud.make_client()
     run(tpl.create("retries", **CREATE))
     error = (503, {"Retry-After":"3"}, {"code":"ServiceUnavailable"})
     cloud.errors[("GetTemplate","t-1")] = error
@@ -644,7 +185,7 @@ def test_profile_retry_only_for_temporary_reads(cloud, monkeypatch):
 
 def test_delete_rechecks_missing_tagged_member_in_the_full_team_list(cloud):
     transport = cloud.pop
-    tpl, _ = cloud.make_client(store=False)
+    tpl, _ = cloud.make_client()
     run(tpl.create("late", **CREATE))
     def tag_index_lags(action, **kwargs):
         status, headers, row = transport(action, **kwargs)
@@ -652,26 +193,15 @@ def test_delete_rechecks_missing_tagged_member_in_the_full_team_list(cloud):
             row["templates"] = [t for t in row["templates"] if t["templateID"] != "t-3"]
         return status, headers, row
     cloud.pop = tag_index_lags
-    fresh, _ = cloud.make_client(store=False)
+    fresh, _ = cloud.make_client()
     run(fresh.delete("t-1", **AUTH))
     assert not cloud.templates
-    assert cloud.writes[-4:] == [("DeleteTemplate", f"t-{i}") for i in (2,3,4,1)]
-
-
-def test_no_explicit_credential_can_still_resolve_an_id_and_leaves_ordinary_metadata_alone(cloud):
-    tpl, sb = cloud.make_client(store=False)
-    run(tpl.create("from-default-creds", **CREATE))
-    assert run(sb.create("t-3", **AUTH)).result.sandbox.template_id == "t-1"
-    single = run(tpl.create("single", **AUTH, build_config={"image":"base"})).template.template_id
-    cloud.templates[single]["runtimeConfig"].update(cpu=1, memorySize=2048)
-    metadata = {"abx:profile-name":"ordinary user metadata"}
-    assert run(sb.create(single, **AUTH, metadata=metadata)).result.sandbox.metadata == metadata
-    with pytest.raises(PreviewUnsupportedError, match="single-size"):
-        items(sb.list(template_id=single, **AUTH))
+    deleted = [pid for action, pid in cloud.writes if action == "DeleteTemplate"]
+    assert set(deleted) == {"t-1", "t-2", "t-3", "t-4"} and deleted[-1] == "t-1"
 
 
 def test_native_sandbox_filter_consumes_one_service_page_per_call(cloud):
-    tpl, sb = cloud.make_client(store=False)
+    tpl, sb = cloud.make_client()
     run(tpl.create("pages", **CREATE))
     cloud.instances["other"] = {"sandboxID": "other", "templateID": "base", "state": "running"}
     sid = run(sb.create("t-1", cpu=4, **AUTH)).sandbox_id
@@ -682,35 +212,417 @@ def test_native_sandbox_filter_consumes_one_service_page_per_call(cloud):
     assert not pages.has_next
 
 
-def test_partial_create_reserves_its_visible_logical_name_across_different_sizes(cloud):
-    tpl, _ = cloud.make_client(store=False)
-    cloud.errors[("CreateTemplate", "abx_partial_2_4096")] = (409, {}, {"code": "Conflict"})
-    with pytest.raises(TemplateOperationIncomplete):
-        run(tpl.create("partial", **CREATE))
-    prior = list(cloud.writes)
-    with pytest.raises(ValueError, match="already in use"):
-        run(tpl.create("partial", **{**CREATE, "runtime_config": {"cpu": 3, "memory_size": 6144}}))
-    assert cloud.writes == prior
-
-
-@pytest.mark.parametrize("action", ["update", "delete"])
-def test_legacy_client_cannot_modify_one_size_of_a_native_template(cloud, action):
-    native, _ = cloud.make_client(store=False)
-    run(native.create("shared", **CREATE))
-    legacy, _ = cloud.make_client()
-    before = list(cloud.writes)
-    fields = {"runtime_config": {"disk_size": 7168}} if action == "update" else {}
-    with pytest.raises(PreviewUnsupportedError, match="without template_profile_store"):
-        run(getattr(legacy, action)("t-3", **AUTH, **fields))
-    assert cloud.writes == before
-    assert set(cloud.templates) == {"t-1", "t-2", "t-3", "t-4"}
-
-
 def test_name_lookup_skips_other_templates_with_damaged_metadata(cloud):
-    tpl, sb = cloud.make_client(store=False)
+    tpl, sb = cloud.make_client()
     run(tpl.create("other", **CREATE))
     run(tpl.create("wanted", **CREATE))
     cloud.templates["t-1"]["resourceTags"][0]["tagValue"] = "bad"
     selected = run(sb.create(template_name="wanted", cpu=4, **AUTH))
     assert selected.result.sandbox.template_name == "wanted"
-    assert cloud.launches == ["t-7"]
+    assert cloud.templates[cloud.launches[0]]["name"] == "abx_wanted_4_8192"
+
+
+def test_create_list_get_select_update_delete(cloud):
+    tpl, _ = cloud.make_client()
+    tags = [{"tag_key": "owner", "tag_value": "qa"}]
+    default = run(tpl.create("reports", resource_tags=tags, **CREATE)).template
+    assert [(p.cpu, p.memory_size, p.cloud_name, p.operation_state) for p in default.profiles] == [
+        (1, 2048, "abx_reports_1_2048_d", "done"), (2, 4096, "abx_reports_2_4096", "done"),
+        (4, 8192, "abx_reports_4_8192", "done"), (8, 16384, "abx_reports_8_16384", "done")]
+    assert default.template_id == default.profiles[0].template_id
+    assert {p.template_id for p in default.profiles} == set(cloud.templates)
+    assert all(p.status is UNSET for p in default.profiles)
+    assert [action for action, _ in cloud.reads] == ["ListTemplates"]
+    reader, sb = cloud.make_client()
+    info = run(reader.get_info(default.template_id, **AUTH)).template
+    assert (default.name, info.name, info.template_id) == ("reports", "reports", default.template_id)
+    assert [(p.cpu, p.memory_size, p.status.state) for p in info.profiles] == [
+        (1, 2048, "ready"), (2, 4096, "ready"), (4, 8192, "ready"), (8, 16384, "ready")]
+    assert [(t.tag_key, t.tag_value) for t in info.resource_tags] == [("owner", "qa")]
+    small, second, chosen, large = info.profiles
+    assert [s.name for s in items(reader.list(**AUTH, max_results=1, resource_tags=tags))] == ["reports"]
+    cloud.templates[second.template_id]["resourceTags"].pop(0)
+    assert items(reader.list(**AUTH, resource_tags=tags)) == []
+    cloud.templates[large.template_id]["status"] = {"state": "error", "reason": {"message": "bad build"}}
+    detail = run(reader.get_info(chosen.template_id, **AUTH)).template
+    assert detail.template_id == small.template_id
+    assert detail.profiles[-1].status.reason.message == "bad build"
+    other = run(sb.create(template_name="reports", cpu=4, memory_size=8192, metadata={"user": "yes"}, **AUTH))
+    preferred = run(sb.create(chosen.template_id, **AUTH))
+    assert cloud.launches == [chosen.template_id, small.template_id]
+    assert other.result.sandbox.template_id == preferred.result.sandbox.template_id == small.template_id
+    assert other.result.sandbox.metadata == {"user": "yes"}
+    cloud.reads.clear()
+    assert run(sb.connect(other.sandbox_id, **AUTH)).result.sandbox.template_id == chosen.cloud_name
+    assert run(sb.get_info(other.sandbox_id, **AUTH)).template_id == chosen.cloud_name
+    assert len(items(sb.list(**AUTH))) == 2
+    assert not cloud.reads
+    assert {s.sandbox_id for s in items(sb.list(template_id=chosen.template_id, **AUTH))} == {
+        other.sandbox_id, preferred.sandbox_id}
+    with pytest.raises(ValueError, match="keeps the CPU"):
+        run(reader.update(large.template_id, runtime_config={"memory_size": 8192}, **AUTH))
+    run(reader.update(chosen.template_id, runtime_config={"disk_size": 7168}, **AUTH))
+    assert all(row["runtimeConfig"]["diskSize"] == 7168 for row in cloud.templates.values())
+    run(reader.delete(chosen.template_id, **AUTH))
+    assert not cloud.templates
+    assert [pid for action, pid in cloud.writes if action == "DeleteTemplate"] == [
+        second.template_id, chosen.template_id, large.template_id, small.template_id]
+
+
+@pytest.mark.parametrize("error, default_state", [
+    ((403, {"x-acs-request-id": "auth"}, {"code": "NoPermission", "message": "denied"}), "failed"),
+    (httpx.ReadTimeout("unconfirmed"), "unknown"),
+])
+def test_first_create_stops_the_batch(cloud, error, default_state):
+    tpl, _ = cloud.make_client()
+    name = "abx_reports_1_2048_d"
+    cloud.errors["CreateTemplate", name] = error
+    if default_state == "failed":
+        with pytest.raises(CloudApiError) as failure:
+            run(tpl.create("reports", **CREATE))
+        assert (failure.value.code, failure.value.message, failure.value.request_id) == ("NoPermission", "denied", "auth")
+    else:
+        with pytest.raises(TemplateOperationIncomplete) as failure:
+            run(tpl.create("reports", **CREATE))
+        partial = failure.value
+        assert [m.operation_state for m in partial.members] == ["unknown", "pending", "pending", "pending"]
+        assert partial.members[0].cloud_name == name and partial.members[0].template_id is UNSET
+        assert partial.team_id == TEAM and partial.name == "reports" and len(partial.creation_tag) == 32
+        assert isinstance(partial.__cause__, httpx.ReadTimeout)
+    assert cloud.writes == [("CreateTemplate", name)]
+
+
+@pytest.mark.parametrize("failure_kind", ["rejected", "unknown", "cleanup_failed"])
+def test_cleanup_only_owns_confirmed_creates(cloud, failure_kind):
+    tpl, _ = cloud.make_client()
+    cloud.errors["CreateTemplate", "abx_reports_4_8192"] = (
+        httpx.ReadTimeout("lost") if failure_kind == "unknown" else
+        (409, {"x-acs-request-id": "request"}, {"code": "AlreadyExists", "message": "in use"}))
+    if failure_kind == "cleanup_failed":
+        cloud.errors["DeleteTemplate", "t-2"] = (403, {"x-acs-request-id": "cleanup"}, {"code": "Forbidden"})
+    with pytest.raises(TemplateOperationIncomplete) as failure:
+        run(tpl.create("reports", **CREATE))
+    partial = failure.value
+    bad = partial.members[2]
+    assert partial.template_id == "t-1"
+    assert bad.template_id is UNSET and bad.cloud_name == "abx_reports_4_8192"
+    assert bad.operation_state == ("unknown" if failure_kind == "unknown" else "failed")
+    if failure_kind != "unknown":
+        assert (bad.error.code, bad.error.message, bad.error.request_id) == ("AlreadyExists", "in use", "request")
+    deleted = [key for action, key in cloud.writes if action == "DeleteTemplate"]
+    if failure_kind == "rejected":
+        assert not cloud.templates and deleted[-1] == partial.template_id
+        assert all(m.cleanup_state == "done" for m in partial.members if m.template_id is not UNSET)
+    else:
+        assert partial.template_id in cloud.templates and partial.template_id not in deleted
+        if failure_kind == "cleanup_failed":
+            member = next(m for m in partial.members if m.template_id == "t-2")
+            assert member.cleanup_state == "failed" and member.cleanup_error.request_id == "cleanup"
+    assert len(deleted) == len(set(deleted))
+
+
+@pytest.mark.parametrize("method,index,states", [
+    ("update", 1, ["done", "failed", "pending", "pending"]),
+    ("delete", 2, ["pending", "done", "failed", "pending"]),
+])
+def test_member_error_stops_following_writes(cloud, method, index, states):
+    tpl, _ = cloud.make_client()
+    default = run(tpl.create("series", **CREATE)).template.template_id
+    profiles = run(tpl.get_info(default, **AUTH)).template.profiles
+    bad = profiles[index].template_id
+    cloud.errors[method.title() + "Template", bad] = (409, {"x-acs-request-id": "busy"}, {"code": "InUse"})
+    args = {"runtime_config": {"disk_size": 7168}} if method == "update" else {}
+    with pytest.raises(TemplateOperationIncomplete) as failure:
+        run(getattr(tpl, method)(default, **args, **AUTH))
+    assert [m.operation_state for m in failure.value.members] == states
+    assert failure.value.members[index].error.request_id == "busy" and default in cloud.templates
+    if method == "update":
+        assert "diskSize" not in cloud.templates[bad]["runtimeConfig"]
+        assert cloud.templates[default]["runtimeConfig"]["diskSize"] == 7168
+    else:
+        detail = run(tpl.get_info(default, **AUTH)).template
+        assert detail.profiles[1].operation_state == "missing"
+        cloud.errors.clear()
+        with pytest.raises(TemplateOperationIncomplete) as second:
+            run(tpl.delete(default, **AUTH))
+        assert [m.operation_state for m in second.value.members] == ["pending", "missing", "done", "done"]
+        assert set(cloud.templates) == {default}
+        remaining = run(tpl.get_info(default, **AUTH)).template
+        assert remaining.template_id == default and [p.operation_state for p in remaining.profiles] == [
+            "done", "missing", "missing", "missing"]
+
+
+def test_name_collision_missing_default_and_identity_conflict(cloud):
+    tpl, sb = cloud.make_client()
+    default = run(tpl.create("one", **CREATE)).template.template_id
+    with pytest.raises(ValueError, match="already in use"):
+        run(tpl.create("one", **CREATE))
+    profiles = run(tpl.get_info(default, **AUTH)).template.profiles
+    foreign = cloud.templates.pop(profiles[1].template_id)
+    cloud.templates["replacement"] = {**foreign, "templateID": "replacement", "resourceTags": []}
+    with pytest.raises(TemplateOperationIncomplete) as conflict:
+        run(tpl.delete(default, **AUTH))
+    assert conflict.value.members[1].error.code == "TemplateIdentityConflict"
+    assert "replacement" in cloud.templates and default in cloud.templates
+    with pytest.raises(TemplateOperationIncomplete) as incomplete:
+        run(sb.create(default, cpu=1, **AUTH))
+    assert incomplete.value.members[1].operation_state == "missing"
+    del cloud.templates[default]
+    with pytest.raises(TemplateOperationIncomplete) as missing:
+        run(tpl.get_info(profiles[-1].template_id, **AUTH))
+    assert missing.value.template_id is None and missing.value.members[-1].template_id == profiles[-1].template_id
+    assert [s.name for s in items(tpl.list(**AUTH))] == [foreign["name"]]
+
+
+def test_fixed_template_is_filterable_and_ambiguous_cloud_names_are_identified(cloud):
+    tpl, sb = cloud.make_client()
+    default = run(tpl.create("base", build_config={"image": "base"}, **AUTH)).template.template_id
+    cloud.templates[default]["runtimeConfig"].update(cpu=2, memorySize=2048)
+    for args in ({"template_id": default}, {"template_name": "base"}):
+        with pytest.raises(ValueError, match="no matching"):
+            run(sb.create(**args, cpu=4, memory_size=8192, **AUTH))
+    assert not cloud.launches
+    actual = run(sb.create(template_name="base", cpu=2, **AUTH))
+    cloud.instances["id-source"] = {"sandboxID": "id-source", "state": "running", "templateID": default}
+    cloud.instances["from-snapshot"] = {"sandboxID": "from-snapshot", "state": "running",
+                                        "templateID": default, "snapshotID": "8e0e7b03-465d-447a-85c5-03f3793bb306"}
+    assert [s.sandbox_id for s in items(sb.list(template_id=default, **AUTH))] == [actual.sandbox_id, "id-source"]
+    cloud.instances["ambiguous"] = {"sandboxID": "ambiguous", "state": "running", "templateID": "base"}
+    with pytest.raises(PreviewUnsupportedError, match=f"sandbox_id='ambiguous'.*template_id='{default}'.*'base'"):
+        items(sb.list(template_id=default, **AUTH))
+    del cloud.instances["ambiguous"]["templateID"]
+    with pytest.raises(PreviewUnsupportedError, match="sandbox_id='ambiguous'.*<missing>"):
+        items(sb.list(template_id=default, **AUTH))
+
+
+def test_cloud_permission_failure_after_identifying_multi_size_never_falls_back(cloud):
+    tpl, sb = cloud.make_client()
+    default = run(tpl.create("protected", **CREATE)).template.template_id
+    cloud.errors["ListTemplates", ""] = (403, {"x-acs-request-id": "restricted"}, {"code": "Forbidden"})
+    with pytest.raises(CloudApiError) as refused:
+        run(sb.create(default, **AUTH))
+    assert refused.value.request_id == "restricted" and not cloud.launches
+    cloud.errors["GetTemplate", default] = (403, {}, {"code": "Forbidden"})
+    assert run(sb.create(default, **AUTH)).sandbox_id
+    with pytest.raises(CloudApiError):
+        run(sb.create(default, cpu=2, **AUTH))
+    assert cloud.launches == [default]
+
+
+def test_receipt_mismatch_keeps_created_instance_id(cloud):
+    tpl, sb = cloud.make_client()
+    default = run(tpl.create("different", **CREATE)).template.template_id
+    cloud.launch_override["templateID"] = "other-cloud-template"
+    from agent_sandbox_sdk import CloudResponseContractError
+    with pytest.raises(CloudResponseContractError) as failure:
+        run(sb.create(default, cpu=4, **AUTH))
+    assert failure.value.sandbox_id == "s-1" and failure.value.template_id == cloud.launches[0]
+
+
+def test_parallel_creates_are_bounded_and_no_new_wave_on_failure(cloud, tmp_path, monkeypatch):
+    import threading
+    path = tmp_path / "sizes.json"
+    path.write_text('[{"cpu": 16, "memory_size": 32768}]')
+    monkeypatch.setenv("AGENT_SANDBOX_TEMPLATE_PROFILES_FILE", str(path))
+    service = cloud.pop
+    tpl, _ = cloud.make_client()
+    arrived = set()
+    record = threading.Lock()
+    sync_gate = threading.Barrier(3, timeout=3)
+    async_gate = asyncio.Event()
+
+    def member(action, options):
+        if action != "CreateTemplate" or options["body"]["name"].endswith("_d"):
+            return None
+        with record:
+            name = options["body"]["name"]
+            arrived.add(name)
+            assert cloud.templates.get("t-1") is not None
+        return name
+
+    def sync_call(action, **options):
+        if member(action, options):
+            sync_gate.wait()
+        return service(action, **options)
+
+    async def async_call(action, **options):
+        if member(action, options):
+            if len(arrived) == 3:
+                async_gate.set()
+            await asyncio.wait_for(async_gate.wait(), timeout=3)
+        return service(action, **options)
+
+    tpl._client._transport.request = sync_call
+    tpl._client._transport.request_async = async_call
+    cloud.errors["CreateTemplate", "abx_bounded_4_8192"] = (409, {}, {"code": "Conflict"})
+    with pytest.raises(TemplateOperationIncomplete):
+        run(tpl.create("bounded", **CREATE))
+    assert arrived == {"abx_bounded_2_4096", "abx_bounded_4_8192", "abx_bounded_8_16384"}
+    assert ("CreateTemplate", "abx_bounded_16_32768") not in cloud.writes
+
+
+def test_explicit_deadline_stops_new_creates_and_retains_known_ids(cloud, monkeypatch):
+    from agent_sandbox_sdk import _profile_operations
+    tpl, _ = cloud.make_client()
+    service = cloud.pop
+    clock = [1000.0]
+
+    def write(action, **kwargs):
+        response = service(action, **kwargs)
+        if action == "CreateTemplate":
+            clock[0] += 2.0
+        return response
+
+    # Keep the event loop's real clock intact.
+    monkeypatch.setattr(_profile_operations, "time", SimpleNamespace(monotonic=lambda: clock[0]))
+    cloud.pop = write
+    with pytest.raises(TemplateOperationIncomplete) as failure:
+        run(tpl.create("cutoff", request_timeout=1, **CREATE))
+    assert [m.operation_state for m in failure.value.members] == ["done", "pending", "pending", "pending"]
+    assert len(cloud.templates) == 1 and cloud.writes == [("CreateTemplate", "abx_cutoff_1_2048_d")]
+
+
+def test_async_cancel_reports_acknowledged_default_without_cleanup(monkeypatch):
+    cloud = Services(True, monkeypatch)
+    tpl, _ = cloud.make_client()
+
+    async def exercise():
+        sent = asyncio.Event()
+        blocked = asyncio.Event()
+        original = tpl._client._transport.request_async
+        async def paused_after_submission(action, **kwargs):
+            if action == "CreateTemplate" and not kwargs["body"]["name"].endswith("_d"):
+                sent.set()
+                await blocked.wait()
+            return await original(action, **kwargs)
+
+        tpl._client._transport.request_async = paused_after_submission
+        task = asyncio.create_task(tpl.create("cancelled", **CREATE))
+        await asyncio.wait_for(sent.wait(), timeout=3)
+        task.cancel()
+        with pytest.raises(TemplateOperationIncomplete) as cancellation:
+            await task
+        partial = cancellation.value
+        assert isinstance(partial.__cause__, asyncio.CancelledError)
+        assert partial.template_id == "t-1" and partial.members[0].operation_state == "done"
+        assert all(p.operation_state == "unknown" for p in partial.members[1:])
+        assert cloud.writes == [("CreateTemplate", "abx_cancelled_1_2048_d")]
+
+    asyncio.run(exercise())
+
+
+def test_503_retries_only_failed_template_page(cloud, monkeypatch):
+    from agent_sandbox_sdk import _profile_operations
+    tpl, _ = cloud.make_client()
+    run(tpl.create("reports", **CREATE))
+    run(tpl.create("fixed", build_config={"image": "base"}, **AUTH))
+    source = cloud.pop
+    attempts = []
+    async def skip_sleep(_delay):
+        pass
+    monkeypatch.setattr(_profile_operations.time, "sleep", lambda _delay: None)
+    monkeypatch.setattr(_profile_operations.asyncio, "sleep", skip_sleep)
+
+    def once(action, **kwargs):
+        if action == "ListTemplates":
+            token = kwargs["query"].get("nextToken")
+            attempts.append(token)
+            if token == "1" and attempts.count(token) == 1:
+                return 503, {}, {"code": "Busy"}
+        return source(action, **kwargs)
+    cloud.pop = once
+    assert [row.name for row in items(tpl.list(max_results=1, **AUTH))] == ["reports", "fixed"]
+    assert attempts == [None, "1", "1", "2", "3", "4"]
+
+
+def test_filter_requires_all_profile_ids_and_never_claims_a_recreated_name(cloud):
+    tpl, sb = cloud.make_client()
+    original = run(tpl.create("again", **CREATE)).template
+    old_instance = run(sb.create(original.template_id, cpu=4, **AUTH))
+    old_member = original.profiles[2]
+    disappeared = cloud.templates.pop(old_member.template_id)
+    cloud.instances[old_instance.sandbox_id]["templateID"] = "another-opaque-id"
+    with pytest.raises(TemplateOperationIncomplete) as missing:
+        items(sb.list(template_id=original.template_id, **AUTH))
+    assert (missing.value.members[2].operation_state, missing.value.members[2].template_id) == ("missing", UNSET)
+
+    cloud.templates[old_member.template_id] = disappeared
+    run(tpl.delete(original.template_id, **AUTH))
+    recreated = run(tpl.create("again", **CREATE)).template
+    assert original.template_id != recreated.template_id
+    # A raw old identity can't match any new member, even when cloud names are reused.
+    cloud.instances[old_instance.sandbox_id]["templateID"] = old_member.template_id
+    assert items(sb.list(template_id=recreated.template_id, **AUTH)) == []
+    # An identical cloud name with metadata from the previous creation is insufficient.
+    cloud.instances[old_instance.sandbox_id]["templateID"] = old_member.cloud_name
+    with pytest.raises(PreviewUnsupportedError, match=old_instance.sandbox_id):
+        items(sb.list(template_id=recreated.template_id, **AUTH))
+
+
+def test_selected_template_build_failure_is_returned_by_create_sandbox(cloud):
+    tpl, sb = cloud.make_client()
+    template = run(tpl.create("build", **CREATE)).template
+    cloud.templates[template.template_id]["status"] = {"state": "error", "reason": {"message": "image unavailable"}}
+    cloud.launch_error = httpx.Response(409, json={"code": "TemplateNotReady", "message": "cloud build failed"},
+                                        headers={"x-request-id": "sandbox-request"})
+    with pytest.raises(CloudApiError) as failure:
+        run(sb.create(template.template_id, **AUTH))
+    assert (failure.value.code, failure.value.message, failure.value.request_id) == (
+        "TemplateNotReady", "cloud build failed", "sandbox-request")
+    assert cloud.launches == [template.template_id]
+
+
+def test_invalid_shared_creation_fields_do_not_submit_an_operation(cloud):
+    tpl, _ = cloud.make_client()
+    for args, error in [
+        ({"client_token": "retry"}, PreviewUnsupportedError),
+        ({"resource_tags": [{"tag_key": "abx-profile-set", "tag_value": "user"}]}, ValueError),
+    ]:
+        with pytest.raises(error):
+            run(tpl.create("invalid", **args, **CREATE))
+    assert not cloud.reads and not cloud.writes
+
+
+@pytest.mark.parametrize("phase", ["ListTemplates", "CreateTemplate"])
+def test_cancel_before_and_after_the_default_write(monkeypatch, phase):
+    cloud = Services(True, monkeypatch)
+    tpl, _ = cloud.make_client()
+
+    async def exercise():
+        sent = asyncio.Event()
+        parked = asyncio.Event()
+        original = tpl._client._transport.request_async
+
+        async def blocked(action, **options):
+            if action == phase:
+                sent.set()
+                await parked.wait()
+            return await original(action, **options)
+
+        tpl._client._transport.request_async = blocked
+        task = asyncio.create_task(tpl.create("interrupted", **CREATE))
+        await asyncio.wait_for(sent.wait(), timeout=3)
+        task.cancel()
+        if phase == "ListTemplates":
+            with pytest.raises(asyncio.CancelledError):
+                await task
+        else:
+            with pytest.raises(TemplateOperationIncomplete) as cancelled:
+                await task
+            assert isinstance(cancelled.value.__cause__, asyncio.CancelledError)
+            assert [p.operation_state for p in cancelled.value.members] == ["unknown", "pending", "pending", "pending"]
+            assert cancelled.value.template_id is None
+        assert not cloud.writes
+
+    asyncio.run(exercise())
+
+
+
+@pytest.mark.parametrize("kind,key", [(None, "abx-profile-set"), ("layer", "abx-profile-sizes")])
+def test_single_template_cannot_be_marked_as_a_member(cloud, kind, key):
+    tpl, _ = cloud.make_client()
+    options = {"template_type": kind} if kind else {}
+    with pytest.raises(ValueError, match="reserved"):
+        run(tpl.create("single", build_config={"image": "base"}, resource_tags=[{"tag_key": key, "tag_value": "x"}],
+                       **options, **AUTH))
+    assert not cloud.reads and not cloud.writes

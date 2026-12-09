@@ -7,7 +7,6 @@ from ._data import DataConnectionUnavailable as DataConnectionUnavailable
 from ._pagination import PaginationContractError as PaginationContractError
 from ._preview_keys import PreviewTeamKeyError as PreviewTeamKeyError
 from ._profile_operations import TemplateOperationIncomplete as TemplateOperationIncomplete
-from ._profile_registry import TemplateProfileStore as TemplateProfileStore
 from ._transport import PreviewUnsupportedError as PreviewUnsupportedError
 from ._version import __version__ as __version__
 from .client import AgentSandbox as AgentSandbox
