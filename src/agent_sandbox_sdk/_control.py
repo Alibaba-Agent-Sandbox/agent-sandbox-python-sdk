@@ -24,6 +24,7 @@ from ._model_base import ApiMetadata, CloudInfo
 from ._pagination import AsyncCloudPaginator, CloudPaginator
 from ._recipe import FinalTemplateRecipe, validate_template_build
 from ._schema_data import OPERATIONS, SCHEMAS, TARGET_INPUT_OVERRIDES, TARGET_OUTPUT_OVERRIDES
+from ._template_sizes import Size, cpu_count, memory_mb
 
 
 class CloudApiError(Exception):
@@ -443,14 +444,12 @@ def _arguments(client, action, arguments):
     options = {**_prepare(action, arguments), "request_timeout": timeout, "headers": headers}
     if action == "CreateSandbox":
         cpu, memory = arguments.get("cpu", UNSET), arguments.get("memory_size", UNSET)
-        if cpu is not UNSET or memory is not UNSET:
-            from ._template_sizes import cpu_count, memory_mb
+        if (cpu is UNSET) != (memory is UNSET):
+            raise ValueError("cpu and memory_size must be supplied together")
+        if cpu is not UNSET:
             if options["body"].keys() & {"snapshotId", "snapshotName"}:
                 raise ValueError("snapshots preserve their original size; omit cpu and memory_size")
-            options["size"] = (
-                UNSET if cpu is UNSET else cpu_count(cpu),
-                UNSET if memory is UNSET else memory_mb(memory),
-            )
+            options["size"] = Size(cpu_count(cpu), memory_mb(memory))
     return options
 
 

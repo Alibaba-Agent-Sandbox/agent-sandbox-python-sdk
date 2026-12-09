@@ -41,9 +41,12 @@ def main():
         template_id = result.template.template_id
         print(f"default template ID: {template_id}", flush=True)
         try:
-            wait_ready(client.Template, template_id, team_id, cpu=4, memory_size=8192, seconds=600)
+            profiles = result.template.profiles
+            chosen = profiles[1] if len(profiles) > 1 else profiles[0]
+            wait_ready(client.Template, template_id, team_id, cpu=chosen.cpu, memory_size=chosen.memory_size, seconds=600)
             try:
-                sb = client.Sandbox.create(team_id=team_id, template_id=template_id, cpu=4, memory_size=8192, timeout=120)
+                sb = client.Sandbox.create(team_id=team_id, template_id=template_id,
+                                           cpu=chosen.cpu, memory_size=chosen.memory_size, timeout=120)
             except (TemplateOperationIncomplete, CloudResponseContractError) as exc:
                 if sid := getattr(exc, "sandbox_id", None):
                     client.Sandbox.kill(sid, team_id=team_id)

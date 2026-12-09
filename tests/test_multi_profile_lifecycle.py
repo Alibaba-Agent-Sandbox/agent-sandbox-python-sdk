@@ -135,7 +135,7 @@ class Services:
 
 @pytest.fixture(params=(False, True), ids=("sync", "async"))
 def cloud(request, monkeypatch):
-    monkeypatch.delenv("AGENT_SANDBOX_TEMPLATE_PROFILES_FILE", raising=False)
+    monkeypatch.delenv("AGENT_SANDBOX_TEMPLATE_PROFILES", raising=False)
     return Services(request.param, monkeypatch)
 
 
@@ -144,6 +144,77 @@ def items(page):
     while page.has_next:
         result += run(page.next_items())
     return result
+
+
+@pytest.mark.parametrize("value", ["profiles.json", " ", "null"])
+def test_invalid_profile_env_precedes_cloud_requests(cloud, monkeypatch, value):
+    monkeypatch.setenv("AGENT_SANDBOX_TEMPLATE_PROFILES", value)
+    templates, _ = cloud.make_client()
+    with pytest.raises(ValueError, match="AGENT_SANDBOX_TEMPLATE_PROFILES"):
+        run(templates.create("invalid", **CREATE))
+    assert not cloud.reads and not cloud.writes
+
+
+def test_profile_size_tag_length_is_checked_before_any_request(cloud, monkeypatch):
+    templates, _ = cloud.make_client()
+    # The default "1x2048" plus these 17 distinct pairs fits the 128-character tag.
+    rows = [{"cpu": 2, "memory_size": mb} for mb in [*range(1024, 1038), *range(10240, 10243)]]
+    monkeypatch.setenv("AGENT_SANDBOX_TEMPLATE_PROFILES", json.dumps(rows))
+    created = run(templates.create("boundary", **CREATE)).template
+    assert len(created.profiles) == 18
+    cloud.reads.clear()
+    cloud.writes.clear()
+    rows[0]["memory_size"] = 10300  # Now 129 characters.
+    monkeypatch.setenv("AGENT_SANDBOX_TEMPLATE_PROFILES", json.dumps(rows))
+    with pytest.raises(ValueError, match="128-character"):
+        run(templates.create("overlong", **CREATE))
+    assert not cloud.reads and not cloud.writes
+
+
+def test_empty_profile_array_creates_only_the_requested_default(cloud, monkeypatch):
+    monkeypatch.setenv("AGENT_SANDBOX_TEMPLATE_PROFILES", "[]")
+    templates, sandboxes = cloud.make_client()
+    created = run(templates.create("single", **CREATE)).template
+    assert [(p.cpu, p.memory_size, p.template_id) for p in created.profiles] == [(1, 2048, created.template_id)]
+    assert cloud.writes == [("CreateTemplate", "abx_single_1_2048_d")]
+    assert [t.template_id for t in items(templates.list(**AUTH))] == [created.template_id]
+    assert run(templates.get_info(created.template_id, **AUTH)).template.name == "single"
+    assert run(sandboxes.create(created.template_id, **AUTH)).result.sandbox.template_id == created.template_id
+    run(templates.delete(created.template_id, **AUTH))
+    assert not cloud.templates
+
+
+def test_invalid_size_selector_precedes_any_cloud_request(cloud):
+    _, sandbox = cloud.make_client()
+    for source in ({"template_id": "fixed"}, {"template_name": "by-name"}, {"snapshot_name": "team/snap"}):
+        for half in ({"cpu": 2}, {"memory_size": 4096}):
+            with pytest.raises(ValueError, match="cpu and memory_size must be supplied together"):
+                run(sandbox.create(**AUTH, **source, **half))
+    with pytest.raises(ValueError, match="snapshots preserve their original size"):
+        run(sandbox.create(snapshot_name="team/snap", cpu=2, memory_size=4096, **AUTH))
+    with pytest.raises(TypeError, match="memory_size"):
+        run(sandbox.create("fixed", cpu=2, memory_size=None, **AUTH))
+    assert not cloud.reads and not cloud.writes and not cloud.launches
+
+
+def test_profile_env_only_needed_when_creating_template(cloud, monkeypatch):
+    templates, _ = cloud.make_client()
+    with monkeypatch.context() as config:
+        config.setenv("AGENT_SANDBOX_TEMPLATE_PROFILES", '[{"cpu":4,"memory_size":12288},{"cpu":1,"memory_size":2048}]')
+        created = run(templates.create("custom", **CREATE)).template
+    assert [(p.cpu, p.memory_size) for p in created.profiles] == [(1, 2048), (4, 12288)]
+    assert cloud.writes == [("CreateTemplate", "abx_custom_1_2048_d"), ("CreateTemplate", "abx_custom_4_12288")]
+
+    templates, sandboxes = cloud.make_client()
+    info = run(templates.get_info(created.template_id, **AUTH)).template
+    custom = next(p for p in info.profiles if (p.cpu, p.memory_size) == (4, 12288))
+    cloud.reads.clear()
+    sb = run(sandboxes.create(created.template_id, cpu=4, memory_size=12288, **AUTH))
+    assert cloud.reads[0] == ("GetTemplate", created.template_id)
+    assert cloud.launches == [custom.template_id]
+    assert sb.result.sandbox.template_id == created.template_id
+    run(templates.delete(custom.template_id, **AUTH))
+    assert not cloud.templates
 
 
 def test_profile_retry_only_for_temporary_reads(cloud, monkeypatch):
@@ -204,7 +275,7 @@ def test_native_sandbox_filter_consumes_one_service_page_per_call(cloud):
     tpl, sb = cloud.make_client()
     run(tpl.create("pages", **CREATE))
     cloud.instances["other"] = {"sandboxID": "other", "templateID": "base", "state": "running"}
-    sid = run(sb.create("t-1", cpu=4, **AUTH)).sandbox_id
+    sid = run(sb.create("t-1", cpu=4, memory_size=8192, **AUTH)).sandbox_id
     pages = sb.list(template_id="t-1", max_results=1, **AUTH)
     assert run(pages.next_items()) == []
     assert pages.has_next and pages.next_token == "1"
@@ -217,7 +288,7 @@ def test_name_lookup_skips_other_templates_with_damaged_metadata(cloud):
     run(tpl.create("other", **CREATE))
     run(tpl.create("wanted", **CREATE))
     cloud.templates["t-1"]["resourceTags"][0]["tagValue"] = "bad"
-    selected = run(sb.create(template_name="wanted", cpu=4, **AUTH))
+    selected = run(sb.create(template_name="wanted", cpu=4, memory_size=8192, **AUTH))
     assert selected.result.sandbox.template_name == "wanted"
     assert cloud.templates[cloud.launches[0]]["name"] == "abx_wanted_4_8192"
 
@@ -365,7 +436,7 @@ def test_name_collision_missing_default_and_identity_conflict(cloud):
     assert conflict.value.members[1].error.code == "TemplateIdentityConflict"
     assert "replacement" in cloud.templates and default in cloud.templates
     with pytest.raises(TemplateOperationIncomplete) as incomplete:
-        run(sb.create(default, cpu=1, **AUTH))
+        run(sb.create(default, cpu=1, memory_size=2048, **AUTH))
     assert incomplete.value.members[1].operation_state == "missing"
     del cloud.templates[default]
     with pytest.raises(TemplateOperationIncomplete) as missing:
@@ -378,11 +449,14 @@ def test_fixed_template_is_filterable_and_ambiguous_cloud_names_are_identified(c
     tpl, sb = cloud.make_client()
     default = run(tpl.create("base", build_config={"image": "base"}, **AUTH)).template.template_id
     cloud.templates[default]["runtimeConfig"].update(cpu=2, memorySize=2048)
-    for args in ({"template_id": default}, {"template_name": "base"}):
-        with pytest.raises(ValueError, match="no matching"):
-            run(sb.create(**args, cpu=4, memory_size=8192, **AUTH))
+    cloud.reads.clear()
+    with pytest.raises(ValueError, match="no matching"):
+        run(sb.create(default, cpu=4.0, memory_size=8192, **AUTH))
+    assert cloud.reads == [("GetTemplate", default)]
+    with pytest.raises(ValueError, match="no matching"):
+        run(sb.create(template_name="base", cpu=4, memory_size=8192, **AUTH))
     assert not cloud.launches
-    actual = run(sb.create(template_name="base", cpu=2, **AUTH))
+    actual = run(sb.create(template_name="base", cpu=2, memory_size=2048, **AUTH))
     cloud.instances["id-source"] = {"sandboxID": "id-source", "state": "running", "templateID": default}
     cloud.instances["from-snapshot"] = {"sandboxID": "from-snapshot", "state": "running",
                                         "templateID": default, "snapshotID": "8e0e7b03-465d-447a-85c5-03f3793bb306"}
@@ -405,7 +479,11 @@ def test_cloud_permission_failure_after_identifying_multi_size_never_falls_back(
     cloud.errors["GetTemplate", default] = (403, {}, {"code": "Forbidden"})
     assert run(sb.create(default, **AUTH)).sandbox_id
     with pytest.raises(CloudApiError):
-        run(sb.create(default, cpu=2, **AUTH))
+        run(sb.create(default, cpu=2, memory_size=4096, **AUTH))
+    assert cloud.launches == [default]
+    with pytest.raises(CloudApiError) as missing:
+        run(sb.create("missing", cpu=2, memory_size=4096, **AUTH))
+    assert (missing.value.status_code, missing.value.code) == (404, "TemplateNotFound")
     assert cloud.launches == [default]
 
 
@@ -415,15 +493,14 @@ def test_receipt_mismatch_keeps_created_instance_id(cloud):
     cloud.launch_override["templateID"] = "other-cloud-template"
     from agent_sandbox_sdk import CloudResponseContractError
     with pytest.raises(CloudResponseContractError) as failure:
-        run(sb.create(default, cpu=4, **AUTH))
+        run(sb.create(default, cpu=4, memory_size=8192, **AUTH))
     assert failure.value.sandbox_id == "s-1" and failure.value.template_id == cloud.launches[0]
 
 
-def test_parallel_creates_are_bounded_and_no_new_wave_on_failure(cloud, tmp_path, monkeypatch):
+def test_parallel_creates_are_bounded_and_no_new_wave_on_failure(cloud, monkeypatch):
     import threading
-    path = tmp_path / "sizes.json"
-    path.write_text('[{"cpu": 16, "memory_size": 32768}]')
-    monkeypatch.setenv("AGENT_SANDBOX_TEMPLATE_PROFILES_FILE", str(path))
+    monkeypatch.setenv("AGENT_SANDBOX_TEMPLATE_PROFILES", json.dumps(
+        [{"cpu": cpu, "memory_size": cpu * 2048} for cpu in (2, 4, 8, 16)]))
     service = cloud.pop
     tpl, _ = cloud.make_client()
     arrived = set()
@@ -538,7 +615,7 @@ def test_503_retries_only_failed_template_page(cloud, monkeypatch):
 def test_filter_requires_all_profile_ids_and_never_claims_a_recreated_name(cloud):
     tpl, sb = cloud.make_client()
     original = run(tpl.create("again", **CREATE)).template
-    old_instance = run(sb.create(original.template_id, cpu=4, **AUTH))
+    old_instance = run(sb.create(original.template_id, cpu=4, memory_size=8192, **AUTH))
     old_member = original.profiles[2]
     disappeared = cloud.templates.pop(old_member.template_id)
     cloud.instances[old_instance.sandbox_id]["templateID"] = "another-opaque-id"

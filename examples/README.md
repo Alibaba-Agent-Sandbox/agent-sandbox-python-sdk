@@ -7,7 +7,7 @@
 | 列出 Team | `python examples/control_inventory.py teams --endpoint sandbox.cn-hangzhou.aliyuncs.com` | 打印可见团队的 ID、名称、套餐（如有）和数量。 |
 | 列出普通模板和 Layer | `python examples/control_inventory.py templates --endpoint sandbox.cn-hangzhou.aliyuncs.com --team-id "$SANDBOX_TEAM_ID"` | 打印模板 ID、名称和类型。 |
 | 查看 Team 配额 | `python examples/control_inventory.py quota --endpoint sandbox.cn-hangzhou.aliyuncs.com --team-id "$SANDBOX_TEAM_ID"` | 打印配额和已用量。该 Team 尚未配置配额时会给出提示。 |
-| 从同一模板选规格启动 | `python examples/template_profiles.py --image "$SANDBOX_TEMPLATE_IMAGE"` | 创建三档模板，用 4 核 8192 MB 启动一台实例，执行命令并清理 |
+| 从同一模板选规格启动 | `python examples/template_profiles.py --image "$SANDBOX_TEMPLATE_IMAGE"` | 从创建结果中选一档启动，执行命令并清理。使用内置规格时选 4 核、8192 MB |
 | 创建和轮换一把测试 Key | `python examples/team_key_lifecycle.py --endpoint sandbox.cn-hangzhou.aliyuncs.com --team-id "$SANDBOX_TEAM_ID"` | 创建 Key，更名、轮换、停用并删除。用新旧 Key 分别查询 Sandbox，检查轮换是否生效。 |
 | 上传并校验一个本地文件 | `python examples/sandbox_files.py ./report.pdf` | 上传到新实例，在实例中计算 SHA-256，流式下载后与本地摘要比较，匹配时打印文件名及摘要。 |
 | 异步批量处理两个文件 | `python examples/sandbox_batch.py` | 在新实例写入文本和从 Base64 解码的二进制数据，列出文件、重命名、读回字节，最后打印 `4 bytes received`。 |

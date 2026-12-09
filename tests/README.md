@@ -40,4 +40,6 @@ To check for new or removed current-service POP operations, download the officia
 
 ### 多规格模板
 
-`SDK_LIVE_TEMPLATE_PROFILES=1 python -m pytest -q tests/live/test_template_profiles_service.py` 使用已有的测试 Team 和镜像，在真实服务上创建四档模板，选一档运行命令，随后按原 ID 清理模板和实例。设置 `SANDBOX_TEAM_ID`、`SDK_ACCEPTANCE_TEMPLATE_IMAGE` 及有相应权限的 RAM 凭据。默认杭州；其他地域用 `SANDBOX_POP_ENDPOINT` 指定 POP 地域端点。`SANDBOX_API_KEY` 可提供该 Team 的既有 Key。调用方使用自动查找时须有读取既有 Key 的权限。[运行条件及所需权限](../docs/template-profiles.md)
+`SDK_LIVE_TEMPLATE_PROFILES=1 python -m pytest -q tests/live/test_template_profiles_service.py` 使用已有的测试 Team 和镜像。同步用例的默认档为 1 核、2048 MB，环境变量只配置 4 核、12288 MB。异步用例的默认档为 2 核、4096 MB，环境变量包含默认档和 4 核、12288 MB。两个用例均核对只创建了两档，再清除环境变量，用默认模板 ID 启动 4 核、12288 MB 的实例，核对实际规格和命令输出，最后按创建时的 ID 清理资源。
+
+设置 `SANDBOX_TEAM_ID`、`SDK_ACCEPTANCE_TEMPLATE_IMAGE` 及有相应权限的 RAM 凭据。默认杭州，其他地域用 `SANDBOX_POP_ENDPOINT` 指定 POP 地域端点。`SANDBOX_API_KEY` 可提供该 Team 的既有 Key。调用方使用自动查找时须有读取既有 Key 的权限。[运行条件及所需权限](../docs/template-profiles.md)
