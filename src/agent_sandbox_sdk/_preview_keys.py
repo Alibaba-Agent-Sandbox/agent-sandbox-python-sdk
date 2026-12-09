@@ -3,10 +3,12 @@
 from __future__ import annotations
 
 import re
+from contextlib import contextmanager
 from datetime import datetime, timezone
 from threading import Lock
 
 from ._common import UNSET
+from ._transport import _CredentialLookupFailed, _MissingSigningCredential
 
 
 _EXPIRY = re.compile(
@@ -47,9 +49,8 @@ def _usable(key, team_id: str) -> bool:
 class _Candidates:
     """Confirm every page of the Team-filtered search before deciding that no key exists."""
 
-    def __init__(self, team_id: str, created_id):
+    def __init__(self, team_id: str):
         self.team_id = team_id
-        self.created_id = created_id
         self.ids = set()
         self.selected = None
         self.page_number = 0
@@ -68,7 +69,7 @@ class _Candidates:
             if key.api_key_id in self.ids:
                 raise PreviewTeamKeyError("POP returned a repeated Team API key ID; repeat the lookup")
             self.ids.add(key.api_key_id)
-            if usable and (self.created_id is None or key.api_key_id == self.created_id):
+            if usable:
                 if self.selected is not None:
                     raise PreviewTeamKeyError("Multiple active Team API keys are available; pass api_key explicitly")
                 self.selected = key.api_key_id
@@ -76,8 +77,6 @@ class _Candidates:
     def result(self):
         if len(self.ids) != self.total:
             raise PreviewTeamKeyError("POP did not return the complete Team API key list")
-        if self.created_id is not None and self.selected != self.created_id:
-            raise PreviewTeamKeyError("The API key created by this client is no longer active; pass api_key explicitly")
         return self.selected
 
 
@@ -97,10 +96,10 @@ class PreviewTeamKeys:
         self._created_keys = {}
         self._lock = Lock()
 
-    def _candidates(self, team_id):
+    def _created_id(self, team_id):
         with self._lock:
             created = self._created_keys.get(team_id)
-        return _Candidates(team_id, None if created is None else created[0])
+            return None if created is None else created[0]
 
     def _value(self, response, team_id, expected_id=None):
         key = response.api_key
@@ -128,6 +127,7 @@ class PreviewTeamKeys:
                 return saved
         raise PreviewTeamKeyError("POP did not return a usable plaintext API key; pass api_key explicitly")
 
+    @contextmanager
     def _claim_creation(self, team_id):
         if not self._create_if_missing:
             raise PreviewTeamKeyError("No active Team API key is available; pass api_key or explicitly enable key creation")
@@ -137,39 +137,52 @@ class PreviewTeamKeys:
             if team_id in self._creation_attempts:
                 raise PreviewTeamKeyError("API key creation was already requested; check the Team key list before retrying")
             self._creation_attempts.add(team_id)
+        try:
+            yield
+        except (_CredentialLookupFailed, _MissingSigningCredential):
+            # This invocation owns the claim and its CreateApiKey was never sent.
+            with self._lock:
+                self._creation_attempts.remove(team_id)
+            raise
 
     def get(self, team_id: str, *, request_timeout=None) -> str:
         if not isinstance(team_id, str) or not team_id.strip():
             raise ValueError("team_id is required to resolve a preview API key")
         keys = self._client.ApiKey
-        pages = keys.list(team_id=team_id, status="active", max_results=100,
-                          request_timeout=request_timeout)
-        candidates = self._candidates(team_id)
-        while pages.has_next:
-            items = pages.next_items()
-            candidates.add(items, pages.last_result)
-        selected = candidates.result()
+        selected = self._created_id(team_id)
+        if selected is None:
+            pages = keys.list(team_id=team_id, status="active", max_results=100,
+                              request_timeout=request_timeout)
+            candidates = _Candidates(team_id)
+            while pages.has_next:
+                items = pages.next_items()
+                candidates.add(items, pages.last_result)
+            selected = candidates.result()
         if selected is not None:
-            return self._value(keys.get_info(selected, team_id=team_id, request_timeout=request_timeout), team_id, selected)
-        self._claim_creation(team_id)
-        response = keys.create(team_id=team_id, name="agent-sandbox-sdk-preview",
-                               request_timeout=request_timeout)
+            response = keys.get_info(selected, team_id=team_id, request_timeout=request_timeout)
+            return self._value(response, team_id, selected)
+        with self._claim_creation(team_id):
+            response = keys.create(team_id=team_id, name="agent-sandbox-sdk-preview",
+                                   request_timeout=request_timeout)
         return self._value(response, team_id)
 
     async def get_async(self, team_id: str, *, request_timeout=None) -> str:
         if not isinstance(team_id, str) or not team_id.strip():
             raise ValueError("team_id is required to resolve a preview API key")
         keys = self._client.AsyncApiKey
-        pages = keys.list(team_id=team_id, status="active", max_results=100,
-                          request_timeout=request_timeout)
-        candidates = self._candidates(team_id)
-        while pages.has_next:
-            items = await pages.next_items()
-            candidates.add(items, pages.last_result)
-        selected = candidates.result()
+        selected = self._created_id(team_id)
+        if selected is None:
+            pages = keys.list(team_id=team_id, status="active", max_results=100,
+                              request_timeout=request_timeout)
+            candidates = _Candidates(team_id)
+            while pages.has_next:
+                items = await pages.next_items()
+                candidates.add(items, pages.last_result)
+            selected = candidates.result()
         if selected is not None:
-            return self._value(await keys.get_info(selected, team_id=team_id, request_timeout=request_timeout), team_id, selected)
-        self._claim_creation(team_id)
-        response = await keys.create(team_id=team_id, name="agent-sandbox-sdk-preview",
-                                     request_timeout=request_timeout)
+            response = await keys.get_info(selected, team_id=team_id, request_timeout=request_timeout)
+            return self._value(response, team_id, selected)
+        with self._claim_creation(team_id):
+            response = await keys.create(team_id=team_id, name="agent-sandbox-sdk-preview",
+                                         request_timeout=request_timeout)
         return self._value(response, team_id)

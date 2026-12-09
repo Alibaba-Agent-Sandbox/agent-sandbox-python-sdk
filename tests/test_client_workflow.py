@@ -161,7 +161,7 @@ def test_recipe_submission_and_terminal_branches(service, async_resource):
     server, _, client = service
     template = client.AsyncTemplate if async_resource else client.Template
     builder = template()
-    recipe = builder.from_image("repo/image", username="reader", password="test-only")
+    recipe = builder.from_image("repo/image", username="reader", password=" ")
     assert recipe.set_user("app").set_workdir(Path("/opt/app")) is recipe
     assert recipe.set_envs({}).set_envs({"A": "1", "B": "2"}) is recipe
     assert recipe.run_cmd(["one", "two"], user="worker") is recipe
@@ -193,6 +193,7 @@ def test_recipe_submission_and_terminal_branches(service, async_resource):
     assert [cfg["generation"] for cfg in configs] == [2, 2, 2]
     assert configs[0]["steps"] == early_steps and configs[0]["readyCommand"] == "check-early"
     assert configs[1]["startCommand"] == "serve" and "8000" in configs[1]["readyCommand"]
+    assert configs[0]["registryConfig"]["authConfig"] == {"userName": "reader", "password": " "}
     assert configs[2]["image"] == "repo/other"
 
 

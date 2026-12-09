@@ -6,11 +6,13 @@ import ipaddress
 import json
 import math
 import re
+from contextlib import contextmanager
 from typing import Any
 from urllib.parse import quote, urlencode, urlsplit
 
 import httpx
 from alibabacloud_credentials.client import Client as CredentialClient
+from alibabacloud_credentials.exceptions import CredentialException
 from alibabacloud_tea_openapi.utils import Utils
 from darabonba.request import DaraRequest
 
@@ -105,9 +107,25 @@ def _client_timeout(seconds: float | None):
     return None if seconds == 0 else seconds
 
 
+class _CredentialLookupFailed(CredentialException):
+    """The credential provider failed before the POP request could be sent."""
+
+
+class _MissingSigningCredential(ValueError):
+    """A credential provider returned no usable signing key."""
+
+
+@contextmanager
+def _credential_lookup():
+    try:
+        yield
+    except CredentialException as exc:
+        raise _CredentialLookupFailed(exc.message, exc.code, exc.request_id) from exc
+
+
 def _authorize(request: httpx.Request, query: dict[str, str], credential) -> None:
-    if not credential.access_key_id or not credential.access_key_secret:
-        raise ValueError("POP requires an access-key or temporary role credential")
+    if credential is None or not credential.access_key_id or not credential.access_key_secret:
+        raise _MissingSigningCredential("POP requires an access-key or temporary role credential")
     payload_hash = Utils.hash(request.content, _ALGORITHM).hex()
     signed_headers = dict(request.headers)
     # Only the application headers and POP-required fields belong to the signature.
@@ -174,13 +192,17 @@ class Transport:
     def request(self, operation_id, *, path, query, body, headers, request_timeout):
         request, query_params = self._prepare(operation_id, path, query, body, headers)
         timeout = _client_timeout(request_timeout)
-        _authorize(request, query_params, self._credential.get_credential())
+        with _credential_lookup():
+            credential = self._credential.get_credential()
+        _authorize(request, query_params, credential)
         with httpx.Client(timeout=timeout, follow_redirects=False) as client:
             return _result(client.send(request))
 
     async def request_async(self, operation_id, *, path, query, body, headers, request_timeout):
         request, query_params = self._prepare(operation_id, path, query, body, headers)
         timeout = _client_timeout(request_timeout)
-        _authorize(request, query_params, await self._credential.get_credential_async())
+        with _credential_lookup():
+            credential = await self._credential.get_credential_async()
+        _authorize(request, query_params, credential)
         async with httpx.AsyncClient(timeout=timeout, follow_redirects=False) as client:
             return _result(await client.send(request))

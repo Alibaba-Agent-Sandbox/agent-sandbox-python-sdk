@@ -9,6 +9,7 @@ import json
 import struct
 import threading
 from collections import deque
+from dataclasses import replace
 from email import policy
 from email.parser import BytesParser
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
@@ -21,7 +22,7 @@ from e2b import AsyncSandbox as UpstreamAsync
 from e2b import CommandExitException, FileType, PtySize, SandboxException
 from e2b import Sandbox as Upstream
 from e2b.api.client.models.sandbox import Sandbox as CurrentCreateResponse
-from e2b.exceptions import AuthenticationException, TemplateException
+from e2b.exceptions import AuthenticationException, TemplateException, TimeoutException
 from e2b.sandbox.filesystem.filesystem import WriteInfo
 from e2b.sandbox.filesystem.watch_handle import FilesystemEventType
 from e2b.sandbox_sync.commands.command import Commands
@@ -65,6 +66,8 @@ class _EnvdFixture(BaseHTTPRequestHandler):
         if not isinstance(payload, bytes):
             payload = json.dumps(payload).encode()
         self.send_response(status)
+        if status == 307:
+            self.send_header("Location", f"http://localhost:{self.server.server_port}/redirected")
         self.send_header("Content-Type", content_type)
         self.send_header("Content-Length", str(len(payload)))
         self.end_headers()
@@ -284,8 +287,6 @@ def test_legacy_response_cannot_supply_a_target_data_handle(envd):
 
 
 def test_local_canonical_binding_preserves_issued_version_and_has_no_implicit_team(envd):
-    from dataclasses import replace
-
     sdk = AgentSandbox(endpoint="https://custom.example.test")
     result = _connection()
     result = replace(result, sandbox=replace(result.sandbox, team_id=UNSET, extra_fields={"envdVersion": "0.6.1"}))
@@ -299,6 +300,48 @@ def test_local_canonical_binding_preserves_issued_version_and_has_no_implicit_te
         assert failure.value.missing_fields == ("team_id",)
         healthy = sb.is_running()
         assert (asyncio.run(healthy) if inspect.isawaitable(healthy) else healthy)
+
+
+@pytest.mark.parametrize("cls", [Sandbox, AsyncSandbox], ids=["sync", "async"])
+def test_explicit_envd_without_domain(envd, cls, monkeypatch):
+    result = _connection()
+    result = replace(result, sandbox=replace(result.sandbox, domain=UNSET))
+    monkeypatch.setenv("E2B_DOMAIN", "unrelated.invalid")
+    bind = getattr(AgentSandbox(endpoint="sandbox.example"), cls.__name__)
+    sb = bind(connection=result, envd_version="0.6.1", envd_url=envd.url)
+    with pytest.raises(DataConnectionUnavailable):
+        sb.get_host(8080)
+    with pytest.raises(DataConnectionUnavailable):
+        sb.upload_url("/demo")
+    with pytest.raises(DataConnectionUnavailable):
+        sb.download_url("/demo")
+    direct = bind(connection=result, envd_version="0.6.1", envd_url=envd.url, envd_direct_url=envd.url)
+    assert direct.upload_url("/demo").startswith(envd.url + "/files?")
+    assert direct.download_url("/demo").startswith(envd.url + "/files?")
+    for url in ("https://49983-other.cn-test.e2b.fc.aliyuncs.com",
+                "https://8080-test-instance.cn-test.sandbox.aliyuncs.com"):
+        with pytest.raises(ValueError, match="different instance or service port"):
+            bind(connection=result, envd_version="0.6.1", envd_url=url)
+    with pytest.raises(ValueError, match="instance-specific"):
+        bind(connection=result, envd_version="0.6.1", envd_url=envd.url,
+             envd_direct_url="https://sandbox.cn-test.e2b.fc.aliyuncs.com")
+    no_token = replace(result, sandbox=replace(result.sandbox, access_token=UNSET))
+    unavailable = bind(connection=no_token, envd_version="0.6.1", envd_url=envd.url)
+    with pytest.raises(DataConnectionUnavailable, match="access_token"):
+        _ = unavailable.commands
+    assert envd.calls == []
+
+    async def exercise():
+        assert await _call(sb.is_running)
+        assert (await _call(sb.commands.run, "printf ready")).stdout == "ready"
+        await _call(sb.pty.resize, 17, PtySize(cols=80, rows=24))
+        await _call(sb.files.write, "/demo", b"data")
+        assert await _call(sb.files.read, "/demo", format="bytes") == b"data"
+        envd.health_status = 307
+        with pytest.raises(SandboxException):
+            await _call(sb.is_running)
+    asyncio.run(exercise())
+    assert "/redirected" not in [path for path, _ in envd.calls]
 
 
 @pytest.mark.parametrize("cls,native", [(Sandbox, Upstream), (AsyncSandbox, UpstreamAsync)])
@@ -346,10 +389,30 @@ def test_e2b_port_route_must_match_the_bound_instance_and_envd_service():
         _handle(Sandbox, "https://sandbox.sandbox.example", direct="https://sandbox.sandbox.example")
 
 
+@pytest.mark.parametrize("cls", [Sandbox, AsyncSandbox], ids=["sync", "async"])
+def test_explicit_regional_envd_and_file_origins_match_the_receipt(cls):
+    result = _connection()
+    result = replace(result, sandbox=replace(result.sandbox, domain="cn-hangzhou.e2b.fc.aliyuncs.com"))
+    bind = getattr(AgentSandbox(endpoint="sandbox.example"), cls.__name__)
+    current = "https://49983-test-instance.cn-hangzhou.sandbox.aliyuncs.com"
+    foreign = "https://49983-test-instance.cn-shanghai.e2b.fc.aliyuncs.com"
+    for api, direct in ((current, foreign), (foreign, current)):
+        with pytest.raises(ValueError, match="different region"):
+            bind(connection=result, envd_version="0.6.1", envd_url=api, envd_direct_url=direct)
+    local = bind(connection=result, envd_version="0.6.1",
+                 envd_url="https://custom.example.test", envd_direct_url=current)
+    assert local.envd_api_url == "https://custom.example.test"
+    assert local.download_url("/file").startswith(current + "/files?")
+    sparse = replace(result, sandbox=replace(result.sandbox, domain=UNSET))
+    with pytest.raises(ValueError, match="different region"):
+        bind(connection=sparse, envd_version="0.6.1", envd_url=current, envd_direct_url=foreign)
+
+
 # Connect examples exercise the genuine pinned E2B client and its public handles.
 # Each request is compared with an explicit wire contract at fixture teardown.
 def _rpc(envd, method, body, reply, status=200):
-    envd.expected.append(("/" + method, body, isinstance(reply, bytes)))
+    streaming = method in {"process.Process/Start", "process.Process/Connect", "filesystem.Filesystem/WatchDir"}
+    envd.expected.append(("/" + method, body, streaming))
     envd.responses.append((reply, status))
 
 
@@ -364,6 +427,81 @@ def _process_stream(pid, *events):
 async def _call(method, *args, **kwargs):
     value = method(*args, **kwargs)
     return await value if inspect.isawaitable(value) else value
+
+
+@pytest.mark.parametrize("cls", [Sandbox, AsyncSandbox], ids=["sync", "async"])
+@pytest.mark.parametrize(("origin", "regional"), [
+    ("https://49983-test-instance.cn-hangzhou.e2b.fc.aliyuncs.com", True),
+    ("https://49983-test-instance.cn-hangzhou.sandbox.aliyuncs.com:443", True),
+    ("https://49983-test-instance.cn-hangzhou.e2b.fc.aliyuncs.com:9443", False),
+    ("https://sandbox.cn-hangzhou.e2b.fc.aliyuncs.com", False),
+    ("https://49983-test-instance.custom.example", False),
+    ("http://localhost", False),
+])
+def test_rpc_streams_use_separate_pool_only_on_regional_instance_route(envd, monkeypatch, cls, origin, regional):
+    # Route the genuine E2B clients' requests to the fixture and observe which
+    # pool each request used. The fixture verifies the instance headers and frames.
+    from e2b.envd import client_async, client_sync
+
+    rpc = client_async if cls is AsyncSandbox else client_sync
+    original_pool = rpc.get_pyqwest_transport
+    observed = []
+
+    def local_pool(proxy, read_timeout=None, http2=True, pool_shard=0):
+        pool = original_pool(proxy, read_timeout, http2, pool_shard)
+
+        class LocalTransport:
+            def request(self, req):
+                path = urlsplit(req.url).path
+                observed.append((path.rsplit("/", 1)[-1], http2))
+                return type(req)(req.method, envd.url + path, headers=req.headers, content=req.content)
+
+            def execute_sync(self, req):
+                return pool.execute_sync(self.request(req))
+
+            async def execute(self, req):
+                return await pool.execute(self.request(req))
+
+        return LocalTransport()
+
+    monkeypatch.setattr(rpc, "get_pyqwest_transport", local_pool)
+
+    async def run():
+        sb = _handle(cls, origin)
+        pid = 17
+        config = {"cmd": "/bin/bash", "args": ["-l", "-c", "cat"]}
+        _rpc(envd, "process.Process/Start", {"process": config, "stdin": False}, _process_stream(pid))
+        handle = await _call(sb.commands.run, "cat", background=True)
+        _rpc(envd, "process.Process/List", {}, {"processes": [{"pid": pid, "config": config}]})
+        assert [p.pid for p in await _call(sb.commands.list)] == [handle.pid]
+        await _call(handle.disconnect)
+
+        _rpc(envd, "process.Process/Connect", {"process": {"pid": pid}}, _process_stream(pid))
+        options = {"on_data": lambda _: None} if cls is AsyncSandbox else {}
+        terminal = await _call(sb.pty.connect, pid, **options)
+        assert terminal.pid == pid
+        await _call(terminal.disconnect)
+
+        _rpc(envd, "filesystem.Filesystem/Stat", {"path": "/file"}, {"entry": {"name": "file", "path": "/file"}})
+        assert (await _call(sb.files.get_info, "/file")).path == "/file"
+        if cls is AsyncSandbox:
+            _rpc(envd, "filesystem.Filesystem/WatchDir", {"path": "/"}, _stream({"start": {}}))
+            watcher = await sb.files.watch_dir("/", lambda _: None)
+            await watcher.stop()
+
+        _rpc(envd, "process.Process/Start", {"process": config, "stdin": False},
+             {"code": "unavailable", "message": "fixture temporarily unavailable"}, 503)
+        with pytest.raises(TimeoutException, match="fixture temporarily unavailable"):
+            await _call(sb.commands.run, "cat", background=True)
+        _rpc(envd, "process.Process/List", {}, {"processes": []})
+        assert await _call(sb.commands.list) == []
+
+    asyncio.run(run())
+    expected = [("Start", not regional), ("List", True), ("Connect", not regional), ("Stat", True)]
+    if cls is AsyncSandbox:
+        expected.append(("WatchDir", not regional))
+    expected.extend([("Start", not regional), ("List", True)])
+    assert observed == expected
 
 
 @pytest.mark.parametrize("cls", [Sandbox, AsyncSandbox], ids=["sync", "async"])

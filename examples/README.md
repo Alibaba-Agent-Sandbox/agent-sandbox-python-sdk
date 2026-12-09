@@ -11,7 +11,7 @@
 | 创建和轮换一把测试 Key | `python examples/team_key_lifecycle.py --endpoint sandbox.cn-hangzhou.aliyuncs.com --team-id "$SANDBOX_TEAM_ID"` | 创建 Key，更名、轮换、停用并删除。用新旧 Key 分别查询 Sandbox，检查轮换是否生效。 |
 | 上传并校验一个本地文件 | `python examples/sandbox_files.py ./report.pdf` | 上传到新实例，在实例中计算 SHA-256，流式下载后与本地摘要比较，匹配时打印文件名及摘要。 |
 | 异步批量处理两个文件 | `python examples/sandbox_batch.py` | 在新实例写入文本和从 Base64 解码的二进制数据，列出文件、重命名、读回字节，最后打印 `4 bytes received`。 |
-| 异步终端与目录监听 | `python examples/sandbox_terminal.py` | 成功时打印 `Observed result.txt containing order-0042`。从本地电脑连接杭州实例时，终端或目录监听可能超时。 |
+| 异步终端与目录监听 | `python examples/sandbox_terminal.py` | 在终端写入文件，收到目录变更并读回内容后打印 `Observed result.txt containing order-0042`。 |
 
 `control_inventory.py` 还支持 `keys`、`volumes`、`snapshots` 和 `sandboxes`。
 

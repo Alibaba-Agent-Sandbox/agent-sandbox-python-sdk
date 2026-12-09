@@ -1,0 +1,2061 @@
+{
+  "region": "cn-hangzhou",
+  "sdk": "0.0.1rc0",
+  "wheel_sha256": "ed9e8fa71f993f209c61ae3c79100281f3ad73bf7f06a7a3ee803d0fad8ea7c1",
+  "envd": "0.6.1",
+  "source": "Real same-instance sessions over public TLS; each run uses a shared client. The Python SDK modules are byte-identical to the same candidate wheel in both locations.",
+  "redactions": [
+    "Sandbox ID",
+    "Random test directory"
+  ],
+  "installation": {
+    "workstation": {
+      "wheel_sha256": "ed9e8fa71f993f209c61ae3c79100281f3ad73bf7f06a7a3ee803d0fad8ea7c1",
+      "module_count": 27
+    },
+    "regional": {
+      "wheel_sha256": "ed9e8fa71f993f209c61ae3c79100281f3ad73bf7f06a7a3ee803d0fad8ea7c1",
+      "module_count": 27,
+      "python": [
+        3,
+        13,
+        13
+      ]
+    }
+  },
+  "samples": {
+    "workstation": {
+      "sync": {
+        "binding": "current-response",
+        "envd_version": "0.6.1",
+        "finished_utc": "2026-12-09T12:09:58+00:00",
+        "methods": {
+          "D01": {
+            "returned": [
+              {
+                "expression": "result",
+                "repr": "True",
+                "type": "bool"
+              }
+            ],
+            "status": "PASS",
+            "test_case": "is_running"
+          },
+          "D02": {
+            "authorized_http": 200,
+            "returned": [
+              {
+                "expression": "sorted(parse_qs(urlsplit(result).query))",
+                "repr": "['path', 'signature', 'signature_expiration']",
+                "type": "str"
+              }
+            ],
+            "status": "PASS",
+            "url_only_http": 403,
+            "test_case": "download_url"
+          },
+          "D03": {
+            "authorized_http": 200,
+            "returned": [
+              {
+                "expression": "sorted(parse_qs(urlsplit(result).query))",
+                "repr": "['path', 'signature', 'signature_expiration']",
+                "type": "str"
+              }
+            ],
+            "status": "PASS",
+            "url_only_http": 403,
+            "test_case": "upload_url"
+          },
+          "D04": {
+            "health_http": 204,
+            "returned": [
+              {
+                "expression": "result.replace(sandbox_id, '<sandbox-id>')",
+                "repr": "'49983-<sandbox-id>.cn-hangzhou.e2b.fc.aliyuncs.com'",
+                "type": "str"
+              }
+            ],
+            "status": "PASS",
+            "test_case": "get_host"
+          },
+          "D05": {
+            "returned": [
+              {
+                "expression": "[(p.pid, p.cmd, p.args) for p in result if p.pid == handle.pid]",
+                "repr": "[(585, '/bin/bash', ['-l', '-c', 'exec sleep 23'])]",
+                "type": "list"
+              }
+            ],
+            "status": "PASS",
+            "test_case": "commands_list"
+          },
+          "D06": {
+            "returned": [
+              {
+                "expression": "result",
+                "repr": "True",
+                "type": "bool"
+              }
+            ],
+            "status": "PASS",
+            "test_case": "commands_kill"
+          },
+          "D07": {
+            "returned": [
+              {
+                "expression": "result",
+                "repr": "None",
+                "type": "NoneType"
+              }
+            ],
+            "status": "PASS",
+            "test_case": "commands_send_stdin"
+          },
+          "D08": {
+            "returned": [
+              {
+                "expression": "result",
+                "repr": "None",
+                "type": "NoneType"
+              }
+            ],
+            "status": "PASS",
+            "test_case": "commands_close_stdin"
+          },
+          "D09": {
+            "returned": [
+              {
+                "expression": "result",
+                "repr": "CommandResult(stderr='', stdout='worked', exit_code=0, error=None)",
+                "type": "CommandResult"
+              }
+            ],
+            "status": "PASS",
+            "test_case": "commands_run"
+          },
+          "D10": {
+            "returned": [
+              {
+                "expression": "result.pid",
+                "repr": "804",
+                "type": "CommandHandle"
+              }
+            ],
+            "status": "PASS",
+            "test_case": "commands_connect"
+          },
+          "D11": {
+            "returned": [
+              {
+                "expression": "result",
+                "repr": "True",
+                "type": "bool"
+              }
+            ],
+            "status": "PASS",
+            "test_case": "pty_kill"
+          },
+          "D12": {
+            "returned": [
+              {
+                "expression": "result",
+                "repr": "None",
+                "type": "NoneType"
+              }
+            ],
+            "status": "PASS",
+            "test_case": "pty_send_stdin"
+          },
+          "D13": {
+            "returned": [
+              {
+                "expression": "result.pid",
+                "repr": "847",
+                "type": "CommandHandle"
+              }
+            ],
+            "status": "PASS",
+            "test_case": "pty_create"
+          },
+          "D14": {
+            "returned": [
+              {
+                "expression": "result.pid",
+                "repr": "856",
+                "type": "CommandHandle"
+              }
+            ],
+            "status": "PASS",
+            "test_case": "pty_connect"
+          },
+          "D15": {
+            "returned": [
+              {
+                "expression": "result",
+                "repr": "None",
+                "type": "NoneType"
+              }
+            ],
+            "status": "PASS",
+            "test_case": "pty_resize"
+          },
+          "D16": {
+            "returned": [
+              {
+                "expression": "result",
+                "repr": "bytearray(b'data\\x00\\xff')",
+                "type": "bytearray"
+              }
+            ],
+            "status": "PASS",
+            "test_case": "files_read"
+          },
+          "D17": {
+            "returned": [
+              {
+                "expression": "result",
+                "repr": "WriteInfo(name='written', type=<FileType.FILE: 'file'>, path='/tmp/<test-directory>/written', metadata=None)",
+                "type": "WriteInfo"
+              }
+            ],
+            "status": "PASS",
+            "test_case": "files_write"
+          },
+          "D18": {
+            "returned": [
+              {
+                "expression": "result",
+                "repr": "[WriteInfo(name='batch1', type=<FileType.FILE: 'file'>, path='/tmp/<test-directory>/batch1', metadata=None), WriteInfo(name='batch2', type=<FileType.FILE: 'file'>, path='/tmp/<test-directory>/batch2', metadata=None)]",
+                "type": "list"
+              }
+            ],
+            "status": "PASS",
+            "test_case": "files_write_files"
+          },
+          "D19": {
+            "returned": [
+              {
+                "expression": "[(r.name, r.type.value) for r in result]",
+                "repr": "[('child', 'dir'), ('file', 'file')]",
+                "type": "list"
+              }
+            ],
+            "status": "PASS",
+            "test_case": "files_list"
+          },
+          "D20": {
+            "returned": [
+              {
+                "expression": "result",
+                "repr": "False",
+                "type": "bool"
+              },
+              {
+                "expression": "result",
+                "repr": "True",
+                "type": "bool"
+              }
+            ],
+            "status": "PASS",
+            "test_case": "files_exists"
+          },
+          "D21": {
+            "returned": [
+              {
+                "expression": "(result.name, result.size, result.type.value)",
+                "repr": "('info', 7, 'file')",
+                "type": "EntryInfo"
+              }
+            ],
+            "status": "PASS",
+            "test_case": "files_get_info"
+          },
+          "D22": {
+            "returned": [
+              {
+                "expression": "result",
+                "repr": "None",
+                "type": "NoneType"
+              }
+            ],
+            "status": "PASS",
+            "test_case": "files_remove"
+          },
+          "D23": {
+            "returned": [
+              {
+                "expression": "result",
+                "repr": "EntryInfo(name='after', type=<FileType.FILE: 'file'>, path='/tmp/<test-directory>/after', metadata=None, size=9, mode=420, permissions='-rw-r--r--', owner='user', group='user', modified_time=datetime.datetime(2026, 12, 9, 12, 9, 52, 489606, tzinfo=datetime.timezone.utc), symlink_target=None)",
+                "type": "EntryInfo"
+              }
+            ],
+            "status": "PASS",
+            "test_case": "files_rename"
+          },
+          "D24": {
+            "returned": [
+              {
+                "expression": "result",
+                "repr": "True",
+                "type": "bool"
+              },
+              {
+                "expression": "result",
+                "repr": "False",
+                "type": "bool"
+              }
+            ],
+            "status": "PASS",
+            "test_case": "files_make_dir"
+          },
+          "D25": {
+            "returned": [
+              {
+                "expression": "type(result).__name__",
+                "repr": "'WatchHandle'",
+                "type": "WatchHandle"
+              }
+            ],
+            "status": "PASS",
+            "test_case": "files_watch_dir"
+          },
+          "H01": {
+            "returned": [
+              {
+                "expression": "result",
+                "repr": "None",
+                "type": "NoneType"
+              }
+            ],
+            "status": "PASS",
+            "test_case": "disconnect"
+          },
+          "H02": {
+            "returned": [
+              {
+                "expression": "result",
+                "repr": "CommandResult(stderr='', stdout='waiter', exit_code=0, error=None)",
+                "type": "CommandResult"
+              }
+            ],
+            "status": "PASS",
+            "test_case": "wait"
+          },
+          "H03": {
+            "returned": [
+              {
+                "expression": "result",
+                "repr": "True",
+                "type": "bool"
+              }
+            ],
+            "status": "PASS",
+            "test_case": "kill"
+          },
+          "H04": {
+            "returned": [
+              {
+                "expression": "result",
+                "repr": "None",
+                "type": "NoneType"
+              }
+            ],
+            "status": "PASS",
+            "test_case": "send_stdin"
+          },
+          "H05": {
+            "returned": [
+              {
+                "expression": "result",
+                "repr": "None",
+                "type": "NoneType"
+              }
+            ],
+            "status": "PASS",
+            "test_case": "close_stdin"
+          },
+          "H06": {
+            "returned": [
+              {
+                "expression": "result",
+                "repr": "None",
+                "type": "NoneType"
+              }
+            ],
+            "status": "PASS",
+            "test_case": "watch_stop"
+          },
+          "H07": {
+            "returned": [
+              {
+                "expression": "[(e.name, e.type.value) for e in result if e.name == 'event.txt']",
+                "repr": "[('event.txt', 'create'), ('event.txt', 'chmod'), ('event.txt', 'write')]",
+                "type": "list"
+              }
+            ],
+            "status": "PASS",
+            "test_case": "watch_get_new_events"
+          },
+          "H08": {
+            "returned": [
+              {
+                "expression": "result",
+                "repr": "None",
+                "type": "NoneType"
+              }
+            ],
+            "status": "PASS",
+            "test_case": "stream_close"
+          },
+          "H09": {
+            "status": "N/A",
+            "test_case": "stream_aclose"
+          },
+          "H10": {
+            "returned": [
+              {
+                "expression": "result",
+                "repr": "WriteInfo(name='payload', type=<FileType.FILE: 'file'>, path='/work/payload', metadata=None)",
+                "type": "WriteInfo"
+              }
+            ],
+            "scope": "local-output-model",
+            "status": "PASS",
+            "test_case": "write_info_from_dict"
+          }
+        },
+        "mode": "sync",
+        "observations": {
+          "D02_authorized_http": 200,
+          "D02_url_only_http": 403,
+          "D03_authorized_http": 200,
+          "D03_stage": "url-with-instance-header",
+          "D03_url_only_http": 403,
+          "D04_health_http": 204
+        },
+        "started_utc": "2026-12-09T12:09:42+00:00",
+        "version": "0.0.1rc0"
+      },
+      "async": {
+        "binding": "current-response",
+        "envd_version": "0.6.1",
+        "finished_utc": "2026-12-09T12:09:55+00:00",
+        "methods": {
+          "D01": {
+            "returned": [
+              {
+                "expression": "result",
+                "repr": "True",
+                "type": "bool"
+              }
+            ],
+            "status": "PASS",
+            "test_case": "is_running"
+          },
+          "D02": {
+            "authorized_http": 200,
+            "returned": [
+              {
+                "expression": "sorted(parse_qs(urlsplit(result).query))",
+                "repr": "['path', 'signature', 'signature_expiration']",
+                "type": "str"
+              }
+            ],
+            "status": "PASS",
+            "url_only_http": 403,
+            "test_case": "download_url"
+          },
+          "D03": {
+            "authorized_http": 200,
+            "returned": [
+              {
+                "expression": "sorted(parse_qs(urlsplit(result).query))",
+                "repr": "['path', 'signature', 'signature_expiration']",
+                "type": "str"
+              }
+            ],
+            "status": "PASS",
+            "url_only_http": 403,
+            "test_case": "upload_url"
+          },
+          "D04": {
+            "health_http": 204,
+            "returned": [
+              {
+                "expression": "result.replace(sandbox_id, '<sandbox-id>')",
+                "repr": "'49983-<sandbox-id>.cn-hangzhou.e2b.fc.aliyuncs.com'",
+                "type": "str"
+              }
+            ],
+            "status": "PASS",
+            "test_case": "get_host"
+          },
+          "D05": {
+            "returned": [
+              {
+                "expression": "[(p.pid, p.cmd, p.args) for p in result if p.pid == handle.pid]",
+                "repr": "[(606, '/bin/bash', ['-l', '-c', 'exec sleep 23'])]",
+                "type": "list"
+              }
+            ],
+            "status": "PASS",
+            "test_case": "commands_list"
+          },
+          "D06": {
+            "returned": [
+              {
+                "expression": "result",
+                "repr": "True",
+                "type": "bool"
+              }
+            ],
+            "status": "PASS",
+            "test_case": "commands_kill"
+          },
+          "D07": {
+            "returned": [
+              {
+                "expression": "result",
+                "repr": "None",
+                "type": "NoneType"
+              }
+            ],
+            "status": "PASS",
+            "test_case": "commands_send_stdin"
+          },
+          "D08": {
+            "returned": [
+              {
+                "expression": "result",
+                "repr": "None",
+                "type": "NoneType"
+              }
+            ],
+            "status": "PASS",
+            "test_case": "commands_close_stdin"
+          },
+          "D09": {
+            "returned": [
+              {
+                "expression": "result",
+                "repr": "CommandResult(stderr='', stdout='worked', exit_code=0, error=None)",
+                "type": "CommandResult"
+              }
+            ],
+            "status": "PASS",
+            "test_case": "commands_run"
+          },
+          "D10": {
+            "returned": [
+              {
+                "expression": "result.pid",
+                "repr": "797",
+                "type": "AsyncCommandHandle"
+              }
+            ],
+            "status": "PASS",
+            "test_case": "commands_connect"
+          },
+          "D11": {
+            "returned": [
+              {
+                "expression": "result",
+                "repr": "True",
+                "type": "bool"
+              }
+            ],
+            "status": "PASS",
+            "test_case": "pty_kill"
+          },
+          "D12": {
+            "returned": [
+              {
+                "expression": "result",
+                "repr": "None",
+                "type": "NoneType"
+              }
+            ],
+            "status": "PASS",
+            "test_case": "pty_send_stdin"
+          },
+          "D13": {
+            "returned": [
+              {
+                "expression": "result.pid",
+                "repr": "826",
+                "type": "AsyncCommandHandle"
+              }
+            ],
+            "status": "PASS",
+            "test_case": "pty_create"
+          },
+          "D14": {
+            "returned": [
+              {
+                "expression": "result.pid",
+                "repr": "841",
+                "type": "AsyncCommandHandle"
+              }
+            ],
+            "status": "PASS",
+            "test_case": "pty_connect"
+          },
+          "D15": {
+            "returned": [
+              {
+                "expression": "result",
+                "repr": "None",
+                "type": "NoneType"
+              }
+            ],
+            "status": "PASS",
+            "test_case": "pty_resize"
+          },
+          "D16": {
+            "returned": [
+              {
+                "expression": "result",
+                "repr": "bytearray(b'data\\x00\\xff')",
+                "type": "bytearray"
+              }
+            ],
+            "status": "PASS",
+            "test_case": "files_read"
+          },
+          "D17": {
+            "returned": [
+              {
+                "expression": "result",
+                "repr": "WriteInfo(name='written', type=<FileType.FILE: 'file'>, path='/tmp/<test-directory>/written', metadata=None)",
+                "type": "WriteInfo"
+              }
+            ],
+            "status": "PASS",
+            "test_case": "files_write"
+          },
+          "D18": {
+            "returned": [
+              {
+                "expression": "result",
+                "repr": "[WriteInfo(name='batch1', type=<FileType.FILE: 'file'>, path='/tmp/<test-directory>/batch1', metadata=None), WriteInfo(name='batch2', type=<FileType.FILE: 'file'>, path='/tmp/<test-directory>/batch2', metadata=None)]",
+                "type": "list"
+              }
+            ],
+            "status": "PASS",
+            "test_case": "files_write_files"
+          },
+          "D19": {
+            "returned": [
+              {
+                "expression": "[(r.name, r.type.value) for r in result]",
+                "repr": "[('child', 'dir'), ('file', 'file')]",
+                "type": "list"
+              }
+            ],
+            "status": "PASS",
+            "test_case": "files_list"
+          },
+          "D20": {
+            "returned": [
+              {
+                "expression": "result",
+                "repr": "False",
+                "type": "bool"
+              },
+              {
+                "expression": "result",
+                "repr": "True",
+                "type": "bool"
+              }
+            ],
+            "status": "PASS",
+            "test_case": "files_exists"
+          },
+          "D21": {
+            "returned": [
+              {
+                "expression": "(result.name, result.size, result.type.value)",
+                "repr": "('info', 7, 'file')",
+                "type": "EntryInfo"
+              }
+            ],
+            "status": "PASS",
+            "test_case": "files_get_info"
+          },
+          "D22": {
+            "returned": [
+              {
+                "expression": "result",
+                "repr": "None",
+                "type": "NoneType"
+              }
+            ],
+            "status": "PASS",
+            "test_case": "files_remove"
+          },
+          "D23": {
+            "returned": [
+              {
+                "expression": "result",
+                "repr": "EntryInfo(name='after', type=<FileType.FILE: 'file'>, path='/tmp/<test-directory>/after', metadata=None, size=9, mode=420, permissions='-rw-r--r--', owner='user', group='user', modified_time=datetime.datetime(2026, 12, 9, 12, 9, 51, 746615, tzinfo=datetime.timezone.utc), symlink_target=None)",
+                "type": "EntryInfo"
+              }
+            ],
+            "status": "PASS",
+            "test_case": "files_rename"
+          },
+          "D24": {
+            "returned": [
+              {
+                "expression": "result",
+                "repr": "True",
+                "type": "bool"
+              },
+              {
+                "expression": "result",
+                "repr": "False",
+                "type": "bool"
+              }
+            ],
+            "status": "PASS",
+            "test_case": "files_make_dir"
+          },
+          "D25": {
+            "returned": [
+              {
+                "expression": "type(result).__name__",
+                "repr": "'AsyncWatchHandle'",
+                "type": "AsyncWatchHandle"
+              }
+            ],
+            "status": "PASS",
+            "test_case": "files_watch_dir"
+          },
+          "H01": {
+            "returned": [
+              {
+                "expression": "result",
+                "repr": "None",
+                "type": "NoneType"
+              }
+            ],
+            "status": "PASS",
+            "test_case": "disconnect"
+          },
+          "H02": {
+            "returned": [
+              {
+                "expression": "result",
+                "repr": "CommandResult(stderr='', stdout='waiter', exit_code=0, error=None)",
+                "type": "CommandResult"
+              }
+            ],
+            "status": "PASS",
+            "test_case": "wait"
+          },
+          "H03": {
+            "returned": [
+              {
+                "expression": "result",
+                "repr": "True",
+                "type": "bool"
+              }
+            ],
+            "status": "PASS",
+            "test_case": "kill"
+          },
+          "H04": {
+            "returned": [
+              {
+                "expression": "result",
+                "repr": "None",
+                "type": "NoneType"
+              }
+            ],
+            "status": "PASS",
+            "test_case": "send_stdin"
+          },
+          "H05": {
+            "returned": [
+              {
+                "expression": "result",
+                "repr": "None",
+                "type": "NoneType"
+              }
+            ],
+            "status": "PASS",
+            "test_case": "close_stdin"
+          },
+          "H06": {
+            "returned": [
+              {
+                "expression": "result",
+                "repr": "None",
+                "type": "NoneType"
+              }
+            ],
+            "status": "PASS",
+            "test_case": "watch_stop"
+          },
+          "H07": {
+            "status": "N/A",
+            "test_case": "watch_get_new_events"
+          },
+          "H08": {
+            "status": "N/A",
+            "test_case": "stream_close"
+          },
+          "H09": {
+            "returned": [
+              {
+                "expression": "result",
+                "repr": "None",
+                "type": "NoneType"
+              }
+            ],
+            "status": "PASS",
+            "test_case": "stream_aclose"
+          },
+          "H10": {
+            "returned": [
+              {
+                "expression": "result",
+                "repr": "WriteInfo(name='payload', type=<FileType.FILE: 'file'>, path='/work/payload', metadata=None)",
+                "type": "WriteInfo"
+              }
+            ],
+            "scope": "local-output-model",
+            "status": "PASS",
+            "test_case": "write_info_from_dict"
+          }
+        },
+        "mode": "async",
+        "observations": {
+          "D02_authorized_http": 200,
+          "D02_url_only_http": 403,
+          "D03_authorized_http": 200,
+          "D03_stage": "url-with-instance-header",
+          "D03_url_only_http": 403,
+          "D04_health_http": 204
+        },
+        "started_utc": "2026-12-09T12:09:42+00:00",
+        "version": "0.0.1rc0"
+      }
+    },
+    "regional": {
+      "sync": {
+        "binding": "current-response",
+        "envd_version": "0.6.1",
+        "finished_utc": "2026-12-09T12:09:46+00:00",
+        "methods": {
+          "D01": {
+            "returned": [
+              {
+                "expression": "result",
+                "repr": "True",
+                "type": "bool"
+              }
+            ],
+            "status": "PASS",
+            "test_case": "is_running"
+          },
+          "D02": {
+            "authorized_http": 200,
+            "returned": [
+              {
+                "expression": "sorted(parse_qs(urlsplit(result).query))",
+                "repr": "['path', 'signature', 'signature_expiration']",
+                "type": "str"
+              }
+            ],
+            "status": "PASS",
+            "url_only_http": 403,
+            "test_case": "download_url"
+          },
+          "D03": {
+            "authorized_http": 200,
+            "returned": [
+              {
+                "expression": "sorted(parse_qs(urlsplit(result).query))",
+                "repr": "['path', 'signature', 'signature_expiration']",
+                "type": "str"
+              }
+            ],
+            "status": "PASS",
+            "url_only_http": 403,
+            "test_case": "upload_url"
+          },
+          "D04": {
+            "health_http": 204,
+            "returned": [
+              {
+                "expression": "result.replace(sandbox_id, '<sandbox-id>')",
+                "repr": "'49983-<sandbox-id>.cn-hangzhou.e2b.fc.aliyuncs.com'",
+                "type": "str"
+              }
+            ],
+            "status": "PASS",
+            "test_case": "get_host"
+          },
+          "D05": {
+            "returned": [
+              {
+                "expression": "[(p.pid, p.cmd, p.args) for p in result if p.pid == handle.pid]",
+                "repr": "[(576, '/bin/bash', ['-l', '-c', 'exec sleep 23'])]",
+                "type": "list"
+              }
+            ],
+            "status": "PASS",
+            "test_case": "commands_list"
+          },
+          "D06": {
+            "returned": [
+              {
+                "expression": "result",
+                "repr": "True",
+                "type": "bool"
+              }
+            ],
+            "status": "PASS",
+            "test_case": "commands_kill"
+          },
+          "D07": {
+            "returned": [
+              {
+                "expression": "result",
+                "repr": "None",
+                "type": "NoneType"
+              }
+            ],
+            "status": "PASS",
+            "test_case": "commands_send_stdin"
+          },
+          "D08": {
+            "returned": [
+              {
+                "expression": "result",
+                "repr": "None",
+                "type": "NoneType"
+              }
+            ],
+            "status": "PASS",
+            "test_case": "commands_close_stdin"
+          },
+          "D09": {
+            "returned": [
+              {
+                "expression": "result",
+                "repr": "CommandResult(stderr='', stdout='worked', exit_code=0, error=None)",
+                "type": "CommandResult"
+              }
+            ],
+            "status": "PASS",
+            "test_case": "commands_run"
+          },
+          "D10": {
+            "returned": [
+              {
+                "expression": "result.pid",
+                "repr": "622",
+                "type": "CommandHandle"
+              }
+            ],
+            "status": "PASS",
+            "test_case": "commands_connect"
+          },
+          "D11": {
+            "returned": [
+              {
+                "expression": "result",
+                "repr": "True",
+                "type": "bool"
+              }
+            ],
+            "status": "PASS",
+            "test_case": "pty_kill"
+          },
+          "D12": {
+            "returned": [
+              {
+                "expression": "result",
+                "repr": "None",
+                "type": "NoneType"
+              }
+            ],
+            "status": "PASS",
+            "test_case": "pty_send_stdin"
+          },
+          "D13": {
+            "returned": [
+              {
+                "expression": "result.pid",
+                "repr": "656",
+                "type": "CommandHandle"
+              }
+            ],
+            "status": "PASS",
+            "test_case": "pty_create"
+          },
+          "D14": {
+            "returned": [
+              {
+                "expression": "result.pid",
+                "repr": "674",
+                "type": "CommandHandle"
+              }
+            ],
+            "status": "PASS",
+            "test_case": "pty_connect"
+          },
+          "D15": {
+            "returned": [
+              {
+                "expression": "result",
+                "repr": "None",
+                "type": "NoneType"
+              }
+            ],
+            "status": "PASS",
+            "test_case": "pty_resize"
+          },
+          "D16": {
+            "returned": [
+              {
+                "expression": "result",
+                "repr": "bytearray(b'data\\x00\\xff')",
+                "type": "bytearray"
+              }
+            ],
+            "status": "PASS",
+            "test_case": "files_read"
+          },
+          "D17": {
+            "returned": [
+              {
+                "expression": "result",
+                "repr": "WriteInfo(name='written', type=<FileType.FILE: 'file'>, path='/tmp/<test-directory>/written', metadata=None)",
+                "type": "WriteInfo"
+              }
+            ],
+            "status": "PASS",
+            "test_case": "files_write"
+          },
+          "D18": {
+            "returned": [
+              {
+                "expression": "result",
+                "repr": "[WriteInfo(name='batch1', type=<FileType.FILE: 'file'>, path='/tmp/<test-directory>/batch1', metadata=None), WriteInfo(name='batch2', type=<FileType.FILE: 'file'>, path='/tmp/<test-directory>/batch2', metadata=None)]",
+                "type": "list"
+              }
+            ],
+            "status": "PASS",
+            "test_case": "files_write_files"
+          },
+          "D19": {
+            "returned": [
+              {
+                "expression": "[(r.name, r.type.value) for r in result]",
+                "repr": "[('child', 'dir'), ('file', 'file')]",
+                "type": "list"
+              }
+            ],
+            "status": "PASS",
+            "test_case": "files_list"
+          },
+          "D20": {
+            "returned": [
+              {
+                "expression": "result",
+                "repr": "False",
+                "type": "bool"
+              },
+              {
+                "expression": "result",
+                "repr": "True",
+                "type": "bool"
+              }
+            ],
+            "status": "PASS",
+            "test_case": "files_exists"
+          },
+          "D21": {
+            "returned": [
+              {
+                "expression": "(result.name, result.size, result.type.value)",
+                "repr": "('info', 7, 'file')",
+                "type": "EntryInfo"
+              }
+            ],
+            "status": "PASS",
+            "test_case": "files_get_info"
+          },
+          "D22": {
+            "returned": [
+              {
+                "expression": "result",
+                "repr": "None",
+                "type": "NoneType"
+              }
+            ],
+            "status": "PASS",
+            "test_case": "files_remove"
+          },
+          "D23": {
+            "returned": [
+              {
+                "expression": "result",
+                "repr": "EntryInfo(name='after', type=<FileType.FILE: 'file'>, path='/tmp/<test-directory>/after', metadata=None, size=9, mode=420, permissions='-rw-r--r--', owner='user', group='user', modified_time=datetime.datetime(2026, 12, 9, 12, 9, 45, 650691, tzinfo=datetime.timezone.utc), symlink_target=None)",
+                "type": "EntryInfo"
+              }
+            ],
+            "status": "PASS",
+            "test_case": "files_rename"
+          },
+          "D24": {
+            "returned": [
+              {
+                "expression": "result",
+                "repr": "True",
+                "type": "bool"
+              },
+              {
+                "expression": "result",
+                "repr": "False",
+                "type": "bool"
+              }
+            ],
+            "status": "PASS",
+            "test_case": "files_make_dir"
+          },
+          "D25": {
+            "returned": [
+              {
+                "expression": "type(result).__name__",
+                "repr": "'WatchHandle'",
+                "type": "WatchHandle"
+              }
+            ],
+            "status": "PASS",
+            "test_case": "files_watch_dir"
+          },
+          "H01": {
+            "returned": [
+              {
+                "expression": "result",
+                "repr": "None",
+                "type": "NoneType"
+              }
+            ],
+            "status": "PASS",
+            "test_case": "disconnect"
+          },
+          "H02": {
+            "returned": [
+              {
+                "expression": "result",
+                "repr": "CommandResult(stderr='', stdout='waiter', exit_code=0, error=None)",
+                "type": "CommandResult"
+              }
+            ],
+            "status": "PASS",
+            "test_case": "wait"
+          },
+          "H03": {
+            "returned": [
+              {
+                "expression": "result",
+                "repr": "True",
+                "type": "bool"
+              }
+            ],
+            "status": "PASS",
+            "test_case": "kill"
+          },
+          "H04": {
+            "returned": [
+              {
+                "expression": "result",
+                "repr": "None",
+                "type": "NoneType"
+              }
+            ],
+            "status": "PASS",
+            "test_case": "send_stdin"
+          },
+          "H05": {
+            "returned": [
+              {
+                "expression": "result",
+                "repr": "None",
+                "type": "NoneType"
+              }
+            ],
+            "status": "PASS",
+            "test_case": "close_stdin"
+          },
+          "H06": {
+            "returned": [
+              {
+                "expression": "result",
+                "repr": "None",
+                "type": "NoneType"
+              }
+            ],
+            "status": "PASS",
+            "test_case": "watch_stop"
+          },
+          "H07": {
+            "returned": [
+              {
+                "expression": "[(e.name, e.type.value) for e in result if e.name == 'event.txt']",
+                "repr": "[('event.txt', 'create'), ('event.txt', 'chmod'), ('event.txt', 'write')]",
+                "type": "list"
+              }
+            ],
+            "status": "PASS",
+            "test_case": "watch_get_new_events"
+          },
+          "H08": {
+            "returned": [
+              {
+                "expression": "result",
+                "repr": "None",
+                "type": "NoneType"
+              }
+            ],
+            "status": "PASS",
+            "test_case": "stream_close"
+          },
+          "H09": {
+            "status": "N/A",
+            "test_case": "stream_aclose"
+          },
+          "H10": {
+            "returned": [
+              {
+                "expression": "result",
+                "repr": "WriteInfo(name='payload', type=<FileType.FILE: 'file'>, path='/work/payload', metadata=None)",
+                "type": "WriteInfo"
+              }
+            ],
+            "scope": "local-output-model",
+            "status": "PASS",
+            "test_case": "write_info_from_dict"
+          }
+        },
+        "mode": "sync",
+        "observations": {
+          "D02_authorized_http": 200,
+          "D02_url_only_http": 403,
+          "D03_authorized_http": 200,
+          "D03_stage": "url-with-instance-header",
+          "D03_url_only_http": 403,
+          "D04_health_http": 204
+        },
+        "started_utc": "2026-12-09T12:09:44+00:00",
+        "version": "0.0.1rc0"
+      },
+      "async": {
+        "binding": "current-response",
+        "envd_version": "0.6.1",
+        "finished_utc": "2026-12-09T12:09:46+00:00",
+        "methods": {
+          "D01": {
+            "returned": [
+              {
+                "expression": "result",
+                "repr": "True",
+                "type": "bool"
+              }
+            ],
+            "status": "PASS",
+            "test_case": "is_running"
+          },
+          "D02": {
+            "authorized_http": 200,
+            "returned": [
+              {
+                "expression": "sorted(parse_qs(urlsplit(result).query))",
+                "repr": "['path', 'signature', 'signature_expiration']",
+                "type": "str"
+              }
+            ],
+            "status": "PASS",
+            "url_only_http": 403,
+            "test_case": "download_url"
+          },
+          "D03": {
+            "authorized_http": 200,
+            "returned": [
+              {
+                "expression": "sorted(parse_qs(urlsplit(result).query))",
+                "repr": "['path', 'signature', 'signature_expiration']",
+                "type": "str"
+              }
+            ],
+            "status": "PASS",
+            "url_only_http": 403,
+            "test_case": "upload_url"
+          },
+          "D04": {
+            "health_http": 204,
+            "returned": [
+              {
+                "expression": "result.replace(sandbox_id, '<sandbox-id>')",
+                "repr": "'49983-<sandbox-id>.cn-hangzhou.e2b.fc.aliyuncs.com'",
+                "type": "str"
+              }
+            ],
+            "status": "PASS",
+            "test_case": "get_host"
+          },
+          "D05": {
+            "returned": [
+              {
+                "expression": "[(p.pid, p.cmd, p.args) for p in result if p.pid == handle.pid]",
+                "repr": "[(579, '/bin/bash', ['-l', '-c', 'exec sleep 23'])]",
+                "type": "list"
+              }
+            ],
+            "status": "PASS",
+            "test_case": "commands_list"
+          },
+          "D06": {
+            "returned": [
+              {
+                "expression": "result",
+                "repr": "True",
+                "type": "bool"
+              }
+            ],
+            "status": "PASS",
+            "test_case": "commands_kill"
+          },
+          "D07": {
+            "returned": [
+              {
+                "expression": "result",
+                "repr": "None",
+                "type": "NoneType"
+              }
+            ],
+            "status": "PASS",
+            "test_case": "commands_send_stdin"
+          },
+          "D08": {
+            "returned": [
+              {
+                "expression": "result",
+                "repr": "None",
+                "type": "NoneType"
+              }
+            ],
+            "status": "PASS",
+            "test_case": "commands_close_stdin"
+          },
+          "D09": {
+            "returned": [
+              {
+                "expression": "result",
+                "repr": "CommandResult(stderr='', stdout='worked', exit_code=0, error=None)",
+                "type": "CommandResult"
+              }
+            ],
+            "status": "PASS",
+            "test_case": "commands_run"
+          },
+          "D10": {
+            "returned": [
+              {
+                "expression": "result.pid",
+                "repr": "625",
+                "type": "AsyncCommandHandle"
+              }
+            ],
+            "status": "PASS",
+            "test_case": "commands_connect"
+          },
+          "D11": {
+            "returned": [
+              {
+                "expression": "result",
+                "repr": "True",
+                "type": "bool"
+              }
+            ],
+            "status": "PASS",
+            "test_case": "pty_kill"
+          },
+          "D12": {
+            "returned": [
+              {
+                "expression": "result",
+                "repr": "None",
+                "type": "NoneType"
+              }
+            ],
+            "status": "PASS",
+            "test_case": "pty_send_stdin"
+          },
+          "D13": {
+            "returned": [
+              {
+                "expression": "result.pid",
+                "repr": "661",
+                "type": "AsyncCommandHandle"
+              }
+            ],
+            "status": "PASS",
+            "test_case": "pty_create"
+          },
+          "D14": {
+            "returned": [
+              {
+                "expression": "result.pid",
+                "repr": "673",
+                "type": "AsyncCommandHandle"
+              }
+            ],
+            "status": "PASS",
+            "test_case": "pty_connect"
+          },
+          "D15": {
+            "returned": [
+              {
+                "expression": "result",
+                "repr": "None",
+                "type": "NoneType"
+              }
+            ],
+            "status": "PASS",
+            "test_case": "pty_resize"
+          },
+          "D16": {
+            "returned": [
+              {
+                "expression": "result",
+                "repr": "bytearray(b'data\\x00\\xff')",
+                "type": "bytearray"
+              }
+            ],
+            "status": "PASS",
+            "test_case": "files_read"
+          },
+          "D17": {
+            "returned": [
+              {
+                "expression": "result",
+                "repr": "WriteInfo(name='written', type=<FileType.FILE: 'file'>, path='/tmp/<test-directory>/written', metadata=None)",
+                "type": "WriteInfo"
+              }
+            ],
+            "status": "PASS",
+            "test_case": "files_write"
+          },
+          "D18": {
+            "returned": [
+              {
+                "expression": "result",
+                "repr": "[WriteInfo(name='batch1', type=<FileType.FILE: 'file'>, path='/tmp/<test-directory>/batch1', metadata=None), WriteInfo(name='batch2', type=<FileType.FILE: 'file'>, path='/tmp/<test-directory>/batch2', metadata=None)]",
+                "type": "list"
+              }
+            ],
+            "status": "PASS",
+            "test_case": "files_write_files"
+          },
+          "D19": {
+            "returned": [
+              {
+                "expression": "[(r.name, r.type.value) for r in result]",
+                "repr": "[('child', 'dir'), ('file', 'file')]",
+                "type": "list"
+              }
+            ],
+            "status": "PASS",
+            "test_case": "files_list"
+          },
+          "D20": {
+            "returned": [
+              {
+                "expression": "result",
+                "repr": "False",
+                "type": "bool"
+              },
+              {
+                "expression": "result",
+                "repr": "True",
+                "type": "bool"
+              }
+            ],
+            "status": "PASS",
+            "test_case": "files_exists"
+          },
+          "D21": {
+            "returned": [
+              {
+                "expression": "(result.name, result.size, result.type.value)",
+                "repr": "('info', 7, 'file')",
+                "type": "EntryInfo"
+              }
+            ],
+            "status": "PASS",
+            "test_case": "files_get_info"
+          },
+          "D22": {
+            "returned": [
+              {
+                "expression": "result",
+                "repr": "None",
+                "type": "NoneType"
+              }
+            ],
+            "status": "PASS",
+            "test_case": "files_remove"
+          },
+          "D23": {
+            "returned": [
+              {
+                "expression": "result",
+                "repr": "EntryInfo(name='after', type=<FileType.FILE: 'file'>, path='/tmp/<test-directory>/after', metadata=None, size=9, mode=420, permissions='-rw-r--r--', owner='user', group='user', modified_time=datetime.datetime(2026, 12, 9, 12, 9, 45, 635691, tzinfo=datetime.timezone.utc), symlink_target=None)",
+                "type": "EntryInfo"
+              }
+            ],
+            "status": "PASS",
+            "test_case": "files_rename"
+          },
+          "D24": {
+            "returned": [
+              {
+                "expression": "result",
+                "repr": "True",
+                "type": "bool"
+              },
+              {
+                "expression": "result",
+                "repr": "False",
+                "type": "bool"
+              }
+            ],
+            "status": "PASS",
+            "test_case": "files_make_dir"
+          },
+          "D25": {
+            "returned": [
+              {
+                "expression": "type(result).__name__",
+                "repr": "'AsyncWatchHandle'",
+                "type": "AsyncWatchHandle"
+              }
+            ],
+            "status": "PASS",
+            "test_case": "files_watch_dir"
+          },
+          "H01": {
+            "returned": [
+              {
+                "expression": "result",
+                "repr": "None",
+                "type": "NoneType"
+              }
+            ],
+            "status": "PASS",
+            "test_case": "disconnect"
+          },
+          "H02": {
+            "returned": [
+              {
+                "expression": "result",
+                "repr": "CommandResult(stderr='', stdout='waiter', exit_code=0, error=None)",
+                "type": "CommandResult"
+              }
+            ],
+            "status": "PASS",
+            "test_case": "wait"
+          },
+          "H03": {
+            "returned": [
+              {
+                "expression": "result",
+                "repr": "True",
+                "type": "bool"
+              }
+            ],
+            "status": "PASS",
+            "test_case": "kill"
+          },
+          "H04": {
+            "returned": [
+              {
+                "expression": "result",
+                "repr": "None",
+                "type": "NoneType"
+              }
+            ],
+            "status": "PASS",
+            "test_case": "send_stdin"
+          },
+          "H05": {
+            "returned": [
+              {
+                "expression": "result",
+                "repr": "None",
+                "type": "NoneType"
+              }
+            ],
+            "status": "PASS",
+            "test_case": "close_stdin"
+          },
+          "H06": {
+            "returned": [
+              {
+                "expression": "result",
+                "repr": "None",
+                "type": "NoneType"
+              }
+            ],
+            "status": "PASS",
+            "test_case": "watch_stop"
+          },
+          "H07": {
+            "status": "N/A",
+            "test_case": "watch_get_new_events"
+          },
+          "H08": {
+            "status": "N/A",
+            "test_case": "stream_close"
+          },
+          "H09": {
+            "returned": [
+              {
+                "expression": "result",
+                "repr": "None",
+                "type": "NoneType"
+              }
+            ],
+            "status": "PASS",
+            "test_case": "stream_aclose"
+          },
+          "H10": {
+            "returned": [
+              {
+                "expression": "result",
+                "repr": "WriteInfo(name='payload', type=<FileType.FILE: 'file'>, path='/work/payload', metadata=None)",
+                "type": "WriteInfo"
+              }
+            ],
+            "scope": "local-output-model",
+            "status": "PASS",
+            "test_case": "write_info_from_dict"
+          }
+        },
+        "mode": "async",
+        "observations": {
+          "D02_authorized_http": 200,
+          "D02_url_only_http": 403,
+          "D03_authorized_http": 200,
+          "D03_stage": "url-with-instance-header",
+          "D03_url_only_http": 403,
+          "D04_health_http": 204
+        },
+        "started_utc": "2026-12-09T12:09:44+00:00",
+        "version": "0.0.1rc0"
+      }
+    }
+  },
+  "before_and_after_stream_routing": {
+    "region": "cn-hangzhou",
+    "sdk": "0.0.1rc0",
+    "wheel_sha256": "217ec0a7cb00ee679c505cc4004cc4a0f8ff243d04a0720e0d6663cfd32e0e8a",
+    "envd": "0.6.1",
+    "source": "Real same-instance workstation comparison, separate clean processes. stream-h1 installs the diagnostic process-local router on the instance before sending any request. The default process uses the unmodified artifact.",
+    "observations": {
+      "sync": {
+        "default": {
+          "mode": "sync",
+          "transport": "default",
+          "case": "workstation foreground, one background, concurrent unary and file read, kill, disconnect, independent stat",
+          "e2b": "2.51.0",
+          "pyqwest": "0.10.0",
+          "connectrpc": "0.11.1",
+          "sdk_version": "0.0.1rc0",
+          "started": "2026-12-09T12:05:20.252862+00:00",
+          "steps": [
+            {
+              "operation": "foreground run",
+              "status": "PASS",
+              "returned": {
+                "type": "CommandResult",
+                "stdout": "ready",
+                "exit_code": 0
+              },
+              "seconds": 0.397
+            },
+            {
+              "operation": "background run",
+              "status": "PASS",
+              "returned": {
+                "type": "CommandHandle",
+                "has_pid": true
+              },
+              "seconds": 0.154
+            },
+            {
+              "operation": "list with live stream",
+              "status": "FAIL",
+              "error": "TimeoutException",
+              "case_frames": [
+                "call:29"
+              ],
+              "category": "timed out",
+              "seconds": 5.002
+            },
+            {
+              "operation": "read file with live stream",
+              "status": "FAIL",
+              "error": "ReadTimeout",
+              "case_frames": [
+                "call:29"
+              ],
+              "category": "timed out",
+              "seconds": 10.003
+            },
+            {
+              "operation": "kill created process",
+              "status": "FAIL",
+              "error": "TimeoutException",
+              "case_frames": [
+                "call:29"
+              ],
+              "category": "timed out",
+              "seconds": 5.003
+            },
+            {
+              "operation": "disconnect original stream",
+              "status": "PASS",
+              "returned": null,
+              "seconds": 0.0
+            },
+            {
+              "operation": "stat after stream",
+              "status": "FAIL",
+              "error": "ConnectError",
+              "case_frames": [
+                "call:29"
+              ],
+              "rpc_code": "UNAVAILABLE",
+              "seconds": 0.003
+            }
+          ],
+          "finished": "2026-12-09T12:05:40.819363+00:00"
+        },
+        "stream-h1": {
+          "mode": "sync",
+          "transport": "stream-h1",
+          "case": "workstation foreground, one background, concurrent unary and file read, kill, disconnect, independent stat",
+          "e2b": "2.51.0",
+          "pyqwest": "0.10.0",
+          "connectrpc": "0.11.1",
+          "sdk_version": "0.0.1rc0",
+          "started": "2026-12-09T12:05:20.250919+00:00",
+          "steps": [
+            {
+              "operation": "foreground run",
+              "status": "PASS",
+              "returned": {
+                "type": "CommandResult",
+                "stdout": "ready",
+                "exit_code": 0
+              },
+              "seconds": 0.396
+            },
+            {
+              "operation": "background run",
+              "status": "PASS",
+              "returned": {
+                "type": "CommandHandle",
+                "has_pid": true
+              },
+              "seconds": 0.159
+            },
+            {
+              "operation": "list with live stream",
+              "status": "PASS",
+              "returned": {
+                "type": "list",
+                "contains_created_pid": true
+              },
+              "seconds": 0.293
+            },
+            {
+              "operation": "read file with live stream",
+              "status": "PASS",
+              "returned": {
+                "type": "bytearray",
+                "content": "ready"
+              },
+              "seconds": 0.122
+            },
+            {
+              "operation": "kill created process",
+              "status": "PASS",
+              "returned": true,
+              "seconds": 0.192
+            },
+            {
+              "operation": "disconnect original stream",
+              "status": "PASS",
+              "returned": null,
+              "seconds": 0.0
+            },
+            {
+              "operation": "stat after stream",
+              "status": "PASS",
+              "returned": {
+                "type": "EntryInfo",
+                "matches_original_file": true
+              },
+              "seconds": 0.151
+            }
+          ],
+          "stream_procedures": [
+            "Start",
+            "Start"
+          ],
+          "finished": "2026-12-09T12:05:21.567695+00:00"
+        }
+      },
+      "async": {
+        "default": {
+          "mode": "async",
+          "transport": "default",
+          "case": "workstation foreground, one background, concurrent unary and file read, kill, disconnect, independent stat",
+          "e2b": "2.51.0",
+          "pyqwest": "0.10.0",
+          "connectrpc": "0.11.1",
+          "sdk_version": "0.0.1rc0",
+          "started": "2026-12-09T12:05:20.228880+00:00",
+          "steps": [
+            {
+              "operation": "foreground run",
+              "status": "PASS",
+              "returned": {
+                "type": "CommandResult",
+                "stdout": "ready",
+                "exit_code": 0
+              },
+              "seconds": 0.42
+            },
+            {
+              "operation": "background run",
+              "status": "PASS",
+              "returned": {
+                "type": "AsyncCommandHandle",
+                "has_pid": true
+              },
+              "seconds": 0.152
+            },
+            {
+              "operation": "list with live stream",
+              "status": "FAIL",
+              "error": "TimeoutException",
+              "case_frames": [
+                "call:30"
+              ],
+              "category": "timed out",
+              "seconds": 5.006
+            },
+            {
+              "operation": "read file with live stream",
+              "status": "FAIL",
+              "error": "ReadTimeout",
+              "case_frames": [
+                "call:30"
+              ],
+              "category": "timed out",
+              "seconds": 10.012
+            },
+            {
+              "operation": "kill created process",
+              "status": "FAIL",
+              "error": "TimeoutException",
+              "case_frames": [
+                "call:30"
+              ],
+              "category": "timed out",
+              "seconds": 5.006
+            },
+            {
+              "operation": "disconnect original stream",
+              "status": "PASS",
+              "returned": null,
+              "seconds": 0.0
+            },
+            {
+              "operation": "stat after stream",
+              "status": "FAIL",
+              "error": "ConnectError",
+              "case_frames": [
+                "call:30"
+              ],
+              "rpc_code": "UNAVAILABLE",
+              "seconds": 0.003
+            }
+          ],
+          "finished": "2026-12-09T12:05:40.830479+00:00"
+        },
+        "stream-h1": {
+          "mode": "async",
+          "transport": "stream-h1",
+          "case": "workstation foreground, one background, concurrent unary and file read, kill, disconnect, independent stat",
+          "e2b": "2.51.0",
+          "pyqwest": "0.10.0",
+          "connectrpc": "0.11.1",
+          "sdk_version": "0.0.1rc0",
+          "started": "2026-12-09T12:05:20.238544+00:00",
+          "steps": [
+            {
+              "operation": "foreground run",
+              "status": "PASS",
+              "returned": {
+                "type": "CommandResult",
+                "stdout": "ready",
+                "exit_code": 0
+              },
+              "seconds": 0.407
+            },
+            {
+              "operation": "background run",
+              "status": "PASS",
+              "returned": {
+                "type": "AsyncCommandHandle",
+                "has_pid": true
+              },
+              "seconds": 0.144
+            },
+            {
+              "operation": "list with live stream",
+              "status": "PASS",
+              "returned": {
+                "type": "list",
+                "contains_created_pid": true
+              },
+              "seconds": 0.304
+            },
+            {
+              "operation": "read file with live stream",
+              "status": "PASS",
+              "returned": {
+                "type": "bytearray",
+                "content": "ready"
+              },
+              "seconds": 0.124
+            },
+            {
+              "operation": "kill created process",
+              "status": "PASS",
+              "returned": true,
+              "seconds": 0.081
+            },
+            {
+              "operation": "disconnect original stream",
+              "status": "PASS",
+              "returned": null,
+              "seconds": 0.0
+            },
+            {
+              "operation": "stat after stream",
+              "status": "PASS",
+              "returned": {
+                "type": "EntryInfo",
+                "matches_original_file": true
+              },
+              "seconds": 0.198
+            }
+          ],
+          "stream_procedures": [
+            "Start",
+            "Start"
+          ],
+          "finished": "2026-12-09T12:05:21.501028+00:00"
+        }
+      }
+    }
+  },
+  "explicit_address": {
+    "source": "Same live instance, workstation, service-provided data token. The locally bound receipt omits domain and uses the explicit instance envd HTTPS URL.",
+    "observations": {
+      "sync": {
+        "wheel_sha256": "ed9e8fa71f993f209c61ae3c79100281f3ad73bf7f06a7a3ee803d0fad8ea7c1",
+        "mode": "sync",
+        "region": "cn-hangzhou",
+        "envd_version": "0.6.1",
+        "executed_utc": "2026-12-09T12:10:56.177956+00:00",
+        "input": {
+          "connection": {
+            "sandbox_id": "<instance>",
+            "access_token": "<instance-token>"
+          },
+          "envd_url": "https://49983-<instance>.cn-hangzhou.e2b.fc.aliyuncs.com",
+          "domain_omitted": true
+        },
+        "calls": [
+          {
+            "method": "is_running",
+            "result": true
+          },
+          {
+            "method": "commands.run",
+            "command": "printf f11-ready",
+            "result_type": "CommandResult",
+            "result": "CommandResult(stderr='', stdout='f11-ready', exit_code=0, error=None)"
+          }
+        ],
+        "outcome": "PASS"
+      },
+      "async": {
+        "wheel_sha256": "ed9e8fa71f993f209c61ae3c79100281f3ad73bf7f06a7a3ee803d0fad8ea7c1",
+        "mode": "async",
+        "region": "cn-hangzhou",
+        "envd_version": "0.6.1",
+        "executed_utc": "2026-12-09T12:10:56.174683+00:00",
+        "input": {
+          "connection": {
+            "sandbox_id": "<instance>",
+            "access_token": "<instance-token>"
+          },
+          "envd_url": "https://49983-<instance>.cn-hangzhou.e2b.fc.aliyuncs.com",
+          "domain_omitted": true
+        },
+        "calls": [
+          {
+            "method": "is_running",
+            "result": true
+          },
+          {
+            "method": "commands.run",
+            "command": "printf f11-ready",
+            "result_type": "CommandResult",
+            "result": "CommandResult(stderr='', stdout='f11-ready', exit_code=0, error=None)"
+          }
+        ],
+        "outcome": "PASS"
+      }
+    }
+  },
+  "cleanup": {
+    "region": "cn-hangzhou",
+    "runtime_config": {
+      "memory_size": 4096
+    },
+    "template_create": 200,
+    "sandbox_create": 201,
+    "envd_version": "0.6.1",
+    "access": "protected",
+    "sandbox_get": 200,
+    "sandbox_delete": 204,
+    "independent_sandbox_get": 404,
+    "template_delete": 200,
+    "independent_template_get": 404
+  }
+}

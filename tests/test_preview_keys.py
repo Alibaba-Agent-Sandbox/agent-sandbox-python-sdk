@@ -12,6 +12,7 @@ from threading import Event, Thread
 import httpx
 import pytest
 from alibabacloud_credentials.client import Client as CredentialClient
+from alibabacloud_credentials.exceptions import CredentialException
 from alibabacloud_credentials.models import Config
 
 from agent_sandbox_sdk import AgentSandbox, CloudApiError, CloudResponseContractError
@@ -179,8 +180,10 @@ def local_origin(respond):
 
         def do_GET(self):
             self.rfile.read(int(self.headers.get("Content-Length", 0)))
-            body = json.dumps(respond(self)).encode()
-            self.send_response(200)
+            result = respond(self)
+            status, payload = result if isinstance(result, tuple) else (200, result)
+            body = json.dumps(payload).encode()
+            self.send_response(status)
             self.send_header("Content-Length", str(len(body)))
             self.send_header("Content-Type", "application/json")
             self.end_headers()
@@ -262,7 +265,7 @@ def test_timeout_and_credentials_reach_the_correct_http_transports(monkeypatch, 
 @pytest.mark.parametrize("fields", [{}, {"apiKeyMask": "e2b_loca****only"},
                                    {"apiKeyValue": "e2b_loca****only"}])
 def test_created_key_continues_on_same_client_after_masked_detail(first, second, fields):
-    client, calls = sdk(page(), detail(), page(row()), {"apiKey": row(**fields)})
+    client, calls = sdk(page(), detail(), {"apiKey": row(**fields)})
     resolver = PreviewTeamKeys(client, create_if_missing=True)
     value = resolve(resolver, first)
     assert resolve(resolver, second) == value
@@ -270,49 +273,42 @@ def test_created_key_continues_on_same_client_after_masked_detail(first, second,
     assert value not in repr(calls)
     assert [(mode, action) for mode, action, _ in calls] == [
         (first, "ListApiKeys"), (first, "CreateApiKey"),
-        (second, "ListApiKeys"), (second, "DescribeApiKey"),
+        (second, "DescribeApiKey"),
     ]
 
 
-@pytest.mark.parametrize("latest,details,reason", [
-    (row(), row(apiKeyMask="e2b_diff****mask"), "usable plaintext"),
-    (row(), row(status="inactive"), "identity"),
-    (row(), row(expireTime="2000-01-01T00:00:00Z"), "identity"),
-    (row(), row(teamID="other"), "requested Team"),
-    (row("replacement"), row("replacement"), "no longer active"),
-    (row(), row(apiKeyValue="e2b_fresh-credential"), "rotated"),
+@pytest.mark.parametrize("details,reason", [
+    (row(apiKeyMask="e2b_diff****mask"), "usable plaintext"),
+    (row(status="inactive"), "identity"),
+    (row(expireTime="2000-01-01T00:00:00Z"), "identity"),
+    (row(teamID="other"), "$.apiKey.teamID"),
+    (row("replacement"), "$.apiKey.apiKeyID"),
+    (row(apiKeyValue="e2b_fresh-credential"), "rotated"),
 ])
-def test_created_key_still_requires_current_identity_and_status(latest, details, reason):
-    client, calls = sdk(page(), detail(), page(latest), {"apiKey": details})
+def test_created_key_still_requires_current_identity_and_status(details, reason):
+    client, calls = sdk(page(), detail(), {"apiKey": details})
     resolver = PreviewTeamKeys(client, create_if_missing=True)
     resolver.get("team")
-    if reason == "requested Team":
+    if reason.startswith("$."):
         with pytest.raises(CloudResponseContractError) as error:
             asyncio.run(resolver.get_async("team"))
-        assert error.value.field_path == "$.apiKey.teamID"
+        assert error.value.field_path == reason
     else:
         with pytest.raises(PreviewTeamKeyError, match=reason):
             asyncio.run(resolver.get_async("team"))
-    assert [a for _, a, _ in calls].count("CreateApiKey") == 1
-
-
-def test_created_key_remains_selected_when_another_active_key_appears():
-    client, calls = sdk(page(), detail(), page(row("another"), row()), {"apiKey": row()})
-    resolver = PreviewTeamKeys(client, create_if_missing=True)
-    value = resolver.get("team")
-    assert asyncio.run(resolver.get_async("team")) == value
+    assert [a for _, a, _ in calls] == ["ListApiKeys", "CreateApiKey", "DescribeApiKey"]
     assert calls[-1][2]["path"] == {"apiKeyID": "one"}
 
 
-@pytest.mark.parametrize("latest", [page(), page(row(status="inactive"), row("replacement")),
-                                   page(row(expireTime="2000-01-01T00:00:00Z"), row("replacement"))])
-def test_disappeared_owned_key_is_never_replaced_by_a_different_credential(latest):
-    client, calls = sdk(page(), detail(), latest)
+@pytest.mark.parametrize("status", [403, 404])
+def test_unreadable_owned_key_is_never_replaced(status):
+    client, calls = sdk(page(), detail(), CloudApiError(status_code=status, code="Unavailable"))
     resolver = PreviewTeamKeys(client, create_if_missing=True)
     asyncio.run(resolver.get_async("team"))
-    with pytest.raises(PreviewTeamKeyError, match="no longer active"):
+    with pytest.raises(CloudApiError) as error:
         resolver.get("team")
-    assert [action for _, action, _ in calls] == ["ListApiKeys", "CreateApiKey", "ListApiKeys"]
+    assert error.value.status_code == status
+    assert [action for _, action, _ in calls] == ["ListApiKeys", "CreateApiKey", "DescribeApiKey"]
 
 
 def test_self_provisioned_plaintext_is_local_to_its_client_and_team():
@@ -353,12 +349,14 @@ def test_sync_and_async_provisioning_on_one_client_do_not_create_twice():
         assert release.wait(5)
         return detail()
 
-    client, calls = sdk(page(), delayed, page())
+    client, calls = sdk(page(), delayed, CredentialException("second caller lacks credentials"), page())
     resolver = PreviewTeamKeys(client, create_if_missing=True)
     worker = Thread(target=lambda: outcomes.append(resolver.get("team")))
     worker.start()
     try:
         assert entered.wait(5)
+        with pytest.raises(CredentialException):
+            asyncio.run(resolver.get_async("team"))
         with pytest.raises(PreviewTeamKeyError, match="already requested"):
             asyncio.run(resolver.get_async("team"))
     finally:
@@ -366,3 +364,53 @@ def test_sync_and_async_provisioning_on_one_client_do_not_create_twice():
         worker.join(5)
     assert outcomes == ["e2b_local-test-only"]
     assert [a for _, a, _ in calls].count("CreateApiKey") == 1
+
+
+@pytest.mark.parametrize("direction", ["sync", "async"])
+@pytest.mark.parametrize("failure", ["provider-error", "missing-signing-key"])
+def test_failed_credentials_before_key_create_allow_one_later_create(direction, failure):
+    actions = []
+    attempts = 0
+    valid = CredentialClient(Config(type="access_key", access_key_id="fixture-id", access_key_secret="fixture-secret"))
+
+    class Credential:
+        def get_credential(self):
+            nonlocal attempts
+            attempts += 1
+            if attempts == 2:
+                if failure == "missing-signing-key":
+                    return None
+                raise CredentialException("temporarily unavailable")
+            return valid.get_credential()
+
+        async def get_credential_async(self):
+            return self.get_credential()
+
+    def pop(request):
+        action = request.headers["x-acs-action"]
+        actions.append(action)
+        if action == "ListApiKeys":
+            if "CreateApiKey" in actions:
+                return 403, {"code": "Forbidden"}
+            return page()
+        return detail()
+
+    with local_origin(pop) as url:
+        client = AgentSandbox(endpoint=url, sandbox_endpoint=url, credential=Credential())
+        resolver = PreviewTeamKeys(client, create_if_missing=True)
+        with pytest.raises(CredentialException if failure == "provider-error" else ValueError):
+            resolve(resolver, direction)
+        assert actions == ["ListApiKeys"]
+        assert resolve(resolver, direction) == "e2b_local-test-only"
+        assert resolve(resolver, direction) == "e2b_local-test-only"
+    assert actions == ["ListApiKeys", "ListApiKeys", "CreateApiKey", "DescribeApiKey"]
+
+
+def test_after_send_credential_error_cannot_release_creation_claim():
+    client, calls = sdk(page(), CredentialException("unknown write result"), page())
+    resolver = PreviewTeamKeys(client, create_if_missing=True)
+    with pytest.raises(CredentialException):
+        resolver.get("team")
+    with pytest.raises(PreviewTeamKeyError, match="already requested"):
+        asyncio.run(resolver.get_async("team"))
+    assert [a for _, a, _ in calls] == ["ListApiKeys", "CreateApiKey", "ListApiKeys"]

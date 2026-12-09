@@ -124,8 +124,7 @@ class TemplateBuilder:
                    password: Optional[str] = None) -> TemplateRecipe:
         config = {"image": _text(image, "image")}
         if username is not None or password is not None:
-            config["registry_config"] = {"auth_config": {
-                "user_name": _text(username, "username"),
-                "password": _text(password, "password"),
-            }}
+            if not isinstance(username, str) or not username or not isinstance(password, str) or not password:
+                raise InvalidArgumentException("Both username and password must be nonempty strings")
+            config["registry_config"] = {"auth_config": {"user_name": username, "password": password}}
         return TemplateRecipe(config)

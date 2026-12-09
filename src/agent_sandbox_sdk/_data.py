@@ -3,12 +3,16 @@
 import re
 from dataclasses import dataclass
 from ipaddress import ip_address
+from types import SimpleNamespace
 from typing import Generic, Optional, TypeVar
 from urllib.parse import urlsplit
 
 from e2b import AsyncSandbox as NativeAsyncSandbox
 from e2b import Sandbox as NativeSandbox
+from e2b.api import envd_pool_shard, proxy_to_config
 from e2b.connection_config import ConnectionConfig
+from e2b.envd import client_async as async_rpc
+from e2b.envd import client_sync as sync_rpc
 from e2b.sandbox_async.commands.command import Commands as AsyncCommands
 from e2b.sandbox_async.commands.pty import Pty as AsyncPty
 from e2b.sandbox_async.filesystem.filesystem import Filesystem as AsyncFilesystem
@@ -16,8 +20,12 @@ from e2b.sandbox_sync.commands.command import Commands
 from e2b.sandbox_sync.commands.pty import Pty
 from e2b.sandbox_sync.filesystem.filesystem import Filesystem
 from packaging.version import InvalidVersion, Version
+from pyqwest import Client as AsyncHTTPClient, SyncClient as SyncHTTPClient
 
 from ._models import SandboxConnectionInfo, SandboxConnectionResult
+
+
+_REGIONAL_DOMAIN = re.compile(r"([a-z0-9-]+)\.(?:e2b\.fc|sandbox)\.aliyuncs\.com")
 
 
 class DataConnectionUnavailable(Exception):
@@ -71,20 +79,29 @@ def _header_text(value: object) -> bool:
 
 def _check_routing(origin: Optional[str], direct: Optional[str], sandbox_id: str, domain: str) -> bool:
     """Recognize E2B port routes while permitting an explicitly trusted custom gateway."""
-    if not _header_text(sandbox_id) or not _header_text(domain):
+    if not _header_text(sandbox_id):
         return False
-    suffix = "." + domain.lower().rstrip(".")
-    expected = f"{ConnectionConfig.envd_port}-{sandbox_id.lower()}{suffix}"
+    expected = f"{ConnectionConfig.envd_port}-{sandbox_id.lower()}"
+    domain = domain.lower().rstrip(".")
+    issued_domain = _REGIONAL_DOMAIN.fullmatch(domain)
+    region = issued_domain[1] if issued_domain else None
     matched = False
     for name, url in (("envd_url", origin), ("envd_direct_url", direct)):
         if url is None:
             continue
-        host = urlsplit(url).hostname.rstrip(".")
-        if host == expected:
-            matched = True
-        elif host.endswith(suffix) and re.fullmatch(r"[0-9]+-[^.]+", host.removesuffix(suffix)):
+        label, _, suffix = urlsplit(url).hostname.rstrip(".").partition(".")
+        regional = _REGIONAL_DOMAIN.fullmatch(suffix)
+        if regional:
+            if region and region != regional[1]:
+                raise ValueError(f"{name} identifies a different region")
+            region = regional[1]
+        if not suffix or (suffix != domain and not regional):
+            continue
+        if label == expected:
+            matched = matched or suffix == domain
+        elif re.fullmatch(r"[0-9]+-[^.]+", label):
             raise ValueError(f"{name} identifies a different instance or service port")
-        elif name == "envd_direct_url" and host == "sandbox" + suffix:
+        elif name == "envd_direct_url" and label == "sandbox":
             # Signed files are consumed by external clients without the
             # sandbox routing headers. A shared E2B gateway cannot route them.
             raise ValueError("envd_direct_url requires an instance-specific file origin")
@@ -113,6 +130,31 @@ class _DataConfig(ConnectionConfig):
 
 
 _Native = TypeVar("_Native", NativeSandbox, NativeAsyncSandbox)
+
+
+def _configure_regional_streams(native: _Native, origin: str) -> None:
+    route = urlsplit(origin)
+    label, _, domain = route.hostname.rstrip(".").partition(".")
+    if not (
+        route.scheme == "https" and route.port in (None, 443)
+        and label == f"{ConnectionConfig.envd_port}-{native.sandbox_id.lower()}"
+        and _REGIONAL_DOMAIN.fullmatch(domain)
+    ):
+        return
+
+    # An open output stream on the regional route can stall other requests
+    # in the same pool. E2B's HTTP/1.1 pool keeps these streams separate.
+    config = native.connection_config
+    if isinstance(native, NativeAsyncSandbox):
+        rpc, http_client = async_rpc, AsyncHTTPClient
+    else:
+        rpc, http_client = sync_rpc, SyncHTTPClient
+    pool = rpc.get_pyqwest_transport(proxy_to_config(config.proxy), http2=False, pool_shard=envd_pool_shard(config))
+    streaming = http_client(rpc.PlainHTTPErrorTransport(pool))
+    for component in (native.commands, native.pty, native.files):
+        client = component._rpc
+        normal = client._http_client
+        client._http_client = SimpleNamespace(get=normal.get, post=normal.post, stream=streaming.stream)
 
 
 @dataclass(frozen=True, repr=False)
@@ -156,12 +198,11 @@ class _DataMethods(Generic[_Native]):
             raise ValueError("envd_version must be a valid version") from None
 
         sandbox_id = sandbox.sandbox_id
-        domain = sandbox.domain
+        domain = sandbox.domain if _header_text(sandbox.domain) else ""
         port_route_confirmed = _check_routing(origin, direct, sandbox_id, domain)
         missing = tuple(
             key for key, available in (
                 ("sandbox_id", _header_text(sandbox_id)),
-                ("domain", _header_text(domain)),
                 ("access_token", _header_text(token)),
                 ("envd_version", version is not None),
                 ("envd_url", origin is not None),
@@ -174,7 +215,9 @@ class _DataMethods(Generic[_Native]):
                 "E2b-Sandbox-Port": str(ConnectionConfig.envd_port),
                 "X-Access-Token": token,
             }
-            config = _DataConfig(origin=origin, direct=direct, domain=domain, headers=headers)
+            # E2B otherwise reads its default domain from the process environment.
+            config = _DataConfig(origin=origin, direct=direct, domain=domain or urlsplit(origin).hostname,
+                                 headers=headers)
             native = self._native_type(
                 sandbox_id=sandbox_id,
                 sandbox_domain=domain,
@@ -183,6 +226,7 @@ class _DataMethods(Generic[_Native]):
                 traffic_access_token=None,
                 connection_config=config,
             )
+            _configure_regional_streams(native, origin)
 
         self._binding = _Binding(
             connection, sandbox, control_team_id, native, origin, direct, port_route_confirmed, missing

@@ -62,6 +62,9 @@ class _PageState(Generic[ItemT, PageT]):
         if token is UNSET or token is None or token == "":
             self.has_next = False
             self.next_token = None
+            counters = result.api_metadata.envelope_fields
+            if "pageNumber" in counters and counters["pageNumber"] * counters["pageSize"] < counters["total"]:
+                self._fail(f"The service page limit ({counters['pageNumber']}) was reached before all results were read")
         else:
             if token in self._seen:
                 self._fail("The service returned a previously used cursor")

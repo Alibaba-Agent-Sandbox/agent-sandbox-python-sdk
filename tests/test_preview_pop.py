@@ -5,7 +5,7 @@ import inspect
 
 import pytest
 
-from agent_sandbox_sdk import AgentSandbox, CloudApiError, CloudResponseContractError, PreviewUnsupportedError, UNSET
+from agent_sandbox_sdk import AgentSandbox, CloudApiError, CloudResponseContractError, PaginationContractError, PreviewUnsupportedError, UNSET
 from agent_sandbox_sdk._control import validate_native_request
 
 
@@ -180,6 +180,42 @@ def test_numbered_paginator_rejects_contradictory_totals(session, total, count):
                                          "pageNumber": 1, "pageSize": 20, "total": total}))
     with pytest.raises(CloudResponseContractError, match="pagination"):
         run(service.list().next_items())
+
+
+@pytest.mark.parametrize("total", [10_000, 10_001])
+@pytest.mark.parametrize("family", ["Team", "ApiKey"])
+def test_page_number_limit_keeps_last_results_and_never_returns_an_unusable_cursor(session, family, total):
+    args = {"max_results": 1}
+    if family == "Team":
+        def page(number):
+            return team_page(number, total, "last")
+    else:
+        args["team_id"] = "t"
+
+        def page(number):
+            return response({"apiKeys": [{"apiKeyID": "last", "teamID": "t"}],
+                             "pageNumber": number, "pageSize": 1, "total": total})
+
+    service, wire = session(family, page(1), page(9999), page(10_000))
+    first = service.list(**args)
+    assert len(run(first.next_items())) == 1
+    # Start at the boundary without fetching 9,998 unrelated fixture pages.
+    prefix = first.next_token.rsplit(".", 1)[0]
+    pages = service.list(**args, next_token=f"{prefix}.9999")
+    assert len(run(pages.next_items())) == 1
+    assert pages.next_token == f"{prefix}.10000"
+    if total == 10_000:
+        assert len(run(pages.next_items())) == 1
+    else:
+        with pytest.raises(PaginationContractError, match="10000") as error:
+            run(pages.next_items())
+        assert error.value.last_result is pages.last_result
+        returned = pages.last_result.teams if family == "Team" else pages.last_result.api_keys
+        assert len(returned) == 1
+    assert not pages.has_next and pages.next_token is None
+    assert pages.last_result.next_token is UNSET
+    assert pages.last_metadata.envelope_fields["total"] == total
+    assert [c[2]["pageNumber"] for c in wire.calls] == [1, 9999, 10_000]
 
 
 def test_receipt_uses_header_id_without_inventing_body_fields(session):
