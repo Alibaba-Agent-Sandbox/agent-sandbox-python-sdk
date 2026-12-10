@@ -2,13 +2,20 @@
 
 使用 Python 3.10 或更高版本。在 SDK 源码目录运行 `python -m pip install .`，或用 `python -m pip install <wheel 文件路径>` 安装已有的 wheel。预览版的包版本为 `0.0.1rc0`，导入名为 `agent_sandbox_sdk`。
 
-按方法查看参数和真实输出，或直接运行文件上传、异步批处理、终端和凭据管理示例。[逐方法手册](preview-methods.md) · [请求 ID 和响应信息](preview-methods.md#读取请求-id-和公共响应信息) · [Python 示例](../examples/README.md)
+| 想做什么 | 从哪里开始 |
+| --- | --- |
+| 查一个方法的入参、出参和调用示例 | [逐方法手册](preview-methods.md) · [读取请求 ID 和响应信息](preview-methods.md#读取请求-id-和公共响应信息) |
+| 配置 RAM 凭据或已有的 Team API Key | [凭据与权限](configuration.md) |
+| 用一个模板创建不同 CPU 和内存的实例 | [多规格模板](template-profiles.md) |
+| 运行命令、读写文件或打开终端 | [命令、文件与终端](data.md) |
+| 查询暂停、恢复或终止状态 | [Sandbox 状态](sandbox-states.md) |
+| 运行完整示例 | [示例与运行命令](../examples/README.md) |
 
 ## 创建实例、运行命令与清理
 
 运行前，设置目标 Team 的 ID（`SANDBOX_TEAM_ID`）和该 Team 中已就绪的 Linux 模板 ID（`SANDBOX_TEMPLATE_ID`）。Team ID 可以向管理员获取，也可以用下文的 `Team.list()` 查询。已有这个 Team 的 API Key 时，通过运行环境设置 `SANDBOX_API_KEY`。
 
-首次用 RAM 凭据查找 Key 时，身份需要该 Team 的 `sandbox:ListApiKeys` 和 `sandbox:DescribeApiKey` 权限。SDK 会尝试使用唯一有效且能读取完整值的 Key。找不到、找到多个或只能读到掩码时，请配置所选的 Key。[配置 Team API Key](configuration.md#配置-team-api-key)
+此例仅配置 RAM 时，按模板 ID 读取模板需要 `sandbox:GetTemplate`，在 Team 中查找已有 Key 需要 `sandbox:ListApiKeys` 和 `sandbox:DescribeApiKey`。SDK 会尝试使用唯一有效且能读取完整值的 Key。找不到、找到多个或只能读到掩码时，请配置所选的 Key。[配置 Team API Key](configuration.md#配置-team-api-key)
 
 ```python
 import os
@@ -47,7 +54,14 @@ result = client.Snapshot.create(
 snapshot_id = result.snapshot.snapshot_id
 ```
 
-`client.Snapshot.get_info(snapshot_id, team_id=team_id).snapshot.status` 为 `"Available"` 后，可以按快照全名创建另一个实例。
+用快照 ID 查询当前状态。
+
+```python
+info = client.Snapshot.get_info(snapshot_id, team_id=team_id)
+print(info.snapshot.status)
+```
+
+状态为 `Available` 后，可以用快照全名创建另一个实例。
 
 ```python
 copy = client.Sandbox.create(team_id=team_id, snapshot_name=f"{team_name}/{marker}", timeout=480)
