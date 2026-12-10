@@ -29,7 +29,7 @@ def should_stop_polling(client, team_id, sandbox_id):
 
 ## 列出终止记录
 
-省略 `state` 时，列表包含仍可见的终止记录。只查看已终止的实例时，传 `state=["terminated"]` 并逐页读取。新删除的实例可能过一段时间才出现在列表里。实例到期时，服务会按照创建时的配置暂停或终止它。
+省略 `state` 时，SDK 沿用服务的默认查询范围。只查看已终止的实例时，传 `state=["terminated"]` 并逐页读取。新删除的实例可能过一段时间才出现在列表里。实例到期时，服务会按照创建时的配置暂停或终止它。
 
 ```python
 pages = client.Sandbox.list(team_id=team_id, state=["terminated"])

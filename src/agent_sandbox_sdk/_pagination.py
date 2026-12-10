@@ -21,6 +21,7 @@ class PaginationContractError(Exception):
         self.message = message
         self.details = {}
         self.last_result = last_result
+        self.request_id = last_result.api_metadata.request_id
 
 
 class _PageState(Generic[ItemT, PageT]):
@@ -49,6 +50,7 @@ class _PageState(Generic[ItemT, PageT]):
 
     def _fail(self, message):
         self.has_next = False
+        self.next_token = None
         self.pagination_error = PaginationContractError(message, self.last_result)
         raise self.pagination_error
 

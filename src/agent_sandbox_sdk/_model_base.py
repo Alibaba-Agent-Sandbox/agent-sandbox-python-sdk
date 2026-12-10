@@ -7,11 +7,20 @@ from typing import Any, Dict, Mapping, Union
 from ._common import UNSET, UnsetType
 
 
+@dataclass(frozen=True, kw_only=True)
+class TemplateWriteReceipt:
+    action: str
+    template_id: Union[str, UnsetType]
+    request_id: Union[str, UnsetType]
+    status_code: int
+
+
 @dataclass(frozen=True, kw_only=True, repr=False)
 class ApiMetadata:
     status_code: int
     headers: Dict[str, str]
     request_id: Union[str, UnsetType] = UNSET
+    template_writes: tuple[TemplateWriteReceipt, ...] = ()
     envelope_fields: Mapping[str, Any] = field(default_factory=lambda: MappingProxyType({}))
 
 

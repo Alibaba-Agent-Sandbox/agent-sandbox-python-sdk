@@ -21,6 +21,8 @@ ROUTES = Path(__file__).resolve().parents[1] / "fixtures" / "control_routes.tsv"
 # These input-only nulls are allowed by the service descriptions; the native base
 # schema does not mark them. Keep all other fields tied to the independent catalog.
 NULLABLE_INPUT = {
+    "CreateTemplate": {"runtimeConfig.vpcBindings"},
+    "UpdateTemplate": {"runtimeConfig.vpcBindings"},
     "CreateApiKey": {"vpcBindings"},
     "UpdateApiKey": {"ipWhitelist", "ipBlacklist", "vpcBindings"},
     "UpdateQuota": {"scalingCpuCoresPerMinute", "createSnapshotConcurrency", "pauseConcurrency",

@@ -20,7 +20,8 @@ from agent_sandbox_sdk._schema_data import OPERATIONS
 ROOT = Path(__file__).resolve().parents[1]
 SPEC_PATH = Path(os.environ.get("SDK_TEST_OPENAPI", ROOT / "specs/control-2026-12-15.json"))
 SPEC = json.loads(SPEC_PATH.read_text(encoding="utf-8"))
-COMPONENTS = SPEC["components"]
+GATEWAY = json.loads((ROOT / "specs/team-gateway-extensions.json").read_bytes())
+COMPONENTS = {**SPEC["components"], "schemas": {**GATEWAY["schemas"], **SPEC["components"]["schemas"]}}
 OMITTED_RESOURCES = {"TemplateCache", "WarmPool"}
 PREVIEW_EXCLUDED_RESOURCES = {"CustomDomain"} | OMITTED_RESOURCES
 
@@ -40,7 +41,7 @@ def public_calls():
 
 
 def controls():
-    for path, item in SPEC["paths"].items():
+    for path, item in {**SPEC["paths"], **GATEWAY["paths"]}.items():
         for method, op in item.items():
             if (method != "parameters" and op.get("x-sandbox-sdk-expose", True)
                     and PREVIEW_EXCLUDED_RESOURCES.isdisjoint(op["tags"])):
@@ -61,6 +62,8 @@ def test_public_signature_wire_bindings_and_requiredness(path, verb, operation, 
     expected = {}
     for field in map(resolve, [*shared, *operation.get("parameters", [])]):
         expected[python_name(field["name"])] = (field["in"], field["name"], field.get("required", False))
+    for field in operation.get("x-sdk-context", []):
+        expected[python_name(field["name"])] = ("context", field["name"], field.get("required", False))
     if action == "ListTemplates":
         # The preview also exposes the current native ListTemplates prefix query.
         expected["prefix"] = ("query", "prefix", False)
@@ -73,6 +76,15 @@ def test_public_signature_wire_bindings_and_requiredness(path, verb, operation, 
         for wire in branch.get("properties", {}):
             always_required = all(wire in b.get("required", []) for b in branches)
             expected[python_name(wire)] = ("body", wire, always_required)
+    if action in ("ListTeams", "ListApiKeys"):
+        expected["page_number"] = ("query", "pageNumber", False)
+    if action == "ListSandboxes":
+        expected["metadata"] = ("query", "metadata", False)
+    if action == "CreateSandbox":
+        expected["secure"] = ("body", "secure", False)
+    if action in {"CreateTemplate", "CreateApiKey", "ListApiKeys", "DescribeApiKey", "UpdateApiKey", "ResetApiKey",
+                  "DeleteApiKey", "ListVolumes", "ListSnapshots"}:
+        expected["team_id"] = ("path", "teamId", False)
     transport = OPERATIONS[action]
     assert (transport["path"], transport["method"]) == (path, verb.upper())
     assert {name: (loc, wire, required) for name, (loc, wire, _, required) in
@@ -88,6 +100,13 @@ def test_public_signature_wire_bindings_and_requiredness(path, verb, operation, 
             assert parameters.pop("memory_size").default is UNSET
         if action == "UpdateApiKey":
             assert parameters.pop("empty_body").default is False
+        if action in ("CreateSandbox", "ConnectSandbox"):
+            for option in ("proxy", "logger", "envd_version", "envd_url", "envd_direct_url"):
+                assert parameters.pop(option).default is None
+        if action == "ConnectSandbox":
+            assert parameters.pop("retries").default is None
+        if action in ("UpdateTemplate", "DeleteTemplate"):
+            assert parameters.pop("physical_only").default is False
         assert set(parameters) == set(expected)
         assert get_type_hints(call)["return"]
         for name, (_, _, required) in expected.items():
@@ -113,7 +132,7 @@ def test_native_pop_operations_have_no_sdk_route_resource_or_public_model():
     })
     assert set(NATIVE_OPERATIONS).isdisjoint(excluded_actions)
     assert set(OPERATIONS).isdisjoint(hidden | excluded_actions)
-    assert set(public_calls()) == set(OPERATIONS) == {op["operationId"] for _, _, op, _ in controls()}
+    assert set(public_calls()) == set(OPERATIONS) == {op["operationId"] for _, _, op, _ in controls()} | {"AppendSandboxMounts"}
 
     client = AgentSandbox(endpoint="https://sandbox.example.test")
     annotations = get_type_hints(AgentSandbox)

@@ -65,7 +65,7 @@ finally:
 
 | 输入 | 结果 |
 | --- | --- |
-| 省略 `cpu` 和 `memory_size` | 有模板读取权限时使用默认档，本例为 1 核、2048 MB。只有 Team Key 且直接传模板 ID 时，使用该 ID 对应的规格 |
+| 省略 `cpu` 和 `memory_size` | 传物理模板 ID 时直接启动该档。按受管公开名称启动时使用经云端核实的默认档 |
 | 两项都传 | 按 CPU 和内存查找同一档，使用该档的真实模板 ID。没有这个组合时抛出 `ValueError` |
 | 只传一项 | 立即抛出 `ValueError`，不会查询模板或创建实例 |
 | 按 `snapshot_name` 恢复 | 沿用快照原规格。指定 CPU 或内存会抛出 `ValueError` |
@@ -74,7 +74,7 @@ SDK 核对传入 ID 对应的档、默认档和所选档。默认档或所选档
 
 如果 `template_id` 是实例服务支持的模板别名，POP 查询可能返回 `TemplateNotFound`。省略规格时，SDK 将传入的标识提交给实例服务一次，返回创建结果或服务错误。指定规格时，SDK 需要查到模板，查询失败会直接返回该错误。
 
-可以传 Team 内唯一的公开名称 `template_name`，或用真实模板 ID 指定规格。这两种用法均需要模板读取权限。只有 Team API Key 时，可省略规格直接传真实 ID 启动该档。此时实例返回的模板标识取自服务。`sb.sandbox_id` 是新实例 ID，已核实多规格模板时，`sb.result.sandbox.template_id` 是默认档的 ID。创建实例时，`metadata` 的 `abx:profile-default`、`abx:profile-physical` 为保留键。
+可以传 Team 内唯一的公开名称 `template_name`，或用真实模板 ID 指定规格。这两种用法均需要模板读取权限。省略规格时，传真实 ID 会直接启动该档。此时实例返回的模板标识取自服务。`sb.sandbox_id` 是新实例 ID，已核实多规格模板时，`sb.result.sandbox.template_id` 是默认档的 ID。调用方自行提供的实例 `metadata` 原样保留。
 
 ## 查询、更新和删除模板
 
@@ -127,10 +127,12 @@ for p in info.profiles:
 
 需要核对时，可从捕获的 `TemplateOperationError` 读取以下字段。
 
+成功后可遍历 `result.api_metadata.template_writes`。每条回执含操作名 `action`、云模板 ID `template_id`、请求 ID `request_id` 和 HTTP 状态 `status_code`。部分失败时从 `exc.template_writes` 读取同一组字段。
+
 | 字段 | 可以核对什么 |
 | --- | --- |
 | `exc.template_id`、`exc.failed_template_id` | 已知的默认档 ID，以及出错请求已知的目标 ID。尚未取得的值为 `None` |
-| `exc.remaining_template_ids`、`exc.missing_sizes` | 已取得且尚未确认删除的真实 ID，以及缺少 ID 的规格。列表缺项可能是暂时不可见 |
+| `exc.remaining_template_ids`、`exc.missing_sizes` | 已取得且本次更新或删除尚未确认成功的真实 ID，以及缺少 ID 的规格。列表缺项可能是暂时不可见 |
 | `exc.creation_marker` | 创建结果不明且没拿到 ID 时的本次创建标记 |
 | `exc.request_ids`、`exc.causes` | 服务实际给出的相关请求 ID 和底层错误，包含清理错误。第一个底层错误通常也可通过 `exc.__cause__` 取得 |
 
@@ -152,7 +154,8 @@ for p in info.profiles:
 | 用默认档 ID 并指定默认规格启动 | `sandbox:GetTemplate` |
 | 只用已配置的 Team API Key，直接传真实模板 ID 并省略规格 | 无须模板 RAM 权限，使用该 ID 对应的规格 |
 | 两档及以上，按 ID 查询所有档、从非默认档 ID 选档、从默认档 ID 启动另一档或筛选实例 | `sandbox:GetTemplate`、`sandbox:ListTemplates` |
-| 按 ID 更新或删除模板 | `sandbox:GetTemplate`，以及 `sandbox:UpdateTemplate` 或 `sandbox:DeleteTemplate`。两档及以上还需 `sandbox:ListTemplates` |
+| 指定 `physical_only=True` 更新或删除单个云模板 ID | `sandbox:UpdateTemplate` 或 `sandbox:DeleteTemplate` |
+| 按 ID 更新或删除整个模板 | `sandbox:GetTemplate`，以及 `sandbox:UpdateTemplate` 或 `sandbox:DeleteTemplate`。两档及以上还需 `sandbox:ListTemplates` |
 | 按实例 ID 查询、重连、更新、暂停或终止 | 使用所属 Team 的 API Key，无须模板权限 |
 | 通过 RAM 查找既有 Team API Key | `sandbox:ListApiKeys`、`sandbox:DescribeApiKey` |
 

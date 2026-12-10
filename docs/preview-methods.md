@@ -8,7 +8,7 @@
 
 | 任务 | 入口 | 方法 |
 | --- | --- | --- |
-| 创建、连接和释放实例 | `client.Sandbox` | [create](#sandboxcreate)、[connect](#sandboxconnect)、[pause](#sandboxpause)、[update](#sandboxupdate)、[kill](#sandboxkill) |
+| 创建、连接和释放实例 | `client.Sandbox` | [create](#sandboxcreate)、[connect](#sandboxconnect)、[pause](#sandboxpause)、[update](#sandboxupdate)、[append_mounts](#sandboxappend_mounts)、[kill](#sandboxkill) |
 | 查询实例状态、列举实例 | `client.Sandbox` | [get_info](#sandboxget_info)、[list](#sandboxlist) |
 | 管理团队 | `client.Team` | [create](#teamcreate)、[list](#teamlist)、[get_info](#teamget_info)、[update](#teamupdate)、[delete](#teamdelete) |
 | 管理和轮换 Team API Key | `client.ApiKey` | [create](#apikeycreate)、[list](#apikeylist)、[get_info](#apikeyget_info)、[update](#apikeyupdate)、[reset](#apikeyreset)、[delete](#apikeydelete) |
@@ -122,26 +122,31 @@ except CloudApiError as exc:
 404 TeamNotFound <request-id>
 ```
 
+从本次结果的 `api_metadata.envelope_fields` 读取服务实际返回的 `success`、`httpStatusCode`，以及 API Key 回包顶层的 `ipWhitelist` 和 `ipBlacklist`。实际 HTTP 状态在 `api_metadata.status_code`。
+
 ## Sandbox
 
 ### `Sandbox.create`
 
 **入参**
 
-`template_id`、`template_name`、`snapshot_name` 必须三选一。按模板启动时，直接填写或按名称查到的模板 ID 如果是 UUID，SDK 会抛出 `PreviewUnsupportedError`。
+分别用 `template_id`、`template_name`、`snapshot_id`、`snapshot_name` 选择启动来源，每次填写其中一项。
 
 | 参数 | 类型 | 是否必填 | 说明 |
 | --- | --- | --- | --- |
-| `template_id` | `str` | 非必填 | 已就绪模板的 ID。按 ID 选规格需 `sandbox:GetTemplate`。用默认档 ID 启动默认档只查该 ID。需要查其他档时还需 `sandbox:ListTemplates`。只有 Team Key 且省略规格时，按填写的 ID 启动 |
+| `template_id` | `str` | 非必填 | 已就绪模板的 ID。按 ID 选规格需 `sandbox:GetTemplate`。用默认档 ID 启动默认档只查该 ID。需要查其他档时还需 `sandbox:ListTemplates`。省略规格时直接按填写的 ID 启动 |
 | `team_id` | `str` | 必填 | Team ID |
-| `template_name` | `str` | 非必填 | 当前 Team 内唯一的普通模板名。多规格模板填写创建时的公开名称。按名称查找需要 `sandbox:ListTemplates`。指定规格且列表缺少 CPU 或内存时，还需 `sandbox:GetTemplate` |
-| `snapshot_name` | `str` | 非必填 | 使用 `TeamName/name[:tag]`。无法覆盖源实例的环境变量、挂载卷、VPC 或身份配置 |
+| `template_name` | `str` | 非必填 | 普通模板名称或 `名称:构建标签`。按受管多规格模板的公开名称选档需要模板列表权限。按名指定规格且列表缺少 CPU 或内存时还需读取详情 |
+| `snapshot_id` | `str` | 非必填 | 快照 UUID，由当前 Team 的实例服务解析 |
+| `snapshot_name` | `str` | 非必填 | 使用 `TeamName/name[:tag]` 选择快照 |
 | `cpu` | `int` 或 `float` | 非必填 | 本次实例的 vCPU 核数，正整数或表示整核的浮点数。与 `memory_size` 同时填写或同时省略，只填一项会抛出 `ValueError` |
 | `memory_size` | `int` | 非必填 | 本次实例的内存（MB），1 至 2,147,483,647。与 `cpu` 同时填写时须匹配模板的同一档。按快照创建时两项都应省略 |
-| `timeout` | `int` | 非必填 | 实例运行时限，0 至 604800 秒。传 0 使用服务默认值，1 至 59 秒按 60 秒计算 |
+| `timeout` | `int` | 非必填 | 实例运行时限，0 至 604800 秒。显式的 0 和小于 60 的秒数均按原值提交 |
 | `on_timeout` | `'kill' / 'pause'` | 非必填 | 到期动作。默认 `"kill"`，终止实例。`"pause"` 保存内存和文件系统，要求模板支持完整暂停 |
 | `auto_resume` | `bool` | 非必填 | 默认 `False`。传 `True` 时须同时传 `on_timeout="pause"`，访问已完整暂停的实例可触发恢复。已终止的实例无法恢复 |
-| `metadata` | `dict[str, str]` | 非必填 | 自定义键值对。键不能以 `fc.sandbox.` 开头，也不能使用 `layerTemplateMounts`。按模板创建时还保留 `abx:profile-default`、`abx:profile-physical` |
+| `metadata` | `dict[str, str]` | 非必填 | 字符串键值对。可传现网的 `fc.sandbox.storage.*` 挂载配置、`fc.sandbox.auth.role`、`layerTemplateMounts` 及调用方的 `abx:profile-*` 值 |
+| `secure` | `bool` | 非必填 | 是否要求 envd 实例令牌，默认 `True`。业务端口访问由网络策略控制 |
+| `layer_template_mounts` | `list[LayerTemplateMountOptions]` | 非必填 | 每项填写实例内的 `mount_dir` 和 `layer_templates=[{"layer_template_id": layer_id}]` |
 | `env_vars` | `dict[str, str]` | 非必填 | 实例环境变量 |
 | `network` | `SandboxNetworkCreateConfig` | 非必填 | 传 `{"allow_public_traffic": False}` 可禁止匿名访问业务端口 |
 | `iam` | `SandboxIdentityConfig` | 非必填 | 托管身份。可设置名称、会话策略、角色域名和失败策略 |
@@ -151,6 +156,11 @@ except CloudApiError as exc:
 | `sandbox_id` | `str` | 非必填 | 使用获准的自定义实例 ID |
 | `request_timeout` | `float / None` | 非必填 | 本次请求的超时秒数 |
 | `api_headers` | `dict[str, str] / None` | 非必填 | 附加请求头 |
+| `envd_url` | `str` | 非必填 | 该实例用于健康检查、文件 HTTP 和 RPC 的 envd 地址 |
+| `envd_direct_url` | `str` | 非必填 | 生成上传和下载链接所用的外部实例地址 |
+| `envd_version` | `str` | 非必填 | 该实例运行的 envd 版本 |
+| `proxy` | `str` | 非必填 | 用于本次控制请求及新实例句柄的 HTTP 或 SOCKS5 代理 URL |
+| `logger` | `logging.Logger` | 非必填 | 接收控制和实例请求的日志 |
 
 配置字典中带 `*` 的键在传入该字典时必填。
 
@@ -161,16 +171,16 @@ except CloudApiError as exc:
 | `HttpHeaderTransformConfig` | `tls_skip_verify: bool`、`headers: dict[str, str]`、`header_value_replacements: list[HeaderValueReplacementOptions]` |
 | `HeaderValueReplacementOptions` | `placeholder*: str`、`value*: str` |
 | `SandboxIdentityConfig` | `managed_identity: ManagedIdentityConfig` |
-| `ManagedIdentityConfig` | `name*: str`、`session_policy: dict[str, Any]`、`role_domains: list[str]`、`fail_strategy: 'block' / 'allow'`、`oauth: OAuthConfig`（当前 preview 不支持，传入会抛出 `PreviewUnsupportedError`） |
-| `OAuthConfig` | `m2m: list[OAuthProviderOptions]`、`user_federation: list[OAuthProviderOptions]`、`user_assertion_ref: str`、`user_id: str`、`authorization_state: str`、`callback_url: str` |
-| `OAuthProviderOptions` | `provider*: str`、`scopes: list[str]`、`credential_ref: str`、`custom_parameters: dict[str, Any]` |
+| `ManagedIdentityConfig` | `name*: str`、`session_policy: dict[str, Any]`、`role_domains: list[str]`、`fail_strategy: 'block' / 'allow'`、`oauth: OAuthConfig` |
+| `OAuthConfig` | `m2m: list[OAuthProviderOptions]`、`user_federation: list[OAuthProviderOptions]`、`jwt: str`、`user_id: str`、`authorization_state: str`、`callback_url: str` |
+| `OAuthProviderOptions` | `provider*: str`、`scopes: list[str]`、`custom_parameters: dict[str, Any]` |
 | `VpcConfig` | `vpc_id: str`、`security_group_id: str`、`v_switch_ids: list[str]` |
 | `SandboxVolumeMountOptions` | `name*: str`、`path*: str` |
 
 
-本版在提交请求前拒绝 `snapshot_id`、`client_token`、`idle_timeout`、`paused_retention`、`resource_tags`、`layer_template_mounts`。
+应用 OAuth 的 `m2m` 按提供商配置，可传 `scopes` 和 `custom_parameters`。用户委托的 `user_federation` 按提供商名称引用，在访问目标的 `network.rules` 请求头里填写 `${fc.sandbox.identity.oauth.userFederation:提供商名}`。按用户标识配置时在 `user_id` 和 `jwt` 中选一项。授权回调同时提供 `authorization_state` 和 `callback_url`。
 
-设置 `network["rules"]` 时，主机键 `@fc.sandbox.identity` 和以 `fc.sandbox.` 开头的请求头名称由服务保留。指定 `tls_skip_verify` 时，主机键须带端口，如 `example.com:443`。
+可在 `network["rules"]` 提交服务身份规则 `@fc.sandbox.identity`，并保留规则里的原始请求头名称。指定 `tls_skip_verify` 时，主机键须带端口，如 `example.com:443`。
 
 **出参**　同步返回 `Sandbox`，异步返回 `AsyncSandbox`。
 
@@ -234,9 +244,9 @@ except CloudApiError as exc:
 | `s.idle_timeout` | `int` | 始终为 `UNSET` | 空闲超时，单位秒。 |
 | `s.paused_retention` | `int` | 始终为 `UNSET` | 暂停后的保留时长，单位秒。 |
 | `s.domain` | `str` | 必返 | 实例流量入口的基础域名。 |
-| `s.access_token` | `str` | 必返 | 用于命令、文件与终端服务的实例令牌。 |
+| `s.access_token` | `str` | 启用 envd 认证时必返 | 用于命令、文件与终端服务的实例令牌。 |
 | `s.traffic_access_token` | `str` | 可缺 | 用于受保护业务端口的流量令牌。 |
-| `s.extra_fields` | `dict[str, Any]` | 必返 | 含本实例的服务版本 `envdVersion`，也可含 `clientID`、`alias`、`memoryMB`、`diskSizeMB`。后两项保留原始 MiB 值。 |
+| `s.extra_fields` | `dict[str, Any]` | 必返 | 含服务版本 `envdVersion`，也可含 `accountID`、`userID`、`secure`、`clientID`、`alias`、`memoryMB`、`diskSizeMB`。容量原值单位为 MiB。 |
 
 实例及嵌套的网络对象也可读取 `api_metadata`（同一次响应）和 `extra_fields`（附加字段）。
 
@@ -263,7 +273,8 @@ print({"sandbox_id": sb.sandbox_id, "template_id": sb.result.sandbox.template_id
 | `template_id` | `str` | 非必填 | 固定规格模板 ID 或多规格模板任一档 ID，返回从该模板直接启动的可见实例。本页为空时仍可有下一页。多规格模板缺少成员 ID 时，取页抛出 `TemplateOperationError`。无法确认某台候选实例的来源时，取页抛出 `PreviewUnsupportedError` |
 | `next_token` | `str / None` | 非必填 | 上一页的续页标记，查第一页时省略 |
 | `max_results` | `int` | 非必填 | 服务默认 `20`，范围 1 至 100 |
-| `state` | `list[str]` | 非必填 | 省略时返回可见状态。可选 `running`、`paused`、`snapshotting`、`snapshot_failed`、`terminated` |
+| `metadata` | `dict[str, str]` | 非必填 | 按实例元数据键值筛选。续页沿用相同条件 |
+| `state` | `list[str]` | 非必填 | 省略时不添加状态筛选，由服务决定可见范围。可显式指定需要的状态，包括 `terminated` |
 | `request_timeout` | `float / None` | 非必填 | 本次请求的超时秒数 |
 | `api_headers` | `dict[str, str] / None` | 非必填 | 附加请求头 |
 
@@ -338,7 +349,7 @@ print({"sandbox_id": sb.sandbox_id, "template_id": sb.result.sandbox.template_id
 | `item.timeout` | `int` | 始终为 `UNSET` | 实例总超时时长，单位秒。 |
 | `item.idle_timeout` | `int` | 始终为 `UNSET` | 空闲超时，单位秒。 |
 | `item.paused_retention` | `int` | 始终为 `UNSET` | 暂停后的保留时长，单位秒。 |
-| `item.extra_fields` | `dict[str, Any]` | 必返 | 可含 `clientID`、`alias`、`envdVersion`、`memoryMB`、`diskSizeMB`。后两项保留原始 MiB 值。 |
+| `item.extra_fields` | `dict[str, Any]` | 必返 | 按服务回包保留 `accountID`、`userID`、`sandboxIdleTimeoutInSeconds`、`secure`、`clientID`、`alias`、`envdVersion`、`memoryMB`、`diskSizeMB`。容量原值单位为 MiB。 |
 
 本页的条目和嵌套对象也可读取 `api_metadata`（同一页的响应信息）和 `extra_fields`（附加字段）。
 
@@ -408,7 +419,9 @@ print([{"sandbox_id": s.sandbox_id, "state": s.state} for s in items])
 | `info.api_metadata.headers` | `dict[str, str]` | 必返 | 响应头，可为空。认证和令牌相关的头已过滤。 |
 | `info.api_metadata.request_id` | `str` | 可缺 | 请求 ID。 |
 | `info.api_metadata.envelope_fields` | `Mapping[str, Any]` | 必返 | 空映射。 |
-| `info.extra_fields` | `dict[str, Any]` | 必返 | 可含 `clientID`、`alias`、`envdVersion`、`memoryMB`、`diskSizeMB`。后两项保留原始 MiB 值。 |
+| `info.network.rules` | `dict` 或 `None` | 可缺 | 返回的目标主机、请求头转换和规则内容 |
+| `info.extra_fields["envdAccessToken"]` | `str` | 可缺 | 服务实际返回的该实例 envd 令牌 |
+| `info.extra_fields` | `dict[str, Any]` | 必返 | 按服务回包保留 `accountID`、`userID`、`sandboxIdleTimeoutInSeconds`、`secure`、`clientID`、`alias`、`envdVersion`、`memoryMB`、`diskSizeMB`。容量原值单位为 MiB。 |
 
 **按实例 ID 查询**
 
@@ -454,7 +467,7 @@ print({"response_type": type(info).__name__,
 | --- | --- | --- | --- |
 | `sandbox_id` | `str` | 必填 | 实例 ID |
 | `team_id` | `str` | 必填 | Team ID |
-| `timeout` | `int` | 非必填 | 实例运行时限，1 至 604740 秒。1 至 59 秒按 60 秒计算 |
+| `timeout` | `int` | 非必填 | 实例运行时限，1 至 604740 秒，按原值提交 |
 | `network` | `SandboxNetworkUpdateOptions` | 非必填 | 完整的网络策略，包含本次要保留的所有规则 |
 | `request_timeout` | `float / None` | 非必填 | 本次请求的超时秒数 |
 | `api_headers` | `dict[str, str] / None` | 非必填 | 附加请求头 |
@@ -469,9 +482,9 @@ print({"response_type": type(info).__name__,
 | `HeaderValueReplacementOptions` | `placeholder*: str`、`value*: str` |
 
 
-传入 `idle_timeout` 或 `volume_mounts` 时，SDK 在发送请求前抛出 `PreviewUnsupportedError`。要给运行中的实例追加已有卷，可使用同 Team 的 Key 调用服务的追加接口，只提交本次新增的卷名称和目录。[阿里云追加挂载 Volume 指南](https://help.aliyun.com/zh/agent-sandbox/append-mount-volume)
+传 `network={"rules": None}` 可请求服务清除规则。给运行中的实例追加挂载请调用 `sb.append_mounts(...)`。
 
-设置 `network["rules"]` 时，主机键 `@fc.sandbox.identity` 和以 `fc.sandbox.` 开头的请求头名称由服务保留。指定 `tls_skip_verify` 时，主机键须带端口，如 `example.com:443`。
+可在 `network["rules"]` 提交服务身份规则 `@fc.sandbox.identity`，并保留规则里的原始请求头名称。指定 `tls_skip_verify` 时，主机键须带端口，如 `example.com:443`。
 
 **出参**　`SandboxInfo`。更新成功时，以下实例属性均为 `UNSET`。
 
@@ -522,6 +535,30 @@ print({"response_type": type(result).__name__,
 {'response_type': 'SandboxInfo', 'sandbox_id': UNSET, 'timeout': UNSET}
 ```
 
+### `Sandbox.append_mounts`
+
+**入参**
+
+| 参数 | 类型 | 是否必填 | 说明 |
+| --- | --- | --- | --- |
+| `sandbox_id` | `str` | 必填 | 运行中的实例 ID。用已绑定的实例调用时自动提供 |
+| `team_id` | `str` | 必填 | 实例所属的 Team。用已绑定的实例调用时自动提供 |
+| `named_volume_mounts` | `list[SandboxVolumeMountOptions]` | 非必填 | 新增的已注册卷，每项填写卷名 `name` 与实例内目录 `path` |
+| `inline_volume_mounts` | `InlineVolumeMountsOptions` | 非必填 | 新增的内联挂载。按类型传 `oss`、`agentic_fs`、`agentic_bucket`、`juice_fs` |
+| `request_timeout` | `float / None` | 非必填 | 此次追加请求的超时秒数 |
+| `api_headers` | `dict[str, str] / None` | 非必填 | 此次追加的控制请求头 |
+
+每次只传本次新增的挂载。重复提交同一处挂载时可收到服务错误。OSS 的 `mount_points` 项含 `bucket_name`、`bucket_path`、`endpoint`、`mount_dir`、`read_only`。AgenticFS 可含 `user_id`、`group_id`，挂载点含 `server_addr`、`mount_dir`。AgenticBucket 的挂载点除桶和目录字段外还可填 `agentic_bucket`。JuiceFS 的 `envs` 保留 `BASE_URL` 等环境变量的原始拼写，挂载点包括 `volume_name`、`mount_dir`、`remote_dir`、`token`、`args`。字段是否适用取决于所选后端和实例权限。[阿里云追加挂载说明](https://help.aliyun.com/zh/agent-sandbox/append-mount-volume)
+
+**出参**　`OperationSuccessResult`。成功的空正文响应可用 `dict(result)` 读取。用 `result.api_metadata.status_code`、`result.request_id` 读取本次追加的 HTTP 状态和请求 ID。服务错误使用 `exc.request_id`、`exc.details`。
+
+**调用**
+
+```python
+result = sb.append_mounts(named_volume_mounts=[{"name": "reports", "path": "/mnt/reports"}])
+print(result.api_metadata.status_code, result.request_id)
+```
+
 ### `Sandbox.pause`
 
 **入参**
@@ -530,7 +567,7 @@ print({"response_type": type(result).__name__,
 | --- | --- | --- | --- |
 | `sandbox_id` | `str` | 必填 | 支持完整暂停的实例 ID |
 | `team_id` | `str` | 必填 | Team ID |
-| `memory` | `bool` | 非必填 | 可省略，传值时只能填 `True`。暂停时保存内存和文件系统 |
+| `memory` | `bool` | 非必填 | 省略时使用服务默认行为。显式布尔值按原值提交，存盘方式及支持范围由服务决定 |
 | `request_timeout` | `float / None` | 非必填 | 本次请求的超时秒数 |
 | `api_headers` | `dict[str, str] / None` | 非必填 | 附加请求头 |
 
@@ -571,10 +608,16 @@ print(result)
 | --- | --- | --- | --- |
 | `sandbox_id` | `str` | 必填 | 实例 ID。连接已暂停的实例会恢复运行 |
 | `team_id` | `str` | 必填 | Team ID |
-| `timeout` | `int` | 非必填 | 服务默认 `300`，1 至 604740 秒。1 至 59 秒按 60 秒计算 |
-| `memory` | `bool` | 非必填 | 可省略，传值时只能填 `True`。连接已完整暂停的实例时会恢复内存和文件系统 |
+| `timeout` | `int` | 非必填 | 重新连接后的时限，1 至 604740 秒。省略时由网关决定默认值 |
+| `memory` | `bool` | 非必填 | 省略时使用服务默认行为。显式布尔值按原值提交，可从服务错误读取请求 ID |
 | `request_timeout` | `float / None` | 非必填 | 本次请求的超时秒数 |
 | `api_headers` | `dict[str, str] / None` | 非必填 | 附加请求头 |
+| `envd_url` | `str` | 非必填 | 该实例用于健康检查、文件 HTTP 和 RPC 的 envd 地址 |
+| `envd_direct_url` | `str` | 非必填 | 生成上传和下载链接所用的外部实例地址 |
+| `envd_version` | `str` | 非必填 | 该实例运行的 envd 版本 |
+| `proxy` | `str` | 非必填 | 用于本次控制请求及新实例句柄的 HTTP 或 SOCKS5 代理 URL |
+| `logger` | `logging.Logger` | 非必填 | 接收控制和实例请求的日志 |
+| `retries` | `int` | 非必填 | 同一实例连接收到 HTTP 429 时允许的重试次数。服务须提供有效的 Retry-After 秒数且等待不超出期限。默认 0 |
 
 **出参**　同步返回 `Sandbox`，异步返回 `AsyncSandbox`。
 
@@ -633,9 +676,9 @@ print(result)
 | `s.idle_timeout` | `int` | 始终为 `UNSET` | 空闲超时，单位秒。 |
 | `s.paused_retention` | `int` | 始终为 `UNSET` | 暂停后的保留时长，单位秒。 |
 | `s.domain` | `str` | 必返 | 实例流量入口的基础域名。 |
-| `s.access_token` | `str` | 必返 | 用于命令、文件与终端服务的实例令牌。 |
+| `s.access_token` | `str` | 启用 envd 认证时必返 | 用于命令、文件与终端服务的实例令牌。 |
 | `s.traffic_access_token` | `str` | 可缺 | 用于受保护业务端口的流量令牌。 |
-| `s.extra_fields` | `dict[str, Any]` | 必返 | 含本实例的服务版本 `envdVersion`，也可含 `clientID`、`alias`、`memoryMB`、`diskSizeMB`。后两项保留原始 MiB 值。 |
+| `s.extra_fields` | `dict[str, Any]` | 必返 | 含服务版本 `envdVersion`，也可含 `accountID`、`userID`、`secure`、`clientID`、`alias`、`memoryMB`、`diskSizeMB`。容量原值单位为 MiB。 |
 
 实例及嵌套的网络对象也可读取 `api_metadata`（同一次响应）和 `extra_fields`（附加字段）。
 
@@ -765,14 +808,16 @@ CloudApiError 503 503
 | 参数 | 类型 | 是否必填 | 说明 |
 | --- | --- | --- | --- |
 | `name` | `str` | 必填 | Team 内唯一的模板名。多规格模板的名称以字母或数字开头，可含字母、数字、连字符和下划线。拼入规格后的云模板名最长 36 字符 |
-| `team_id` | `str` | 必填 | 创建模板的 Team ID。需要 `sandbox:CreateTemplate` 权限，多规格模板还需 `sandbox:ListTemplates`。创建部分失败时，清理已建档需要 `sandbox:DeleteTemplate` |
+| `team_id` | `str` | 非必填 | 单次创建普通模板可省略 Team。多规格和 Layer 需要 Team ID。创建需要 `sandbox:CreateTemplate`，多规格还需 `sandbox:ListTemplates`，清理已建档需 `sandbox:DeleteTemplate` |
 | `runtime_config` | `TemplateRuntimeConfig / None` | 非必填 | 普通模板同时传 CPU 和内存时，该规格为默认档。两项都省略或只填一项时，SDK 只提交一次创建请求，只发送已填的规格字段。Layer 只接受省略或 `None` |
 | `runtime_config["cpu"]` | `int` 或 `float` | 非必填 | 模板默认 vCPU 核数，至少 1 核，支持 `4` 或 `4.0` 等整核值 |
 | `runtime_config["memory_size"]` | `int` | 非必填 | 内存容量（MB），例如 `8192`。SDK 接受 1 至 2,147,483,647，实际可用规格取决于地域和模板 |
+| `runtime_config["sandbox_config"]["generation"]` | `int` | 非必填 | 普通模板的实例代际，1 表示一代，2 表示二代。省略时 SDK 使用第二代。 |
 | `build_config` | `TemplateBuildConfig / LayerTemplateBuildConfig / FinalTemplateRecipe` | 必填 | 填写含 `image` 的字典，镜像需本地域可拉取。普通模板也接受本地配方。设置非空 `steps` 或启用 `install_storage_clients` 时，指定的架构须为 `linux-amd64` |
 | `build_config["registry_type"]` | `str` | 非必填 | 普通模板的源镜像仓库类型，可取 `oci`、`acr`、`acree`。 |
 | `build_config["acr_instance_id"]` | `str` | 非必填 | 普通模板的源 ACR 企业版实例 ID。创建时源类型为 `acree` 必填。 |
 | `build_config["copy"]` | `TemplateImageCopyConfig` | 非必填 | 普通模板的镜像复制目标。目标镜像、仓库凭据、TLS 和网络均独立于源仓库。 |
+| `build_config["envd_inject"]["enabled"]` | `bool` | 必填 | 仅在填写 `envd_inject` 时必填。是否向普通模板注入 envd，可显式传 `False` |
 | `resource_tags` | `list[CreateTemplateResourceTagsItem]` | 非必填 | 多规格模板最多 18 个自定义标签，`abx-profile-set`、`abx-profile-sizes` 为保留键 |
 | `template_type` | `'default' / 'layer'` | 非必填 | 默认 `"default"`，创建普通模板。传 `"layer"` 创建 Layer 模板，账号未开通 Layer 时返回 403 |
 | `request_timeout` | `float / None` | 非必填 | 本次请求的超时秒数 |
@@ -782,10 +827,12 @@ CloudApiError 503 503
 
 | 配置类型 | 字段与类型 |
 | --- | --- |
-| `TemplateRuntimeConfig` | `cpu: int / float`（至少 1 核，只支持整核）、`memory_size: int`（MB）、`disk_size: int`、`allow_internet_access: bool`、`egress_vpc_config: CreateTemplateVPCConfigOptions`、`allowed_vpcs: list[str] / None`、`log_config: CreateTemplateLogConfigOptions` |
+| `TemplateRuntimeConfig` | `cpu: int / float`（至少 1 核，只支持整核）、`memory_size: int`（MB）、`disk_size: int`、`allow_internet_access: bool`、`egress_vpc_config: CreateTemplateVPCConfigOptions`、`allowed_vpcs: list[str] / None`、`sandbox_config: TemplateGenerationConfigOptions`、`log_config: CreateTemplateLogConfigOptions` |
+| `TemplateGenerationConfigOptions` | `generation: int` |
+| `TemplateEnvdInjectCreateConfigOptions` | `enabled*: bool` |
 | `CreateTemplateVPCConfigOptions` | `vpc_id: str`、`security_group_id: str`、`v_switch_ids: list[str]`、`role: str` |
 | `CreateTemplateLogConfigOptions` | `project: str`、`logstore: str` |
-| `TemplateBuildConfig` | `image*: str`、`vpc_config: CreateTemplateBuildNetworkConfigOptions`、`registry_config: CreateTemplateRegistryConfigOptions`、`os_type: str`、`start_command: str`、`ready_command: str`、`steps: list[TemplateBuildStepOptions]`、`install_storage_clients: bool`、`registry_type: str`、`acr_instance_id: str`、`copy: TemplateImageCopyConfig` |
+| `TemplateBuildConfig` | `image*: str`、`vpc_config: CreateTemplateBuildNetworkConfigOptions`、`registry_config: CreateTemplateRegistryConfigOptions`、`os_type: str`、`start_command: str`、`ready_command: str`、`steps: list[TemplateBuildStepOptions]`、`install_storage_clients: bool`、`registry_type: str`、`acr_instance_id: str`、`envd_inject: TemplateEnvdInjectCreateConfigOptions`、`copy: TemplateImageCopyConfig` |
 | `CreateTemplateBuildNetworkConfigOptions` | `vpc_id: str`、`v_switch_id: str`、`security_group_id: str` |
 | `CreateTemplateRegistryConfigOptions` | `auth_config: CreateTemplateRegistryAuthConfigOptions`、`cert_config: CreateTemplateRegistryCertConfigOptions` |
 | `CreateTemplateRegistryAuthConfigOptions` | `user_name: str`、`password: str` |
@@ -814,6 +861,7 @@ CloudApiError 503 503
 | `result.api_metadata.status_code` | `int` | 必返 | HTTP 响应状态码。 |
 | `result.api_metadata.headers` | `dict[str, str]` | 必返 | 响应头，可为空。认证和令牌相关的头已过滤。 |
 | `result.api_metadata.request_id` | `str` | 可缺 | 请求 ID。 |
+| `result.api_metadata.template_writes` | `tuple[TemplateWriteReceipt, ...]` | 多规格写入有回执时 | 每条包含 `action`、已取得的 `template_id`、服务返回的 `request_id` 和 `status_code`。部分失败从 `TemplateOperationError.template_writes` 读取 |
 | `result.api_metadata.envelope_fields` | `Mapping[str, Any]` | 必返 | 空映射。 |
 | `result.extra_fields` | `dict[str, Any]` | 必返 | 服务返回的其他字段，可为空字典。 |
 
@@ -889,7 +937,7 @@ template_id = result.template.template_id
 | --- | --- | --- | --- |
 | `team_id` | `str` | 必填 | 要查询普通模板和 Layer 的 Team ID。需要 `sandbox:ListTemplates` 权限 |
 | `prefix` | `str` | 非必填 | 按创建模板时填写的名称前缀筛选，区分大小写。省略或传 `""` 时保留符合其他条件的全部模板。手动翻页时沿用相同的前缀、标签和每页条数 |
-| `max_results` | `int` | 非必填 | 服务本页返回的物理模板数，1 至 100，默认 20。多规格模板按可见的默认档占一项，显示创建时的名称；合并后本页条数可能少于 `max_results`，也可能为空 |
+| `max_results` | `int` | 非必填 | 服务本页返回的物理模板数，1 至 100，省略时采用服务默认值。多规格模板按可见的默认档占一项，显示创建时的名称；合并后本页条数可能少于 `max_results`，也可能为空 |
 | `next_token` | `str / None` | 非必填 | 上一页的续页标记 |
 | `resource_tags` | `list[ListTemplatesResourceTagsItem]` | 非必填 | 标签筛选，例如 `[{"tag_key": "stage", "tag_value": "dev"}]`。多规格模板须各档均可见且都匹配。每项的 `tag_key`、`tag_value` 均非必填 |
 | `request_timeout` | `float / None` | 非必填 | 本次请求的超时秒数 |
@@ -917,6 +965,7 @@ template_id = result.template.template_id
 | `pages.pagination_error.message` | `str` | 发生分页错误时 | 错误说明。 |
 | `pages.pagination_error.details` | `dict` | 发生分页错误时 | 空字典。 |
 | `pages.pagination_error.last_result` | `TemplatePage` | 发生分页错误时 | 发生错误的那一页。 |
+| `pages.pagination_error.request_id` | `str` | 可缺 | 发生分页错误的那一页的请求 ID |
 
 调用 `pages.next_items()`（异步加 `await`）返回 `list[TemplateInfo]`，本页无匹配项时为 `[]`。`page = pages.last_result`。每次取页只读取一页服务结果，不为凑满 `max_results` 额外补页。按前缀查询时，分页器先查普通模板，再查匹配公开名称的多规格模板。只要 `pages.has_next` 为 `True` 就继续读取，包括当前页为空的情况。
 
@@ -945,18 +994,19 @@ template_id = result.template.template_id
 | `item.team_name` | `str` | 可缺 | 模板所属的 Team 名称。 |
 | `item.resource_group_id` | `str` | 可缺 | 资源组 ID。 |
 | `item.resource_tags` | `list[TemplateInfoResourceTagsItem]` | 可缺 | 资源标签。 |
-| `item.resource_tags[i].tag_key` | `str` | 必返 | 标签键。 |
-| `item.resource_tags[i].tag_value` | `str` | 必返 | 标签值。 |
+| `item.resource_tags[i].tag_key` | `str` | 可缺 | 标签键。 |
+| `item.resource_tags[i].tag_value` | `str` | 可缺 | 标签值。 |
 | `item.runtime_config` | `PublicTemplateRuntimeConfigInfo` | 普通模板可返回，Layer 始终为 `UNSET` | 模板的资源与网络配置。 |
 | `item.build_config` | `PublicTemplateBuildConfigInfo` | 可缺 | 镜像及构建配置。 |
 | `item.created_time` | `str` | 可缺 | 创建时间。 |
 | `item.status` | `PublicTemplateStatusInfo` | 可缺 | 构建状态和失败原因。 |
-| `item.template_type` | `str` | 必返 | 模板类型，`default` 表示普通模板，`layer` 表示 Layer。 |
+| `item.template_type` | `str` | 可缺 | 模板类型，`default` 表示普通模板，`layer` 表示 Layer。 |
 | `item.qos` | `str` | 始终为 `UNSET` | 模板的套餐。 |
 | `item.profiles` | `list[TemplateProfileInfo]` | 为 `UNSET` | 用 `Template.get_info` 查询所有规格。 |
 | `item.runtime_config.cpu` | `int` 或 `float` | 可缺 | 模板配置的 vCPU 核数。 |
 | `item.runtime_config.memory_size` | `int` | 可缺 | 内存容量，单位 MB。 |
 | `item.runtime_config.disk_size` | `int` | 可缺 | 磁盘容量，单位 MB。 |
+| `item.runtime_config.sandbox_config.generation` | `int` | 可缺 | 服务返回的实例代际 |
 | `item.runtime_config.allow_internet_access` | `bool` | 可缺 | 默认是否允许实例访问互联网。 |
 | `item.runtime_config.egress_vpc_config` | `PublicTemplateVPCConfigInfo` | 可缺 | 实例的出站 VPC 配置。 |
 | `item.runtime_config.allowed_vpcs` | `list[str]` | 可缺 | 允许的入站来源 VPC ID。 |
@@ -971,6 +1021,11 @@ template_id = result.template.template_id
 | `item.build_config.network_config` | `PublicTemplateBuildNetworkConfigInfo` | 可缺 | 构建时使用的网络。 |
 | `item.build_config.os_type` | `str` | 可缺 | 操作系统和架构。 |
 | `item.build_config.acr_instance_id` | `str` | 可缺 | 服务返回的源 ACR 企业版实例 ID。 |
+| `item.build_config.envd_inject.enabled` | `bool` | 可缺 | 是否启用 envd 注入 |
+| `item.build_config.copy.enabled` | `bool` | 可缺 | 是否启用镜像复制 |
+| `item.build_config.copy.image` | `str` | 可缺 | 目标镜像地址 |
+| `item.build_config.copy.registry_type` | `str` | 可缺 | 目标仓库类型 |
+| `item.build_config.copy.acr_instance_id` | `str` | 可缺 | 目标 ACR 企业版实例 ID |
 | `item.build_config.start_command` | `str` | 可缺 | 启动命令。 |
 | `item.build_config.ready_command` | `str` | 可缺 | 就绪检查命令。 |
 | `item.build_config.steps` | `list[PublicTemplateStepInfo]` | 可缺 | 按执行顺序排列的构建步骤。 |
@@ -980,7 +1035,7 @@ template_id = result.template.template_id
 | `item.build_config.network_config.security_group_id` | `str` | 可缺 | 安全组 ID。 |
 | `item.build_config.steps[i].type` | `str` | 可缺 | 构建指令类型，如 `RUN`、`ENV`、`USER`、`WORKDIR`。 |
 | `item.build_config.steps[i].args` | `list[str]` | 可缺 | 按原顺序排列的指令参数。 |
-| `item.status.state` | `str` | 必返 | `building` 构建中，`ready` 已就绪，`updating` 更新中，`updateFailed` 更新失败，`error` 构建失败。 |
+| `item.status.state` | `str` | 可缺 | `building` 构建中，`ready` 已就绪，`updating` 更新中，`updateFailed` 更新失败，`error` 构建失败。 |
 | `item.status.reason` | `PublicTemplateStatusReasonInfo` | 可缺 | 失败原因。 |
 | `item.status.finished_at` | `str` | 可缺 | 构建或更新的完成时间。 |
 | `item.status.reason.message` | `str` | 可缺 | 错误说明。 |
@@ -992,13 +1047,13 @@ template_id = result.template.template_id
 
 ```python
 items = client.Template.list(team_id=team_id, max_results=2).next_items()
-print([{"template_id": t.template_id, "name": t.name, "template_type": t.template_type} for t in items])
+print([{"template_id": t.template_id, "name": t.name} for t in items])
 ```
 
 **实际输出**
 
 ```text
-[{'template_id': '<template-id-1>', 'name': '<template-name-1>', 'template_type': 'default'}, {'template_id': '<template-id-2>', 'name': '<template-name-2>', 'template_type': 'default'}]
+[{'template_id': '<template-id-1>', 'name': '<template-name-1>'}, {'template_id': '<template-id-2>', 'name': '<template-name-2>'}]
 ```
 
 要查看以 `e2` 开头的模板及其构建状态，可遍历分页器。下例中的模板名已脱敏。
@@ -1053,13 +1108,13 @@ while pages.has_next:
 | `result.template.team_name` | `str` | 可缺 | 模板所属的 Team 名称。 |
 | `result.template.resource_group_id` | `str` | 可缺 | 资源组 ID。 |
 | `result.template.resource_tags` | `list[TemplateInfoResourceTagsItem]` | 可缺 | 资源标签。 |
-| `result.template.resource_tags[i].tag_key` | `str` | 必返 | 标签键。 |
-| `result.template.resource_tags[i].tag_value` | `str` | 必返 | 标签值。 |
+| `result.template.resource_tags[i].tag_key` | `str` | 可缺 | 标签键。 |
+| `result.template.resource_tags[i].tag_value` | `str` | 可缺 | 标签值。 |
 | `result.template.runtime_config` | `PublicTemplateRuntimeConfigInfo` | 普通模板可返回，Layer 始终为 `UNSET` | 模板的资源与网络配置。 |
 | `result.template.build_config` | `PublicTemplateBuildConfigInfo` | 可缺 | 镜像及构建配置。 |
 | `result.template.created_time` | `str` | 可缺 | 创建时间。 |
 | `result.template.status` | `PublicTemplateStatusInfo` | 可缺 | 构建状态和失败原因。 |
-| `result.template.template_type` | `str` | 必返 | 模板类型，`default` 表示普通模板，`layer` 表示 Layer。 |
+| `result.template.template_type` | `str` | 可缺 | 模板类型，`default` 表示普通模板，`layer` 表示 Layer。 |
 | `result.template.qos` | `str` | 始终为 `UNSET` | 模板的套餐。 |
 | `result.template.profiles` | `list[TemplateProfileInfo]` | 多规格模板返回 | 第一项为创建时的默认档。创建时声明的某一档当前查不到时，本次查询抛出 `TemplateOperationError`，不返回不完整详情。 |
 | `result.template.profiles[i].cloud_name` | `str` | 必返 | 这一档在控制台显示的名称。 |
@@ -1067,7 +1122,7 @@ while pages.has_next:
 | `result.template.profiles[i].memory_size` | `int` | 必返 | 内存容量，单位 MB。 |
 | `result.template.profiles[i].template_id` | `str` | 必返 | 该档自己的真实模板 ID。 |
 | `result.template.profiles[i].status` | `PublicTemplateStatusInfo` | 可缺 | 这一档的构建状态。服务未返回状态时为 `UNSET`。构建状态为 `error` 时，查询仍成功返回该状态。 |
-| `result.template.profiles[i].status.state` | `str` | 有 status 时必返 | `building`、`ready`、`error`、`updating` 或 `updateFailed`。 |
+| `result.template.profiles[i].status.state` | `str` | 可缺 | `building`、`ready`、`error`、`updating` 或 `updateFailed`。 |
 | `result.template.profiles[i].status.reason` | `PublicTemplateStatusReasonInfo` | 可缺 | 构建出错的步骤和说明。 |
 | `result.template.profiles[i].status.reason.step` | `str` | 可缺 | 步骤。 |
 | `result.template.profiles[i].status.reason.message` | `str` | 可缺 | 原因。 |
@@ -1075,6 +1130,7 @@ while pages.has_next:
 | `result.template.runtime_config.cpu` | `int` 或 `float` | 可缺 | 模板配置的 vCPU 核数。 |
 | `result.template.runtime_config.memory_size` | `int` | 可缺 | 内存容量，单位 MB。 |
 | `result.template.runtime_config.disk_size` | `int` | 可缺 | 磁盘容量，单位 MB。 |
+| `result.template.runtime_config.sandbox_config.generation` | `int` | 可缺 | 服务返回的实例代际 |
 | `result.template.runtime_config.allow_internet_access` | `bool` | 可缺 | 默认是否允许实例访问互联网。 |
 | `result.template.runtime_config.egress_vpc_config` | `PublicTemplateVPCConfigInfo` | 可缺 | 实例的出站 VPC 配置。 |
 | `result.template.runtime_config.allowed_vpcs` | `list[str]` | 可缺 | 允许的入站来源 VPC ID。 |
@@ -1089,6 +1145,11 @@ while pages.has_next:
 | `result.template.build_config.network_config` | `PublicTemplateBuildNetworkConfigInfo` | 可缺 | 构建时使用的网络。 |
 | `result.template.build_config.os_type` | `str` | 可缺 | 操作系统和架构。 |
 | `result.template.build_config.acr_instance_id` | `str` | 可缺 | 服务返回的源 ACR 企业版实例 ID。 |
+| `result.template.build_config.envd_inject.enabled` | `bool` | 可缺 | 是否启用 envd 注入 |
+| `result.template.build_config.copy.enabled` | `bool` | 可缺 | 是否启用镜像复制 |
+| `result.template.build_config.copy.image` | `str` | 可缺 | 目标镜像地址 |
+| `result.template.build_config.copy.registry_type` | `str` | 可缺 | 目标仓库类型 |
+| `result.template.build_config.copy.acr_instance_id` | `str` | 可缺 | 目标 ACR 企业版实例 ID |
 | `result.template.build_config.start_command` | `str` | 可缺 | 启动命令。 |
 | `result.template.build_config.ready_command` | `str` | 可缺 | 就绪检查命令。 |
 | `result.template.build_config.steps` | `list[PublicTemplateStepInfo]` | 可缺 | 按执行顺序排列的构建步骤。 |
@@ -1098,7 +1159,7 @@ while pages.has_next:
 | `result.template.build_config.network_config.security_group_id` | `str` | 可缺 | 安全组 ID。 |
 | `result.template.build_config.steps[i].type` | `str` | 可缺 | 构建指令类型，如 `RUN`、`ENV`、`USER`、`WORKDIR`。 |
 | `result.template.build_config.steps[i].args` | `list[str]` | 可缺 | 按原顺序排列的指令参数。 |
-| `result.template.status.state` | `str` | 必返 | `building` 构建中，`ready` 已就绪，`updating` 更新中，`updateFailed` 更新失败，`error` 构建失败。 |
+| `result.template.status.state` | `str` | 可缺 | `building` 构建中，`ready` 已就绪，`updating` 更新中，`updateFailed` 更新失败，`error` 构建失败。 |
 | `result.template.status.reason` | `PublicTemplateStatusReasonInfo` | 可缺 | 失败原因。 |
 | `result.template.status.finished_at` | `str` | 可缺 | 构建或更新的完成时间。 |
 | `result.template.status.reason.message` | `str` | 可缺 | 错误说明。 |
@@ -1125,20 +1186,23 @@ TemplateGetResult {'template_id': '<template-id>', 'state': 'ready', 'memory_siz
 
 **入参**
 
-`runtime_config` 和 `build_config` 至少填一项。
+运行配置、构建配置或 `plan` 可单独提交。
 
 | 参数 | 类型 | 是否必填 | 说明 |
 | --- | --- | --- | --- |
 | `template_id` | `str` | 必填 | 普通模板 ID。多规格可传其中任一档的 ID 更新所有档。固定规格需要 `sandbox:GetTemplate`、`sandbox:UpdateTemplate`，两档及以上还需 `sandbox:ListTemplates` |
 | `team_id` | `str` | 必填 | Team ID |
-| `runtime_config` | `TemplateRuntimeUpdateConfig` | 非必填 | 只传要修改的字段，其余保留原值。配置和内部字段均不接受 `None`。传 `{"allowed_vpcs": []}` 可清空入站 VPC 列表 |
+| `physical_only` | `bool` | 非必填 | 默认 `False`，按多规格模板处理。传 `True` 直接对指定云模板 ID 执行一次 `sandbox:UpdateTemplate`，只需该写权限 |
+| `runtime_config` | `TemplateRuntimeUpdateConfig` | 非必填 | 只传要修改的字段，其余保留原值。`allowed_vpcs=None` 或省略时保留原有绑定，空列表清除绑定，也可传 VPC ID 列表 |
 | `runtime_config["cpu"]` | `int` 或 `float` | 非必填 | 仅未使用规格清单创建的普通模板可修改。新的 vCPU 核数，至少 1 核，只支持整核，例如 `4` 或 `4.0` |
 | `runtime_config["memory_size"]` | `int` | 非必填 | 仅未使用规格清单创建的普通模板可修改。新的内存容量（MB），例如 `8192`。SDK 接受 1 至 2,147,483,647，实际可用规格取决于地域和模板 |
+| `runtime_config["sandbox_config"]["generation"]` | `int` | 非必填 | 普通模板的实例代际，1 表示一代，2 表示二代。省略时保持原有代际。 |
 | `build_config` | `TemplateBuildUpdateConfig` | 非必填 | 只传要修改的字段，整项和内部字段都不能传 `None` |
 | `build_config["registry_type"]` | `str` | 非必填 | 普通模板的源镜像仓库类型，可取 `oci`、`acr`、`acree`。 |
 | `build_config["acr_instance_id"]` | `str` | 非必填 | 普通模板的源 ACR 企业版实例 ID。创建时源类型为 `acree` 必填。 |
 | `build_config["os_type"]` | `str` | 非必填 | 要更新的操作系统类型，例如 `linux-amd64`。 |
 | `build_config["copy"]` | `TemplateImageCopyUpdateConfig` | 非必填 | 普通模板的镜像复制目标。目标镜像、仓库凭据、TLS 和网络均独立于源仓库。 |
+| `build_config["envd_inject"]["enabled"]` | `bool` | 非必填 | 是否向普通模板注入 envd，可显式传 `False` |
 | `plan` | `str` | 非必填 | 模板订阅计划，可填 `eco`、`std`、`pro`。 |
 | `request_timeout` | `float / None` | 非必填 | 本次请求的超时秒数 |
 | `api_headers` | `dict[str, str] / None` | 非必填 | 附加请求头 |
@@ -1147,10 +1211,12 @@ TemplateGetResult {'template_id': '<template-id>', 'state': 'ready', 'memory_siz
 
 | 配置类型 | 字段与类型 |
 | --- | --- |
-| `TemplateRuntimeUpdateConfig` | `cpu: int / float`（至少 1 核，只支持整核）、`memory_size: int`（MB）、`disk_size: int`、`allow_internet_access: bool`、`egress_vpc_config: PublicUpdateTemplateVPCConfigOptions`、`allowed_vpcs: list[str]`、`log_config: PublicUpdateTemplateLogConfigOptions` |
+| `TemplateRuntimeUpdateConfig` | `cpu: int / float`（至少 1 核，只支持整核）、`memory_size: int`（MB）、`disk_size: int`、`allow_internet_access: bool`、`egress_vpc_config: PublicUpdateTemplateVPCConfigOptions`、`allowed_vpcs: list[str] / None`、`sandbox_config: TemplateGenerationConfigOptions`、`log_config: PublicUpdateTemplateLogConfigOptions` |
+| `TemplateGenerationConfigOptions` | `generation: int` |
+| `TemplateEnvdInjectConfigOptions` | `enabled: bool` |
 | `PublicUpdateTemplateVPCConfigOptions` | `vpc_id: str`、`security_group_id: str`、`v_switch_ids: list[str]`、`role: str` |
 | `PublicUpdateTemplateLogConfigOptions` | `project: str`、`logstore: str` |
-| `TemplateBuildUpdateConfig` | `image: str`、`network_config: PublicUpdateTemplateBuildNetworkConfigOptions`、`registry_config: PublicUpdateTemplateRegistryConfigOptions`、`start_command: str`、`ready_command: str`、`steps: list[TemplateBuildStepOptions]`、`install_storage_clients: bool`、`registry_type: str`、`acr_instance_id: str`、`os_type: str`、`copy: TemplateImageCopyUpdateConfig` |
+| `TemplateBuildUpdateConfig` | `image: str`、`network_config: PublicUpdateTemplateBuildNetworkConfigOptions`、`registry_config: PublicUpdateTemplateRegistryConfigOptions`、`start_command: str`、`ready_command: str`、`steps: list[TemplateBuildStepOptions]`、`install_storage_clients: bool`、`registry_type: str`、`acr_instance_id: str`、`os_type: str`、`envd_inject: TemplateEnvdInjectConfigOptions`、`copy: TemplateImageCopyUpdateConfig` |
 | `PublicUpdateTemplateBuildNetworkConfigOptions` | `vpc_id: str`、`v_switch_id: str`、`security_group_id: str` |
 | `PublicUpdateTemplateRegistryConfigOptions` | `auth_config: PublicUpdateTemplateRegistryAuthConfigOptions`、`cert_config: PublicUpdateTemplateRegistryCertConfigOptions` |
 | `PublicUpdateTemplateRegistryAuthConfigOptions` | `user_name: str`、`password: str` |
@@ -1177,6 +1243,7 @@ TemplateGetResult {'template_id': '<template-id>', 'state': 'ready', 'memory_siz
 | `result.api_metadata.status_code` | `int` | 必返 | HTTP 响应状态码。 |
 | `result.api_metadata.headers` | `dict[str, str]` | 必返 | 响应头，可为空。认证和令牌相关的头已过滤。 |
 | `result.api_metadata.request_id` | `str` | 可缺 | 请求 ID。 |
+| `result.api_metadata.template_writes` | `tuple[TemplateWriteReceipt, ...]` | 多规格写入有回执时 | 每条包含 `action`、已取得的 `template_id`、服务返回的 `request_id` 和 `status_code`。部分失败从 `TemplateOperationError.template_writes` 读取 |
 | `result.api_metadata.envelope_fields` | `Mapping[str, Any]` | 必返 | 空映射。 |
 | `result.extra_fields` | `dict[str, Any]` | 必返 | 服务返回的其他字段，可为空字典。 |
 
@@ -1237,9 +1304,11 @@ print(updated.api_metadata.status_code, bool(updated.request_id))
 
 同一模板只更新 `os_type="linux-amd64"` 时也返回了 HTTP 200。单独提交 `copy={"enabled": False}` 时，杭州服务返回 HTTP 400、业务码 `InvalidParameter`；可从 `CloudApiError.request_id` 取得该请求的 ID。
 
+只操作已知的单个云模板 ID 时可用 `client.Template.update(template_id, team_id=team_id, physical_only=True, plan="std")`。
+
 ### `Template.delete`
 
-单规格只删除传入的 ID。多规格可传其中任一档的 ID，SDK 删除同一次创建的各档，默认档最后删。传入的 ID 不存在或无权读取时，直接抛出查询错误。
+单规格只删除传入的 ID。多规格可传其中任一档的 ID，SDK 删除同一次创建的各档，默认档最后删。默认模式在读取 ID 失败时抛出查询错误。
 
 **入参**
 
@@ -1247,6 +1316,7 @@ print(updated.api_metadata.status_code, bool(updated.request_id))
 | --- | --- | --- | --- |
 | `template_id` | `str` | 必填 | 要删除的模板 ID。需要 `sandbox:GetTemplate`、`sandbox:DeleteTemplate`，两档及以上还需 `sandbox:ListTemplates`。仍被引用的 Layer 可能无法删除 |
 | `team_id` | `str` | 必填 | Team ID |
+| `physical_only` | `bool` | 非必填 | 默认 `False`，按多规格模板处理。传 `True` 直接对指定云模板 ID 执行一次 `sandbox:DeleteTemplate`，只需该写权限 |
 | `request_timeout` | `float / None` | 非必填 | 本次请求的超时秒数 |
 | `api_headers` | `dict[str, str] / None` | 非必填 | 附加请求头 |
 
@@ -1261,6 +1331,7 @@ print(updated.api_metadata.status_code, bool(updated.request_id))
 | `result.api_metadata.status_code` | `int` | 必返 | HTTP 响应状态码。 |
 | `result.api_metadata.headers` | `dict[str, str]` | 必返 | 响应头，可为空。认证和令牌相关的头已过滤。 |
 | `result.api_metadata.request_id` | `str` | 可缺 | 请求 ID。 |
+| `result.api_metadata.template_writes` | `tuple[TemplateWriteReceipt, ...]` | 多规格写入有回执时 | 每条包含 `action`、已取得的 `template_id`、服务返回的 `request_id` 和 `status_code`。部分失败从 `TemplateOperationError.template_writes` 读取 |
 | `result.api_metadata.envelope_fields` | `Mapping[str, Any]` | 必返 | 空映射。 |
 | `result.extra_fields` | `dict[str, Any]` | 必返 | 服务返回的其他字段，可为空字典。 |
 
@@ -1276,6 +1347,8 @@ print(type(result).__name__, {"code": result.code, "message": result.message})
 ```text
 OperationSuccessResult {'code': '200', 'message': 'success'}
 ```
+
+只操作已知的单个云模板 ID 时可用 `client.Template.delete(template_id, team_id=team_id, physical_only=True)`。
 
 ## Team
 
@@ -1316,6 +1389,7 @@ OperationSuccessResult {'code': '200', 'message': 'success'}
 | --- | --- | --- | --- |
 | `result.team.team_id` | `str` | 必返 | 团队 ID。 |
 | `result.team.name` | `str` | 可缺 | 团队名称。 |
+| `result.team.last_modified_time` | `str` | 可缺 | 本次服务回包中的最后修改时间。 |
 | `result.team.user_id` | `str` | 可缺 | 团队所属用户 ID。 |
 | `result.team.description` | `str` | 可缺 | 团队说明。 |
 | `result.team.created_time` | `str` | 可缺 | 团队创建时间。 |
@@ -1349,7 +1423,8 @@ print({"team_id": result.team.team_id, "name": result.team.name, "status": resul
 | --- | --- | --- | --- |
 | `name` | `str` | 非必填 | 名称 |
 | `resource_group_id` | `str` | 非必填 | 资源组 ID |
-| `max_results` | `int` | 非必填 | 1 至 100，默认 20 |
+| `max_results` | `int` | 非必填 | 1 至 100，缺省由服务决定，当前为 10 |
+| `page_number` | `int` | 非必填 | 服务页码，1 至 10000。使用续页游标时按游标取页。 |
 | `next_token` | `str / None` | 非必填 | 上一页的续页标记，查第一页时省略 |
 | `plan` | `str` | 非必填 | 团队订阅计划，可填 `eco`、`std`、`pro`、`ent`。 连续翻页沿用相同值。 |
 | `request_timeout` | `float / None` | 非必填 | 本次请求的超时秒数 |
@@ -1397,6 +1472,7 @@ print({"team_id": result.team.team_id, "name": result.team.name, "status": resul
 | --- | --- | --- | --- |
 | `item.team_id` | `str` | 可缺 | 团队 ID。 |
 | `item.name` | `str` | 可缺 | 团队名称。 |
+| `item.last_modified_time` | `str` | 可缺 | 本次服务回包中的最后修改时间。 |
 | `item.user_id` | `str` | 可缺 | 团队所属用户 ID。 |
 | `item.description` | `str` | 可缺 | 团队说明。 |
 | `item.created_time` | `str` | 可缺 | 团队创建时间。 |
@@ -1466,6 +1542,7 @@ print(pages.last_metadata.status_code, len(items), items[0].plan == plan,
 | --- | --- | --- | --- |
 | `result.team.team_id` | `str` | 必返 | 团队 ID。 |
 | `result.team.name` | `str` | 可缺 | 团队名称。 |
+| `result.team.last_modified_time` | `str` | 可缺 | 本次服务回包中的最后修改时间。 |
 | `result.team.user_id` | `str` | 可缺 | 团队所属用户 ID。 |
 | `result.team.description` | `str` | 可缺 | 团队说明。 |
 | `result.team.created_time` | `str` | 可缺 | 团队创建时间。 |
@@ -1527,6 +1604,7 @@ print({"name": result.team.name, "description": result.team.description})
 | --- | --- | --- | --- |
 | `result.team.team_id` | `str` | 必返 | 团队 ID。 |
 | `result.team.name` | `str` | 可缺 | 团队名称。 |
+| `result.team.last_modified_time` | `str` | 可缺 | 本次服务回包中的最后修改时间。 |
 | `result.team.user_id` | `str` | 可缺 | 团队所属用户 ID。 |
 | `result.team.description` | `str` | 可缺 | 团队说明。 |
 | `result.team.created_time` | `str` | 可缺 | 团队创建时间。 |
@@ -1597,7 +1675,7 @@ OperationSuccessResult {'code': '200'}
 
 | 参数 | 类型 | 是否必填 | 说明 |
 | --- | --- | --- | --- |
-| `team_id` | `str` | 必填 | Team ID |
+| `team_id` | `str` | 非必填 | 省略时使用账号默认 Team。 |
 | `name` | `str` | 非必填 | 名称 |
 | `expire_time` | `str` | 非必填 | 过期时间，UTC RFC 3339 |
 | `ip_whitelist` | `list[ApiKeyIpRuleOptions]` | 非必填 | 与 `ip_blacklist` 最多填写一个非空列表 |
@@ -1636,6 +1714,7 @@ OperationSuccessResult {'code': '200'}
 | `result.api_key.api_key_value` | `str` | 可缺 | 本次签发的完整凭据。 |
 | `result.api_key.api_key_mask` | `str` | 可缺 | 用于显示的掩码，无法用它鉴权。 |
 | `result.api_key.name` | `str` | 可缺 | Key 名称。 |
+| `result.api_key.last_modified_time` | `str` | 可缺 | 本次服务回包中的最后修改时间。 |
 | `result.api_key.user_id` | `str` | 可缺 | 用户 ID。 |
 | `result.api_key.username` | `str` | 可缺 | 用户名。 |
 | `result.api_key.created_time` | `str` | 可缺 | 创建时间。 |
@@ -1677,10 +1756,11 @@ ApiKeyCreateResult {'name': 'guide-key', 'status': 'active'}
 
 | 参数 | 类型 | 是否必填 | 说明 |
 | --- | --- | --- | --- |
-| `team_id` | `str` | 必填 | Team ID |
+| `team_id` | `str` | 非必填 | 省略时查询当前身份有权访问的资源。 |
 | `name` | `str` | 非必填 | 名称 |
 | `status` | `str` | 非必填 | 状态 |
-| `max_results` | `int` | 非必填 | 每页 1 至 100 个 Key，默认 20 |
+| `max_results` | `int` | 非必填 | 每页 1 至 100 个 Key，缺省由服务决定，当前为 10 |
+| `page_number` | `int` | 非必填 | 服务页码，1 至 10000。使用续页游标时按游标取页。 |
 | `next_token` | `str / None` | 非必填 | 上一页的续页标记，查第一页时省略 |
 | `resource_group_id` | `str` | 非必填 | 资源组 ID |
 | `user_id` | `str` | 非必填 | 用户 ID |
@@ -1727,6 +1807,7 @@ ApiKeyCreateResult {'name': 'guide-key', 'status': 'active'}
 | `item.api_key_value` | `str` | 可缺 | 完整凭据。列表通常仅返回掩码。 |
 | `item.api_key_mask` | `str` | 可缺 | 用于显示的掩码，无法用它鉴权。 |
 | `item.name` | `str` | 可缺 | Key 名称。 |
+| `item.last_modified_time` | `str` | 可缺 | 本次服务回包中的最后修改时间。 |
 | `item.user_id` | `str` | 可缺 | 用户 ID。 |
 | `item.username` | `str` | 可缺 | 用户名。 |
 | `item.created_time` | `str` | 可缺 | 创建时间。 |
@@ -1770,7 +1851,7 @@ print([{"name": r.name, "status": r.status} for r in items])
 | 参数 | 类型 | 是否必填 | 说明 |
 | --- | --- | --- | --- |
 | `api_key_id` | `str` | 必填 | API Key ID |
-| `team_id` | `str` | 必填 | Team ID |
+| `team_id` | `str` | 非必填 | 提供时核对 Team 归属。省略时直接使用 Key ID。 |
 | `request_timeout` | `float / None` | 非必填 | 本次请求的超时秒数 |
 | `api_headers` | `dict[str, str] / None` | 非必填 | 附加请求头 |
 
@@ -1795,6 +1876,7 @@ print([{"name": r.name, "status": r.status} for r in items])
 | `result.api_key.api_key_value` | `str` | 可缺 | 完整凭据，能否读取取决于服务。 |
 | `result.api_key.api_key_mask` | `str` | 可缺 | 用于显示的掩码，无法用它鉴权。 |
 | `result.api_key.name` | `str` | 可缺 | Key 名称。 |
+| `result.api_key.last_modified_time` | `str` | 可缺 | 本次服务回包中的最后修改时间。 |
 | `result.api_key.user_id` | `str` | 可缺 | 用户 ID。 |
 | `result.api_key.username` | `str` | 可缺 | 用户名。 |
 | `result.api_key.created_time` | `str` | 可缺 | 创建时间。 |
@@ -1837,7 +1919,7 @@ ApiKeyGetResult {'name': 'guide-key', 'status': 'active'}
 | 参数 | 类型 | 是否必填 | 说明 |
 | --- | --- | --- | --- |
 | `api_key_id` | `str` | 必填 | API Key ID |
-| `team_id` | `str` | 必填 | Team ID |
+| `team_id` | `str` | 非必填 | 提供时核对 Team 归属。省略时直接使用 Key ID。 |
 | `name` | `str` | 非必填 | 名称 |
 | `status` | `str` | 非必填 | `active` 或 `inactive` |
 | `expire_time` | `str` | 非必填 | 过期时间，UTC RFC 3339 |
@@ -1875,6 +1957,7 @@ ApiKeyGetResult {'name': 'guide-key', 'status': 'active'}
 | `result.api_key.api_key_value` | `str` | 可缺 | 完整凭据，能否读取取决于服务。 |
 | `result.api_key.api_key_mask` | `str` | 可缺 | 用于显示的掩码，无法用它鉴权。 |
 | `result.api_key.name` | `str` | 可缺 | Key 名称。 |
+| `result.api_key.last_modified_time` | `str` | 可缺 | 本次服务回包中的最后修改时间。 |
 | `result.api_key.user_id` | `str` | 可缺 | 用户 ID。 |
 | `result.api_key.username` | `str` | 可缺 | 用户名。 |
 | `result.api_key.created_time` | `str` | 可缺 | 创建时间。 |
@@ -1917,7 +2000,7 @@ ApiKeyUpdateResult {'name': 'guide-rotated', 'status': 'active'}
 | 参数 | 类型 | 是否必填 | 说明 |
 | --- | --- | --- | --- |
 | `api_key_id` | `str` | 必填 | API Key ID |
-| `team_id` | `str` | 必填 | Team ID |
+| `team_id` | `str` | 非必填 | 提供时核对 Team 归属。省略时直接使用 Key ID。 |
 | `request_timeout` | `float / None` | 非必填 | 本次请求的超时秒数 |
 | `api_headers` | `dict[str, str] / None` | 非必填 | 附加请求头 |
 
@@ -1942,6 +2025,7 @@ ApiKeyUpdateResult {'name': 'guide-rotated', 'status': 'active'}
 | `result.api_key.api_key_value` | `str` | 可缺 | 本次签发的完整凭据。 |
 | `result.api_key.api_key_mask` | `str` | 可缺 | 用于显示的掩码，无法用它鉴权。 |
 | `result.api_key.name` | `str` | 可缺 | Key 名称。 |
+| `result.api_key.last_modified_time` | `str` | 可缺 | 本次服务回包中的最后修改时间。 |
 | `result.api_key.user_id` | `str` | 可缺 | 用户 ID。 |
 | `result.api_key.username` | `str` | 可缺 | 用户名。 |
 | `result.api_key.created_time` | `str` | 可缺 | 创建时间。 |
@@ -1984,7 +2068,7 @@ ApiKeyResetResult {'name': 'guide-rotated', 'status': 'active'}
 | 参数 | 类型 | 是否必填 | 说明 |
 | --- | --- | --- | --- |
 | `api_key_id` | `str` | 必填 | 待删除的 Key ID，Key 必须已设为 `inactive` |
-| `team_id` | `str` | 必填 | Team ID |
+| `team_id` | `str` | 非必填 | 提供时核对 Team 归属。省略时直接使用 Key ID。 |
 | `request_timeout` | `float / None` | 非必填 | 本次请求的超时秒数 |
 | `api_headers` | `dict[str, str] / None` | 非必填 | 附加请求头 |
 
@@ -2023,7 +2107,7 @@ OperationSuccessResult {'code': '200'}
 
 | 参数 | 类型 | 是否必填 | 说明 |
 | --- | --- | --- | --- |
-| `max_results` | `int` | 非必填 | 每页条数，默认 20 |
+| `max_results` | `int` | 非必填 | 每页条数，省略时使用服务默认页长 |
 | `next_token` | `str / None` | 非必填 | 上一页的续页标记，查第一页时省略 |
 | `request_timeout` | `float / None` | 非必填 | 本次请求的超时秒数 |
 | `api_headers` | `dict[str, str] / None` | 非必填 | 附加请求头 |
@@ -2132,7 +2216,7 @@ print([{"cpu": r.cpu, "memory_size": r.memory_size, "instance_count": r.instance
 | `result.quota.resume_concurrency` | `int` | 可缺 | 恢复实例的并发数上限。 |
 | `result.quota.create_sandbox_concurrency` | `int` | 可缺 | 从快照创建实例的并发数上限。 |
 | `result.usage.cpu` | `float` | 可缺 | 当前占用的 vCPU 核数，可有小数。 |
-| `result.usage.memory_size` | `int` | 可缺 | 当前占用的内存，单位 MB。 |
+| `result.usage.memory_size` | `float` | 可缺 | 当前占用的内存，单位 MB。 |
 | `result.usage.instance_count` | `int` | 可缺 | 已占用的实例名额数。 |
 | `result.usage.scaling_cpu_per_minute` | `float` | 可缺 | 创建实例已消耗、尚未补回的 vCPU 核数，可有小数。 |
 | `result.usage.create_snapshot_concurrency` | `int` | 可缺 | 已占用的创建快照并发数。 |
@@ -2168,10 +2252,10 @@ QuotaGetResult {'cpu': 0, 'memory_size': 0, 'instance_count': 0, 'usage_present'
 | `memory_size` | `int` | 非必填 | MB，正数必须为 1024 的整数倍。取消限额时与 `cpu` 一起传 `-1` |
 | `instance_count` | `int` | 非必填 | 实例数量配额，取值须在 32 位整数范围内 |
 | `scaling_cpu_per_minute` | `int / None` | 非必填 | 每分钟允许扩充的 vCPU 核数，最小值为 `-1` |
-| `create_snapshot_concurrency` | `int` | 非必填 | 创建快照并发数 |
-| `pause_concurrency` | `int` | 非必填 | 暂停并发数 |
-| `resume_concurrency` | `int` | 非必填 | 恢复并发数 |
-| `create_sandbox_concurrency` | `int` | 非必填 | 从快照创建实例的并发数 |
+| `create_snapshot_concurrency` | `int / None` | 非必填 | 创建快照并发数 |
+| `pause_concurrency` | `int / None` | 非必填 | 暂停并发数 |
+| `resume_concurrency` | `int / None` | 非必填 | 恢复并发数 |
+| `create_sandbox_concurrency` | `int / None` | 非必填 | 从快照创建实例的并发数 |
 | `request_timeout` | `float / None` | 非必填 | 本次请求的超时秒数 |
 | `api_headers` | `dict[str, str] / None` | 非必填 | 附加请求头 |
 
@@ -2203,7 +2287,7 @@ QuotaGetResult {'cpu': 0, 'memory_size': 0, 'instance_count': 0, 'usage_present'
 | `result.quota.resume_concurrency` | `int` | 可缺 | 恢复实例的并发数上限。 |
 | `result.quota.create_sandbox_concurrency` | `int` | 可缺 | 从快照创建实例的并发数上限。 |
 | `result.usage.cpu` | `float` | 可缺 | 当前占用的 vCPU 核数，可有小数。 |
-| `result.usage.memory_size` | `int` | 可缺 | 当前占用的内存，单位 MB。 |
+| `result.usage.memory_size` | `float` | 可缺 | 当前占用的内存，单位 MB。 |
 | `result.usage.instance_count` | `int` | 可缺 | 已占用的实例名额数。 |
 | `result.usage.scaling_cpu_per_minute` | `float` | 可缺 | 创建实例已消耗、尚未补回的 vCPU 核数，可有小数。 |
 | `result.usage.create_snapshot_concurrency` | `int` | 可缺 | 已占用的创建快照并发数。 |
@@ -2291,9 +2375,9 @@ OperationSuccessResult {'code': '200'}
 
 | 配置类型 | 字段与类型 |
 | --- | --- |
-| `OSSVolumeConfig` | `bucket_name*: str`、`bucket_path: str`、`endpoint*: str`、`read_only: bool` |
+| `OSSVolumeConfig` | `bucket_name*: str`、`bucket_path: str`、`endpoint: str`、`read_only: bool` |
 | `CreateVolumeVpcConfig` | `vpc_id*: str`、`security_group_id*: str`、`v_switch_ids*: list[str]` |
-| `AgenticBucketVolumeConfig` | `agentic_bucket*: str`、`bucket_name*: str`、`bucket_path: str`、`endpoint*: str`、`read_only: bool` |
+| `AgenticBucketVolumeConfig` | `agentic_bucket*: str`、`bucket_name*: str`、`bucket_path: str`、`endpoint: str`、`read_only: bool` |
 | `JuiceFSVolumeConfig` | `name*: str`、`base_url*: str`、`remote_dir: str`、`token*: str`、`args: list[str]` |
 | `CreateVolumeAgenticFsVolumeConfig` | `server_addr*: str`、`user_id: int`、`group_id: int` |
 
@@ -2349,6 +2433,7 @@ OperationSuccessResult {'code': '200'}
 | `result.volume.agentic_bucket_volume_config.read_only` | `bool` | 可缺 | 是否以只读方式挂载。 |
 | `result.volume.juice_fs_volume_config.name` | `str` | 可缺 | JuiceFS 中的卷名。 |
 | `result.volume.juice_fs_volume_config.base_url` | `str` | 可缺 | JuiceFS 服务地址。 |
+| `result.volume.juice_fs_volume_config.token` | `str` | 可缺 | 仅在服务回包提供时可读。 |
 | `result.volume.juice_fs_volume_config.remote_dir` | `str` | 可缺 | 卷对应的远端目录。 |
 | `result.volume.juice_fs_volume_config.args` | `list[str]` | 可缺 | JuiceFS 挂载程序的附加参数。 |
 | `result.volume.vpc_config.vpc_id` | `str` | 可缺 | VPC ID。 |
@@ -2379,12 +2464,12 @@ print({'type': type(result).__name__,
 
 | 参数 | 类型 | 是否必填 | 说明 |
 | --- | --- | --- | --- |
-| `team_id` | `str` | 必填 | Team ID |
+| `team_id` | `str` | 非必填 | 省略时查询当前身份有权访问的资源。 |
 | `name` | `str` | 非必填 | 名称 |
 | `status` | `'CREATING' / 'AVAILABLE' / 'ERROR' / 'DELETING'` | 非必填 | 状态 |
 | `resource_group_id` | `str` | 非必填 | 资源组 ID |
 | `user_id` | `str` | 非必填 | 用户 ID |
-| `max_results` | `int` | 非必填 | 1 至 100，默认 20 |
+| `max_results` | `int` | 非必填 | 1 至 100，省略时使用服务默认页长 |
 | `next_token` | `str / None` | 非必填 | 上一页的续页标记，查第一页时省略 |
 | `storage_class` | `'OSS' / 'AGENTIC_BUCKET' / 'AGENTIC_FS' / 'JUICE_FS'` | 非必填 | 存储类型 |
 | `request_timeout` | `float / None` | 非必填 | 本次请求的超时秒数 |
@@ -2459,6 +2544,7 @@ print({'type': type(result).__name__,
 | `item.agentic_bucket_volume_config.read_only` | `bool` | 可缺 | 是否以只读方式挂载。 |
 | `item.juice_fs_volume_config.name` | `str` | 可缺 | JuiceFS 中的卷名。 |
 | `item.juice_fs_volume_config.base_url` | `str` | 可缺 | JuiceFS 服务地址。 |
+| `item.juice_fs_volume_config.token` | `str` | 可缺 | 仅在服务回包提供时可读。 |
 | `item.juice_fs_volume_config.remote_dir` | `str` | 可缺 | 卷对应的远端目录。 |
 | `item.juice_fs_volume_config.args` | `list[str]` | 可缺 | JuiceFS 挂载程序的附加参数。 |
 | `item.vpc_config.vpc_id` | `str` | 可缺 | VPC ID。 |
@@ -2541,6 +2627,7 @@ print([{"name": item.name, "storage_class": item.storage_class} for item in item
 | `result.volume.agentic_bucket_volume_config.read_only` | `bool` | 可缺 | 是否以只读方式挂载。 |
 | `result.volume.juice_fs_volume_config.name` | `str` | 可缺 | JuiceFS 中的卷名。 |
 | `result.volume.juice_fs_volume_config.base_url` | `str` | 可缺 | JuiceFS 服务地址。 |
+| `result.volume.juice_fs_volume_config.token` | `str` | 可缺 | 仅在服务回包提供时可读。 |
 | `result.volume.juice_fs_volume_config.remote_dir` | `str` | 可缺 | 卷对应的远端目录。 |
 | `result.volume.juice_fs_volume_config.args` | `list[str]` | 可缺 | JuiceFS 挂载程序的附加参数。 |
 | `result.volume.vpc_config.vpc_id` | `str` | 可缺 | VPC ID。 |
@@ -2586,9 +2673,9 @@ print({'type': type(result).__name__,
 
 | 配置类型 | 字段与类型 |
 | --- | --- |
-| `OSSVolumeConfig` | `bucket_name*: str`、`bucket_path: str`、`endpoint*: str`、`read_only: bool` |
+| `OSSVolumeConfig` | `bucket_name*: str`、`bucket_path: str`、`endpoint: str`、`read_only: bool` |
 | `UpdateVolumeVpcConfig` | `vpc_id*: str`、`security_group_id*: str`、`v_switch_ids*: list[str]` |
-| `AgenticBucketVolumeConfig` | `agentic_bucket*: str`、`bucket_name*: str`、`bucket_path: str`、`endpoint*: str`、`read_only: bool` |
+| `AgenticBucketVolumeConfig` | `agentic_bucket*: str`、`bucket_name*: str`、`bucket_path: str`、`endpoint: str`、`read_only: bool` |
 | `JuiceFSVolumeConfig` | `name*: str`、`base_url*: str`、`remote_dir: str`、`token*: str`、`args: list[str]` |
 | `UpdateVolumeAgenticFsVolumeConfig` | `server_addr*: str`、`user_id: int`、`group_id: int` |
 
@@ -2642,6 +2729,7 @@ print({'type': type(result).__name__,
 | `result.volume.agentic_bucket_volume_config.read_only` | `bool` | 可缺 | 是否以只读方式挂载。 |
 | `result.volume.juice_fs_volume_config.name` | `str` | 可缺 | JuiceFS 中的卷名。 |
 | `result.volume.juice_fs_volume_config.base_url` | `str` | 可缺 | JuiceFS 服务地址。 |
+| `result.volume.juice_fs_volume_config.token` | `str` | 可缺 | 仅在服务回包提供时可读。 |
 | `result.volume.juice_fs_volume_config.remote_dir` | `str` | 可缺 | 卷对应的远端目录。 |
 | `result.volume.juice_fs_volume_config.args` | `list[str]` | 可缺 | JuiceFS 挂载程序的附加参数。 |
 | `result.volume.vpc_config.vpc_id` | `str` | 可缺 | VPC ID。 |
@@ -2786,11 +2874,11 @@ SnapshotCreateResult {'snapshot_id': '<snapshot-id>', 'status': 'Available'}
 
 | 参数 | 类型 | 是否必填 | 说明 |
 | --- | --- | --- | --- |
-| `team_id` | `str` | 必填 | Team ID |
+| `team_id` | `str` | 非必填 | 省略时查询当前身份有权访问的资源。 按资源组筛选时须提供 Team。 |
 | `sandbox_id` | `str` | 非必填 | 实例 ID |
 | `name` | `str` | 非必填 | 名称 |
 | `resource_group_id` | `str` | 非必填 | 资源组 ID |
-| `max_results` | `int` | 非必填 | 每页条数，默认 20，最多 100 |
+| `max_results` | `int` | 非必填 | 每页条数，省略时使用服务默认页长，最多 100 |
 | `next_token` | `str / None` | 非必填 | 上一页的续页标记，查第一页时省略 |
 | `resource_tags` | `list[ListSnapshotsResourceTagsItem]` | 非必填 | 标签筛选，例如 `[{"tag_key": "stage", "tag_value": "dev"}]`。每项的 `tag_key`、`tag_value` 均非必填 |
 | `request_timeout` | `float / None` | 非必填 | 本次请求的超时秒数 |
@@ -4260,7 +4348,7 @@ WriteInfo(name='payload', type=<FileType.FILE: 'file'>, path='/work/payload', me
 | `item.api_metadata.headers` | `dict[str, str]` | 必返 | 响应头，可为空。认证和令牌相关的头已过滤。 |
 | `item.api_metadata.request_id` | `str` | 可缺 | 请求 ID。 |
 | `item.api_metadata.envelope_fields` | `Mapping[str, Any]` | 必返 | 空映射。 |
-| `item.extra_fields` | `dict[str, Any]` | 必返 | 可含 `clientID`、`alias`、`envdVersion`、`memoryMB`、`diskSizeMB`。后两项保留原始 MiB 值。 |
+| `item.extra_fields` | `dict[str, Any]` | 必返 | 按服务回包保留 `accountID`、`userID`、`sandboxIdleTimeoutInSeconds`、`secure`、`clientID`、`alias`、`envdVersion`、`memoryMB`、`diskSizeMB`。容量原值单位为 MiB。 |
 
 </details>
 

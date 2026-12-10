@@ -95,7 +95,7 @@ def test_detail_and_list_state_preservation(state_service, monkeypatch, asynchro
             assert [(item.sandbox_id, item.state) for item in values] == [("s", state)]
             assert not pages.has_next and pages.last_metadata.status_code == 200
             requested = state if filters else ",".join(LIST_STATES)
-            wanted.append((list_path, {"state": [requested], "limit": ["20"]}, state))
+            wanted.append((list_path, {"limit": ["20"], **({"state": [state]} if filters else {})}, state))
         with pytest.raises(CloudApiError) as seen:
             await resolved(sandbox.get_info("s", team_id="t", api_headers={"X-Test-State": "service-expired"}))
         assert seen.value.status_code == 404

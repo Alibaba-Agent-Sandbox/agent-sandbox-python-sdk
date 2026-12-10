@@ -2,6 +2,7 @@
 
 | Task | Current entry |
 | --- | --- |
+| Public parameters, responses and cross-language parity | [Decision](notes/implemented/feature/2026-12-10-public-parameter-parity.md) |
 | Control resources in this release | [Scope and verification criteria](notes/implemented/feature/2026-12-10-sdk-control-scope.md) |
 | Multi-size error handling and example | [Decision](notes/implemented/feature/2026-12-10-profile-errors-and-example.md) |
 | Regional control fields and client error handling | [Decision](notes/implemented/feature/2026-12-10-regional-contract-and-client-errors.md) |

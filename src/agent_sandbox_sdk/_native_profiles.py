@@ -11,15 +11,14 @@ from . import _models as models
 from . import _preview_templates
 from ._common import UNSET
 from ._control import CloudApiError, CloudResponseContractError, validate_native_request
+from ._model_base import TemplateWriteReceipt
 from ._profile_operations import TemplateOperationError, _DeadlineExceeded, _profile, _run_sync, _was_rejected
 from ._template_sizes import Size, check_fixed_size, cpu_count, looks_managed, memory_mb, physical_names, profile_sizes, selected_size
 from ._transport import PreviewUnsupportedError, _CredentialLookupFailed, _MissingSigningCredential
 
 SET_TAG = "abx-profile-set"
 SIZES_TAG = "abx-profile-sizes"
-_DEFAULT = "abx:profile-default"
 _PHYSICAL = "abx:profile-physical"
-_SOURCE_KEYS = {_DEFAULT, _PHYSICAL}
 
 
 @dataclass(frozen=True)
@@ -34,37 +33,44 @@ def _matches_logical_name(item, name):
     return looks_managed(item.name) and item.name.removesuffix("_d")[4:].rsplit("_", 2)[0] == name
 
 
-def _marked(item):
+def _marked(item, path="$.template"):
     tags = item.resource_tags if item.resource_tags is not UNSET else ()
     markers = [(t.tag_key, t.tag_value) for t in tags if t.tag_key in (SET_TAG, SIZES_TAG)]
-    if not markers:
+    if not looks_managed(item.name) or not any(key == SET_TAG and isinstance(value, str)
+                                                and re.fullmatch("[0-9a-f]{32}", value) for key, value in markers):
         return None
     values = dict(markers)
     key, plan = values.get(SET_TAG, ""), values.get(SIZES_TAG, "")
     if (len(markers) != 2 or not isinstance(key, str) or not isinstance(plan, str)
             or not re.fullmatch("[0-9a-f]{32}", key) or len(plan) > 128
             or not re.fullmatch(r"[1-9][0-9]*x[1-9][0-9]*(?:\.[1-9][0-9]*x[1-9][0-9]*)*", plan)):
-        raise ValueError("invalid multi-size template tags")
+        raise CloudResponseContractError(path + ".resourceTags", item.api_metadata)
     pairs = (pair.split("x") for pair in plan.split("."))
-    sizes = tuple(Size(cpu_count(int(cpu)), memory_mb(int(memory))) for cpu, memory in pairs)
+    try:
+        sizes = tuple(Size(cpu_count(int(cpu)), memory_mb(int(memory))) for cpu, memory in pairs)
+    except ValueError as exc:
+        raise CloudResponseContractError(path + ".resourceTags", item.api_metadata) from exc
     if (len(sizes) != len(set(sizes)) or tuple(sorted(sizes[1:])) != sizes[1:]
             or any(s.cpu >= 2**63 for s in sizes)):
-        raise ValueError("invalid multi-size template sizes")
+        raise CloudResponseContractError(path + ".resourceTags", item.api_metadata)
     rt = item.runtime_config
-    if (item.template_type != "default" or not looks_managed(item.name) or rt is UNSET
+    if (item.template_type == "layer" or rt is UNSET
             or rt.cpu is UNSET or rt.memory_size is UNSET):
-        raise ValueError("multi-size template name, type or physical size is missing")
+        raise CloudResponseContractError(path + ".runtimeConfig", item.api_metadata)
     size = Size(rt.cpu, rt.memory_size)
     if size not in sizes:
-        raise ValueError("multi-size template does not match its physical size")
+        raise CloudResponseContractError(path + ".runtimeConfig", item.api_metadata)
     index = sizes.index(size)
     suffix = f"_{sizes[index].cpu}_{sizes[index].memory_size}" + ("_d" if index == 0 else "")
     if not item.name.endswith(suffix):
-        raise ValueError("multi-size template name does not match its physical size")
+        raise CloudResponseContractError(path + ".name", item.api_metadata)
     name = item.name[4:-len(suffix)]
-    names = physical_names(name, sizes)
+    try:
+        names = physical_names(name, sizes)
+    except ValueError as exc:
+        raise CloudResponseContractError(path + ".name", item.api_metadata) from exc
     if names[index] != item.name:
-        raise ValueError("invalid physical template name")
+        raise CloudResponseContractError(path + ".name", item.api_metadata)
     return _Family(key, name, sizes, names)
 
 
@@ -79,16 +85,29 @@ def _pending(family):
             for size, name in zip(family.sizes, family.names)]
 
 
+def _record_write(member, action, receipt):
+    if isinstance(receipt.status_code, int):
+        member.setdefault("writes", []).append(TemplateWriteReceipt(action=action, template_id=member["template_id"] or UNSET,
+                                                                   request_id=receipt.request_id, status_code=receipt.status_code))
+
+
+def _writes(members):
+    # The default create is first; parallel member creates are presented in specification order.
+    receipts = [w for m in members for w in m.get("writes", ())]
+    return tuple([w for w in receipts if w.action != "DeleteTemplate"]
+                 + [w for m in [*members[1:], members[0]] for w in m.get("writes", ()) if w.action == "DeleteTemplate"])
+
+
 def _operation_error(members, *causes, failed_id=None, creation_marker=None):
     unknown_create = any(m["operation_state"] == "unknown" and not m["template_id"] for m in members)
     return TemplateOperationError(
         members[0]["template_id"] or None,
-        remaining_template_ids=[m["template_id"] for m in members if m["template_id"] and m["operation_state"] != "deleted"],
+        remaining_template_ids=[m["template_id"] for m in members if m["template_id"] and m["operation_state"] not in ("updated", "deleted")],
         failed_template_id=failed_id,
         missing_sizes=[(m["cpu"], m["memory_size"]) for m in members
                        if not m["template_id"] and m["operation_state"] in ("missing", "unknown")],
         creation_marker=creation_marker if unknown_create else None,
-        causes=causes)
+        causes=causes, template_writes=_writes(members))
 
 
 async def _pages(ctx, query):
@@ -115,7 +134,7 @@ async def _members(ctx, family, anchor, *, check_missing=False, selected_names=N
 
     async def collect(query, *, inspect_names=False):
         async for page in _pages(ctx, query):
-            for item in page.templates:
+            for index, item in enumerate(page.templates):
                 if selected_names is not None and item.name not in selected_names:
                     # An unselected size may drift, but cannot share a selected ID.
                     if names_by_id.setdefault(item.template_id, item.name) not in selected_names:
@@ -128,7 +147,7 @@ async def _members(ctx, family, anchor, *, check_missing=False, selected_names=N
                     if inspect_names and item.name in family.names:
                         conflicts.add(item.name)
                     continue
-                if _marked(item) != family or item.team_id != ctx.team:
+                if _marked(item, f"$.templates[{index}]") != family or item.team_id != ctx.team:
                     raise ValueError("template profile membership is inconsistent")
                 previous = rows.setdefault(item.name, item)
                 if previous.template_id != item.template_id:
@@ -178,8 +197,11 @@ async def _create(ctx, options):
             raise
         except (Exception, asyncio.CancelledError, KeyboardInterrupt) as error:
             member["operation_state"] = "failed" if _was_rejected(error) else "unknown"
+            if isinstance(error, CloudApiError):
+                _record_write(member, "CreateTemplate", error)
             raise
         member.update(template_id=result.template.template_id, operation_state="done")
+        _record_write(member, "CreateTemplate", result.api_metadata)
         return result
 
     try:
@@ -205,7 +227,8 @@ async def _create(ctx, options):
             raise _operation_error(members, exc, creation_marker=family.key) from exc
         failures = [r for r in results if isinstance(r, BaseException)]
     if not failures:
-        return replace(first, template=replace(first.template, name=family.name,
+        return replace(first, api_metadata=replace(first.api_metadata, template_writes=_writes(members)),
+                       template=replace(first.template, name=family.name,
                                                profiles=[_profile(m) for m in members]))
     if isinstance(failures[0], (asyncio.CancelledError, KeyboardInterrupt)):
         raise _operation_error(members, *failures, creation_marker=family.key) from failures[0]
@@ -218,8 +241,11 @@ async def _create(ctx, options):
         if member is members[0] and any(m["operation_state"] in ("done", "unknown") for m in members[1:]):
             break
         try:
-            await ctx.write("DeleteTemplate", member["template_id"], UNSET)
+            cleanup = await ctx.write("DeleteTemplate", member["template_id"], UNSET)
+            _record_write(member, "DeleteTemplate", cleanup.api_metadata)
         except (Exception, asyncio.CancelledError, KeyboardInterrupt) as exc:
+            if isinstance(exc, CloudApiError):
+                _record_write(member, "DeleteTemplate", exc)
             failures.append(exc)
             failed_id = failed_id or member["template_id"]
             if isinstance(exc, (_DeadlineExceeded, asyncio.CancelledError, KeyboardInterrupt)):
@@ -256,7 +282,7 @@ async def _details(ctx, family, anchor, *, action):
         result = await ctx.native("GetTemplate", ctx.options(template_id=default.template_id))
         default = result.template
         if _marked(default) != family or default.name != family.names[0]:
-            raise ValueError("default template membership changed")
+            raise CloudResponseContractError("$.template.resourceTags", default.api_metadata)
         rows[default.name] = default
         anchor = result
     profiles = [_profile(m, rows[m["cloud_name"]].status if m["cloud_name"] in rows else UNSET)
@@ -268,16 +294,20 @@ async def _details(ctx, family, anchor, *, action):
 async def _template(ctx, action, options):
     if action == "CreateTemplate":
         body = options["body"]
-        if any(t.get("tagKey") in (SET_TAG, SIZES_TAG) for t in body.get("resourceTags", [])):
-            raise ValueError(f"{SET_TAG} and {SIZES_TAG} are reserved multi-size tags")
         runtime = body.get("runtimeConfig") or {}
         if body.get("templateType") == "layer" or not {"cpu", "memorySize"}.issubset(runtime):
             return await ctx.native(action, options)
+        if ctx.team is UNSET:
+            raise ValueError("Multi-size templates require team_id")
+        if any(t.get("tagKey") in (SET_TAG, SIZES_TAG) for t in body.get("resourceTags", [])):
+            raise ValueError(f"{SET_TAG} and {SIZES_TAG} are reserved multi-size tags")
         return await _create(ctx, options)
     if action == "ListTemplates":
         return await _list_templates(ctx, options)
     wire = _preview_templates._request(action, options)  # Reject unavailable inputs before any cloud lookup.
     template_id = options["path"]["templateId"]
+    if options.get("physical_only"):
+        return await ctx.write(action, template_id, options["body"], verify_delete=False)
     anchor = await ctx.native("GetTemplate", ctx.options(template_id=template_id))
     family = _marked(anchor.template)
     if family is None:
@@ -310,20 +340,17 @@ async def _template(ctx, action, options):
         try:
             result = await ctx.write(action, member["template_id"], body)
         except (Exception, asyncio.CancelledError, KeyboardInterrupt) as exc:
+            if isinstance(exc, CloudApiError):
+                _record_write(member, action, exc)
             raise _operation_error(members, exc, failed_id=member["template_id"]) from exc
-        if not updating:
-            member["operation_state"] = "deleted"
+        _record_write(member, action, result.api_metadata)
+        member["operation_state"] = "updated" if updating else "deleted"
         if index == 0:
             first_result = result
+    metadata = replace(first_result.api_metadata, template_writes=_writes(members))
     if updating:
-        return replace(first_result, template=replace(first_result.template, name=family.name))
-    return first_result
-
-
-def _hide_source(item):
-    if item.metadata is UNSET or not _SOURCE_KEYS.intersection(item.metadata):
-        return item
-    return replace(item, metadata={k: v for k, v in item.metadata.items() if k not in _SOURCE_KEYS})
+        return replace(first_result, api_metadata=metadata, template=replace(first_result.template, name=family.name))
+    return models.OperationSuccessResult(api_metadata=metadata, extra_fields=first_result.extra_fields, **dict(first_result))
 
 
 def _with_item(result, item):
@@ -332,14 +359,6 @@ def _with_item(result, item):
     binding = result._binding
     result._binding = replace(binding, sandbox=item, result=replace(binding.result, sandbox=item))
     return result
-
-
-def public_sandbox_result(action, result):
-    if action == "ListSandboxes":
-        return replace(result, sandboxes=[_hide_source(item) for item in result.sandboxes])
-    item = result if action == "GetSandbox" else result.result.sandbox
-    public = _hide_source(item)
-    return result if item is public else _with_item(result, public)
 
 
 def _matches_user_tags(row, filters):
@@ -376,14 +395,12 @@ async def _list_templates(ctx, options):
     token = page.next_token
     if phase:
         if isinstance(token, str) and token:
-            if token == query.get("nextToken"):
-                raise CloudResponseContractError("$.nextToken", page.api_metadata)
             token = f"tpl:{phase}:{token}"
         elif phase == "ordinary":
             token = "tpl:managed:"
     accepted = []
-    for item in page.templates:
-        family = _marked(item)
+    for index, item in enumerate(page.templates):
+        family = _marked(item, f"$.templates[{index}]")
         if phase:
             source, name = ("ordinary", item.name) if family is None else ("managed", family.name)
             if source != phase or not isinstance(name, str) or not name.startswith(prefix):
@@ -430,7 +447,7 @@ async def _list_sandboxes(ctx, options):
         metadata = item.metadata if item.metadata is not UNSET else {}
         physical = metadata.get(_PHYSICAL)
         if raw in names or (physical in names and raw == names[physical]):
-            items.append(replace(_hide_source(item), template_id=default, template_name=public_name))
+            items.append(replace(item, template_id=default, template_name=public_name))
         elif not isinstance(raw, str) or not raw or raw in candidate_names:
             actual = "<missing>" if raw is UNSET else repr(raw)
             raise PreviewUnsupportedError("ListSandboxes", f"cannot verify source for sandbox_id={item.sandbox_id!r}, "
@@ -444,36 +461,39 @@ async def _sandbox(ctx, action, options):
     body = options["body"]
     service = ctx.client._current_sandboxes
     service._prepare(action, options)
-    if _SOURCE_KEYS.intersection(body.get("metadata", {})):
-        raise ValueError("Sandbox metadata contains a reserved template profile key")
+    if "size" not in options and ("templateId" in body or ":" in body.get("templateName", "")):
+        return await ctx.native(action, options)
     if "templateName" in body:
         name = body["templateName"]
         matches = {}
-        async for page in _pages(ctx, {"maxResults": 100}):
-            for item in page.templates:
-                if item.template_type != "default" or (item.name != name and not (
-                        _matches_logical_name(item, name) and item.name.endswith("_d"))):
-                    continue
-                family = _marked(item)
-                if (family is None and item.name == name) or (family and item.name == family.names[0] and family.name == name):
-                    matches[item.template_id] = item
-        from ._preview_control import _physical_template_id
-        source = matches[_physical_template_id(set(matches))]
+        try:
+            async for page in _pages(ctx, {"maxResults": 100}):
+                for item in page.templates:
+                    if item.template_type == "layer" or (item.name != name and not (
+                            _matches_logical_name(item, name) and item.name.endswith("_d"))):
+                        continue
+                    family = _marked(item)
+                    if (family is None and item.name == name) or (
+                            family and item.name == family.names[0] and family.name == name):
+                        matches[item.template_id] = item
+        except (CloudApiError, _CredentialLookupFailed, _MissingSigningCredential) as exc:
+            denied = isinstance(exc, (_CredentialLookupFailed, _MissingSigningCredential)) or exc.status_code in (401, 403)
+            if "size" not in options and denied:
+                return await ctx.native(action, options)
+            raise
+        if not matches and "size" not in options:
+            return await ctx.native(action, options)
+        if len(matches) != 1:
+            raise ValueError("template_name must match exactly one ordinary template in the specified Team")
+        source, = matches.values()
+        if "size" not in options and _marked(source) is None:
+            return await ctx.native(action, options)
         # A template list item can already provide the size needed to launch.
         runtime = source.runtime_config
         if "size" in options and (runtime is UNSET or runtime.cpu is UNSET or runtime.memory_size is UNSET):
             source = (await ctx.native("GetTemplate", ctx.options(template_id=source.template_id))).template
     elif "templateId" in body:
-        try:
-            source = (await ctx.native("GetTemplate", ctx.options(template_id=body["templateId"]))).template
-        except (CloudApiError, _CredentialLookupFailed, _MissingSigningCredential) as exc:
-            # A direct service selector needs no RAM lookup if the caller supplies only
-            # the Team key. Some service aliases are not themselves POP template IDs.
-            no_ram = isinstance(exc, (_CredentialLookupFailed, _MissingSigningCredential)) or exc.status_code in (401, 403)
-            alias = isinstance(exc, CloudApiError) and exc.status_code == 404 and exc.code == "TemplateNotFound"
-            if "size" not in options and (alias or (no_ram and service._key is not None)):
-                return await ctx.native(action, options)
-            raise
+        source = (await ctx.native("GetTemplate", ctx.options(template_id=body["templateId"]))).template
     else:
         return await ctx.native(action, options)
 
@@ -499,9 +519,9 @@ async def _sandbox(ctx, action, options):
     raw["body"] = {k: v for k, v in body.items() if k != "templateName"}
     raw["body"]["templateId"] = member.template_id
     if isinstance(public_name, str) and public_name:
-        raw["body"]["metadata"] = {**body.get("metadata", {}), _PHYSICAL: member.template_id}
+        raw["body"]["metadata"] = {_PHYSICAL: member.template_id, **body.get("metadata", {})}
     result = await ctx.native(action, raw)
-    item = _hide_source(result.result.sandbox)
+    item = result.result.sandbox
     if (family or item.template_id is not UNSET) and item.template_id not in (member.template_id, member.name):
         error = CloudResponseContractError("$.templateID", result.result.api_metadata)
         error.sandbox_id = result.sandbox_id

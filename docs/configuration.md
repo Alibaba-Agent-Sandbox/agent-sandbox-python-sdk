@@ -9,8 +9,11 @@
 | `api_key`、`api_key_team_id` | `str` | 成对填写已有 Team API Key 的明文和所属 Team ID。 |
 | `create_api_key_if_missing` | `bool` | 默认为 `False`。设为 `True` 时，若 Team 没有有效 Key，SDK 可创建一把长期 Key。与显式 Key 互斥。 |
 | `sandbox_endpoint` | `str` | 自定义端点对应的 Sandbox 服务地址。使用标准地域地址时由 SDK 确定。 |
-| `request_timeout` | `float` | 控制请求的网络超时（秒）。默认连接 5 秒，读、写和等待连接各 10 秒。传 0 可关闭这些超时。 |
+| `request_timeout` | `float` | 控制请求和所创建实例句柄的数据请求默认超时（秒）。控制传输默认连接 5 秒、读写各 10 秒。传 0 关闭设置的期限。 |
 | `api_headers` | `dict[str, str]` | 控制请求的附加请求头，可在单次调用中覆盖。 |
+| `proxy` | `str` | 控制和实例请求使用的代理 URL。 |
+| `logger` | `logging.Logger` | 接收请求日志。 |
+| `retries` | `int` | 同一实例限流重连的重试次数，默认 0。 |
 
 ## 配置 RAM 凭据
 
@@ -53,10 +56,10 @@ SDK 使用运行程序的 RAM 用户或角色。若用临时 STS 凭据，在导
 | `Team.list` | `sandbox:ListTeams` | `acs:sandbox:{#regionId}:{#accountId}:teams/*` |
 | `Team.update` | `sandbox:UpdateTeam` | `*` |
 | `Template.create` | `sandbox:CreateTemplate` | `*` |
-| `Template.delete` | `sandbox:GetTemplate`, `sandbox:DeleteTemplate` | `*` |
+| `Template.delete` | 默认模式需要 `sandbox:GetTemplate` 和 `sandbox:DeleteTemplate`。指定 `physical_only=True` 只需 `sandbox:DeleteTemplate` | `*` |
 | `Template.get_info` | `sandbox:GetTemplate` | `*` |
 | `Template.list` | `sandbox:ListTemplates` | `*` |
-| `Template.update` | `sandbox:GetTemplate`, `sandbox:UpdateTemplate` | `*` |
+| `Template.update` | 默认模式需要 `sandbox:GetTemplate` 和 `sandbox:UpdateTemplate`。指定 `physical_only=True` 只需 `sandbox:UpdateTemplate` | `*` |
 | `Volume.create` | `sandbox:CreateVolume` | `*` |
 | `Volume.delete` | `sandbox:DeleteVolume` | `*` |
 | `Volume.get_info` | `sandbox:GetVolume` | `*` |

@@ -5,14 +5,14 @@ from typing import Any, Dict, List, Literal, Union
 from typing_extensions import Required, TypedDict
 
 from ._common import UNSET, UnsetType
-from ._model_base import ApiMetadata, CloudInfo, EmptyOperationResult, OperationSuccessResult
+from ._model_base import ApiMetadata, CloudInfo, EmptyOperationResult, OperationSuccessResult, TemplateWriteReceipt
 
 
 class AgenticBucketVolumeConfig(TypedDict, total=False):
     agentic_bucket: Required['str']
     bucket_name: Required['str']
     bucket_path: 'str'
-    endpoint: Required['str']
+    endpoint: 'str'
     read_only: 'bool'
 
 
@@ -72,6 +72,7 @@ class ApiKeyInfo(CloudInfo):
     ip_blacklist: 'Union[List[IPConfigInfo], UnsetType]' = UNSET
     allowed_vpcs: 'Union[List[str], UnsetType]' = UNSET
     team_plan: 'Union[str, UnsetType]' = UNSET
+    last_modified_time: 'Union[str, UnsetType]' = UNSET
 
 
 class ApiKeyIpRuleOptions(TypedDict, total=False):
@@ -180,6 +181,62 @@ class IPConfigInfo(CloudInfo):
     description: 'Union[str, UnsetType]' = UNSET
 
 
+class InlineAgenticBucketMountsOptions(TypedDict, total=False):
+    mount_points: 'List[InlineAgenticBucketPointOptions]'
+
+
+class InlineAgenticBucketPointOptions(TypedDict, total=False):
+    agentic_bucket: 'str'
+    bucket_name: 'str'
+    bucket_path: 'str'
+    endpoint: 'str'
+    mount_dir: 'str'
+    read_only: 'bool'
+
+
+class InlineAgenticFSMountsOptions(TypedDict, total=False):
+    user_id: 'int'
+    group_id: 'int'
+    mount_points: 'List[InlineAgenticFSPointOptions]'
+
+
+class InlineAgenticFSPointOptions(TypedDict, total=False):
+    server_addr: 'str'
+    mount_dir: 'str'
+
+
+class InlineJuiceFSMountsOptions(TypedDict, total=False):
+    envs: 'Dict[str, str]'
+    mount_points: 'List[InlineJuiceFSPointOptions]'
+
+
+class InlineJuiceFSPointOptions(TypedDict, total=False):
+    volume_name: 'str'
+    mount_dir: 'str'
+    remote_dir: 'str'
+    token: 'str'
+    args: 'List[str]'
+
+
+class InlineOSSMountsOptions(TypedDict, total=False):
+    mount_points: 'List[InlineOSSPointOptions]'
+
+
+class InlineOSSPointOptions(TypedDict, total=False):
+    bucket_name: 'str'
+    bucket_path: 'str'
+    endpoint: 'str'
+    mount_dir: 'str'
+    read_only: 'bool'
+
+
+class InlineVolumeMountsOptions(TypedDict, total=False):
+    oss: 'InlineOSSMountsOptions'
+    agentic_fs: 'InlineAgenticFSMountsOptions'
+    agentic_bucket: 'InlineAgenticBucketMountsOptions'
+    juice_fs: 'InlineJuiceFSMountsOptions'
+
+
 class JuiceFSVolumeConfig(TypedDict, total=False):
     name: Required['str']
     base_url: Required['str']
@@ -193,6 +250,7 @@ class JuiceFSVolumeConfigInfo(CloudInfo):
     name: 'Union[str, UnsetType]' = UNSET
     base_url: 'Union[str, UnsetType]' = UNSET
     remote_dir: 'Union[str, UnsetType]' = UNSET
+    token: 'Union[str, UnsetType]' = UNSET
     args: 'Union[List[str], UnsetType]' = UNSET
 
 
@@ -267,6 +325,7 @@ class OAuthConfig(TypedDict, total=False):
     user_id: 'str'
     authorization_state: 'str'
     callback_url: 'str'
+    jwt: 'str'
 
 
 class OAuthProviderOptions(TypedDict, total=False):
@@ -279,7 +338,7 @@ class OAuthProviderOptions(TypedDict, total=False):
 class OSSVolumeConfig(TypedDict, total=False):
     bucket_name: Required['str']
     bucket_path: 'str'
-    endpoint: Required['str']
+    endpoint: 'str'
     read_only: 'bool'
 
 
@@ -301,6 +360,8 @@ class PublicTemplateBuildConfigInfo(CloudInfo):
     steps: 'Union[List[PublicTemplateStepInfo], UnsetType]' = UNSET
     install_storage_clients: 'Union[bool, UnsetType]' = UNSET
     acr_instance_id: 'Union[str, UnsetType]' = UNSET
+    envd_inject: 'Union[TemplateEnvdInjectConfigInfo, UnsetType]' = UNSET
+    copy: 'Union[TemplateImageCopyStatusInfo, UnsetType]' = UNSET
 
 
 @dataclass(frozen=True, kw_only=True, repr=False)
@@ -325,11 +386,12 @@ class PublicTemplateRuntimeConfigInfo(CloudInfo):
     egress_vpc_config: 'Union[PublicTemplateVPCConfigInfo, UnsetType]' = UNSET
     allowed_vpcs: 'Union[List[str], UnsetType]' = UNSET
     log_config: 'Union[PublicTemplateLogConfigInfo, UnsetType]' = UNSET
+    sandbox_config: 'Union[TemplateGenerationConfigInfo, UnsetType]' = UNSET
 
 
 @dataclass(frozen=True, kw_only=True, repr=False)
 class PublicTemplateStatusInfo(CloudInfo):
-    state: "Literal['building', 'ready', 'updating', 'updateFailed', 'error']"
+    state: "Union[Literal['building', 'ready', 'updating', 'updateFailed', 'error'], UnsetType]" = UNSET
     reason: 'Union[PublicTemplateStatusReasonInfo, UnsetType]' = UNSET
     finished_at: 'Union[str, UnsetType]' = UNSET
 
@@ -430,7 +492,7 @@ class QuotaUpdateResult(CloudInfo):
 @dataclass(frozen=True, kw_only=True, repr=False)
 class QuotaUsageInfo(CloudInfo):
     cpu: 'Union[float, UnsetType]' = UNSET
-    memory_size: 'Union[int, UnsetType]' = UNSET
+    memory_size: 'Union[float, UnsetType]' = UNSET
     instance_count: 'Union[int, UnsetType]' = UNSET
     scaling_cpu_per_minute: 'Union[float, UnsetType]' = UNSET
     create_snapshot_concurrency: 'Union[int, UnsetType]' = UNSET
@@ -534,13 +596,14 @@ class SandboxNetworkInfo(CloudInfo):
     allow_internet_access: 'Union[bool, UnsetType]' = UNSET
     allow_out: 'Union[List[str], UnsetType]' = UNSET
     deny_out: 'Union[List[str], UnsetType]' = UNSET
+    rules: 'Union[Dict[str, List[Dict[str, Any]]], None, UnsetType]' = UNSET
 
 
 class SandboxNetworkUpdateOptions(TypedDict, total=False):
     allow_out: 'List[str]'
     deny_out: 'List[str]'
     allow_internet_access: 'bool'
-    rules: 'Dict[str, List[HttpHeaderRuleOptions]]'
+    rules: 'Union[Dict[str, List[HttpHeaderRuleOptions]], None]'
 
 
 @dataclass(frozen=True, kw_only=True, repr=False)
@@ -652,6 +715,7 @@ class TeamInfo(CloudInfo):
     qos: "Union[Literal['economy', 'default', 'performance'], UnsetType]" = UNSET
     read_only: 'Union[bool, UnsetType]' = UNSET
     plan: 'Union[str, UnsetType]' = UNSET
+    last_modified_time: 'Union[str, UnsetType]' = UNSET
 
 
 @dataclass(frozen=True, kw_only=True, repr=False)
@@ -685,6 +749,7 @@ class TemplateBuildConfig(TypedDict, total=False):
     acr_instance_id: 'str'
     registry_type: 'str'
     copy: 'TemplateImageCopyConfig'
+    envd_inject: 'TemplateEnvdInjectCreateConfigOptions'
 
 
 class TemplateBuildStepOptions(TypedDict, total=False):
@@ -704,6 +769,7 @@ class TemplateBuildUpdateConfig(TypedDict, total=False):
     registry_type: 'str'
     os_type: 'str'
     copy: 'TemplateImageCopyUpdateConfig'
+    envd_inject: 'TemplateEnvdInjectConfigOptions'
 
 
 class TemplateCopyRegistryConfig(TypedDict, total=False):
@@ -721,6 +787,28 @@ class TemplateCreateResult(CloudInfo):
 
 
 @dataclass(frozen=True, kw_only=True, repr=False)
+class TemplateEnvdInjectConfigInfo(CloudInfo):
+    enabled: 'Union[bool, UnsetType]' = UNSET
+
+
+class TemplateEnvdInjectConfigOptions(TypedDict, total=False):
+    enabled: 'bool'
+
+
+class TemplateEnvdInjectCreateConfigOptions(TypedDict, total=False):
+    enabled: Required['bool']
+
+
+@dataclass(frozen=True, kw_only=True, repr=False)
+class TemplateGenerationConfigInfo(CloudInfo):
+    generation: 'Union[int, UnsetType]' = UNSET
+
+
+class TemplateGenerationConfigOptions(TypedDict, total=False):
+    generation: 'int'
+
+
+@dataclass(frozen=True, kw_only=True, repr=False)
 class TemplateGetResult(CloudInfo):
     code: 'Union[str, None]' = None
     message: 'Union[str, None]' = None
@@ -734,6 +822,14 @@ class TemplateImageCopyConfig(TypedDict, total=False):
     image: 'str'
     registry_config: 'TemplateCopyRegistryConfig'
     registry_type: 'str'
+
+
+@dataclass(frozen=True, kw_only=True, repr=False)
+class TemplateImageCopyStatusInfo(CloudInfo):
+    enabled: 'Union[bool, UnsetType]' = UNSET
+    image: 'Union[str, UnsetType]' = UNSET
+    registry_type: 'Union[str, UnsetType]' = UNSET
+    acr_instance_id: 'Union[str, UnsetType]' = UNSET
 
 
 class TemplateImageCopyUpdateConfig(TypedDict, total=False):
@@ -763,8 +859,8 @@ class TemplateInfo(CloudInfo):
 
 @dataclass(frozen=True, kw_only=True, repr=False)
 class TemplateInfoResourceTagsItem(CloudInfo):
-    tag_key: 'str'
-    tag_value: 'str'
+    tag_key: 'Union[str, UnsetType]' = UNSET
+    tag_value: 'Union[str, UnsetType]' = UNSET
 
 
 @dataclass(frozen=True, kw_only=True, repr=False)
@@ -785,6 +881,7 @@ class TemplateRuntimeConfig(TypedDict, total=False):
     egress_vpc_config: 'CreateTemplateVPCConfigOptions'
     allowed_vpcs: 'Union[List[str], None]'
     log_config: 'CreateTemplateLogConfigOptions'
+    sandbox_config: 'TemplateGenerationConfigOptions'
 
 
 class TemplateRuntimeUpdateConfig(TypedDict, total=False):
@@ -795,6 +892,7 @@ class TemplateRuntimeUpdateConfig(TypedDict, total=False):
     egress_vpc_config: 'Union[PublicUpdateTemplateVPCConfigOptions, None]'
     allowed_vpcs: 'Union[List[str], None]'
     log_config: 'Union[PublicUpdateTemplateLogConfigOptions, None]'
+    sandbox_config: 'TemplateGenerationConfigOptions'
 
 
 @dataclass(frozen=True, kw_only=True, repr=False)
@@ -946,7 +1044,8 @@ _WIRE_FIELDS = {'QuotaInfo': {'tagValue': 'tag_value',
                 'ipWhitelist': 'ip_whitelist',
                 'ipBlacklist': 'ip_blacklist',
                 'allowedVpcs': 'allowed_vpcs',
-                'teamPlan': 'team_plan'},
+                'teamPlan': 'team_plan',
+                'lastModifiedTime': 'last_modified_time'},
  'ApiKeyCreateResult': {'code': 'code', 'message': 'message', 'requestId': 'request_id', 'apiKey': 'api_key'},
  'ApiKeyPage': {'requestId': 'request_id',
                 'code': 'code',
@@ -964,7 +1063,8 @@ _WIRE_FIELDS = {'QuotaInfo': {'tagValue': 'tag_value',
               'status': 'status',
               'qos': 'qos',
               'readOnly': 'read_only',
-              'plan': 'plan'},
+              'plan': 'plan',
+              'lastModifiedTime': 'last_modified_time'},
  'TeamCreateResult': {'code': 'code', 'message': 'message', 'requestId': 'request_id', 'team': 'team'},
  'TeamPage': {'requestId': 'request_id',
               'code': 'code',
@@ -982,7 +1082,8 @@ _WIRE_FIELDS = {'QuotaInfo': {'tagValue': 'tag_value',
                         'maskRequestHost': 'mask_request_host',
                         'allowInternetAccess': 'allow_internet_access',
                         'allowOut': 'allow_out',
-                        'denyOut': 'deny_out'},
+                        'denyOut': 'deny_out',
+                        'rules': 'rules'},
  'ResourceTagInfo': {'tagKey': 'tag_key', 'tagValue': 'tag_value'},
  'SandboxConnectionInfo': {'sandboxId': 'sandbox_id',
                            'teamId': 'team_id',
@@ -1054,17 +1155,24 @@ _WIRE_FIELDS = {'QuotaInfo': {'tagValue': 'tag_value',
                                  'vSwitchIds': 'v_switch_ids',
                                  'role': 'role'},
  'PublicTemplateLogConfigInfo': {'project': 'project', 'logstore': 'logstore'},
+ 'TemplateGenerationConfigInfo': {'generation': 'generation'},
  'PublicTemplateRuntimeConfigInfo': {'cpu': 'cpu',
                                      'memorySize': 'memory_size',
                                      'diskSize': 'disk_size',
                                      'allowInternetAccess': 'allow_internet_access',
                                      'egressVpcConfig': 'egress_vpc_config',
                                      'allowedVpcs': 'allowed_vpcs',
-                                     'logConfig': 'log_config'},
+                                     'logConfig': 'log_config',
+                                     'sandboxConfig': 'sandbox_config'},
  'PublicTemplateBuildNetworkConfigInfo': {'vpcId': 'vpc_id',
                                           'vSwitchId': 'v_switch_id',
                                           'securityGroupId': 'security_group_id'},
  'PublicTemplateStepInfo': {'type': 'type', 'args': 'args'},
+ 'TemplateEnvdInjectConfigInfo': {'enabled': 'enabled'},
+ 'TemplateImageCopyStatusInfo': {'enabled': 'enabled',
+                                 'image': 'image',
+                                 'registryType': 'registry_type',
+                                 'acrInstanceId': 'acr_instance_id'},
  'PublicTemplateBuildConfigInfo': {'image': 'image',
                                    'networkConfig': 'network_config',
                                    'osType': 'os_type',
@@ -1072,7 +1180,9 @@ _WIRE_FIELDS = {'QuotaInfo': {'tagValue': 'tag_value',
                                    'readyCommand': 'ready_command',
                                    'steps': 'steps',
                                    'installStorageClients': 'install_storage_clients',
-                                   'acrInstanceId': 'acr_instance_id'},
+                                   'acrInstanceId': 'acr_instance_id',
+                                   'envdInject': 'envd_inject',
+                                   'copy': 'copy'},
  'PublicTemplateStatusReasonInfo': {'message': 'message', 'step': 'step'},
  'PublicTemplateStatusInfo': {'state': 'state', 'reason': 'reason', 'finishedAt': 'finished_at'},
  'TemplateInfoResourceTagsItem': {'tagKey': 'tag_key', 'tagValue': 'tag_value'},
@@ -1157,6 +1267,7 @@ _WIRE_FIELDS = {'QuotaInfo': {'tagValue': 'tag_value',
  'JuiceFSVolumeConfigInfo': {'name': 'name',
                              'baseUrl': 'base_url',
                              'remoteDir': 'remote_dir',
+                             'token': 'token',
                              'args': 'args'},
  'VolumeInfo': {'volumeId': 'volume_id',
                 'name': 'name',
@@ -1211,6 +1322,15 @@ __all__ = ['AgenticBucketVolumeConfig',
  'HttpHeaderRuleOptions',
  'HttpHeaderTransformConfig',
  'IPConfigInfo',
+ 'InlineAgenticBucketMountsOptions',
+ 'InlineAgenticBucketPointOptions',
+ 'InlineAgenticFSMountsOptions',
+ 'InlineAgenticFSPointOptions',
+ 'InlineJuiceFSMountsOptions',
+ 'InlineJuiceFSPointOptions',
+ 'InlineOSSMountsOptions',
+ 'InlineOSSPointOptions',
+ 'InlineVolumeMountsOptions',
  'JuiceFSVolumeConfig',
  'JuiceFSVolumeConfigInfo',
  'L4EndpointAllocateResult',
@@ -1276,8 +1396,14 @@ __all__ = ['AgenticBucketVolumeConfig',
  'TemplateBuildUpdateConfig',
  'TemplateCopyRegistryConfig',
  'TemplateCreateResult',
+ 'TemplateEnvdInjectConfigInfo',
+ 'TemplateEnvdInjectConfigOptions',
+ 'TemplateEnvdInjectCreateConfigOptions',
+ 'TemplateGenerationConfigInfo',
+ 'TemplateGenerationConfigOptions',
  'TemplateGetResult',
  'TemplateImageCopyConfig',
+ 'TemplateImageCopyStatusInfo',
  'TemplateImageCopyUpdateConfig',
  'TemplateInfo',
  'TemplateInfoResourceTagsItem',
@@ -1286,6 +1412,7 @@ __all__ = ['AgenticBucketVolumeConfig',
  'TemplateRuntimeConfig',
  'TemplateRuntimeUpdateConfig',
  'TemplateUpdateResult',
+ 'TemplateWriteReceipt',
  'UpdateVolumeAgenticFsVolumeConfig',
  'UpdateVolumeVpcConfig',
  'VolumeCreateResult',

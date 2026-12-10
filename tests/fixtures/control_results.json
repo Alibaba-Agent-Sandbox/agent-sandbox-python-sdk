@@ -254,7 +254,7 @@
       "template.build_config.image": "registry.example.test/app:v1",
       "template.resource_tags.0.tag_key": "owner",
       "template.status.state": "ready",
-      "template.template_type": "default"
+      "template.runtime_config.sandbox_config.generation": 2
     }
   },
   "ListApiKeys": {
@@ -408,7 +408,7 @@
       "templates.0.build_config.image": "registry.example.test/app:v1",
       "templates.0.resource_tags.0.tag_key": "owner",
       "templates.0.status.state": "ready",
-      "templates.0.template_type": "default"
+      "templates.0.runtime_config.sandbox_config.generation": 2
     },
     "items": "templates"
   },
@@ -442,5 +442,6 @@
       "sandboxes.0.metadata": {"Case_Keep": "Value"}
     },
     "items": "sandboxes"
-  }
+  },
+  "AppendedMounts": {"payload": null, "fields": {"api_metadata.request_id": "header-request"}}
 }

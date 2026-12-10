@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+from contextlib import nullcontext
+from logging import Logger
 from functools import wraps
 from inspect import iscoroutinefunction, signature
 from typing import Optional
@@ -10,6 +12,7 @@ from alibabacloud_credentials.client import Client as CredentialClient
 
 from . import _resources as resources
 from ._common import UNSET
+from ._connection_options import ConnectionOptions, active, reconnect
 from ._control import CloudResponseContractError
 from ._data import AsyncSandboxData, SandboxData
 from ._models import SandboxConnectionResult
@@ -46,13 +49,15 @@ class _InstanceOperation:
             @wraps(call)
             async def invoke(*args, **kwargs):
                 bound_signature.bind(*args, **kwargs)
-                result = await call(instance.sandbox_id, *args, team_id=instance.team_id, **kwargs)
+                with reconnect(owner._client, instance._binding.options) if refresh else nullcontext():
+                    result = await call(instance.sandbox_id, *args, team_id=instance.team_id, **kwargs)
                 return completed(result)
         else:
             @wraps(call)
             def invoke(*args, **kwargs):
                 bound_signature.bind(*args, **kwargs)
-                result = call(instance.sandbox_id, *args, team_id=instance.team_id, **kwargs)
+                with reconnect(owner._client, instance._binding.options) if refresh else nullcontext():
+                    result = call(instance.sandbox_id, *args, team_id=instance.team_id, **kwargs)
                 return completed(result)
 
         invoke.__signature__ = bound_signature
@@ -63,8 +68,12 @@ class _SandboxHandle:
     def __init__(
         self, *, connection: SandboxConnectionResult, envd_version: str,
         envd_url: str, envd_direct_url: Optional[str] = None,
+        request_timeout: Optional[float] = None, api_headers: Optional[dict[str, str]] = None,
+        proxy: Optional[str] = None, logger: Optional[Logger] = None,
     ) -> None:
-        self._bind_data(connection, envd_version=envd_version,
+        defaults = getattr(getattr(self, "_client", None), "_connection_defaults", ConnectionOptions())
+        settings = defaults.override(locals())
+        self._bind_data(connection, options=settings, envd_version=envd_version,
                         envd_url=envd_url, envd_direct_url=envd_direct_url)
 
     @classmethod
@@ -87,7 +96,7 @@ class AsyncSandbox(_SandboxHandle, AsyncSandboxData, resources.AsyncSandbox):
 
 
 for handle, controls in ((Sandbox, resources.Sandbox), (AsyncSandbox, resources.AsyncSandbox)):
-    for operation in ("get_info", "update", "kill", "pause", "connect", "allocate_l4_endpoint"):
+    for operation in ("get_info", "update", "kill", "pause", "connect", "allocate_l4_endpoint", "append_mounts"):
         setattr(handle, operation, _InstanceOperation(vars(controls)[operation]))
 
 
@@ -121,10 +130,13 @@ class AgentSandbox:
         self, *, endpoint: str, credential: Optional[CredentialClient] = None,
         request_timeout: Optional[float] = None,
         api_headers: Optional[dict[str, str]] = None,
+        proxy: Optional[str] = None, logger: Optional[Logger] = None, retries: int = 0,
         api_key: Optional[str] = None, api_key_team_id: Optional[str] = None,
         sandbox_endpoint: Optional[str] = None, create_api_key_if_missing: bool = False,
     ) -> None:
+        self._connection_defaults = ConnectionOptions().override(locals())
         self._transport = Transport(endpoint, credential)
+        self._transport.connection_options = self._connection_defaults
         self._request_timeout = request_timeout
         self._api_headers = dict(api_headers or {})
         self._current_sandboxes = CurrentSandboxApi(self, endpoint, sandbox_endpoint, api_key,
@@ -136,6 +148,7 @@ class AgentSandbox:
             setattr(self, name, bound)
 
     def _options(self, request_timeout, api_headers):
-        timeout = self._request_timeout if request_timeout is None else request_timeout
-        headers = self._api_headers if api_headers is None else api_headers
-        return timeout, dict(headers)
+        settings = active(self._connection_defaults)
+        timeout = settings.request_timeout if request_timeout is None else request_timeout
+        options = settings.override({"api_headers": api_headers})
+        return timeout, dict(options.api_headers)

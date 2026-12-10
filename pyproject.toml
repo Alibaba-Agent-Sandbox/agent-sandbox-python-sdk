@@ -15,7 +15,7 @@ dependencies = [
     "alibabacloud-tea-openapi==0.4.8",
     "darabonba-core==1.0.11",
     "e2b==2.51.0",
-    "httpx>=0.27,<1",
+    "httpx[socks]>=0.27,<1",
     "jsonschema>=4.18,<5",
     "packaging>=24.1",
     "pyqwest>=0.10.0,<0.11",

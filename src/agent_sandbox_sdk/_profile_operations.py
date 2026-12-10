@@ -22,16 +22,17 @@ class TemplateOperationError(Exception):
     """A single failed operation, with optional IDs and causes for reconciliation."""
 
     def __init__(self, template_id=None, *, remaining_template_ids=(), failed_template_id=None,
-                 missing_sizes=(), creation_marker=None, causes=()):
+                 missing_sizes=(), creation_marker=None, causes=(), template_writes=()):
         self.template_id = template_id
         self.remaining_template_ids = tuple(remaining_template_ids)
         self.failed_template_id = failed_template_id
         self.missing_sizes = tuple(missing_sizes)
         self.creation_marker = creation_marker
         self.causes = tuple(causes)
-        self.request_ids = tuple(dict.fromkeys(exc.request_id for exc in self.causes
-                                 if isinstance(exc, CloudApiError) and isinstance(exc.request_id, str)
-                                 and exc.request_id))
+        self.template_writes = tuple(template_writes)
+        ids = [w.request_id for w in self.template_writes]
+        ids.extend(exc.request_id for exc in self.causes if isinstance(exc, CloudApiError))
+        self.request_ids = tuple(dict.fromkeys(value for value in ids if isinstance(value, str) and value))
         super().__init__("template operation failed")
 
 
@@ -161,7 +162,7 @@ def handles(action, options):
 
 
 def call(cls, action, options, *, asynchronous):
-    ctx = _Context(cls, options["path"]["teamId"], options["request_timeout"], options["headers"], asynchronous)
+    ctx = _Context(cls, options["path"].get("teamId", UNSET), options["request_timeout"], options["headers"], asynchronous)
     from ._native_profiles import dispatch
     task = dispatch(ctx, action, options)
     return task if asynchronous else _run_sync(task)

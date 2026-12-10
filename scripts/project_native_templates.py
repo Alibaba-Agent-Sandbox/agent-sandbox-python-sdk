@@ -107,14 +107,58 @@ def preview_extensions(document):
         "type": "array", "items": ref("SandboxVolumeMount")}}}
     additions["SnapshotListResponse"] = {"properties": response_fields(
         "ListSnapshots", "requestId", "code", "message", "totalCount")}
+    def obj(properties):
+        return {"type": "object", "properties": properties, "additionalProperties": False}
+
+    additions["TemplateGenerationConfig"] = obj(fields("CreateTemplateSandboxConfig", "generation"))
+    for name in ("CreateTemplateRuntimeConfig", "PublicUpdateTemplateRuntimeConfig", "PublicTemplateRuntimeConfig"):
+        additions[name] = {"properties": {"sandboxConfig": ref("TemplateGenerationConfig")}}
+    additions["TemplateEnvdInjectConfig"] = obj(fields("PublicUpdateTemplateEnvdInjectAction", "enabled"))
+    additions["TemplateEnvdInjectCreateConfig"] = {**obj(fields("CreateTemplateEnvdInjectAction", "enabled")),
+                                                   "required": ["enabled"]}
+    for name in ("CreateTemplateBuildConfig", "PublicUpdateTemplateBuildConfig", "PublicTemplateBuildConfig"):
+        config = "TemplateEnvdInjectCreateConfig" if name == "CreateTemplateBuildConfig" else "TemplateEnvdInjectConfig"
+        additions[name]["properties"]["envdInject"] = ref(config)
+    additions["TemplateImageCopyStatus"] = obj(fields("PublicUpdateTemplateCopyAction", "enabled", "image",
+                                                      "registryType", "acrInstanceId"))
+    additions["PublicTemplateBuildConfig"]["properties"]["copy"] = ref("TemplateImageCopyStatus")
     queries = {}
     for action, key in (("ListTemplates", "prefix"), ("ListTeams", "plan")):
         params = document["apis"][action]["parameters"]
         field = next(p for p in params if p["in"] == "query" and p["name"] == key)
         queries[action] = {key: shape(field["schema"])}
+    # The production query descriptions specify the inclusive numeric bounds.
+    for action in ("ListTeams", "ListApiKeys"):
+        parameter = next(p for p in document["apis"][action]["parameters"] if p["name"] == "pageNumber")
+        queries.setdefault(action, {})["pageNumber"] = {**shape(parameter["schema"]), "minimum": 1, "maximum": 10000}
+    # Real Team and Key responses can include a timestamp string in addition to the catalog fields.
+    for name in ("E2BTeam", "ApiKey"):
+        additions[name]["properties"]["lastModifiedTime"] = {"type": "string"}
+    # The public API expresses memory in MB. The native quota is an int32 in GB,
+    # while measured usage can be a fractional GB.
+    memory = {"type": "integer", "format": "int64", "minimum": -1}
+    additions["Quota"] = {"properties": {"memorySize": memory}}
+    additions["QuotaUsage"] = {"properties": {"memorySize": {"type": "number", "minimum": 0}}}
+    limits = {"memorySize": memory}
+    for key in ("createSnapshotConcurrency", "pauseConcurrency", "createSandboxConcurrency", "resumeConcurrency"):
+        limits[key] = {"type": "integer", "format": "int32", "nullable": True}
+    additions["TeamQuotaInput"] = {"properties": limits}
+    # The current Team-key Sandbox gateway publishes a separate control interface
+    # from the RAM-signed POP catalog. Keep its request shapes tied to that service.
+    gateway = json.loads((OUTPUT.parents[2] / "specs/team-gateway-extensions.json").read_text())
+    for operation, params in gateway["queries"].items():
+        queries.setdefault(operation, {}).update(params)
+    for name, schema in gateway["schemas"].items():
+        if name in additions:
+            additions[name]["properties"].update(schema["properties"])
+        else:
+            additions[name] = schema
     return {"sourceSha256": SOURCE_SHA256,
             "sandboxMountSource": "https://help.aliyun.com/zh/agent-sandbox/append-mount-volume",
-            "queries": queries, "schemas": additions}
+            "queries": queries, "schemas": additions, "paths": gateway["paths"],
+            "optionalProperties": {"OSSVolumeConfig": ["endpoint"], "AgenticBucketVolumeConfig": ["endpoint"]},
+            "optionalTeamActions": ["CreateTemplate", "CreateApiKey", "ListApiKeys", "DescribeApiKey", "UpdateApiKey",
+                                    "ResetApiKey", "DeleteApiKey", "ListVolumes", "ListSnapshots"]}
 
 
 if __name__ == "__main__":

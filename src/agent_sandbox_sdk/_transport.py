@@ -20,6 +20,7 @@ from alibabacloud_tea_openapi.utils import Utils
 from darabonba.request import DaraRequest
 
 from ._common import UNSET
+from ._connection_options import http_options, send_control, send_control_async
 from ._native_schema import OPERATIONS
 
 
@@ -212,6 +213,7 @@ def _result(response: httpx.Response) -> tuple[int, dict[str, str], Any]:
 
 class Transport:
     def __init__(self, endpoint: str, credential: CredentialClient | None = None):
+        self.connection_options = None
         self._endpoint = _endpoint_url(endpoint)
         self._credential = CredentialClient() if credential is None else credential
 
@@ -233,22 +235,28 @@ class Transport:
         return httpx.Request(operation["method"], url, headers=outgoing, content=content), query_params
 
     def request(self, operation_id, *, path, query, body, headers, request_timeout):
-        request, query_params = self._prepare(operation_id, path, query, body, headers)
-        timeout = _client_timeout(request_timeout)
-        with _before_pop_send(operation_id):
-            with _credential_lookup():
-                credential = self._credential.get_credential()
-            _authorize(request, query_params, credential)
-        with httpx.Client(timeout=timeout, follow_redirects=False) as client:
-            return _result(client.send(request))
-
-    async def request_async(self, operation_id, *, path, query, body, headers, request_timeout):
-        request, query_params = self._prepare(operation_id, path, query, body, headers)
-        timeout = _client_timeout(request_timeout)
-        async with AsyncExitStack() as stack:
+        def send(limit):
+            request, query_params = self._prepare(operation_id, path, query, body, headers)
+            timeout = _client_timeout(limit)
             with _before_pop_send(operation_id):
                 with _credential_lookup():
-                    credential = await self._credential.get_credential_async()
+                    credential = self._credential.get_credential()
                 _authorize(request, query_params, credential)
-                client = await stack.enter_async_context(httpx.AsyncClient(timeout=timeout, follow_redirects=False))
-            return _result(await client.send(request))
+            with httpx.Client(timeout=timeout, follow_redirects=False, **http_options(self.connection_options)) as client:
+                return _result(client.send(request))
+
+        return send_control(operation_id, request_timeout, send)
+
+    async def request_async(self, operation_id, *, path, query, body, headers, request_timeout):
+        async def send(limit):
+            request, query_params = self._prepare(operation_id, path, query, body, headers)
+            timeout = _client_timeout(limit)
+            async with AsyncExitStack() as stack:
+                with _before_pop_send(operation_id):
+                    with _credential_lookup():
+                        credential = await self._credential.get_credential_async()
+                    _authorize(request, query_params, credential)
+                    client = await stack.enter_async_context(httpx.AsyncClient(timeout=timeout, follow_redirects=False, **http_options(self.connection_options, asynchronous=True)))
+                return _result(await client.send(request))
+
+        return await send_control_async(operation_id, request_timeout, send)

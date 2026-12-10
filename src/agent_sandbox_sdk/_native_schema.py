@@ -777,3 +777,11 @@ NATIVE_INPUT_OVERRIDES = {'CreateApiKeyInput': {'type': 'object',
 
 OPERATIONS.update(_native_template_schema.OPERATIONS)
 SCHEMAS.update(_native_template_schema.SCHEMAS)
+
+# These two request fields explicitly accept null in the service documentation.
+for _name in ("CreateTemplateRuntimeConfig", "PublicUpdateTemplateRuntimeConfig"):
+    _fields = SCHEMAS[_name]["properties"]
+    NATIVE_INPUT_OVERRIDES[_name] = {
+        **SCHEMAS[_name],
+        "properties": {**_fields, "vpcBindings": {"anyOf": [_fields["vpcBindings"], {"type": "null"}]}},
+    }

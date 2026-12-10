@@ -1,7 +1,7 @@
 """Bind E2B's data clients locally to a single verified Sandbox connection."""
 
 import re
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from ipaddress import ip_address
 from types import SimpleNamespace
 from typing import Generic, Optional, TypeVar
@@ -22,6 +22,7 @@ from e2b.sandbox_sync.filesystem.filesystem import Filesystem
 from packaging.version import InvalidVersion, Version
 from pyqwest import Client as AsyncHTTPClient, SyncClient as SyncHTTPClient
 
+from ._connection_options import ConnectionOptions, active
 from ._models import SandboxConnectionInfo, SandboxConnectionResult
 
 
@@ -111,13 +112,15 @@ def _check_routing(origin: Optional[str], direct: Optional[str], sandbox_id: str
 class _DataConfig(ConnectionConfig):
     """Keep the E2B file-signing origin separate from its HTTP/RPC address."""
 
-    def __init__(self, *, origin: str, direct: Optional[str], domain: str, headers: dict[str, str]):
+    def __init__(self, *, origin: str, direct: Optional[str], domain: str, headers: dict[str, str], options: ConnectionOptions):
         super().__init__(
             domain=domain,
             debug=False,
             api_url=origin,
             sandbox_url=origin,
             extra_sandbox_headers=headers,
+            api_headers={"User-Agent": options.api_headers["user-agent"]} if "user-agent" in options.api_headers else None,
+            request_timeout=options.request_timeout, logger=options.logger, proxy=options.proxy,
         )
         # E2B's constructor reads E2B_API_KEY when omitted. This private config
         # never makes control calls or retains that unrelated credential.
@@ -167,6 +170,7 @@ class _Binding(Generic[_Native]):
     direct_url: Optional[str]
     port_route_confirmed: bool
     missing: tuple[str, ...]
+    options: ConnectionOptions
 
 
 class _DataMethods(Generic[_Native]):
@@ -181,11 +185,21 @@ class _DataMethods(Generic[_Native]):
         envd_version: Optional[str] = None,
         envd_url: Optional[str] = None,
         envd_direct_url: Optional[str] = None,
+        options: Optional[ConnectionOptions] = None,
+        require_envd_auth: Optional[bool] = None,
     ) -> None:
         """Swap complete snapshots on reconnect; existing native subobjects keep theirs."""
         if not isinstance(connection, SandboxConnectionResult):
             raise TypeError("connection must be a POP SandboxConnectionResult")
+        settings = options or active(getattr(getattr(self, "_client", None), "_connection_defaults", None))
+        if require_envd_auth is not None:
+            settings = replace(settings, require_envd_auth=require_envd_auth)
         sandbox = connection.sandbox
+        if require_envd_auth is None and sandbox.extra_fields.get("secure") is False:
+            settings = replace(settings, require_envd_auth=False)
+        envd_url = settings.envd_url or envd_url
+        envd_direct_url = settings.envd_direct_url or envd_direct_url
+        envd_version = envd_version or settings.envd_version
         token = sandbox.access_token
         issued_version = sandbox.extra_fields.get("envdVersion")
         if issued_version is not None and envd_version is not None and issued_version != envd_version:
@@ -200,10 +214,12 @@ class _DataMethods(Generic[_Native]):
         sandbox_id = sandbox.sandbox_id
         domain = sandbox.domain if _header_text(sandbox.domain) else ""
         port_route_confirmed = _check_routing(origin, direct, sandbox_id, domain)
+        if _header_text(sandbox_id) and _header_text(domain) and _REGIONAL_DOMAIN.fullmatch(domain.lower()):
+            port_route_confirmed = True
         missing = tuple(
             key for key, available in (
                 ("sandbox_id", _header_text(sandbox_id)),
-                ("access_token", _header_text(token)),
+                ("access_token", _header_text(token) or not settings.require_envd_auth),
                 ("envd_version", version is not None),
                 ("envd_url", origin is not None),
             ) if not available
@@ -213,11 +229,14 @@ class _DataMethods(Generic[_Native]):
             headers = {
                 "E2b-Sandbox-Id": sandbox_id,
                 "E2b-Sandbox-Port": str(ConnectionConfig.envd_port),
-                "X-Access-Token": token,
             }
+            if _header_text(token):
+                headers["X-Access-Token"] = token
+            else:
+                token = None
             # E2B otherwise reads its default domain from the process environment.
             config = _DataConfig(origin=origin, direct=direct, domain=domain or urlsplit(origin).hostname,
-                                 headers=headers)
+                                 headers=headers, options=settings)
             native = self._native_type(
                 sandbox_id=sandbox_id,
                 sandbox_domain=domain,
@@ -229,7 +248,7 @@ class _DataMethods(Generic[_Native]):
             _configure_regional_streams(native, origin)
 
         self._binding = _Binding(
-            connection, sandbox, control_team_id, native, origin, direct, port_route_confirmed, missing
+            connection, sandbox, control_team_id, native, origin, direct, port_route_confirmed, missing, settings
         )
 
     @property
