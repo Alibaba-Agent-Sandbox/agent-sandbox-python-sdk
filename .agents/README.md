@@ -10,7 +10,8 @@
 | Optional control receipt values and method return fields | [Decision](notes/implemented/feature/2026-12-07-control-receipts-and-method-returns.md), [verification](evidence/verify/2026-12-07-control-receipts-and-method-returns.md) |
 | Per-field input and output lists in the migration table | [Decision](notes/implemented/process/2026-12-07-migration-parameter-lists.md), [checks](evidence/verify/2026-12-07-migration-parameter-lists.md) |
 | December SDK user guide by method, argument and result | [Decision](notes/implemented/process/2026-12-07-public-method-guide-target.md), [checks](evidence/verify/2026-12-07-public-method-guide-target.md) |
-| Early release-branch guides and distribution license | [Decision](notes/implemented/process/2026-12-07-release-usage-review.md), [branch-specific checks](evidence/verify/2026-12-07-release-usage-review.md) |
+| Release-branch guides, distribution license and migration | [Decision](notes/implemented/process/2026-12-07-release-usage-review.md), [checks](evidence/verify/2026-12-07-release-usage-review.md) |
+| Preview-to-0.0.1 compatibility table final review | [Decision](notes/implemented/feature/2026-12-10-compat-final-review.md), [checks](evidence/verify/2026-12-10-compat-final-review.md) |
 | Release-branch user guides and migration by Python method | [Decision](notes/implemented/process/2026-12-07-public-method-guide-release.md), [checks](evidence/verify/2026-12-07-public-method-guide-release.md) |
 | Single-table migration guide for SDK callers | [Decision](notes/implemented/process/2026-12-07-upgrade-single-table.md), [checks](evidence/verify/2026-12-07-upgrade-single-table.md) |
 | Public Python fields, accepted values and return shapes when upgrading | [Decision](notes/implemented/process/2026-12-07-migration-field-review.md), [checks](evidence/verify/2026-12-07-migration-field-review.md), [operation inventory](evidence/verify/2026-12-07-migration-field-review.json) |
