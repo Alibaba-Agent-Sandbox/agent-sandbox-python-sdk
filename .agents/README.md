@@ -2,6 +2,7 @@
 
 | Task | Current entry |
 | --- | --- |
+| Control resources in this release | [Scope and verification criteria](notes/implemented/feature/2026-12-10-sdk-control-scope.md) |
 | Multi-size error handling and example | [Decision](notes/implemented/feature/2026-12-10-profile-errors-and-example.md) |
 | Regional control fields and client error handling | [Decision](notes/implemented/feature/2026-12-10-regional-contract-and-client-errors.md) |
 | Matching the Python and Go user guides | [Documentation decision](notes/implemented/process/2026-12-10-sdk-guide-parity.md) |
@@ -28,7 +29,7 @@
 | 二代模板 CRUD、沙箱来源及回执、入站和出站 VPC | [实现决定](notes/implemented/feature/2026-12-07-gen2-preview-templates.md) |
 | 杭州 preview 安装包的 92 项逐方法验收 | [验收范围](notes/implemented/process/2026-12-07-preview-method-acceptance.md) |
 | Simplify the preview POP signer and model conversion | [Decision](notes/implemented/process/2026-12-07-preview-control-cleanup.md) |
-| Preview method inputs, real sync and async outputs, and warm-pool null handling | [decision](notes/implemented/feature/2026-12-05-preview-live-methods.md) |
+| Preview method inputs and observed sync and async outputs | [decision](notes/implemented/feature/2026-12-05-preview-live-methods.md) |
 | One public Python control contract on the current service | [Decision](notes/implemented/feature/2026-12-05-preview-canonical-control.md) |
 | Python names for Sandbox connection, detail and list fields | [Decision](notes/implemented/feature/2026-12-05-preview-sandbox-response-names.md) |
 | Find a preview method by task or Python object | [Index decision](notes/implemented/process/2026-12-04-preview-method-directory.md) |
