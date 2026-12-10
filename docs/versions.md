@@ -65,7 +65,6 @@
 出参
 
 - 新增
-  - `sb.result.sandbox.snapshot_id`（可缺，`str`）源快照 ID。
   - `sb.result.sandbox.pause_mode`（暂停完成后可返回，`str`）`full` 表示同时保存内存和文件系统，`filesystem` 表示仅保存文件系统。
   - `sb.result.sandbox.resource_tags`（可缺，`list[ResourceTagInfo]`）实例的资源标签。
     - `tag_key`（每项必返，`str`）标签键。
@@ -116,7 +115,6 @@
 
 - 新增
   - `sb.result.sandbox.template_name`（可缺，`str`）模板名称。
-  - `sb.result.sandbox.snapshot_id`（可缺，`str`）源快照 ID。
   - `sb.result.sandbox.pause_mode`（暂停完成后可返回，`str`）`full` 表示同时保存内存和文件系统，`filesystem` 表示仅保存文件系统。
   - `sb.result.sandbox.resource_tags`（可缺，`list[ResourceTagInfo]`）实例的资源标签。
     - `tag_key`（每项必返，`str`）标签键。
@@ -174,7 +172,6 @@
 
 - 新增
   - `info.template_name`（可缺，`str`）模板名称。
-  - `info.snapshot_id`（可缺，`str`）源快照 ID。
   - `info.pause_mode`（暂停完成后可返回，`str`）`full` 表示同时保存内存和文件系统，`filesystem` 表示仅保存文件系统。
   - `info.resource_tags`（可缺，`list[ResourceTagInfo]`）实例的资源标签。
     - `tag_key`（每项必返，`str`）标签键。
@@ -225,7 +222,6 @@
 出参
 
 - 新增
-  - `item.snapshot_id`（可缺，`str`）源快照 ID。
   - `item.pause_mode`（暂停完成后可返回，`str`）`full` 表示同时保存内存和文件系统，`filesystem` 表示仅保存文件系统。
   - `item.resource_tags`（可缺，`list[ResourceTagInfo]`）实例的资源标签。
     - `tag_key`（每项必返，`str`）标签键。
@@ -243,7 +239,7 @@
   - **`item.extra_fields["memoryMB"]`（原可缺，`int | None`）原始内存容量，单位为 MiB。**
   - **`item.extra_fields["diskSizeMB"]`（原可缺，`int | None`）原始磁盘容量，单位为 MiB。**
 - 调整
-  - `item.template_name`（可缺，`str`）preview 按 `template_id` 筛选并核实来源后，可返回模板的公开名称。0.0.1 使用服务返回的名称。
+  - `item.template_name`（可缺，`str`）preview 按 `template_id` 筛选并核实来源后，可返回模板的公开名称。0.0.1 在未指定模板 ID 时也可返回服务提供的名称。
   - `page.max_results`（必返，`int`）preview 按 `template_id` 筛选时返回本次请求的页上限。0.0.1 每页均返回，1–100，默认 20。
   - `item.sandbox_id`（必返，`str`）两版成功时均返回实例 ID。0.0.1 的类型标注从 `str | UnsetType` 收紧为 `str`。
   - `page.code`　`None` → `str`（必返）。
@@ -374,14 +370,14 @@
 - 新增
   - `client_token`（选填，非空 `str`）创建请求的去重标识。服务支持时，有效期为首次受理后 24 小时。
 - 删除
-  - **`build_config["registry_type"]`（原选填，str）0.0.1 的源镜像配置移除此字段。**
-  - **`build_config["acr_instance_id"]`（原选填，str）0.0.1 移除指定源 ACR 企业版实例 ID 的参数。**
-  - **`build_config["copy"]`（原选填，TemplateImageCopyConfig）0.0.1 移除镜像复制目标配置。**
-  - **`build_config["copy"]["enabled"]`（原必填，bool）随复制配置移除。是否启用复制。**
-  - **`build_config["copy"]["image"]`（原选填，str）随复制配置移除。目标镜像地址。**
-  - **`build_config["copy"]["registry_type"]`（原选填，str）随复制配置移除。目标仓库类型。**
-  - **`build_config["copy"]["acr_instance_id"]`（原选填，str）随复制配置移除。目标 ACR 企业版实例 ID。**
-  - **`build_config["copy"]["registry_config"]`（原选填，TemplateCopyRegistryConfig）随复制配置移除。目标认证、TLS 和 VPC 配置。**
+  - **`build_config["registry_type"]`（原选填，`str`）0.0.1 的源镜像配置移除此字段。**
+  - **`build_config["acr_instance_id"]`（原选填，`str`）0.0.1 移除指定源 ACR 企业版实例 ID 的参数。**
+  - **`build_config["copy"]`（原选填，`TemplateImageCopyConfig`）0.0.1 移除镜像复制目标配置。**
+  - **`build_config["copy"]["enabled"]`（原必填，`bool`）随复制配置移除。是否启用复制。**
+  - **`build_config["copy"]["image"]`（原选填，`str`）随复制配置移除。目标镜像地址。**
+  - **`build_config["copy"]["registry_type"]`（原选填，`str`）随复制配置移除。目标仓库类型。**
+  - **`build_config["copy"]["acr_instance_id"]`（原选填，`str`）随复制配置移除。目标 ACR 企业版实例 ID。**
+  - **`build_config["copy"]["registry_config"]`（原选填，`TemplateCopyRegistryConfig`）随复制配置移除。目标认证、TLS 和 VPC 配置。**
 
 
 出参
@@ -451,7 +447,7 @@
 - 新增
   - `result.template.qos`（普通模板必返，`str`）套餐，取 `economy`、`default` 或 `performance`。
 - 删除
-  - **`result.template.build_config.acr_instance_id`（原可缺，str）0.0.1 移除此类型化字段。preview 在服务返回时提供源 ACR 企业版实例 ID。**
+  - **`result.template.build_config.acr_instance_id`（原可缺，`str`）0.0.1 移除此类型化字段。preview 在服务返回时提供源 ACR 企业版实例 ID。**
 - 调整
   - `result.template.team_id`（必返，`str`）两版成功时均返回Team ID。0.0.1 的类型标注从 `str | UnsetType` 收紧为 `str`。
   - `result.template.template_id`（必返，`str`）preview 的普通模板回执返回传入的 ID。用任一成员 ID 查询多规格模板时，回执返回默认档真实 ID。**0.0.1 在历史模板缺少不透明 ID 时返回模板名。**
@@ -475,7 +471,7 @@
 入参
 
 - 删除
-  - **`prefix`（原选填，str）0.0.1 的列表参数移除名称前缀。0.0.1 可以逐页按服务返回的模板名自行筛选。原 preview 多规格模板按创建时的公开名称匹配。各档在服务中的名称可能不同。**
+  - **`prefix`（原选填，`str`）preview 可按公开名称前缀筛选，区分大小写。0.0.1 移除此入参，可以逐页按服务返回的模板名自行筛选。原 preview 多规格模板各档在服务中的名称可能与创建时的公开名称不同。**
 - 调整
   - **`next_token`（选填，`str | None`）两版的分页游标不保证通用。**
 
@@ -484,7 +480,7 @@
 - 新增
   - `item.qos`（普通模板必返，`str`）套餐，取 `economy`、`default` 或 `performance`。
 - 删除
-  - **`item.build_config.acr_instance_id`（原可缺，str）0.0.1 移除此类型化字段。preview 在服务返回时提供源 ACR 企业版实例 ID。**
+  - **`item.build_config.acr_instance_id`（原可缺，`str`）0.0.1 移除此类型化字段。preview 在服务返回时提供源 ACR 企业版实例 ID。**
 - 调整
   - `page.code`（`str | None`，缺省为 `None`）preview 有值时只接受 `"200"`。**0.0.1 不限定成功业务码的具体字符串。**
   - `item.team_id`（必返，`str`）两版成功时均返回Team ID。0.0.1 的类型标注从 `str | UnsetType` 收紧为 `str`。
@@ -509,16 +505,16 @@
 - 新增
   - `qos`（选填，`str | None`）仅普通模板可传，须单独更新。取 `economy`、`default` 或 `performance`。`None` 恢复使用 Team 的套餐。
 - 删除
-  - **`build_config["registry_type"]`（原选填，str）0.0.1 的源镜像配置移除此字段。**
-  - **`build_config["acr_instance_id"]`（原选填，str）0.0.1 移除指定源 ACR 企业版实例 ID 的参数。**
-  - **`build_config["copy"]`（原选填，TemplateImageCopyUpdateConfig）0.0.1 移除镜像复制目标配置。**
-  - **`build_config["copy"]["enabled"]`（原选填，bool）随复制配置移除。是否启用复制。**
-  - **`build_config["copy"]["image"]`（原选填，str）随复制配置移除。目标镜像地址。**
-  - **`build_config["copy"]["registry_type"]`（原选填，str）随复制配置移除。目标仓库类型。**
-  - **`build_config["copy"]["acr_instance_id"]`（原选填，str）随复制配置移除。目标 ACR 企业版实例 ID。**
-  - **`build_config["copy"]["registry_config"]`（原选填，TemplateCopyRegistryConfig）随复制配置移除。目标认证、TLS 和 VPC 配置。**
-  - **`build_config["os_type"]`（原选填，str）0.0.1 只在创建时接受操作系统类型。**
-  - **`plan`（原选填，str）0.0.1 移除此订阅计划字段。使用 QoS 时按目标接口选择取值。**
+  - **`build_config["registry_type"]`（原选填，`str`）0.0.1 的源镜像配置移除此字段。**
+  - **`build_config["acr_instance_id"]`（原选填，`str`）0.0.1 移除指定源 ACR 企业版实例 ID 的参数。**
+  - **`build_config["copy"]`（原选填，`TemplateImageCopyUpdateConfig`）0.0.1 移除镜像复制目标配置。**
+  - **`build_config["copy"]["enabled"]`（原选填，`bool`）随复制配置移除。是否启用复制。**
+  - **`build_config["copy"]["image"]`（原选填，`str`）随复制配置移除。目标镜像地址。**
+  - **`build_config["copy"]["registry_type"]`（原选填，`str`）随复制配置移除。目标仓库类型。**
+  - **`build_config["copy"]["acr_instance_id"]`（原选填，`str`）随复制配置移除。目标 ACR 企业版实例 ID。**
+  - **`build_config["copy"]["registry_config"]`（原选填，`TemplateCopyRegistryConfig`）随复制配置移除。目标认证、TLS 和 VPC 配置。**
+  - **`build_config["os_type"]`（原选填，`str`）0.0.1 只在创建时接受操作系统类型。**
+  - **`plan`（原选填，`str`）0.0.1 移除此订阅计划字段。使用 QoS 时按目标接口选择取值。**
 - 调整
   - `template_id`（必填，`str`）preview 需要 `sandbox:GetTemplate` 和 `sandbox:UpdateTemplate`，操作多规格模板还需 `sandbox:ListTemplates`。0.0.1 只需 `sandbox:UpdateTemplate`，按传入的 ID 操作单个模板。 **更新 Layer 模板时，异常由 `PreviewUnsupportedError` 改为 `CloudApiError`。**
   - `runtime_config`（选填，`dict | None`）可传 `None` 恢复整组默认配置，也可单独清除下列字段。
@@ -938,13 +934,13 @@
 - 新增
   - `qos`（选填，`str`）团队套餐，取 `economy`、`default` 或 `performance`。
 - 删除
-  - **`plan`（原选填，str）0.0.1 移除 eco、std、pro、ent 的订阅计划参数。迁移时按目标合同选择 QoS 值。**
+  - **`plan`（原选填，`str`）0.0.1 移除 eco、std、pro、ent 的订阅计划参数。迁移时按目标合同选择 QoS 值。**
 
 
 出参
 
 - 删除
-  - **`result.team.plan`（原可缺，str）0.0.1 的团队对象移除原始订阅计划。**
+  - **`result.team.plan`（原可缺，`str`）0.0.1 的团队对象移除原始订阅计划。**
 - 调整
   - `result.team.qos`（可缺，`str`）团队套餐。preview 遇到 `eco`、`std`、`pro`、`ent` 时返回 `UNSET`。0.0.1 有值时取 `economy`、`default` 或 `performance`。
   - `result.code`　`str | None` → `str`（必返）。preview 有值时只接受 `"200"`。**0.0.1 不限定成功业务码的具体字符串。**
@@ -964,7 +960,7 @@
   - `result.team.extra_fields`（`dict[str, Any]`）可读取团队对象内额外返回的字段。preview 在此处返回 `{}`。
 
 - 删除
-  - **`result.team.plan`（原可缺，str）0.0.1 的团队对象移除原始订阅计划。**
+  - **`result.team.plan`（原可缺，`str`）0.0.1 的团队对象移除原始订阅计划。**
 - 调整
   - `result.team.qos`（可缺，`str`）团队套餐。preview 遇到 `eco`、`std`、`pro`、`ent` 时返回 `UNSET`。0.0.1 有值时取 `economy`、`default` 或 `performance`。
   - `result.code`　`str | None` → `str`（必返）。preview 有值时只接受 `"200"`。**0.0.1 不限定成功业务码的具体字符串。**
@@ -982,14 +978,14 @@
 - 新增
   - `qos`（选填，`str`）按团队套餐筛选，取 `economy`、`default` 或 `performance`。
 - 删除
-  - **`plan`（原选填，str）0.0.1 移除 eco、std、pro、ent 的订阅计划参数。迁移时按目标合同选择 QoS 值。**
+  - **`plan`（原选填，`str`）0.0.1 移除 eco、std、pro、ent 的订阅计划参数。迁移时按目标合同选择 QoS 值。**
 - 调整
   - `next_token`（选填，`str | None`）**升级后须使用本版返回的游标。** preview 最多支持 10,000 页。
 
 出参
 
 - 删除
-  - **`item.plan`（原可缺，str）0.0.1 的团队对象移除原始订阅计划。**
+  - **`item.plan`（原可缺，`str`）0.0.1 的团队对象移除原始订阅计划。**
   - **`pages.last_metadata.envelope_fields["pageNumber"]`（`int`）页码。**
   - **`pages.last_metadata.envelope_fields["pageSize"]`（`int`）每页数量。**
   - **`pages.last_metadata.envelope_fields["total"]`（`int`）总数。**
@@ -1011,13 +1007,13 @@
 - 新增
   - `qos`（选填，`str`）团队套餐，取 `economy`、`default` 或 `performance`。
 - 删除
-  - **`plan`（原选填，str）0.0.1 移除 eco、std、pro、ent 的订阅计划参数。迁移时按目标合同选择 QoS 值。**
+  - **`plan`（原选填，`str`）0.0.1 移除 eco、std、pro、ent 的订阅计划参数。迁移时按目标合同选择 QoS 值。**
 
 
 出参
 
 - 删除
-  - **`result.team.plan`（原可缺，str）0.0.1 的团队对象移除原始订阅计划。**
+  - **`result.team.plan`（原可缺，`str`）0.0.1 的团队对象移除原始订阅计划。**
 - 调整
   - `result.team.qos`（可缺，`str`）团队套餐。preview 遇到 `eco`、`std`、`pro`、`ent` 时返回 `UNSET`。0.0.1 有值时取 `economy`、`default` 或 `performance`。
   - `result.code`　`str | None` → `str`（必返）。preview 有值时只接受 `"200"`。**0.0.1 不限定成功业务码的具体字符串。**
@@ -1047,7 +1043,7 @@
 出参
 
 - 删除
-  - **`result.api_key.team_plan`（原可缺，str）0.0.1 移除此类型化字段。preview 在服务返回时提供Key 所属团队的原始订阅计划。**
+  - **`result.api_key.team_plan`（原可缺，`str`）0.0.1 移除此类型化字段。preview 在服务返回时提供 Key 所属团队的原始订阅计划。**
 - 调整
   - `result.api_key.team_qos`（可缺，`str`）所属团队的套餐。preview 遇到 `eco`、`std`、`pro`、`ent` 时返回 `UNSET`。0.0.1 有值时取 `economy`、`default` 或 `performance`。
   - **`result.api_key.team_id`（`str`）所属 Team ID，必返 → 可缺。**
@@ -1069,7 +1065,7 @@
 出参
 
 - 删除
-  - **`result.api_key.team_plan`（原可缺，str）0.0.1 移除此类型化字段。preview 在服务返回时提供Key 所属团队的原始订阅计划。**
+  - **`result.api_key.team_plan`（原可缺，`str`）0.0.1 移除此类型化字段。preview 在服务返回时提供 Key 所属团队的原始订阅计划。**
 - 调整
   - `result.api_key.team_qos`（可缺，`str`）所属团队的套餐。preview 遇到 `eco`、`std`、`pro`、`ent` 时返回 `UNSET`。0.0.1 有值时取 `economy`、`default` 或 `performance`。
   - **`result.api_key.team_id`（`str`）所属 Team ID，必返 → 可缺。**
@@ -1092,7 +1088,7 @@
 出参
 
 - 删除
-  - **`item.team_plan`（原可缺，str）0.0.1 移除此类型化字段。preview 在服务返回时提供Key 所属团队的原始订阅计划。**
+  - **`item.team_plan`（原可缺，`str`）0.0.1 移除此类型化字段。preview 在服务返回时提供 Key 所属团队的原始订阅计划。**
   - **`pages.last_metadata.envelope_fields["pageNumber"]`（`int`）页码。**
   - **`pages.last_metadata.envelope_fields["pageSize"]`（`int`）每页数量。**
   - **`pages.last_metadata.envelope_fields["total"]`（`int`）总数。**
@@ -1118,7 +1114,7 @@
 出参
 
 - 删除
-  - **`result.api_key.team_plan`（原可缺，str）0.0.1 移除此类型化字段。preview 在服务返回时提供Key 所属团队的原始订阅计划。**
+  - **`result.api_key.team_plan`（原可缺，`str`）0.0.1 移除此类型化字段。preview 在服务返回时提供 Key 所属团队的原始订阅计划。**
 - 调整
   - `result.api_key.team_qos`（可缺，`str`）所属团队的套餐。preview 遇到 `eco`、`std`、`pro`、`ent` 时返回 `UNSET`。0.0.1 有值时取 `economy`、`default` 或 `performance`。
   - **`result.api_key.team_id`（`str`）所属 Team ID，必返 → 可缺。**
@@ -1141,7 +1137,7 @@
 出参
 
 - 删除
-  - **`result.api_key.team_plan`（原可缺，str）0.0.1 移除此类型化字段。preview 在服务返回时提供Key 所属团队的原始订阅计划。**
+  - **`result.api_key.team_plan`（原可缺，`str`）0.0.1 移除此类型化字段。preview 在服务返回时提供 Key 所属团队的原始订阅计划。**
 - 调整
   - `result.api_key.team_qos`（可缺，`str`）所属团队的套餐。preview 遇到 `eco`、`std`、`pro`、`ent` 时返回 `UNSET`。0.0.1 有值时取 `economy`、`default` 或 `performance`。
   - **`result.api_key.team_id`（`str`）所属 Team ID，必返 → 可缺。**
@@ -1238,7 +1234,7 @@
 出参
 
 - 删除
-  - **`result.volume.user_id`（原可缺，str）0.0.1 移除此类型化字段。preview 在服务返回时提供卷所属用户的 ID。**
+  - **`result.volume.user_id`（原可缺，`str`）0.0.1 移除此类型化字段。preview 在服务返回时提供卷所属用户的 ID。**
 - 调整
   - `result.volume.oss_volume_config` 返回该配置时
     - `endpoint`（`str`）可缺 → 必返。
@@ -1262,7 +1258,7 @@
 出参
 
 - 删除
-  - **`result.volume.user_id`（原可缺，str）0.0.1 移除此类型化字段。preview 在服务返回时提供卷所属用户的 ID。**
+  - **`result.volume.user_id`（原可缺，`str`）0.0.1 移除此类型化字段。preview 在服务返回时提供卷所属用户的 ID。**
 - 调整
   - `result.volume.oss_volume_config` 返回该配置时
     - `endpoint`（`str`）可缺 → 必返。
@@ -1286,7 +1282,7 @@
 出参
 
 - 删除
-  - **`item.user_id`（原可缺，str）0.0.1 移除此类型化字段。preview 在服务返回时提供卷所属用户的 ID。**
+  - **`item.user_id`（原可缺，`str`）0.0.1 移除此类型化字段。preview 在服务返回时提供卷所属用户的 ID。**
 - 调整
   - `page.code`（`str | None`，缺省为 `None`）preview 有值时只接受 `"200"`。**0.0.1 不限定成功业务码的具体字符串。**
   - **`item.team_id`（`str`）必返 → 可缺。**
@@ -1318,7 +1314,7 @@
 出参
 
 - 删除
-  - **`result.volume.user_id`（原可缺，str）0.0.1 移除此类型化字段。preview 在服务返回时提供卷所属用户的 ID。**
+  - **`result.volume.user_id`（原可缺，`str`）0.0.1 移除此类型化字段。preview 在服务返回时提供卷所属用户的 ID。**
 - 调整
   - `result.volume.oss_volume_config` 返回该配置时
     - `endpoint`（`str`）可缺 → 必返。
