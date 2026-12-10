@@ -9,3 +9,5 @@ A control result, page, or error exposes the request ID of the HTTP exchange tha
 Regenerate the public types with `python scripts/generate_control_sdk.py`. Run the installed-wheel tests and `python scripts/check_docs.py`. The matching Go module compares field locations, nested types, public call bindings and the data method signatures with this SDK.
 
 An existing Layer template can receive an update through the ordinary template method. The service decides the outcome. An authorization rejection carries the ID of the attempted write. The direct physical-resource path accepts the same fields.
+
+The Python 3.12 wheel job runs the matching Go revision’s control and data checks against this checkout and the installed wheel. The installed-wheel tests enumerate all public resource callables, distinguish template and sandbox helpers, and check each control’s request timeout and headers. When changing a shared contract, pin the reviewed counterpart commit in each workflow.

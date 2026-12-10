@@ -33,3 +33,21 @@ jobs:
             https://api.aliyun.com/meta/v1/products/Sandbox/versions/2026-08-20/api-docs.json -o "$catalog"
           .venv/bin/python -I tests/live/check_pop_catalog.py "$catalog"
           python scripts/project_native_templates.py "$catalog" --check
+      - name: Check out the matching Go SDK
+        if: matrix.python == '3.12'
+        uses: actions/checkout@v4
+        with:
+          repository: Alibaba-Agent-Sandbox/agent-sandbox-go-sdk
+          ref: 27b68ff7cc482d7d07c3e0a5502bc6101abaa1f2
+          path: .ci-go-contract
+          persist-credentials: false
+      - uses: actions/setup-go@v5
+        if: matrix.python == '3.12'
+        with:
+          go-version: '1.25.x'
+          cache: false
+      - name: Compare public resource and data methods with Go
+        if: matrix.python == '3.12'
+        run: |
+          .venv/bin/python -I .ci-go-contract/scripts/check_python_parity.py "$GITHUB_WORKSPACE"
+          .venv/bin/python -I .ci-go-contract/scripts/check_data_parity.py
