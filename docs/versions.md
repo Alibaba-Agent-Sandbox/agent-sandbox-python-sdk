@@ -65,7 +65,6 @@
 出参
 
 - 新增
-  - `sb.result.sandbox.template_name`（可缺，`str`）模板名称。
   - `sb.result.sandbox.snapshot_id`（可缺，`str`）源快照 ID。
   - `sb.result.sandbox.pause_mode`（暂停完成后可返回，`str`）`full` 表示同时保存内存和文件系统，`filesystem` 表示仅保存文件系统。
   - `sb.result.sandbox.resource_tags`（可缺，`list[ResourceTagInfo]`）实例的资源标签。
@@ -84,6 +83,7 @@
   - **`sb.result.sandbox.extra_fields["memoryMB"]`（原可缺，`int | None`）原始内存容量，单位为 MiB。**
   - **`sb.result.sandbox.extra_fields["diskSizeMB"]`（原可缺，`int | None`）原始磁盘容量，单位为 MiB。**
 - 调整
+  - `sb.result.sandbox.template_name`（可缺，`str`）preview 从已核实的多规格模板创建时返回公开名称。0.0.1 使用服务回执提供的名称。
   - `sb`（必返，同步 `Sandbox`、异步 `AsyncSandbox`）创建时无需手填 envd 版本。preview 从连接回执中取得。0.0.1 在标准地域地址、有可用的同地域实例域名和实例令牌时尝试读取。**preview 的回执缺少版本时抛 `CloudResponseContractError`。0.0.1 读取不到版本时仍返回实例，使用 `commands`、`files`、`pty`、`is_running()`、`download_url()` 或 `upload_url()` 时抛 `DataConnectionUnavailable`。** 已确认端口域名时仍可用 `get_host(port)`。
   - `sb.result.code`　`str | None` → `str`（必返）。
   - `sb.result.message`　`str | None` → `str`（必返）。
@@ -94,7 +94,7 @@
   - `sb.result.sandbox.team_id`（必返，`str`）所属 Team ID。preview 可能缺失。
   - `sb.result.sandbox.on_timeout`（必返，`str`）preview 可能缺失。**除 `kill`、`pause` 外，还可返回 `pause_filesystem`。**
   - `sb.result.sandbox.auto_resume`（必返，`bool`）是否允许流量自动恢复完整暂停的实例。preview 可能缺失。
-  - **`sb.result.sandbox.template_id`（可缺，`str`）preview 可能返回模板名，0.0.1 返回模板 ID。**
+  - **`sb.result.sandbox.template_id`（可缺，`str`）preview 从已核实的多规格模板创建时返回默认档真实 ID，其他创建回执可能返回模板名。0.0.1 返回服务提供的模板 ID。**
   - `sb.result.sandbox.cpu`（可缺，`int | float`）vCPU 核数。**preview 只返回整数，0.0.1 也可返回小数。**
   - `sb.result.sandbox.memory_size`（可缺，`int`）内存容量，单位为 MB。preview 仅在原始容量能精确换算为 32 位整数 MB 时返回。
   - `sb.result.sandbox.disk_size`（可缺，`int`）磁盘容量，单位为 MB。preview 仅在原始容量能精确换算为 32 位整数 MB 时返回。
@@ -188,6 +188,7 @@
   - `info.api_metadata.envelope_fields["message"]`（必返，`str`）结果消息。
   - `info.api_metadata.envelope_fields["requestId"]`（必返，非空 `str`）请求 ID。
 - 删除
+  - **`info.volume_mounts`（原可缺，`list[SandboxVolumeMountInfo]`）：0.0.1 的实例查询结果移除此字段。preview 每项的 `name` 和 `path` 均为必返 `str`。**
   - **`info.extra_fields["alias"]`（原可缺，`str | int | None`）模板别名。**
   - **`info.extra_fields["clientID"]`（原可缺，`str | int | None`）客户端 ID。**
   - **`info.extra_fields["envdVersion"]`（原可缺，`str | int | None`）实例内的 envd 版本。**
@@ -213,19 +214,17 @@
 入参
 
 - 新增
-  - `template_id`（选填，非空 `str`）按模板 ID 筛选。
   - `resource_tags`（选填，`list[dict]`）按资源标签筛选。
     - `tag_key`（每项必填，`str`）标签键，至少 1 个字符。
     - `tag_value`（每项必填，`str`）标签值，可为空字符串。
 - 调整
+  - `template_id`（选填，非空 `str`）两版都可按模板 ID 筛选。preview 用 Team API Key 读取一页实例，并用 RAM 的 `sandbox:GetTemplate` 核对来源。传多规格模板成员 ID 时还需 `sandbox:ListTemplates`，可匹配同一模板其他档创建的实例。0.0.1 使用 RAM 凭据调用 `ListSandboxes`，按传入的模板 ID 过滤。
   - `state`（选填，`list[str]`）在 `running`、`paused`、`snapshotting`、`snapshot_failed`、`terminated` 外，新增 `pausing`、`resuming`、`pause_fail`、`resume_fail`。省略时，两版均包含仍可见的 `terminated` 记录。空列表 `[]` 在 preview 会报错，在 0.0.1 表示不限状态。
   - **`next_token`（选填，非空 `str` 或 `None`）0.0.1 不保证能续用 preview 的分页游标。**
 
 出参
 
 - 新增
-  - `page.max_results`（必返，`int`）本次分页采用的每页上限，1–100，默认 20。
-  - `item.template_name`（可缺，`str`）模板名称。
   - `item.snapshot_id`（可缺，`str`）源快照 ID。
   - `item.pause_mode`（暂停完成后可返回，`str`）`full` 表示同时保存内存和文件系统，`filesystem` 表示仅保存文件系统。
   - `item.resource_tags`（可缺，`list[ResourceTagInfo]`）实例的资源标签。
@@ -237,12 +236,15 @@
   - `item.idle_timeout`（可缺，`int`）显式设置的空闲时限，单位为秒。清除该设置后省略。
   - `item.paused_retention`（可缺，`int`）暂停后的保留时长，单位为秒。
 - 删除
+  - **`item.volume_mounts`（原可缺，`list[SandboxVolumeMountInfo]`）：0.0.1 的实例查询结果移除此字段。preview 每项的 `name` 和 `path` 均为必返 `str`。**
   - **`item.extra_fields["alias"]`（原可缺，`str | int | None`）模板别名。**
   - **`item.extra_fields["clientID"]`（原可缺，`str | int | None`）客户端 ID。**
   - **`item.extra_fields["envdVersion"]`（原可缺，`str | int | None`）实例内的 envd 版本。**
   - **`item.extra_fields["memoryMB"]`（原可缺，`int | None`）原始内存容量，单位为 MiB。**
   - **`item.extra_fields["diskSizeMB"]`（原可缺，`int | None`）原始磁盘容量，单位为 MiB。**
 - 调整
+  - `item.template_name`（可缺，`str`）preview 按 `template_id` 筛选并核实来源后，可返回模板的公开名称。0.0.1 使用服务返回的名称。
+  - `page.max_results`（必返，`int`）preview 按 `template_id` 筛选时返回本次请求的页上限。0.0.1 每页均返回，1–100，默认 20。
   - `item.sandbox_id`（必返，`str`）两版成功时均返回实例 ID。0.0.1 的类型标注从 `str | UnsetType` 收紧为 `str`。
   - `page.code`　`None` → `str`（必返）。
   - `page.message`　`None` → `str`（必返）。
@@ -251,7 +253,7 @@
   - `item.team_id`（必返，`str`）所属 Team ID。preview 可能缺失。
   - `item.on_timeout`（必返，`str`）preview 可能缺失。**除 `kill`、`pause` 外，还可返回 `pause_filesystem`。**
   - `item.auto_resume`（必返，`bool`）是否允许流量自动恢复完整暂停的实例。preview 可能缺失。
-  - **`item.template_id`（可缺，`str`）preview 可能返回模板名，0.0.1 返回模板 ID。**
+  - **`item.template_id`（可缺，`str`）preview 按多规格模板 ID 筛选并核实来源后返回默认档真实 ID。其余查询可能返回模板名。0.0.1 返回服务提供的模板 ID。**
   - `item.cpu`（可缺，`int | float`）vCPU 核数。**preview 只返回整数，0.0.1 也可返回小数。**
   - `item.memory_size`（可缺，`int`）内存容量，单位为 MB。preview 仅在原始容量能精确换算为 32 位整数 MB 时返回。
   - `item.disk_size`（可缺，`int`）磁盘容量，单位为 MB。preview 仅在原始容量能精确换算为 32 位整数 MB 时返回。
@@ -385,7 +387,6 @@
 出参
 
 - 新增
-  - `result.template.name`（必返，`str`）模板名称。
   - `result.template.team_id`（必返，`str`）所属 Team ID。
   - `result.template.resource_tags`（必返，`list[TemplateInfoResourceTagsItem]`）资源标签。没有标签时为 `[]`。
     - `tag_key`（每项必返，`str`）标签键。
@@ -429,6 +430,7 @@
       - `v_switch_id`（可缺，`str`）交换机 ID。
       - `security_group_id`（可缺，`str`）安全组 ID。
 - 调整
+  - `result.template.name`（必返，`str`）preview 在多规格模板回执中返回公开名称。0.0.1 的普通模板和 Layer 模板回执均返回名称。
   - `result.code`　`str | None` → `str`（必返）。preview 有值时只接受 `"200"`。**0.0.1 不限定成功业务码的具体字符串。**
   - `result.message`　`str | None` → `str`（必返）。
   - `result.request_id`　`str | None` → `str`（必返）。
@@ -439,6 +441,11 @@
 <td valign="top"><a id="sdk-template-get-info" name="sdk-template-get-info"></a><code>client.Template.get_info</code><br>【可能不兼容变更】</td>
 <td>
 
+入参
+
+- 调整
+  - `template_id`（必填，`str`）preview 查询普通模板需 `sandbox:GetTemplate`，查询多规格模板还需 `sandbox:ListTemplates`。0.0.1 用 `sandbox:GetTemplate` 查询指定 ID。
+
 出参
 
 - 新增
@@ -447,7 +454,7 @@
   - **`result.template.build_config.acr_instance_id`（原可缺，str）0.0.1 移除此类型化字段。preview 在服务返回时提供源 ACR 企业版实例 ID。**
 - 调整
   - `result.template.team_id`（必返，`str`）两版成功时均返回Team ID。0.0.1 的类型标注从 `str | UnsetType` 收紧为 `str`。
-  - `result.template.template_id`（必返，`str`）preview 成功时与入参 `template_id` 相同。**0.0.1 在历史模板缺少不透明 ID 时返回模板名。**
+  - `result.template.template_id`（必返，`str`）preview 的普通模板回执返回传入的 ID。用任一成员 ID 查询多规格模板时，回执返回默认档真实 ID。**0.0.1 在历史模板缺少不透明 ID 时返回模板名。**
   - `result.template.name`（`str`）模板名称，可缺 → 必返。
   - `result.template.resource_tags`（`list[TemplateInfoResourceTagsItem]`）标签列表，可缺 → 必返。无标签时为 `[]`。
   - `result.template.status`（`PublicTemplateStatusInfo`）可缺 → 必返，可以直接读取 `state`。
@@ -468,7 +475,7 @@
 入参
 
 - 删除
-  - **`prefix`（原选填，str）0.0.1 的列表参数移除名称前缀。需要同样筛选时逐页读取并按项目名称做区分大小写的前缀匹配。**
+  - **`prefix`（原选填，str）0.0.1 的列表参数移除名称前缀。0.0.1 可以逐页按服务返回的模板名自行筛选。原 preview 多规格模板按创建时的公开名称匹配。各档在服务中的名称可能不同。**
 - 调整
   - **`next_token`（选填，`str | None`）两版的分页游标不保证通用。**
 
@@ -513,7 +520,7 @@
   - **`build_config["os_type"]`（原选填，str）0.0.1 只在创建时接受操作系统类型。**
   - **`plan`（原选填，str）0.0.1 移除此订阅计划字段。使用 QoS 时按目标接口选择取值。**
 - 调整
-  - `template_id`（必填，`str`）preview 需要 `sandbox:GetTemplate` 和 `sandbox:UpdateTemplate`。0.0.1 只需后者。 **更新 Layer 模板时，异常由 `PreviewUnsupportedError` 改为 `CloudApiError`。**
+  - `template_id`（必填，`str`）preview 需要 `sandbox:GetTemplate` 和 `sandbox:UpdateTemplate`，操作多规格模板还需 `sandbox:ListTemplates`。0.0.1 只需 `sandbox:UpdateTemplate`，按传入的 ID 操作单个模板。 **更新 Layer 模板时，异常由 `PreviewUnsupportedError` 改为 `CloudApiError`。**
   - `runtime_config`（选填，`dict | None`）可传 `None` 恢复整组默认配置，也可单独清除下列字段。
     - `cpu`（选填，`int | float | None`）vCPU 核数，有值时须为正整数，如 `2` 或 `2.0`。
     - `memory_size`（选填，`int | None`）内存容量，至少 1 MB。
@@ -550,7 +557,6 @@
 出参
 
 - 新增
-  - `result.template.name`（必返，`str`）模板名称。
   - `result.template.team_id`（必返，`str`）所属 Team ID。
   - `result.template.resource_tags`（必返，`list[TemplateInfoResourceTagsItem]`）资源标签。没有标签时为 `[]`。
     - `tag_key`（每项必返，`str`）标签键。
@@ -594,7 +600,8 @@
       - `v_switch_id`（可缺，`str`）交换机 ID。
       - `security_group_id`（可缺，`str`）安全组 ID。
 - 调整
-  - `result.template.template_id`（必返，`str`）preview 成功时与入参 `template_id` 相同。**0.0.1 在历史模板缺少不透明 ID 时返回模板名。**
+  - `result.template.name`（必返，`str`）preview 在多规格模板回执中返回公开名称。0.0.1 的普通模板和 Layer 模板回执均返回名称。
+  - `result.template.template_id`（必返，`str`）preview 的普通模板回执返回传入的 ID。用任一成员 ID 更新多规格模板时，回执返回默认档真实 ID。**0.0.1 在历史模板缺少不透明 ID 时返回模板名。**
   - `result.code`　`str | None` → `str`（必返）。preview 有值时只接受 `"200"`。**0.0.1 不限定成功业务码的具体字符串。**
   - `result.message`　`str | None` → `str`（必返）。
   - `result.request_id`　`str | None` → `str`（必返）。
@@ -608,7 +615,7 @@
 入参
 
 - 调整
-  - `template_id`（必填，`str`）preview 需要 `sandbox:GetTemplate` 和 `sandbox:DeleteTemplate`。0.0.1 只需后者。
+  - `template_id`（必填，`str`）preview 需要 `sandbox:GetTemplate` 和 `sandbox:DeleteTemplate`，操作多规格模板还需 `sandbox:ListTemplates`。0.0.1 只需 `sandbox:DeleteTemplate`，按传入的 ID 操作单个模板。
 
 出参
 
@@ -1356,6 +1363,8 @@
 
 出参
 
+- 删除
+  - **0.0.1 的响应合同移除 preview 可从 `result.api_metadata.envelope_fields` 读取的 `success`（可缺，`bool`）和 `httpStatusCode`（可缺，`int`）。实际 HTTP 状态继续从 `result.api_metadata.status_code` 读取。**
 - 调整
   - `result.code`　`str | None` → `str`（必返）。preview 有值时只接受 `"200"`。**0.0.1 不限定成功业务码的具体字符串。**
   - `result.message`　`str | None` → `str`（必返）。
@@ -1369,6 +1378,8 @@
 
 出参
 
+- 删除
+  - **0.0.1 的响应合同移除 preview 可从 `result.api_metadata.envelope_fields` 读取的 `success`（可缺，`bool`）和 `httpStatusCode`（可缺，`int`）。实际 HTTP 状态继续从 `result.api_metadata.status_code` 读取。**
 - 调整
   - `result.code`　`str | None` → `str`（必返）。preview 有值时只接受 `"200"`。**0.0.1 不限定成功业务码的具体字符串。**
   - `result.message`　`str | None` → `str`（必返）。
@@ -1388,6 +1399,9 @@
 
 出参
 
+- 删除
+  - **`page.total_count`（原可缺，64 位 `int`）从 0.0.1 的分页结果中移除。**
+  - **`page.code`、`page.message`、`page.request_id`（原可缺，`str | None`）从 0.0.1 的分页结果中移除。该页的请求 ID 仍可从 `pages.last_metadata.request_id` 读取。**
 - 调整
   - **`item.team_id`（`str`）必返 → 可缺。**
 
