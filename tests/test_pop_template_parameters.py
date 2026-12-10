@@ -97,3 +97,38 @@ def test_template_build_os_and_update_omission(template_call):
         {"startCommand": None, "readyCommand": None, "steps": None},
         None,
     ]
+
+
+@pytest.mark.parametrize("use_async", [False, True], ids=["sync", "async"])
+def test_template_prefix_keeps_cursor_and_reads_extended_build_receipt(use_async, monkeypatch):
+    api = AgentSandbox(endpoint="https://sandbox.example.test")
+    calls = []
+    sample = json.loads((Path(__file__).parent / "fixtures/control_results.json").read_bytes())["ListTemplates"]["payload"]
+    base = sample["templates"][0]
+
+    def receive(action, *, query, **_):
+        assert action == "ListTemplates"
+        calls.append(dict(query))
+        if "nextToken" not in query:
+            return 200, {}, {**sample, "nextToken": "second", "templates": [{**base, "name": "app"}]}
+        row = {**base, "name": "App", "runtimeConfig": {"sandboxConfig": {"generation": 1}},
+               "buildConfig": {"copy": {"enabled": False, "registryType": "acr", "image": "image"},
+                               "envdInject": {"enabled": True}, "acrInstanceId": "source"}}
+        return 200, {}, {**sample, "templates":[row]}
+
+    monkeypatch.setattr(api._transport, "request", receive)
+    monkeypatch.setattr(api._transport, "request_async", AsyncMock(side_effect=receive))
+    pages = (api.AsyncTemplate if use_async else api.Template).list(team_id="t", prefix="App", max_results=1)
+    def read(pager):
+        return asyncio.run(pager.next_items()) if use_async else pager.next_items()
+    assert read(pages) == [] and pages.has_next
+    item, = read(pages)
+    assert pages.last_result.templates == [item] and not pages.has_next
+    assert item.build_config.copy.enabled is False and item.build_config.envd_inject.enabled is True
+    assert item.runtime_config.sandbox_config.generation == 1 and item.build_config.acr_instance_id == "source"
+    assert calls == [{"maxResults": 1}, {"maxResults": 1, "nextToken": "second"}]
+    resource = api.AsyncTemplate if use_async else api.Template
+    for opts in ({}, {"prefix": ""}):
+        page = resource.list(team_id="t", max_results=1, **opts)
+        first, = read(page)
+        assert first.name == "app" and page.has_next

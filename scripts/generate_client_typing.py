@@ -31,13 +31,14 @@ def client_stub(classes, runtime_source):
         method.name: method for action, method in classes["Sandbox"]
         if action not in {"CreateSandbox", "ListSandboxes"}
     }
-    basic = {"Any", "bool", "Dict", "float", "int", "List", "Literal", "Optional", "Self", "str",
+    basic = {"Logger", "Any", "bool", "Dict", "float", "int", "List", "Literal", "Optional", "Self", "str",
              "UnsetType", "Union", "CloudPaginator", "AsyncCloudPaginator"}
     models = {"SandboxConnectionResult"}
     for _, fn in classes["Sandbox"]:
         for annotation in (fn.returns, *(a.annotation for a in [*fn.args.args, *fn.args.kwonlyargs] if a.annotation)):
             models.update(n.id for n in ast.walk(annotation) if isinstance(n, ast.Name) and n.id not in basic)
     lines = [
+        "from logging import Logger",
         "from typing import Any, Coroutine, Dict, Generic, List, Literal, Optional, Protocol, TypeVar, Union, overload",
         "from typing_extensions import Self",
         "from alibabacloud_credentials.client import Client as CredentialClient  # type: ignore[import-untyped]",
@@ -53,8 +54,7 @@ def client_stub(classes, runtime_source):
         "_ResourceCall = TypeVar('_ResourceCall', covariant=True)",
         "_HandleCall = TypeVar('_HandleCall', covariant=True)", "",
         "class _Handle:",
-        "    def __init__(self, *, connection: SandboxConnectionResult, envd_version: str, envd_url: str,",
-        "                 envd_direct_url: Optional[str] = ...) -> None: ...",
+        "    def __init__(" + _constructor_arguments(next(n for n in nodes["_SandboxHandle"].body if getattr(n, "name", None) == "__init__")) + ") -> None: ...",
         "", "class _BoundOperation(Generic[_ResourceCall, _HandleCall]):",
         "    @overload",
         "    def __get__(self, instance: None, owner: type[_Handle], /) -> _ResourceCall: ...",

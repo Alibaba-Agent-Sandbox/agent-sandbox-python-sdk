@@ -57,9 +57,9 @@ def _public_headers(headers):
 
 def _metadata(status, headers, payload):
     lower = {key.lower(): value for key, value in headers.items()}
-    request_id = lower.get("x-acs-request-id", lower.get("x-request-id", UNSET))
-    if isinstance(payload, Mapping):
-        request_id = payload.get("requestId", payload.get("RequestId", request_id))
+    body = payload if isinstance(payload, Mapping) else {}
+    ids = (body.get("requestId"), body.get("RequestId"), lower.get("x-acs-request-id"), lower.get("x-request-id"))
+    request_id = next((value for value in ids if isinstance(value, str) and value.strip()), UNSET)
     return ApiMetadata(status_code=status, headers=_public_headers(headers), request_id=request_id)
 
 
@@ -353,7 +353,7 @@ def _result(action, response):
         obj = payload if isinstance(payload, Mapping) else {}
         raise CloudApiError(status_code=status, code=obj.get("code", obj.get("Code", UNSET)),
                             message=obj.get("message", obj.get("Message", "")),
-                            request_id=metadata.request_id, headers=headers, details=obj.get("details", UNSET),
+                            request_id=metadata.request_id, headers=headers, details=obj.get("details", obj.get("Details", UNSET)),
                             access_denied_detail=obj.get("accessDeniedDetail", obj.get("AccessDeniedDetail", UNSET)))
     schema_status = status
     if status == 201 and 201 not in op["responses"] and (action.startswith("Create") or action == "ConnectSandbox"):
@@ -361,7 +361,18 @@ def _result(action, response):
         schema_status = 200
     if schema_status not in op["responses"]:
         raise CloudResponseContractError("$.status", metadata)
-    failure = _violation(action, schema_status, payload)
+    if isinstance(payload, Mapping) and isinstance(metadata.request_id, str):
+        shape = _expanded(op["responses"][schema_status][1], op["namespace"])
+        if "requestId" in shape.get("properties", {}):
+            payload = {**payload, "requestId": metadata.request_id}
+    validation_payload = payload
+    if isinstance(payload, Mapping):
+        receipt = {key: payload[key] for key in ("success", "httpStatusCode", "ipWhitelist", "ipBlacklist") if key in payload}
+        if receipt:
+            metadata = replace(metadata, envelope_fields=_readonly(receipt))
+            declared = _expanded(op["responses"][schema_status][1], op["namespace"]).get("properties", {})
+            validation_payload = {key: value for key, value in payload.items() if key not in receipt or key in declared}
+    failure = _violation(action, schema_status, validation_payload)
     if failure:
         raise CloudResponseContractError(failure[0], metadata)
     model = getattr(models, op["responses"][schema_status][0])
@@ -372,6 +383,20 @@ def _result(action, response):
         metadata = replace(metadata, envelope_fields=_readonly(outer))
         return replace(getattr(result, _snake(member)), api_metadata=metadata)
     return result
+
+
+def _control_result(action, response, arguments):
+    try:
+        return _result(action, response)
+    except CloudResponseContractError as error:
+        if action == "CreateSandbox" and 200 <= response[0] < 300 and isinstance(response[2], Mapping):
+            row = response[2].get("sandbox")
+            if isinstance(row, Mapping) and row.get("teamId") == arguments["team_id"]:
+                sid = row.get("sandboxId")
+                if isinstance(sid, str) and re.fullmatch(r"[A-Za-z0-9](?:[A-Za-z0-9-]{0,61}[A-Za-z0-9])?", sid):
+                    if arguments.get("sandbox_id", UNSET) in (UNSET, sid):
+                        error.sandbox_id = sid
+        raise
 
 
 def _arguments(client, action, arguments):
@@ -389,13 +414,21 @@ def _sandbox_handle(cls, arguments, result):
 
 
 def invoke(cls, action, arguments):
+    if action in ("CreateSandbox", "ConnectSandbox"):
+        from ._connection_options import call_options
+        with call_options(cls._client, arguments):
+            return _invoke(cls, action, arguments)
+    return _invoke(cls, action, arguments)
+
+
+def _invoke(cls, action, arguments):
     client = cls._client
     options = _arguments(client, action, arguments)
     try:
         response = client._transport.request(action, **options)
     except httpx.TransportError as error:
         raise CloudApiError(message="Cloud request transport failed", cause=error) from None
-    result = _result(action, response)
+    result = _control_result(action, response, arguments)
     if action in _SANDBOX_CONNECTION_ACTIONS:
         sandbox = _sandbox_handle(cls, arguments, result)
         sandbox._discover_envd_version(options["request_timeout"])
@@ -404,13 +437,21 @@ def invoke(cls, action, arguments):
 
 
 async def invoke_async(cls, action, arguments):
+    if action in ("CreateSandbox", "ConnectSandbox"):
+        from ._connection_options import call_options
+        with call_options(cls._client, arguments):
+            return await _invoke_async(cls, action, arguments)
+    return await _invoke_async(cls, action, arguments)
+
+
+async def _invoke_async(cls, action, arguments):
     client = cls._client
     options = _arguments(client, action, arguments)
     try:
         response = await client._transport.request_async(action, **options)
     except httpx.TransportError as error:
         raise CloudApiError(message="Cloud request transport failed", cause=error) from None
-    result = _result(action, response)
+    result = _control_result(action, response, arguments)
     if action in _SANDBOX_CONNECTION_ACTIONS:
         sandbox = _sandbox_handle(cls, arguments, result)
         await sandbox._discover_envd_version(options["request_timeout"])

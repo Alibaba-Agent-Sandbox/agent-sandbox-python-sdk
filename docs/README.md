@@ -66,7 +66,7 @@ except CloudApiError as exc:
 
 使用 `client.Sandbox` 和 `client.Template` 管理实例和模板。`Team`、`ApiKey` 和 `Quota` 分别管理团队、团队凭据和配额。`Volume` 和 `Snapshot` 分别管理存储卷和快照。每组都提供对应的 `Async` 入口。[逐方法参数和返回值](control.md)
 
-参数使用下划线命名，如 `team_id`、`template_id`。只有标注可为空的参数才接受 `None`。每次调用可用 `request_timeout` 设置超时秒数，用 `api_headers` 添加请求头。
+参数使用下划线命名，如 `team_id`、`template_id`。只有标注可为空的参数才接受 `None`。客户端构造时可用 `request_timeout` 设置控制请求与新实例句柄的默认超时秒数，传 0 关闭该期限。也可逐次用 `request_timeout` 覆盖，用 `api_headers` 添加请求头。
 
 失败时，`CloudApiError` 提供服务返回的 `code` 和 `request_id`。写操作超时后，请先查询资源状态。对于支持 `client_token` 的操作，重试同一请求应使用原来的值和相同参数。
 

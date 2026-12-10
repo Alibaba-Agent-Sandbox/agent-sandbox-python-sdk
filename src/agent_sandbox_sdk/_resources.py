@@ -2,6 +2,7 @@
 """Resource methods bound to an AgentSandbox client by its constructor."""
 from __future__ import annotations
 
+from logging import Logger
 from typing import Any, Dict, List, Literal, Optional, Union
 from typing_extensions import Self
 
@@ -492,6 +493,11 @@ class Sandbox:
         volume_mounts: Union[List[SandboxVolumeMountOptions], UnsetType] = UNSET,
         sandbox_id: Union[str, UnsetType] = UNSET,
         layer_template_mounts: Union[List[LayerTemplateMountOptions], UnsetType] = UNSET,
+        envd_url: Optional[str] = None,
+        envd_direct_url: Optional[str] = None,
+        envd_version: Optional[str] = None,
+        proxy: Optional[str] = None,
+        logger: Optional[Logger] = None,
         request_timeout: Optional[float] = None,
         api_headers: Optional[Dict[str, str]] = None,
     ) -> Self:
@@ -569,6 +575,12 @@ class Sandbox:
         team_id: str,
         timeout: Union[int, UnsetType] = UNSET,
         memory: Union[bool, UnsetType] = UNSET,
+        envd_url: Optional[str] = None,
+        envd_direct_url: Optional[str] = None,
+        envd_version: Optional[str] = None,
+        proxy: Optional[str] = None,
+        logger: Optional[Logger] = None,
+        retries: Optional[int] = None,
         request_timeout: Optional[float] = None,
         api_headers: Optional[Dict[str, str]] = None,
     ) -> Self:
@@ -614,6 +626,11 @@ class AsyncSandbox:
         volume_mounts: Union[List[SandboxVolumeMountOptions], UnsetType] = UNSET,
         sandbox_id: Union[str, UnsetType] = UNSET,
         layer_template_mounts: Union[List[LayerTemplateMountOptions], UnsetType] = UNSET,
+        envd_url: Optional[str] = None,
+        envd_direct_url: Optional[str] = None,
+        envd_version: Optional[str] = None,
+        proxy: Optional[str] = None,
+        logger: Optional[Logger] = None,
         request_timeout: Optional[float] = None,
         api_headers: Optional[Dict[str, str]] = None,
     ) -> Self:
@@ -691,6 +708,12 @@ class AsyncSandbox:
         team_id: str,
         timeout: Union[int, UnsetType] = UNSET,
         memory: Union[bool, UnsetType] = UNSET,
+        envd_url: Optional[str] = None,
+        envd_direct_url: Optional[str] = None,
+        envd_version: Optional[str] = None,
+        proxy: Optional[str] = None,
+        logger: Optional[Logger] = None,
+        retries: Optional[int] = None,
         request_timeout: Optional[float] = None,
         api_headers: Optional[Dict[str, str]] = None,
     ) -> Self:
@@ -736,6 +759,7 @@ class Template:
         max_results: Union[int, UnsetType] = UNSET,
         next_token: Union[str, None, UnsetType] = UNSET,
         resource_tags: Union[List[ListTemplatesResourceTagsItem], UnsetType] = UNSET,
+        prefix: Union[str, UnsetType] = UNSET,
         request_timeout: Optional[float] = None,
         api_headers: Optional[Dict[str, str]] = None,
     ) -> CloudPaginator[TemplateInfo, TemplatePage]:
@@ -804,6 +828,7 @@ class AsyncTemplate:
         max_results: Union[int, UnsetType] = UNSET,
         next_token: Union[str, None, UnsetType] = UNSET,
         resource_tags: Union[List[ListTemplatesResourceTagsItem], UnsetType] = UNSET,
+        prefix: Union[str, UnsetType] = UNSET,
         request_timeout: Optional[float] = None,
         api_headers: Optional[Dict[str, str]] = None,
     ) -> AsyncCloudPaginator[TemplateInfo, TemplatePage]:

@@ -293,13 +293,22 @@ def callable_ast(method, params, positional, returns, asynchronous, paginated):
     return ast.parse(f"{fn} {method}({', '.join(parts)}) -> {returns}: ...").body[0]
 
 
+def response_definitions(original):
+    output_schemas = deepcopy(original)
+    extras = json.loads((ROOT / "specs/response-extensions.json").read_text())["schemas"]
+    for name, properties in extras.items():
+        output_schemas[name]["properties"].update(properties)
+    return output_schemas, extras.keys()
+
+
 def compile_sdk(contract):
     original = contract["components"]["schemas"]
     input_schemas = deepcopy(original)
     for name, fields in NULLABLE_INPUTS.items():
         for wire in fields:
             input_schemas[name]["properties"][wire]["nullable"] = True
-    writer = ModelWriter(input_schemas, original)
+    output_schemas, extra_models = response_definitions(original)
+    writer = ModelWriter(input_schemas, output_schemas)
     operations, classes = {}, defaultdict(list)
     for path, methods in contract["paths"].items():
         for verb, op in methods.items():
@@ -338,6 +347,16 @@ def compile_sdk(contract):
             for python, (_, _, _, required) in params.items():
                 if not required:
                     args[python] = union(args[python], "UnsetType") + " = UNSET"
+            if action in ("CreateSandbox", "ConnectSandbox"):
+                args.update(
+                    envd_url="Optional[str] = None", envd_direct_url="Optional[str] = None",
+                    envd_version="Optional[str] = None", proxy="Optional[str] = None",
+                    logger="Optional[Logger] = None",
+                )
+                if action == "ConnectSandbox":
+                    args["retries"] = "Optional[int] = None"
+            if action == "ListTemplates":
+                args["prefix"] = "Union[str, UnsetType] = UNSET"
             if action == "UpdateApiKey":
                 args["empty_body"] = "bool = False"
 
@@ -346,7 +365,10 @@ def compile_sdk(contract):
                 if not status.isdigit() or not 200 <= int(status) < 300:
                     continue
                 shape = response["content"]["application/json"]["schema"]
-                full = deref(shape, original)
+                full = deref(shape, output_schemas)
+                if action == "UpdateTeamQuota":
+                    full = {**full, "required": [key for key in full["required"] if key != "usage"]}
+                    shape = full
                 typeof = "Get" if method == "get_info" else pascal(method)
                 if method == "list":
                     model = resource + "Page"
@@ -402,7 +424,7 @@ def compile_sdk(contract):
                 key = node["$ref"].rsplit("/", 1)[-1]
                 if key not in referenced:
                     referenced.add(key)
-                    visit(original[key])
+                    visit(output_schemas[key])
             for value in node.values():
                 visit(value)
         elif isinstance(node, (tuple, list)):
@@ -413,6 +435,8 @@ def compile_sdk(contract):
     normalized = {key: norm(schema) for key, schema in original.items() if key in referenced}
     inputs = {k: norm(input_schemas[k]) for k in NULLABLE_INPUTS}
     outputs = {key: view for key, shape in normalized.items() if (view := output_view(shape)) != shape}
+    for key in extra_models:
+        outputs[key] = output_view(norm(output_schemas[key]))
     return operations, normalized, classes, writer.render(operations), inputs, outputs
 
 
@@ -443,11 +467,11 @@ def resource_module(classes, operations):
             else:
                 invoke = "await invoke_async" if isinstance(fn, ast.AsyncFunctionDef) else "invoke"
                 lines.append(f'        return {invoke}(cls, "{action}", locals())')
-    base_types = {"Any", "List", "Dict", "Literal", "Optional", "Union", "Self", "UnsetType", "TemplateRecipe",
+    base_types = {"Logger"} | {"Any", "List", "Dict", "Literal", "Optional", "Union", "Self", "UnsetType", "TemplateRecipe",
                   "FinalTemplateRecipe", "CloudPaginator", "AsyncCloudPaginator", "bool", "float", "int", "str"}
     header = (
         '"""Resource methods bound to an AgentSandbox client by its constructor."""\n'
-        "from __future__ import annotations\n\nfrom typing import Any, Dict, List, Literal, Optional, Union\n"
+        "from __future__ import annotations\n\nfrom logging import Logger\nfrom typing import Any, Dict, List, Literal, Optional, Union\n"
         "from typing_extensions import Self\n\nfrom ._common import UNSET, UnsetType\n"
         "from ._control import invoke, invoke_async, paginator\n"
         "from ._pagination import AsyncCloudPaginator, CloudPaginator\n"

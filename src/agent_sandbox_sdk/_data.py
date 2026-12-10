@@ -1,7 +1,7 @@
 """Bind E2B's data clients locally to a single verified Sandbox connection."""
 
 import re
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from ipaddress import ip_address
 from types import SimpleNamespace
 from typing import Generic, Optional, TypeVar
@@ -23,6 +23,7 @@ from e2b.sandbox_sync.filesystem.filesystem import Filesystem
 from packaging.version import InvalidVersion, Version
 from pyqwest import Client as AsyncHTTPClient, SyncClient as SyncHTTPClient
 
+from ._connection_options import ConnectionOptions, active, http_options
 from ._models import SandboxConnectionInfo, SandboxConnectionResult
 
 
@@ -83,14 +84,13 @@ _DNS_LABEL = re.compile(r"[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?", re.ASCII | re.I
 
 def regional_envd_origin(endpoint: httpx.URL, sandbox: SandboxConnectionInfo) -> Optional[str]:
     """Only derive the standard instance route in the authenticated POP endpoint's region."""
-    labels = endpoint.host.split(".")
-    if (endpoint.scheme != "https" or endpoint.port is not None or len(labels) != 4
-            or labels[0] != "sandbox" or labels[2:] != ["aliyuncs", "com"]):
+    if endpoint.scheme != "https" or endpoint.port is not None or not _header_text(sandbox.domain):
         return None
-    region = labels[1]
-    if not _DNS_LABEL.fullmatch(region) or sandbox.domain not in (
-        f"{region}.e2b.fc.aliyuncs.com", f"{region}.sandbox.aliyuncs.com",
-    ):
+    domain = sandbox.domain.lower()
+    issued = _REGIONAL_DOMAIN.fullmatch(domain)
+    official = issued and endpoint.host == f"sandbox.{issued[1].removesuffix('-vpc')}.aliyuncs.com"
+    custom = "." in domain and endpoint.host == "api." + domain
+    if not (official or custom):
         return None
     instance_label = f"{ConnectionConfig.envd_port}-{sandbox.sandbox_id}"
     if not _DNS_LABEL.fullmatch(sandbox.sandbox_id) or not _DNS_LABEL.fullmatch(instance_label):
@@ -122,20 +122,29 @@ def _health_timeout(request_timeout: Optional[float]) -> float:
 
 def _check_routing(origin: Optional[str], direct: Optional[str], sandbox_id: str, domain: str) -> bool:
     """Recognize E2B port routes while permitting an explicitly trusted custom gateway."""
-    if not _header_text(sandbox_id) or not _header_text(domain):
+    if not _header_text(sandbox_id):
         return False
-    suffix = "." + domain.lower().rstrip(".")
-    expected = f"{ConnectionConfig.envd_port}-{sandbox_id.lower()}{suffix}"
+    expected = f"{ConnectionConfig.envd_port}-{sandbox_id.lower()}"
+    domain = domain.lower().rstrip(".")
+    issued_domain = _REGIONAL_DOMAIN.fullmatch(domain)
+    region = issued_domain[1] if issued_domain else None
     matched = False
     for name, url in (("envd_url", origin), ("envd_direct_url", direct)):
         if url is None:
             continue
-        host = urlsplit(url).hostname.rstrip(".")
-        if host == expected:
-            matched = True
-        elif host.endswith(suffix) and re.fullmatch(r"[0-9]+-[^.]+", host.removesuffix(suffix)):
+        label, _, suffix = urlsplit(url).hostname.rstrip(".").partition(".")
+        regional = _REGIONAL_DOMAIN.fullmatch(suffix)
+        if regional:
+            if region and region != regional[1]:
+                raise ValueError(f"{name} identifies a different region")
+            region = regional[1]
+        if not suffix or (suffix != domain and not regional):
+            continue
+        if label == expected:
+            matched = matched or suffix == domain
+        elif re.fullmatch(r"[0-9]+-[^.]+", label):
             raise ValueError(f"{name} identifies a different instance or service port")
-        elif name == "envd_direct_url" and host == "sandbox" + suffix:
+        elif name == "envd_direct_url" and label == "sandbox":
             # Signed files are consumed by external clients without the
             # sandbox routing headers. A shared E2B gateway cannot route them.
             raise ValueError("envd_direct_url requires an instance-specific file origin")
@@ -145,13 +154,15 @@ def _check_routing(origin: Optional[str], direct: Optional[str], sandbox_id: str
 class _DataConfig(ConnectionConfig):
     """Keep the E2B file-signing origin separate from its HTTP/RPC address."""
 
-    def __init__(self, *, origin: str, direct: Optional[str], domain: str, headers: dict[str, str]):
+    def __init__(self, *, origin: str, direct: Optional[str], domain: str, headers: dict[str, str], options: ConnectionOptions):
         super().__init__(
             domain=domain,
             debug=False,
             api_url=origin,
             sandbox_url=origin,
             extra_sandbox_headers=headers,
+            api_headers={"User-Agent": options.api_headers["user-agent"]} if "user-agent" in options.api_headers else None,
+            request_timeout=options.request_timeout, logger=options.logger, proxy=options.proxy,
         )
         # E2B's constructor reads E2B_API_KEY when omitted. This private config
         # never makes control calls or retains that unrelated credential.
@@ -200,6 +211,7 @@ class _Binding(Generic[_Native]):
     direct_url: Optional[str]
     port_route_confirmed: bool
     missing: tuple[str, ...]
+    options: ConnectionOptions
 
 
 class _DataMethods(Generic[_Native]):
@@ -213,11 +225,19 @@ class _DataMethods(Generic[_Native]):
         envd_version: Optional[str] = None,
         envd_url: Optional[str] = None,
         envd_direct_url: Optional[str] = None,
+        options: Optional[ConnectionOptions] = None,
+        require_envd_auth: Optional[bool] = None,
     ) -> None:
         """Swap complete snapshots on reconnect; existing native subobjects keep theirs."""
         if not isinstance(connection, SandboxConnectionResult):
             raise TypeError("connection must be a POP SandboxConnectionResult")
+        settings = options or active(getattr(getattr(self, "_client", None), "_connection_defaults", None))
+        if require_envd_auth is not None:
+            settings = replace(settings, require_envd_auth=require_envd_auth)
         sandbox = connection.sandbox
+        envd_url = settings.envd_url or envd_url
+        envd_direct_url = settings.envd_direct_url or envd_direct_url
+        envd_version = envd_version or settings.envd_version
         token = sandbox.access_token
         origin = _origin(envd_url, "envd_url")
         direct = _origin(envd_direct_url, "envd_direct_url")
@@ -227,13 +247,15 @@ class _DataMethods(Generic[_Native]):
             raise ValueError("envd_version must be a valid version") from None
 
         sandbox_id = sandbox.sandbox_id
-        domain = sandbox.domain
+        domain = sandbox.domain if _header_text(sandbox.domain) else ""
         port_route_confirmed = _check_routing(origin, direct, sandbox_id, domain)
+        if _header_text(sandbox_id) and _header_text(domain) and _REGIONAL_DOMAIN.fullmatch(domain.lower()):
+            port_route_confirmed = True
         missing = tuple(
             key for key, available in (
                 ("sandbox_id", _header_text(sandbox_id)),
                 ("domain", _header_text(domain)),
-                ("access_token", _header_text(token)),
+                ("access_token", _header_text(token) or not settings.require_envd_auth),
                 ("envd_version", version is not None),
                 ("envd_url", origin is not None),
             ) if not available
@@ -243,9 +265,12 @@ class _DataMethods(Generic[_Native]):
             headers = {
                 "E2b-Sandbox-Id": sandbox_id,
                 "E2b-Sandbox-Port": str(ConnectionConfig.envd_port),
-                "X-Access-Token": token,
             }
-            config = _DataConfig(origin=origin, direct=direct, domain=domain, headers=headers)
+            if _header_text(token):
+                headers["X-Access-Token"] = token
+            else:
+                token = None
+            config = _DataConfig(origin=origin, direct=direct, domain=domain, headers=headers, options=settings)
             native = self._native_type(
                 sandbox_id=sandbox_id,
                 sandbox_domain=domain,
@@ -257,7 +282,7 @@ class _DataMethods(Generic[_Native]):
             _configure_regional_streams(native, origin)
 
         self._binding = _Binding(
-            connection, sandbox, native, origin, direct, port_route_confirmed, missing
+            connection, sandbox, native, origin, direct, port_route_confirmed, missing, settings
         )
 
     @property
@@ -311,16 +336,19 @@ class _DataMethods(Generic[_Native]):
 
     def _health_request(self) -> Optional[httpx.Request]:
         binding = self._binding
-        if binding.api_url is None or not _header_text(binding.sandbox.access_token):
+        if binding.native is not None or binding.api_url is None or not _header_text(binding.sandbox.access_token):
             return None
-        return httpx.Request("GET", f"{binding.api_url}/health", headers={"X-Access-Token": binding.sandbox.access_token})
+        headers = {"X-Access-Token": binding.sandbox.access_token}
+        if agent := binding.options.api_headers.get("user-agent"):
+            headers["User-Agent"] = agent
+        return httpx.Request("GET", f"{binding.api_url}/health", headers=headers)
 
     def _bind_health_version(self, response: httpx.Response) -> None:
         version = _health_version(response)
         if version is not None:
             binding = self._binding
             self._bind_data(binding.result, envd_version=version, envd_url=binding.api_url,
-                            envd_direct_url=binding.direct_url)
+                            envd_direct_url=binding.direct_url, options=binding.options)
 
     def download_url(
         self, path: str, user: Optional[str] = None, use_signature_expiration: Optional[int] = None
@@ -351,7 +379,7 @@ class SandboxData(_DataMethods[NativeSandbox]):
         if request is None:
             return
         try:
-            with httpx.Client(timeout=_health_timeout(request_timeout), follow_redirects=False) as client:
+            with httpx.Client(timeout=_health_timeout(request_timeout), follow_redirects=False, **http_options(self._binding.options)) as client:
                 response = client.send(request, stream=True)
                 try:
                     self._bind_health_version(response)
@@ -384,7 +412,7 @@ class AsyncSandboxData(_DataMethods[NativeAsyncSandbox]):
         if request is None:
             return
         try:
-            async with httpx.AsyncClient(timeout=_health_timeout(request_timeout), follow_redirects=False) as client:
+            async with httpx.AsyncClient(timeout=_health_timeout(request_timeout), follow_redirects=False, **http_options(self._binding.options, asynchronous=True)) as client:
                 response = await client.send(request, stream=True)
                 try:
                     self._bind_health_version(response)

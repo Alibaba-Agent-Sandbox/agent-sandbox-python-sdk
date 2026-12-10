@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from asyncio import Lock as AsyncLock
+from dataclasses import replace
 from threading import Lock
 from typing import Dict, Generic, List, Optional, TypeVar
 
@@ -21,6 +22,7 @@ class PaginationContractError(Exception):
         self.message = message
         self.details = {}
         self.last_result = last_result
+        self.request_id = last_result.api_metadata.request_id
 
 
 class _PageState(Generic[ItemT, PageT]):
@@ -28,6 +30,9 @@ class _PageState(Generic[ItemT, PageT]):
         self._items = items
         self._read = read
         self._arguments = arguments
+        self._prefix = arguments.get("prefix", UNSET)
+        if self._prefix is not UNSET and not isinstance(self._prefix, str):
+            raise TypeError("prefix must be a string")
         self._seen = set()
         self.has_next = True
         token = arguments.get("next_token", UNSET)
@@ -49,6 +54,7 @@ class _PageState(Generic[ItemT, PageT]):
 
     def _fail(self, message):
         self.has_next = False
+        self.next_token = None
         self.pagination_error = PaginationContractError(message, self.last_result)
         raise self.pagination_error
 
@@ -58,6 +64,9 @@ class _PageState(Generic[ItemT, PageT]):
         items = getattr(result, self._items)
         if not isinstance(items, list):
             self._fail("The service omitted the list of items")
+        if self._prefix is not UNSET and self._prefix:
+            items = [item for item in items if isinstance(item.name, str) and item.name.startswith(self._prefix)]
+            self.last_result = replace(result, templates=items)
         token = result.next_token
         if token is UNSET or token is None or token == "":
             self.has_next = False
