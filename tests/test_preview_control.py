@@ -108,7 +108,7 @@ def test_current_sandbox_lifecycle_uses_only_team_key_and_actual_responses(wire,
                        "message": "", "requestId": "body-id"}, **{"X-Request-Id": "header-id"})
         assert await result(sb.connect()) is sb and sb.result.sandbox.access_token == "refreshed"
         assert (sb.result.code, sb.result.message, sb.result.request_id) == ("connected", "", "body-id")
-        args_sent(wire.sent[-1], method="POST", path="/sandboxes/owned/connect", json_value={"timeout":300})
+        args_sent(wire.sent[-1], method="POST", path="/sandboxes/owned/connect", json_value={})
         wire.add(204, **{"X-Request-Id": "delete-id"})
         deleted = await result(sb.kill())
         assert type(deleted) is models.OperationSuccessResult
@@ -138,23 +138,14 @@ def test_preview_invalid_or_unsupported_inputs_cannot_resolve_a_key_or_send(wire
     cloud = client(api_key=None, api_key_team_id=None)
     resource = cloud.AsyncSandbox if asynchronous else cloud.Sandbox
     for name, positional, kwargs in (
-        ("create", ("base",), {"metadata": {"fc.sandbox.id": "other"}}),
         ("create", ("base",), {"client_token": "once"}),
-        ("create", (), {"template_name": "team/snapshot"}),
-        ("create", (), {"template_id": "team/snapshot"}),
-        ("create", (), {"template_id": "cf667cba-d43d-4e82-88ac-80db422d5660"}),
-        ("create", (), {"snapshot_id": "cf667cba-d43d-4e82-88ac-80db422d5660"}),
-        ("create", (), {"snapshot_name": "name-without-team"}),
-        ("create", (), {"snapshot_name": "team/name:v1", "env_vars": {"OTHER": "value"}}),
         ("create", ("base",), {"on_timeout": "pause_filesystem"}),
         ("create", ("base",), {"auto_resume": True, "on_timeout": "kill"}),
-        ("create", ("base",), {"iam": {"managed_identity": {"name": "workload", "oauth": {"user_id": "id"}}}}),
         ("create", ("base",), {"network": {"rules": {"example.org": [{"transform": {"tls_skip_verify": True}}]}}}),
         ("create", ("base",), {"network": {"rules": {"example.org": [{"transform": {"tls_skip_verify": False}}]}}}),
         ("update", ("owned",), {"idle_timeout": None}),
         ("update", ("owned",), {"timeout": 200, "network": {"deny_out": []}}),
-        ("pause", ("owned",), {"memory": False}),
-        ("connect", ("owned",), {"memory": False}), ("list", (), {"state": ["resuming"]}), ("list", (), {"resource_tags":[{"tag_key":"env","tag_value":"qa"}]}),
+        ("list", (), {"resource_tags":[{"tag_key":"env","tag_value":"qa"}]}),
         ("allocate_l4_endpoint", ("owned",), {"internal_port": 49983}),
     ):
         with pytest.raises((PreviewUnsupportedError, ValueError)):
@@ -220,7 +211,7 @@ def test_create_gen2_sandbox_translates_source_and_settings_without_widening_sco
 
 
 @pytest.mark.parametrize("asynchronous", [False, True], ids=["sync", "async"])
-def test_create_by_name_uses_only_an_exact_same_team_gen2_template_id(wire, monkeypatch, asynchronous):
+def test_ordinary_template_names_reach_the_team_gateway(wire, monkeypatch, asynchronous):
     cloud = client()
     resource = cloud.AsyncSandbox if asynchronous else cloud.Sandbox
     def run(name):
@@ -243,22 +234,17 @@ def test_create_by_name_uses_only_an_exact_same_team_gen2_template_id(wire, monk
                                     "templateType": "layer"}], "nextToken": "next"}, {"templates": [row]}])
     wire.add(201, CONNECTED)
     assert run(name).sandbox_id == "owned"
-    args_sent(wire.sent[-1], method="POST", path="/sandboxes", json_value={
-        "templateID": "tmpl-physical", "secure": True, "metadata": {
-            "abx:profile-physical": "tmpl-physical"}})
+    args_sent(wire.sent[-1], method="POST", path="/sandboxes", json_value={"templateID": name, "secure": True})
     for rows in ([], [{**row, "name": "different"}],
-                 [{**row, "runtimeConfig": {"sandboxConfig": {"generation": 1}}}],
-                 [row, {**row, "templateID": "duplicate"}]):
+                 [{**row, "runtimeConfig": {"sandboxConfig": {"generation": 1}}}], [{**row, "templateID": name}]):
         replies.append({"templates": rows})
-        with pytest.raises(ValueError, match="exactly one"):
-            run(name)
-    replies.append({"templates": [{**row, "teamID": "different-team"}]})
-    with pytest.raises(CloudResponseContractError, match="teamID"):
+        wire.add(201, CONNECTED)
+        assert run(name).sandbox_id == "owned"
+        assert json.loads(wire.sent[-1].content)["templateID"] == name
+    replies.append({"templates": [row, {**row, "templateID": "duplicate"}]})
+    with pytest.raises(ValueError, match="exactly one"):
         run(name)
-    replies.append({"templates": [{**row, "templateID": name}]})
-    with pytest.raises(PreviewUnsupportedError, match="snapshot"):
-        run(name)
-    assert len(wire.sent) == 1 and not replies
+    assert len(wire.sent) == 5 and not replies
 
 
 @pytest.mark.parametrize("asynchronous", [False, True], ids=["sync", "async"])
@@ -377,9 +363,7 @@ def test_current_receipt_projects_the_canonical_fields(wire, asynchronous):
         wire.add(200, [row])
         (listed,) = await run(pages.next_items())
         assert wire.sent[-1].url.params["limit"] == "20"
-        assert set(wire.sent[-1].url.params["state"].split(",")) == {
-            "running", "paused", "snapshotting", "snapshot_failed", "terminated",
-        }
+        assert "state" not in wire.sent[-1].url.params
         assert "nextToken" not in wire.sent[-1].url.params
         assert pages.last_result.max_results is UNSET
         for item in (info, listed):
@@ -394,7 +378,10 @@ def test_current_receipt_projects_the_canonical_fields(wire, asynchronous):
             mount, = item.volume_mounts
             assert (mount.name, mount.path, mount.extra_fields) == ("reports", "/mnt/reports", {})
             assert item.on_timeout == "pause" and item.auto_resume is False
-            assert item.metadata == {"UPPER_key": "zero"} and "envdAccessToken" not in item.extra_fields
+            assert item.metadata == row["metadata"]
+            assert item.network.rules == row["network"]["rules"]
+        assert info.extra_fields["envdAccessToken"] == "no-detail-token"
+        assert "envdAccessToken" not in listed.extra_fields
         wire.add(200, {"sandboxID": "owned", "state": "running", "volumeMounts": []})
         assert (await run(handle.get_info())).volume_mounts == []
         wire.add(200, {"sandboxID": "owned", "state": "running"})
@@ -474,7 +461,7 @@ def test_minimum_and_default_timeout_are_preserved_on_current_service(wire, asyn
 
     async def exercise():
         resource = client().AsyncSandbox if asynchronous else client().Sandbox
-        for timeout, body in ((0, {}), (1, {"timeout": 60}), (59, {"timeout": 60}), (61, {"timeout": 61})):
+        for timeout, body in ((0, {"timeout": 0}), (1, {"timeout": 1}), (59, {"timeout": 59}), (61, {"timeout": 61})):
             wire.add(201, CONNECTED)
             sb = await run(resource.create("base", team_id=TEAM, timeout=timeout))
             args_sent(wire.sent[-1], method="POST", path="/sandboxes", json_value={
@@ -482,10 +469,10 @@ def test_minimum_and_default_timeout_are_preserved_on_current_service(wire, asyn
             })
         wire.add(204)
         await run(sb.update(timeout=5))
-        args_sent(wire.sent[-1], method="POST", path="/sandboxes/owned/timeout", json_value={"timeout": 60})
+        args_sent(wire.sent[-1], method="POST", path="/sandboxes/owned/timeout", json_value={"timeout": 5})
         wire.add(200, CONNECTED)
         await run(sb.connect(timeout=3))
-        args_sent(wire.sent[-1], method="POST", path="/sandboxes/owned/connect", json_value={"timeout": 60})
+        args_sent(wire.sent[-1], method="POST", path="/sandboxes/owned/connect", json_value={"timeout": 3})
 
     asyncio.run(exercise())
 
@@ -507,3 +494,122 @@ def test_invalid_map_values_show_only_declared_field_paths(wire, asynchronous, e
     assert "private-name" not in str(failure.value)
     assert "\n" not in str(failure.value)
     assert not wire.sent
+
+
+@pytest.mark.parametrize("use_async", [False, True], ids=["sync", "async"])
+def test_sandbox_gateway_preserves_independent_selectors_options_and_receipts(wire, use_async):
+    from urllib.parse import parse_qs
+
+    resource = client().AsyncSandbox if use_async else client().Sandbox
+
+    def run(value):
+        return asyncio.run(value) if use_async else value
+
+    uuid = "77121e9d-88d4-4bae-aef4-6d6ec715262e"
+    for field, selector in (("snapshot_id", uuid), ("snapshot_name", "Team/name:tag"),
+                            ("template_id", uuid), ("template_id", "looks/qualified"),
+                            ("template_name", "ordinary:tag")):
+        wire.add(201, CONNECTED, **{"x-request-id": "create-id"})
+        created = run(resource.create(team_id=TEAM, **{field: selector}, timeout=0))
+        args_sent(wire.sent[-1], method="POST", path="/sandboxes",
+                  json_value={"templateID": selector, "timeout": 0, "secure": True})
+        assert created.result.request_id == created.result.api_metadata.request_id == "create-id"
+
+    raw = {key: json.dumps({"mountPoints": []}) for key in (
+        "fc.sandbox.storage.oss", "fc.sandbox.storage.agenticfs", "fc.sandbox.storage.agenticbucket",
+        "fc.sandbox.storage.juicefs")}
+    raw.update({"fc.sandbox.auth.role": "role", "abx:profile-default": "public", "abx:profile-physical": "customer"})
+    ref = "${fc.sandbox.identity.oauth.userFederation:delegate}"
+    rules = {"service.example:443": [{"transform": {"headers": {"Authorization": "Bearer " + ref}}}]}
+    oauth = {"m2m": [{"provider": "agent", "scopes": ["read"], "custom_parameters": {"audience": "business"}}],
+             "user_federation": [{"provider": "delegate"}], "jwt": "test-assertion",
+             "authorization_state": "opaque", "callback_url": "https://service.example/return"}
+    sparse = {key: val for key, val in CONNECTED.items() if key != "envdAccessToken"}
+    wire.add(201, {**sparse, "accountID": "account", "userID": "user"})
+    handle = run(resource.create(team_id=TEAM, template_id="ordinary", secure=False, metadata=raw,
+                                 iam={"managed_identity": {"name": "identity", "oauth": oauth}}, network={"rules": rules},
+                                 layer_template_mounts=[{"mount_dir": "/opt/l", "layer_templates": [
+                                     {"layer_template_id": "layer-a"}]}, {"mount_dir": "/opt/b", "layer_templates": [{"layer_template_id": "layer-b"}]}]))
+    assert handle.result.sandbox.extra_fields["accountID"] == "account"
+    assert handle.result.sandbox.extra_fields["userID"] == "user"
+    request = json.loads(wire.sent[-1].content)
+    assert request["secure"] is False
+    meta = request["metadata"]
+    assert {k: meta[k] for k in raw} == raw
+    assert json.loads(meta["layerTemplateMounts"]) == [{"mountPath": "/opt/l", "layerTemplates": [
+        {"layerTemplateId": "layer-a"}]}, {"mountPath": "/opt/b", "layerTemplates": [{"layerTemplateId": "layer-b"}]}]
+    routed = request["network"]["rules"]
+    assert routed["service.example:443"] == rules["service.example:443"]
+    headers = routed["@fc.sandbox.identity"][0]["transform"]["headers"]
+    assert json.loads(headers["fc.sandbox.identity.oauth.m2m.options"]) == {
+        "agent": {"scopes": ["read"], "customParameters": {"audience": "business"}}}
+    assert {suffix: headers["fc.sandbox.identity.oauth.userFederation." + suffix]
+            for suffix in ("jwt", "state", "callbackUrl")} == dict(jwt="test-assertion", state="opaque",
+                                                                    callbackUrl="https://service.example/return")
+    assert handle.files is not None
+    wire.add(200, sparse)
+    run(handle.connect(memory=False))
+    args_sent(wire.sent[-1], method="POST", path="/sandboxes/owned/connect", json_value={"memory": False})
+
+    for secure in (False, True):
+        wire.add(200, {**sparse, "secure": secure}, **{"x-request-id": "connect-id"})
+        if secure:
+            with pytest.raises(CloudResponseContractError) as exc:
+                run(handle.connect())
+            assert exc.value.request_id == "connect-id"
+        else:
+            assert run(handle.connect()).files is not None
+
+    request_meta = {"a + &=/": "测试 X=Y&Z"}
+    page_request = resource.list(team_id=TEAM, metadata=request_meta)
+    row = {"sandboxID": "owned", "state": "running", "metadata": raw, "accountID": "acct", "userID": "uid",
+           "sandboxIdleTimeoutInSeconds": 0}
+    for first in (True, False):
+        wire.add(200, [row], **({"x-next-token": "next+", "x-request-id": "one"} if first else {"x-request-id": "two"}))
+        item, = run(page_request.next_items())
+        query = wire.sent[-1].url.params
+        assert parse_qs(query["metadata"]) == {k: [v] for k, v in request_meta.items()}
+        assert "state" not in query and query.get("nextToken") == (None if first else "next+")
+        assert item.metadata == raw and item.extra_fields["userID"] == "uid"
+        assert item.extra_fields["sandboxIdleTimeoutInSeconds"] == 0
+        assert page_request.last_metadata.request_id == ("one" if first else "two")
+    wire.add(200, {**row, "network": {"rules": rules}, "envdAccessToken": "instance-only"})
+    info = run(handle.get_info())
+    assert info.extra_fields["envdAccessToken"] == "instance-only" and info.network.rules == rules
+    assert info.metadata == raw
+    wire.add(204)
+    run(handle.update(network={"rules": None}))
+    args_sent(wire.sent[-1], method="PUT", path="/sandboxes/owned/network", json_value={"rules": None})
+    wire.add(403, {"code": "Denied", "details": {"authorizations": [
+        {"providerName": "delegate", "authorizationUrl": "https://service.example/consent"}]}},
+             **{"x-request-id": "pause-denied"})
+    with pytest.raises(CloudApiError) as exc:
+        run(handle.pause(memory=False))
+    args_sent(wire.sent[-1], method="POST", path="/sandboxes/owned/pause", json_value={"memory": False})
+    assert exc.value.code == "Denied" and exc.value.request_id == "pause-denied"
+    assert exc.value.details["authorizations"][0]["providerName"] == "delegate"
+
+
+@pytest.mark.parametrize("use_async", [False, True], ids=["sync", "async"])
+def test_append_mounts_preserves_named_inline_and_own_response(wire, use_async):
+    resource = client().AsyncSandbox if use_async else client().Sandbox
+    wire.add(204, **{"x-request-id": "append-only"})
+    result = resource.append_mounts("owned", team_id=TEAM, named_volume_mounts=[{"name": "existing", "path": "/one"}],
+        inline_volume_mounts={
+            "oss": {"mount_points": [{"bucket_name": "bucket", "bucket_path": "/dir", "mount_dir": "/oss",
+                                      "endpoint": "oss-endpoint", "read_only": False}]},
+            "agentic_fs": {"user_id": 0, "group_id": 7, "mount_points": [{"server_addr": "access", "mount_dir": "/fs"}]},
+            "agentic_bucket": {"mount_points": [{"agentic_bucket": "space", "mount_dir": "/bucket"}]},
+            "juice_fs": {"envs": {"BASE_URL": "origin"}, "mount_points": [{"volume_name": "juice", "mount_dir": "/juice",
+                          "token": "test-token", "remote_dir": "/remote", "args": ["rw"]}]}})
+    result = asyncio.run(result) if use_async else result
+    args_sent(wire.sent[-1], method="POST", path="/sandboxes/owned/fc-volume-mounts", json_value={
+        "namedVolumeMounts": [{"name": "existing", "path": "/one"}],
+        "inlineVolumeMounts": {"oss": {"mountPoints": [{"bucketName": "bucket", "bucketPath": "/dir", "mountDir": "/oss",
+                                                       "endpoint": "oss-endpoint", "readOnly": False}]},
+            "agenticFS": {"userID": 0, "groupID": 7, "mountPoints": [{"serverAddr": "access", "mountDir": "/fs"}]},
+            "agenticBucket": {"mountPoints": [{"agenticBucket": "space", "mountDir": "/bucket"}]},
+            "juiceFS": {"envs": {"BASE_URL": "origin"}, "mountPoints": [{"volumeName": "juice", "mountDir": "/juice",
+                                               "token": "test-token", "remoteDir": "/remote", "args": ["rw"]}]}}})
+    assert dict(result) == {} and result.api_metadata.status_code == 204
+    assert result.request_id == result.api_metadata.request_id == "append-only"

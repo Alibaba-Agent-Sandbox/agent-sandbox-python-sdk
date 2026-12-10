@@ -15,7 +15,7 @@ import pytest
 
 from alibabacloud_credentials.exceptions import CredentialException
 
-from agent_sandbox_sdk import AgentSandbox, CloudApiError, PreviewUnsupportedError, TemplateOperationError, UNSET
+from agent_sandbox_sdk import AgentSandbox, CloudApiError, CloudResponseContractError, PreviewUnsupportedError, TemplateOperationError, UNSET
 from agent_sandbox_sdk import _preview_control
 from agent_sandbox_sdk._control import validate_native_request
 
@@ -93,7 +93,7 @@ class Services:
                 candidates = [r for r in candidates if any(
                     ("key" not in tag or tag["key"] == t["tagKey"]) and ("value" not in tag or tag["value"] == t["tagValue"])
                     for t in r.get("resourceTags", []))]
-            rows, token = self.page(candidates, query.get("nextToken"), query["maxResults"])
+            rows, token = self.page(candidates, query.get("nextToken"), query.get("maxResults", 20))
             return 200, meta, {"templates": rows, **({"nextToken": token} if token else {})}
         assert query["teamID"] == TEAM
         if key not in self.templates:
@@ -249,13 +249,14 @@ def test_unselected_size_drift_does_not_block_an_instance(cloud):
     cloud.templates[drifted.template_id]["runtimeConfig"]["cpu"] = 16
     for selector in ({"template_id": default.template_id}, {"template_name": "reports"}):
         run(sandboxes.create(**selector, cpu=4, memory_size=8192, **AUTH))
-    with pytest.raises(ValueError):
+    with pytest.raises(CloudResponseContractError) as failure:
         run(sandboxes.create(drifted.template_id, cpu=4, memory_size=8192, **AUTH))
-    with pytest.raises(ValueError):
+    with pytest.raises(CloudResponseContractError) as failure:
         run(sandboxes.create(default.template_id, cpu=8, memory_size=16384, **AUTH))
+    assert failure.value.request_id
     assert cloud.launches == [selected.template_id, selected.template_id]
     before = list(cloud.writes)
-    with pytest.raises(ValueError):
+    with pytest.raises(CloudResponseContractError):
         run(templates.delete(default.template_id, **AUTH))
     assert cloud.writes == before
 
@@ -396,17 +397,18 @@ def test_create_list_get_select_update_delete(cloud):
     assert detail.template_id == small.template_id
     assert detail.profiles[-1].status.reason.message == "bad build"
     other = run(sb.create(template_name="reports", cpu=4, memory_size=8192, metadata={"user": "yes", "abx:profile-name": "user label"}, **AUTH))
-    preferred = run(sb.create(chosen.template_id, **AUTH))
+    preferred = run(sb.create(chosen.template_id, cpu=1, memory_size=2048, **AUTH))
     assert cloud.launches == [chosen.template_id, small.template_id]
     assert other.result.sandbox.template_id == preferred.result.sandbox.template_id == small.template_id
-    assert other.result.sandbox.metadata == {"user": "yes", "abx:profile-name": "user label"}
+    assert other.result.sandbox.metadata == {"user": "yes", "abx:profile-name": "user label",
+                                           "abx:profile-physical": chosen.template_id}
     raw_metadata = cloud.instances[other.sandbox_id]["metadata"]
     assert raw_metadata["abx:profile-physical"] == chosen.template_id and "abx:profile-default" not in raw_metadata
     raw_metadata["abx:profile-default"] = "old-non-authoritative-default"
     cloud.reads.clear()
     assert run(sb.connect(other.sandbox_id, **AUTH)).result.sandbox.template_id == chosen.cloud_name
     found = run(sb.get_info(other.sandbox_id, **AUTH))
-    assert found.template_id == chosen.cloud_name and found.metadata == other.result.sandbox.metadata
+    assert found.template_id == chosen.cloud_name and found.metadata == {**other.result.sandbox.metadata, "abx:profile-default": "old-non-authoritative-default"}
     assert len(items(sb.list(**AUTH))) == 2
     assert not cloud.reads
     assert {s.sandbox_id for s in items(sb.list(template_id=chosen.template_id, **AUTH))} == {
@@ -575,7 +577,8 @@ def test_unknown_create_and_rejected_cleanup_retain_only_recovery_details(cloud)
     assert error.template_id == default and error.failed_template_id == cleanup
     assert error.remaining_template_ids == (default, cleanup) and error.missing_sizes == ((2, 4096),)
     assert error.__cause__ is error.causes[0] and error.causes[1].status_code == 403
-    assert error.request_ids == ("accepted-no-id", "clean-403")
+    assert error.request_ids == ("req-fixture", "accepted-no-id", "clean-403")
+    assert {r.action for r in error.template_writes} == {"CreateTemplate", "DeleteTemplate"}
     assert str(error) == "template operation failed"
 
 
@@ -593,7 +596,9 @@ def test_member_error_stops_following_writes(cloud, method, index):
     with pytest.raises(TemplateOperationError) as failure:
         run(getattr(tpl, method)(default, **args, **AUTH))
     assert failure.value.template_id == default
-    assert failure.value.failed_template_id == bad and failure.value.request_ids == ("busy",)
+    assert failure.value.failed_template_id == bad and failure.value.request_ids == ("req-fixture", "busy")
+    assert failure.value.template_writes[-1].template_id == bad
+    assert failure.value.template_writes[-1].status_code == 409
     assert isinstance(failure.value.__cause__, CloudApiError) and failure.value.__cause__.request_id == "busy"
     assert default in cloud.templates
     if method == "update":
@@ -664,11 +669,13 @@ def test_cloud_permission_failure_after_identifying_multi_size_never_falls_back(
     default = run(tpl.create("protected", **CREATE)).template.template_id
     cloud.errors["ListTemplates", ""] = (403, {"x-acs-request-id": "restricted"}, {"code": "Forbidden"})
     cloud.reads.clear()
-    for selection in ({}, {"cpu": 1, "memory_size": 2048}):
-        assert run(sb.create(default, **selection, **AUTH)).result.sandbox.template_id == default
+    direct = run(sb.create(default, **AUTH))
+    assert direct.result.sandbox.template_id == cloud.templates[default]["name"] and cloud.reads == []
+    selected = run(sb.create(default, cpu=1, memory_size=2048, **AUTH))
+    assert selected.result.sandbox.template_id == default
     with pytest.raises(ValueError, match="no matching"):
         run(sb.create(default, cpu=3, memory_size=6144, **AUTH))
-    assert cloud.reads == [("GetTemplate", default)] * 3
+    assert cloud.reads == [("GetTemplate", default)] * 2
     with pytest.raises(CloudApiError) as refused:
         run(sb.create(default, cpu=2, memory_size=4096, **AUTH))
     assert refused.value.request_id == "restricted" and cloud.launches == [default, default]
@@ -713,7 +720,7 @@ def test_service_selector_without_a_pop_template_id(cloud):
         run(sandbox.create(selector, **SIZE, **AUTH))
     assert (sized.value.status_code, sized.value.code, sized.value.request_id) == (
         404, "TemplateNotFound", "req-fixture")
-    assert cloud.reads == [("GetTemplate", selector)] * 3
+    assert cloud.reads == [("GetTemplate", selector)]
     assert cloud.launches == [selector, selector]
 
 
@@ -875,7 +882,7 @@ def test_transport_credential_error_is_not_a_confirmed_template_rejection(cloud)
 
     cloud.errors["GetTemplate", default] = error
     with pytest.raises(CredentialException):
-        run(sandboxes.create(default, **AUTH))
+        run(sandboxes.create(default, cpu=1, memory_size=2048, **AUTH))
     assert not cloud.launches
 
 
@@ -938,10 +945,11 @@ def test_cancel_before_and_after_the_default_write(monkeypatch, phase):
 
 
 @pytest.mark.parametrize("kind,key", [(None, "abx-profile-set"), ("layer", "abx-profile-sizes")])
-def test_single_template_cannot_be_marked_as_a_member(cloud, kind, key):
+def test_single_template_preserves_user_tags_with_profile_key_names(cloud, kind, key):
     tpl, _ = cloud.make_client()
     options = {"template_type": kind} if kind else {}
-    with pytest.raises(ValueError, match="reserved"):
-        run(tpl.create("single", build_config={"image": "base"}, resource_tags=[{"tag_key": key, "tag_value": "x"}],
-                       **options, **AUTH))
-    assert not cloud.reads and not cloud.writes
+    created = run(tpl.create("single", build_config={"image": "base"}, resource_tags=[{"tag_key": key, "tag_value": "x"}],
+                             **options, **AUTH))
+    item = run(tpl.get_info(created.template.template_id, **AUTH)).template
+    assert item.name == "single" and item.profiles is UNSET
+    assert [(t.tag_key, t.tag_value) for t in item.resource_tags] == [(key, "x")]

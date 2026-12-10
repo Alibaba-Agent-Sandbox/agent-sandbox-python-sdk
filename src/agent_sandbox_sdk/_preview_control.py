@@ -5,7 +5,7 @@ from copy import deepcopy
 from dataclasses import replace
 import json
 import re
-from uuid import UUID
+from urllib.parse import urlencode
 
 import httpx
 
@@ -14,18 +14,18 @@ from ._common import UNSET
 from ._control import CloudApiError, CloudResponseContractError, _metadata, _snake, preview_model
 from ._data import _REGIONAL_DOMAIN, _header_text
 from ._preview_keys import PreviewTeamKeys
+from ._connection_options import active, http_options, send_control, send_control_async
 from ._transport import PreviewUnsupportedError, _client_timeout, _endpoint_url, _headers, _path_segment, _result
 
 
 _ID = re.compile(r"[a-zA-Z0-9](?:[a-zA-Z0-9-]{0,61}[a-zA-Z0-9])?")
 _ACTIONS = {
     "CreateSandbox", "GetSandbox", "DeleteSandbox", "UpdateSandbox",
-    "ListSandboxes", "PauseSandbox", "ConnectSandbox", "AllocateSandboxL4Endpoint",
+    "ListSandboxes", "PauseSandbox", "ConnectSandbox", "AllocateSandboxL4Endpoint", "AppendSandboxMounts",
 }
-_LIST_STATES = ("running", "paused", "snapshotting", "snapshot_failed", "terminated")
 
 
-def _sandbox_fields(data, meta, *, expected_id, team, connection=False):
+def _sandbox_fields(data, meta, *, expected_id, team, connection=False, require_envd_auth=True):
     """Translate fields from this receipt. Team routing and method arguments are separate."""
     if not isinstance(data, dict):
         raise CloudResponseContractError("$", meta)
@@ -57,8 +57,7 @@ def _sandbox_fields(data, meta, *, expected_id, team, connection=False):
     if metadata is not None:
         if not isinstance(metadata, dict):
             raise CloudResponseContractError("$.metadata", meta)
-        result["metadata"] = {key: value for key, value in metadata.items()
-                              if not key.startswith("fc.sandbox.") and key != "layerTemplateMounts"}
+        result["metadata"] = dict(metadata)
 
     if data.get("cpuCount") is not None:
         if type(data["cpuCount"]) is not int:
@@ -86,6 +85,8 @@ def _sandbox_fields(data, meta, *, expected_id, team, connection=False):
         raise CloudResponseContractError("$.network", meta)
     values = {key: value for key, value in (network or {}).items()
               if key in {"allowPublicTraffic", "maskRequestHost", "allowOut", "denyOut"} and value is not None}
+    if network is not None and "rules" in network:
+        values["rules"] = network["rules"]
     if data.get("allowInternetAccess") is not None:
         values["allowInternetAccess"] = data["allowInternetAccess"]
     if values:
@@ -99,6 +100,8 @@ def _sandbox_fields(data, meta, *, expected_id, team, connection=False):
                 result[key] = lifecycle[key]
     if connection:
         for old, new in (("domain", "domain"), ("envdAccessToken", "accessToken")):
+            if old == "envdAccessToken" and data.get(old) is None and not require_envd_auth:
+                continue
             if not _header_text(data.get(old)):
                 raise CloudResponseContractError("$." + old, meta)
             result[new] = data[old]
@@ -107,10 +110,12 @@ def _sandbox_fields(data, meta, *, expected_id, team, connection=False):
     return result
 
 
-def _receipt_fields(data):
-    # Preserve useful old units and runtime metadata without exposing raw credentials or header rules.
-    return {key: data[key] for key in ("clientID", "alias", "envdVersion", "memoryMB", "diskSizeMB")
-            if key in data and type(data[key]) in (str, int, type(None))}
+def _receipt_fields(data, *, detail=False):
+    keys = ("clientID", "alias", "envdVersion", "memoryMB", "diskSizeMB", "accountID", "userID",
+            "sandboxIdleTimeoutInSeconds", "secure")
+    if detail:
+        keys += ("envdAccessToken",)
+    return {key: data[key] for key in keys if key in data and type(data[key]) in (str, int, bool, type(None))}
 
 
 def _only(action, values, allowed):
@@ -119,53 +124,45 @@ def _only(action, values, allowed):
         raise PreviewUnsupportedError(action, "unsupported current API fields: " + ", ".join(_snake(key) for key in unknown))
 
 
-def _create_source(body):
-    # The current gateway interprets a qualified name solely as a snapshot.
-    # A missing UUID, however, falls back to a template with the same name.
-    if "snapshotId" in body:
-        raise PreviewUnsupportedError("CreateSandbox", "use a qualified snapshot_name for unambiguous snapshot recovery")
-    if "snapshotName" in body:
-        name = body.pop("snapshotName")
-        if not re.fullmatch(r"[^/:]+/[_A-Za-z][-_A-Za-z0-9]{0,63}(?::[_A-Za-z][-_A-Za-z0-9]{0,63})?", name):
-            raise ValueError("snapshot_name must be a qualified Team/name or Team/name:tag")
-        forbidden = body.keys() & {"envVars", "volumeMounts", "ingressVpcConfig", "egressVpcConfig", "iam"}
-        if forbidden:
-            raise PreviewUnsupportedError("CreateSandbox", "snapshot recovery does not accept " +
-                                          ", ".join(sorted(_snake(key) for key in forbidden)))
-        return name
-    if "templateName" in body:
-        name = body.pop("templateName")
-        if "/" in name:
-            raise ValueError("template_name cannot contain '/'")
-        # Resolved from the Team's canonical template records before submission.
-        return None
-    return _template_source(body.pop("templateId"))
-
-
-def _template_source(template_id):
-    if "/" in template_id:
-        raise ValueError("use snapshot_name for a qualified snapshot reference")
-    try:
-        UUID(template_id)
-    except ValueError:
-        return template_id
-    raise PreviewUnsupportedError("CreateSandbox", "the current gateway can interpret this template_id as a snapshot")
-
-
-def _physical_template_id(matches):
-    if len(matches) != 1:
-        raise ValueError("template_name must match exactly one ordinary second-generation template in the specified Team")
-    template_id, = matches
-    return _template_source(template_id)
+def _oauth_rules(oauth, network):
+    """Translate supported provider options into the gateway's identity rule."""
+    _only("CreateSandbox", oauth, {"m2m", "userFederation", "userId", "jwt", "authorizationState", "callbackUrl"})
+    headers = {}
+    if "m2m" in oauth:
+        providers = {}
+        for entry in oauth["m2m"]:
+            _only("CreateSandbox", entry, {"provider", "scopes", "customParameters"})
+            name = entry["provider"]
+            if name in providers:
+                raise ValueError("duplicate OAuth M2M provider")
+            providers[name] = {k: v for k, v in entry.items() if k != "provider"}
+        headers["fc.sandbox.identity.oauth.m2m.options"] = json.dumps(providers, separators=(",", ":"))
+    rules = network.get("rules") or {}
+    for entry in oauth.get("userFederation", []):
+        _only("CreateSandbox", entry, {"provider"})
+        # The gateway selects the provider at the actual business host/header.
+        reference = "${fc.sandbox.identity.oauth.userFederation:" + entry["provider"] + "}"
+        if not any(reference in text for host, items in rules.items() if host != "@fc.sandbox.identity"
+                   for rule in items for text in rule.get("transform", {}).get("headers", {}).values()):
+            raise ValueError("user_federation requires the provider reference in a destination network rule")
+    for field, suffix in (("userId", "userId"), ("jwt", "jwt"), ("authorizationState", "state"),
+                          ("callbackUrl", "callbackUrl")):
+        if field in oauth:
+            headers["fc.sandbox.identity.oauth.userFederation." + suffix] = oauth[field]
+    if headers:
+        rules.setdefault("@fc.sandbox.identity", []).append({"transform": {"headers": headers}})
+        network["rules"] = rules
 
 
 def _create_body(body):
+    body = deepcopy(body)
     action = "CreateSandbox"
     _only(action, body, {"templateId", "templateName", "snapshotName", "snapshotId", "timeout", "onTimeout",
                          "autoResume", "metadata", "envVars", "network", "volumeMounts", "iam",
-                         "sandboxId", "ingressVpcConfig", "egressVpcConfig"})
-    body["templateID"] = _create_source(body)
-    body["secure"] = True
+                         "sandboxId", "ingressVpcConfig", "egressVpcConfig", "layerTemplateMounts", "secure"})
+    source = next(key for key in ("templateId", "templateName", "snapshotId", "snapshotName") if key in body)
+    body["templateID"] = body.pop(source)
+    body.setdefault("secure", True)
     if "onTimeout" in body:
         on_timeout = body.pop("onTimeout")
         if on_timeout == "pause_filesystem":
@@ -177,8 +174,10 @@ def _create_body(body):
         body["autoResume"] = {"enabled": body["autoResume"]}
 
     metadata = dict(body.get("metadata", {}))
-    if any(k.startswith("fc.sandbox.") or k == "layerTemplateMounts" for k in metadata):
-        raise PreviewUnsupportedError(action, "metadata cannot carry reserved Sandbox configuration")
+    if "layerTemplateMounts" in body:
+        mounts = [{"mountPath": row["mountDir"], "layerTemplates": row["layerTemplates"]}
+                  for row in body.pop("layerTemplateMounts")]
+        metadata["layerTemplateMounts"] = json.dumps(mounts, separators=(",", ":"))
     for field, key in (("ingressVpcConfig", "portforwardvpc"), ("egressVpcConfig", "vpc")):
         if field in body:
             metadata["fc.sandbox.network." + key] = json.dumps(body.pop(field), separators=(",", ":"))
@@ -186,7 +185,9 @@ def _create_body(body):
         metadata["fc.sandbox.id"] = body.pop("sandboxId")
     if "iam" in body:
         identity = body.pop("iam").get("managedIdentity", {})
-        _only(action, identity, {"name", "sessionPolicy", "roleDomains", "failStrategy"})
+        _only(action, identity, {"name", "sessionPolicy", "roleDomains", "failStrategy", "oauth"})
+        if "oauth" in identity:
+            _oauth_rules(identity["oauth"], body.setdefault("network", {}))
         for field, suffix in (("name", "name"), ("sessionPolicy", "role.policy"),
                               ("roleDomains", "role.domains"), ("failStrategy", "role.failStrategy")):
             if field in identity:
@@ -209,14 +210,10 @@ def _network(action, values, *, creation):
     if creation:
         allowed.update(("allowPublicTraffic", "maskRequestHost"))
     _only(action, network, allowed)
-    for host, rules in network.get("rules", {}).items():
-        if host.lower() == "@fc.sandbox.identity":
-            raise ValueError("the @fc.sandbox.identity network rule is reserved")
+    for host, rules in (network.get("rules") or {}).items():
         for rule in rules:
             transform = rule.get("transform", {})
             headers = transform.get("headers", {})
-            if any(key.lower().startswith("fc.sandbox.") for key in headers):
-                raise ValueError("network transform headers cannot contain reserved service configuration")
             if "headerValueReplacements" in transform:
                 headers["fc.sandbox.network.header-value-replacements"] = json.dumps(
                     transform.pop("headerValueReplacements"), separators=(",", ":"))
@@ -235,11 +232,6 @@ def _network(action, values, *, creation):
 def _request(action, path, query, body):
     """Convert a validated target input before any key lookup or request."""
     body = {} if body is UNSET else dict(body)
-    if "timeout" in body:
-        if action == "CreateSandbox" and body["timeout"] == 0:
-            del body["timeout"]  # Zero selects the same service default as omission.
-        else:
-            body["timeout"] = max(60, body["timeout"])
     suffix = "/sandboxes"
     if "sandboxId" in path:
         sid = path["sandboxId"]
@@ -247,11 +239,12 @@ def _request(action, path, query, body):
             raise ValueError("invalid sandbox_id")
         suffix += "/" + _path_segment(sid)
     if action == "ListSandboxes":
-        _only(action, query, {"nextToken", "state", "maxResults"})
-        states = query.get("state", _LIST_STATES)
-        if not states or not set(states).issubset(_LIST_STATES):
-            raise PreviewUnsupportedError(action, "the current state filter accepts the five E2B list states")
-        params = {"limit": query.get("maxResults", 20), "state": ",".join(states)}
+        _only(action, query, {"nextToken", "state", "maxResults", "metadata"})
+        params = {"limit": query.get("maxResults", 20)}
+        if "state" in query:
+            params["state"] = ",".join(query["state"])
+        if "metadata" in query:
+            params["metadata"] = urlencode(query["metadata"])
         if query.get("nextToken") is not None:
             params["nextToken"] = query["nextToken"]
         return "GET", "/v2/sandboxes", params, None
@@ -264,12 +257,12 @@ def _request(action, path, query, body):
         return "GET", suffix, {}, None
     if action == "DeleteSandbox":
         return "DELETE", suffix, {}, None
-    if action in ("PauseSandbox", "ConnectSandbox") and body.get("memory") is False:
-        raise PreviewUnsupportedError(action, "the current Express service does not support filesystem-only pause or resume")
+    if action == "AppendSandboxMounts":
+        return "POST", suffix + "/fc-volume-mounts", {}, body
     if action == "PauseSandbox":
         return "POST", suffix + "/pause", {}, body
     if action == "ConnectSandbox":
-        return "POST", suffix + "/connect", {}, {"timeout": 300, **body}
+        return "POST", suffix + "/connect", {}, body
     if set(body) == {"timeout"}:
         return "POST", suffix + "/timeout", {}, body
     if set(body) == {"network"}:
@@ -283,12 +276,13 @@ class CurrentSandboxApi:
         match = re.fullmatch(r"sandbox\.([a-z0-9-]+)\.aliyuncs\.com", cloud.host)
         if endpoint is None and match and cloud.scheme == "https" and cloud.port is None:
             endpoint = f"https://api.{match[1]}.e2b.fc.aliyuncs.com"
+        self._connection_defaults = owner._connection_defaults
         self.endpoint = _endpoint_url(endpoint) if endpoint is not None else None
         self._region = None
         if self.endpoint is not None and self.endpoint.scheme == "https" and self.endpoint.port is None:
             if self.endpoint.host.startswith("api."):
                 identified = _REGIONAL_DOMAIN.fullmatch(self.endpoint.host.removeprefix("api."))
-                self._region = identified[1] if identified else None
+                self._region = identified[1].removesuffix("-vpc") if identified else None
         if match and self._region is not None and match[1] != self._region:
             raise ValueError("official POP and Sandbox endpoints must use the same region")
         if (api_key is None) != (team_id is None):
@@ -325,8 +319,12 @@ class CurrentSandboxApi:
         return self.send_prepared(cls, action, options, request, timeout)
 
     def send_prepared(self, cls, action, options, request, timeout):
-        with httpx.Client(timeout=timeout, follow_redirects=False) as client:
-            response = client.send(httpx.Request(**request))
+        def send(limit):
+            with httpx.Client(timeout=_client_timeout(limit), follow_redirects=False,
+                    **http_options(self._connection_defaults)) as client:
+                return _result(client.send(httpx.Request(**request)))
+
+        response = send_control(action, options["request_timeout"], send)
         return self._finish(cls, action, options, response)
 
     async def call_async(self, cls, action, options):
@@ -335,26 +333,35 @@ class CurrentSandboxApi:
         return await self.send_prepared_async(cls, action, options, request, timeout)
 
     async def send_prepared_async(self, cls, action, options, request, timeout):
-        async with httpx.AsyncClient(timeout=timeout, follow_redirects=False) as client:
-            response = await client.send(httpx.Request(**request))
+        async def send(limit):
+            async with httpx.AsyncClient(timeout=_client_timeout(limit), follow_redirects=False,
+                    **http_options(self._connection_defaults, asynchronous=True)) as client:
+                return _result(await client.send(httpx.Request(**request)))
+
+        response = await send_control_async(action, options["request_timeout"], send)
         return self._finish(cls, action, options, response)
 
     def _finish(self, cls, action, options, response):
         path = options["path"]
-        status, headers, payload = _result(response)
+        status, headers, payload = response
         meta = _metadata(status, headers, payload)
         if not 200 <= status < 300:
             error = payload if isinstance(payload, dict) else {}
             raise CloudApiError(status_code=status, code=error.get("code", UNSET),
-                                message=error.get("message", ""), request_id=meta.request_id, headers=headers)
+                                message=error.get("message", ""), request_id=meta.request_id, headers=headers,
+                                details=error.get("details", UNSET), access_denied_detail=error.get("accessDeniedDetail", UNSET))
         if action in ("CreateSandbox", "ConnectSandbox"):
             if status not in (200, 201):
                 raise CloudResponseContractError("$.status", meta)
             sid = payload.get("sandboxID") if isinstance(payload, dict) else None
             try:
                 requested_id = options["body"].get("sandboxId") if action == "CreateSandbox" else path["sandboxId"]
+                requested_secure = active().require_envd_auth
+                if action == "CreateSandbox":
+                    requested_secure = options["body"].get("secure", True)
+                require_envd_auth = not (isinstance(payload, dict) and payload.get("secure", requested_secure) is False)
                 fields = _sandbox_fields(payload, meta, expected_id=requested_id,
-                                         team=path["teamId"], connection=True)
+                                         team=path["teamId"], connection=True, require_envd_auth=require_envd_auth)
                 version = payload.get("envdVersion")
                 if not _header_text(version):
                     raise CloudResponseContractError("$.envdVersion", meta)
@@ -366,11 +373,16 @@ class CurrentSandboxApi:
                 result = replace(result, sandbox=replace(result.sandbox, extra_fields=_receipt_fields(payload)))
                 origin = None
                 issued = _REGIONAL_DOMAIN.fullmatch(result.sandbox.domain)
-                if issued and issued[1] == self._region:
+                same_custom_domain = (
+                    self._region is None and self.endpoint.scheme == "https"
+                    and self.endpoint.host == "api." + result.sandbox.domain
+                )
+                if (issued and issued[1].removesuffix("-vpc") == self._region) or same_custom_domain:
                     origin = f"https://49983-{sid}.{result.sandbox.domain}"
                 return cls._from_control_result(
                     result, team_id=path["teamId"], sandbox_id=path.get("sandboxId"),
-                    connection_data={"envd_version": version, "envd_url": origin, "envd_direct_url": origin},
+                    connection_data={"envd_version": version, "envd_url": origin, "envd_direct_url": origin,
+                                     "require_envd_auth": require_envd_auth},
                 )
             except (CloudResponseContractError, ValueError, TypeError) as cause:
                 error = cause if isinstance(cause, CloudResponseContractError) else CloudResponseContractError("$.connection", meta)
@@ -401,19 +413,19 @@ class CurrentSandboxApi:
                 raise CloudResponseContractError("$.status", meta)
             if action == "GetSandbox":
                 fields = _sandbox_fields(payload, meta, expected_id=path["sandboxId"], team=path["teamId"])
-                return replace(preview_model(models.SandboxInfo, fields, meta), extra_fields=_receipt_fields(payload))
+                return replace(preview_model(models.SandboxInfo, fields, meta), extra_fields=_receipt_fields(payload, detail=True))
             if not isinstance(payload, list):
                 raise CloudResponseContractError("$", meta)
             page = {"sandboxes": [
                 _sandbox_fields(row, meta, expected_id=None, team=path["teamId"]) for row in payload
             ]}
-            if response.headers.get("x-next-token"):
-                page["nextToken"] = response.headers["x-next-token"]
+            if headers.get("x-next-token"):
+                page["nextToken"] = headers["x-next-token"]
             result = preview_model(models.SandboxPage, page, meta)
             return replace(result, sandboxes=[
                 replace(item, extra_fields=_receipt_fields(row)) for item, row in zip(result.sandboxes, payload)
             ])
-        if action in ("PauseSandbox", "DeleteSandbox"):
+        if action in ("PauseSandbox", "DeleteSandbox", "AppendSandboxMounts"):
             if status == 204 and payload is UNSET:
                 return preview_model(models.OperationSuccessResult, {}, meta)
             if status == 200 and isinstance(payload, dict):

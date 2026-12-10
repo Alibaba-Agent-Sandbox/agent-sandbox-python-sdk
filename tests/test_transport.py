@@ -15,7 +15,7 @@ from alibabacloud_credentials.models import Config
 from alibabacloud_credentials.exceptions import CredentialException
 from Tea.core import TeaCore
 
-from agent_sandbox_sdk import AgentSandbox, CloudResponseContractError
+from agent_sandbox_sdk import AgentSandbox, CloudResponseContractError, PaginationContractError
 from agent_sandbox_sdk._common import UNSET
 from agent_sandbox_sdk._transport import PreviewUnsupportedError, Transport
 
@@ -101,10 +101,12 @@ def test_template_prefix_and_native_cursors_reach_signed_pop_requests(listener, 
         ("abx_" + prefix, None, native_cursor), ("abx_" + prefix, native_cursor, native_cursor),
     ):
         payload = {"templates": [], **({"nextToken": returned_cursor} if returned_cursor else {})}
-        replies.append((200, {"Content-Type": "application/json"}, json.dumps(payload).encode()))
+        replies.append((200, {"Content-Type": "application/json", "x-acs-request-id":"cursor-page"}, json.dumps(payload).encode()))
         if sent_cursor and sent_cursor == returned_cursor:
-            with pytest.raises(CloudResponseContractError, match="nextToken"):
+            with pytest.raises(PaginationContractError, match="cursor") as failure:
                 read()
+            assert not pages.has_next and pages.pagination_error is failure.value
+            assert pages.last_metadata.request_id == failure.value.request_id == "cursor-page"
         else:
             assert pages.has_next and read() == []
         method, path, headers, body = captures[-1]
@@ -128,7 +130,7 @@ def test_unfiltered_template_list_keeps_native_pagination(listener, use_async, f
     assert (asyncio.run(pages.next_items()) if use_async else pages.next_items()) == []
     assert not pages.has_next
     query = parse_qs(urlsplit(captures[0][1]).query, keep_blank_values=True)
-    assert query == {"teamID": ["t"], "maxResults": ["20"], "nextToken": ["raw-token"],
+    assert query == {"teamID": ["t"], "nextToken": ["raw-token"],
                      **{key: [value] for key, value in filters.items()}}
     check_signature(captures[0])
 

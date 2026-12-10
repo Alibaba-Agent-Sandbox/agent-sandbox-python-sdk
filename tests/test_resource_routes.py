@@ -31,7 +31,7 @@ with (Path(__file__).parent / "fixtures" / "control_routes.tsv").open(encoding="
 RESULTS = json.loads((Path(__file__).parent / "fixtures" / "control_results.json").read_text(encoding="utf-8"))
 CASES_BY_ACTION = {case["action"]: case for case in CASES}
 INSTANCE_OPERATIONS = {"GetSandbox", "DeleteSandbox", "UpdateSandbox", "PauseSandbox",
-                       "ConnectSandbox", "AllocateSandboxL4Endpoint"}
+                       "ConnectSandbox", "AllocateSandboxL4Endpoint", "AppendSandboxMounts"}
 
 
 @pytest.fixture(scope="module")
@@ -43,11 +43,16 @@ def gateway():
             body = self.rfile.read(int(self.headers.get("Content-Length", 0)))
             captures.append((self.command, self.path, self.headers, body))
             action = self.headers.get("x-acs-action")
+            if self.path == "/sandboxes/s/fc-volume-mounts":
+                assert self.headers.get("x-api-key") == "local-team-key" and action is None
+                action = "AppendSandboxMounts"
             case = CASES_BY_ACTION[action]
             status, payload = int(case["status"]), RESULTS[case["response"]]["payload"]
             if self.headers.get("X-Test-Scenario") == "denied":
                 status = 403
                 payload = {"Code": "Forbidden", "Message": "insufficient privilege", "RequestId": "denied-request"}
+                if case["service"] == "gateway":
+                    payload = {"code": "Forbidden", "message": "insufficient privilege", "requestId": "denied-request"}
             data = b"" if payload is None else json.dumps(payload).encode()
             self.send_response(status)
             self.send_header("x-acs-request-id", "header-request")
@@ -68,10 +73,15 @@ def gateway():
             client = AgentSandbox(endpoint=f"http://127.0.0.1:{server.server_port}", credential=CredentialClient(
                 Config(type="access_key", access_key_id="local-test", access_key_secret="local-secret")
             ))
-            yield client, captures
+            yield client, captures, f"http://127.0.0.1:{server.server_port}"
         finally:
             server.shutdown()
             thread.join()
+
+
+def mount_client(origin):
+    return AgentSandbox(endpoint=origin, sandbox_endpoint=origin,
+                        api_key_team_id="t", api_key="local-team-key")
 
 
 def verify_signed_route(case, capture):
@@ -159,8 +169,10 @@ async def run_operation(bound, case, arguments, use_async, captures, *, denied=F
 def test_public_operation_reaches_its_signed_route(case, use_async, gateway, monkeypatch):
     monkeypatch.setenv("NO_PROXY", "127.0.0.1")
     monkeypatch.setenv("no_proxy", "127.0.0.1")
-    client, captures = gateway
+    client, captures, origin = gateway
     resource = case["resource_method"].split(".")[0]
+    if case["service"] == "gateway":
+        client = mount_client(origin)
     bound = getattr(client, ("Async" if use_async else "") + resource)
     arguments = json.loads(case["arguments"])
     before = len(captures)
@@ -171,6 +183,14 @@ def test_public_operation_reaches_its_signed_route(case, use_async, gateway, mon
         assert len(captures) == before
         return
     asyncio.run(run_operation(bound, case, arguments, use_async, captures))
+    if case["service"] == "gateway":
+        verb, path, _, body = captures[-1]
+        assert (verb, path, json.loads(body)) == (case["verb"], case["path"], json.loads(case["body"]))
+        with pytest.raises(CloudApiError) as error:
+            asyncio.run(run_operation(bound, case, arguments, use_async, captures, denied=True))
+        assert (error.value.status_code, error.value.code, error.value.request_id) == (403, "Forbidden", "denied-request")
+        assert len(captures) == before + 2
+        return
     preflight_action = {"DeleteTemplate": "GetTemplate", "UpdateTemplate": "GetTemplate",
                         "DeleteApiKey": "DescribeApiKey", "ResetApiKey": "DescribeApiKey",
                         "UpdateApiKey": "DescribeApiKey"}.get(case["action"])
@@ -204,20 +224,26 @@ def bound_handle(cls):
 def test_instance_control_uses_bound_identity(action, use_async, gateway, monkeypatch):
     monkeypatch.setenv("NO_PROXY", "127.0.0.1")
     monkeypatch.setenv("no_proxy", "127.0.0.1")
-    client, captures = gateway
-    cls = client.AsyncSandbox if use_async else client.Sandbox
+    client, captures, origin = gateway
     case = CASES_BY_ACTION[action]
+    if case["service"] == "gateway":
+        client = mount_client(origin)
+    cls = client.AsyncSandbox if use_async else client.Sandbox
     args = json.loads(case["arguments"])
     del args["sandbox_id"], args["team_id"]
     handle = bound_handle(cls)
     before = len(captures)
+    if case["service"] == "gateway":
+        asyncio.run(run_operation(handle, case, args, use_async, captures))
+        assert len(captures) == before + 1 and captures[-1][1] == case["path"]
+        return
     with pytest.raises(PreviewUnsupportedError) as err:
         asyncio.run(run_operation(handle, case, args, use_async, captures))
     assert err.value.operation_id == action and len(captures) == before
 
 
 def test_contract_cases_cover_the_public_cloud_methods_and_instance_bindings(gateway):
-    client, _ = gateway
+    client, _, _ = gateway
     expected = {case["resource_method"] for case in CASES}
     assert len(expected) == len(CASES) == len(CASES_BY_ACTION)
     expected_bound = {CASES_BY_ACTION[action]["resource_method"].split(".")[1] for action in INSTANCE_OPERATIONS}
@@ -244,7 +270,7 @@ def test_contract_cases_cover_the_public_cloud_methods_and_instance_bindings(gat
 
 
 def test_pop_only_resources_are_absent_from_public_sdk(gateway):
-    client, _ = gateway
+    client, _, _ = gateway
     annotations = inspect.get_annotations(AgentSandbox)
     for resource in ("CustomDomain", "ResourceGroup", "ResourceTag", "Metrics", "ResourceUsage"):
         for prefix in ("", "Async"):

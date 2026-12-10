@@ -1,5 +1,7 @@
 # 在 Sandbox 中运行命令、使用终端和传文件
 
+客户端的 `request_timeout` 可设为秒数，创建或连接时覆盖后会成为新句柄的数据默认值。对已有句柄调用 `sb.connect(request_timeout=...)`，该值只限制本次控制请求。可用 `proxy` 配置 HTTP 或 SOCKS5 代理、用 `logger` 接收日志。实例 HTTP 使用 `api_headers` 的 `User-Agent`，RPC 保留协议客户端的标识。控制面使用自己的凭据。
+
 通过标准地域地址创建或连接实例后，可以直接用 `sb.commands` 运行命令、用 `sb.files` 读写文件、用 `sb.pty` 操作终端。它们的参数和返回值沿用 E2B Python 2.51.0。无需手动填写实例内命令与文件服务（envd）的版本或令牌。[配置凭据与创建实例](README.md)
 
 ## 在已有实例中执行命令

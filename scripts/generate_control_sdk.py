@@ -24,7 +24,7 @@ NATIVE_POP_RESOURCES = {
     "CustomDomain", "ResourceGroup", "ResourceTag", "Metric", "ResourceUsage",
 }
 SPECIAL_METHODS = {
-    "AllocateSandboxL4Endpoint": "allocate_l4_endpoint", "ConnectSandbox": "connect",
+    "AppendSandboxMounts": "append_mounts", "AllocateSandboxL4Endpoint": "allocate_l4_endpoint", "ConnectSandbox": "connect",
     "PauseSandbox": "pause", "DeleteSandbox": "kill", "ResetApiKey": "reset",
 }
 VERBS = {"Create": "create", "Update": "update", "List": "list", "Get": "get_info",
@@ -171,6 +171,8 @@ SPARSE_OUTPUTS = {
     "SandboxPage": {"max_results"},
     # Native template writes acknowledge the template ID without returning a detail.
     "TemplateInfo": {"name", "team_id", "status", "resource_tags"},
+    "TemplateInfoResourceTagsItem": {"tag_key", "tag_value"},
+    "PublicTemplateStatusInfo": {"state"},
     "QuotaUpdateResult": {"usage"},
     "OSSVolumeConfigInfo": {"endpoint"},
     "AgenticBucketVolumeConfigInfo": {"agentic_bucket", "bucket_name", "endpoint"},
@@ -257,7 +259,7 @@ class ModelWriter:
             "from dataclasses import dataclass", "from typing import Any, Dict, List, Literal, Union",
             "from typing_extensions import Required, TypedDict", "",
             "from ._common import UNSET, UnsetType",
-            "from ._model_base import ApiMetadata, CloudInfo, EmptyOperationResult, OperationSuccessResult",
+            "from ._model_base import ApiMetadata, CloudInfo, EmptyOperationResult, OperationSuccessResult, TemplateWriteReceipt",
         ]
         exports = ["ApiMetadata", "CloudInfo", "EmptyOperationResult"]
         for name, (output, _, fields) in sorted(self.models.items()):
@@ -283,7 +285,7 @@ class ModelWriter:
                 ])
             if not fields:
                 lines.append("    pass")
-        exports.extend(["TemplateProfileInfo"])
+        exports.extend(["TemplateProfileInfo", "TemplateWriteReceipt"])
         lines.extend([
             "", "", "@dataclass(frozen=True, kw_only=True)", "class TemplateProfileInfo:",
             "    cpu: int", "    memory_size: int", "    cloud_name: str", "    template_id: Union[str, UnsetType] = UNSET",
@@ -332,13 +334,19 @@ def compile_sdk(contract):
             original[name]["properties"].update(schema["properties"])
         else:
             original[name] = schema
+    for name, optional in extensions["optionalProperties"].items():
+        original[name]["required"] = [key for key in original[name]["required"] if key not in optional]
+    # Native volume responses can include the actual JuiceFS credential.
+    # Its presence in a response is optional, independent of its input requirement.
+    original["JuiceFSVolumeConfig"]["properties"]["token"].pop("writeOnly", None)
     input_schemas = deepcopy(original)
+    original["JuiceFSVolumeConfig"]["required"].remove("token")
     for name, fields in NULLABLE_INPUTS.items():
         for wire in fields:
             input_schemas[name]["properties"][wire]["nullable"] = True
     writer = ModelWriter(input_schemas, original)
     operations, classes = {}, defaultdict(list)
-    for path, methods in contract["paths"].items():
+    for path, methods in {**contract["paths"], **extensions.get("paths", {})}.items():
         for verb, op in methods.items():
             if verb == "parameters" or op.get("x-sandbox-sdk-expose") is False:
                 continue
@@ -352,11 +360,16 @@ def compile_sdk(contract):
             for field in [*methods.get("parameters", []), *op.get("parameters", [])]:
                 field = deref(field, contract["components"]["parameters"])
                 fields[(field["in"], field["name"])] = field
+            for field in op.get("x-sdk-context", []):
+                fields[("context", field["name"])] = field
             for wire, shape in extensions["queries"].get(action, {}).items():
                 fields[("query", wire)] = {"name": wire, "schema": shape}
             for (location, wire), field in fields.items():
                 shape = field.get("schema") or field["content"]["application/json"]["schema"]
-                params[snake(wire)] = (location, wire, norm(shape), field.get("required", False))
+                required = field.get("required", False)
+                if wire == "teamId" and action in extensions["optionalTeamActions"]:
+                    required = False
+                params[snake(wire)] = (location, wire, norm(shape), required)
                 encoding = query_encoding(field) if location == "query" else None
                 if encoding:
                     encodings[wire] = encoding
@@ -382,6 +395,16 @@ def compile_sdk(contract):
                 # options do not become parameters of the POP operation.
                 args["cpu"] = "Union[float, UnsetType] = UNSET"
                 args["memory_size"] = "Union[int, UnsetType] = UNSET"
+            if action in ("UpdateTemplate", "DeleteTemplate"):
+                args["physical_only"] = "bool = False"
+            if action in ("CreateSandbox", "ConnectSandbox"):
+                args.update(
+                    envd_url="Optional[str] = None", envd_direct_url="Optional[str] = None",
+                    envd_version="Optional[str] = None", proxy="Optional[str] = None",
+                    logger="Optional[Logger] = None",
+                )
+                if action == "ConnectSandbox":
+                    args["retries"] = "Optional[int] = None"
             if action == "UpdateApiKey":
                 args["empty_body"] = "bool = False"
 
@@ -455,7 +478,7 @@ def compile_sdk(contract):
 
     visit(operations)
     normalized = {key: norm(schema) for key, schema in original.items() if key in referenced}
-    inputs = {k: norm(input_schemas[k]) for k in NULLABLE_INPUTS}
+    inputs = {key: norm(input_schemas[key]) for key in normalized if input_schemas[key] != original[key]}
     outputs = {key: view for key, shape in normalized.items() if (view := output_view(shape)) != shape}
     return operations, normalized, classes, writer.render(operations), inputs, outputs
 
@@ -488,11 +511,11 @@ def resource_module(classes, operations):
                 invoke = "await invoke_async" if isinstance(fn, ast.AsyncFunctionDef) else "invoke"
                 lines.append(f'        return {invoke}(cls, "{action}", locals())')
     typing_types = {"Any", "Dict", "List", "Literal", "Optional", "Union"}
-    base_types = typing_types | {"Self", "UnsetType", "FinalTemplateRecipe", "CloudPaginator", "AsyncCloudPaginator",
+    base_types = {"Logger"} | typing_types | {"Self", "UnsetType", "FinalTemplateRecipe", "CloudPaginator", "AsyncCloudPaginator",
                                  "bool", "float", "int", "str"}
     header = (
         '"""Resource methods bound to an AgentSandbox client by its constructor."""\n'
-        "from __future__ import annotations\n\n"
+        "from __future__ import annotations\n\nfrom logging import Logger\n"
         f"from typing import {', '.join(sorted(type_names & typing_types))}\n"
         "from typing_extensions import Self\n\nfrom ._common import UNSET, UnsetType\n"
         "from ._control import invoke, invoke_async, paginator\n"

@@ -107,7 +107,7 @@ def test_api_key_list_rejects_wrong_team(session):
     keys, wire = session("ApiKey", page)
     with pytest.raises(CloudResponseContractError):
         run(keys.list(team_id="ours").next_items())
-    assert wire.calls[0][2] == {"teamID": "ours", "pageNumber": 1, "pageSize": 20}
+    assert wire.calls[0][2] == {"teamID": "ours", "pageNumber": 1}
 
 
 def test_quota_translates_exact_units_and_never_substitutes_usage(session):
@@ -133,7 +133,7 @@ def test_snapshot_tags_preserve_optional_parts_and_embedded_errors(session):
                               response({"success": False, "httpStatusCode": 403, "message": "denied"}))
     row, = run(snapshots.list(team_id="ours", resource_tags=[{"tag_key": "K"}]).next_items())
     assert (row.snapshot_id, row.resource_tags[0].tag_key) == ("snap", "K")
-    assert wire.calls[0][2] == {"teamID": "ours", "maxResults": 20, "resourceTags": [{"key": "K"}]}
+    assert wire.calls[0][2] == {"teamID": "ours", "resourceTags": [{"key": "K"}]}
     with pytest.raises(CloudApiError):
         run(snapshots.get_info("snap", team_id="ours"))
     for key, value in (("client_token", "token"), ("snapshot_retention", 3600)):
@@ -142,11 +142,11 @@ def test_snapshot_tags_preserve_optional_parts_and_embedded_errors(session):
     assert len(wire.calls) == 2
 
 
-def test_volume_restructuring_and_write_only_juicefs_token(session):
+def test_volume_restructuring_and_returned_juicefs_token(session):
     payload = {"volume": {"teamID": "t", "volumeID": "v", "volumeName": "work",
                           "juiceFSVolumeConfig": {"volumeName": "fs", "baseURL": "https://host", "token": "private"},
                           "mountConfig": {"role": "role", "vpcConfig": {"vpcId": "vpc", "securityGroupId": "sg", "vSwitchIds": ["switch"]}}}}
-    volumes, wire = session("Volume", response(payload, 201))
+    volumes, wire = session("Volume", response(payload, 201), response(payload))
     result = run(volumes.create(team_id="t", name="work", role="role",
         vpc_config={"vpc_id": "vpc", "security_group_id": "sg", "v_switch_ids": ["switch"]},
         juice_fs_volume_config={"name": "fs", "base_url": "https://host", "token": "private"}))
@@ -154,12 +154,11 @@ def test_volume_restructuring_and_write_only_juicefs_token(session):
     assert (result.volume.name, result.volume.role, result.volume.vpc_config.v_switch_ids) == ("work", "role", ["switch"])
     store = result.volume.juice_fs_volume_config
     assert store.name == "fs" and store.base_url == "https://host"
-    assert not hasattr(store, "token") and "token" not in store.extra_fields
+    assert store.token == "private" and "private" not in repr(store)
     assert wire.calls[0][3] == {"volumeName": "work", "teamID": "t", "mountConfig": payload["volume"]["mountConfig"],
                                "juiceFSVolumeConfig": payload["volume"]["juiceFSVolumeConfig"]}
-    with pytest.raises(PreviewUnsupportedError):
-        run(volumes.update("v", team_id="t", role="replacement"))
-    assert len(wire.calls) == 1
+    run(volumes.update("v", team_id="t", role="replacement"))
+    assert wire.calls[1][3] == {"mountConfig": {"role": "replacement"}}
 
 
 @pytest.mark.parametrize("family, options, payload", [
@@ -174,7 +173,7 @@ def test_incomplete_resource_receipt_cannot_claim_a_successful_identity(session,
         run(service.create(**options))
 
 
-@pytest.mark.parametrize("total,count", [(0, 1), (1, 0), (5, 1), (21, 19)])
+@pytest.mark.parametrize("total,count", [(0, 1), (5, 6), (40, 21)])
 def test_numbered_paginator_rejects_contradictory_totals(session, total, count):
     service, _ = session("Team", response({"teams": [{"teamID": str(i)} for i in range(count)],
                                          "pageNumber": 1, "pageSize": 20, "total": total}))
@@ -237,7 +236,7 @@ def test_receipts_preserve_body_values_and_default_only_absent_fields(session):
     assert (from_header.code, from_header.message, from_header.request_id) == (None, None, "request")
     from_body = run(teams.get_info("t"))
     assert (from_body.code, from_body.message, from_body.request_id) == ("200", "", "body-id")
-    assert run(teams.get_info("t")).request_id == ""
+    assert run(teams.get_info("t")).request_id == "request"
 
 
 def test_delete_keeps_a_header_only_acknowledgement_empty(session):
@@ -280,7 +279,7 @@ def test_template_create_and_read_preserve_independent_runtime_and_build_setting
                      "registry_config": {"auth_config": {"user_name": "reader", "password": "test-secret"}}}))
     assert wire.calls[0] == ("CreateTemplate", {}, {}, {
         "teamID": "team", "name": "python", "runtimeConfig": {
-            "internetAccess": False, "vpcConfig": {"vpcId": "egress-vpc"},
+            "internetAccess": False, "vpcBindings": None, "vpcConfig": {"vpcId": "egress-vpc"},
             "sandboxConfig": {"generation": 2, "image": "registry/base", "registryConfig": {
                 "authConfig": {"userName": "reader", "password": "test-secret"}, "networkConfig": {"vpcId": "image-vpc"}}}}})
     assert (result.template.template_id, result.template.name, result.template.resource_tags) == ("tpl", UNSET, UNSET)
@@ -302,12 +301,13 @@ def test_template_pagination_returns_one_service_page_and_keeps_real_resume_toke
         response({"templates": [native_template("three")] }))
     listing = pages.list(team_id="team", max_results=2, resource_tags=[{"tag_key": "p"}])
     assert [(item.template_id, item.template_type) for item in run(listing.next_items())] == [
-        ("two", "default")]
+        ("one", UNSET), ("two", UNSET)]
     assert listing.next_token == "p+1"
     page = listing.last_result
     assert (page.code, page.message, page.request_id) == (None, None, "request")
-    assert page.max_results == 2
-    assert run(listing.next_items()) == []
+    assert page.max_results is UNSET
+    old, = run(listing.next_items())
+    assert old.template_id == "old" and old.runtime_config.sandbox_config.generation == 1
     assert listing.last_result.max_results == 1
     assert listing.next_token == "p/2"
     assert [(item.template_id, item.template_type) for item in run(listing.next_items())] == [
@@ -355,8 +355,6 @@ def test_template_list_rejects_repeated_native_cursor_and_cross_team_row(session
 
 
 @pytest.mark.parametrize(("row", "method", "error"), [
-    (native_template(generation=1), "delete", PreviewUnsupportedError),
-    (native_template(runtimeConfig={}), "update", PreviewUnsupportedError),
     (native_template(templateType="layer"), "update", PreviewUnsupportedError),
     (native_template(templateID="other"), "delete", CloudResponseContractError),
     (native_template(teamID="other"), "update", CloudResponseContractError),
@@ -384,7 +382,7 @@ def test_template_update_accepts_empty_binding_list_and_preserves_server_rejecti
 
 def test_template_limits_reject_unrepresentable_options_before_io(session):
     templates, wire = session("Template")
-    for options in ({"runtime_config": {"allowed_vpcs": None}}, {"build_config": {"steps": None}},
+    for options in ({"build_config": {"steps": None}},
                     {"runtime_config": None}, {"qos": "default"}, {"qos": None}):
         with pytest.raises(PreviewUnsupportedError):
             run(templates.update("tpl", team_id="team", **options))
@@ -457,7 +455,8 @@ def test_copy_destination_and_source_are_separate_in_template_writes(session):
         "sandboxConfig": {**source_wire, "osType": "linux-amd64"}}, "buildConfig": {"copy": target_wire}}
     result = run(templates.get_info("tpl", team_id="team")).template.build_config
     assert (result.acr_instance_id, result.image, result.extra_fields) == ("source-acr", "source/image", {})
-    assert not hasattr(result, "copy") and not hasattr(result, "registry_config")
+    assert result.copy.enabled is UNSET and result.copy.extra_fields == {}
+    assert not hasattr(result, "registry_config")
 
 
 def test_empty_copy_and_source_registry_preconditions(session):
@@ -502,3 +501,96 @@ def test_snapshot_response_fields_and_list_count(session):
     pages = snapshots.list(team_id="ours", name="named")
     assert run(pages.next_items()) == []
     assert pages.last_result.total_count is UNSET
+
+
+def test_physical_template_requests_and_sparse_first_generation_receipts(session):
+    row = native_template(generation=1, resourceTags=[{"tagKey": "abx-profile-set"}], status={},
+                          buildConfig={"envdInject": {"enabled": False},
+                                       "copy": {"enabled": True, "image": "r/destination", "registryType": "acr"}})
+    tpl, wire = session("Template", response({"templateID": "id"}), response({"templateID": "id"}),
+                        response({}), response(row), response({"templates": [row]}))
+    made = run(tpl.create("plain", runtime_config={"sandbox_config": {"generation": 1}},
+                          build_config={"image": "r/image", "envd_inject": {"enabled": False}},
+                          resource_tags=[{"tag_key": "abx-profile-set", "tag_value": "customer"}]))
+    assert made.template.template_id == "id"
+    assert wire.calls[-1] == ("CreateTemplate", {}, {}, {"name": "plain",
+        "resourceTags": [{"key": "abx-profile-set", "value": "customer"}],
+        "runtimeConfig": {"sandboxConfig": {"generation": 1, "image": "r/image"}},
+        "buildConfig": {"envdInject": {"enabled": False}}})
+    run(tpl.update("id", team_id="team", physical_only=True, plan="pro",
+                   runtime_config={"allowed_vpcs": None, "sandbox_config": {"generation": 2}}))
+    run(tpl.delete("id", team_id="team", physical_only=True))
+    assert [action for action, *_ in wire.calls] == ["CreateTemplate", "UpdateTemplate", "DeleteTemplate"]
+    assert wire.calls[1][3] == {"plan":"pro", "runtimeConfig":{"vpcBindings":None, "sandboxConfig":{"generation":2}}}
+    detail = run(tpl.get_info("tpl", team_id="team")).template
+    listing = tpl.list(team_id="team")
+    for item in (detail, *run(listing.next_items())):
+        assert item.template_type is UNSET and item.runtime_config.sandbox_config.generation == 1
+        assert item.build_config.envd_inject.enabled is False and item.build_config.copy.image == "r/destination"
+        assert item.build_config.copy.registry_type == "acr" and item.status.state is UNSET
+        assert item.resource_tags[0].tag_key == "abx-profile-set" and item.resource_tags[0].tag_value is UNSET
+    assert listing.last_result.max_results is UNSET and "maxResults" not in wire.calls[-1][2]
+
+
+def test_template_list_reports_corrupt_group_tags_at_the_returned_item(session):
+    broken = native_template(name="abx_owned_1_2048_d",
+                             resourceTags=[{"tagKey": "abx-profile-set", "tagValue": "a" * 32}])
+    templates, _ = session("Template", response({"templates": [native_template(), broken]}))
+    pages = templates.list(team_id="team")
+    with pytest.raises(CloudResponseContractError) as invalid:
+        run(pages.next_items())
+    assert invalid.value.field_path == "$.templates[1].resourceTags"
+    assert invalid.value.request_id == "request"
+
+
+def test_numbered_account_pages_and_key_id_only_writes(session):
+    keys, wire = session("ApiKey", response({
+        "apiKeys": [{"apiKeyID": "k", "lastModifiedTime": "2026-12-10T00:00:00Z"}],
+        "pageNumber": 2, "pageSize": 10, "total": 16, "httpStatusCode": 200, "success": True,
+    }), response({"apiKey": {"apiKeyID": "k", "ipBlacklist": []},
+                  "ipBlacklist": [{"ipAddress": "192.0.2.1", "description": "example"}]}))
+    pages = keys.list(page_number=2)
+    item, = run(pages.next_items())
+    assert item.last_modified_time == "2026-12-10T00:00:00Z"
+    assert item.team_id is UNSET
+    assert wire.calls[0][2] == {"pageNumber": 2}
+    receipt = pages.last_metadata.envelope_fields
+    assert receipt["httpStatusCode"] == 200 and receipt["success"] is True
+    result = run(keys.update("k", name="example"))
+    assert wire.calls[1] == ("UpdateApiKey", {"apiKeyID": "k"}, {}, {"apiKeyName": "example"})
+    assert result.api_key.ip_blacklist == [] and result.api_metadata.envelope_fields["ipBlacklist"][0]["ipAddress"] == "192.0.2.1"
+
+
+def test_quota_whole_gb_range_and_fractional_usage(session):
+    quota, wire = session("Quota", response({"quota": {"tagValue": "t", "memoryGB": 2097152}}),
+                          response({"quota": {"tagValue": "t"}, "usage": {"memoryGB": 0.1}}))
+    result = run(quota.update(team_id="t", memory_size=2147483648, pause_concurrency=None))
+    assert result.quota.memory_size == 2147483648
+    assert wire.calls[0][3] == {"tagValue": "t", "memoryGB": 2097152, "pauseConcurrency": None}
+    assert run(quota.get_info(team_id="t")).usage.memory_size == 102.4
+
+
+@pytest.mark.parametrize("bad_id", ["", None])
+def test_service_error_uses_valid_header_with_sparse_body_id(session, bad_id):
+    service, _ = session("Team", (403, {"X-Acs-Request-Id": "actual-request"}, {"requestId": bad_id, "code": "Denied"}))
+    with pytest.raises(CloudApiError) as caught:
+        run(service.get_info("team"))
+    assert (caught.value.code, caught.value.request_id) == ("Denied", "actual-request")
+
+
+def test_missing_storage_endpoint_can_be_submitted(session):
+    volume, wire = session("Volume", response({"volume": {"volumeID": "v"}}))
+    assert run(volume.create("v", team_id="t", oss_volume_config={"bucket_name": "bucket"})).volume.volume_id == "v"
+    assert wire.calls[0][3]["ossVolumeConfig"] == {"bucketName": "bucket"}
+
+
+@pytest.mark.parametrize("operation", ["update", "reset", "delete"])
+def test_key_mutation_honors_requested_team_when_preread_omits_scope(session, operation):
+    # A by-ID read remains valid even if this service omits the owning Team.
+    keys, wire = session("ApiKey", response({"apiKey": {"apiKeyID": "key"}}),
+                         (200, {"x-acs-request-id": "lookup-only"}, {"apiKey": {"apiKeyID": "key"}}))
+    assert run(keys.get_info("key", team_id="team")).api_key.team_id is UNSET
+    with pytest.raises(CloudResponseContractError) as failure:
+        run(getattr(keys, operation)("key", team_id="team", **({"name": "next"} if operation == "update" else {})))
+    assert failure.value.field_path == "$.apiKey.teamID" and failure.value.request_id == "lookup-only"
+    assert [action for action, *_ in wire.calls] == ["DescribeApiKey", "DescribeApiKey"]

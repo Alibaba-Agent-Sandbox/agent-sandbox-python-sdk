@@ -52,19 +52,19 @@ def _storage_input(values, key, aliases):
 
 def _page_scope(action, options, size, endpoint):
     # This tags a page number with its query; authorization still happens on each signed request.
-    filters = {key: value for key, value in options["query"].items() if key not in ("nextToken", "maxResults")}
+    filters = {key: value for key, value in options["query"].items() if key not in ("nextToken", "maxResults", "pageNumber")}
     query = json.dumps([str(endpoint), action, options["path"], filters, size],
                        ensure_ascii=True, sort_keys=True, separators=(",", ":"))
     return "preview-page." + hashlib.sha256(query.encode("ascii")).hexdigest() + "."
 
 
 def _numbered_page(action, options, values, endpoint):
-    size = values.pop("maxResults", 20)
-    if not 1 <= size <= 100:
+    size = values.pop("maxResults", None)
+    if size is not None and not 1 <= size <= 100:
         raise PreviewUnsupportedError(action, "the current service accepts max_results from 1 through 100")
     prefix = _page_scope(action, options, size, endpoint)
     token = values.pop("nextToken", None)
-    number = 1
+    number = values.pop("pageNumber", 1)
     if token is not None:
         suffix = token.removeprefix(prefix)
         if (not token.startswith(prefix) or not suffix.isascii() or not suffix.isdigit()
@@ -73,7 +73,10 @@ def _numbered_page(action, options, values, endpoint):
         number = int(suffix)
         if not 2 <= number <= _MAX_PAGE_NUMBER:
             raise PreviewUnsupportedError(action, "the page number is outside the current service range")
-    values.update(pageSize=size, pageNumber=number)
+    if number is not None:
+        values["pageNumber"] = number
+    if size is not None:
+        values["pageSize"] = size
     return prefix
 
 
@@ -106,8 +109,6 @@ def _request_options(action, options, endpoint):
             values["cpu"] = int(values["cpu"])  # the public quota schema enforces whole vCPUs
     if action in {"CreateVolume", "UpdateVolume"}:
         mount = {key: values.pop(key) for key in ("role", "vpcConfig") if key in values}
-        if action == "UpdateVolume" and len(mount) == 1:
-            raise PreviewUnsupportedError(action, "the current service cannot patch a single mount setting safely")
         if mount:
             values["mountConfig"] = mount
         _storage_input(values, "agenticFsVolumeConfig", {"serverAddr": "serverAddr", "groupId": "groupID",
@@ -122,12 +123,11 @@ def _request_options(action, options, endpoint):
     if action in _NUMBERED:
         page_prefix = _numbered_page(action, options, values, endpoint)
     elif "items" in OPERATIONS[action]:
-        values.setdefault("maxResults", 20)
         if values.get("nextToken", UNSET) is None:
             del values["nextToken"]
     if action in _KEY_WRITES_BY_ID or action == "DescribeApiKey":
         # The service scopes these paths by immutable key ID. Check the returned identity separately.
-        del values["teamId"]
+        values.pop("teamId", None)
 
     locations = {"path": {}, "query": {}, "body": {}}
     layout = {wire: location for location, wire, _shape, _required in NATIVE[native]["parameters"].values()}
@@ -142,7 +142,7 @@ def _request_options(action, options, endpoint):
 
 
 def _check_key(record, expected_team, expected_id, metadata):
-    if not isinstance(record, dict) or record.get("teamID") != expected_team:
+    if not isinstance(record, dict) or (expected_team is not None and "teamID" in record and record["teamID"] != expected_team):
         raise CloudResponseContractError("$.apiKey.teamID", metadata)
     if expected_id is not None and record.get("apiKeyID") != expected_id:
         raise CloudResponseContractError("$.apiKey.apiKeyID", metadata)
@@ -155,7 +155,11 @@ def _key_read_options(options):
 
 def _check_key_read(options, response):
     metadata, payload = native_payload("DescribeApiKey", response)
-    _check_key(payload.get("apiKey"), options["path"]["teamId"], options["path"]["apiKeyId"], metadata)
+    expected_team = options["path"]["teamId"]
+    record = payload.get("apiKey")
+    _check_key(record, expected_team, options["path"]["apiKeyId"], metadata)
+    if record.get("teamID") != expected_team:
+        raise CloudResponseContractError("$.apiKey.teamID", metadata)
 
 
 def _quota_memory(value, metadata):
@@ -163,9 +167,9 @@ def _quota_memory(value, metadata):
         return -1
     # In particular, 1.5 GB of usage is 1536 MB. Never silently round a fractional result.
     mb = Decimal(str(value)) * 1024
-    if not mb.is_finite() or mb != mb.to_integral_value() or not 0 <= mb < 2**31:
+    if not mb.is_finite() or mb < 0:
         raise CloudResponseContractError("$.memoryGB", metadata)
-    return int(mb)
+    return int(mb) if mb == mb.to_integral_value() else float(mb)
 
 
 def _response_fields(value, shape, metadata):
@@ -213,9 +217,9 @@ def _guard_scope(action, options, payload, metadata):
     if "ApiKey" in action:
         if action == "ListApiKeys":
             for key in payload.get("apiKeys", []):
-                _check_key(key, path["teamId"], None, metadata)
+                _check_key(key, path.get("teamId"), None, metadata)
         elif action != "DeleteApiKey":
-            _check_key(payload.get("apiKey"), path["teamId"], path.get("apiKeyId"), metadata)
+            _check_key(payload.get("apiKey"), path.get("teamId"), path.get("apiKeyId"), metadata)
     if "teamId" not in path:
         return
     for name in ("team", "volume", "snapshot", "quota"):
@@ -230,7 +234,7 @@ def _guard_scope(action, options, payload, metadata):
                     raise CloudResponseContractError(f"$.{name}.{old_id}", metadata)
     for name in ("snapshots", "volumes"):
         for record in payload.get(name, []):
-            if record.get("teamID") != path["teamId"]:
+            if "teamID" in record and record["teamID"] != path["teamId"]:
                 raise CloudResponseContractError(f"$.{name}[].teamID", metadata)
 
 
@@ -244,19 +248,20 @@ def _finish(action, options, native, request, page_prefix, response):
         for name in ("ipWhitelist", "ipBlacklist"):
             if name not in data["apiKey"] and name in payload:
                 data["apiKey"][name] = payload[name]
-    if action in ("CreateSnapshot", "GetSnapshot"):
-        receipt = {key: payload[key] for key in ("success", "httpStatusCode") if key in payload}
+    receipt = {key: payload[key] for key in ("success", "httpStatusCode", "ipWhitelist", "ipBlacklist") if key in payload}
+    if receipt:
         metadata = replace(metadata, envelope_fields=MappingProxyType(receipt))
     if page_prefix is not None:
         counters = {key: payload.get(key) for key in ("pageNumber", "pageSize", "total")}
         number, size, total = counters.values()
         items = data.get(_NUMBERED[action])
         if (not all(type(x) is int for x in (number, size, total))
-                or number != request["query"]["pageNumber"] or size != request["query"]["pageSize"]
-                or total < 0 or not isinstance(items, list)
-                or len(items) != max(0, min(size, total - (number - 1) * size))):
+                or number != request["query"].get("pageNumber", 1)
+                or size != request["query"].get("pageSize", size)
+                or size <= 0 or total < 0 or not isinstance(items, list)
+                or len(items) > max(0, min(size, total - (number - 1) * size))):
             raise CloudResponseContractError("$.pagination", metadata)
-        metadata = replace(metadata, envelope_fields=MappingProxyType(counters))
+        metadata = replace(metadata, envelope_fields=MappingProxyType({**receipt, **counters}))
         data["maxResults"] = size
         data.pop("nextToken", None)
         if number * size < total and number < _MAX_PAGE_NUMBER:
@@ -267,7 +272,7 @@ def _finish(action, options, native, request, page_prefix, response):
 def call(cls, action, options):
     transport = cls._client._transport
     native, request, page_prefix = _request_options(action, options, getattr(transport, "_endpoint", ""))
-    if action in _KEY_WRITES_BY_ID:
+    if action in _KEY_WRITES_BY_ID and "teamId" in options["path"]:
         _check_key_read(options, transport.request("DescribeApiKey", **_key_read_options(options)))
     response = transport.request(native, **request)
     return _finish(action, options, native, request, page_prefix, response)
@@ -276,7 +281,7 @@ def call(cls, action, options):
 async def call_async(cls, action, options):
     transport = cls._client._transport
     native, request, page_prefix = _request_options(action, options, getattr(transport, "_endpoint", ""))
-    if action in _KEY_WRITES_BY_ID:
+    if action in _KEY_WRITES_BY_ID and "teamId" in options["path"]:
         _check_key_read(options, await transport.request_async("DescribeApiKey", **_key_read_options(options)))
     response = await transport.request_async(native, **request)
     return _finish(action, options, native, request, page_prefix, response)

@@ -104,7 +104,7 @@ def selected_size(sizes, requested):
 
 
 def check_fixed_size(template, requested):
-    if template.template_type != "default":
+    if template.template_type == "layer":
         raise ValueError("only ordinary templates can start a sandbox")
     if requested is None:
         return

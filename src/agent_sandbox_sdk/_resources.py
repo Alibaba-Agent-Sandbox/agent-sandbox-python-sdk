@@ -2,6 +2,7 @@
 """Resource methods bound to an AgentSandbox client by its constructor."""
 from __future__ import annotations
 
+from logging import Logger
 from typing import Dict, List, Literal, Optional, Union
 from typing_extensions import Self
 
@@ -22,6 +23,7 @@ from ._models import (
     CreateTemplateResourceTagsItem,
     CreateVolumeAgenticFsVolumeConfig,
     CreateVolumeVpcConfig,
+    InlineVolumeMountsOptions,
     JuiceFSVolumeConfig,
     L4EndpointInfo,
     LayerTemplateBuildConfig,
@@ -111,10 +113,10 @@ class Quota:
         memory_size: Union[int, UnsetType] = UNSET,
         instance_count: Union[int, UnsetType] = UNSET,
         scaling_cpu_per_minute: Union[int, None, UnsetType] = UNSET,
-        create_snapshot_concurrency: Union[int, UnsetType] = UNSET,
-        pause_concurrency: Union[int, UnsetType] = UNSET,
-        resume_concurrency: Union[int, UnsetType] = UNSET,
-        create_sandbox_concurrency: Union[int, UnsetType] = UNSET,
+        create_snapshot_concurrency: Union[int, None, UnsetType] = UNSET,
+        pause_concurrency: Union[int, None, UnsetType] = UNSET,
+        resume_concurrency: Union[int, None, UnsetType] = UNSET,
+        create_sandbox_concurrency: Union[int, None, UnsetType] = UNSET,
         request_timeout: Optional[float] = None,
         api_headers: Optional[Dict[str, str]] = None,
     ) -> QuotaUpdateResult:
@@ -162,10 +164,10 @@ class AsyncQuota:
         memory_size: Union[int, UnsetType] = UNSET,
         instance_count: Union[int, UnsetType] = UNSET,
         scaling_cpu_per_minute: Union[int, None, UnsetType] = UNSET,
-        create_snapshot_concurrency: Union[int, UnsetType] = UNSET,
-        pause_concurrency: Union[int, UnsetType] = UNSET,
-        resume_concurrency: Union[int, UnsetType] = UNSET,
-        create_sandbox_concurrency: Union[int, UnsetType] = UNSET,
+        create_snapshot_concurrency: Union[int, None, UnsetType] = UNSET,
+        pause_concurrency: Union[int, None, UnsetType] = UNSET,
+        resume_concurrency: Union[int, None, UnsetType] = UNSET,
+        create_sandbox_concurrency: Union[int, None, UnsetType] = UNSET,
         request_timeout: Optional[float] = None,
         api_headers: Optional[Dict[str, str]] = None,
     ) -> QuotaUpdateResult:
@@ -177,7 +179,7 @@ class ApiKey:
     def create(
         cls,
         *,
-        team_id: str,
+        team_id: Union[str, UnsetType] = UNSET,
         name: Union[str, UnsetType] = UNSET,
         expire_time: Union[str, UnsetType] = UNSET,
         ip_whitelist: Union[List[ApiKeyIpRuleOptions], UnsetType] = UNSET,
@@ -192,13 +194,14 @@ class ApiKey:
     def list(
         cls,
         *,
-        team_id: str,
+        team_id: Union[str, UnsetType] = UNSET,
         name: Union[str, UnsetType] = UNSET,
         status: Union[str, UnsetType] = UNSET,
         max_results: Union[int, UnsetType] = UNSET,
         next_token: Union[str, None, UnsetType] = UNSET,
         resource_group_id: Union[str, UnsetType] = UNSET,
         user_id: Union[str, UnsetType] = UNSET,
+        page_number: Union[int, UnsetType] = UNSET,
         request_timeout: Optional[float] = None,
         api_headers: Optional[Dict[str, str]] = None,
     ) -> CloudPaginator[ApiKeyInfo, ApiKeyPage]:
@@ -209,7 +212,7 @@ class ApiKey:
         cls,
         api_key_id: str,
         *,
-        team_id: str,
+        team_id: Union[str, UnsetType] = UNSET,
         request_timeout: Optional[float] = None,
         api_headers: Optional[Dict[str, str]] = None,
     ) -> OperationSuccessResult:
@@ -220,7 +223,7 @@ class ApiKey:
         cls,
         api_key_id: str,
         *,
-        team_id: str,
+        team_id: Union[str, UnsetType] = UNSET,
         request_timeout: Optional[float] = None,
         api_headers: Optional[Dict[str, str]] = None,
     ) -> ApiKeyGetResult:
@@ -231,7 +234,7 @@ class ApiKey:
         cls,
         api_key_id: str,
         *,
-        team_id: str,
+        team_id: Union[str, UnsetType] = UNSET,
         name: Union[str, UnsetType] = UNSET,
         status: Union[str, UnsetType] = UNSET,
         expire_time: Union[str, UnsetType] = UNSET,
@@ -249,7 +252,7 @@ class ApiKey:
         cls,
         api_key_id: str,
         *,
-        team_id: str,
+        team_id: Union[str, UnsetType] = UNSET,
         request_timeout: Optional[float] = None,
         api_headers: Optional[Dict[str, str]] = None,
     ) -> ApiKeyResetResult:
@@ -261,7 +264,7 @@ class AsyncApiKey:
     async def create(
         cls,
         *,
-        team_id: str,
+        team_id: Union[str, UnsetType] = UNSET,
         name: Union[str, UnsetType] = UNSET,
         expire_time: Union[str, UnsetType] = UNSET,
         ip_whitelist: Union[List[ApiKeyIpRuleOptions], UnsetType] = UNSET,
@@ -276,13 +279,14 @@ class AsyncApiKey:
     def list(
         cls,
         *,
-        team_id: str,
+        team_id: Union[str, UnsetType] = UNSET,
         name: Union[str, UnsetType] = UNSET,
         status: Union[str, UnsetType] = UNSET,
         max_results: Union[int, UnsetType] = UNSET,
         next_token: Union[str, None, UnsetType] = UNSET,
         resource_group_id: Union[str, UnsetType] = UNSET,
         user_id: Union[str, UnsetType] = UNSET,
+        page_number: Union[int, UnsetType] = UNSET,
         request_timeout: Optional[float] = None,
         api_headers: Optional[Dict[str, str]] = None,
     ) -> AsyncCloudPaginator[ApiKeyInfo, ApiKeyPage]:
@@ -293,7 +297,7 @@ class AsyncApiKey:
         cls,
         api_key_id: str,
         *,
-        team_id: str,
+        team_id: Union[str, UnsetType] = UNSET,
         request_timeout: Optional[float] = None,
         api_headers: Optional[Dict[str, str]] = None,
     ) -> OperationSuccessResult:
@@ -304,7 +308,7 @@ class AsyncApiKey:
         cls,
         api_key_id: str,
         *,
-        team_id: str,
+        team_id: Union[str, UnsetType] = UNSET,
         request_timeout: Optional[float] = None,
         api_headers: Optional[Dict[str, str]] = None,
     ) -> ApiKeyGetResult:
@@ -315,7 +319,7 @@ class AsyncApiKey:
         cls,
         api_key_id: str,
         *,
-        team_id: str,
+        team_id: Union[str, UnsetType] = UNSET,
         name: Union[str, UnsetType] = UNSET,
         status: Union[str, UnsetType] = UNSET,
         expire_time: Union[str, UnsetType] = UNSET,
@@ -333,7 +337,7 @@ class AsyncApiKey:
         cls,
         api_key_id: str,
         *,
-        team_id: str,
+        team_id: Union[str, UnsetType] = UNSET,
         request_timeout: Optional[float] = None,
         api_headers: Optional[Dict[str, str]] = None,
     ) -> ApiKeyResetResult:
@@ -365,6 +369,7 @@ class Team:
         next_token: Union[str, None, UnsetType] = UNSET,
         qos: Union[Literal['economy', 'default', 'performance'], UnsetType] = UNSET,
         plan: Union[str, UnsetType] = UNSET,
+        page_number: Union[int, UnsetType] = UNSET,
         request_timeout: Optional[float] = None,
         api_headers: Optional[Dict[str, str]] = None,
     ) -> CloudPaginator[TeamInfo, TeamPage]:
@@ -431,6 +436,7 @@ class AsyncTeam:
         next_token: Union[str, None, UnsetType] = UNSET,
         qos: Union[Literal['economy', 'default', 'performance'], UnsetType] = UNSET,
         plan: Union[str, UnsetType] = UNSET,
+        page_number: Union[int, UnsetType] = UNSET,
         request_timeout: Optional[float] = None,
         api_headers: Optional[Dict[str, str]] = None,
     ) -> AsyncCloudPaginator[TeamInfo, TeamPage]:
@@ -498,8 +504,14 @@ class Sandbox:
         volume_mounts: Union[List[SandboxVolumeMountOptions], UnsetType] = UNSET,
         sandbox_id: Union[str, UnsetType] = UNSET,
         layer_template_mounts: Union[List[LayerTemplateMountOptions], UnsetType] = UNSET,
+        secure: Union[bool, UnsetType] = UNSET,
         cpu: Union[float, UnsetType] = UNSET,
         memory_size: Union[int, UnsetType] = UNSET,
+        envd_url: Optional[str] = None,
+        envd_direct_url: Optional[str] = None,
+        envd_version: Optional[str] = None,
+        proxy: Optional[str] = None,
+        logger: Optional[Logger] = None,
         request_timeout: Optional[float] = None,
         api_headers: Optional[Dict[str, str]] = None,
     ) -> Self:
@@ -515,6 +527,7 @@ class Sandbox:
         max_results: Union[int, UnsetType] = UNSET,
         state: Union[List[Literal['running', 'pausing', 'paused', 'resuming', 'snapshotting', 'pause_fail', 'resume_fail', 'snapshot_failed', 'terminated']], UnsetType] = UNSET,
         resource_tags: Union[List[ResourceTagOptions], UnsetType] = UNSET,
+        metadata: Union[Dict[str, str], UnsetType] = UNSET,
         request_timeout: Optional[float] = None,
         api_headers: Optional[Dict[str, str]] = None,
     ) -> CloudPaginator[SandboxInfo, SandboxPage]:
@@ -577,6 +590,12 @@ class Sandbox:
         team_id: str,
         timeout: Union[int, UnsetType] = UNSET,
         memory: Union[bool, UnsetType] = UNSET,
+        envd_url: Optional[str] = None,
+        envd_direct_url: Optional[str] = None,
+        envd_version: Optional[str] = None,
+        proxy: Optional[str] = None,
+        logger: Optional[Logger] = None,
+        retries: Optional[int] = None,
         request_timeout: Optional[float] = None,
         api_headers: Optional[Dict[str, str]] = None,
     ) -> Self:
@@ -594,6 +613,19 @@ class Sandbox:
         api_headers: Optional[Dict[str, str]] = None,
     ) -> L4EndpointInfo:
         return invoke(cls, "AllocateSandboxL4Endpoint", locals())
+
+    @classmethod
+    def append_mounts(
+        cls,
+        sandbox_id: str,
+        *,
+        team_id: str,
+        named_volume_mounts: Union[List[SandboxVolumeMountOptions], UnsetType] = UNSET,
+        inline_volume_mounts: Union[InlineVolumeMountsOptions, UnsetType] = UNSET,
+        request_timeout: Optional[float] = None,
+        api_headers: Optional[Dict[str, str]] = None,
+    ) -> OperationSuccessResult:
+        return invoke(cls, "AppendSandboxMounts", locals())
 
 
 class AsyncSandbox:
@@ -622,8 +654,14 @@ class AsyncSandbox:
         volume_mounts: Union[List[SandboxVolumeMountOptions], UnsetType] = UNSET,
         sandbox_id: Union[str, UnsetType] = UNSET,
         layer_template_mounts: Union[List[LayerTemplateMountOptions], UnsetType] = UNSET,
+        secure: Union[bool, UnsetType] = UNSET,
         cpu: Union[float, UnsetType] = UNSET,
         memory_size: Union[int, UnsetType] = UNSET,
+        envd_url: Optional[str] = None,
+        envd_direct_url: Optional[str] = None,
+        envd_version: Optional[str] = None,
+        proxy: Optional[str] = None,
+        logger: Optional[Logger] = None,
         request_timeout: Optional[float] = None,
         api_headers: Optional[Dict[str, str]] = None,
     ) -> Self:
@@ -639,6 +677,7 @@ class AsyncSandbox:
         max_results: Union[int, UnsetType] = UNSET,
         state: Union[List[Literal['running', 'pausing', 'paused', 'resuming', 'snapshotting', 'pause_fail', 'resume_fail', 'snapshot_failed', 'terminated']], UnsetType] = UNSET,
         resource_tags: Union[List[ResourceTagOptions], UnsetType] = UNSET,
+        metadata: Union[Dict[str, str], UnsetType] = UNSET,
         request_timeout: Optional[float] = None,
         api_headers: Optional[Dict[str, str]] = None,
     ) -> AsyncCloudPaginator[SandboxInfo, SandboxPage]:
@@ -701,6 +740,12 @@ class AsyncSandbox:
         team_id: str,
         timeout: Union[int, UnsetType] = UNSET,
         memory: Union[bool, UnsetType] = UNSET,
+        envd_url: Optional[str] = None,
+        envd_direct_url: Optional[str] = None,
+        envd_version: Optional[str] = None,
+        proxy: Optional[str] = None,
+        logger: Optional[Logger] = None,
+        retries: Optional[int] = None,
         request_timeout: Optional[float] = None,
         api_headers: Optional[Dict[str, str]] = None,
     ) -> Self:
@@ -719,6 +764,19 @@ class AsyncSandbox:
     ) -> L4EndpointInfo:
         return await invoke_async(cls, "AllocateSandboxL4Endpoint", locals())
 
+    @classmethod
+    async def append_mounts(
+        cls,
+        sandbox_id: str,
+        *,
+        team_id: str,
+        named_volume_mounts: Union[List[SandboxVolumeMountOptions], UnsetType] = UNSET,
+        inline_volume_mounts: Union[InlineVolumeMountsOptions, UnsetType] = UNSET,
+        request_timeout: Optional[float] = None,
+        api_headers: Optional[Dict[str, str]] = None,
+    ) -> OperationSuccessResult:
+        return await invoke_async(cls, "AppendSandboxMounts", locals())
+
 
 class Template:
     @classmethod
@@ -726,7 +784,7 @@ class Template:
         cls,
         name: str,
         *,
-        team_id: str,
+        team_id: Union[str, UnsetType] = UNSET,
         client_token: Union[str, UnsetType] = UNSET,
         runtime_config: Union[TemplateRuntimeConfig, None, UnsetType] = UNSET,
         build_config: Union[TemplateBuildConfig, LayerTemplateBuildConfig, FinalTemplateRecipe],
@@ -758,6 +816,7 @@ class Template:
         template_id: str,
         *,
         team_id: str,
+        physical_only: bool = False,
         request_timeout: Optional[float] = None,
         api_headers: Optional[Dict[str, str]] = None,
     ) -> OperationSuccessResult:
@@ -784,6 +843,7 @@ class Template:
         build_config: Union[TemplateBuildUpdateConfig, None, UnsetType] = UNSET,
         qos: Union[Literal['economy', 'default', 'performance'], None, UnsetType] = UNSET,
         plan: Union[str, UnsetType] = UNSET,
+        physical_only: bool = False,
         request_timeout: Optional[float] = None,
         api_headers: Optional[Dict[str, str]] = None,
     ) -> TemplateUpdateResult:
@@ -796,7 +856,7 @@ class AsyncTemplate:
         cls,
         name: str,
         *,
-        team_id: str,
+        team_id: Union[str, UnsetType] = UNSET,
         client_token: Union[str, UnsetType] = UNSET,
         runtime_config: Union[TemplateRuntimeConfig, None, UnsetType] = UNSET,
         build_config: Union[TemplateBuildConfig, LayerTemplateBuildConfig, FinalTemplateRecipe],
@@ -828,6 +888,7 @@ class AsyncTemplate:
         template_id: str,
         *,
         team_id: str,
+        physical_only: bool = False,
         request_timeout: Optional[float] = None,
         api_headers: Optional[Dict[str, str]] = None,
     ) -> OperationSuccessResult:
@@ -854,6 +915,7 @@ class AsyncTemplate:
         build_config: Union[TemplateBuildUpdateConfig, None, UnsetType] = UNSET,
         qos: Union[Literal['economy', 'default', 'performance'], None, UnsetType] = UNSET,
         plan: Union[str, UnsetType] = UNSET,
+        physical_only: bool = False,
         request_timeout: Optional[float] = None,
         api_headers: Optional[Dict[str, str]] = None,
     ) -> TemplateUpdateResult:
@@ -880,7 +942,7 @@ class Snapshot:
     def list(
         cls,
         *,
-        team_id: str,
+        team_id: Union[str, UnsetType] = UNSET,
         sandbox_id: Union[str, UnsetType] = UNSET,
         name: Union[str, UnsetType] = UNSET,
         resource_group_id: Union[str, UnsetType] = UNSET,
@@ -935,7 +997,7 @@ class AsyncSnapshot:
     def list(
         cls,
         *,
-        team_id: str,
+        team_id: Union[str, UnsetType] = UNSET,
         sandbox_id: Union[str, UnsetType] = UNSET,
         name: Union[str, UnsetType] = UNSET,
         resource_group_id: Union[str, UnsetType] = UNSET,
@@ -992,7 +1054,7 @@ class Volume:
     def list(
         cls,
         *,
-        team_id: str,
+        team_id: Union[str, UnsetType] = UNSET,
         name: Union[str, UnsetType] = UNSET,
         status: Union[Literal['CREATING', 'AVAILABLE', 'ERROR', 'DELETING'], UnsetType] = UNSET,
         resource_group_id: Union[str, UnsetType] = UNSET,
@@ -1067,7 +1129,7 @@ class AsyncVolume:
     def list(
         cls,
         *,
-        team_id: str,
+        team_id: Union[str, UnsetType] = UNSET,
         name: Union[str, UnsetType] = UNSET,
         status: Union[Literal['CREATING', 'AVAILABLE', 'ERROR', 'DELETING'], UnsetType] = UNSET,
         resource_group_id: Union[str, UnsetType] = UNSET,

@@ -36,3 +36,4 @@ native	ListTemplates	Template.list	GET	templates	200	{"team_id":"t","max_results
 native	DeleteTemplate	Template.delete	DELETE	templates/tpl	200	{"team_id":"t","template_id":"tpl"}	-	{"teamID":"t"}	Acknowledgement	OperationSuccessResult	DeleteTemplate
 native	GetTemplate	Template.get_info	GET	templates/tpl	200	{"team_id":"t","template_id":"tpl"}	-	{"teamID":"t"}	Template	TemplateGetResult	GetTemplate
 native	UpdateTemplate	Template.update	PUT	templates/tpl	200	{"team_id":"t","template_id":"tpl","runtime_config":{"memory_size":2048}}	{"runtimeConfig":{"memorySize":2048}}	{"teamID":"t"}	TemplateWrite	TemplateUpdateResult	UpdateTemplate
+gateway	AppendSandboxMounts	Sandbox.append_mounts	POST	/sandboxes/s/fc-volume-mounts	204	{"team_id":"t","sandbox_id":"s","named_volume_mounts":[{"name":"reports","path":"/mnt/reports"}]}	{"namedVolumeMounts":[{"name":"reports","path":"/mnt/reports"}]}	{}	AppendedMounts	OperationSuccessResult	AppendSandboxMounts

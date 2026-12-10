@@ -59,9 +59,9 @@ def _public_headers(headers):
 
 def _metadata(status, headers, payload):
     lower = {key.lower(): value for key, value in headers.items()}
-    request_id = lower.get("x-acs-request-id", lower.get("x-request-id", UNSET))
-    if isinstance(payload, Mapping):
-        request_id = payload.get("requestId", payload.get("RequestId", request_id))
+    body = payload if isinstance(payload, Mapping) else {}
+    ids = (body.get("requestId"), body.get("RequestId"), lower.get("x-acs-request-id"), lower.get("x-request-id"))
+    request_id = next((value for value in ids if isinstance(value, str) and value.strip()), UNSET)
     return ApiMetadata(status_code=status, headers=_public_headers(headers), request_id=request_id)
 
 
@@ -245,16 +245,11 @@ def _validate_sandbox_inputs(body):
         raise ValueError("idle_timeout must be less than the normalized timeout")
 
     oauth = body.get("iam", {}).get("managedIdentity", {}).get("oauth", {})
-    if "userAssertionRef" in oauth and "userId" in oauth:
-        raise ValueError("supply only one of user_assertion_ref and user_id")
+    if len({"userAssertionRef", "jwt", "userId"} & oauth.keys()) > 1:
+        raise ValueError("supply only one of jwt, user_assertion_ref and user_id")
     if ("authorizationState" in oauth) != ("callbackUrl" in oauth):
         raise ValueError("authorization_state and callback_url must be supplied together")
 
-    metadata = body.get("metadata", {})
-    if "fc.sandbox.id" in metadata:
-        raise ValueError("pass the custom sandbox_id as a top-level parameter")
-    if "layerTemplateMounts" in metadata:
-        raise ValueError("pass layer_template_mounts as a top-level parameter")
     targets = set()
     for mount in body.get("volumeMounts", ()):
         target = posixpath.normpath("/" + mount["path"].lstrip("/"))
@@ -291,6 +286,8 @@ def _validate_body_rules(action, body):
 def _prepare(action, arguments):
     op = OPERATIONS[action]
     locations = {"path": {}, "query": {}, "body": {}}
+    if any(location == "context" for location, *_ in op["parameters"].values()):
+        locations["context"] = {}
     for python, (location, wire, shape, _) in op["parameters"].items():
         value = arguments[python]
         if value is UNSET:
@@ -317,6 +314,9 @@ def _prepare(action, arguments):
             raise ValueError(f"{action}: {position} {path} violates {constraint}")
     if body:
         _validate_body_rules(action, body)
+    if "context" in locations:
+        # The Team key resolver uses this scope. It has no placeholder on the gateway URL.
+        locations["path"].update(locations.pop("context"))
     return locations
 
 
@@ -384,11 +384,16 @@ def native_payload(action, response):
         success_code and code is not UNSET and code != success_code
     ):
         raise CloudApiError(status_code=status, code=code, message=obj.get("message", obj.get("Message", "")),
-                            request_id=metadata.request_id, headers=headers, details=obj.get("details", UNSET),
+                            request_id=metadata.request_id, headers=headers, details=obj.get("details", obj.get("Details", UNSET)),
                             access_denied_detail=obj.get("accessDeniedDetail", obj.get("AccessDeniedDetail", UNSET)))
     if schema_status not in op["responses"]:
         raise CloudResponseContractError("$.status", metadata)
-    failure = _violation(action, schema_status, payload, native=True)
+    validation = payload
+    if isinstance(payload, Mapping) and "requestId" in envelope_fields and isinstance(metadata.request_id, str):
+        validation = {**payload, "requestId": metadata.request_id}
+        if "requestId" in payload:
+            payload = validation
+    failure = _violation(action, schema_status, validation, native=True)
     if failure:
         raise CloudResponseContractError(failure[0], metadata)
     return metadata, payload
@@ -450,6 +455,8 @@ def _preview_definitions():
 
 
 def preview_model(model, payload, metadata):
+    if "request_id" in _annotations(model) and isinstance(metadata.request_id, str):
+        payload = {**payload, "requestId": metadata.request_id}
     error = next(_preview_validator(model).iter_errors(payload), None)
     if error is not None:
         # Free-form map keys can include user-controlled data. Do not echo them.
@@ -460,6 +467,10 @@ def preview_model(model, payload, metadata):
 def _arguments(client, action, arguments):
     timeout, headers = client._options(arguments["request_timeout"], arguments["api_headers"])
     options = {**_prepare(action, arguments), "request_timeout": timeout, "headers": headers}
+    if action in ("UpdateTemplate", "DeleteTemplate"):
+        if not isinstance(arguments["physical_only"], bool):
+            raise TypeError("physical_only must be bool")
+        options["physical_only"] = arguments["physical_only"]
     if action == "CreateSandbox":
         cpu, memory = arguments.get("cpu", UNSET), arguments.get("memory_size", UNSET)
         if (cpu is UNSET) != (memory is UNSET):
@@ -478,33 +489,42 @@ def _backend(client, action):
     return _preview_pop
 
 
-def _public_result(action, result):
-    if action in ("GetSandbox", "ConnectSandbox", "ListSandboxes"):
-        from ._native_profiles import public_sandbox_result
-        return public_sandbox_result(action, result)
-    return result
-
-
 def invoke(cls, action, arguments):
+    if action in ("CreateSandbox", "ConnectSandbox"):
+        from ._connection_options import call_options
+        with call_options(cls._client, arguments):
+            return _invoke(cls, action, arguments)
+    return _invoke(cls, action, arguments)
+
+
+def _invoke(cls, action, arguments):
     options = _arguments(cls._client, action, arguments)
     try:
         from . import _profile_operations
         if _profile_operations.handles(action, options):
             return _profile_operations.call(cls, action, options, asynchronous=False)
         result = _backend(cls._client, action).call(cls, action, options)
-        return _public_result(action, result)
+        return result
     except httpx.TransportError as error:
         raise CloudApiError(message="Cloud request transport failed", cause=error) from None
 
 
 async def invoke_async(cls, action, arguments):
+    if action in ("CreateSandbox", "ConnectSandbox"):
+        from ._connection_options import call_options
+        with call_options(cls._client, arguments):
+            return await _invoke_async(cls, action, arguments)
+    return await _invoke_async(cls, action, arguments)
+
+
+async def _invoke_async(cls, action, arguments):
     options = _arguments(cls._client, action, arguments)
     try:
         from . import _profile_operations
         if _profile_operations.handles(action, options):
             return await _profile_operations.call(cls, action, options, asynchronous=True)
         result = await _backend(cls._client, action).call_async(cls, action, options)
-        return _public_result(action, result)
+        return result
     except httpx.TransportError as error:
         raise CloudApiError(message="Cloud request transport failed", cause=error) from None
 
