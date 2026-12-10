@@ -227,13 +227,20 @@ def test_contract_cases_cover_the_public_cloud_methods_and_instance_bindings(gat
     expected = {case["resource_method"] for case in CASES}
     assert len(expected) == len(CASES) == len(CASES_BY_ACTION)
     expected_bound = {CASES_BY_ACTION[action]["resource_method"].split(".")[1] for action in INSTANCE_OPERATIONS}
+    helpers = {"Sandbox": {"is_running", "get_host", "download_url", "upload_url"}, "Template": {"from_image"}}
     for prefix in ("", "Async"):
         actual = set()
         for name, cls in vars(client).items():
             if not isinstance(cls, type) or name.startswith("Async") != bool(prefix):
                 continue
             resource = name.removeprefix(prefix)
-            methods = {n for n, fn in inspect.getmembers(cls, inspect.ismethod) if not n.startswith("_")}
+            public = {n for n, fn in inspect.getmembers(cls, callable) if not n.startswith("_")}
+            resource_helpers = helpers.get(resource, set())
+            assert resource_helpers <= public
+            methods = public - resource_helpers
+            for method in methods:
+                options = inspect.signature(getattr(cls, method)).parameters
+                assert {"request_timeout", "api_headers"} <= options.keys(), f"{name}.{method}"
             actual.update(f"{resource}.{n}" for n in methods)
             if resource == "Sandbox":
                 handle = bound_handle(cls)
