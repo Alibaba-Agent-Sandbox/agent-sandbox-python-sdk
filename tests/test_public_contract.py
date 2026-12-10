@@ -21,7 +21,8 @@ ROOT = Path(__file__).resolve().parents[1]
 SPEC_PATH = Path(os.environ.get("SDK_TEST_OPENAPI", ROOT / "specs/control-2026-12-15.json"))
 SPEC = json.loads(SPEC_PATH.read_text(encoding="utf-8"))
 COMPONENTS = SPEC["components"]
-PREVIEW_EXCLUDED_RESOURCES = {"CustomDomain", "TemplateCache", "WarmPool"}
+OMITTED_RESOURCES = {"TemplateCache", "WarmPool"}
+PREVIEW_EXCLUDED_RESOURCES = {"CustomDomain"} | OMITTED_RESOURCES
 
 
 def resolve(node):
@@ -93,16 +94,23 @@ def test_public_signature_wire_bindings_and_requiredness(path, verb, operation, 
             assert parameters[name].default is (inspect.Parameter.empty if required else UNSET)
 
 
+def test_release_projection_omits_out_of_scope_resource_definitions():
+    contract = json.loads((ROOT / "specs/control-2026-12-15.json").read_bytes())
+    for path in contract["paths"].values():
+        for verb, operation in path.items():
+            if verb != "parameters":
+                assert OMITTED_RESOURCES.isdisjoint(operation["tags"])
+    assert not any(family in name for name in contract["components"]["schemas"] for family in OMITTED_RESOURCES)
+
+
 def test_native_pop_operations_have_no_sdk_route_resource_or_public_model():
     hidden = {op["operationId"] for item in SPEC["paths"].values() for op in item.values()
               if isinstance(op, dict) and op.get("x-sandbox-sdk-expose") is False}
     excluded_actions = {op["operationId"] for item in SPEC["paths"].values() for op in item.values()
                         if isinstance(op, dict) and PREVIEW_EXCLUDED_RESOURCES.intersection(op["tags"])}
-    assert excluded_actions == {
+    assert excluded_actions.issuperset({
         "CreateCustomDomain", "ListCustomDomains", "GetCustomDomain", "UpdateCustomDomain", "DeleteCustomDomain",
-        "CreateTemplateCache", "ListTemplateCache", "DescribeTemplateCache", "DeleteTemplateCache",
-        "CreateWarmPool", "ListWarmPools", "DescribeWarmPool", "UpdateWarmPool", "DeleteWarmPool",
-    }
+    })
     assert set(NATIVE_OPERATIONS).isdisjoint(excluded_actions)
     assert set(OPERATIONS).isdisjoint(hidden | excluded_actions)
     assert set(public_calls()) == set(OPERATIONS) == {op["operationId"] for _, _, op, _ in controls()}

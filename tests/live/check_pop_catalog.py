@@ -14,8 +14,6 @@ from agent_sandbox_sdk._native_schema import NATIVE_INPUT_OVERRIDES, OPERATIONS,
 NATIVE_ONLY = {
     "ChangeResourceGroup", "GetMetricData", "GetResourceUsage", "CreateCustomDomain",
     "GetCustomDomain", "ListCustomDomains", "UpdateCustomDomain", "DeleteCustomDomain",
-    "CreateTemplateCache", "DescribeTemplateCache", "ListTemplateCache", "DeleteTemplateCache",
-    "CreateWarmPool", "DescribeWarmPool", "ListWarmPools", "UpdateWarmPool", "DeleteWarmPool",
 }
 ROUTES = Path(__file__).resolve().parents[1] / "fixtures" / "control_routes.tsv"
 
@@ -100,6 +98,11 @@ def main(catalog: Path) -> int:
     raw = catalog.read_bytes()
     document = json.loads(raw)
     native = set(document["apis"])
+    outside_scope = {
+        action for action, operation in document["apis"].items()
+        if {"template-caches", "warmPools"}.intersection(operation["path"].split("/"))
+    }
+    scoped = native - outside_scope
     checked, input_differences = compare_inputs(document)
     with ROUTES.open(encoding="utf-8") as stream:
         bindings = {row["action"]: row["resource_method"] for row in csv.DictReader(stream, delimiter="\t")
@@ -114,12 +117,13 @@ def main(catalog: Path) -> int:
     report = {
         "catalog_sha256": hashlib.sha256(raw).hexdigest(),
         "catalog_operations": len(native),
+        "in_scope_catalog_operations": len(scoped),
         "input_field_paths": checked,
         "input_differences": input_differences,
         "sdk_operations": len(bindings),
         "native_only": sorted(NATIVE_ONLY),
-        "excluded_but_exposed": sorted(bindings.keys() & NATIVE_ONLY),
-        "unaccounted_operations": sorted(native - bindings.keys() - NATIVE_ONLY),
+        "excluded_but_exposed": sorted(bindings.keys() & (NATIVE_ONLY | outside_scope)),
+        "unaccounted_operations": sorted(scoped - bindings.keys() - NATIVE_ONLY),
         "removed_from_catalog": sorted((bindings.keys() | NATIVE_ONLY) - native),
         "runtime_mapping_differences": sorted(set(OPERATIONS) ^ bindings.keys()),
         "missing_public_methods": sorted(missing_bindings),

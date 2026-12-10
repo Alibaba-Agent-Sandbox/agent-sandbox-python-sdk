@@ -1,6 +1,6 @@
 # Control and runtime contracts
 
-The [versioned control contract](control-2026-12-15.json) describes 57 operations. The supplied original has SHA-256 `975a5c6fc57a4cb2681defcb11b06ea3768c1d6189b1ac3184aa0f51dd9cd170`. Six operations have SDK exposure disabled. Preview also excludes five custom domain operations, four template cache operations and five warm pool operations. Its synchronous and asynchronous clients each expose 37 control operations across Sandbox, Template, Team, ApiKey, Quota, Volume and Snapshot.
+The [versioned control contract](control-2026-12-15.json) contains the 48 operations retained in this release's projection. The supplied original has SHA-256 `975a5c6fc57a4cb2681defcb11b06ea3768c1d6189b1ac3184aa0f51dd9cd170`. Six operations have SDK exposure disabled and five custom domain operations use native POP. The synchronous and asynchronous clients each expose 37 control operations across Sandbox, Template, Team, ApiKey, Quota, Volume and Snapshot.
 
 Eight operations use the hosted Team-key Sandbox service. The other 29 use Sandbox/2026-08-20 POP. The [native contract](../src/agent_sandbox_sdk/_native_schema.py) contains the mappings for 24 operations. The [native template projection](../src/agent_sandbox_sdk/_native_template_schema.py) supplies the five template operations and their wire types. Verify the template projection against the pinned native metadata with `python scripts/project_native_templates.py /path/to/sandbox-api.json --check`.
 
