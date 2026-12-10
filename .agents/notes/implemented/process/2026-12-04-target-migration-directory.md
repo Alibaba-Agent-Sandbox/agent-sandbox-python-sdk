@@ -28,6 +28,6 @@ Install each revision independently, inspect public sync and async bindings, mat
 
 ## Acceptance criteria
 
-The documented install obtains the specified commit. The five capabilities' entries and the retained resource fields can be verified from those packages. [Verification](../../../evidence/verify/2026-12-04-target-migration-directory.md)
+The documented install obtains the specified commit. The five capabilities' entries and the retained resource fields can be verified from those packages. [Verification](https://github.com/Alibaba-Agent-Sandbox/agent-sandbox-python-sdk/blob/0a8b6f5a6ec1e12759470820954b98c272433205/.agents/evidence/verify/2026-12-04-target-migration-directory.md)
 
-The December 5 guide revision uses preview `a6b9328` for the comparison. It covers the newly accessible connection template ID, current Sandbox sizing fields, their corresponding target paths and the raw keys available in older preview installations. [Field review](../../../evidence/verify/2026-12-05-control-field-names.md)
+The December 5 guide revision uses preview `a6b9328` for the comparison. It covers the newly accessible connection template ID, current Sandbox sizing fields, their corresponding target paths and the raw keys available in older preview installations. [Field review](https://github.com/Alibaba-Agent-Sandbox/agent-sandbox-python-sdk/blob/0a8b6f5a6ec1e12759470820954b98c272433205/.agents/evidence/verify/2026-12-05-control-field-names.md)

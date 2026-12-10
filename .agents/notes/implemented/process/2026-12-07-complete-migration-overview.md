@@ -28,4 +28,4 @@ Cross-check the two categories against each method's existing field list. Inspec
 
 ## Acceptance criteria
 
-Every affected method and field change is represented. Each overview row contains one change for one named method. The [coverage and rendering evidence](../../../evidence/verify/2026-12-07-complete-migration-overview.md) records the results.
+Every affected method and field change is represented. Each overview row contains one change for one named method. The [coverage and rendering evidence](https://github.com/Alibaba-Agent-Sandbox/agent-sandbox-python-sdk/blob/0a8b6f5a6ec1e12759470820954b98c272433205/.agents/evidence/verify/2026-12-07-complete-migration-overview.md) records the results.

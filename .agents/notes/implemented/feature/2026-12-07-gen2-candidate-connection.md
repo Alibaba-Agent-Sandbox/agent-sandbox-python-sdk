@@ -26,4 +26,4 @@ Use installed wheels on two Python versions. Test recognized and unknown endpoin
 
 ## Acceptance criteria
 
-Callers can use the normal Sandbox data methods when the returned connection can be verified, and they retain their control handle otherwise. Real deployment acceptance requires a successful target POP create/connect and subsequent data calls through the same public handle. [Verification](../../../evidence/verify/2026-12-07-gen2-candidate-connection.md).
+Callers can use the normal Sandbox data methods when the returned connection can be verified, and they retain their control handle otherwise. Real deployment acceptance requires a successful target POP create/connect and subsequent data calls through the same public handle. [Verification](https://github.com/Alibaba-Agent-Sandbox/agent-sandbox-python-sdk/blob/0a8b6f5a6ec1e12759470820954b98c272433205/.agents/evidence/verify/2026-12-07-gen2-candidate-connection.md).

@@ -24,7 +24,7 @@ This branch uses the public December OpenAPI and a regional endpoint that recogn
 
 ## Test strategy
 
-Compare independently installed artifacts, reject a misspelled nested field in both modes, and preserve user-chosen case in free maps. Check the original OpenAPI projection, generated classes, the method guide and a signed regional read. [Verification](../../../evidence/verify/2026-12-05-canonical-migration.md)
+Compare independently installed artifacts, reject a misspelled nested field in both modes, and preserve user-chosen case in free maps. Check the original OpenAPI projection, generated classes, the method guide and a signed regional read. [Verification](https://github.com/Alibaba-Agent-Sandbox/agent-sandbox-python-sdk/blob/0a8b6f5a6ec1e12759470820954b98c272433205/.agents/evidence/verify/2026-12-05-canonical-migration.md)
 
 ## Acceptance criteria
 

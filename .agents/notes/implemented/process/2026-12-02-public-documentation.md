@@ -28,4 +28,4 @@ Check both languages against the wheel metadata, test source installation, execu
 
 ## Acceptance criteria
 
-A new reader can select the branch, import the expected distribution, and locate the applicable examples and contribution steps. [Verification](../../../evidence/verify/2026-12-02-public-documentation.md)
+A new reader can select the branch, import the expected distribution, and locate the applicable examples and contribution steps. [Verification](https://github.com/Alibaba-Agent-Sandbox/agent-sandbox-python-sdk/blob/0a8b6f5a6ec1e12759470820954b98c272433205/.agents/evidence/verify/2026-12-02-public-documentation.md)

@@ -28,4 +28,4 @@ Exercise every affected method through signed local HTTP in both modes, includin
 
 ## Acceptance criteria
 
-A valid 200 or 201 representation returns the correct Python resource after one request. An empty, incomplete, rejected or pending response cannot provide an invented resource. Cloud behavior requires a service offering the December API. [Verification](../../../evidence/verify/2026-12-07-created-resource-receipts.md)
+A valid 200 or 201 representation returns the correct Python resource after one request. An empty, incomplete, rejected or pending response cannot provide an invented resource. Cloud behavior requires a service offering the December API. [Verification](https://github.com/Alibaba-Agent-Sandbox/agent-sandbox-python-sdk/blob/0a8b6f5a6ec1e12759470820954b98c272433205/.agents/evidence/verify/2026-12-07-created-resource-receipts.md)

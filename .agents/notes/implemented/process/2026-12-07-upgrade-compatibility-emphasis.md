@@ -20,7 +20,7 @@ Highlighting a whole method would group the added snapshot selector with the res
 
 ## Dependencies
 
-The [field inventory](../../../evidence/verify/2026-12-07-migration-field-review.json) and the [existing table structure](2026-12-07-migration-parameter-lists.md).
+The [field inventory](https://github.com/Alibaba-Agent-Sandbox/agent-sandbox-python-sdk/blob/0a8b6f5a6ec1e12759470820954b98c272433205/.agents/evidence/verify/2026-12-07-migration-field-review.json) and the [existing table structure](2026-12-07-migration-parameter-lists.md).
 
 ## Test strategy
 
@@ -28,4 +28,4 @@ Compare both branch copies with the approved field inventory. Inspect each empha
 
 ## Acceptance criteria
 
-The guide retains its 47 distinct method and constructor rows and their input and output fields. Optional additions and stronger receipt guarantees stay plain. Removed arguments, weaker result guarantees and changes affecting existing uses are visibly distinguished. [Verification](../../../evidence/verify/2026-12-07-upgrade-compatibility-emphasis.md)
+The guide retains its 47 distinct method and constructor rows and their input and output fields. Optional additions and stronger receipt guarantees stay plain. Removed arguments, weaker result guarantees and changes affecting existing uses are visibly distinguished. [Verification](https://github.com/Alibaba-Agent-Sandbox/agent-sandbox-python-sdk/blob/0a8b6f5a6ec1e12759470820954b98c272433205/.agents/evidence/verify/2026-12-07-upgrade-compatibility-emphasis.md)

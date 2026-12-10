@@ -28,4 +28,4 @@ Compare all resource operations, exercise the changed input and response cases o
 
 ## Acceptance criteria
 
-The guide identifies changed values, removed keywords, optional data, conditional return fields and changed permissions. The [review results](../../../evidence/verify/2026-12-07-migration-field-review.md) identify what remains to be verified against the December service.
+The guide identifies changed values, removed keywords, optional data, conditional return fields and changed permissions. The [review results](https://github.com/Alibaba-Agent-Sandbox/agent-sandbox-python-sdk/blob/0a8b6f5a6ec1e12759470820954b98c272433205/.agents/evidence/verify/2026-12-07-migration-field-review.md) identify what remains to be verified against the December service.

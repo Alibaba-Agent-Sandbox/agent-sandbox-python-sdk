@@ -28,4 +28,4 @@ Compile examples, check generated documentation and links, and compare statement
 
 ## Acceptance criteria
 
-Each method describes its own inputs, results and any restrictions that affect its caller. [Verification](../../../evidence/verify/2026-12-07-public-method-guide-target.md).
+Each method describes its own inputs, results and any restrictions that affect its caller. [Verification](https://github.com/Alibaba-Agent-Sandbox/agent-sandbox-python-sdk/blob/0a8b6f5a6ec1e12759470820954b98c272433205/.agents/evidence/verify/2026-12-07-public-method-guide-target.md).

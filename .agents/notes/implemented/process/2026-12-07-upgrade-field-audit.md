@@ -28,4 +28,4 @@ Compare all control signatures and recursively traverse their models. Exercise b
 
 ## Acceptance criteria
 
-The [guide](../../../../docs/versions.md) gives the user-visible input and output differences for every affected entry, including how the manual constructor differs from create/connect. The table marker and the highlighted field agree for every method. [Verification and method coverage](../../../evidence/verify/2026-12-07-upgrade-field-audit.md)
+The [guide](../../../../docs/versions.md) gives the user-visible input and output differences for every affected entry, including how the manual constructor differs from create/connect. The table marker and the highlighted field agree for every method. [Verification and method coverage](https://github.com/Alibaba-Agent-Sandbox/agent-sandbox-python-sdk/blob/0a8b6f5a6ec1e12759470820954b98c272433205/.agents/evidence/verify/2026-12-07-upgrade-field-audit.md)

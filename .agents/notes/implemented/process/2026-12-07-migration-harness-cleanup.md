@@ -28,4 +28,4 @@ Compare the two-column guide, compile its examples, exercise both calling modes 
 
 ## Acceptance criteria
 
-The migration guide retains the observed output, and the probe can bind each of the three actual artifacts. [Verification](../../../evidence/verify/2026-12-07-migration-harness-cleanup.md).
+The migration guide retains the observed output, and the probe can bind each of the three actual artifacts. [Verification](https://github.com/Alibaba-Agent-Sandbox/agent-sandbox-python-sdk/blob/0a8b6f5a6ec1e12759470820954b98c272433205/.agents/evidence/verify/2026-12-07-migration-harness-cleanup.md).

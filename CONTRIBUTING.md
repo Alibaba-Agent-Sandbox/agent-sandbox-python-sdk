@@ -6,7 +6,7 @@ Search the existing issues for the same behavior. For an SDK bug, include the so
 
 ## Prepare a change
 
-Use `main` for the preview that talks to the current Alibaba Cloud service. Use the `0.0.1` branch for changes to the 2026-12-15 POP control APIs. Create a topic branch from the version you intend to change. Put user-facing guidance in `docs/`, add a regression test for a behavior change, and record the checks you actually ran under `.agents/`. [Contributor instructions](AGENTS.md) · [Engineering records](.agents/README.md) · [Definition of done](.agents/definition-of-done.md)
+Use `main` for the preview that talks to the current Alibaba Cloud service. Use the `0.0.1` branch for changes to the 2026-12-15 POP control APIs. Create a topic branch from the version you intend to change. Put user-facing guidance in `docs/`, add a regression test for a behavior change, and report executed checks in the pull request, with detailed results in CI or outside the checkout. [Contributor instructions](AGENTS.md) · [Engineering records](.agents/README.md) · [Definition of done](.agents/definition-of-done.md)
 
 The public checkout includes the control contract used by the generator. Run `python scripts/generate_control_sdk.py --check` to compare it with the generated models, methods and signatures. For an API revision, record the original source digest and identify the operations and business fields that changed. [Generator inputs](scripts/README.md)
 

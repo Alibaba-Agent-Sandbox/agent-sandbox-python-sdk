@@ -24,7 +24,7 @@ The guide compares the earlier release source, the December candidate and the te
 
 ## Test strategy
 
-Run the same signature check on three independently installed wheels and compare the resource methods and their parameter sets. [Verification](../../../evidence/verify/2026-12-05-migration-source-selection.md)
+Run the same signature check on three independently installed wheels and compare the resource methods and their parameter sets. [Verification](https://github.com/Alibaba-Agent-Sandbox/agent-sandbox-python-sdk/blob/0a8b6f5a6ec1e12759470820954b98c272433205/.agents/evidence/verify/2026-12-05-migration-source-selection.md)
 
 ## Acceptance criteria
 

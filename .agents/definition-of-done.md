@@ -7,7 +7,7 @@ Apply the gates relevant to the change. Do not substitute a documentation check 
 - Scope is owned by this project; initial status/diff and existing work were inspected.
 - Root and applicable local instructions, contracts and generated-file ownership were read.
 - Changed public contracts and future-change markers are accurate; no new unsupported behavior is claimed.
-- The appropriate index, engineering record and new verification evidence are included.
+- The engineering decision and index are current. Report check summaries in the pull request and retain detailed output in CI or outside the checkout.
 - Credentials, raw sensitive logs and unrelated changes are absent.
 - Final links and generated-document checks pass with `python scripts/check_docs.py`.
 - Results state actual scope and limitations. Required failed or unrun gates remain visible.
@@ -18,7 +18,7 @@ Verify maintained Markdown links/anchors, relevant script syntax and determinist
 
 ## Contract sources or research generators
 
-Run the affected specialized verifiers from [scripts/README.md](../scripts/README.md) into new evidence files. Check source identity, parameter/model coverage, nullable/omitted values and style/migration decisions as applicable. Preserve original snapshots, licenses and previous results. These checks remain static.
+Run the affected specialized verifiers from [scripts/README.md](../scripts/README.md) with an output directory outside the checkout. Check source identity, parameter/model coverage, nullable/omitted values and style/migration decisions as applicable. Preserve original snapshots, licenses and previous results. These checks remain static.
 
 ## SDK implementation
 

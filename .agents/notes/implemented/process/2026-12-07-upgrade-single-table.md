@@ -28,4 +28,4 @@ Check the method set and the rendered table, compare the two copies byte for byt
 
 ## Acceptance criteria
 
-The two destination branches carry the same guide. Every changed method has one row. [Verification](../../../evidence/verify/2026-12-07-upgrade-single-table.md).
+The two destination branches carry the same guide. Every changed method has one row. [Verification](https://github.com/Alibaba-Agent-Sandbox/agent-sandbox-python-sdk/blob/0a8b6f5a6ec1e12759470820954b98c272433205/.agents/evidence/verify/2026-12-07-upgrade-single-table.md).

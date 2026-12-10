@@ -28,4 +28,4 @@ Check attribute access in both call modes, the distinction between a dictionary 
 
 ## Acceptance criteria
 
-A caller can read the three existing attributes directly. Business fields retain their own omission rules. A required body field still has to pass response validation. Method documentation agrees with the installed model. [Verification](../../../evidence/verify/2026-12-07-control-receipts-and-method-returns.md).
+A caller can read the three existing attributes directly. Business fields retain their own omission rules. A required body field still has to pass response validation. Method documentation agrees with the installed model. [Verification](https://github.com/Alibaba-Agent-Sandbox/agent-sandbox-python-sdk/blob/0a8b6f5a6ec1e12759470820954b98c272433205/.agents/evidence/verify/2026-12-07-control-receipts-and-method-returns.md).

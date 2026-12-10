@@ -28,4 +28,4 @@ Compare all operation fixtures, including undeclared successes and cloud errors.
 
 ## Acceptance criteria
 
-The canonical projection and public stubs reproduce. The guide shows each method’s observable migration differences and explains raw success codes once. [Verification](../../../evidence/verify/2026-12-07-december-control-cleanup.md).
+The canonical projection and public stubs reproduce. The guide shows each method’s observable migration differences and explains raw success codes once. [Verification](https://github.com/Alibaba-Agent-Sandbox/agent-sandbox-python-sdk/blob/0a8b6f5a6ec1e12759470820954b98c272433205/.agents/evidence/verify/2026-12-07-december-control-cleanup.md).
