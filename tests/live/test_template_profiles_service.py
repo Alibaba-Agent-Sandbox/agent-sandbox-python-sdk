@@ -8,7 +8,7 @@ import uuid
 
 import pytest
 
-from agent_sandbox_sdk import AgentSandbox, CloudApiError, CloudResponseContractError, TemplateOperationIncomplete, UNSET
+from agent_sandbox_sdk import AgentSandbox, CloudApiError, CloudResponseContractError, TemplateOperationError, UNSET
 from agent_sandbox_sdk._control import native_payload
 
 
@@ -179,15 +179,16 @@ def test_hosted_template_profiles(profile_mode, monkeypatch, request):
         ids[default_id] = f"abx_{name}_{default_size[0]}_{default_size[1]}_d"
         received = {(p.cpu, p.memory_size): p.template_id for p in created.template.profiles}
         assert received.keys() == sizes and received[default_size] == default_id and len(ids) == len(sizes)
-        assert all(p.operation_state == "done" and p.status is UNSET for p in created.template.profiles)
+        assert all(p.status is UNSET for p in created.template.profiles)
         labels = {p.template_id: f"<T{i}>" for i, p in enumerate(created.template.profiles, 1)}
         assert labels[default_id] == "<T1>"
         _observed("Template.create", created, template={"template_id": labels[default_id], "profiles": [
-            {"cpu": p.cpu, "memory_size": p.memory_size, "template_id": labels[p.template_id], "operation_state": p.operation_state}
+            {"cpu": p.cpu, "memory_size": p.memory_size, "template_id": labels[p.template_id]}
             for p in created.template.profiles
         ]})
-    except TemplateOperationIncomplete as exc:
-        ids.update((p.template_id, p.cloud_name) for p in exc.members if isinstance(p.template_id, str) and p.template_id)
+    except TemplateOperationError as exc:
+        if isinstance(exc.template_id, str) and exc.template_id:
+            ids[exc.template_id] = f"abx_{name}_{default_size[0]}_{default_size[1]}_d"
         raise
     monkeypatch.delenv("AGENT_SANDBOX_TEMPLATE_PROFILES")
 

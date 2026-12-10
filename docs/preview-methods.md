@@ -90,27 +90,33 @@ asyncio.run(main())
 
 **入参**
 
-`template_id`、`template_name`、`snapshot_name` 必须三选一。按模板启动时，直接填写或按名称查到的模板 ID 如果是 UUID，SDK 会抛出 `PreviewUnsupportedError`。
+`template_id`、`template_name`、`snapshot_name` 必须三选一。`snapshot_id` 也在签名中，但当前 preview 不支持按快照 UUID 创建，传入会抛出 `PreviewUnsupportedError`。按模板启动时，直接填写或按名称查到的模板 ID 如果是 UUID，SDK 会抛出 `PreviewUnsupportedError`。
 
 | 参数 | 类型 | 是否必填 | 说明 |
 | --- | --- | --- | --- |
 | `template_id` | `str` | 非必填 | 已就绪模板的 ID。按 ID 选规格需 `sandbox:GetTemplate`。用默认档 ID 启动默认档只查该 ID。需要查其他档时还需 `sandbox:ListTemplates`。只有 Team Key 且省略规格时，按填写的 ID 启动 |
 | `team_id` | `str` | 必填 | Team ID |
 | `template_name` | `str` | 非必填 | 当前 Team 内唯一的普通模板名。多规格模板填写创建时的公开名称。按名称查找需要 `sandbox:ListTemplates`。指定规格且列表缺少 CPU 或内存时，还需 `sandbox:GetTemplate` |
+| `snapshot_id` | `str` | 非必填 | 快照 UUID。当前 preview 不支持，传入会抛出 `PreviewUnsupportedError`；按快照恢复请使用 `snapshot_name` |
 | `snapshot_name` | `str` | 非必填 | 使用 `TeamName/name[:tag]`。无法覆盖源实例的环境变量、挂载卷、VPC 或身份配置 |
+| `client_token` | `str` | 非必填 | 创建请求的去重标识。当前 preview 不支持，传入会抛出 `PreviewUnsupportedError` |
 | `cpu` | `int` 或 `float` | 非必填 | 本次实例的 vCPU 核数，正整数或表示整核的浮点数。与 `memory_size` 同时填写或同时省略，只填一项会抛出 `ValueError` |
 | `memory_size` | `int` | 非必填 | 本次实例的内存（MB），1 至 2,147,483,647。与 `cpu` 同时填写时须匹配模板的同一档。按快照创建时两项都应省略 |
 | `timeout` | `int` | 非必填 | 实例运行时限，0 至 604800 秒。传 0 使用服务默认值，1 至 59 秒按 60 秒计算 |
-| `on_timeout` | `str` | 非必填 | 到期动作。默认 `"kill"`，终止实例。`"pause"` 保存内存和文件系统，要求模板支持完整暂停 |
+| `on_timeout` | `'kill' / 'pause' / 'pause_filesystem'` | 非必填 | 到期动作。默认 `"kill"`，终止实例。`"pause"` 保存内存和文件系统，要求模板支持完整暂停。当前 preview 不支持 `"pause_filesystem"`，传入会抛出 `PreviewUnsupportedError` |
 | `auto_resume` | `bool` | 非必填 | 默认 `False`。传 `True` 时须同时传 `on_timeout="pause"`，访问已完整暂停的实例可触发恢复。已终止的实例无法恢复 |
+| `idle_timeout` | `int` | 非必填 | 空闲时限，单位秒。当前 preview 不支持，传入会抛出 `PreviewUnsupportedError` |
+| `paused_retention` | `int` | 非必填 | 暂停后的保留秒数。当前 preview 不支持，传入会抛出 `PreviewUnsupportedError` |
 | `metadata` | `dict[str, str]` | 非必填 | 自定义键值对。键不能以 `fc.sandbox.` 开头，也不能使用 `layerTemplateMounts`。按模板创建时还保留 `abx:profile-default`、`abx:profile-physical` |
 | `env_vars` | `dict[str, str]` | 非必填 | 实例环境变量 |
+| `resource_tags` | `list[ResourceTagOptions]` | 非必填 | 实例资源标签，每项含 `tag_key`、`tag_value`。当前 preview 不支持，传入会抛出 `PreviewUnsupportedError` |
 | `network` | `SandboxNetworkCreateConfig` | 非必填 | 传 `{"allow_public_traffic": False}` 可禁止匿名访问业务端口 |
 | `iam` | `SandboxIdentityConfig` | 非必填 | 托管身份。可设置名称、会话策略、角色域名和失败策略 |
 | `ingress_vpc_config` | `VpcConfig` | 非必填 | 入站 VPC、交换机和安全组，须先开通入站 VPC |
 | `egress_vpc_config` | `VpcConfig` | 非必填 | 同地域的出口 VPC、交换机和安全组 |
 | `volume_mounts` | `list[SandboxVolumeMountOptions]` | 非必填 | 从模板创建时按卷名和绝对路径挂载 |
 | `sandbox_id` | `str` | 非必填 | 使用获准的自定义实例 ID |
+| `layer_template_mounts` | `list[LayerTemplateMountOptions]` | 非必填 | 挂载 Layer 模板。当前 preview 不支持，传入会抛出 `PreviewUnsupportedError` |
 | `request_timeout` | `float / None` | 非必填 | 本次请求的超时秒数 |
 | `api_headers` | `dict[str, str] / None` | 非必填 | 附加请求头 |
 
@@ -202,10 +208,11 @@ print({"sandbox_id": sb.sandbox_id, "template_id": sb.result.sandbox.template_id
 | 参数 | 类型 | 是否必填 | 说明 |
 | --- | --- | --- | --- |
 | `team_id` | `str` | 必填 | Team ID |
-| `template_id` | `str` | 非必填 | 固定规格模板 ID 或多规格模板任一档 ID，返回从该模板直接启动的可见实例。本页为空时仍可有下一页。多规格模板缺少成员 ID 时，取页抛出 `TemplateOperationIncomplete`。无法确认某台候选实例的来源时，取页抛出 `PreviewUnsupportedError` |
+| `template_id` | `str` | 非必填 | 固定规格模板 ID 或多规格模板任一档 ID，返回从该模板直接启动的可见实例。本页为空时仍可有下一页。多规格模板缺少成员 ID 时，取页抛出 `TemplateOperationError`。无法确认某台候选实例的来源时，取页抛出 `PreviewUnsupportedError` |
 | `next_token` | `str / None` | 非必填 | 上一页的续页标记，查第一页时省略 |
 | `max_results` | `int` | 非必填 | 服务默认 `20`，范围 1 至 100 |
 | `state` | `list[str]` | 非必填 | 省略时返回可见状态。可选 `running`、`paused`、`snapshotting`、`snapshot_failed`、`terminated` |
+| `resource_tags` | `list[ResourceTagOptions]` | 非必填 | 实例资源标签筛选。当前 preview 不支持，传入会抛出 `PreviewUnsupportedError` |
 | `request_timeout` | `float / None` | 非必填 | 本次请求的超时秒数 |
 | `api_headers` | `dict[str, str] / None` | 非必填 | 附加请求头 |
 
@@ -381,14 +388,16 @@ print({"response_type": type(info).__name__,
 
 **入参**
 
-`timeout` 和 `network` 必须二选一。
+当前 preview 每次只接受 `timeout` 或 `network` 中的一项。`idle_timeout`、`volume_mounts` 也在签名中，但传入会抛出 `PreviewUnsupportedError`。
 
 | 参数 | 类型 | 是否必填 | 说明 |
 | --- | --- | --- | --- |
 | `sandbox_id` | `str` | 必填 | 实例 ID |
 | `team_id` | `str` | 必填 | Team ID |
 | `timeout` | `int` | 非必填 | 实例运行时限，1 至 604740 秒。1 至 59 秒按 60 秒计算 |
+| `idle_timeout` | `int / None` | 非必填 | 空闲时限，单位秒。当前 preview 不支持，传入会抛出 `PreviewUnsupportedError` |
 | `network` | `SandboxNetworkUpdateOptions` | 非必填 | 完整的网络策略，包含本次要保留的所有规则 |
+| `volume_mounts` | `list[SandboxVolumeMountOptions]` | 非必填 | 追加卷挂载。当前 preview 不支持，传入会抛出 `PreviewUnsupportedError` |
 | `request_timeout` | `float / None` | 非必填 | 本次请求的超时秒数 |
 | `api_headers` | `dict[str, str] / None` | 非必填 | 附加请求头 |
 
@@ -685,12 +694,14 @@ CloudApiError 503 503
 | --- | --- | --- | --- |
 | `name` | `str` | 必填 | Team 内唯一的模板名。多规格模板的名称以字母或数字开头，可含字母、数字、连字符和下划线。拼入规格后的云模板名最长 36 字符 |
 | `team_id` | `str` | 必填 | 创建模板的 Team ID。需要 `sandbox:CreateTemplate` 权限，多规格模板还需 `sandbox:ListTemplates`。创建部分失败时，清理已建档需要 `sandbox:DeleteTemplate` |
+| `client_token` | `str` | 非必填 | 创建请求的去重标识。当前 preview 不支持，传入会抛出 `PreviewUnsupportedError` |
 | `runtime_config` | `TemplateRuntimeConfig / None` | 非必填 | 普通模板同时传 CPU 和内存时，该规格为默认档。两项都省略或只填一项时，SDK 只提交一次创建请求，只发送已填的规格字段。Layer 只接受省略或 `None` |
 | `runtime_config["cpu"]` | `int` 或 `float` | 非必填 | 模板默认 vCPU 核数，至少 1 核，支持 `4` 或 `4.0` 等整核值 |
 | `runtime_config["memory_size"]` | `int` | 非必填 | 内存容量（MB），例如 `8192`。SDK 接受 1 至 2,147,483,647，实际可用规格取决于地域和模板 |
 | `build_config` | `TemplateBuildConfig / LayerTemplateBuildConfig / FinalTemplateRecipe` | 必填 | 填写含 `image` 的字典，镜像需本地域可拉取。普通模板也接受本地配方 |
 | `resource_tags` | `list[CreateTemplateResourceTagsItem]` | 非必填 | 多规格模板最多 18 个自定义标签，`abx-profile-set`、`abx-profile-sizes` 为保留键 |
 | `template_type` | `'default' / 'layer'` | 非必填 | 默认 `"default"`，创建普通模板。传 `"layer"` 创建 Layer 模板，账号未开通 Layer 时返回 403 |
+| `qos` | `None` | 非必填 | 当前 preview 没有模板套餐覆盖。Layer 可传 `None`；其他传入值会抛出 `PreviewUnsupportedError` |
 | `request_timeout` | `float / None` | 非必填 | 本次请求的超时秒数 |
 | `api_headers` | `dict[str, str] / None` | 非必填 | 附加请求头 |
 
@@ -711,7 +722,7 @@ CloudApiError 503 503
 
 | 字段 | Python 类型 | 返回情况 | 含义 |
 | --- | --- | --- | --- |
-| `result.template.template_id` | `str` | 必返 | 单规格模板的 ID，或多规格模板默认档的 ID。 |
+| `result.template.template_id` | `str` | 必返 | 单规格模板的 ID，或多规格模板默认档的 ID。默认档是创建时填写的 CPU 和内存对应的那一档，不是最小规格。 |
 | `result.template.name` | `str` | 多规格模板返回 | 创建时填写的公开名称。 |
 | `result.template.team_id` | `str` | 始终为 `UNSET` | 模板所属的 Team ID。 |
 | `result.template.team_name` | `str` | 始终为 `UNSET` | 模板所属的 Team 名称。 |
@@ -728,10 +739,9 @@ CloudApiError 503 503
 | `result.template.profiles[i].memory_size` | `int` | 必返 | 内存 MB。 |
 | `result.template.profiles[i].cloud_name` | `str` | 必返 | 该档的云模板名。 |
 | `result.template.profiles[i].template_id` | `str` | 必返 | 本次创建该档返回的真实 ID。 |
-| `result.template.profiles[i].operation_state` | `str` | 必返 | 成功创建为 `done`。 |
 | `result.template.profiles[i].status` | `PublicTemplateStatusInfo` | 为 `UNSET` | 构建状态由 `Template.get_info` 返回。 |
 
-成功返回的各档中，`error`、`cleanup_state`、`cleanup_error` 均为 `UNSET`。
+创建成功只表示各档创建请求已受理并取得 ID，不表示构建完成。只要有一档失败，整次创建失败；多规格操作抛出 `TemplateOperationError`，已知默认档 ID 在 `exc.template_id`，原始错误在 `exc.__cause__`。
 
 模板对象 `result.template` 可读取 `api_metadata`（响应信息）和 `extra_fields`（附加字段）。
 
@@ -792,7 +802,7 @@ template_id = result.template.template_id
 | 参数 | 类型 | 是否必填 | 说明 |
 | --- | --- | --- | --- |
 | `team_id` | `str` | 必填 | 要查询普通模板和 Layer 的 Team ID。需要 `sandbox:ListTemplates` 权限 |
-| `max_results` | `int` | 非必填 | 每页 1 至 100 个模板，默认 20。多规格模板按可见的默认档占一项，显示创建时的名称 |
+| `max_results` | `int` | 非必填 | 服务本页返回的物理模板数，1 至 100，默认 20。多规格模板按可见的默认档占一项，显示创建时的名称；合并后本页条数可能少于 `max_results`，也可能为空 |
 | `next_token` | `str / None` | 非必填 | 上一页的续页标记 |
 | `resource_tags` | `list[ListTemplatesResourceTagsItem]` | 非必填 | 标签筛选，例如 `[{"tag_key": "stage", "tag_value": "dev"}]`。多规格模板须各档均可见且都匹配。每项的 `tag_key`、`tag_value` 均非必填 |
 | `request_timeout` | `float / None` | 非必填 | 本次请求的超时秒数 |
@@ -813,7 +823,7 @@ template_id = result.template.template_id
 | `pages.pagination_error.details` | `dict` | 发生分页错误时 | 空字典。 |
 | `pages.pagination_error.last_result` | `TemplatePage` | 发生分页错误时 | 发生错误的那一页。 |
 
-调用 `pages.next_items()`（异步加 `await`）返回 `list[TemplateInfo]`，本页无匹配项时为 `[]`。`page = pages.last_result`。
+调用 `pages.next_items()`（异步加 `await`）返回 `list[TemplateInfo]`，本页无匹配项时为 `[]`。`page = pages.last_result`。每次取页只读取一页服务结果，不为凑满 `max_results` 额外补页。服务仍有 `next_token` 时，空页也可以继续读取。
 
 | 字段 | Python 类型 | 返回情况 | 含义 |
 | --- | --- | --- | --- |
@@ -834,7 +844,7 @@ template_id = result.template.template_id
 
 | 字段 | Python 类型 | 返回情况 | 含义 |
 | --- | --- | --- | --- |
-| `item.template_id` | `str` | 必返 | 单规格模板的 ID，或多规格模板默认档的 ID。 |
+| `item.template_id` | `str` | 必返 | 单规格模板的 ID，或多规格模板默认档的 ID。默认档是创建时填写的规格，不是最小规格。 |
 | `item.name` | `str` | 可缺 | 模板名称。 |
 | `item.team_id` | `str` | 必返 | 模板所属的 Team ID。 |
 | `item.team_name` | `str` | 可缺 | 模板所属的 Team 名称。 |
@@ -926,7 +936,7 @@ print([{"template_id": t.template_id, "name": t.name, "template_type": t.templat
 
 | 字段 | Python 类型 | 返回情况 | 含义 |
 | --- | --- | --- | --- |
-| `result.template.template_id` | `str` | 必返 | 单规格模板的 ID，或多规格模板默认档的 ID。 |
+| `result.template.template_id` | `str` | 必返 | 单规格模板的 ID，或多规格模板默认档的 ID。默认档是创建时填写的 CPU 和内存对应的那一档，不是最小规格。 |
 | `result.template.name` | `str` | 可缺 | 模板名称。 |
 | `result.template.team_id` | `str` | 必返 | 模板所属的 Team ID。 |
 | `result.template.team_name` | `str` | 可缺 | 模板所属的 Team 名称。 |
@@ -940,18 +950,17 @@ print([{"template_id": t.template_id, "name": t.name, "template_type": t.templat
 | `result.template.status` | `PublicTemplateStatusInfo` | 可缺 | 构建状态和失败原因。 |
 | `result.template.template_type` | `str` | 必返 | 模板类型，`default` 表示普通模板，`layer` 表示 Layer。 |
 | `result.template.qos` | `str` | 始终为 `UNSET` | 模板的套餐。 |
-| `result.template.profiles` | `list[TemplateProfileInfo]` | 多规格模板返回 | 第一项为创建时的默认档。 |
+| `result.template.profiles` | `list[TemplateProfileInfo]` | 多规格模板返回 | 第一项为创建时的默认档。创建时声明的某一档当前查不到时，本次查询抛出 `TemplateOperationError`，不返回不完整详情。 |
 | `result.template.profiles[i].cloud_name` | `str` | 必返 | 这一档在控制台显示的名称。 |
 | `result.template.profiles[i].cpu` | `int` | 必返 | vCPU 核数。 |
 | `result.template.profiles[i].memory_size` | `int` | 必返 | 内存容量，单位 MB。 |
-| `result.template.profiles[i].template_id` | `str` | 可缺 | 该档的真实模板 ID。尚未取得 ID 时为 `UNSET`。 |
-| `result.template.profiles[i].status` | `PublicTemplateStatusInfo` | 可缺 | 这一档的构建状态。当次未查到这档或服务未返回状态时为 `UNSET`。 |
+| `result.template.profiles[i].template_id` | `str` | 必返 | 该档自己的真实模板 ID。 |
+| `result.template.profiles[i].status` | `PublicTemplateStatusInfo` | 可缺 | 这一档的构建状态。服务未返回状态时为 `UNSET`。构建状态为 `error` 时，查询仍成功返回该状态。 |
 | `result.template.profiles[i].status.state` | `str` | 有 status 时必返 | `building`、`ready`、`error`、`updating` 或 `updateFailed`。 |
 | `result.template.profiles[i].status.reason` | `PublicTemplateStatusReasonInfo` | 可缺 | 构建出错的步骤和说明。 |
 | `result.template.profiles[i].status.reason.step` | `str` | 可缺 | 步骤。 |
 | `result.template.profiles[i].status.reason.message` | `str` | 可缺 | 原因。 |
 | `result.template.profiles[i].status.finished_at` | `str` | 可缺 | 构建结束时间。 |
-| `result.template.profiles[i].operation_state` | `str` | 必返 | `done` 表示已找到该档，`missing` 表示当前未找到。 |
 | `result.template.runtime_config.cpu` | `int` 或 `float` | 可缺 | 模板配置的 vCPU 核数。 |
 | `result.template.runtime_config.memory_size` | `int` | 可缺 | 内存容量，单位 MB。 |
 | `result.template.runtime_config.disk_size` | `int` | 可缺 | 磁盘容量，单位 MB。 |
@@ -982,8 +991,6 @@ print([{"template_id": t.template_id, "name": t.name, "template_type": t.templat
 | `result.template.status.finished_at` | `str` | 可缺 | 构建或更新的完成时间。 |
 | `result.template.status.reason.message` | `str` | 可缺 | 错误说明。 |
 | `result.template.status.reason.step` | `str` | 可缺 | 出错的步骤。 |
-
-成功返回的各档中，`error`、`cleanup_state`、`cleanup_error` 均为 `UNSET`。
 
 模板对象 `result.template` 可读取 `api_metadata`（响应信息）和 `extra_fields`（附加字段）。
 
@@ -1016,6 +1023,7 @@ TemplateGetResult {'template_id': '<template-id>', 'state': 'ready', 'memory_siz
 | `runtime_config["cpu"]` | `int` 或 `float` | 非必填 | 仅未使用规格清单创建的普通模板可修改。新的 vCPU 核数，至少 1 核，只支持整核，例如 `4` 或 `4.0` |
 | `runtime_config["memory_size"]` | `int` | 非必填 | 仅未使用规格清单创建的普通模板可修改。新的内存容量（MB），例如 `8192`。SDK 接受 1 至 2,147,483,647，实际可用规格取决于地域和模板 |
 | `build_config` | `TemplateBuildUpdateConfig` | 非必填 | 只传要修改的字段，整项和内部字段都不能传 `None` |
+| `qos` | `'economy' / 'default' / 'performance' / None` | 非必填 | 模板套餐。当前 preview 不支持，传入会抛出 `PreviewUnsupportedError` |
 | `request_timeout` | `float / None` | 非必填 | 本次请求的超时秒数 |
 | `api_headers` | `dict[str, str] / None` | 非必填 | 附加请求头 |
 
@@ -1080,7 +1088,7 @@ TemplateUpdateResult {'template_id': '<template-id>'}
 | `request_timeout` | `float / None` | 非必填 | 本次请求的超时秒数 |
 | `api_headers` | `dict[str, str] / None` | 非必填 | 附加请求头 |
 
-**出参**　`OperationSuccessResult`。单规格删除可返回空字典 `{}`。多规格删除成功时返回默认档的删除结果。任一档缺少删除确认时抛出 `TemplateOperationIncomplete`，各档的结果见 `exc.members`。
+**出参**　`OperationSuccessResult`。单规格删除可返回空字典 `{}`。多规格删除成功时返回默认档的删除结果。只要有一档缺少删除确认，整次删除抛出 `TemplateOperationError`；已知默认档 ID 在 `exc.template_id`，原始错误在 `exc.__cause__`。
 
 | 字段 | Python 类型 | 返回情况 | 含义 |
 | --- | --- | --- | --- |
@@ -1118,6 +1126,7 @@ OperationSuccessResult {'code': '200', 'message': 'success'}
 | `name` | `str` | 非必填 | 名称 |
 | `description` | `str` | 非必填 | 说明 |
 | `resource_group_id` | `str` | 非必填 | 资源组 ID |
+| `qos` | `'economy' / 'default' / 'performance'` | 非必填 | 团队套餐。当前 preview 不支持，传入会抛出 `PreviewUnsupportedError` |
 | `request_timeout` | `float / None` | 非必填 | 本次请求的超时秒数 |
 | `api_headers` | `dict[str, str] / None` | 非必填 | 附加请求头 |
 
@@ -1176,6 +1185,7 @@ print({"team_id": result.team.team_id, "name": result.team.name, "status": resul
 | `resource_group_id` | `str` | 非必填 | 资源组 ID |
 | `max_results` | `int` | 非必填 | 1 至 100，默认 20 |
 | `next_token` | `str / None` | 非必填 | 上一页的续页标记，查第一页时省略 |
+| `qos` | `'economy' / 'default' / 'performance'` | 非必填 | 团队套餐筛选。当前 preview 不支持，传入会抛出 `PreviewUnsupportedError` |
 | `request_timeout` | `float / None` | 非必填 | 本次请求的超时秒数 |
 | `api_headers` | `dict[str, str] / None` | 非必填 | 附加请求头 |
 
@@ -1306,6 +1316,7 @@ print({"name": result.team.name, "description": result.team.description})
 | `description` | `str` | 非必填 | 说明 |
 | `name` | `str` | 非必填 | 新的团队名称，仅允许改名的团队可修改 |
 | `resource_group_id` | `str` | 非必填 | 资源组 ID |
+| `qos` | `'economy' / 'default' / 'performance'` | 非必填 | 团队套餐。当前 preview 不支持，传入会抛出 `PreviewUnsupportedError` |
 | `request_timeout` | `float / None` | 非必填 | 本次请求的超时秒数 |
 | `api_headers` | `dict[str, str] / None` | 非必填 | 附加请求头 |
 
@@ -1398,6 +1409,8 @@ OperationSuccessResult {'code': '200'}
 | 参数 | 类型 | 是否必填 | 说明 |
 | --- | --- | --- | --- |
 | `team_id` | `str` | 必填 | Team ID |
+| `client_token` | `str` | 非必填 | 创建请求的去重标识。当前 preview 不支持，传入会抛出 `PreviewUnsupportedError` |
+| `snapshot_retention` | `int` | 非必填 | 快照保留秒数。当前 preview 不支持，传入会抛出 `PreviewUnsupportedError` |
 | `name` | `str` | 非必填 | 名称 |
 | `expire_time` | `str` | 非必填 | 过期时间，UTC RFC 3339 |
 | `ip_whitelist` | `list[ApiKeyIpRuleOptions]` | 非必填 | 与 `ip_blacklist` 最多填写一个非空列表 |
@@ -4539,7 +4552,9 @@ True
 | `LayerTemplateBuildConfigVpcConfig` | `vpc_id*: str`、`v_switch_id*: str`、`security_group_id*: str` |
 | `ListSnapshotsResourceTagsItem` | `tag_key: str`、`tag_value: str` |
 | `ListTemplatesResourceTagsItem` | `tag_key: str`、`tag_value: str` |
-| `ManagedIdentityConfig` | `name*: str`、`session_policy: dict[str, Any]`、`role_domains: list[str]`、`fail_strategy: 'block' / 'allow'` |
+| `ManagedIdentityConfig` | `name*: str`、`session_policy: dict[str, Any]`、`role_domains: list[str]`、`fail_strategy: 'block' / 'allow'`、`oauth: OAuthConfig`（当前 preview 不支持，传入会抛出 `PreviewUnsupportedError`） |
+| `OAuthConfig` | `m2m: list[OAuthProviderOptions]`、`user_federation: list[OAuthProviderOptions]`、`user_assertion_ref: str`、`user_id: str`、`authorization_state: str`、`callback_url: str` |
+| `OAuthProviderOptions` | `provider*: str`、`scopes: list[str]`、`credential_ref: str`、`custom_parameters: dict[str, Any]` |
 | `OSSVolumeConfig` | `bucket_name*: str`、`bucket_path: str`、`endpoint*: str`、`read_only: bool` |
 | `PublicUpdateTemplateBuildNetworkConfigOptions` | `vpc_id: str`、`v_switch_id: str`、`security_group_id: str` |
 | `PublicUpdateTemplateLogConfigOptions` | `project: str`、`logstore: str` |

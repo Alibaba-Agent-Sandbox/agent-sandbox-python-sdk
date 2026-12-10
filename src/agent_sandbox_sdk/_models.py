@@ -841,23 +841,12 @@ class VpcConfig(TypedDict, total=False):
 
 
 @dataclass(frozen=True, kw_only=True)
-class TemplateProfileErrorInfo:
-    code: Union[str, UnsetType] = UNSET
-    message: Union[str, UnsetType] = UNSET
-    request_id: Union[str, UnsetType] = UNSET
-
-
-@dataclass(frozen=True, kw_only=True)
 class TemplateProfileInfo:
     cpu: int
     memory_size: int
     cloud_name: str
     template_id: Union[str, UnsetType] = UNSET
-    operation_state: str
     status: Union[PublicTemplateStatusInfo, UnsetType] = UNSET
-    error: Union[TemplateProfileErrorInfo, UnsetType] = UNSET
-    cleanup_state: Union[str, UnsetType] = UNSET
-    cleanup_error: Union[TemplateProfileErrorInfo, UnsetType] = UNSET
 
 
 _WIRE_FIELDS = {'QuotaInfo': {'tagValue': 'tag_value',
@@ -1233,7 +1222,6 @@ __all__ = ['AgenticBucketVolumeConfig',
  'TemplateInfo',
  'TemplateInfoResourceTagsItem',
  'TemplatePage',
- 'TemplateProfileErrorInfo',
  'TemplateProfileInfo',
  'TemplateRuntimeConfig',
  'TemplateRuntimeUpdateConfig',

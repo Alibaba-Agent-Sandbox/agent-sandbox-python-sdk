@@ -280,17 +280,11 @@ class ModelWriter:
                 ])
             if not fields:
                 lines.append("    pass")
-        exports.extend(["TemplateProfileErrorInfo", "TemplateProfileInfo"])
+        exports.extend(["TemplateProfileInfo"])
         lines.extend([
-            "", "", "@dataclass(frozen=True, kw_only=True)", "class TemplateProfileErrorInfo:",
-            "    code: Union[str, UnsetType] = UNSET", "    message: Union[str, UnsetType] = UNSET",
-            "    request_id: Union[str, UnsetType] = UNSET",
             "", "", "@dataclass(frozen=True, kw_only=True)", "class TemplateProfileInfo:",
             "    cpu: int", "    memory_size: int", "    cloud_name: str", "    template_id: Union[str, UnsetType] = UNSET",
-            "    operation_state: str", "    status: Union[PublicTemplateStatusInfo, UnsetType] = UNSET",
-            "    error: Union[TemplateProfileErrorInfo, UnsetType] = UNSET",
-            "    cleanup_state: Union[str, UnsetType] = UNSET",
-            "    cleanup_error: Union[TemplateProfileErrorInfo, UnsetType] = UNSET",
+            "    status: Union[PublicTemplateStatusInfo, UnsetType] = UNSET",
         ])
         lines.extend(["", "", "_WIRE_FIELDS = " + fmt(self.wires), "", "__all__ = " + fmt(sorted(exports)), ""])
         return "\n".join(lines)

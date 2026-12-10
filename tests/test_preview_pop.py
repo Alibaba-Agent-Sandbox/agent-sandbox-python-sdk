@@ -294,7 +294,7 @@ def test_template_create_and_read_preserve_independent_runtime_and_build_setting
     assert len(wire.calls) == 2
 
 
-def test_template_pagination_filters_before_filling_and_keeps_real_resume_token(session):
+def test_template_pagination_returns_one_service_page_and_keeps_real_resume_token(session):
     pages, wire = session("Template",
         response({"templates": [native_template("one", 1), native_template("two")], "nextToken": "p+1"}),
         response({"templates": [native_template("old", 1)], "nextToken": "p/2"}),
@@ -302,18 +302,21 @@ def test_template_pagination_filters_before_filling_and_keeps_real_resume_token(
         response({"templates": [native_template("three")] }))
     listing = pages.list(team_id="team", max_results=2, resource_tags=[{"tag_key": "p"}])
     assert [(item.template_id, item.template_type) for item in run(listing.next_items())] == [
-        ("two", "default"), ("layer", "layer")]
-    assert listing.next_token == "p3"
+        ("two", "default")]
+    assert listing.next_token == "p+1"
     page = listing.last_result
     assert (page.code, page.message, page.request_id) == (None, None, "request")
-    resumed = pages.list(team_id="team", max_results=2, resource_tags=[{"tag_key": "p"}],
-                         next_token=listing.next_token)
-    assert [item.template_id for item in run(resumed.next_items())] == ["three"]
-    assert not resumed.has_next
+    assert run(listing.next_items()) == []
+    assert listing.next_token == "p/2"
+    assert [(item.template_id, item.template_type) for item in run(listing.next_items())] == [
+        ("layer", "layer")]
+    assert listing.next_token == "p3"
+    assert [item.template_id for item in run(listing.next_items())] == ["three"]
+    assert not listing.has_next
     assert [query for _, _, query, _ in wire.calls] == [
         {"teamID": "team", "resourceTags": [{"key": "p"}], "maxResults": limit,
          **({"nextToken": token} if token else {})}
-        for limit, token in [(2, None), (1, "p+1"), (1, "p/2"), (2, "p3")]]
+        for limit, token in [(2, None), (2, "p+1"), (2, "p/2"), (2, "p3")]]
 
 
 def test_template_create_filter_and_read_tag_shapes_and_present_storage_state(session):
@@ -341,8 +344,10 @@ def test_template_list_rejects_repeated_native_cursor_and_cross_team_row(session
     templates, _ = session("Template", response({"templates": [], "nextToken": "p1"}),
                            response({"templates": [], "nextToken": "p1"}),
                            response({"templates": [native_template(teamID="another-team")]}))
-    with pytest.raises(CloudResponseContractError, match="nextToken"):
-        run(templates.list(team_id="team").next_items())
+    listing = templates.list(team_id="team")
+    assert run(listing.next_items()) == []
+    with pytest.raises(PaginationContractError, match="previously used cursor"):
+        run(listing.next_items())
     with pytest.raises(CloudResponseContractError, match="teamID"):
         run(templates.list(team_id="team").next_items())
 
