@@ -1,0 +1,133 @@
+"""Client and per-instance transport options for control and envd."""
+from __future__ import annotations
+
+import asyncio
+from contextlib import contextmanager
+from contextvars import ContextVar
+from dataclasses import dataclass, field, replace
+from logging import Logger
+import time
+
+import httpx
+from e2b.retry import parse_retry_after, resolve_max_retries
+
+
+@dataclass(frozen=True, repr=False)
+class ConnectionOptions:
+    request_timeout: float | None = None
+    api_headers: dict[str, str] = field(default_factory=dict)
+    proxy: str | None = None
+    logger: Logger | None = None
+    retries: int = 0
+    envd_url: str | None = None
+    envd_direct_url: str | None = None
+    envd_version: str | None = None
+    require_envd_auth: bool = True
+
+    def override(self, values):
+        from ._data import _origin
+        from ._transport import _client_timeout, _headers
+
+        changes = {key: values[key] for key in (
+            "request_timeout", "proxy", "logger", "retries", "envd_url", "envd_direct_url", "envd_version"
+        ) if values.get(key) is not None}
+        if "retries" in changes:
+            resolve_max_retries(changes["retries"])
+        if "request_timeout" in changes:
+            _client_timeout(changes["request_timeout"])
+        for key in ("envd_url", "envd_direct_url"):
+            if key in changes:
+                changes[key] = _origin(changes[key], key)
+        if values.get("api_headers") is not None:
+            changes["api_headers"] = {**self.api_headers, **_headers(values["api_headers"])}
+        return replace(self, **changes)
+
+
+# Reset on exit even when an asynchronous operation is cancelled. An existing handle
+# carries its own choices through a reconnect while a fresh class call uses the client.
+_active = ContextVar("sandbox_transport_options", default=None)
+_previous = ContextVar("sandbox_reconnect_options", default=None)
+
+
+def active(default=None):
+    scope = _active.get()
+    if scope is not None and (default is None or default is scope[0]):
+        return scope[1]
+    return default or ConnectionOptions()
+
+
+@contextmanager
+def reconnect(client, options):
+    token = _previous.set((client, options))
+    try:
+        yield
+    finally:
+        _previous.reset(token)
+
+
+@contextmanager
+def call_options(client, arguments):
+    scope = _previous.get()
+    previous = scope[1] if scope is not None and scope[0] is client else None
+    options = (previous or client._connection_defaults).override(arguments)
+    if previous is not None:
+        # request_timeout on an existing instance limits this control call only.
+        options = replace(options, request_timeout=previous.request_timeout)
+    token = _active.set((client._connection_defaults, options))
+    consumed = _previous.set(None)
+    try:
+        yield
+    finally:
+        _previous.reset(consumed)
+        _active.reset(token)
+
+
+def http_options(default=None, *, asynchronous=False):
+    settings = active(default)
+    kwargs = {}
+    if settings.proxy is not None:
+        kwargs["proxy"] = settings.proxy
+    if settings.logger is not None:
+        def received(response):
+            settings.logger.debug("%s %s returned HTTP %s", response.request.method,
+                                  response.request.url.host, response.status_code)
+
+        async def received_async(response):
+            received(response)
+
+        kwargs["event_hooks"] = {"response": [received_async if asynchronous else received]}
+    return kwargs
+
+
+class _ConnectRetry:
+    def __init__(self, action, timeout):
+        self.remaining = active().retries if action == "ConnectSandbox" else 0
+        self.deadline = time.monotonic() + (10 if timeout is None else timeout or 60)
+
+    def delay(self, response):
+        status, headers, _ = response
+        if status != 429 or not self.remaining:
+            return None
+        delay = parse_retry_after(headers.get("retry-after"))
+        if delay is None or time.monotonic() + delay >= self.deadline:
+            return None
+        self.remaining -= 1
+        return delay
+
+
+def send_control(action, timeout, send):
+    retry = _ConnectRetry(action, timeout)
+    response = send(timeout)
+    while (delay := retry.delay(response)) is not None:
+        time.sleep(delay)
+        response = send(max(0.000001, retry.deadline - time.monotonic()))
+    return response
+
+
+async def send_control_async(action, timeout, send):
+    retry = _ConnectRetry(action, timeout)
+    response = await send(timeout)
+    while (delay := retry.delay(response)) is not None:
+        await asyncio.sleep(delay)
+        response = await send(max(0.000001, retry.deadline - time.monotonic()))
+    return response

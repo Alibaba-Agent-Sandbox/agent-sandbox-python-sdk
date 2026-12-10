@@ -55,6 +55,8 @@ client = AgentSandbox(endpoint=os.environ["SANDBOX_POP_ENDPOINT"])
 | `result.team.status` | `str` | 可缺 | 当前状态 |
 | `result.team.qos` | `str` | 可缺 | 套餐。取值为 `economy`、`default`、`performance` |
 | `result.team.read_only` | `bool` | 可缺 | 是否只读 |
+| `result.team.plan` | `str` | 可缺 | 套餐 |
+| `result.team.last_modified_time` | `str` | 可缺 | 最后修改时间 |
 | `result.api_metadata` | `ApiMetadata` | 必返 | 本次调用的响应信息 |
 | `result.api_metadata.status_code` | `int` | 必返 | HTTP 状态码 |
 | `result.api_metadata.headers` | `dict[str, str]` | 必返 | 已过滤敏感头的响应头字典 |
@@ -102,6 +104,8 @@ print(result.team.team_id, result.team.name)
 | `item.status` | `str` | 可缺 | 当前状态 |
 | `item.qos` | `str` | 可缺 | 套餐。取值为 `economy`、`default`、`performance` |
 | `item.read_only` | `bool` | 可缺 | 是否只读 |
+| `item.plan` | `str` | 可缺 | 套餐 |
+| `item.last_modified_time` | `str` | 可缺 | 最后修改时间 |
 | `page.max_results` | `int` | 可缺 | 每页最多返回的记录数 |
 | `page.next_token` | `str` | 可缺 | 下一页游标 |
 | `page.total` | `int` | 可缺 | 记录总数 |
@@ -144,6 +148,8 @@ print([item.name for item in items])
 | `result.team.status` | `str` | 可缺 | 当前状态 |
 | `result.team.qos` | `str` | 可缺 | 套餐。取值为 `economy`、`default`、`performance` |
 | `result.team.read_only` | `bool` | 可缺 | 是否只读 |
+| `result.team.plan` | `str` | 可缺 | 套餐 |
+| `result.team.last_modified_time` | `str` | 可缺 | 最后修改时间 |
 | `result.api_metadata` | `ApiMetadata` | 必返 | 本次调用的响应信息 |
 | `result.api_metadata.status_code` | `int` | 必返 | HTTP 状态码 |
 | `result.api_metadata.headers` | `dict[str, str]` | 必返 | 已过滤敏感头的响应头字典 |
@@ -186,6 +192,8 @@ print(result.team.team_id, result.team.name)
 | `result.team.status` | `str` | 可缺 | 当前状态 |
 | `result.team.qos` | `str` | 可缺 | 套餐。取值为 `economy`、`default`、`performance` |
 | `result.team.read_only` | `bool` | 可缺 | 是否只读 |
+| `result.team.plan` | `str` | 可缺 | 套餐 |
+| `result.team.last_modified_time` | `str` | 可缺 | 最后修改时间 |
 | `result.api_metadata` | `ApiMetadata` | 必返 | 本次调用的响应信息 |
 | `result.api_metadata.status_code` | `int` | 必返 | HTTP 状态码 |
 | `result.api_metadata.headers` | `dict[str, str]` | 必返 | 已过滤敏感头的响应头字典 |
@@ -270,6 +278,8 @@ print(dict(result))
 | `result.api_key.ip_blacklist[].ip_address` | `str` | 可缺 | IP 地址或 CIDR 网段 |
 | `result.api_key.ip_blacklist[].description` | `str` | 可缺 | 描述 |
 | `result.api_key.allowed_vpcs` | `list[str]` | 可缺 | 允许的来源 VPC ID |
+| `result.api_key.team_plan` | `str` | 可缺 | 所属 Team 的套餐 |
+| `result.api_key.last_modified_time` | `str` | 可缺 | 最后修改时间 |
 | `result.api_metadata` | `ApiMetadata` | 必返 | 本次调用的响应信息 |
 | `result.api_metadata.status_code` | `int` | 必返 | HTTP 状态码 |
 | `result.api_metadata.headers` | `dict[str, str]` | 必返 | 已过滤敏感头的响应头字典 |
@@ -331,6 +341,8 @@ print(result.api_key.api_key_id)
 | `item.ip_blacklist[].ip_address` | `str` | 可缺 | IP 地址或 CIDR 网段 |
 | `item.ip_blacklist[].description` | `str` | 可缺 | 描述 |
 | `item.allowed_vpcs` | `list[str]` | 可缺 | 允许的来源 VPC ID |
+| `item.team_plan` | `str` | 可缺 | 所属 Team 的套餐 |
+| `item.last_modified_time` | `str` | 可缺 | 最后修改时间 |
 | `page.max_results` | `int` | 可缺 | 每页最多返回的记录数 |
 | `page.next_token` | `str` | 可缺 | 下一页游标 |
 | `page.api_metadata` | `ApiMetadata` | 必返 | 本次调用的响应信息 |
@@ -385,6 +397,8 @@ print([item.api_key_id for item in items])
 | `result.api_key.ip_blacklist[].ip_address` | `str` | 可缺 | IP 地址或 CIDR 网段 |
 | `result.api_key.ip_blacklist[].description` | `str` | 可缺 | 描述 |
 | `result.api_key.allowed_vpcs` | `list[str]` | 可缺 | 允许的来源 VPC ID |
+| `result.api_key.team_plan` | `str` | 可缺 | 所属 Team 的套餐 |
+| `result.api_key.last_modified_time` | `str` | 可缺 | 最后修改时间 |
 | `result.api_metadata` | `ApiMetadata` | 必返 | 本次调用的响应信息 |
 | `result.api_metadata.status_code` | `int` | 必返 | HTTP 状态码 |
 | `result.api_metadata.headers` | `dict[str, str]` | 必返 | 已过滤敏感头的响应头字典 |
@@ -443,6 +457,8 @@ print(result.api_key.api_key_id)
 | `result.api_key.ip_blacklist[].ip_address` | `str` | 可缺 | IP 地址或 CIDR 网段 |
 | `result.api_key.ip_blacklist[].description` | `str` | 可缺 | 描述 |
 | `result.api_key.allowed_vpcs` | `list[str]` | 可缺 | 允许的来源 VPC ID |
+| `result.api_key.team_plan` | `str` | 可缺 | 所属 Team 的套餐 |
+| `result.api_key.last_modified_time` | `str` | 可缺 | 最后修改时间 |
 | `result.api_metadata` | `ApiMetadata` | 必返 | 本次调用的响应信息 |
 | `result.api_metadata.status_code` | `int` | 必返 | HTTP 状态码 |
 | `result.api_metadata.headers` | `dict[str, str]` | 必返 | 已过滤敏感头的响应头字典 |
@@ -494,6 +510,8 @@ print(result.api_key.api_key_id)
 | `result.api_key.ip_blacklist[].ip_address` | `str` | 可缺 | IP 地址或 CIDR 网段 |
 | `result.api_key.ip_blacklist[].description` | `str` | 可缺 | 描述 |
 | `result.api_key.allowed_vpcs` | `list[str]` | 可缺 | 允许的来源 VPC ID |
+| `result.api_key.team_plan` | `str` | 可缺 | 所属 Team 的套餐 |
+| `result.api_key.last_modified_time` | `str` | 可缺 | 最后修改时间 |
 | `result.api_metadata` | `ApiMetadata` | 必返 | 本次调用的响应信息 |
 | `result.api_metadata.status_code` | `int` | 必返 | HTTP 状态码 |
 | `result.api_metadata.headers` | `dict[str, str]` | 必返 | 已过滤敏感头的响应头字典 |
@@ -738,6 +756,11 @@ print(dict(result))
 | `volume_mounts` | `VolumeMounts` | 可省 | — |
 | `sandbox_id` | `str` | 可省 | 自定义实例 ID。最少字符 `1` |
 | `layer_template_mounts` | `list[LayerTemplateMount]` | 可省 | — |
+| `envd_url` | `str` | 可省 | 该实例用于健康检查、文件 HTTP 和 RPC 的 envd 地址 |
+| `envd_direct_url` | `str` | 可省 | 生成上传和下载链接所用的外部实例地址 |
+| `envd_version` | `str` | 可省 | 该实例运行的 envd 版本 |
+| `proxy` | `str` | 可省 | 用于本次控制请求及新实例句柄的 HTTP 或 SOCKS5 代理 URL |
+| `logger` | `logging.Logger` | 可省 | 接收控制和实例请求的日志 |
 
 **出参**　`Sandbox`，异步返回 `AsyncSandbox`。
 
@@ -774,6 +797,7 @@ print(dict(result))
 | `sb.result.sandbox.network.allow_internet_access` | `bool` | 可缺 | 是否允许访问公网 |
 | `sb.result.sandbox.network.allow_out` | `list[str]` | 可缺 | 允许出站访问的目标 |
 | `sb.result.sandbox.network.deny_out` | `list[str]` | 可缺 | 禁止出站访问的目标 |
+| `sb.result.sandbox.network.rules` | `dict[str, list[dict[str, Any]]]` 或 `None` | 可缺 | 按目标分组的网络规则 |
 | `sb.result.sandbox.resource_tags` | `list[ResourceTagInfo]` | 可缺 | 资源标签 |
 | `sb.result.sandbox.resource_tags[].tag_key` | `str` | 必返 | 标签键 |
 | `sb.result.sandbox.resource_tags[].tag_value` | `str` | 必返 | 标签值 |
@@ -789,6 +813,18 @@ print(dict(result))
 | `sb.result.sandbox.domain` | `str` | 必返 | 实例流量入口的基础域名 |
 | `sb.result.sandbox.access_token` | `str` | 必返 | 实例内命令、文件和终端的访问令牌 |
 | `sb.result.sandbox.traffic_access_token` | `str` | 可缺 | 受保护业务端口的访问令牌 |
+| `sb.result.sandbox.alias` | `str` 或 `None` | 可缺 | 模板别名 |
+| `sb.result.sandbox.client_id` | `str` 或 `None` | 可缺 | 客户端 ID |
+| `sb.result.sandbox.envd_version` | `str` 或 `None` | 可缺 | 实例服务的 envd 版本 |
+| `sb.result.sandbox.account_id` | `str` 或 `None` | 可缺 | 云账号 ID |
+| `sb.result.sandbox.user_id` | `str` 或 `None` | 可缺 | 用户 ID |
+| `sb.result.sandbox.memory_mb` | `int` 或 `None` | 可缺 | 快照的内存容量 |
+| `sb.result.sandbox.disk_size_mb` | `int` 或 `None` | 可缺 | 磁盘容量（MB） |
+| `sb.result.sandbox.sandbox_idle_timeout_in_seconds` | `int` 或 `None` | 可缺 | 实例空闲超时（秒） |
+| `sb.result.sandbox.secure` | `bool` 或 `None` | 可缺 | 实例是否启用安全模式 |
+| `sb.result.sandbox.volume_mounts` | `list[SandboxVolumeMountInfo]` | 可缺 | 服务返回的卷挂载列表 |
+| `sb.result.sandbox.volume_mounts[].name` | `str` | 必返 | 名称 |
+| `sb.result.sandbox.volume_mounts[].path` | `str` | 必返 | 挂载在实例内的目录 |
 | `sb.result.api_metadata` | `ApiMetadata` | 必返 | 本次调用的响应信息 |
 | `sb.result.api_metadata.status_code` | `int` | 必返 | HTTP 状态码 |
 | `sb.result.api_metadata.headers` | `dict[str, str]` | 必返 | 已过滤敏感头的响应头字典 |
@@ -844,6 +880,7 @@ print(sb.sandbox_id, sb.result.sandbox.state)
 | `item.network.allow_internet_access` | `bool` | 可缺 | 是否允许访问公网 |
 | `item.network.allow_out` | `list[str]` | 可缺 | 允许出站访问的目标 |
 | `item.network.deny_out` | `list[str]` | 可缺 | 禁止出站访问的目标 |
+| `item.network.rules` | `dict[str, list[dict[str, Any]]]` 或 `None` | 可缺 | 按目标分组的网络规则 |
 | `item.resource_tags` | `list[ResourceTagInfo]` | 可缺 | 资源标签 |
 | `item.resource_tags[].tag_key` | `str` | 必返 | 标签键 |
 | `item.resource_tags[].tag_value` | `str` | 必返 | 标签值 |
@@ -856,6 +893,19 @@ print(sb.sandbox_id, sb.result.sandbox.state)
 | `item.auto_resume` | `bool` | 必返 | 流量能否自动恢复完整暂停的实例 |
 | `item.idle_timeout` | `int` | 可缺 | 显式设置的空闲超时（秒） |
 | `item.paused_retention` | `int` | 可缺 | 暂停后的保留时长（秒） |
+| `item.alias` | `str` 或 `None` | 可缺 | 模板别名 |
+| `item.client_id` | `str` 或 `None` | 可缺 | 客户端 ID |
+| `item.envd_version` | `str` 或 `None` | 可缺 | 实例服务的 envd 版本 |
+| `item.account_id` | `str` 或 `None` | 可缺 | 云账号 ID |
+| `item.user_id` | `str` 或 `None` | 可缺 | 用户 ID |
+| `item.memory_mb` | `int` 或 `None` | 可缺 | 快照的内存容量 |
+| `item.disk_size_mb` | `int` 或 `None` | 可缺 | 磁盘容量（MB） |
+| `item.sandbox_idle_timeout_in_seconds` | `int` 或 `None` | 可缺 | 实例空闲超时（秒） |
+| `item.secure` | `bool` 或 `None` | 可缺 | 实例是否启用安全模式 |
+| `item.volume_mounts` | `list[SandboxVolumeMountInfo]` | 可缺 | 服务返回的卷挂载列表 |
+| `item.volume_mounts[].name` | `str` | 必返 | 名称 |
+| `item.volume_mounts[].path` | `str` | 必返 | 挂载在实例内的目录 |
+| `item.envd_access_token` | `str` 或 `None` | 可缺 | 访问实例 envd 的令牌 |
 | `page.max_results` | `int` | 必返 | 每页最多返回的记录数 |
 | `page.next_token` | `str` | 可缺 | 下一页游标 |
 | `page.api_metadata` | `ApiMetadata` | 必返 | 本次调用的响应信息 |
@@ -901,6 +951,7 @@ print([item.sandbox_id for item in items])
 | `result.network.allow_internet_access` | `bool` | 可缺 | 是否允许访问公网 |
 | `result.network.allow_out` | `list[str]` | 可缺 | 允许出站访问的目标 |
 | `result.network.deny_out` | `list[str]` | 可缺 | 禁止出站访问的目标 |
+| `result.network.rules` | `dict[str, list[dict[str, Any]]]` 或 `None` | 可缺 | 按目标分组的网络规则 |
 | `result.resource_tags` | `list[ResourceTagInfo]` | 可缺 | 资源标签 |
 | `result.resource_tags[].tag_key` | `str` | 必返 | 标签键 |
 | `result.resource_tags[].tag_value` | `str` | 必返 | 标签值 |
@@ -913,6 +964,19 @@ print([item.sandbox_id for item in items])
 | `result.auto_resume` | `bool` | 必返 | 流量能否自动恢复完整暂停的实例 |
 | `result.idle_timeout` | `int` | 可缺 | 显式设置的空闲超时（秒） |
 | `result.paused_retention` | `int` | 可缺 | 暂停后的保留时长（秒） |
+| `result.alias` | `str` 或 `None` | 可缺 | 模板别名 |
+| `result.client_id` | `str` 或 `None` | 可缺 | 客户端 ID |
+| `result.envd_version` | `str` 或 `None` | 可缺 | 实例服务的 envd 版本 |
+| `result.account_id` | `str` 或 `None` | 可缺 | 云账号 ID |
+| `result.user_id` | `str` 或 `None` | 可缺 | 用户 ID |
+| `result.memory_mb` | `int` 或 `None` | 可缺 | 快照的内存容量 |
+| `result.disk_size_mb` | `int` 或 `None` | 可缺 | 磁盘容量（MB） |
+| `result.sandbox_idle_timeout_in_seconds` | `int` 或 `None` | 可缺 | 实例空闲超时（秒） |
+| `result.secure` | `bool` 或 `None` | 可缺 | 实例是否启用安全模式 |
+| `result.volume_mounts` | `list[SandboxVolumeMountInfo]` | 可缺 | 服务返回的卷挂载列表 |
+| `result.volume_mounts[].name` | `str` | 必返 | 名称 |
+| `result.volume_mounts[].path` | `str` | 必返 | 挂载在实例内的目录 |
+| `result.envd_access_token` | `str` 或 `None` | 可缺 | 访问实例 envd 的令牌 |
 | `result.api_metadata` | `ApiMetadata` | 必返 | 本次调用的响应信息 |
 | `result.api_metadata.status_code` | `int` | 必返 | HTTP 状态码 |
 | `result.api_metadata.headers` | `dict[str, str]` | 必返 | 已过滤敏感头的响应头字典 |
@@ -962,6 +1026,7 @@ print(result.sandbox_id, result.state)
 | `result.network.allow_internet_access` | `bool` | 可缺 | 是否允许访问公网 |
 | `result.network.allow_out` | `list[str]` | 可缺 | 允许出站访问的目标 |
 | `result.network.deny_out` | `list[str]` | 可缺 | 禁止出站访问的目标 |
+| `result.network.rules` | `dict[str, list[dict[str, Any]]]` 或 `None` | 可缺 | 按目标分组的网络规则 |
 | `result.resource_tags` | `list[ResourceTagInfo]` | 可缺 | 资源标签 |
 | `result.resource_tags[].tag_key` | `str` | 必返 | 标签键 |
 | `result.resource_tags[].tag_value` | `str` | 必返 | 标签值 |
@@ -974,6 +1039,19 @@ print(result.sandbox_id, result.state)
 | `result.auto_resume` | `bool` | 必返 | 流量能否自动恢复完整暂停的实例 |
 | `result.idle_timeout` | `int` | 可缺 | 显式设置的空闲超时（秒） |
 | `result.paused_retention` | `int` | 可缺 | 暂停后的保留时长（秒） |
+| `result.alias` | `str` 或 `None` | 可缺 | 模板别名 |
+| `result.client_id` | `str` 或 `None` | 可缺 | 客户端 ID |
+| `result.envd_version` | `str` 或 `None` | 可缺 | 实例服务的 envd 版本 |
+| `result.account_id` | `str` 或 `None` | 可缺 | 云账号 ID |
+| `result.user_id` | `str` 或 `None` | 可缺 | 用户 ID |
+| `result.memory_mb` | `int` 或 `None` | 可缺 | 快照的内存容量 |
+| `result.disk_size_mb` | `int` 或 `None` | 可缺 | 磁盘容量（MB） |
+| `result.sandbox_idle_timeout_in_seconds` | `int` 或 `None` | 可缺 | 实例空闲超时（秒） |
+| `result.secure` | `bool` 或 `None` | 可缺 | 实例是否启用安全模式 |
+| `result.volume_mounts` | `list[SandboxVolumeMountInfo]` | 可缺 | 服务返回的卷挂载列表 |
+| `result.volume_mounts[].name` | `str` | 必返 | 名称 |
+| `result.volume_mounts[].path` | `str` | 必返 | 挂载在实例内的目录 |
+| `result.envd_access_token` | `str` 或 `None` | 可缺 | 访问实例 envd 的令牌 |
 | `result.api_metadata` | `ApiMetadata` | 必返 | 本次调用的响应信息 |
 | `result.api_metadata.status_code` | `int` | 必返 | HTTP 状态码 |
 | `result.api_metadata.headers` | `dict[str, str]` | 必返 | 已过滤敏感头的响应头字典 |
@@ -1028,6 +1106,12 @@ print(dict(result))
 | `sandbox_id` | `str` | 必填 | 最少字符 `1` |
 | `timeout` | `int` | 可省 | 运行秒数，仅延长剩余运行时间。服务默认 `300`，≥ `1`，≤ `604740` |
 | `memory` | `bool` | 可省 | 从仅保留文件系统的暂停状态恢复时传 False。服务默认 `True` |
+| `envd_url` | `str` | 可省 | 该实例用于健康检查、文件 HTTP 和 RPC 的 envd 地址 |
+| `envd_direct_url` | `str` | 可省 | 生成上传和下载链接所用的外部实例地址 |
+| `envd_version` | `str` | 可省 | 该实例运行的 envd 版本 |
+| `proxy` | `str` | 可省 | 用于本次控制请求及新实例句柄的 HTTP 或 SOCKS5 代理 URL |
+| `logger` | `logging.Logger` | 可省 | 接收控制和实例请求的日志 |
+| `retries` | `int` | 可省 | 同一实例连接收到 HTTP 429 时允许的重试次数。服务须提供有效的 Retry-After 秒数且等待不超出期限。默认 0 |
 
 **出参**　`Sandbox`，异步返回 `AsyncSandbox`。
 
@@ -1064,6 +1148,7 @@ print(dict(result))
 | `sb.result.sandbox.network.allow_internet_access` | `bool` | 可缺 | 是否允许访问公网 |
 | `sb.result.sandbox.network.allow_out` | `list[str]` | 可缺 | 允许出站访问的目标 |
 | `sb.result.sandbox.network.deny_out` | `list[str]` | 可缺 | 禁止出站访问的目标 |
+| `sb.result.sandbox.network.rules` | `dict[str, list[dict[str, Any]]]` 或 `None` | 可缺 | 按目标分组的网络规则 |
 | `sb.result.sandbox.resource_tags` | `list[ResourceTagInfo]` | 可缺 | 资源标签 |
 | `sb.result.sandbox.resource_tags[].tag_key` | `str` | 必返 | 标签键 |
 | `sb.result.sandbox.resource_tags[].tag_value` | `str` | 必返 | 标签值 |
@@ -1079,6 +1164,18 @@ print(dict(result))
 | `sb.result.sandbox.domain` | `str` | 必返 | 实例流量入口的基础域名 |
 | `sb.result.sandbox.access_token` | `str` | 必返 | 实例内命令、文件和终端的访问令牌 |
 | `sb.result.sandbox.traffic_access_token` | `str` | 可缺 | 受保护业务端口的访问令牌 |
+| `sb.result.sandbox.alias` | `str` 或 `None` | 可缺 | 模板别名 |
+| `sb.result.sandbox.client_id` | `str` 或 `None` | 可缺 | 客户端 ID |
+| `sb.result.sandbox.envd_version` | `str` 或 `None` | 可缺 | 实例服务的 envd 版本 |
+| `sb.result.sandbox.account_id` | `str` 或 `None` | 可缺 | 云账号 ID |
+| `sb.result.sandbox.user_id` | `str` 或 `None` | 可缺 | 用户 ID |
+| `sb.result.sandbox.memory_mb` | `int` 或 `None` | 可缺 | 快照的内存容量 |
+| `sb.result.sandbox.disk_size_mb` | `int` 或 `None` | 可缺 | 磁盘容量（MB） |
+| `sb.result.sandbox.sandbox_idle_timeout_in_seconds` | `int` 或 `None` | 可缺 | 实例空闲超时（秒） |
+| `sb.result.sandbox.secure` | `bool` 或 `None` | 可缺 | 实例是否启用安全模式 |
+| `sb.result.sandbox.volume_mounts` | `list[SandboxVolumeMountInfo]` | 可缺 | 服务返回的卷挂载列表 |
+| `sb.result.sandbox.volume_mounts[].name` | `str` | 必返 | 名称 |
+| `sb.result.sandbox.volume_mounts[].path` | `str` | 必返 | 挂载在实例内的目录 |
 | `sb.result.api_metadata` | `ApiMetadata` | 必返 | 本次调用的响应信息 |
 | `sb.result.api_metadata.status_code` | `int` | 必返 | HTTP 状态码 |
 | `sb.result.api_metadata.headers` | `dict[str, str]` | 必返 | 已过滤敏感头的响应头字典 |
@@ -1198,6 +1295,8 @@ print(result.host, result.port)
 | `result.template.runtime_config.log_config` | `PublicTemplateLogConfigInfo` | 可缺 | 日志配置 |
 | `result.template.runtime_config.log_config.project` | `str` | 可缺 | 日志项目名 |
 | `result.template.runtime_config.log_config.logstore` | `str` | 可缺 | 日志库名 |
+| `result.template.runtime_config.sandbox_config` | `PublicTemplateRuntimeConfigInfoSandboxConfig` | 可缺 | 实例配置 |
+| `result.template.runtime_config.sandbox_config.generation` | `int` | 可缺 | 实例代际 |
 | `result.template.build_config` | `PublicTemplateBuildConfigInfo` | 可缺 | 构建配置 |
 | `result.template.build_config.image` | `str` | 可缺 | 镜像地址 |
 | `result.template.build_config.network_config` | `PublicTemplateBuildNetworkConfigInfo` | 可缺 | 构建网络配置 |
@@ -1211,6 +1310,14 @@ print(result.host, result.port)
 | `result.template.build_config.steps[].type` | `str` | 可缺 | 步骤类型 |
 | `result.template.build_config.steps[].args` | `list[str]` | 可缺 | 步骤参数 |
 | `result.template.build_config.install_storage_clients` | `bool` | 可缺 | 是否安装存储客户端 |
+| `result.template.build_config.acr_instance_id` | `str` | 可缺 | ACR 企业版实例 ID |
+| `result.template.build_config.copy` | `PublicTemplateBuildConfigInfoCopy` | 可缺 | 镜像复制目标 |
+| `result.template.build_config.copy.enabled` | `bool` | 可缺 | 是否启用 |
+| `result.template.build_config.copy.image` | `str` | 可缺 | 镜像地址 |
+| `result.template.build_config.copy.registry_type` | `str` | 可缺 | 镜像仓库类型 |
+| `result.template.build_config.copy.acr_instance_id` | `str` | 可缺 | ACR 企业版实例 ID |
+| `result.template.build_config.envd_inject` | `PublicTemplateBuildConfigInfoEnvdInject` | 可缺 | envd 注入设置 |
+| `result.template.build_config.envd_inject.enabled` | `bool` | 可缺 | 是否启用 |
 | `result.template.created_time` | `str` | 可缺 | 创建时间（RFC 3339） |
 | `result.template.status` | `PublicTemplateStatusInfo` | 必返 | 当前状态 |
 | `result.template.status.state` | `str` | 必返 | 状态。取值为 `building`、`ready`、`updating`、`updateFailed`、`error` |
@@ -1246,6 +1353,7 @@ print(result.template.template_id, result.template.status.state)
 | `resource_tags` | `list[dict]` | 可省 | — |
 | `resource_tags[].tag_key` | `str` | 可省 | — |
 | `resource_tags[].tag_value` | `str` | 可省 | — |
+| `prefix` | `str` | 可省 | 按服务返回的模板名区分大小写筛选。省略或空字符串保留全部匹配项，空页仍可有下一页 |
 
 **出参**　`CloudPaginator[TemplateInfo, TemplatePage]`，异步返回 `AsyncCloudPaginator[TemplateInfo, TemplatePage]`。`pages.next_items()` 返回 `list[TemplateInfo]`。`page` 指 `pages.last_result`，`item` 指本页的一项。
 
@@ -1280,6 +1388,8 @@ print(result.template.template_id, result.template.status.state)
 | `item.runtime_config.log_config` | `PublicTemplateLogConfigInfo` | 可缺 | 日志配置 |
 | `item.runtime_config.log_config.project` | `str` | 可缺 | 日志项目名 |
 | `item.runtime_config.log_config.logstore` | `str` | 可缺 | 日志库名 |
+| `item.runtime_config.sandbox_config` | `PublicTemplateRuntimeConfigInfoSandboxConfig` | 可缺 | 实例配置 |
+| `item.runtime_config.sandbox_config.generation` | `int` | 可缺 | 实例代际 |
 | `item.build_config` | `PublicTemplateBuildConfigInfo` | 可缺 | 构建配置 |
 | `item.build_config.image` | `str` | 可缺 | 镜像地址 |
 | `item.build_config.network_config` | `PublicTemplateBuildNetworkConfigInfo` | 可缺 | 构建网络配置 |
@@ -1293,6 +1403,14 @@ print(result.template.template_id, result.template.status.state)
 | `item.build_config.steps[].type` | `str` | 可缺 | 步骤类型 |
 | `item.build_config.steps[].args` | `list[str]` | 可缺 | 步骤参数 |
 | `item.build_config.install_storage_clients` | `bool` | 可缺 | 是否安装存储客户端 |
+| `item.build_config.acr_instance_id` | `str` | 可缺 | ACR 企业版实例 ID |
+| `item.build_config.copy` | `PublicTemplateBuildConfigInfoCopy` | 可缺 | 镜像复制目标 |
+| `item.build_config.copy.enabled` | `bool` | 可缺 | 是否启用 |
+| `item.build_config.copy.image` | `str` | 可缺 | 镜像地址 |
+| `item.build_config.copy.registry_type` | `str` | 可缺 | 镜像仓库类型 |
+| `item.build_config.copy.acr_instance_id` | `str` | 可缺 | ACR 企业版实例 ID |
+| `item.build_config.envd_inject` | `PublicTemplateBuildConfigInfoEnvdInject` | 可缺 | envd 注入设置 |
+| `item.build_config.envd_inject.enabled` | `bool` | 可缺 | 是否启用 |
 | `item.created_time` | `str` | 可缺 | 创建时间（RFC 3339） |
 | `item.status` | `PublicTemplateStatusInfo` | 必返 | 当前状态 |
 | `item.status.state` | `str` | 必返 | 状态。取值为 `building`、`ready`、`updating`、`updateFailed`、`error` |
@@ -1314,7 +1432,7 @@ print(result.template.template_id, result.template.status.state)
 | `page.extra_fields` | `dict[str, Any]` | 必返 | 服务返回的其他字段，可以为空字典 |
 
 ```python
-pages = client.Template.list(team_id=team_id, max_results=20)
+pages = client.Template.list(team_id=team_id, prefix="rep", max_results=20)
 items = pages.next_items()
 print([item.template_id for item in items])
 ```
@@ -1356,6 +1474,8 @@ print([item.template_id for item in items])
 | `result.template.runtime_config.log_config` | `PublicTemplateLogConfigInfo` | 可缺 | 日志配置 |
 | `result.template.runtime_config.log_config.project` | `str` | 可缺 | 日志项目名 |
 | `result.template.runtime_config.log_config.logstore` | `str` | 可缺 | 日志库名 |
+| `result.template.runtime_config.sandbox_config` | `PublicTemplateRuntimeConfigInfoSandboxConfig` | 可缺 | 实例配置 |
+| `result.template.runtime_config.sandbox_config.generation` | `int` | 可缺 | 实例代际 |
 | `result.template.build_config` | `PublicTemplateBuildConfigInfo` | 可缺 | 构建配置 |
 | `result.template.build_config.image` | `str` | 可缺 | 镜像地址 |
 | `result.template.build_config.network_config` | `PublicTemplateBuildNetworkConfigInfo` | 可缺 | 构建网络配置 |
@@ -1369,6 +1489,14 @@ print([item.template_id for item in items])
 | `result.template.build_config.steps[].type` | `str` | 可缺 | 步骤类型 |
 | `result.template.build_config.steps[].args` | `list[str]` | 可缺 | 步骤参数 |
 | `result.template.build_config.install_storage_clients` | `bool` | 可缺 | 是否安装存储客户端 |
+| `result.template.build_config.acr_instance_id` | `str` | 可缺 | ACR 企业版实例 ID |
+| `result.template.build_config.copy` | `PublicTemplateBuildConfigInfoCopy` | 可缺 | 镜像复制目标 |
+| `result.template.build_config.copy.enabled` | `bool` | 可缺 | 是否启用 |
+| `result.template.build_config.copy.image` | `str` | 可缺 | 镜像地址 |
+| `result.template.build_config.copy.registry_type` | `str` | 可缺 | 镜像仓库类型 |
+| `result.template.build_config.copy.acr_instance_id` | `str` | 可缺 | ACR 企业版实例 ID |
+| `result.template.build_config.envd_inject` | `PublicTemplateBuildConfigInfoEnvdInject` | 可缺 | envd 注入设置 |
+| `result.template.build_config.envd_inject.enabled` | `bool` | 可缺 | 是否启用 |
 | `result.template.created_time` | `str` | 可缺 | 创建时间（RFC 3339） |
 | `result.template.status` | `PublicTemplateStatusInfo` | 必返 | 当前状态 |
 | `result.template.status.state` | `str` | 必返 | 状态。取值为 `building`、`ready`、`updating`、`updateFailed`、`error` |
@@ -1432,6 +1560,8 @@ print(result.template.template_id, result.template.status.state)
 | `result.template.runtime_config.log_config` | `PublicTemplateLogConfigInfo` | 可缺 | 日志配置 |
 | `result.template.runtime_config.log_config.project` | `str` | 可缺 | 日志项目名 |
 | `result.template.runtime_config.log_config.logstore` | `str` | 可缺 | 日志库名 |
+| `result.template.runtime_config.sandbox_config` | `PublicTemplateRuntimeConfigInfoSandboxConfig` | 可缺 | 实例配置 |
+| `result.template.runtime_config.sandbox_config.generation` | `int` | 可缺 | 实例代际 |
 | `result.template.build_config` | `PublicTemplateBuildConfigInfo` | 可缺 | 构建配置 |
 | `result.template.build_config.image` | `str` | 可缺 | 镜像地址 |
 | `result.template.build_config.network_config` | `PublicTemplateBuildNetworkConfigInfo` | 可缺 | 构建网络配置 |
@@ -1445,6 +1575,14 @@ print(result.template.template_id, result.template.status.state)
 | `result.template.build_config.steps[].type` | `str` | 可缺 | 步骤类型 |
 | `result.template.build_config.steps[].args` | `list[str]` | 可缺 | 步骤参数 |
 | `result.template.build_config.install_storage_clients` | `bool` | 可缺 | 是否安装存储客户端 |
+| `result.template.build_config.acr_instance_id` | `str` | 可缺 | ACR 企业版实例 ID |
+| `result.template.build_config.copy` | `PublicTemplateBuildConfigInfoCopy` | 可缺 | 镜像复制目标 |
+| `result.template.build_config.copy.enabled` | `bool` | 可缺 | 是否启用 |
+| `result.template.build_config.copy.image` | `str` | 可缺 | 镜像地址 |
+| `result.template.build_config.copy.registry_type` | `str` | 可缺 | 镜像仓库类型 |
+| `result.template.build_config.copy.acr_instance_id` | `str` | 可缺 | ACR 企业版实例 ID |
+| `result.template.build_config.envd_inject` | `PublicTemplateBuildConfigInfoEnvdInject` | 可缺 | envd 注入设置 |
+| `result.template.build_config.envd_inject.enabled` | `bool` | 可缺 | 是否启用 |
 | `result.template.created_time` | `str` | 可缺 | 创建时间（RFC 3339） |
 | `result.template.status` | `PublicTemplateStatusInfo` | 必返 | 当前状态 |
 | `result.template.status.state` | `str` | 必返 | 状态。取值为 `building`、`ready`、`updating`、`updateFailed`、`error` |
@@ -1591,6 +1729,10 @@ print(result.snapshot.snapshot_id)
 | `item.resource_tags[].tag_value` | `str` | 可缺 | 标签值 |
 | `page.next_token` | `str` | 可缺 | 下一页游标 |
 | `page.max_results` | `int` | 可缺 | 每页最多返回的记录数 |
+| `page.code` | `str` 或 `None` | 缺值时为 None | 结果码 |
+| `page.message` | `str` 或 `None` | 缺值时为 None | 结果说明 |
+| `page.request_id` | `str` 或 `None` | 缺值时为 None | 请求 ID。正文未返回时读取响应头 |
+| `page.total_count` | `int` | 可缺 | 匹配记录总数 |
 | `page.api_metadata` | `ApiMetadata` | 必返 | 本次调用的响应信息 |
 | `page.api_metadata.status_code` | `int` | 必返 | HTTP 状态码 |
 | `page.api_metadata.headers` | `dict[str, str]` | 必返 | 已过滤敏感头的响应头字典 |
@@ -1739,6 +1881,7 @@ print(dict(result))
 | `result.volume.juice_fs_volume_config.base_url` | `str` | 必返 | 服务基础地址 |
 | `result.volume.juice_fs_volume_config.remote_dir` | `str` | 可缺 | 远端目录 |
 | `result.volume.juice_fs_volume_config.args` | `list[str]` | 可缺 | 步骤参数 |
+| `result.volume.user_id` | `str` | 可缺 | 用户 ID |
 | `result.api_metadata` | `ApiMetadata` | 必返 | 本次调用的响应信息 |
 | `result.api_metadata.status_code` | `int` | 必返 | HTTP 状态码 |
 | `result.api_metadata.headers` | `dict[str, str]` | 必返 | 已过滤敏感头的响应头字典 |
@@ -1816,6 +1959,7 @@ print(result.volume.volume_id)
 | `item.juice_fs_volume_config.base_url` | `str` | 必返 | 服务基础地址 |
 | `item.juice_fs_volume_config.remote_dir` | `str` | 可缺 | 远端目录 |
 | `item.juice_fs_volume_config.args` | `list[str]` | 可缺 | 步骤参数 |
+| `item.user_id` | `str` | 可缺 | 用户 ID |
 | `page.max_results` | `int` | 可缺 | 每页最多返回的记录数 |
 | `page.next_token` | `str` | 可缺 | 下一页游标 |
 | `page.api_metadata` | `ApiMetadata` | 必返 | 本次调用的响应信息 |
@@ -1885,6 +2029,7 @@ print([item.volume_id for item in items])
 | `result.volume.juice_fs_volume_config.base_url` | `str` | 必返 | 服务基础地址 |
 | `result.volume.juice_fs_volume_config.remote_dir` | `str` | 可缺 | 远端目录 |
 | `result.volume.juice_fs_volume_config.args` | `list[str]` | 可缺 | 步骤参数 |
+| `result.volume.user_id` | `str` | 可缺 | 用户 ID |
 | `result.api_metadata` | `ApiMetadata` | 必返 | 本次调用的响应信息 |
 | `result.api_metadata.status_code` | `int` | 必返 | HTTP 状态码 |
 | `result.api_metadata.headers` | `dict[str, str]` | 必返 | 已过滤敏感头的响应头字典 |
@@ -1957,6 +2102,7 @@ print(result.volume.volume_id)
 | `result.volume.juice_fs_volume_config.base_url` | `str` | 必返 | 服务基础地址 |
 | `result.volume.juice_fs_volume_config.remote_dir` | `str` | 可缺 | 远端目录 |
 | `result.volume.juice_fs_volume_config.args` | `list[str]` | 可缺 | 步骤参数 |
+| `result.volume.user_id` | `str` | 可缺 | 用户 ID |
 | `result.api_metadata` | `ApiMetadata` | 必返 | 本次调用的响应信息 |
 | `result.api_metadata.status_code` | `int` | 必返 | HTTP 状态码 |
 | `result.api_metadata.headers` | `dict[str, str]` | 必返 | 已过滤敏感头的响应头字典 |

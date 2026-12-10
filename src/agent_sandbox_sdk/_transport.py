@@ -15,6 +15,7 @@ from alibabacloud_tea_openapi.utils import Utils, get_canonicalized_headers, sig
 from darabonba.request import DaraRequest
 
 from ._common import UNSET
+from ._connection_options import http_options, send_control, send_control_async
 from ._schema_data import OPERATIONS
 
 
@@ -162,6 +163,7 @@ def _result(response: httpx.Response) -> tuple[int, dict[str, str], Any]:
 
 class Transport:
     def __init__(self, endpoint: str, credential: CredentialClient | None = None):
+        self.connection_options = None
         self._endpoint = _endpoint_url(endpoint)
         self._credential = CredentialClient() if credential is None else credential
 
@@ -180,15 +182,21 @@ class Transport:
         return httpx.Request(operation["method"], url, headers=outgoing, content=content), pairs
 
     def request(self, operation_id, *, path, query, body, headers, request_timeout):
-        request, pairs = self._prepare(operation_id, path, query, body, headers)
-        timeout = _client_timeout(request_timeout)
-        _authorize(request, pairs, self._credential.get_credential())
-        with httpx.Client(timeout=timeout, follow_redirects=False) as client:
-            return _result(client.send(request))
+        def send(limit):
+            request, pairs = self._prepare(operation_id, path, query, body, headers)
+            timeout = _client_timeout(limit)
+            _authorize(request, pairs, self._credential.get_credential())
+            with httpx.Client(timeout=timeout, follow_redirects=False, **http_options(self.connection_options)) as client:
+                return _result(client.send(request))
+
+        return send_control(operation_id, request_timeout, send)
 
     async def request_async(self, operation_id, *, path, query, body, headers, request_timeout):
-        request, pairs = self._prepare(operation_id, path, query, body, headers)
-        timeout = _client_timeout(request_timeout)
-        _authorize(request, pairs, await self._credential.get_credential_async())
-        async with httpx.AsyncClient(timeout=timeout, follow_redirects=False) as client:
-            return _result(await client.send(request))
+        async def send(limit):
+            request, pairs = self._prepare(operation_id, path, query, body, headers)
+            timeout = _client_timeout(limit)
+            _authorize(request, pairs, await self._credential.get_credential_async())
+            async with httpx.AsyncClient(timeout=timeout, follow_redirects=False, **http_options(self.connection_options, asynchronous=True)) as client:
+                return _result(await client.send(request))
+
+        return await send_control_async(operation_id, request_timeout, send)

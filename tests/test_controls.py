@@ -34,7 +34,9 @@ class RecordingTransport:
 
 def client_with(*responses):
     transport = RecordingTransport(*responses)
-    client = SimpleNamespace(_transport=transport, _options=lambda timeout, headers: (timeout, headers or {}))
+    from agent_sandbox_sdk._connection_options import ConnectionOptions
+    client = SimpleNamespace(_transport=transport, _connection_defaults=ConnectionOptions(),
+                             _options=lambda timeout, headers: (timeout, headers or {}))
     for name, base in RESOURCE_CLASSES.items():
         setattr(client, name, type(name, (base,), {"_client": client}))
     return client, transport
@@ -199,13 +201,13 @@ def test_created_status_does_not_turn_a_read_or_acknowledgement_into_a_success()
 def test_pause_needs_its_business_receipt_even_if_a_header_has_a_request_id(use_async):
     client, transport = client_with(ok(None), ok({"code": "200", "message": "ok"}))
     bound = client.AsyncSandbox if use_async else client.Sandbox
-    for missing in ("$", "$.requestId"):
-        with pytest.raises(CloudResponseContractError) as caught:
-            result = bound.pause("sandbox", team_id="team")
-            if use_async:
-                asyncio.run(result)
-        assert caught.value.field_path == missing
-        assert caught.value.request_id == "request-1"
+    with pytest.raises(CloudResponseContractError) as caught:
+        result = bound.pause("sandbox", team_id="team")
+        if use_async:
+            asyncio.run(result)
+    assert caught.value.field_path == "$" and caught.value.request_id == "request-1"
+    result = bound.pause("sandbox", team_id="team")
+    assert (asyncio.run(result) if use_async else result).api_metadata.request_id == "request-1"
     assert len(transport.calls) == 2
 
 
@@ -215,7 +217,7 @@ def test_team_page_defaults_only_its_missing_receipt_attributes(use_async):
                             ok({"teams": [], "code": "OK", "message": "", "requestId": "body-id"}),
                             ok({"teams": [], "requestId": ""}))
     teams = client.AsyncTeam if use_async else client.Team
-    for expected in [(None, None, None), (None, None, "request-1"), ("OK", "", "body-id"), (None, None, "")]:
+    for expected in [(None, None, None), (None, None, "request-1"), ("OK", "", "body-id"), (None, None, "request-1")]:
         pager = teams.list()
         items = pager.next_items()
         assert (asyncio.run(items) if use_async else items) == []
@@ -227,14 +229,12 @@ def test_team_page_defaults_only_its_missing_receipt_attributes(use_async):
 
 
 @pytest.mark.parametrize("use_async", [False, True], ids=["sync", "async"])
-def test_team_detail_still_requires_the_request_id_in_its_body(use_async):
+def test_team_detail_uses_valid_request_id_from_same_response_header(use_async):
     client, _ = client_with(ok({"team": {"teamId": "t"}, "code": "OK", "message": ""}))
     teams = client.AsyncTeam if use_async else client.Team
-    with pytest.raises(CloudResponseContractError) as caught:
-        result = teams.get_info("t")
-        if use_async:
-            asyncio.run(result)
-    assert caught.value.field_path == "$.requestId" and caught.value.request_id == "request-1"
+    result = teams.get_info("t")
+    detail = asyncio.run(result) if use_async else result
+    assert detail.request_id == detail.api_metadata.request_id == "request-1"
 
 
 def test_errors_preserve_service_details_and_missing_success_fields_are_rejected():
@@ -262,7 +262,7 @@ def test_paging_is_lazy_preserves_filters_and_supports_failure_retry():
     tags[0]["tag_value"] = "two"
     assert pager.has_next and transport.calls == []
     assert pager.next_items() == [] and pager.next_token == "next"
-    assert not hasattr(pager.last_result, "request_id")
+    assert pager.last_result.request_id == pager.last_metadata.request_id
     with pytest.raises(TimeoutError):
         pager.next_items()
     page = pager.next_items(request_timeout=1.2, api_headers={"x-extra": "v"})
@@ -370,3 +370,31 @@ def test_control_transport_error_keeps_cause_while_async_cancel_propagates():
     assert isinstance(err.value.cause, httpx.ConnectError)
     with pytest.raises(asyncio.CancelledError):
         asyncio.run(client.AsyncTeam.get_info("t"))
+
+
+@pytest.mark.parametrize("use_async", [False, True], ids=["sync", "async"])
+def test_instance_detail_extensions_and_confirmed_id_on_invalid_create(use_async):
+    base = {"sandboxId": "instance", "teamId": "team", "state": "running", "onTimeout": "kill", "autoResume": False}
+    rules = {"service.test": [{"transform": {"headers": {"X-Case": "value"}}}]}
+    extended = {**base, "alias": None, "clientID": "client", "accountID": "account", "userID": "user",
+                "envdVersion": "0.6.1", "envdAccessToken": "instance-test", "memoryMB": 1024, "diskSizeMB": 2048,
+                "sandboxIdleTimeoutInSeconds": 0, "network": {"rules": rules},
+                "volumeMounts": [{"name": "vol", "path": "/mnt/vol"}]}
+    responses = [ok(envelope(sandbox=extended)), ok(envelope(sandbox=base)),
+                 ok(envelope(sandbox={**base, "teamId": "different-team"}))]
+    cloud, transport = client_with(*responses)
+    service = cloud.AsyncSandbox if use_async else cloud.Sandbox
+
+    def run(value):
+        return asyncio.run(value) if use_async else value
+
+    info = run(service.get_info("instance", team_id="team"))
+    assert (info.alias, info.client_id, info.account_id, info.user_id) == (None, "client", "account", "user")
+    assert info.envd_version == "0.6.1" and info.envd_access_token == "instance-test"
+    assert (info.memory_mb, info.disk_size_mb, info.sandbox_idle_timeout_in_seconds) == (1024, 2048, 0)
+    assert info.network.rules == rules and info.volume_mounts[0].path == "/mnt/vol"
+    for expected in ("instance", None):
+        with pytest.raises(CloudResponseContractError) as exc:
+            run(service.create("tpl", team_id="team"))
+        assert exc.value.request_id == "request-1" and getattr(exc.value, "sandbox_id", None) == expected
+    assert [action for action, _ in transport.calls] == ["GetSandbox", "CreateSandbox", "CreateSandbox"]

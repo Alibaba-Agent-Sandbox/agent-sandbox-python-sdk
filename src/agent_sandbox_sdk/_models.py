@@ -71,6 +71,8 @@ class ApiKeyInfo(CloudInfo):
     ip_whitelist: 'Union[List[IPConfigInfo], UnsetType]' = UNSET
     ip_blacklist: 'Union[List[IPConfigInfo], UnsetType]' = UNSET
     allowed_vpcs: 'Union[List[str], UnsetType]' = UNSET
+    team_plan: 'Union[str, UnsetType]' = UNSET
+    last_modified_time: 'Union[str, UnsetType]' = UNSET
 
 
 class ApiKeyIpRuleOptions(TypedDict, total=False):
@@ -299,6 +301,22 @@ class PublicTemplateBuildConfigInfo(CloudInfo):
     ready_command: 'Union[str, UnsetType]' = UNSET
     steps: 'Union[List[PublicTemplateStepInfo], UnsetType]' = UNSET
     install_storage_clients: 'Union[bool, UnsetType]' = UNSET
+    acr_instance_id: 'Union[str, UnsetType]' = UNSET
+    copy: 'Union[PublicTemplateBuildConfigInfoCopy, UnsetType]' = UNSET
+    envd_inject: 'Union[PublicTemplateBuildConfigInfoEnvdInject, UnsetType]' = UNSET
+
+
+@dataclass(frozen=True, kw_only=True, repr=False)
+class PublicTemplateBuildConfigInfoCopy(CloudInfo):
+    enabled: 'Union[bool, UnsetType]' = UNSET
+    image: 'Union[str, UnsetType]' = UNSET
+    registry_type: 'Union[str, UnsetType]' = UNSET
+    acr_instance_id: 'Union[str, UnsetType]' = UNSET
+
+
+@dataclass(frozen=True, kw_only=True, repr=False)
+class PublicTemplateBuildConfigInfoEnvdInject(CloudInfo):
+    enabled: 'Union[bool, UnsetType]' = UNSET
 
 
 @dataclass(frozen=True, kw_only=True, repr=False)
@@ -323,6 +341,12 @@ class PublicTemplateRuntimeConfigInfo(CloudInfo):
     egress_vpc_config: 'Union[PublicTemplateVPCConfigInfo, UnsetType]' = UNSET
     allowed_vpcs: 'Union[List[str], UnsetType]' = UNSET
     log_config: 'Union[PublicTemplateLogConfigInfo, UnsetType]' = UNSET
+    sandbox_config: 'Union[PublicTemplateRuntimeConfigInfoSandboxConfig, UnsetType]' = UNSET
+
+
+@dataclass(frozen=True, kw_only=True, repr=False)
+class PublicTemplateRuntimeConfigInfoSandboxConfig(CloudInfo):
+    generation: 'Union[int, UnsetType]' = UNSET
 
 
 @dataclass(frozen=True, kw_only=True, repr=False)
@@ -419,7 +443,7 @@ class QuotaPage(CloudInfo):
 @dataclass(frozen=True, kw_only=True, repr=False)
 class QuotaUpdateResult(CloudInfo):
     quota: 'QuotaInfo'
-    usage: 'QuotaUsageInfo'
+    usage: 'Union[QuotaUsageInfo, UnsetType]' = UNSET
     request_id: 'str'
     code: 'str'
     message: 'str'
@@ -475,6 +499,16 @@ class SandboxConnectionInfo(CloudInfo):
     domain: 'str'
     access_token: 'str'
     traffic_access_token: 'Union[str, UnsetType]' = UNSET
+    alias: 'Union[str, None, UnsetType]' = UNSET
+    client_id: 'Union[str, None, UnsetType]' = UNSET
+    envd_version: 'Union[str, None, UnsetType]' = UNSET
+    account_id: 'Union[str, None, UnsetType]' = UNSET
+    user_id: 'Union[str, None, UnsetType]' = UNSET
+    memory_mb: 'Union[int, None, UnsetType]' = UNSET
+    disk_size_mb: 'Union[int, None, UnsetType]' = UNSET
+    sandbox_idle_timeout_in_seconds: 'Union[int, None, UnsetType]' = UNSET
+    secure: 'Union[bool, None, UnsetType]' = UNSET
+    volume_mounts: 'Union[List[SandboxVolumeMountInfo], UnsetType]' = UNSET
 
 
 @dataclass(frozen=True, kw_only=True, repr=False)
@@ -513,6 +547,17 @@ class SandboxInfo(CloudInfo):
     auto_resume: 'bool'
     idle_timeout: 'Union[int, UnsetType]' = UNSET
     paused_retention: 'Union[int, UnsetType]' = UNSET
+    alias: 'Union[str, None, UnsetType]' = UNSET
+    client_id: 'Union[str, None, UnsetType]' = UNSET
+    envd_version: 'Union[str, None, UnsetType]' = UNSET
+    account_id: 'Union[str, None, UnsetType]' = UNSET
+    user_id: 'Union[str, None, UnsetType]' = UNSET
+    memory_mb: 'Union[int, None, UnsetType]' = UNSET
+    disk_size_mb: 'Union[int, None, UnsetType]' = UNSET
+    sandbox_idle_timeout_in_seconds: 'Union[int, None, UnsetType]' = UNSET
+    secure: 'Union[bool, None, UnsetType]' = UNSET
+    volume_mounts: 'Union[List[SandboxVolumeMountInfo], UnsetType]' = UNSET
+    envd_access_token: 'Union[str, None, UnsetType]' = UNSET
 
 
 class SandboxNetworkCreateConfig(TypedDict, total=False):
@@ -531,6 +576,7 @@ class SandboxNetworkInfo(CloudInfo):
     allow_internet_access: 'Union[bool, UnsetType]' = UNSET
     allow_out: 'Union[List[str], UnsetType]' = UNSET
     deny_out: 'Union[List[str], UnsetType]' = UNSET
+    rules: 'Union[Dict[str, List[Dict[str, Any]]], None, UnsetType]' = UNSET
 
 
 class SandboxNetworkUpdateOptions(TypedDict, total=False):
@@ -556,6 +602,12 @@ class SandboxResult(CloudInfo):
     message: 'str'
     request_id: 'str'
     sandbox: 'SandboxInfo'
+
+
+@dataclass(frozen=True, kw_only=True, repr=False)
+class SandboxVolumeMountInfo(CloudInfo):
+    name: 'str'
+    path: 'str'
 
 
 class SandboxVolumeMountOptions(TypedDict, total=False):
@@ -608,6 +660,10 @@ class SnapshotPage(CloudInfo):
     snapshots: 'List[SnapshotInfo]'
     next_token: 'Union[str, UnsetType]' = UNSET
     max_results: 'Union[int, UnsetType]' = UNSET
+    code: 'Union[str, None]' = None
+    message: 'Union[str, None]' = None
+    request_id: 'Union[str, None]' = None
+    total_count: 'Union[int, UnsetType]' = UNSET
 
 
 @dataclass(frozen=True, kw_only=True, repr=False)
@@ -638,6 +694,8 @@ class TeamInfo(CloudInfo):
     status: 'Union[str, UnsetType]' = UNSET
     qos: "Union[Literal['economy', 'default', 'performance'], UnsetType]" = UNSET
     read_only: 'Union[bool, UnsetType]' = UNSET
+    plan: 'Union[str, UnsetType]' = UNSET
+    last_modified_time: 'Union[str, UnsetType]' = UNSET
 
 
 @dataclass(frozen=True, kw_only=True, repr=False)
@@ -806,6 +864,7 @@ class VolumeInfo(CloudInfo):
     vpc_config: 'Union[VolumeInfoVpcConfig, UnsetType]' = UNSET
     agentic_bucket_volume_config: 'Union[AgenticBucketVolumeConfigInfo, UnsetType]' = UNSET
     juice_fs_volume_config: 'Union[JuiceFSVolumeConfigInfo, UnsetType]' = UNSET
+    user_id: 'Union[str, UnsetType]' = UNSET
 
 
 @dataclass(frozen=True, kw_only=True, repr=False)
@@ -891,7 +950,9 @@ _WIRE_FIELDS = {'QuotaInfo': {'tagValue': 'tag_value',
                 'source': 'source',
                 'ipWhitelist': 'ip_whitelist',
                 'ipBlacklist': 'ip_blacklist',
-                'allowedVpcs': 'allowed_vpcs'},
+                'allowedVpcs': 'allowed_vpcs',
+                'teamPlan': 'team_plan',
+                'lastModifiedTime': 'last_modified_time'},
  'ApiKeyCreateResult': {'code': 'code', 'message': 'message', 'requestId': 'request_id', 'apiKey': 'api_key'},
  'ApiKeyPage': {'requestId': 'request_id',
                 'code': 'code',
@@ -908,7 +969,9 @@ _WIRE_FIELDS = {'QuotaInfo': {'tagValue': 'tag_value',
               'allowUpdateTeamName': 'allow_update_team_name',
               'status': 'status',
               'qos': 'qos',
-              'readOnly': 'read_only'},
+              'readOnly': 'read_only',
+              'plan': 'plan',
+              'lastModifiedTime': 'last_modified_time'},
  'TeamCreateResult': {'code': 'code', 'message': 'message', 'requestId': 'request_id', 'team': 'team'},
  'TeamPage': {'requestId': 'request_id',
               'code': 'code',
@@ -926,8 +989,10 @@ _WIRE_FIELDS = {'QuotaInfo': {'tagValue': 'tag_value',
                         'maskRequestHost': 'mask_request_host',
                         'allowInternetAccess': 'allow_internet_access',
                         'allowOut': 'allow_out',
-                        'denyOut': 'deny_out'},
+                        'denyOut': 'deny_out',
+                        'rules': 'rules'},
  'ResourceTagInfo': {'tagKey': 'tag_key', 'tagValue': 'tag_value'},
+ 'SandboxVolumeMountInfo': {'name': 'name', 'path': 'path'},
  'SandboxConnectionInfo': {'sandboxId': 'sandbox_id',
                            'teamId': 'team_id',
                            'state': 'state',
@@ -952,7 +1017,17 @@ _WIRE_FIELDS = {'QuotaInfo': {'tagValue': 'tag_value',
                            'pausedRetention': 'paused_retention',
                            'domain': 'domain',
                            'accessToken': 'access_token',
-                           'trafficAccessToken': 'traffic_access_token'},
+                           'trafficAccessToken': 'traffic_access_token',
+                           'alias': 'alias',
+                           'clientID': 'client_id',
+                           'envdVersion': 'envd_version',
+                           'accountID': 'account_id',
+                           'userID': 'user_id',
+                           'memoryMB': 'memory_mb',
+                           'diskSizeMB': 'disk_size_mb',
+                           'sandboxIdleTimeoutInSeconds': 'sandbox_idle_timeout_in_seconds',
+                           'secure': 'secure',
+                           'volumeMounts': 'volume_mounts'},
  'SandboxConnectionResult': {'code': 'code',
                              'message': 'message',
                              'requestId': 'request_id',
@@ -978,7 +1053,18 @@ _WIRE_FIELDS = {'QuotaInfo': {'tagValue': 'tag_value',
                  'onTimeout': 'on_timeout',
                  'autoResume': 'auto_resume',
                  'idleTimeout': 'idle_timeout',
-                 'pausedRetention': 'paused_retention'},
+                 'pausedRetention': 'paused_retention',
+                 'alias': 'alias',
+                 'clientID': 'client_id',
+                 'envdVersion': 'envd_version',
+                 'accountID': 'account_id',
+                 'userID': 'user_id',
+                 'memoryMB': 'memory_mb',
+                 'diskSizeMB': 'disk_size_mb',
+                 'sandboxIdleTimeoutInSeconds': 'sandbox_idle_timeout_in_seconds',
+                 'secure': 'secure',
+                 'volumeMounts': 'volume_mounts',
+                 'envdAccessToken': 'envd_access_token'},
  'SandboxPage': {'code': 'code',
                  'message': 'message',
                  'requestId': 'request_id',
@@ -996,24 +1082,34 @@ _WIRE_FIELDS = {'QuotaInfo': {'tagValue': 'tag_value',
                                  'vSwitchIds': 'v_switch_ids',
                                  'role': 'role'},
  'PublicTemplateLogConfigInfo': {'project': 'project', 'logstore': 'logstore'},
+ 'PublicTemplateRuntimeConfigInfoSandboxConfig': {'generation': 'generation'},
  'PublicTemplateRuntimeConfigInfo': {'cpu': 'cpu',
                                      'memorySize': 'memory_size',
                                      'diskSize': 'disk_size',
                                      'allowInternetAccess': 'allow_internet_access',
                                      'egressVpcConfig': 'egress_vpc_config',
                                      'allowedVpcs': 'allowed_vpcs',
-                                     'logConfig': 'log_config'},
+                                     'logConfig': 'log_config',
+                                     'sandboxConfig': 'sandbox_config'},
  'PublicTemplateBuildNetworkConfigInfo': {'vpcId': 'vpc_id',
                                           'vSwitchId': 'v_switch_id',
                                           'securityGroupId': 'security_group_id'},
  'PublicTemplateStepInfo': {'type': 'type', 'args': 'args'},
+ 'PublicTemplateBuildConfigInfoCopy': {'enabled': 'enabled',
+                                       'image': 'image',
+                                       'registryType': 'registry_type',
+                                       'acrInstanceId': 'acr_instance_id'},
+ 'PublicTemplateBuildConfigInfoEnvdInject': {'enabled': 'enabled'},
  'PublicTemplateBuildConfigInfo': {'image': 'image',
                                    'networkConfig': 'network_config',
                                    'osType': 'os_type',
                                    'startCommand': 'start_command',
                                    'readyCommand': 'ready_command',
                                    'steps': 'steps',
-                                   'installStorageClients': 'install_storage_clients'},
+                                   'installStorageClients': 'install_storage_clients',
+                                   'acrInstanceId': 'acr_instance_id',
+                                   'copy': 'copy',
+                                   'envdInject': 'envd_inject'},
  'PublicTemplateStatusReasonInfo': {'message': 'message', 'step': 'step'},
  'PublicTemplateStatusInfo': {'state': 'state', 'reason': 'reason', 'finishedAt': 'finished_at'},
  'TemplateInfoResourceTagsItem': {'tagKey': 'tag_key', 'tagValue': 'tag_value'},
@@ -1066,7 +1162,13 @@ _WIRE_FIELDS = {'QuotaInfo': {'tagValue': 'tag_value',
                           'message': 'message',
                           'requestId': 'request_id',
                           'snapshot': 'snapshot'},
- 'SnapshotPage': {'snapshots': 'snapshots', 'nextToken': 'next_token', 'maxResults': 'max_results'},
+ 'SnapshotPage': {'snapshots': 'snapshots',
+                  'nextToken': 'next_token',
+                  'maxResults': 'max_results',
+                  'code': 'code',
+                  'message': 'message',
+                  'requestId': 'request_id',
+                  'totalCount': 'total_count'},
  'SnapshotGetResult': {'code': 'code',
                        'message': 'message',
                        'requestId': 'request_id',
@@ -1107,7 +1209,8 @@ _WIRE_FIELDS = {'QuotaInfo': {'tagValue': 'tag_value',
                 'role': 'role',
                 'vpcConfig': 'vpc_config',
                 'agenticBucketVolumeConfig': 'agentic_bucket_volume_config',
-                'juiceFsVolumeConfig': 'juice_fs_volume_config'},
+                'juiceFsVolumeConfig': 'juice_fs_volume_config',
+                'userId': 'user_id'},
  'VolumeCreateResult': {'code': 'code', 'message': 'message', 'requestId': 'request_id', 'volume': 'volume'},
  'VolumePage': {'requestId': 'request_id',
                 'code': 'code',
@@ -1164,9 +1267,12 @@ __all__ = ['AgenticBucketVolumeConfig',
  'OSSVolumeConfigInfo',
  'OperationSuccessResult',
  'PublicTemplateBuildConfigInfo',
+ 'PublicTemplateBuildConfigInfoCopy',
+ 'PublicTemplateBuildConfigInfoEnvdInject',
  'PublicTemplateBuildNetworkConfigInfo',
  'PublicTemplateLogConfigInfo',
  'PublicTemplateRuntimeConfigInfo',
+ 'PublicTemplateRuntimeConfigInfoSandboxConfig',
  'PublicTemplateStatusInfo',
  'PublicTemplateStatusReasonInfo',
  'PublicTemplateStepInfo',
@@ -1193,6 +1299,7 @@ __all__ = ['AgenticBucketVolumeConfig',
  'SandboxNetworkUpdateOptions',
  'SandboxPage',
  'SandboxResult',
+ 'SandboxVolumeMountInfo',
  'SandboxVolumeMountOptions',
  'SnapshotCreateResult',
  'SnapshotGetResult',

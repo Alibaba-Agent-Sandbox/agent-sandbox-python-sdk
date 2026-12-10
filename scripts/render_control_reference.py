@@ -8,7 +8,7 @@ import json
 from pathlib import Path
 import re
 
-from generate_control_sdk import ModelWriter, PROJECTIONS, pascal
+from generate_control_sdk import ModelWriter, PROJECTIONS, pascal, response_definitions
 
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -42,7 +42,7 @@ EXAMPLES = {
     "DeleteSandbox": "team_id=team_id, sandbox_id=sandbox_id",
     "AllocateSandboxL4Endpoint": "team_id=team_id, sandbox_id=sandbox_id, internal_port=8080",
     "CreateTemplate": 'team_id=team_id, name="reports", build_config={"image": image}',
-    "ListTemplates": "team_id=team_id, max_results=20",
+    "ListTemplates": 'team_id=team_id, prefix="rep", max_results=20',
     "GetTemplate": "team_id=team_id, template_id=template_id",
     "UpdateTemplate": 'team_id=team_id, template_id=template_id, qos="default"',
     "DeleteTemplate": "team_id=team_id, template_id=template_id",
@@ -74,6 +74,21 @@ ROW = {
 # The shipped specification retains types and constraints. Explanations below use
 # the names a Python caller sees. Context-specific meanings are resolved separately.
 OUTPUT_MEANING = {
+    "path": "挂载在实例内的目录",
+    "account_id": "云账号 ID",
+    "alias": "模板别名",
+    "client_id": "客户端 ID",
+    "disk_size_mb": "磁盘容量（MB）",
+    "envd_access_token": "访问实例 envd 的令牌",
+    "envd_version": "实例服务的 envd 版本",
+    "last_modified_time": "最后修改时间",
+    "plan": "套餐",
+    "rules": "按目标分组的网络规则",
+    "sandbox_idle_timeout_in_seconds": "实例空闲超时（秒）",
+    "secure": "实例是否启用安全模式",
+    "team_plan": "所属 Team 的套餐",
+    "total_count": "匹配记录总数",
+    "volume_mounts": "服务返回的卷挂载列表",
     "code": "结果码", "message": "结果说明", "request_id": "请求 ID",
     "next_token": "下一页游标", "max_results": "每页最多返回的记录数", "total": "记录总数",
     "team": "团队信息", "teams": "本页团队", "api_key": "API Key 信息", "api_keys": "本页 API Key",
@@ -108,6 +123,8 @@ OUTPUT_MEANING = {
     "network_config": "构建网络配置", "vpc_config": "VPC 网络配置", "vpc_id": "VPC ID",
     "security_group_id": "安全组 ID", "v_switch_id": "交换机 ID", "v_switch_ids": "交换机 ID 列表", "role": "访问角色",
     "log_config": "日志配置", "project": "日志项目名", "logstore": "日志库名", "image": "镜像地址", "os_type": "操作系统类型",
+    "sandbox_config": "实例配置", "generation": "实例代际", "envd_inject": "envd 注入设置",
+    "enabled": "是否启用", "copy": "镜像复制目标", "registry_type": "镜像仓库类型", "acr_instance_id": "ACR 企业版实例 ID",
     "start_command": "启动命令", "ready_command": "就绪检查命令", "steps": "按顺序执行的构建步骤",
     "type": "步骤类型", "args": "步骤参数", "install_storage_clients": "是否安装存储客户端",
     "reason": "状态原因", "step": "对应步骤", "finished_at": "构建完成时间（UTC）。只在就绪、更新失败或首次构建失败且已记录时间时返回", "template_type": "模板类型",
@@ -366,7 +383,7 @@ def output_type(shape, name, writer):
         kind = writer.type_for({k: v for k, v in shape.items() if k != "nullable"}, name, True)
     elif obj.get("type") == "object":
         item = obj.get("additionalProperties", {})
-        kind = f"dict[str, {output_type(item, name + 'Value', writer) if item else 'Any'}]"
+        kind = f"dict[str, {output_type(item, name + 'Value', writer) if isinstance(item, dict) and item else 'Any'}]"
     else:
         kind = {"integer": "int", "number": "int 或 float", "string": "str", "boolean": "bool"}[obj["type"]]
     return kind + (" 或 None" if accepts_null(shape, writer.outputs) else "")
@@ -484,7 +501,8 @@ def render():
     spec = json.loads(SPEC.read_text())
     components, methods = spec["components"], method_map()
     definitions = components["schemas"]
-    writer = ModelWriter(definitions, definitions)
+    outputs, _ = response_definitions(definitions)
+    writer = ModelWriter(definitions, outputs)
     operations = {}
     for path, path_item in spec["paths"].items():
         for verb, op in path_item.items():
@@ -540,6 +558,18 @@ client = AgentSandbox(endpoint=os.environ["SANDBOX_POP_ENDPOINT"])
                 if meaning:
                     limits = meaning if limits == "—" else f"{meaning}。{limits}"
                 lines.append(f"| `{name}` | `{typ}` | {required} | {limits} |")
+            if action in {"CreateSandbox", "ConnectSandbox"}:
+                lines.extend([
+                    "| `envd_url` | `str` | 可省 | 该实例用于健康检查、文件 HTTP 和 RPC 的 envd 地址 |",
+                    "| `envd_direct_url` | `str` | 可省 | 生成上传和下载链接所用的外部实例地址 |",
+                    "| `envd_version` | `str` | 可省 | 该实例运行的 envd 版本 |",
+                    "| `proxy` | `str` | 可省 | 用于本次控制请求及新实例句柄的 HTTP 或 SOCKS5 代理 URL |",
+                    "| `logger` | `logging.Logger` | 可省 | 接收控制和实例请求的日志 |",
+                ])
+            if action == "ConnectSandbox":
+                lines.append("| `retries` | `int` | 可省 | 同一实例连接收到 HTTP 429 时允许的重试次数。服务须提供有效的 Retry-After 秒数且等待不超出期限。默认 0 |")
+            if action == "ListTemplates":
+                lines.append("| `prefix` | `str` | 可省 | 按服务返回的模板名区分大小写筛选。省略或空字符串保留全部匹配项，空页仍可有下一页 |")
             if action == "UpdateApiKey":
                 lines.append("| `empty_body` | `bool` | 可省 | 单独传 True 清空全部 IP 和 VPC 来源限制 |")
 

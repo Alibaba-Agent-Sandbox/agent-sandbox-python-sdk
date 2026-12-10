@@ -281,8 +281,7 @@ def test_branch_control_contract(service):
         assert bound.result is previous and bound.files is old_files
         server.wrong_team = False
         assert bound.connect() is bound and bound.result is not previous
-        with pytest.raises(DataConnectionUnavailable):
-            _ = bound.files
+        assert bytes(bound.files.read("/work/item", format="bytes")) == b"\x00\x01\x02"
         assert bytes(old_files.read("/work/item", format="bytes")) == b"\x00\x01\x02"
         with pytest.raises(TypeError):
             sb.kill(team_id="other")
@@ -301,7 +300,6 @@ def test_async_target_handle(service):
         await bound.files.write("/async", b"data")
         assert bytes(await bound.files.read("/async", format="bytes")) == b"data"
         assert await bound.connect() is bound
-        with pytest.raises(DataConnectionUnavailable):
-            _ = bound.commands
+        assert bytes(await bound.files.read("/async", format="bytes")) == b"data"
         await sb.kill()
     asyncio.run(use())

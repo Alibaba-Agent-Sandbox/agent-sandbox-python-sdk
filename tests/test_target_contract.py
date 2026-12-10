@@ -83,6 +83,13 @@ def test_public_signature_wire_bindings_and_requiredness(path, verb, operation, 
         assert parameters.pop("api_headers").default is None
         if action == "UpdateApiKey":
             assert parameters.pop("empty_body").default is False
+        if action in ("CreateSandbox", "ConnectSandbox"):
+            for option in ("proxy", "logger", "envd_version", "envd_url", "envd_direct_url"):
+                assert parameters.pop(option).default is None
+        if action == "ConnectSandbox":
+            assert parameters.pop("retries").default is None
+        if action == "ListTemplates":
+            assert parameters.pop("prefix").default is UNSET
         assert set(parameters) == set(expected)
         assert get_type_hints(call)["return"]
         for name, (_, _, required) in expected.items():

@@ -1,5 +1,7 @@
 # 在 Sandbox 中运行命令、使用终端和传文件
 
+客户端的 `request_timeout` 可设为秒数，创建或连接时覆盖后会成为新句柄的数据默认值。对已有句柄调用 `sb.connect(request_timeout=...)`，该值只限制本次控制请求。可用 `proxy` 配置 HTTP 或 SOCKS5 代理、用 `logger` 接收日志。实例 HTTP 使用 `api_headers` 的 `User-Agent`，RPC 保留协议客户端的标识。控制面使用自己的凭据。
+
 在支持此版本的标准地域，用 `Sandbox.create(...)` 或 `Sandbox.connect(...)` 取得实例后，就可以在上面运行命令、传文件和打开终端。SDK 自动使用该实例的访问令牌。
 
 ## 在已有实例中执行命令
