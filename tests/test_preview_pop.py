@@ -355,7 +355,6 @@ def test_template_list_rejects_repeated_native_cursor_and_cross_team_row(session
 
 
 @pytest.mark.parametrize(("row", "method", "error"), [
-    (native_template(templateType="layer"), "update", PreviewUnsupportedError),
     (native_template(templateID="other"), "delete", CloudResponseContractError),
     (native_template(teamID="other"), "update", CloudResponseContractError),
 ])

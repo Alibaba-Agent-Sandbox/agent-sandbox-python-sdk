@@ -313,8 +313,6 @@ async def _template(ctx, action, options):
     if family is None:
         if action == "GetTemplate":
             return anchor
-        if action == "UpdateTemplate" and anchor.template.template_type == "layer":
-            raise PreviewUnsupportedError(action, "Layer templates cannot be updated")
         return await ctx.write(action, template_id, options["body"], verify_delete=False)
     detail, members = await _details(ctx, family, anchor, action=action)
     if action == "GetTemplate":

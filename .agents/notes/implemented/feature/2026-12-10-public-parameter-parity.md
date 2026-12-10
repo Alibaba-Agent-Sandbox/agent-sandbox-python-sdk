@@ -7,3 +7,5 @@ Account-scoped operations can omit the Team. Numeric pagination preserves a miss
 A control result, page, or error exposes the request ID of the HTTP exchange that produced it. A nonempty body ID takes precedence, followed by the service request-ID headers. Client, connection and per-call options control request timeouts and support an explicit proxy and logger. A reconnect preserves the selected instance route and refreshes credentials from the new receipt. Bounded retries apply to a throttled connect with an eligible Retry-After.
 
 Regenerate the public types with `python scripts/generate_control_sdk.py`. Run the installed-wheel tests and `python scripts/check_docs.py`. The matching Go module compares field locations, nested types, public call bindings and the data method signatures with this SDK.
+
+An existing Layer template can receive an update through the ordinary template method. The service decides the outcome. An authorization rejection carries the ID of the attempted write. The direct physical-resource path accepts the same fields.
