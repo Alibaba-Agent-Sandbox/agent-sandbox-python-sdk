@@ -1,8 +1,69 @@
 # 访问阿里云 Agent Sandbox 极速版
 
+`AgentSandbox(...)` 的 `endpoint` 必填，例如杭州使用 `sandbox.cn-hangzhou.aliyuncs.com`。
+
+| 配置 | Python 类型 | 用途 |
+| --- | --- | --- |
+| `endpoint` | `str` | 资源所在地域的服务地址。 |
+| `credential` | `alibabacloud_credentials.client.Client` | RAM 凭据提供者。省略时使用阿里云默认凭据链。 |
+| `api_key`、`api_key_team_id` | `str` | 成对填写已有 Team API Key 的明文和所属 Team ID。 |
+| `create_api_key_if_missing` | `bool` | 默认为 `False`。设为 `True` 时，若 Team 没有有效 Key，SDK 可创建一把长期 Key。与显式 Key 互斥。 |
+| `sandbox_endpoint` | `str` | 自定义端点对应的 Sandbox 服务地址。使用标准地域地址时由 SDK 确定。 |
+| `request_timeout` | `float` | 控制请求的网络超时（秒）。默认连接 5 秒，读、写和等待连接各 10 秒。传 0 可关闭这些超时。 |
+| `api_headers` | `dict[str, str]` | 控制请求的附加请求头，可在单次调用中覆盖。 |
+
 ## 配置 RAM 凭据
 
-查询 Team 或管理模板、卷、快照和 API Key 时，使用有相应权限的 RAM 身份。例如，创建模板需要 `sandbox:CreateTemplate`，列出模板需要 `sandbox:ListTemplates`。SDK 可以读取已配置的角色、STS 临时凭据或访问密钥，也可以用 `AgentSandbox(credential=...)` 传入 `alibabacloud_credentials.client.Client`。通过环境变量配置时，请在导入 SDK 前设置。杭州地域的地址为 `sandbox.cn-hangzhou.aliyuncs.com`。[阿里云 Python 凭据配置](https://help.aliyun.com/zh/sdk/developer-reference/v2-manage-python-access-credentials)
+SDK 使用运行程序的 RAM 用户或角色。若用临时 STS 凭据，在导入 SDK 前设置 `ALIBABA_CLOUD_ACCESS_KEY_ID`、`ALIBABA_CLOUD_ACCESS_KEY_SECRET` 和 `ALIBABA_CLOUD_SECURITY_TOKEN`。使用实例角色时可直接使用默认凭据链。[阿里云 Python 凭据配置](https://help.aliyun.com/zh/sdk/developer-reference/v2-manage-python-access-credentials)
+
+只需为 Sandbox 查找已有 Team Key 时，可在 RAM 控制台新建以下自定义策略，授予实际运行程序的 RAM 用户或角色。SDK 只查询指定 Team。服务为这两个 Action 定义的授权资源是 `*`。[为 RAM 角色授权](https://help.aliyun.com/zh/ram/user-guide/grant-permissions-to-a-ram-role)
+
+```json
+{
+  "Version": "1",
+  "Statement": [{
+    "Effect": "Allow",
+    "Action": ["sandbox:ListApiKeys", "sandbox:DescribeApiKey"],
+    "Resource": "*"
+  }]
+}
+```
+
+下表列出云资源操作的权限。多规格模板还可能用到查找其他规格或清理已创建模板的权限。[多规格模板的 RAM 权限](template-profiles.md#ram-权限)
+
+| 用户操作 | RAM Action | 服务声明的资源范围 |
+| --- | --- | --- |
+| `ApiKey.create` | `sandbox:CreateApiKey` | `*` |
+| `ApiKey.delete` | `sandbox:DescribeApiKey`, `sandbox:DeleteApiKey` | `*` |
+| `ApiKey.get_info` | `sandbox:DescribeApiKey` | `*` |
+| `ApiKey.list` | `sandbox:ListApiKeys` | `*` |
+| `ApiKey.reset` | `sandbox:DescribeApiKey`, `sandbox:ResetApiKey` | `*` |
+| `ApiKey.update` | `sandbox:DescribeApiKey`, `sandbox:UpdateApiKey` | `*` |
+| `Quota.delete` | `sandbox:DeleteQuota` | `*` |
+| `Quota.get_info` | `sandbox:DescribeQuota` | `*` |
+| `Quota.list` | `sandbox:ListQuota` | `*` |
+| `Quota.update` | `sandbox:UpdateQuota` | `*` |
+| `Snapshot.create` | `sandbox:CreateSnapshot` | `*` |
+| `Snapshot.delete` | `sandbox:DeleteSnapshot` | `*` |
+| `Snapshot.get_info` | `sandbox:GetSnapshot` | `*` |
+| `Snapshot.list` | `sandbox:ListSnapshots` | `*` |
+| `Team.create` | `sandbox:CreateTeam` | `*` |
+| `Team.delete` | `sandbox:DeleteTeam` | `*` |
+| `Team.get_info` | `sandbox:GetTeam` | `*` |
+| `Team.list` | `sandbox:ListTeams` | `acs:sandbox:{#regionId}:{#accountId}:teams/*` |
+| `Team.update` | `sandbox:UpdateTeam` | `*` |
+| `Template.create` | `sandbox:CreateTemplate` | `*` |
+| `Template.delete` | `sandbox:GetTemplate`, `sandbox:DeleteTemplate` | `*` |
+| `Template.get_info` | `sandbox:GetTemplate` | `*` |
+| `Template.list` | `sandbox:ListTemplates` | `*` |
+| `Template.update` | `sandbox:GetTemplate`, `sandbox:UpdateTemplate` | `*` |
+| `Volume.create` | `sandbox:CreateVolume` | `*` |
+| `Volume.delete` | `sandbox:DeleteVolume` | `*` |
+| `Volume.get_info` | `sandbox:GetVolume` | `*` |
+| `Volume.list` | `sandbox:ListVolumes` | `*` |
+| `Volume.update` | `sandbox:UpdateVolume` | `*` |
+
+将 Team ARN 中的地域和账号替换为实际值。[阿里云 Sandbox 操作授权定义](https://api.aliyun.com/product/Sandbox)
 
 ## 配置 Team API Key
 
@@ -29,6 +90,8 @@ client = AgentSandbox(
 同一个客户端再次使用自己创建的 Key 时，按该 Key 的 ID 查询详情，只需要 `sandbox:DescribeApiKey` 权限。新客户端会重新查找。Key 失效、停用或已轮换时，请提供可用的 Key。
 
 删除 Key 前，先用 `client.ApiKey.update(key_id, team_id=team_id, status="inactive")` 停用，再调用 `client.ApiKey.delete(key_id, team_id=team_id)`。直接删除活动 Key 会收到 `InvalidApiKeyStatus`。每次更新、重置或删除时，SDK 先调用一次 `DescribeApiKey` 核对 Key 所属的 Team，因此还需要 `sandbox:DescribeApiKey` 权限。核对成功后再发送一次写请求。[Key 的调用与返回](preview-methods.md#apikey)
+
+只用显式 Team Key、按真实模板 ID 启动且省略规格时，无须模板读取权限。按 ID 选规格需要 `sandbox:GetTemplate`。如果要查找其他档，还需 `sandbox:ListTemplates`。按模板名称启动需要 `sandbox:ListTemplates`，列表缺少所选规格时还需 `sandbox:GetTemplate`。[按模板启动的权限](template-profiles.md#ram-权限)
 
 配置私网 TCP 访问时，Team Key 需要 `sandbox.runtime.vpc.configure` 权限。给端口分配地址还需要 `sandbox-endpoint:allocate` 权限。[四层端点](preview-methods.md#sandboxallocate_l4_endpoint)
 

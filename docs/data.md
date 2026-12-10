@@ -42,6 +42,8 @@ print(result.stdout, end="")
 
 ## 文件与目录
 
+极速版支持上传文件内容，目前不支持为文件设置自定义元数据。[阿里云 E2B 兼容说明](https://help.aliyun.com/zh/agent-sandbox/e2b-compatibility-explanation)
+
 | Python 调用 | 用途和结果 |
 | --- | --- |
 | `sb.files.read(path, format="text")` | `text` 返回 `str`，`bytes` 返回 `bytearray`，`stream` 返回读取流。同步用 `with` 或 `close()`，异步先 `await read(...)`，再用 `async with` 或 `aclose()` 释放。 |
