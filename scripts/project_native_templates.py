@@ -56,6 +56,67 @@ def project(document):
     return header + "OPERATIONS = " + pformat(operations, width=108) + "\n\nSCHEMAS = " + pformat(components, width=108) + "\n"
 
 
+def preview_extensions(document):
+    """Project fields of the current API that have no counterpart in the target contract."""
+    schemas = document["components"]["schemas"]
+
+    def fields(name, *keys):
+        return {key: shape(schemas[name]["properties"][key]) for key in keys}
+
+    def response_fields(action, *keys):
+        properties = document["apis"][action]["responses"]["200"]["schema"]["properties"]
+        return {key: shape(properties[key]) for key in keys}
+
+    def ref(name):
+        return {"$ref": "#/components/schemas/" + name}
+
+    additions = {}
+    for prefix in ("Create", "PublicUpdate"):
+        sandbox = fields(prefix + "TemplateSandboxConfig", "acrInstanceId", "registryType")
+        if prefix == "PublicUpdate":
+            sandbox.update(fields(prefix + "TemplateSandboxConfig", "osType"))
+        copy_name = prefix + "TemplateCopyAction"
+        sandbox["copy"] = ref(copy_name)
+        additions[prefix + "TemplateBuildConfig"] = {"properties": sandbox}
+
+        copy_fields = fields(copy_name, *schemas[copy_name]["properties"])
+        copy_fields["registryConfig"] = ref("TemplateCopyRegistryConfig")
+        copy_config = {"type": "object", "properties": copy_fields, "additionalProperties": False}
+        if prefix == "Create":
+            # The native field description makes enabled mandatory on creation.
+            copy_config["required"] = ["enabled"]
+        else:
+            # An empty patch has no specified effect on the service.
+            copy_config["minProperties"] = 1
+        additions[copy_name] = copy_config
+
+    # Source and destination have the same native auth, TLS and network fields.
+    # The source API already exposes network separately under build_config.
+    registry = fields("CreateTemplateRegistryConfig", "authConfig", "certConfig", "networkConfig")
+    registry["networkConfig"] = ref("CreateTemplateBuildNetworkConfig")
+    additions["TemplateCopyRegistryConfig"] = {"type": "object", "properties": registry,
+                                               "additionalProperties": False}
+    for name in ("CreateTeamInput", "UpdateTeamInput", "PublicUpdateTemplateInput", "E2BTeam"):
+        additions[name] = {"properties": fields(name, "plan")}
+    additions["ApiKey"] = {"properties": fields("ApiKey", "teamPlan")}
+    additions["E2BVolume"] = {"properties": {"userId": fields("E2BVolume", "userID")["userID"]}}
+    additions["PublicTemplateBuildConfig"] = {"properties": fields("PublicTemplateSandboxConfig", "acrInstanceId")}
+    # The Team-key detail and list can report existing named mounts. The current
+    # detail endpoint documents this field independently of the POP catalog.
+    additions["Sandbox"] = {"properties": {"volumeMounts": {
+        "type": "array", "items": ref("SandboxVolumeMount")}}}
+    additions["SnapshotListResponse"] = {"properties": response_fields(
+        "ListSnapshots", "requestId", "code", "message", "totalCount")}
+    queries = {}
+    for action, key in (("ListTemplates", "prefix"), ("ListTeams", "plan")):
+        params = document["apis"][action]["parameters"]
+        field = next(p for p in params if p["in"] == "query" and p["name"] == key)
+        queries[action] = {key: shape(field["schema"])}
+    return {"sourceSha256": SOURCE_SHA256,
+            "sandboxMountSource": "https://help.aliyun.com/zh/agent-sandbox/append-mount-volume",
+            "queries": queries, "schemas": additions}
+
+
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("metadata", type=Path)
@@ -64,7 +125,12 @@ if __name__ == "__main__":
     raw = args.metadata.read_bytes()
     if sha256(raw).hexdigest() != SOURCE_SHA256:
         parser.error("the input differs from the pinned native template contract")
-    output = project(json.loads(raw))
-    if args.check:
-        raise SystemExit(0 if OUTPUT.read_text() == output else "stale native template projection")
-    OUTPUT.write_text(output)
+    document = json.loads(raw)
+    extensions = OUTPUT.parents[2] / "specs/preview-control-extensions.json"
+    for path, output in ((OUTPUT, project(document)),
+                         (extensions, json.dumps(preview_extensions(document), indent=2) + "\n")):
+        if args.check:
+            if path.read_text() != output:
+                raise SystemExit(f"stale projection: {path.name}")
+        else:
+            path.write_text(output)

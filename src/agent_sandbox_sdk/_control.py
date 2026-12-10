@@ -212,12 +212,30 @@ def _violation(action, position, data, native=False):
     error = next(_validator(action, position, native).iter_errors(data), None)
     if error is None:
         return None
-    # Report a field and rule, never interpolate the validation library's raw input message.
-    path = list(error.absolute_path)
+    # Only properties named in the contract may appear in diagnostics. Map keys
+    # belong to the caller, even when the same key is declared in another object.
+    parts = iter(error.absolute_path)
+    schema_path = iter(error.absolute_schema_path)
+    path = "$"
+    for step in schema_path:
+        if step == "properties":
+            name = next(schema_path)
+            next(parts)
+            path += "." + name
+        elif step in ("additionalProperties", "patternProperties"):
+            if step == "patternProperties":
+                next(schema_path, None)
+            if next(parts, None) is not None:
+                path += ".*"
+        elif step == "items":
+            index = next(parts, None)
+            if isinstance(index, int):
+                path += f"[{index}]"
     if error.validator == "required" and isinstance(error.instance, dict):
-        missing = [name for name in error.validator_value if name not in error.instance]
-        path.extend(missing[:1])
-    return "$" + "".join(f"[{part}]" if isinstance(part, int) else f".{part}" for part in path), error.validator
+        missing = next((name for name in error.validator_value if name not in error.instance), None)
+        if missing is not None:
+            path += "." + missing
+    return path, error.validator
 
 
 def _validate_sandbox_inputs(body):

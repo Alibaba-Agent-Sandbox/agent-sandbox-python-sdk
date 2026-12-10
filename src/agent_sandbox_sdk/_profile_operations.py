@@ -19,10 +19,19 @@ from ._transport import _CredentialLookupFailed, _MissingSigningCredential, _cli
 
 
 class TemplateOperationError(Exception):
-    """A template operation failed. The original error is available as __cause__."""
+    """A single failed operation, with optional IDs and causes for reconciliation."""
 
-    def __init__(self, template_id=None):
+    def __init__(self, template_id=None, *, remaining_template_ids=(), failed_template_id=None,
+                 missing_sizes=(), creation_marker=None, causes=()):
         self.template_id = template_id
+        self.remaining_template_ids = tuple(remaining_template_ids)
+        self.failed_template_id = failed_template_id
+        self.missing_sizes = tuple(missing_sizes)
+        self.creation_marker = creation_marker
+        self.causes = tuple(causes)
+        self.request_ids = tuple(dict.fromkeys(exc.request_id for exc in self.causes
+                                 if isinstance(exc, CloudApiError) and isinstance(exc.request_id, str)
+                                 and exc.request_id))
         super().__init__("template operation failed")
 
 

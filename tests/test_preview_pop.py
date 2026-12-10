@@ -297,7 +297,7 @@ def test_template_create_and_read_preserve_independent_runtime_and_build_setting
 def test_template_pagination_returns_one_service_page_and_keeps_real_resume_token(session):
     pages, wire = session("Template",
         response({"templates": [native_template("one", 1), native_template("two")], "nextToken": "p+1"}),
-        response({"templates": [native_template("old", 1)], "nextToken": "p/2"}),
+        response({"templates": [native_template("old", 1)], "maxResults": 1, "nextToken": "p/2"}),
         response({"templates": [native_template("layer", 1, templateType="layer")], "nextToken": "p3"}),
         response({"templates": [native_template("three")] }))
     listing = pages.list(team_id="team", max_results=2, resource_tags=[{"tag_key": "p"}])
@@ -306,7 +306,9 @@ def test_template_pagination_returns_one_service_page_and_keeps_real_resume_toke
     assert listing.next_token == "p+1"
     page = listing.last_result
     assert (page.code, page.message, page.request_id) == (None, None, "request")
+    assert page.max_results == 2
     assert run(listing.next_items()) == []
+    assert listing.last_result.max_results == 1
     assert listing.next_token == "p/2"
     assert [(item.template_id, item.template_type) for item in run(listing.next_items())] == [
         ("layer", "layer")]
@@ -406,3 +408,97 @@ def test_template_write_requires_returned_identity(session, response_body):
     with pytest.raises(CloudResponseContractError, match="templateID"):
         run(templates.update("tpl", team_id="team", runtime_config={"cpu": 2}))
     assert [name for name, *_ in wire.calls] == ["GetTemplate", "UpdateTemplate"]
+
+
+def test_native_team_plan_is_typed_and_preserved_on_page_changes(session):
+    reply = response({"team": {"teamID": "t", "plan": "ent"}})
+    team, wire = session("Team", reply, reply, team_page(1, 2, "one"), team_page(2, 2, "two"))
+    assert run(team.create(name="name", plan="ent")).team.plan == "ent"
+    assert run(team.update("t", plan="ent")).team.plan == "ent"
+    pages = team.list(plan="pro", max_results=1)
+    assert run(pages.next_items())[0].plan == "pro"
+    with pytest.raises(PreviewUnsupportedError):
+        run(team.list(plan="std", max_results=1, next_token=pages.next_token).next_items())
+    assert run(pages.next_items())[0].name == "two"
+    assert wire.calls[0][3] == {"teamName": "name", "plan": "ent"}
+    assert wire.calls[1][3] == {"plan": "ent"}
+    assert [c[2] for c in wire.calls[2:]] == [
+        {"plan": "pro", "pageSize": 1, "pageNumber": n} for n in (1, 2)
+    ]
+
+
+def test_copy_destination_and_source_are_separate_in_template_writes(session):
+    reply = response({"templateID": "tpl"})
+    native = native_template(runtimeConfig={"sandboxConfig": {
+        "generation": 2, "acrInstanceId": "source-acr", "image": "source/image",
+        "registryConfig": {"authConfig": {"password": "source-secret"}}}},
+        buildConfig={"copy": {"registryConfig": {"authConfig": {"password": "target-secret"}}}})
+    templates, wire = session("Template", reply, response(native), reply, response(native))
+    source = {"image": "source/image", "acr_instance_id": "source-acr", "registry_type": "acree"}
+    target = {"enabled": False, "image": "target/image", "registry_type": "acree",
+              "acr_instance_id": "target-acr", "registry_config": {
+                  "auth_config": {"user_name": "writer", "password": "target-secret"},
+                  "network_config": {"vpc_id": "target-vpc"}, "cert_config": {"insecure": False}}}
+    build = {**source, "copy": target}
+    run(templates.create("demo", team_id="team", build_config={
+        **build, "vpc_config": {"vpc_id": "source-vpc"},
+        "registry_config": {"auth_config": {"password": "source-secret"}}}))
+    run(templates.update("tpl", team_id="team", plan="std", build_config={**build, "os_type": "linux-amd64"}))
+    source_wire = {"image": "source/image", "acrInstanceId": "source-acr", "registryType": "acree"}
+    target_wire = {"enabled": False, "image": "target/image", "acrInstanceId": "target-acr", "registryType": "acree",
+                   "registryConfig": {"authConfig": {"userName": "writer", "password": "target-secret"},
+                                      "networkConfig": {"vpcId": "target-vpc"}, "certConfig": {"insecure": False}}}
+    assert wire.calls[0][3] == {
+        "teamID": "team", "name": "demo", "runtimeConfig": {"sandboxConfig": {
+            **source_wire, "generation": 2, "registryConfig": {
+                "authConfig": {"password": "source-secret"}, "networkConfig": {"vpcId": "source-vpc"}}}},
+        "buildConfig": {"copy": target_wire}}
+    assert wire.calls[2][3] == {"plan": "std", "runtimeConfig": {
+        "sandboxConfig": {**source_wire, "osType": "linux-amd64"}}, "buildConfig": {"copy": target_wire}}
+    result = run(templates.get_info("tpl", team_id="team")).template.build_config
+    assert (result.acr_instance_id, result.image, result.extra_fields) == ("source-acr", "source/image", {})
+    assert not hasattr(result, "copy") and not hasattr(result, "registry_config")
+
+
+def test_empty_copy_and_source_registry_preconditions(session):
+    templates, wire = session("Template")
+    with pytest.raises(ValueError):
+        run(templates.create("demo", team_id="team", build_config={"image": "img", "copy": {}}))
+    with pytest.raises(ValueError):
+        run(templates.update("tpl", team_id="team", build_config={"copy": {}}))
+    with pytest.raises(ValueError, match="acr_instance_id"):
+        run(templates.create("demo", team_id="team", build_config={"image": "img", "registry_type": "acree"}))
+    assert wire.calls == []
+
+
+def test_current_native_model_fields_survive_projection(session):
+    keys, _ = session("ApiKey", response({"apiKey": {"apiKeyID": "k", "teamID": "t", "teamPlan": "pro"}}))
+    assert run(keys.get_info("k", team_id="t")).api_key.team_plan == "pro"
+    volumes, _ = session("Volume", response({"volume": {"volumeID": "v", "teamID": "t", "userID": "owner"}}))
+    assert run(volumes.get_info("v", team_id="t")).volume.user_id == "owner"
+
+
+def test_current_quota_integer_width_is_checked_before_submit(session):
+    quota, wire = session("Quota")
+    with pytest.raises(ValueError):
+        run(quota.update(team_id="t", cpu=float(2**32)))
+    assert wire.calls == []
+
+
+def test_snapshot_response_fields_and_list_count(session):
+    envelope = {"snapshot": {"teamID": "ours", "snapshotID": "snap"}, "success": True, "httpStatusCode": 200}
+    snapshots, _ = session("Snapshot", response(envelope, 201), response(envelope),
+                           response({"snapshots": [], "requestId": "snap-page", "code": "200",
+                                     "message": "", "totalCount": 0}), response({"snapshots": []}))
+    made = run(snapshots.create(team_id="ours", sandbox_id="source", name="snap"))
+    read = run(snapshots.get_info("snap", team_id="ours"))
+    for result in (made, read):
+        assert result.api_metadata.envelope_fields == {"success": True, "httpStatusCode": 200}
+    assert made.api_metadata.status_code == 201
+    pages = snapshots.list(team_id="ours")
+    assert run(pages.next_items()) == []
+    page = pages.last_result
+    assert (page.request_id, page.code, page.message, page.total_count) == ("snap-page", "200", "", 0)
+    pages = snapshots.list(team_id="ours", name="named")
+    assert run(pages.next_items()) == []
+    assert pages.last_result.total_count is UNSET

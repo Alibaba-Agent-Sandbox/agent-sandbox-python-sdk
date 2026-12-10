@@ -75,6 +75,12 @@ def _sandbox_fields(data, meta, *, expected_id, team, connection=False):
         if not remainder and megabytes < 2**31:
             result[new] = megabytes
 
+    if not connection and "volumeMounts" in data:
+        mounts = data["volumeMounts"]
+        if not isinstance(mounts, list) or not all(isinstance(m, dict) for m in mounts):
+            raise CloudResponseContractError("$.volumeMounts", meta)
+        result["volumeMounts"] = [{k: m[k] for k in ("name", "path") if k in m} for m in mounts]
+
     network = data.get("network")
     if network is not None and not isinstance(network, dict):
         raise CloudResponseContractError("$.network", meta)

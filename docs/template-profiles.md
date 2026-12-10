@@ -1,6 +1,6 @@
 # 用同一个模板启动不同规格的实例
 
-创建普通模板时同时填写 CPU 和内存，SDK 会准备多个规格。模板有一个公开名称。创建时填写的 CPU 和内存决定默认档。每次调用 `Sandbox.create` 只启动一台实例。
+创建普通模板时同时填写 CPU 和内存，SDK 会准备多个规格。模板有一个公开名称，默认档使用你填写的 CPU 和内存，即使其他档更小。每次调用 `Sandbox.create` 只启动一台实例。
 
 ## 自定义规格
 
@@ -37,7 +37,7 @@ for p in result.template.profiles:
 
 同一 Team 中已有同名模板时，再用这个名称创建多规格模板会报错。要用原名称更换规格，先按现有模板 ID 删除，确认删除成功后再创建。新模板会获得新的 ID。
 
-未配置自定义规格时，本例会创建四档。默认档为 1 核、2048 MB，内置三档为 2 核、4096 MB，4 核、8192 MB 和 8 核、16384 MB。相同规格只创建一次。默认档创建成功后，其余各档同时提交。例如另配 10 个不同规格，就并发提交这 10 个创建请求。每档各占一个模板配额，分别构建。
+未配置自定义规格时，本例会创建四档。默认档为 1 核、2048 MB，内置三档为 2 核、4096 MB，4 核、8192 MB 和 8 核、16384 MB。相同规格只创建一次。如果去重后一共有 10 档，SDK 先创建默认档，取得它的真实 ID 后并发提交其余 9 档。若另外配置 10 个不同的附加档，SDK 就在同一次调用中提交全部 10 个附加请求。每档各占一个云模板配额，分别构建。
 
 只填 CPU、只填内存或都不填时，SDK 只提交一次普通模板创建请求，只发送已填的规格字段。服务拒绝时返回原错误。要明确只建指定的一档，填齐 CPU 和内存，并将 `AGENT_SANDBOX_TEMPLATE_PROFILES` 设为 `[]`。Layer 模板单独创建。
 
@@ -70,11 +70,11 @@ finally:
 | 只传一项 | 立即抛出 `ValueError`，不会查询模板或创建实例 |
 | 按 `snapshot_name` 恢复 | 沿用快照原规格。指定 CPU 或内存会抛出 `ValueError` |
 
-默认档和所选档都有 ID 时，SDK 就会提交启动请求。若其中一档暂时查不到，抛出 `TemplateOperationError`。其他规格的构建状态不影响这次选择。
+SDK 核对传入 ID 对应的档、默认档和所选档。默认档或所选档暂时不可见时抛出 `TemplateOperationError`。其他档暂时缺失、构建失败或规格发生变化时，仍可启动已核实的目标档。若同一真实 ID 出现在不同规格且涉及目标档，SDK 会在创建实例前报错。
 
 如果 `template_id` 是实例服务支持的模板别名，POP 查询可能返回 `TemplateNotFound`。省略规格时，SDK 将传入的标识提交给实例服务一次，返回创建结果或服务错误。指定规格时，SDK 需要查到模板，查询失败会直接返回该错误。
 
-可以传 Team 内唯一的公开名称 `template_name`，或用真实模板 ID 指定规格。这两种用法均需要模板读取权限。只有 Team API Key 时，可省略规格直接传真实 ID 启动该档。此时实例返回的模板标识取自服务。实例 ID 在 `sb.sandbox_id`。创建实例时，`metadata` 的 `abx:profile-default`、`abx:profile-physical` 为保留键。
+可以传 Team 内唯一的公开名称 `template_name`，或用真实模板 ID 指定规格。这两种用法均需要模板读取权限。只有 Team API Key 时，可省略规格直接传真实 ID 启动该档。此时实例返回的模板标识取自服务。`sb.sandbox_id` 是新实例 ID，已核实多规格模板时，`sb.result.sandbox.template_id` 是默认档的 ID。创建实例时，`metadata` 的 `abx:profile-default`、`abx:profile-physical` 为保留键。
 
 ## 查询、更新和删除模板
 
@@ -85,6 +85,8 @@ finally:
 | 更新配置 | `client.Template.update(template_id, team_id=team_id, build_config={"image": image})` 更新各档的镜像。按规格清单创建的模板保留各档原有的 CPU 和内存，包括用 `[]` 创建的默认档。普通单规格模板可以修改 CPU 和内存 |
 | 筛选实例 | `client.Sandbox.list(team_id=team_id, template_id=template_id).next_items()` 返回从该模板直接启动的实例，固定规格和多规格均可筛选。缺少某档的真实 ID 时，取页抛出 `TemplateOperationError`。每次读取一页。当前页可为空，`pages.has_next` 仍可为 `True`。服务返回的信息不足以判断某台实例是否匹配时，取页抛出 `PreviewUnsupportedError` |
 | 删除模板 | `client.Template.delete(template_id, team_id=team_id)`。单规格只删传入的 ID。多规格可传其中任一档的 ID，SDK 删除同一次创建的各档，默认档最后删。传入的 ID 不存在或无权读取时，直接抛出查询错误 |
+
+例如，`prefix="rep"` 可以匹配公开名称 `reports`，`"Rep"` 不匹配。SDK 先按 `rep` 查询普通云模板，再按 `abx_rep` 查询受管云模板并还原公开名称。阶段切换时也可能返回空页。手动翻页须沿用同一个前缀和其他筛选条件。
 
 要查看各档的构建状态，传入创建时返回的 ID。
 
@@ -117,21 +119,22 @@ for p in info.profiles:
 
 ## 失败后怎么处理
 
-创建、更新、删除只要有一档失败，整次调用就失败。若默认档创建被服务明确拒绝，直接抛出服务错误。多档操作未完成时，抛出 `TemplateOperationError`。可从 `exc.template_id` 读取已知的默认档 ID，从 `exc.__cause__` 读取原始错误（如有）。
+任一档的创建、更新或删除请求失败，整次调用就失败。服务直接拒绝默认档创建时，SDK 返回该服务错误。创建请求已提交却缺少有效回执，或多档写入未完成时，应用会收到一个 `TemplateOperationError`。已受理的写入可能继续生效。
 
-```python
-from agent_sandbox_sdk import TemplateOperationError
+创建返回 ID 后，各档分别构建。用 `client.Template.get_info(...).template.profiles` 读取每档状态。所有档都是 `ready` 才表示整组就绪。首次构建中为 `building`，更新中为 `updating`。如果某档首次构建失败（`error`）或更新失败（`updateFailed`），可从详情读取该状态及服务返回的 `p.status.reason`。
 
-try:
-    client.Template.delete(template_id, team_id=team_id)
-except TemplateOperationError as exc:
-    print(exc.template_id, exc.__cause__)
-    raise
-```
+部分创建失败后，SDK 尝试删除本次获得真实 ID 的档。还有其他档的结果未知或清理失败时保留默认档。更新失败会停止后续提交，已受理的修改保留。删除失败也会停止，已删除的档保持已删除。如果最后删除默认档时丢失回执，需另行核对默认档。异步调用在提交写请求后收到取消时，可通过底层原因识别 `asyncio.CancelledError`。
 
-其他档部分创建失败时，SDK 尝试删除这次已确认创建的档，仍有其他档可能存在时保留默认档。更新遇错停止，先前已成功的修改保留。删除遇错时，已删除的档不会恢复。若默认档的删除请求已经发出、回执未收到，需要按原 ID 确认是否仍然存在。异步调用在已经提交模板写入后被取消时，`TemplateOperationError` 的原因为 `asyncio.CancelledError`。
+需要核对时，可从捕获的 `TemplateOperationError` 读取以下字段。
 
-创建返回 ID 只表示创建请求已受理，不表示构建完成。构建状态用 `Template.get_info` 查询：`building` 可继续等待，`ready` 表示就绪，`error` 表示构建失败，原因见 `p.status.reason`。构建失败是返回数据，不会让 `get_info` 调用本身失败。
+| 字段 | 可以核对什么 |
+| --- | --- |
+| `exc.template_id`、`exc.failed_template_id` | 已知的默认档 ID，以及出错请求已知的目标 ID。尚未取得的值为 `None` |
+| `exc.remaining_template_ids`、`exc.missing_sizes` | 已取得且尚未确认删除的真实 ID，以及缺少 ID 的规格。列表缺项可能是暂时不可见 |
+| `exc.creation_marker` | 创建结果不明且没拿到 ID 时的本次创建标记 |
+| `exc.request_ids`、`exc.causes` | 服务实际给出的相关请求 ID 和底层错误，包含清理错误。第一个底层错误通常也可通过 `exc.__cause__` 取得 |
+
+按创建回执或错误中的原 ID，在同一地域和 Team 的控制台或原生 POP `GetTemplate` 查询每个云模板。缺档时，SDK 的 `Template.get_info` 会返回整体失败。若缺少创建 ID 但取得了 `creation_marker`，用原生 `ListTemplates` 按标签 `abx-profile-set` 找到本次创建的候选，再核对云名和规格。列表暂未查到时稍后再查。只有能确认归属的资源才可单独清理。[控制台管理云模板](https://help.aliyun.com/zh/agent-sandbox/console-management-custom-templates)
 
 每个写请求只发一次。读取模板详情、模板列表或按模板筛选实例时，遇到 HTTP 429、502、503、504 或临时网络错误，各读请求最多发送三次。第二、三次分别等待 1 秒、2 秒，服务要求更长的 `Retry-After` 时按其等待。超过本次期限即停止。
 

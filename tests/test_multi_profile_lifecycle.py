@@ -210,6 +210,11 @@ def test_launch_needs_only_the_default_and_selected_ids(cloud):
     with pytest.raises(ValueError, match="multiple physical IDs"):
         run(sandboxes.create(default.template_id, cpu=4, memory_size=8192, **AUTH))
     del cloud.templates["duplicate"]
+    sibling = created.profiles[1].template_id
+    cloud.templates[sibling]["templateID"] = target.template_id
+    with pytest.raises(ValueError, match="one physical template ID"):
+        run(sandboxes.create(default.template_id, cpu=4, memory_size=8192, **AUTH))
+    cloud.templates[sibling]["templateID"] = sibling
     with pytest.raises(TemplateOperationError):
         items(sandboxes.list(template_id=default.template_id, **AUTH))
     with pytest.raises(TemplateOperationError):
@@ -235,6 +240,24 @@ def test_existing_name_is_unchanged_after_reconfiguring_sizes(cloud, monkeypatch
     after = run(templates.create("demo", **new)).template
     assert [(p.cpu, p.memory_size) for p in after.profiles] == [(2, 4096), (3, 6144)]
     assert after.template_id != before.template_id
+
+
+def test_unselected_size_drift_does_not_block_an_instance(cloud):
+    templates, sandboxes = cloud.make_client()
+    created = run(templates.create("reports", **CREATE)).template
+    default, _, selected, drifted = created.profiles
+    cloud.templates[drifted.template_id]["runtimeConfig"]["cpu"] = 16
+    for selector in ({"template_id": default.template_id}, {"template_name": "reports"}):
+        run(sandboxes.create(**selector, cpu=4, memory_size=8192, **AUTH))
+    with pytest.raises(ValueError):
+        run(sandboxes.create(drifted.template_id, cpu=4, memory_size=8192, **AUTH))
+    with pytest.raises(ValueError):
+        run(sandboxes.create(default.template_id, cpu=8, memory_size=16384, **AUTH))
+    assert cloud.launches == [selected.template_id, selected.template_id]
+    before = list(cloud.writes)
+    with pytest.raises(ValueError):
+        run(templates.delete(default.template_id, **AUTH))
+    assert cloud.writes == before
 
 
 def test_invalid_size_selector_precedes_any_cloud_request(cloud):
@@ -377,9 +400,13 @@ def test_create_list_get_select_update_delete(cloud):
     assert cloud.launches == [chosen.template_id, small.template_id]
     assert other.result.sandbox.template_id == preferred.result.sandbox.template_id == small.template_id
     assert other.result.sandbox.metadata == {"user": "yes", "abx:profile-name": "user label"}
+    raw_metadata = cloud.instances[other.sandbox_id]["metadata"]
+    assert raw_metadata["abx:profile-physical"] == chosen.template_id and "abx:profile-default" not in raw_metadata
+    raw_metadata["abx:profile-default"] = "old-non-authoritative-default"
     cloud.reads.clear()
     assert run(sb.connect(other.sandbox_id, **AUTH)).result.sandbox.template_id == chosen.cloud_name
-    assert run(sb.get_info(other.sandbox_id, **AUTH)).template_id == chosen.cloud_name
+    found = run(sb.get_info(other.sandbox_id, **AUTH))
+    assert found.template_id == chosen.cloud_name and found.metadata == other.result.sandbox.metadata
     assert len(items(sb.list(**AUTH))) == 2
     assert not cloud.reads
     assert {s.sandbox_id for s in items(sb.list(template_id=chosen.template_id, **AUTH))} == {
@@ -466,6 +493,7 @@ def test_first_create_stops_the_batch(cloud, error, default_state):
             run(tpl.create("reports", **CREATE))
         partial = failure.value
         assert partial.template_id is None
+        assert partial.creation_marker and partial.missing_sizes == ((1, 2048),)
         if isinstance(error, tuple):
             assert isinstance(partial.__cause__, CloudApiError)
             assert (partial.__cause__.code, partial.__cause__.request_id) == ("InvalidSize", "invalid")
@@ -491,12 +519,12 @@ def test_template_profiles_example_reports_a_partial_create(monkeypatch, capsys)
     monkeypatch.setattr(sys, "argv", [str(example), "--image", "fixture-image"])
     monkeypatch.setenv("SANDBOX_TEAM_ID", TEAM)
     monkeypatch.setenv("AGENT_SANDBOX_TEMPLATE_PROFILES", '[{"cpu":4,"memory_size":8192}]')
-    with pytest.raises(TemplateOperationError) as failure:
+    with pytest.raises(SystemExit) as stopped:
         runpy.run_path(str(example), run_name="__main__")
-    assert isinstance(failure.value.__cause__, httpx.ReadTimeout)
-    assert failure.value.template_id == "t-1" and set(cloud.templates) == {"t-1"}
-    assert "default template ID: t-1" in capsys.readouterr().out
-    assert not cloud.launches
+    assert stopped.value.code == 1
+    output = capsys.readouterr()
+    assert len(output.err.splitlines()) == 1 and "default template ID: t-1" in output.err
+    assert set(cloud.templates) == {"t-1"} and not cloud.launches
 
 
 @pytest.mark.parametrize("failure_kind", ["rejected", "unknown", "cleanup_failed"])
@@ -522,6 +550,35 @@ def test_cleanup_only_owns_confirmed_creates(cloud, failure_kind):
     assert len(deleted) == len(set(deleted))
 
 
+def test_unknown_create_and_rejected_cleanup_retain_only_recovery_details(cloud):
+    tpl, _ = cloud.make_client()
+    original = cloud.pop
+
+    def faulty(action, **options):
+        if action == "DeleteTemplate":
+            physical = options["path"]["templateID"]
+            if cloud.templates[physical]["name"] == "abx_reports_4_8192":
+                return 403, {}, {"code": "Forbidden", "message": "private service detail", "requestId": "clean-403"}
+        status, headers, result = original(action, **options)
+        if action == "CreateTemplate" and options["body"]["name"] == "abx_reports_2_4096":
+            return status, headers, {"code": "200", "requestId": "accepted-no-id"}
+        return status, headers, result
+
+    cloud.pop = faulty
+    with pytest.raises(TemplateOperationError) as failure:
+        run(tpl.create("reports", **CREATE))
+    error = failure.value
+    retained = {row["name"]: key for key, row in cloud.templates.items()}
+    default, cleanup = retained["abx_reports_1_2048_d"], retained["abx_reports_4_8192"]
+    marker = next(t["tagValue"] for t in cloud.templates[default]["resourceTags"] if t["tagKey"] == "abx-profile-set")
+    assert len(retained) == 3 and error.creation_marker == marker
+    assert error.template_id == default and error.failed_template_id == cleanup
+    assert error.remaining_template_ids == (default, cleanup) and error.missing_sizes == ((2, 4096),)
+    assert error.__cause__ is error.causes[0] and error.causes[1].status_code == 403
+    assert error.request_ids == ("accepted-no-id", "clean-403")
+    assert str(error) == "template operation failed"
+
+
 @pytest.mark.parametrize("method,index", [
     ("update", 1),
     ("delete", 2),
@@ -536,6 +593,7 @@ def test_member_error_stops_following_writes(cloud, method, index):
     with pytest.raises(TemplateOperationError) as failure:
         run(getattr(tpl, method)(default, **args, **AUTH))
     assert failure.value.template_id == default
+    assert failure.value.failed_template_id == bad and failure.value.request_ids == ("busy",)
     assert isinstance(failure.value.__cause__, CloudApiError) and failure.value.__cause__.request_id == "busy"
     assert default in cloud.templates
     if method == "update":
@@ -543,6 +601,11 @@ def test_member_error_stops_following_writes(cloud, method, index):
         assert cloud.templates[default]["runtimeConfig"]["diskSize"] == 7168
     else:
         assert profiles[1].template_id not in cloud.templates
+        assert set(failure.value.remaining_template_ids) == set(cloud.templates)
+        with pytest.raises(TemplateOperationError) as incomplete:
+            run(tpl.get_info(default, **AUTH))
+        assert set(incomplete.value.remaining_template_ids) == set(cloud.templates)
+        assert incomplete.value.missing_sizes == ((profiles[1].cpu, profiles[1].memory_size),)
         cloud.errors.clear()
         with pytest.raises(TemplateOperationError) as second:
             run(tpl.delete(default, **AUTH))
@@ -654,10 +717,12 @@ def test_service_selector_without_a_pop_template_id(cloud):
     assert cloud.launches == [selector, selector]
 
 
-def test_parallel_creates_submit_every_additional_size(cloud, monkeypatch):
+@pytest.mark.parametrize("reject_one", (False, True))
+def test_parallel_creates_submit_every_additional_size(cloud, monkeypatch, reject_one):
     import threading
+    cpus = range(2, 11)
     monkeypatch.setenv("AGENT_SANDBOX_TEMPLATE_PROFILES", json.dumps(
-        [{"cpu": cpu, "memory_size": cpu * 2048} for cpu in (2, 4, 8, 16)]))
+        [{"cpu": cpu, "memory_size": cpu * 2048} for cpu in cpus]))
     service = cloud.pop
     tpl, _ = cloud.make_client()
     arrived = set()
@@ -690,11 +755,16 @@ def test_parallel_creates_submit_every_additional_size(cloud, monkeypatch):
 
     tpl._client._transport.request = sync_call
     tpl._client._transport.request_async = async_call
-    cloud.errors["CreateTemplate", "abx_bounded_4_8192"] = (409, {}, {"code": "Conflict"})
-    with pytest.raises(TemplateOperationError):
-        run(tpl.create("bounded", **CREATE))
-    assert arrived == {f"abx_bounded_{cpu}_{cpu * 2048}" for cpu in (2, 4, 8, 16)}
-    assert ("CreateTemplate", "abx_bounded_16_32768") in cloud.writes
+    if reject_one:
+        cloud.errors["CreateTemplate", "abx_bounded_4_8192"] = (409, {}, {"code": "Conflict"})
+        with pytest.raises(TemplateOperationError):
+            run(tpl.create("bounded", **CREATE))
+    else:
+        created = run(tpl.create("bounded", **CREATE)).template
+        assert len(created.profiles) == 10
+        assert {p.template_id for p in created.profiles} == set(cloud.templates)
+    assert arrived == {f"abx_bounded_{cpu}_{cpu * 2048}" for cpu in cpus}
+    assert len([call for call in cloud.writes if call[0] == "CreateTemplate"]) == 10
 
 
 def test_explicit_deadline_stops_new_creates_and_retains_known_ids(cloud, monkeypatch):

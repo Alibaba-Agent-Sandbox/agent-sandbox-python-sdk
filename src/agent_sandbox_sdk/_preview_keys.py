@@ -8,7 +8,7 @@ from datetime import datetime, timezone
 from threading import Lock
 
 from ._common import UNSET
-from ._transport import _CredentialLookupFailed, _MissingSigningCredential
+from ._transport import _release_unsent_key
 
 
 _EXPIRY = re.compile(
@@ -137,13 +137,16 @@ class PreviewTeamKeys:
             if team_id in self._creation_attempts:
                 raise PreviewTeamKeyError("API key creation was already requested; check the Team key list before retrying")
             self._creation_attempts.add(team_id)
-        try:
-            yield
-        except (_CredentialLookupFailed, _MissingSigningCredential):
-            # This invocation owns the claim and its CreateApiKey was never sent.
+
+        def release():
             with self._lock:
                 self._creation_attempts.remove(team_id)
-            raise
+
+        token = _release_unsent_key.set(release)
+        try:
+            yield
+        finally:
+            _release_unsent_key.reset(token)
 
     def get(self, team_id: str, *, request_timeout=None) -> str:
         if not isinstance(team_id, str) or not team_id.strip():

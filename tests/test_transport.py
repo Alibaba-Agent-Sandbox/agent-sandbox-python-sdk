@@ -2,13 +2,18 @@ import asyncio
 import hashlib
 import hmac
 import json
+import logging
+import traceback
 import threading
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from urllib.parse import parse_qs, urlsplit
+from types import SimpleNamespace
 
 import pytest
 from alibabacloud_credentials.client import Client as CredentialClient
 from alibabacloud_credentials.models import Config
+from alibabacloud_credentials.exceptions import CredentialException
+from Tea.core import TeaCore
 
 from agent_sandbox_sdk import AgentSandbox, CloudResponseContractError
 from agent_sandbox_sdk._common import UNSET
@@ -209,3 +214,37 @@ def test_invalid_endpoint_and_header_diagnostics_do_not_echo_secret(listener):
         invoke(Transport(endpoint, object()), "CreateTeam", headers={"x-trace": "secret-value\r\n"})
     assert "secret-value" not in str(exc.value)
     assert not captures
+
+
+@pytest.mark.parametrize("use_async", [False, True], ids=["sync", "async"])
+def test_uri_credential_failure_protects_diagnostics(listener, caplog, capfd, monkeypatch, use_async):
+    endpoint, _, captures = listener
+    marker = "fixture-private-value"
+    provider = CredentialClient(Config(type="credentials_uri", credentials_uri=endpoint + "/credentials?label=" + marker))
+    requests = []
+
+    def reject(request, options):
+        requests.append((request.pathname, request.query))
+        return SimpleNamespace(status_code=403, body=json.dumps({"reason": marker}).encode())
+
+    async def reject_async(request, options):
+        return reject(request, options)
+
+    # Run the actual URI provider and its refresh logger with a deterministic
+    # credential-service response. The separate POP endpoint must receive nothing.
+    monkeypatch.setattr(TeaCore, "do_action", reject)
+    monkeypatch.setattr(TeaCore, "async_do_action", reject_async)
+    pop = AgentSandbox(endpoint=endpoint, sandbox_endpoint=endpoint, credential=provider)
+    with pytest.raises(CredentialException) as failure:
+        if use_async:
+            asyncio.run(pop.AsyncSandbox.get_info("owned", team_id="team"))
+        else:
+            pop.Sandbox.get_info("owned", team_id="team")
+    err = failure.value
+    assert marker in str(err.provider_error)
+    assert err.__cause__ is None
+    assert marker not in str(err) and marker not in "".join(traceback.format_exception(err))
+    assert marker not in caplog.text and marker not in capfd.readouterr().err
+    assert requests == [("/credentials", {"label": marker})] and not captures
+    logging.getLogger("credentials").warning("other credential caller")
+    assert "other credential caller" in caplog.text

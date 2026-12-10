@@ -25,3 +25,11 @@ jobs:
           uv pip install --python .venv/bin/python --no-deps --reinstall dist/*.whl
           cd "$RUNNER_TEMP"
           "$GITHUB_WORKSPACE/.venv/bin/python" -I -m pytest -q "$GITHUB_WORKSPACE/tests"
+      - name: Compare installed preview request fields with the regional service catalog
+        if: matrix.python == '3.12'
+        run: |
+          catalog="$RUNNER_TEMP/sandbox-2026-08-20-api.json"
+          curl --fail --silent --show-error --location --retry 2 --max-time 45 \
+            https://api.aliyun.com/meta/v1/products/Sandbox/versions/2026-08-20/api-docs.json -o "$catalog"
+          .venv/bin/python -I tests/live/check_pop_catalog.py "$catalog"
+          python scripts/project_native_templates.py "$catalog" --check
