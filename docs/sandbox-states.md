@@ -11,7 +11,7 @@
 
 ## 停止跟踪一个实例
 
-对同一地域和 Team 中的实例，读到 `terminated` 表示已终止，收到 404 表示当前身份查不到该实例。下面的函数遇到这两种情况就停止轮询，其他错误会抛给调用方。
+此例使用已配置 Team API Key 的客户端（`api_key` 和 `api_key_team_id`）。在该地域和 Team 中查询实例时，状态为 `terminated` 表示已终止，详情返回 404 表示当前无法查到该实例。下面的函数遇到这两种情况就停止轮询，其他错误会抛给调用方。
 
 ```python
 from agent_sandbox_sdk import CloudApiError

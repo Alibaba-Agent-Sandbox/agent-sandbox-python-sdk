@@ -45,7 +45,7 @@
 | 读取本地文件或解码 Base64 | `FileContent` | [from_path](#filecontent-from_path)、[open](#filecontent-open)、[from_base64](#filecontent-from_base64) |
 | 将文件写入响应转成结果对象 | `WriteInfo` | [from_dict](#writeinfo-from_dict) |
 
-每个控制方法的入参表列出可填写的参数和配置字典。
+每个控制方法的入参表列出可填写的参数和配置字典。[按配置查找方法](#嵌套输入字段)
 
 ## 如何调用资源方法
 
@@ -128,7 +128,7 @@ except CloudApiError as exc:
 
 **入参**
 
-`template_id`、`template_name`、`snapshot_name` 必须三选一。`snapshot_id` 也在签名中，但当前 preview 不支持按快照 UUID 创建，传入会抛出 `PreviewUnsupportedError`。按模板启动时，直接填写或按名称查到的模板 ID 如果是 UUID，SDK 会抛出 `PreviewUnsupportedError`。
+`template_id`、`template_name`、`snapshot_name` 必须三选一。按模板启动时，直接填写或按名称查到的模板 ID 如果是 UUID，SDK 会抛出 `PreviewUnsupportedError`。
 
 | 参数 | 类型 | 是否必填 | 说明 |
 | --- | --- | --- | --- |
@@ -139,7 +139,7 @@ except CloudApiError as exc:
 | `cpu` | `int` 或 `float` | 非必填 | 本次实例的 vCPU 核数，正整数或表示整核的浮点数。与 `memory_size` 同时填写或同时省略，只填一项会抛出 `ValueError` |
 | `memory_size` | `int` | 非必填 | 本次实例的内存（MB），1 至 2,147,483,647。与 `cpu` 同时填写时须匹配模板的同一档。按快照创建时两项都应省略 |
 | `timeout` | `int` | 非必填 | 实例运行时限，0 至 604800 秒。传 0 使用服务默认值，1 至 59 秒按 60 秒计算 |
-| `on_timeout` | `'kill' / 'pause' / 'pause_filesystem'` | 非必填 | 到期动作。默认 `"kill"`，终止实例。`"pause"` 保存内存和文件系统，要求模板支持完整暂停。当前 preview 不支持 `"pause_filesystem"`，传入会抛出 `PreviewUnsupportedError` |
+| `on_timeout` | `'kill' / 'pause'` | 非必填 | 到期动作。默认 `"kill"`，终止实例。`"pause"` 保存内存和文件系统，要求模板支持完整暂停 |
 | `auto_resume` | `bool` | 非必填 | 默认 `False`。传 `True` 时须同时传 `on_timeout="pause"`，访问已完整暂停的实例可触发恢复。已终止的实例无法恢复 |
 | `metadata` | `dict[str, str]` | 非必填 | 自定义键值对。键不能以 `fc.sandbox.` 开头，也不能使用 `layerTemplateMounts`。按模板创建时还保留 `abx:profile-default`、`abx:profile-physical` |
 | `env_vars` | `dict[str, str]` | 非必填 | 实例环境变量 |
@@ -147,7 +147,7 @@ except CloudApiError as exc:
 | `iam` | `SandboxIdentityConfig` | 非必填 | 托管身份。可设置名称、会话策略、角色域名和失败策略 |
 | `ingress_vpc_config` | `VpcConfig` | 非必填 | 入站 VPC、交换机和安全组，须先开通入站 VPC |
 | `egress_vpc_config` | `VpcConfig` | 非必填 | 同地域的出口 VPC、交换机和安全组 |
-| `volume_mounts` | `list[SandboxVolumeMountOptions]` | 非必填 | 从模板创建时按卷名和绝对路径挂载 |
+| `volume_mounts` | `list[SandboxVolumeMountOptions]` | 非必填 | 从模板创建时按卷名和实例内的绝对路径挂载。规范化后各挂载位置必须不同，不能取 `/`、`/bin`、`/opt`、`/var`、`/dev`，也不能含以点开头的目录名 |
 | `sandbox_id` | `str` | 非必填 | 使用获准的自定义实例 ID |
 | `request_timeout` | `float / None` | 非必填 | 本次请求的超时秒数 |
 | `api_headers` | `dict[str, str] / None` | 非必填 | 附加请求头 |
@@ -169,6 +169,8 @@ except CloudApiError as exc:
 
 
 本版在提交请求前拒绝 `snapshot_id`、`client_token`、`idle_timeout`、`paused_retention`、`resource_tags`、`layer_template_mounts`。
+
+设置 `network["rules"]` 时，主机键 `@fc.sandbox.identity` 和以 `fc.sandbox.` 开头的请求头名称由服务保留。指定 `tls_skip_verify` 时，主机键须带端口，如 `example.com:443`。
 
 **出参**　同步返回 `Sandbox`，异步返回 `AsyncSandbox`。
 
@@ -307,7 +309,7 @@ print({"sandbox_id": sb.sandbox_id, "template_id": sb.result.sandbox.template_id
 | 字段 | Python 类型 | 返回情况 | 含义 |
 | --- | --- | --- | --- |
 | `item.sandbox_id` | `str` | 必返 | 实例 ID。 |
-| `item.state` | `str` | 必返 | 实例状态。可返回 `running`、`paused`、`snapshotting`、`snapshot_failed`。显式筛选终态时还可返回 `terminated`。 |
+| `item.state` | `str` | 必返 | 实例状态。可返回 `running`、`paused`、`snapshotting`、`snapshot_failed`。省略状态筛选或筛选终态时，还可返回 `terminated`。 |
 | `item.team_id` | `str` | 可缺 | 实例所属的 Team ID。 |
 | `item.template_id` | `str` | 可缺 | 实例服务返回的模板标识，可能是模板名称。 指定模板 ID 筛选并确认匹配后，返回所查模板的 ID（多规格时为默认档 ID）。 |
 | `item.template_name` | `str` | 可缺 | 模板名称。 |
@@ -469,6 +471,8 @@ print({"response_type": type(info).__name__,
 
 传入 `idle_timeout` 或 `volume_mounts` 时，SDK 在发送请求前抛出 `PreviewUnsupportedError`。要给运行中的实例追加已有卷，可使用同 Team 的 Key 调用服务的追加接口，只提交本次新增的卷名称和目录。[阿里云追加挂载 Volume 指南](https://help.aliyun.com/zh/agent-sandbox/append-mount-volume)
 
+设置 `network["rules"]` 时，主机键 `@fc.sandbox.identity` 和以 `fc.sandbox.` 开头的请求头名称由服务保留。指定 `tls_skip_verify` 时，主机键须带端口，如 `example.com:443`。
+
 **出参**　`SandboxInfo`。更新成功时，以下实例属性均为 `UNSET`。
 
 <a id="preview-control-sandbox-update"></a>
@@ -526,7 +530,7 @@ print({"response_type": type(result).__name__,
 | --- | --- | --- | --- |
 | `sandbox_id` | `str` | 必填 | 支持完整暂停的实例 ID |
 | `team_id` | `str` | 必填 | Team ID |
-| `memory` | `bool` | 非必填 | 省略或传 `True` 时，手动暂停并保存内存和文件系统。preview 不支持 `False` |
+| `memory` | `bool` | 非必填 | 可省略，传值时只能填 `True`。暂停时保存内存和文件系统 |
 | `request_timeout` | `float / None` | 非必填 | 本次请求的超时秒数 |
 | `api_headers` | `dict[str, str] / None` | 非必填 | 附加请求头 |
 
@@ -568,7 +572,7 @@ print(result)
 | `sandbox_id` | `str` | 必填 | 实例 ID。连接已暂停的实例会恢复运行 |
 | `team_id` | `str` | 必填 | Team ID |
 | `timeout` | `int` | 非必填 | 服务默认 `300`，1 至 604740 秒。1 至 59 秒按 60 秒计算 |
-| `memory` | `bool` | 非必填 | 省略或传 `True` 时，连接已完整暂停的实例会恢复其内存和文件系统，无需开启 `auto_resume`。preview 不支持 `False` |
+| `memory` | `bool` | 非必填 | 可省略，传值时只能填 `True`。连接已完整暂停的实例时会恢复内存和文件系统 |
 | `request_timeout` | `float / None` | 非必填 | 本次请求的超时秒数 |
 | `api_headers` | `dict[str, str] / None` | 非必填 | 附加请求头 |
 
@@ -765,13 +769,12 @@ CloudApiError 503 503
 | `runtime_config` | `TemplateRuntimeConfig / None` | 非必填 | 普通模板同时传 CPU 和内存时，该规格为默认档。两项都省略或只填一项时，SDK 只提交一次创建请求，只发送已填的规格字段。Layer 只接受省略或 `None` |
 | `runtime_config["cpu"]` | `int` 或 `float` | 非必填 | 模板默认 vCPU 核数，至少 1 核，支持 `4` 或 `4.0` 等整核值 |
 | `runtime_config["memory_size"]` | `int` | 非必填 | 内存容量（MB），例如 `8192`。SDK 接受 1 至 2,147,483,647，实际可用规格取决于地域和模板 |
-| `build_config` | `TemplateBuildConfig / LayerTemplateBuildConfig / FinalTemplateRecipe` | 必填 | 填写含 `image` 的字典，镜像需本地域可拉取。普通模板也接受本地配方 |
+| `build_config` | `TemplateBuildConfig / LayerTemplateBuildConfig / FinalTemplateRecipe` | 必填 | 填写含 `image` 的字典，镜像需本地域可拉取。普通模板也接受本地配方。设置非空 `steps` 或启用 `install_storage_clients` 时，指定的架构须为 `linux-amd64` |
 | `build_config["registry_type"]` | `str` | 非必填 | 普通模板的源镜像仓库类型，可取 `oci`、`acr`、`acree`。 |
 | `build_config["acr_instance_id"]` | `str` | 非必填 | 普通模板的源 ACR 企业版实例 ID。创建时源类型为 `acree` 必填。 |
 | `build_config["copy"]` | `TemplateImageCopyConfig` | 非必填 | 普通模板的镜像复制目标。目标镜像、仓库凭据、TLS 和网络均独立于源仓库。 |
 | `resource_tags` | `list[CreateTemplateResourceTagsItem]` | 非必填 | 多规格模板最多 18 个自定义标签，`abx-profile-set`、`abx-profile-sizes` 为保留键 |
 | `template_type` | `'default' / 'layer'` | 非必填 | 默认 `"default"`，创建普通模板。传 `"layer"` 创建 Layer 模板，账号未开通 Layer 时返回 403 |
-| `qos` | `None` | 非必填 | 当前 preview 没有模板套餐覆盖。Layer 可传 `None`；其他传入值会抛出 `PreviewUnsupportedError` |
 | `request_timeout` | `float / None` | 非必填 | 本次请求的超时秒数 |
 | `api_headers` | `dict[str, str] / None` | 非必填 | 附加请求头 |
 
@@ -835,7 +838,7 @@ CloudApiError 503 503
 | `result.template.profiles[i].template_id` | `str` | 必返 | 本次创建该档返回的真实 ID。 |
 | `result.template.profiles[i].status` | `PublicTemplateStatusInfo` | 为 `UNSET` | 构建状态由 `Template.get_info` 返回。 |
 
-去重后共 10 档时，默认档取得 ID 后，SDK 提交其余 9 档。创建回执表示各档的请求已受理并取得 ID，构建状态另用 `Template.get_info` 查询。只要有一档失败，整次创建失败；多规格操作抛出 `TemplateOperationError`，已知默认档 ID 在 `exc.template_id`，需要核对时可从 `exc.remaining_template_ids` 读取可能仍在的 ID，`exc.failed_template_id`、`exc.missing_sizes` 和 `exc.creation_marker` 保留已知的失败目标、未查到的规格和创建标记。`exc.causes` 和 `exc.request_ids` 保留原始错误及服务提供的请求 ID。
+去重后共 10 档时，默认档取得 ID 后提交其余 9 档。创建成功后可读取各档 ID，构建状态用 `Template.get_info` 查询。任一档创建失败，整次调用失败。服务明确拒绝默认档时，SDK 抛出原错误。默认档创建结果无法确认或其他档创建失败时，SDK 抛出 `TemplateOperationError`。如果取得了默认档的 ID，可读 `exc.template_id`。 需要核对资源时，`exc.remaining_template_ids` 是可能仍在的 ID，`exc.failed_template_id`、`exc.missing_sizes`、`exc.creation_marker` 分别是已知失败目标、未查到的规格和本次创建标记。`exc.causes` 和 `exc.request_ids` 保留底层错误和已有请求 ID。
 
 模板对象 `result.template` 可读取 `api_metadata`（响应信息）和 `extra_fields`（附加字段）。
 
@@ -1209,6 +1212,30 @@ print(type(result).__name__, {"template_id": result.template.template_id})
 ```text
 TemplateUpdateResult {'template_id': '<template-id>'}
 ```
+
+**修改普通模板的镜像设置**
+
+以下调用使用创建该模板时的源镜像地址，明确源仓库类型、系统类型和复制设置。
+
+```python
+updated = client.Template.update(
+    template_id, team_id=team_id,
+    build_config={
+        "image": image, "registry_type": "oci", "os_type": "linux-amd64",
+        "copy": {"enabled": False},
+    },
+    request_timeout=16,
+)
+print(updated.api_metadata.status_code, bool(updated.request_id))
+```
+
+**实际输出**
+
+```text
+200 True
+```
+
+同一模板只更新 `os_type="linux-amd64"` 时也返回了 HTTP 200。单独提交 `copy={"enabled": False}` 时，杭州服务返回 HTTP 400、业务码 `InvalidParameter`；可从 `CloudApiError.request_id` 取得该请求的 ID。
 
 ### `Template.delete`
 
@@ -4202,7 +4229,7 @@ WriteInfo(name='payload', type=<FileType.FILE: 'file'>, path='/work/payload', me
 | 字段 | Python 类型 | 返回情况 | 含义 |
 | --- | --- | --- | --- |
 | `item.sandbox_id` | `str` | 必返 | 实例 ID。 |
-| `item.state` | `str` | 必返 | 实例状态。可返回 `running`、`paused`、`snapshotting`、`snapshot_failed`。显式筛选终态时还可返回 `terminated`。 |
+| `item.state` | `str` | 必返 | 实例状态。可返回 `running`、`paused`、`snapshotting`、`snapshot_failed`。省略状态筛选或筛选终态时，还可返回 `terminated`。 |
 | `item.team_id` | `str` | 可缺 | 实例所属的 Team ID。 |
 | `item.template_id` | `str` | 可缺 | 创建实例的模板标识，可能是模板别名，如 `base`。 |
 | `item.template_name` | `str` | 始终为 `UNSET` | 模板名称。 |
@@ -4764,3 +4791,15 @@ True
 ```
 
 <a id="currentsandboxconnection-from_response"></a>
+
+## 嵌套输入字段
+
+配置字典的字段与取值列在对应方法的入参表。
+
+| 配置 | 方法 |
+| --- | --- |
+| 实例网络、卷挂载、身份和 VPC | [创建实例](#sandboxcreate)、[更新实例](#sandboxupdate) |
+| 模板运行规格、源仓库、复制目标和构建步骤 | [创建模板](#templatecreate)、[更新模板](#templateupdate) |
+| API Key 的地址规则和授权策略 | [创建 API Key](#apikeycreate)、[更新 API Key](#apikeyupdate) |
+| 卷的存储和挂载配置 | [创建卷](#volumecreate)、[更新卷](#volumeupdate) |
+| 快照资源标签 | [创建快照](#snapshotcreate) |

@@ -21,9 +21,9 @@ The last command prints the installed version, `0.0.1rc0`.
 
 ## Create a sandbox from a template and run Python
 
-Set `SANDBOX_TEMPLATE_ID` to the ID of a ready Linux template in your Hangzhou team. The template must include Python 3. To create your own template with the SDK, use a RAM identity with the `sandbox:CreateTemplate` permission. [Create a template in Python (Chinese)](https://github.com/Alibaba-Agent-Sandbox/agent-sandbox-python-sdk/blob/main/docs/preview-methods.md#templatecreate) · [Console instructions](https://help.aliyun.com/en/agent-sandbox/console-management-custom-templates)
+Set `SANDBOX_TEAM_ID` to your Hangzhou team ID. The example uses `base` by default. To use your own template, set `SANDBOX_TEMPLATE_ID` to the ID of a ready Linux template in your team that includes Python 3. [Create a template in Python (Chinese)](https://github.com/Alibaba-Agent-Sandbox/agent-sandbox-python-sdk/blob/main/docs/preview-methods.md#templatecreate) · [Console instructions](https://help.aliyun.com/en/agent-sandbox/console-management-custom-templates)
 
-Ask your Hangzhou team administrator for the team ID and API key. Set `SANDBOX_TEAM_ID` and `SANDBOX_API_KEY` to these values. Save the example as `hello_sandbox.py` and run `python hello_sandbox.py`. [Credential setup (Chinese)](https://github.com/Alibaba-Agent-Sandbox/agent-sandbox-python-sdk/blob/main/docs/configuration.md#配置-team-api-key)
+Set `SANDBOX_API_KEY` if you already have a team API key. You can also use a RAM identity with permission to read the template and retrieve the team's single active, unexpired key. Save the code as `hello_sandbox.py` and run `python hello_sandbox.py`. [Credentials and permissions (Chinese)](https://github.com/Alibaba-Agent-Sandbox/agent-sandbox-python-sdk/blob/main/docs/configuration.md)
 
 ```python
 import os
@@ -31,14 +31,15 @@ import os
 from agent_sandbox_sdk import AgentSandbox
 
 team_id = os.environ["SANDBOX_TEAM_ID"]
+api_key = os.environ.get("SANDBOX_API_KEY") or None
 client = AgentSandbox(
     endpoint="sandbox.cn-hangzhou.aliyuncs.com",
-    api_key=os.environ["SANDBOX_API_KEY"],
-    api_key_team_id=team_id,
+    api_key=api_key,
+    api_key_team_id=team_id if api_key else None,
 )
 sandbox = client.Sandbox.create(
     team_id=team_id,
-    template_id=os.environ["SANDBOX_TEMPLATE_ID"],
+    template_id=os.environ.get("SANDBOX_TEMPLATE_ID") or "base",
     timeout=120,
 )
 try:
@@ -59,11 +60,13 @@ Hello from the sandbox!
 
 ## Documentation and contributing
 
-- [Choose CPU and memory for a multi-size template (Chinese)](https://github.com/Alibaba-Agent-Sandbox/agent-sandbox-python-sdk/blob/main/docs/template-profiles.md)
 - [SDK user guide (Chinese)](https://github.com/Alibaba-Agent-Sandbox/agent-sandbox-python-sdk/blob/main/docs/README.md)
-- [Preview methods, parameters, and observed behavior (Chinese)](https://github.com/Alibaba-Agent-Sandbox/agent-sandbox-python-sdk/blob/main/docs/preview-methods.md) · [Runnable examples](https://github.com/Alibaba-Agent-Sandbox/agent-sandbox-python-sdk/blob/main/examples/README.md)
+- [Preview methods, parameters, and observed behavior (Chinese)](https://github.com/Alibaba-Agent-Sandbox/agent-sandbox-python-sdk/blob/main/docs/preview-methods.md)
+- [Credentials and permissions (Chinese)](https://github.com/Alibaba-Agent-Sandbox/agent-sandbox-python-sdk/blob/main/docs/configuration.md)
+- [Choose CPU and memory for a multi-size template (Chinese)](https://github.com/Alibaba-Agent-Sandbox/agent-sandbox-python-sdk/blob/main/docs/template-profiles.md)
 - [Commands, files, and terminals (Chinese)](https://github.com/Alibaba-Agent-Sandbox/agent-sandbox-python-sdk/blob/main/docs/data.md)
 - [Check whether a sandbox has stopped or can run commands (Chinese)](https://github.com/Alibaba-Agent-Sandbox/agent-sandbox-python-sdk/blob/main/docs/sandbox-states.md)
+- [Runnable examples (Chinese)](https://github.com/Alibaba-Agent-Sandbox/agent-sandbox-python-sdk/blob/main/examples/README.md)
 - [Report an issue](https://github.com/Alibaba-Agent-Sandbox/agent-sandbox-python-sdk/issues) · [Contributing guide](https://github.com/Alibaba-Agent-Sandbox/agent-sandbox-python-sdk/blob/main/CONTRIBUTING.md)
 
 The Agent Sandbox developer tools group on DingTalk uses group number `213605001586`. [Join the group](https://qr.dingtalk.com/action/joingroup?code=v1,k1,LSusypYdoGm4U0xoz1p1QSlgoBHeoi/kgpsl4uQ8qus=&_dt_no_comment=1&origin=1) · [Group QR code](https://github.com/Alibaba-Agent-Sandbox/agent-sandbox-python-sdk/blob/main/docs/assets/dingtalk-group.jpg)
