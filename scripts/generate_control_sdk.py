@@ -10,6 +10,7 @@ import json
 from pathlib import Path
 import pprint
 import re
+from runpy import run_path
 
 from generate_client_typing import client_stub, init_stub
 
@@ -343,6 +344,11 @@ def compile_sdk(contract):
             for field in [*methods.get("parameters", []), *op.get("parameters", [])]:
                 field = deref(field, contract["components"]["parameters"])
                 fields[(field["in"], field["name"])] = field
+            if action == "ListTemplates":
+                # The preview service added this query after the December contract was supplied.
+                native = run_path(str(SOURCE / "_native_template_schema.py"))["OPERATIONS"]
+                location, wire, shape, required = native[action]["parameters"]["prefix"]
+                fields.setdefault((location, wire), {"name": wire, "schema": shape, "required": required})
             for (location, wire), field in fields.items():
                 shape = field.get("schema") or field["content"]["application/json"]["schema"]
                 params[snake(wire)] = (location, wire, norm(shape), field.get("required", False))

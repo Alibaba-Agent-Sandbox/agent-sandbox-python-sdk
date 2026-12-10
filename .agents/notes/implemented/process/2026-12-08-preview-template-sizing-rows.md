@@ -28,4 +28,4 @@ Compare the rendered input rows with both Python interfaces and exercise the doc
 
 ## Acceptance criteria
 
-Each of the three methods has one input table. A reader can find the size from either template selector and copy the nested keys from the template methods. See the [verification record](../../../evidence/verify/2026-12-08-preview-template-sizing-rows.md).
+Each of the three methods has one input table. A reader can find the size from either template selector and copy the nested keys from the template methods. See the [verification record](https://github.com/Alibaba-Agent-Sandbox/agent-sandbox-python-sdk/blob/299b313e050566987d5028d4df3d6b16475ebc17/.agents/evidence/verify/2026-12-08-preview-template-sizing-rows.md).

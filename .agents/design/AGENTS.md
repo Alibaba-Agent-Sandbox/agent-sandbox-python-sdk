@@ -4,7 +4,7 @@ Keep one design document per topic in this directory and link it from the [desig
 
 Describe what callers pass and receive. For operations spanning several resources, specify which failures can be retried, how callers can confirm the outcome and what extra service calls the SDK makes. Mark dependencies that still require platform support.
 
-Keep the decision in `../notes/` and record executed checks in `../evidence/verify/`. Link to these from the [engineering index](../README.md). Document shipped behavior in the user guides under `docs/`.
+Keep the decision in `../notes/` and link it from the [engineering index](../README.md). Summarize executed checks in the pull request. Document shipped behavior in the user guides under `docs/`.
 
 ## Historical sources
 

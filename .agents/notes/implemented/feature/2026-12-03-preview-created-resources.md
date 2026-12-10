@@ -28,4 +28,4 @@ Exercise 201 responses and invalid or rejected envelopes on installed wheels in 
 
 ## Acceptance criteria
 
-Both resource families accept a genuine 201 with a usable identity. The user guide explains uncertain writes, the method reference covers the public preview surface, and the engineering record identifies the tested artifacts and remaining production gates. [Verification record](../../../evidence/verify/2026-12-03-preview-delivery.md)
+Both resource families accept a genuine 201 with a usable identity. The user guide explains uncertain writes, the method reference covers the public preview surface, and the engineering record identifies the tested artifacts and remaining production gates. [Verification record](https://github.com/Alibaba-Agent-Sandbox/agent-sandbox-python-sdk/blob/299b313e050566987d5028d4df3d6b16475ebc17/.agents/evidence/verify/2026-12-03-preview-delivery.md)

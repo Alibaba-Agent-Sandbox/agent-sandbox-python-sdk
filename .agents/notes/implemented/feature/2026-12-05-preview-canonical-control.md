@@ -24,7 +24,7 @@ The public source is the supplied OpenAPI with SHA-256 `975a5c6fc57a4cb2681defcb
 
 ## Test strategy
 
-Independently compare installed sync and async calls to the original API, including path, query and JSON placement, defaults, nested inputs and returned objects. Exercise the current wire adapters, signed transport, scoped key operations, pagination, sparse receipts and unsupported cases. For accepted cloud operations, check the real returned models, inspect writes independently, and remove owned resources. [Verification](../../../evidence/verify/2026-12-05-preview-canonical-control.md)
+Independently compare installed sync and async calls to the original API, including path, query and JSON placement, defaults, nested inputs and returned objects. Exercise the current wire adapters, signed transport, scoped key operations, pagination, sparse receipts and unsupported cases. For accepted cloud operations, check the real returned models, inspect writes independently, and remove owned resources. [Verification](https://github.com/Alibaba-Agent-Sandbox/agent-sandbox-python-sdk/blob/299b313e050566987d5028d4df3d6b16475ebc17/.agents/evidence/verify/2026-12-05-preview-canonical-control.md)
 
 ## Acceptance criteria
 

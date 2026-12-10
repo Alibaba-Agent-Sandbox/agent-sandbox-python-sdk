@@ -28,4 +28,4 @@ Compare the tables with the bound Python methods. Run accepted and rejected inpu
 
 ## Acceptance criteria
 
-The preview guide lists usable inputs, distinguishes conditional choices and preserves the existing examples and results. See the [verification record](../../../evidence/verify/2026-12-08-preview-supported-parameters.md).
+The preview guide lists usable inputs, distinguishes conditional choices and preserves the existing examples and results. See the [verification record](https://github.com/Alibaba-Agent-Sandbox/agent-sandbox-python-sdk/blob/299b313e050566987d5028d4df3d6b16475ebc17/.agents/evidence/verify/2026-12-08-preview-supported-parameters.md).

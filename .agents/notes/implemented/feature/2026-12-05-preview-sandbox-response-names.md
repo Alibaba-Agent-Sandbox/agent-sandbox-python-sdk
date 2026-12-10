@@ -24,7 +24,7 @@ The preview uses the fixed E2B 2.51.0 response definitions for the current gatew
 
 ## Test strategy
 
-Compare the installed package's bound sync and async signatures with the supplied contracts. Test partial and extended responses locally. For the live path, compare each returned attribute with the same HTTP response and independently confirm deletion of owned instances. [Verification](../../../evidence/verify/2026-12-05-preview-sandbox-response-names.md)
+Compare the installed package's bound sync and async signatures with the supplied contracts. Test partial and extended responses locally. For the live path, compare each returned attribute with the same HTTP response and independently confirm deletion of owned instances. [Verification](https://github.com/Alibaba-Agent-Sandbox/agent-sandbox-python-sdk/blob/299b313e050566987d5028d4df3d6b16475ebc17/.agents/evidence/verify/2026-12-05-preview-sandbox-response-names.md)
 
 ## Acceptance criteria
 

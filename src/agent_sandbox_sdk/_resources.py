@@ -740,6 +740,7 @@ class Template:
         max_results: Union[int, UnsetType] = UNSET,
         next_token: Union[str, None, UnsetType] = UNSET,
         resource_tags: Union[List[ListTemplatesResourceTagsItem], UnsetType] = UNSET,
+        prefix: Union[str, UnsetType] = UNSET,
         request_timeout: Optional[float] = None,
         api_headers: Optional[Dict[str, str]] = None,
     ) -> CloudPaginator[TemplateInfo, TemplatePage]:
@@ -808,6 +809,7 @@ class AsyncTemplate:
         max_results: Union[int, UnsetType] = UNSET,
         next_token: Union[str, None, UnsetType] = UNSET,
         resource_tags: Union[List[ListTemplatesResourceTagsItem], UnsetType] = UNSET,
+        prefix: Union[str, UnsetType] = UNSET,
         request_timeout: Optional[float] = None,
         api_headers: Optional[Dict[str, str]] = None,
     ) -> AsyncCloudPaginator[TemplateInfo, TemplatePage]:

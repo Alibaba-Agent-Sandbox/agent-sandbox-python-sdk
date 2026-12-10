@@ -77,6 +77,7 @@ OPERATIONS = {'CreateTemplate': {'body': {'$ref': '#/components/schemas/CreateTe
                                                   {'format': 'int32', 'type': 'integer'},
                                                   False),
                                   'next_token': ('query', 'nextToken', {'type': 'string'}, False),
+                                  'prefix': ('query', 'prefix', {'type': 'string'}, False),
                                   'resource_tags': ('query',
                                                     'resourceTags',
                                                     {'items': {'properties': {'key': {'type': 'string'},

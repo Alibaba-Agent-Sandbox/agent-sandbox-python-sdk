@@ -28,4 +28,4 @@ Review public navigation, compare the built descriptions with the README, run th
 
 ## Acceptance criteria
 
-The preview guides lead to its own API reference and examples. The status example uses a supported filter. Both built distributions carry the same corrected description. [Verification](../../../evidence/verify/2026-12-04-preview-public-guides.md)
+The preview guides lead to its own API reference and examples. The status example uses a supported filter. Both built distributions carry the same corrected description. [Verification](https://github.com/Alibaba-Agent-Sandbox/agent-sandbox-python-sdk/blob/299b313e050566987d5028d4df3d6b16475ebc17/.agents/evidence/verify/2026-12-04-preview-public-guides.md)

@@ -4,6 +4,6 @@ Run `python scripts/generate_control_sdk.py --check` to compare the public resou
 
 Run `python scripts/project_native_templates.py /path/to/sandbox-api.json --check` with the pinned Sandbox/2026-08-20 metadata to verify the five current-service template operations.
 
-The public projection governs Python method signatures and structures. The SDK sends current Sandbox and POP requests through their private adapters. See the [contract sources](../specs/README.md) for the native wire schema used to validate them.
+The public projection governs Python method signatures and structures. Preview also reads the optional `ListTemplates.prefix` query from the native template projection. The SDK sends current Sandbox and POP requests through their private adapters. [Contract sources](../specs/README.md)
 
 `python scripts/check_docs.py` verifies maintained links and regenerates the public interface in check mode. Additional historical design comparisons run when the original research pack is present. The distribution runs independently of these scripts and research files.

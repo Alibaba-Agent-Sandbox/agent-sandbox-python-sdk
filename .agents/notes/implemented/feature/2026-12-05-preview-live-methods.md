@@ -28,4 +28,4 @@ Compare the installed methods against the public contract and the native E2B cla
 
 ## Acceptance criteria
 
-Every control, data and helper method has an identifiable result and scope. Report cross-network and cross-version behavior independently. A successful assertion in a local test, a type annotation or a failed setup step cannot supply a missing cloud return. [Results](../../../evidence/verify/2026-12-05-preview-live-methods.md)
+Every control, data and helper method has an identifiable result and scope. Report cross-network and cross-version behavior independently. A successful assertion in a local test, a type annotation or a failed setup step cannot supply a missing cloud return. [Results](https://github.com/Alibaba-Agent-Sandbox/agent-sandbox-python-sdk/blob/299b313e050566987d5028d4df3d6b16475ebc17/.agents/evidence/verify/2026-12-05-preview-live-methods.md)

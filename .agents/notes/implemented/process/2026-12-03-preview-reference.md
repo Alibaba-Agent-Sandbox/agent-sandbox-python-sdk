@@ -28,4 +28,4 @@ Compare the method reference against the installed package. Exercise the documen
 
 ## Acceptance criteria
 
-The reference describes the observed behavior, gives the differing branch exports and allows users to distinguish missing values and unsupported operations. The [verification record](../../../evidence/verify/2026-12-03-preview-reference.md) identifies the exact artifact, cloud observations and remaining production coverage.
+The reference describes the observed behavior, gives the differing branch exports and allows users to distinguish missing values and unsupported operations. The [verification record](https://github.com/Alibaba-Agent-Sandbox/agent-sandbox-python-sdk/blob/299b313e050566987d5028d4df3d6b16475ebc17/.agents/evidence/verify/2026-12-03-preview-reference.md) identifies the exact artifact, cloud observations and remaining production coverage.

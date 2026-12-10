@@ -80,7 +80,7 @@ finally:
 | 操作 | 用法 |
 | --- | --- |
 | 查询各档 | `client.Template.get_info(template_id, team_id=team_id).template.profiles`。可传该模板任一档的 ID。返回的 `template.template_id` 是创建时填写的默认档 ID；`profiles[i].template_id` 是第 i 档自己的 ID。某档构建状态为 `error` 时，查询仍成功返回该状态；创建时声明的某档查不到时，查询抛出 `TemplateOperationError` |
-| 列出模板 | `client.Template.list(team_id=team_id).next_items()`。多规格模板按默认档显示一行。带用户标签筛选时，各档都须可见并匹配。每次读取一页服务结果；`max_results` 限制服务本页的物理模板数，合并后本页可能更少或为空，仍有下一页时继续读取 |
+| 列出模板 | `client.Template.list(team_id=team_id).next_items()`。多规格模板按默认档显示一行。`prefix` 按创建时填写的公开名称匹配，区分大小写。带用户标签筛选时，各档都须可见并匹配。每次读取一页服务结果；`max_results` 限制服务本页的物理模板数，合并后本页可能更少或为空，仍有下一页时继续读取 |
 | 更新配置 | `client.Template.update(template_id, team_id=team_id, build_config={"image": image})` 更新各档的镜像。每档保留已有 CPU 和内存 |
 | 筛选实例 | `client.Sandbox.list(team_id=team_id, template_id=template_id).next_items()` 返回从该模板直接启动的实例，固定规格和多规格均可筛选。缺少某档的真实 ID 时，取页抛出 `TemplateOperationError`。每次读取一页。当前页可为空，`pages.has_next` 仍可为 `True`。服务返回的信息不足以判断某台实例是否匹配时，取页抛出 `PreviewUnsupportedError` |
 | 删除模板 | `client.Template.delete(template_id, team_id=team_id)`。单规格只删传入的 ID。多规格可传其中任一档的 ID，SDK 删除同一次创建的各档，默认档最后删。传入的 ID 不存在或无权读取时，直接抛出查询错误 |

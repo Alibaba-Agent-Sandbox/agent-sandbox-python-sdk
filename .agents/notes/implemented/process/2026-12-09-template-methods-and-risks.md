@@ -26,4 +26,4 @@ Check POP metadata, compare the documentation with both clients, capture their a
 
 ## Acceptance criteria
 
-Each table row links to its diagram. The design covers leftover templates, build failure after acceptance, partial writes, permissions and how to check each original ID. [Verification](../../../evidence/verify/2026-12-09-template-methods-and-risks.md)
+Each table row links to its diagram. The design covers leftover templates, build failure after acceptance, partial writes, permissions and how to check each original ID. [Verification](https://github.com/Alibaba-Agent-Sandbox/agent-sandbox-python-sdk/blob/299b313e050566987d5028d4df3d6b16475ebc17/.agents/evidence/verify/2026-12-09-template-methods-and-risks.md)

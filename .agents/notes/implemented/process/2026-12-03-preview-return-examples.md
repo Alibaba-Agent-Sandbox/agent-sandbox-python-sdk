@@ -28,4 +28,4 @@ Collect direct projections through an installed wheel. Where an earlier cloud pr
 
 ## Acceptance criteria
 
-Each preview entry has either an observed success example, a verified local refusal, or an explicit statement that its successful return has yet to be observed. Cloud and local examples can be traced to their inputs and evidence. See the [verification record](../../../evidence/verify/2026-12-03-preview-return-examples.md).
+Each preview entry has either an observed success example, a verified local refusal, or an explicit statement that its successful return has yet to be observed. Cloud and local examples can be traced to their inputs and evidence. See the [verification record](https://github.com/Alibaba-Agent-Sandbox/agent-sandbox-python-sdk/blob/299b313e050566987d5028d4df3d6b16475ebc17/.agents/evidence/verify/2026-12-03-preview-return-examples.md).

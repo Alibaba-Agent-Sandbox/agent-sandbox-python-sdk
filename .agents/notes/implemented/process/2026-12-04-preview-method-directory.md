@@ -28,4 +28,4 @@ Resolve each index link to its method heading, compare the control entries with 
 
 ## Acceptance criteria
 
-Each of the 93 reference entries is reached exactly once from a named method link. The six restricted controls and the applicable asynchronous forms are identifiable from the index and the method details. [Verification](../../../evidence/verify/2026-12-04-preview-method-directory.md)
+Each of the 93 reference entries is reached exactly once from a named method link. The six restricted controls and the applicable asynchronous forms are identifiable from the index and the method details. [Verification](https://github.com/Alibaba-Agent-Sandbox/agent-sandbox-python-sdk/blob/299b313e050566987d5028d4df3d6b16475ebc17/.agents/evidence/verify/2026-12-04-preview-method-directory.md)
