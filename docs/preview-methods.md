@@ -1186,7 +1186,7 @@ TemplateGetResult {'template_id': '<template-id>', 'state': 'ready', 'memory_siz
 
 **入参**
 
-运行配置、构建配置或 `plan` 可单独提交。
+运行配置、构建配置或 `plan` 可单独提交。对 Layer 调用更新时，服务返回本次写入结果或错误。
 
 | 参数 | 类型 | 是否必填 | 说明 |
 | --- | --- | --- | --- |
