@@ -2847,6 +2847,24 @@ for item in items:
 {'type': 'SnapshotInfo', 'status': 'Available', 'same_source': True, 'same_name': True}
 ```
 
+**读取这次列表响应的计数和请求 ID**
+
+```python
+from agent_sandbox_sdk import UNSET
+
+pages = client.Snapshot.list(team_id=team_id, max_results=1, request_timeout=10)
+items = pages.next_items()
+page = pages.last_result
+print(pages.last_metadata.status_code, len(items),
+      page.total_count is not UNSET, bool(page.request_id))
+```
+
+**实际输出**
+
+```text
+200 0 True True
+```
+
 ### `Snapshot.get_info`
 
 **入参**

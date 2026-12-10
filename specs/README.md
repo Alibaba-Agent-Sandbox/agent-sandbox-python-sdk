@@ -6,4 +6,6 @@ Eight operations use the hosted Team-key Sandbox service. The other 29 use Sandb
 
 The [preview extensions](preview-control-extensions.json) add the native template-name prefix, Team and template plan fields, source image registry settings, image-copy destination and native response fields to the public types. The generator applies them to this checkout only. The source metadata has SHA-256 `b30f84a19f6a6152e933ece5d0fcfd7e3d546ebb764dbecf4f76f5224b1d33ed`. [Alibaba Cloud Sandbox API metadata](https://api.aliyun.com/meta/v1/products/Sandbox/versions/2026-08-20/api-docs.json)
 
+The Team-key Sandbox detail and list can return named mounts with their paths. The current Sandbox detail specification documents this field separately from the POP API. [Alibaba Cloud named volume mounts](https://help.aliyun.com/zh/agent-sandbox/append-mount-volume)
+
 Base E2B 2.51.0 supplies the commands, files and PTY protocols used after binding a verified instance connection. [Data operations](../docs/data.md) · [Generator instructions](../scripts/README.md)
