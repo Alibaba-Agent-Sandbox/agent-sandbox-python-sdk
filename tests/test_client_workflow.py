@@ -75,8 +75,8 @@ class Service(BaseHTTPRequestHandler):
             template = {"templateId": "tpl", "teamId": "team", "name": "demo", "resourceTags": [],
                         "status": {"state": "ready"}, "qos": "economy"}
             return self.reply(200, {**success, "template": template})
-        if action == "ListWarmPools":
-            return self.reply(200, self.server.warm_pool_page)
+        if action == "ListVolumes":
+            return self.reply(200, self.server.volume_page)
         if action == "ListSnapshots":
             query = parse_qs(parsed.query)
             self.server.queries.append(query)
@@ -237,17 +237,17 @@ def test_public_paginator_retries_same_page_and_stops(service, async_resource):
 
 
 @pytest.mark.parametrize("async_resource", [False, True], ids=["sync", "async"])
-def test_warm_pool_last_page_preserves_null_and_omitted_cursor(service, async_resource):
+def test_volume_last_page_validates_service_cursor(service, async_resource):
     server, _, client = service
-    resource = client.AsyncWarmPool if async_resource else client.WarmPool
+    resource = client.AsyncVolume if async_resource else client.Volume
 
     async def read():
-        for cursor, rows in ((None, []), (None, [{"templateId": "tpl"}]), (UNSET, []), (42, [])):
-            server.warm_pool_page = {"warmPools": rows, "maxResults": 10}
+        for cursor, rows in ((UNSET, []), (UNSET, [{"volumeId": "vol"}]), (None, []), (42, [])):
+            server.volume_page = {"volumes": rows, "maxResults": 10}
             if cursor is not UNSET:
-                server.warm_pool_page["nextToken"] = cursor
+                server.volume_page["nextToken"] = cursor
             pager = resource.list(team_id="team")
-            if cursor == 42 or cursor is UNSET:
+            if cursor is not UNSET:
                 with pytest.raises(CloudResponseContractError) as error:
                     if async_resource:
                         await pager.next_items()
@@ -256,11 +256,9 @@ def test_warm_pool_last_page_preserves_null_and_omitted_cursor(service, async_re
                 assert error.value.field_path == "$.nextToken"
                 continue
             result = await pager.next_items() if async_resource else pager.next_items()
-            assert [item.template_id for item in result] == [row["templateId"] for row in rows]
-            assert not pager.has_next and pager.last_result.next_token is cursor
-        server.warm_pool_page = {"warmPools": [], "nextToken": None}
-        pager = resource.list(team_id="team", next_token=None)
-        assert (await pager.next_items() if async_resource else pager.next_items()) == []
+            assert [item.volume_id for item in result] == [row["volumeId"] for row in rows]
+            assert not pager.has_next and pager.last_result.next_token is UNSET
+
     asyncio.run(read())
 
 

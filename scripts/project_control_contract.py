@@ -10,6 +10,7 @@ from pathlib import Path
 
 VERSION = "2026-12-15"
 DESTINATION = Path(__file__).resolve().parents[1] / f"specs/control-{VERSION}.json"
+OMITTED_RESOURCES = {"TemplateCache", "WarmPool"}
 SCHEMA_SCALARS = {
     "$ref", "type", "format", "enum", "nullable", "default", "minimum", "maximum",
     "exclusiveMinimum", "exclusiveMaximum", "multipleOf", "minLength", "maxLength",
@@ -70,14 +71,37 @@ def public_response(response, description):
     return result
 
 
+def referenced_schemas(root, schemas):
+    """Follow schema references, including references from one schema to another."""
+    names = set()
+    pending = [root]
+    while pending:
+        node = pending.pop()
+        if isinstance(node, list):
+            pending.extend(node)
+        elif isinstance(node, dict):
+            pending.extend(node.values())
+            ref = node.get("$ref", "")
+            if ref.startswith("#/components/schemas/"):
+                name = ref.split("/")[3]
+                if name not in names:
+                    names.add(name)
+                    pending.append(schemas[name])
+    return names
+
+
 def project(source):
     doc = json.loads(source)
     paths = {}
+    omitted = []
     for path, methods in doc["paths"].items():
         projected = {}
         for method, operation in methods.items():
             if method == "parameters":
                 projected[method] = [parameter(item) for item in operation]
+                continue
+            if OMITTED_RESOURCES.intersection(operation["tags"]):
+                omitted.append(operation)
                 continue
             item = {k: operation[k] for k in ("operationId", "tags", "security")}
             if "x-sandbox-sdk-expose" in operation:
@@ -92,8 +116,17 @@ def project(source):
             item["responses"] = {status: public_response(response, "Response")
                                  for status, response in operation["responses"].items()}
             projected[method] = item
-        paths[path] = projected
+        if projected.keys() - {"parameters"}:
+            paths[path] = projected
+        elif "parameters" in methods:
+            omitted.append(methods["parameters"])
     components = doc["components"]
+    schemas = components["schemas"]
+    candidates = referenced_schemas(omitted, schemas)
+    # Keep shared schemas and pre-existing standalone components of the supplied contract.
+    retained_roots = [paths, {k: v for k, v in components.items() if k != "schemas"},
+                      {k: v for k, v in schemas.items() if k not in candidates}]
+    removed_schemas = candidates - referenced_schemas(retained_roots, schemas)
     return {
         "openapi": doc["openapi"],
         "info": {"title": doc["info"]["title"], "version": doc["info"]["version"]},
@@ -106,7 +139,7 @@ def project(source):
                if "headers" in components else {}),
             "securitySchemes": {k: {field: v[field] for field in ("type", "name", "in")}
                                 for k, v in components["securitySchemes"].items()},
-            "schemas": {k: schema(v) for k, v in components["schemas"].items()},
+            "schemas": {k: schema(v) for k, v in schemas.items() if k not in removed_schemas},
         },
     }
 

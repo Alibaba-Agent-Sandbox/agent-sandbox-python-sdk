@@ -686,45 +686,6 @@ class TemplateBuildUpdateConfig(TypedDict, total=False):
 
 
 @dataclass(frozen=True, kw_only=True, repr=False)
-class TemplateCacheCreateResult(CloudInfo):
-    code: 'str'
-    message: 'str'
-    request_id: 'str'
-    template_cache: 'TemplateCacheInfo'
-
-
-@dataclass(frozen=True, kw_only=True, repr=False)
-class TemplateCacheGetResult(CloudInfo):
-    code: 'str'
-    message: 'str'
-    request_id: 'str'
-    template_cache: 'TemplateCacheInfo'
-
-
-@dataclass(frozen=True, kw_only=True, repr=False)
-class TemplateCacheInfo(CloudInfo):
-    team_id: 'Union[str, UnsetType]' = UNSET
-    template_id: 'Union[str, UnsetType]' = UNSET
-    status: 'Union[str, UnsetType]' = UNSET
-    status_reason: 'Union[str, UnsetType]' = UNSET
-    progress: 'Union[int, UnsetType]' = UNSET
-    created_time: 'Union[str, UnsetType]' = UNSET
-    image_digest: 'Union[str, UnsetType]' = UNSET
-    image_size_mb: 'Union[int, UnsetType]' = UNSET
-    ready_time: 'Union[str, UnsetType]' = UNSET
-
-
-@dataclass(frozen=True, kw_only=True, repr=False)
-class TemplateCachePage(CloudInfo):
-    request_id: 'Union[str, None]' = None
-    code: 'Union[str, None]' = None
-    message: 'Union[str, None]' = None
-    template_caches: 'Union[List[TemplateCacheInfo], UnsetType]' = UNSET
-    next_token: 'Union[str, UnsetType]' = UNSET
-    max_results: 'Union[int, UnsetType]' = UNSET
-
-
-@dataclass(frozen=True, kw_only=True, repr=False)
 class TemplateCreateResult(CloudInfo):
     code: 'str'
     message: 'str'
@@ -876,93 +837,6 @@ class VpcConfig(TypedDict, total=False):
     vpc_id: 'str'
     security_group_id: 'str'
     v_switch_ids: 'List[str]'
-
-
-@dataclass(frozen=True, kw_only=True, repr=False)
-class WarmPoolCapacityPolicyInfo(CloudInfo):
-    min_ready_sandboxes: 'Union[int, UnsetType]' = UNSET
-    scheduled_policies: 'Union[List[WarmPoolScheduledPolicyInfo], UnsetType]' = UNSET
-
-
-class WarmPoolCapacityPolicyOptions(TypedDict, total=False):
-    min_ready_sandboxes: Required['int']
-    scheduled_policies: 'List[WarmPoolScheduledPolicyOptions]'
-
-
-@dataclass(frozen=True, kw_only=True, repr=False)
-class WarmPoolConfigInfo(CloudInfo):
-    team_id: 'Union[str, UnsetType]' = UNSET
-    template_id: 'Union[str, UnsetType]' = UNSET
-    capacity_policy: 'Union[WarmPoolCapacityPolicyInfo, UnsetType]' = UNSET
-    deleting: 'Union[bool, UnsetType]' = UNSET
-
-
-@dataclass(frozen=True, kw_only=True, repr=False)
-class WarmPoolCreateResult(CloudInfo):
-    code: 'str'
-    message: 'str'
-    request_id: 'str'
-    warm_pool: 'WarmPoolInfo'
-
-
-@dataclass(frozen=True, kw_only=True, repr=False)
-class WarmPoolGetResult(CloudInfo):
-    code: 'str'
-    message: 'str'
-    request_id: 'str'
-    warm_pool: 'WarmPoolInfo'
-
-
-@dataclass(frozen=True, kw_only=True, repr=False)
-class WarmPoolInfo(CloudInfo):
-    team_id: 'Union[str, UnsetType]' = UNSET
-    template_id: 'Union[str, UnsetType]' = UNSET
-    capacity_policy: 'Union[WarmPoolCapacityPolicyInfo, UnsetType]' = UNSET
-    deleting: 'Union[bool, UnsetType]' = UNSET
-    source_unavailable: 'Union[bool, UnsetType]' = UNSET
-    target_capacity: 'Union[int, UnsetType]' = UNSET
-    ready: 'Union[int, None, UnsetType]' = UNSET
-    preparing: 'Union[int, None, UnsetType]' = UNSET
-    releasing: 'Union[int, None, UnsetType]' = UNSET
-    capacity_observed_time: 'Union[str, None, UnsetType]' = UNSET
-    current_error: 'Union[str, None, UnsetType]' = UNSET
-
-
-@dataclass(frozen=True, kw_only=True, repr=False)
-class WarmPoolPage(CloudInfo):
-    request_id: 'Union[str, None]' = None
-    code: 'Union[str, None]' = None
-    message: 'Union[str, None]' = None
-    warm_pools: 'Union[List[WarmPoolConfigInfo], UnsetType]' = UNSET
-    max_results: 'Union[int, UnsetType]' = UNSET
-    next_token: 'Union[str, None]'
-
-
-@dataclass(frozen=True, kw_only=True, repr=False)
-class WarmPoolScheduledPolicyInfo(CloudInfo):
-    name: 'Union[str, UnsetType]' = UNSET
-    schedule_expression: 'Union[str, UnsetType]' = UNSET
-    start_time: 'Union[str, UnsetType]' = UNSET
-    end_time: 'Union[str, UnsetType]' = UNSET
-    time_zone: 'Union[str, UnsetType]' = UNSET
-    target: 'Union[int, UnsetType]' = UNSET
-
-
-class WarmPoolScheduledPolicyOptions(TypedDict, total=False):
-    name: Required['str']
-    schedule_expression: Required['str']
-    start_time: 'str'
-    end_time: 'str'
-    time_zone: 'str'
-    target: Required['int']
-
-
-@dataclass(frozen=True, kw_only=True, repr=False)
-class WarmPoolUpdateResult(CloudInfo):
-    code: 'str'
-    message: 'str'
-    request_id: 'str'
-    warm_pool: 'WarmPoolInfo'
 
 
 _WIRE_FIELDS = {'QuotaInfo': {'tagValue': 'tag_value',
@@ -1173,70 +1047,6 @@ _WIRE_FIELDS = {'QuotaInfo': {'tagValue': 'tag_value',
                           'message': 'message',
                           'requestId': 'request_id',
                           'template': 'template'},
- 'TemplateCacheInfo': {'teamId': 'team_id',
-                       'templateId': 'template_id',
-                       'status': 'status',
-                       'statusReason': 'status_reason',
-                       'progress': 'progress',
-                       'createdTime': 'created_time',
-                       'imageDigest': 'image_digest',
-                       'imageSizeMB': 'image_size_mb',
-                       'readyTime': 'ready_time'},
- 'TemplateCacheCreateResult': {'code': 'code',
-                               'message': 'message',
-                               'requestId': 'request_id',
-                               'templateCache': 'template_cache'},
- 'TemplateCachePage': {'requestId': 'request_id',
-                       'code': 'code',
-                       'message': 'message',
-                       'templateCaches': 'template_caches',
-                       'nextToken': 'next_token',
-                       'maxResults': 'max_results'},
- 'WarmPoolScheduledPolicyInfo': {'name': 'name',
-                                 'scheduleExpression': 'schedule_expression',
-                                 'startTime': 'start_time',
-                                 'endTime': 'end_time',
-                                 'timeZone': 'time_zone',
-                                 'target': 'target'},
- 'WarmPoolCapacityPolicyInfo': {'minReadySandboxes': 'min_ready_sandboxes',
-                                'scheduledPolicies': 'scheduled_policies'},
- 'WarmPoolInfo': {'teamId': 'team_id',
-                  'templateId': 'template_id',
-                  'capacityPolicy': 'capacity_policy',
-                  'deleting': 'deleting',
-                  'sourceUnavailable': 'source_unavailable',
-                  'targetCapacity': 'target_capacity',
-                  'ready': 'ready',
-                  'preparing': 'preparing',
-                  'releasing': 'releasing',
-                  'capacityObservedTime': 'capacity_observed_time',
-                  'currentError': 'current_error'},
- 'WarmPoolCreateResult': {'code': 'code',
-                          'message': 'message',
-                          'requestId': 'request_id',
-                          'warmPool': 'warm_pool'},
- 'WarmPoolConfigInfo': {'teamId': 'team_id',
-                        'templateId': 'template_id',
-                        'capacityPolicy': 'capacity_policy',
-                        'deleting': 'deleting'},
- 'WarmPoolPage': {'requestId': 'request_id',
-                  'code': 'code',
-                  'message': 'message',
-                  'warmPools': 'warm_pools',
-                  'maxResults': 'max_results',
-                  'nextToken': 'next_token'},
- 'TemplateCacheGetResult': {'code': 'code',
-                            'message': 'message',
-                            'requestId': 'request_id',
-                            'templateCache': 'template_cache'},
- 'WarmPoolGetResult': {'code': 'code',
-                       'message': 'message',
-                       'requestId': 'request_id',
-                       'warmPool': 'warm_pool'},
- 'WarmPoolUpdateResult': {'code': 'code',
-                          'message': 'message',
-                          'requestId': 'request_id',
-                          'warmPool': 'warm_pool'},
  'SnapshotInfoResourceTagsItem': {'tagKey': 'tag_key', 'tagValue': 'tag_value'},
  'SnapshotInfo': {'snapshotId': 'snapshot_id',
                   'name': 'name',
@@ -1397,10 +1207,6 @@ __all__ = ['AgenticBucketVolumeConfig',
  'TemplateBuildConfig',
  'TemplateBuildStepOptions',
  'TemplateBuildUpdateConfig',
- 'TemplateCacheCreateResult',
- 'TemplateCacheGetResult',
- 'TemplateCacheInfo',
- 'TemplateCachePage',
  'TemplateCreateResult',
  'TemplateGetResult',
  'TemplateInfo',
@@ -1417,14 +1223,4 @@ __all__ = ['AgenticBucketVolumeConfig',
  'VolumeInfoVpcConfig',
  'VolumePage',
  'VolumeUpdateResult',
- 'VpcConfig',
- 'WarmPoolCapacityPolicyInfo',
- 'WarmPoolCapacityPolicyOptions',
- 'WarmPoolConfigInfo',
- 'WarmPoolCreateResult',
- 'WarmPoolGetResult',
- 'WarmPoolInfo',
- 'WarmPoolPage',
- 'WarmPoolScheduledPolicyInfo',
- 'WarmPoolScheduledPolicyOptions',
- 'WarmPoolUpdateResult']
+ 'VpcConfig']

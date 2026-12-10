@@ -178,7 +178,7 @@ def test_public_operation_reaches_its_signed_route(case, use_async, gateway, mon
 
 @pytest.mark.parametrize("action", [
     "CreateApiKey", "CreateTeam", "CreateSandbox", "ConnectSandbox", "CreateTemplate",
-    "CreateTemplateCache", "CreateWarmPool", "CreateSnapshot", "CreateVolume",
+    "CreateSnapshot", "CreateVolume",
 ])
 @pytest.mark.parametrize("use_async", [False, True], ids=["sync", "async"])
 def test_created_response_returns_same_resource_and_original_status(action, use_async, gateway, monkeypatch):

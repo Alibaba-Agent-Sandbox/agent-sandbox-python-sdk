@@ -115,10 +115,6 @@ class AgentSandbox:
     AsyncVolume: type[resources.AsyncVolume]
     Snapshot: type[resources.Snapshot]
     AsyncSnapshot: type[resources.AsyncSnapshot]
-    WarmPool: type[resources.WarmPool]
-    AsyncWarmPool: type[resources.AsyncWarmPool]
-    TemplateCache: type[resources.TemplateCache]
-    AsyncTemplateCache: type[resources.AsyncTemplateCache]
 
     def __init__(
         self, *, endpoint: str, credential: Optional[CredentialClient] = None,

@@ -158,7 +158,6 @@ def test_strict_response_and_authorized_extensions():
         ok({"code": "OK", "message": "ok", "requestId": "request-1",
             "sandbox": {"sandboxId": "s"}}),
         ok(envelope(team={"teamId": "real", "team_id": "untrusted", "newField": 4})),
-        (202, {}, {"code": "200", "message": "accepted", "requestId": "202-result"}),
         ok(None), ok(envelope()),
     )
     with pytest.raises(CloudResponseContractError) as err:
@@ -168,8 +167,6 @@ def test_strict_response_and_authorized_extensions():
     team = client.Team.get_info("t").team
     assert team.team_id == "real"
     assert team.extra_fields == {"team_id": "untrusted", "newField": 4}
-    accepted = client.WarmPool.delete("tpl", team_id="t")
-    assert accepted.api_metadata.status_code == 202 and accepted.request_id == "202-result"
     with pytest.raises(CloudResponseContractError):
         client.Template.delete("tpl", team_id="t")
     assert isinstance(client.Template.delete("tpl", team_id="t"), models.OperationSuccessResult)

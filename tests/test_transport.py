@@ -139,14 +139,14 @@ def test_distinct_empty_bodies_and_no_automatic_redirect(listener):
     replies.extend([
         (307, {"Location": endpoint + "/second-service"}, b""),
         (200, {}, b"null"),
-        (202, {}, b'{"requestId":"accepted"}'),
+        (200, {}, b'{"requestId":"deleted"}'),
     ])
     first = invoke(transport, "UpdateApiKey", path={"teamId": "t", "apiKeyId": "a"})
     second = invoke(transport, "UpdateApiKey", path={"teamId": "t", "apiKeyId": "a"}, body={})
-    third = invoke(transport, "DeleteWarmPool", path={"teamId": "t", "templateId": "b"})
+    third = invoke(transport, "DeleteTemplate", path={"teamId": "t", "templateId": "b"})
     assert first[0] == 307 and first[2] is UNSET
     assert second[2] is None
-    assert third[0] == 202 and third[2] == {"requestId": "accepted"}
+    assert third[0] == 200 and third[2] == {"requestId": "deleted"}
     assert [c[3] for c in captures] == [b"", b"{}", b""]
     for request in captures:
         check_signature(request)

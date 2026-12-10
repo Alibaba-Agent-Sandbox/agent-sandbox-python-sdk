@@ -46,15 +46,6 @@ EXAMPLES = {
     "GetTemplate": "team_id=team_id, template_id=template_id",
     "UpdateTemplate": 'team_id=team_id, template_id=template_id, qos="default"',
     "DeleteTemplate": "team_id=team_id, template_id=template_id",
-    "CreateTemplateCache": "team_id=team_id, template_id=template_id",
-    "ListTemplateCache": "team_id=team_id, max_results=20",
-    "DescribeTemplateCache": "team_id=team_id, template_id=template_id",
-    "DeleteTemplateCache": "team_id=team_id, template_id=template_id",
-    "CreateWarmPool": 'team_id=team_id, template_id=template_id, capacity_policy={"min_ready_sandboxes": 1}',
-    "ListWarmPools": "team_id=team_id, max_results=20",
-    "DescribeWarmPool": "team_id=team_id, template_id=template_id",
-    "UpdateWarmPool": 'team_id=team_id, template_id=template_id, capacity_policy={"min_ready_sandboxes": 0}',
-    "DeleteWarmPool": "team_id=team_id, template_id=template_id",
     "CreateSnapshot": 'team_id=team_id, sandbox_id=sandbox_id, name="reports-before-update"',
     "ListSnapshots": "team_id=team_id, max_results=20",
     "GetSnapshot": "team_id=team_id, snapshot_id=snapshot_id",
@@ -70,14 +61,14 @@ READ = {
     "ApiKey": "result.api_key.api_key_id",
     "Sandbox": "result.sandbox_id, result.state",
     "Snapshot": "result.snapshot.snapshot_id", "Team": "result.team.team_id, result.team.name",
-    "Template": "result.template.template_id, result.template.status.state", "TemplateCache": "result.template_cache.status",
-    "Volume": "result.volume.volume_id", "WarmPool": "result.warm_pool.template_id",
+    "Template": "result.template.template_id, result.template.status.state",
+    "Volume": "result.volume.volume_id",
     "Quota": "result.quota.cpu",
 }
 ROW = {
     "ApiKey": "api_key_id", "Snapshot": "snapshot_id",
-    "Team": "name", "Template": "template_id", "TemplateCache": "status",
-    "Volume": "volume_id", "WarmPool": "template_id", "Quota": "tag_value", "Sandbox": "sandbox_id",
+    "Team": "name", "Template": "template_id",
+    "Volume": "volume_id", "Quota": "tag_value", "Sandbox": "sandbox_id",
 }
 
 # The shipped specification retains types and constraints. Explanations below use
@@ -88,7 +79,6 @@ OUTPUT_MEANING = {
     "team": "团队信息", "teams": "本页团队", "api_key": "API Key 信息", "api_keys": "本页 API Key",
     "quota": "配置的配额", "quotas": "本页配额", "usage": "当前已使用的配额",
     "sandbox": "实例连接信息", "sandboxes": "本页实例", "template": "模板信息", "templates": "本页模板",
-    "template_cache": "模板缓存", "template_caches": "本页模板缓存", "warm_pool": "预热池", "warm_pools": "本页预热池",
     "snapshot": "快照信息", "snapshots": "本页快照", "volume": "存储卷", "volumes": "本页存储卷",
     "name": "名称", "description": "描述", "state": "状态", "status": "当前状态", "status_reason": "状态原因",
     "user_id": "用户 ID", "username": "用户名", "team_id": "团队 ID", "team_name": "团队名称",
@@ -121,12 +111,6 @@ OUTPUT_MEANING = {
     "start_command": "启动命令", "ready_command": "就绪检查命令", "steps": "按顺序执行的构建步骤",
     "type": "步骤类型", "args": "步骤参数", "install_storage_clients": "是否安装存储客户端",
     "reason": "状态原因", "step": "对应步骤", "finished_at": "构建完成时间（UTC）。只在就绪、更新失败或首次构建失败且已记录时间时返回", "template_type": "模板类型",
-    "image_digest": "镜像摘要", "image_size_mb": "镜像大小（MB）", "progress": "缓存进度", "ready_time": "就绪时间",
-    "capacity_policy": "容量策略", "min_ready_sandboxes": "至少保留的就绪实例数", "scheduled_policies": "定时容量策略",
-    "schedule_expression": "调度表达式", "start_time": "开始时间", "end_time": "结束时间", "time_zone": "时区",
-    "target": "定时策略的目标容量", "deleting": "是否正在删除", "source_unavailable": "模板来源是否不可用",
-    "target_capacity": "目标预热实例数", "ready": "已就绪的实例数", "preparing": "准备中的实例数",
-    "releasing": "释放中的实例数", "capacity_observed_time": "最近一次统计容量的时间", "current_error": "当前错误信息",
     "tag": "快照标签", "cpu_count": "快照的 CPU 核数", "memory_mb": "快照的内存容量", "source_sandbox_id": "源实例 ID",
     "volume_id": "存储卷 ID", "storage_class": "存储类型", "oss_volume_config": "OSS 卷配置",
     "agentic_fs_volume_config": "AgenticFS 卷配置", "juice_fs_volume_config": "JuiceFS 卷配置",
@@ -489,11 +473,6 @@ def return_table(action, returns, schema, writer):
     if action in PROJECTIONS:
         for wire in ("code", "message", "requestId"):
             rows.append((f'result.api_metadata.envelope_fields["{wire}"]', "str", "必返", OUTPUT_MEANING[snake(wire)]))
-    if action == "DeleteWarmPool":
-        rows.extend([
-            ('result.api_metadata.headers.get("retry-after")', "str 或 None", "响应头可缺", "建议再次查询前等待的秒数"),
-            ('result.api_metadata.headers.get("location")', "str 或 None", "响应头可缺", "查询删除进度的预热池地址"),
-        ])
     return [
         "", "**出参**　" + label, "", "| 字段 | Python 类型 | 返回情况 | 含义 |", "| --- | --- | --- | --- |",
         *[f"| `{path}` | `{kind.replace(' 或 ', '` 或 `').replace(' / ', '` / `')}` | {condition} | {meaning} |"
@@ -539,7 +518,7 @@ client = AgentSandbox(endpoint=os.environ["SANDBOX_POP_ENDPOINT"])
 
 出参表使用 Python 属性名。`可缺` 表示缺少该字段时读取为 `UNSET`，标明“缺值时为 None”的字段直接返回 `None`。嵌套字段的返回情况以父对象有值为前提，`[]` 表示列表中的一项。资源和列表项也可通过 `api_metadata`、`extra_fields` 读取响应信息和其他字段。"""]
     used = set()
-    groups = ["Team", "ApiKey", "Quota", "Sandbox", "Template", "Snapshot", "Volume", "TemplateCache", "WarmPool"]
+    groups = ["Team", "ApiKey", "Quota", "Sandbox", "Template", "Snapshot", "Volume"]
     for resource in groups:
         lines.extend(["", f"## {resource}"])
         for action, args in EXAMPLES.items():

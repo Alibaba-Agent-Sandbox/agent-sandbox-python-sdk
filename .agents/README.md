@@ -2,6 +2,7 @@
 
 | Task | Current entry |
 | --- | --- |
+| Control resources in this release | [Scope and verification criteria](notes/implemented/feature/2026-12-10-sdk-control-scope.md) |
 | Preview list filters in the Python upgrade guide | [Migration guide correction](notes/implemented/process/2026-12-10-list-filter-upgrade-guide.md) |
 | Regional envd streams on the target SDK | [Decision and regression coverage](notes/implemented/feature/2026-12-10-regional-envd-streams.md) |
 | Regional SDK fields when upgrading | [Decision](notes/implemented/process/2026-12-10-regional-fields-migration.md) |

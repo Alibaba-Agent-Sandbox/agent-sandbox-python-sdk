@@ -103,8 +103,6 @@ class Calls:
                 "Quota.get_info": {"ResourceQuotaNotFound", "QuotaNotFound"},
                 "Snapshot.get_info": {"SnapshotNotFound"},
                 "Volume.get_info": {"VolumeNotFound"},
-                "WarmPool.get_info": {"WarmPoolNotFound"},
-                "TemplateCache.get_info": {"TemplateCacheNotFound"},
                 "Template.get_info": {"TemplateNotFound", "ResourceNotFound.Template"},
             }
             missing = code in not_found.get(method, set())
@@ -112,10 +110,6 @@ class Calls:
             verdict = "CLOUD_ERROR"
             if want_missing and self.absent:
                 verdict = "NEGATIVE_NOT_FOUND" if stage == "absent-fixture" else "CONFIRMED_ABSENT"
-            if stage == "known-template-read" and self.absent and method in {"TemplateCache.get_info", "WarmPool.get_info"}:
-                verdict = "RESOURCE_NOT_CONFIGURED"
-            if stage == "absent-fixture" and method == "TemplateCache.get_info" and code == "TemplateNotFound" and status == 404:
-                verdict = "NEGATIVE_MISSING_TEMPLATE"
             self.record(method, verdict, stage, http=status, code=code)
         except Exception as exc:
             self.record(method, "ASSERTION_OR_CLIENT_ERROR", stage, error=type(exc).__name__,
@@ -143,8 +137,6 @@ async def reads(calls):
         ("ApiKey", "api_key", "api_key_id", True),
         ("Volume", "volume", "volume_id", True),
         ("Snapshot", "snapshot", "snapshot_id", True),
-        ("TemplateCache", "template_cache", "template_id", True),
-        ("WarmPool", "warm_pool", "template_id", True),
         ("Template", "template", "template_id", True),
         ("Sandbox", None, "sandbox_id", True),
     ):
@@ -170,13 +162,12 @@ async def reads(calls):
             await calls.call(group + ".get_info", check=same_identity, **scope, **{key: identity})
 
     if template_id:
-        for group, field in (("Template", "template"), ("TemplateCache", "template_cache"), ("WarmPool", "warm_pool")):
-            def same_template(result):
-                item = getattr(result, field)
-                require(item.template_id == template_id and getattr(item, "team_id", UNSET) in (team_id, UNSET))
+        def same_template(result):
+            item = result.template
+            require(item.template_id == template_id and item.team_id in (team_id, UNSET))
 
-            await calls.call(group + ".get_info", stage="known-template-read", team_id=team_id,
-                             template_id=template_id, check=same_template)
+        await calls.call("Template.get_info", stage="known-template-read", team_id=team_id,
+                         template_id=template_id, check=same_template)
 
 
 async def verify_absent(calls, method, **arguments):
