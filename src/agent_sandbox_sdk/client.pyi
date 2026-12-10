@@ -112,8 +112,4 @@ class AgentSandbox:
     AsyncVolume: type[resources.AsyncVolume]
     Snapshot: type[resources.Snapshot]
     AsyncSnapshot: type[resources.AsyncSnapshot]
-    WarmPool: type[resources.WarmPool]
-    AsyncWarmPool: type[resources.AsyncWarmPool]
-    TemplateCache: type[resources.TemplateCache]
-    AsyncTemplateCache: type[resources.AsyncTemplateCache]
     def __init__(self, *, endpoint: str, credential: Optional[CredentialClient]=..., request_timeout: Optional[float]=..., api_headers: Optional[dict[str, str]]=...) -> None: ...

@@ -19,7 +19,7 @@ from alibabacloud_credentials.models import Config
 from agent_sandbox_sdk import AgentSandbox, CloudApiError, CloudResponseContractError, UNSET
 from agent_sandbox_sdk import models
 from agent_sandbox_sdk._control import _result
-from agent_sandbox_sdk._schema_data import OPERATIONS
+from agent_sandbox_sdk._schema_data import OPERATIONS, SCHEMAS
 
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -46,7 +46,7 @@ def controls():
     for path, item in SPEC["paths"].items():
         for method, op in item.items():
             if (method != "parameters" and op.get("x-sandbox-sdk-expose", True)
-                    and "CustomDomain" not in op["tags"]):
+                    and op["tags"][0] not in {"CustomDomain", "TemplateCache", "WarmPool"}):
                 yield path, method, op, item.get("parameters", [])
 
 
@@ -104,11 +104,13 @@ def test_native_pop_operations_have_no_sdk_route_resource_or_public_model():
     stub = files("agent_sandbox_sdk").joinpath("client.pyi").read_text(encoding="utf-8")
     typed_resources = set(re.findall(r"^    (\w+): type\[", stub, re.MULTILINE))
     assert typed_resources == {name for name, value in vars(client).items() if isinstance(value, type)}
-    for name in ("CustomDomain", "Metric", "Metrics", "ResourceUsage", "ResourceGroup", "ResourceTag"):
+    for name in ("CustomDomain", "Metric", "Metrics", "ResourceUsage", "ResourceGroup", "ResourceTag",
+                 "TemplateCache", "WarmPool"):
         for prefix in ("", "Async"):
             assert not hasattr(client, prefix + name)
             assert prefix + name not in annotations
-    assert not any(name.startswith("CustomDomain") for name in dir(models))
+    assert not any(name.startswith(("CustomDomain", "WarmPool", "TemplateCache")) for name in dir(models))
+    assert not any("WarmPool" in name or "TemplateCache" in name for name in SCHEMAS["Target"])
 
 
 def test_nested_presence_and_read_side_state_use_target_models():
@@ -141,41 +143,27 @@ def test_juicefs_volume_token_is_required_only_when_writing():
 
 
 @pytest.mark.parametrize("use_async", [False, True], ids=["sync", "async"])
-def test_accepted_and_failed_requests_expose_declared_headers_without_replay(use_async):
+def test_sandbox_errors_expose_declared_headers_without_replay(use_async):
     operations = {op["operationId"]: op for _, _, op, _ in controls()}
     for op in operations.values():
         if op["tags"] == ["Sandbox"]:
             assert "Retry-After" in op["responses"]["429"]["headers"]
-        if op["tags"] in (["Sandbox"], ["WarmPool"]):
             assert "Retry-After" in op["responses"]["503"]["headers"]
-    accepted = operations["DeleteWarmPool"]["responses"]["202"]["headers"]
-    assert {name: field["schema"] for name, field in accepted.items()} == {
-        "Retry-After": {"type": "string"}, "Location": {"type": "string"},
-    }
-
-    location = "/pop/2026-12-15/teams/t/warmPools/template"
-    replies = {
-        "DeleteWarmPool": (202, {"Retry-After": "2", "Location": location}, "200"),
-        "GetSandbox": (429, {"Retry-After": "7"}, "Throttling"),
-        "DescribeWarmPool": (503, {"Retry-After": "9"}, "ServiceUnavailable"),
-    }
+    replies = iter([(429, "7", "Throttling"), (503, "9", "ServiceUnavailable")])
     received = []
 
     class Handler(BaseHTTPRequestHandler):
-        def respond(self):
+        def do_GET(self):
             action = self.headers["x-acs-action"]
             received.append(action)
-            status, headers, code = replies[action]
+            status, wait, code = next(replies)
             data = json.dumps({"code": code, "message": "test", "requestId": "test"}).encode()
             self.send_response(status)
-            for name, value in headers.items():
-                self.send_header(name, value)
+            self.send_header("Retry-After", wait)
             self.send_header("Content-Type", "application/json")
             self.send_header("Content-Length", str(len(data)))
             self.end_headers()
             self.wfile.write(data)
-
-        do_DELETE = do_GET = respond
 
         def log_message(self, *args):
             pass
@@ -190,21 +178,10 @@ def test_accepted_and_failed_requests_expose_declared_headers_without_replay(use
             )
 
             async def exercise():
-                def call(resource, method, **args):
-                    bound = getattr(client, ("Async" if use_async else "") + resource)
-                    return getattr(bound, method)(team_id="t", **args)
-
-                result = call("WarmPool", "delete", template_id="template")
-                if use_async:
-                    result = await result
-                assert result.api_metadata.headers["retry-after"] == "2"
-                assert result.api_metadata.headers["location"] == location
-                for resource, args, status, wait in (
-                    ("Sandbox", {"sandbox_id": "s"}, 429, "7"),
-                    ("WarmPool", {"template_id": "template"}, 503, "9"),
-                ):
+                resource = client.AsyncSandbox if use_async else client.Sandbox
+                for status, wait in ((429, "7"), (503, "9")):
                     with pytest.raises(CloudApiError) as error:
-                        result = call(resource, "get_info", **args)
+                        result = resource.get_info("s", team_id="t")
                         if use_async:
                             await result
                     assert error.value.status_code == status
@@ -214,4 +191,4 @@ def test_accepted_and_failed_requests_expose_declared_headers_without_replay(use
         finally:
             server.shutdown()
             worker.join()
-    assert received == ["DeleteWarmPool", "GetSandbox", "DescribeWarmPool"]
+    assert received == ["GetSandbox", "GetSandbox"]

@@ -120,11 +120,11 @@ def test_configured_template_is_read_even_when_no_items_are_listed(monkeypatch):
             seen.append(method)
             assert args["team_id"] == "team" and args["template_id"] == "expected"
             row = SimpleNamespace(template_id="expected", team_id="team")
-            args["check"](SimpleNamespace(template=row, template_cache=row, warm_pool=row))
+            args["check"](SimpleNamespace(template=row))
         return []
 
     asyncio.run(probe.reads(SimpleNamespace(call=call)))
-    assert seen == ["Template.get_info", "TemplateCache.get_info", "WarmPool.get_info"]
+    assert seen == ["Template.get_info"]
 
 
 def test_template_waits_for_ready_update_and_confirms_cleanup(monkeypatch):

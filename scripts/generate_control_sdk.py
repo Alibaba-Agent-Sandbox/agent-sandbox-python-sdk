@@ -31,11 +31,11 @@ VERBS = {"Create": "create", "Update": "update", "List": "list", "Get": "get_inf
 # team_id when it scopes a child resource.
 POSITIONAL = {
     "CreateSandbox": "template_id", "CreateTemplate": "name", "CreateSnapshot": "sandbox_id",
-    "CreateVolume": "name", "CreateWarmPool": "template_id",
+    "CreateVolume": "name",
 }
 RESOURCE_ID = {"Team": "team_id", "Sandbox": "sandbox_id", "ApiKey": "api_key_id",
                "Template": "template_id", "Volume": "volume_id",
-               "WarmPool": "template_id", "TemplateCache": "template_id", "Snapshot": "snapshot_id"}
+               "Snapshot": "snapshot_id"}
 PROJECTIONS = {"GetSandbox": ("sandbox", "SandboxInfo"), "UpdateSandbox": ("sandbox", "SandboxInfo"),
                "AllocateSandboxL4Endpoint": ("endpoint", "L4EndpointInfo")}
 # The response payload and list entries use the same canonical resource model. Envelopes
@@ -45,8 +45,7 @@ OUTPUT_NAMES = {
     "L4Endpoint": "L4EndpointInfo", "PublicTemplate": "TemplateInfo",
     "ApiKey": "ApiKeyInfo", "E2BTeam": "TeamInfo", "E2BSnapshot": "SnapshotInfo",
     "E2BVolume": "VolumeInfo",
-    "PublicTemplateCache": "TemplateCacheInfo", "PublicWarmPool": "WarmPoolInfo",
-    "PublicWarmPoolConfig": "WarmPoolConfigInfo", "Quota": "QuotaInfo", "QuotaUsage": "QuotaUsageInfo",
+    "Quota": "QuotaInfo", "QuotaUsage": "QuotaUsageInfo",
     "Tag": "ResourceTagInfo", "SandboxNetwork": "SandboxNetworkInfo",
 }
 INPUT_NAMES = {
@@ -59,8 +58,6 @@ INPUT_NAMES = {
     "CreateTemplateRuntimeConfig": "TemplateRuntimeConfig",
     "PublicUpdateTemplateBuildConfig": "TemplateBuildUpdateConfig",
     "PublicUpdateTemplateRuntimeConfig": "TemplateRuntimeUpdateConfig",
-    "WarmPoolCapacityPolicyInput": "WarmPoolCapacityPolicyOptions",
-    "WarmPoolScheduledPolicyInput": "WarmPoolScheduledPolicyOptions",
     "AgenticBucketVolumeConfig": "AgenticBucketVolumeConfig", "AgenticFSVolumeConfig": "AgenticFSVolumeConfig",
     "JuiceFSVolumeConfig": "JuiceFSVolumeConfig", "OSSVolumeConfig": "OSSVolumeConfig",
 }
@@ -396,8 +393,7 @@ def compile_sdk(contract):
                 fn = callable_ast(method, args, positional, returns_type, bool(prefix), bool(items))
                 classes[prefix + resource].append((action, fn))
 
-    # Keep the whole 57-operation projection for review. The wheel needs only
-    # definitions reachable from public operations, including their nested types.
+    # The wheel needs only definitions reachable from public operations, including nested types.
     referenced = set()
 
     def visit(node):

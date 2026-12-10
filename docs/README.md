@@ -64,7 +64,7 @@ except CloudApiError as exc:
 
 ## 参数与错误
 
-使用 `client.Sandbox` 和 `client.Template` 管理实例和模板。`Team`、`ApiKey` 和 `Quota` 分别管理团队、团队凭据和配额。`Volume`、`Snapshot`、`TemplateCache` 和 `WarmPool` 分别管理存储卷、快照、模板缓存和预热池。每组都提供对应的 `Async` 入口。[逐方法参数和返回值](control.md)
+使用 `client.Sandbox` 和 `client.Template` 管理实例和模板。`Team`、`ApiKey` 和 `Quota` 分别管理团队、团队凭据和配额。`Volume` 和 `Snapshot` 分别管理存储卷和快照。每组都提供对应的 `Async` 入口。[逐方法参数和返回值](control.md)
 
 参数使用下划线命名，如 `team_id`、`template_id`。只有标注可为空的参数才接受 `None`。每次调用可用 `request_timeout` 设置超时秒数，用 `api_headers` 添加请求头。
 
