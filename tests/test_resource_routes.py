@@ -303,3 +303,34 @@ def test_request_local_combinations_fail_before_sending_and_preserve_valid_value
     assert json.loads(captures[-1][3]) == {"internalPort": 8100, "protocol": "TcP"}
     call(quota.update, team_id="t", scaling_cpu_per_minute=-1)
     assert json.loads(captures[-1][3]) == {"scalingCpuPerMinute": -1}
+
+
+@pytest.mark.parametrize("use_async", [False, True], ids=["sync", "async"])
+@pytest.mark.parametrize("wire_id", [None, "", " \t", "actual-body-id"])
+def test_snapshot_list_and_detail_read_the_same_valid_id_as_response_metadata(gateway, monkeypatch, use_async, wire_id):
+    client, captures = gateway
+    start = len(captures)
+    for action in ("ListSnapshots", "GetSnapshot"):
+        case = CASES_BY_ACTION[action]
+        example = RESULTS[case["response"]]
+        payload = {**example["payload"], "requestId": wire_id, "success": True, "httpStatusCode": 201}
+        if action == "ListSnapshots":
+            payload["totalCount"] = 11
+        monkeypatch.setitem(example, "payload", payload)
+
+    async def invoke():
+        service = client.AsyncSnapshot if use_async else client.Snapshot
+        pages = service.list(team_id="t")
+        items = await pages.next_items() if use_async else pages.next_items()
+        info = service.get_info("snap", team_id="t")
+        info = await info if use_async else info
+        assert items[0].snapshot_id == info.snapshot.snapshot_id == "snap"
+        assert pages.last_result.total_count == 11
+        for result in (pages.last_result, info):
+            assert result.request_id == result.api_metadata.request_id == (wire_id if wire_id and wire_id.strip() else "header-request")
+            assert result.api_metadata.envelope_fields["success"] is True
+            assert result.api_metadata.envelope_fields["httpStatusCode"] == 201
+            assert result.api_metadata.status_code == 200
+
+    asyncio.run(invoke())
+    assert [headers["x-acs-action"] for _, _, headers, _ in captures[start:]] == ["ListSnapshots", "GetSnapshot"]
