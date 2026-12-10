@@ -11,7 +11,7 @@ from . import _models as models
 from . import _preview_templates
 from ._common import UNSET
 from ._control import CloudApiError, CloudResponseContractError, validate_native_request
-from ._profile_operations import TemplateOperationIncomplete, _DeadlineExceeded, _failure, _profile, _run_sync, _was_rejected
+from ._profile_operations import TemplateOperationError, _DeadlineExceeded, _failure, _profile, _run_sync, _was_rejected
 from ._template_sizes import Size, check_fixed_size, cpu_count, looks_managed, memory_mb, physical_names, profile_sizes, selected_size
 from ._transport import PreviewUnsupportedError, _CredentialLookupFailed, _MissingSigningCredential
 
@@ -162,21 +162,21 @@ async def _create(ctx, options):
         member.update(template_id=result.template.template_id, operation_state="done")
         return result
 
-    def incomplete():
-        return TemplateOperationIncomplete(ctx, family, members)
+    def operation_error():
+        return TemplateOperationError(members[0]["template_id"] or None)
 
     try:
         first = await create_member(0)
     except (asyncio.CancelledError, KeyboardInterrupt) as exc:
-        raise incomplete() from exc
+        raise operation_error() from exc
     except Exception as exc:
         if _was_rejected(exc) or isinstance(exc, _DeadlineExceeded):
             raise
-        raise incomplete() from exc
+        raise operation_error() from exc
 
     failure = None
-    for start in range(1, len(members), 3):
-        indices = range(start, min(start + 3, len(members)))
+    if len(members) > 1:
+        indices = range(1, len(members))
         try:
             if ctx.asynchronous:
                 results = await asyncio.gather(*(create_member(i) for i in indices), return_exceptions=True)
@@ -185,15 +185,13 @@ async def _create(ctx, options):
                     futures = [pool.submit(_run_sync, create_member(i)) for i in indices]
                 results = [future.exception() for future in futures]
         except (asyncio.CancelledError, KeyboardInterrupt) as exc:
-            raise incomplete() from exc
+            raise operation_error() from exc
         failure = next((r for r in results if isinstance(r, BaseException)), None)
-        if failure is not None:
-            break
     if failure is None:
         return replace(first, template=replace(first.template, name=family.name,
                                                profiles=[_profile(m) for m in members]))
     if isinstance(failure, (asyncio.CancelledError, KeyboardInterrupt)):
-        raise incomplete() from failure
+        raise operation_error() from failure
 
     # Only successful create receipts authorize a compensating delete.
     for member in [*members[1:], members[0]]:
@@ -209,13 +207,13 @@ async def _create(ctx, options):
         except (asyncio.CancelledError, KeyboardInterrupt) as exc:
             member["cleanup_state"] = "unknown"
             member["cleanup_error"] = _failure(exc)
-            raise incomplete() from exc
+            raise operation_error() from exc
         except Exception as exc:
             member["cleanup_state"] = "failed" if _was_rejected(exc) else "unknown"
             member["cleanup_error"] = _failure(exc)
         else:
             member["cleanup_state"] = "done"
-    raise incomplete() from failure
+    raise operation_error() from failure
 
 
 def _observed_members(family, rows, state):
@@ -234,12 +232,14 @@ async def _details(ctx, family, anchor, *, action):
     members = _observed_members(family, rows, "done" if action in ("GetTemplate", "ListSandboxes") else "pending")
     for member in members:
         if member["cloud_name"] in conflicts:
-            member.update(operation_state="failed", error=models.TemplateProfileErrorInfo(code="TemplateIdentityConflict"))
+            member.update(operation_state="failed", error={"code": "TemplateIdentityConflict"})
     if conflicts:
-        raise TemplateOperationIncomplete(ctx, family, members)
+        raise TemplateOperationError(members[0]["template_id"] or None)
     default = rows.get(family.names[0])
     if default is None:
-        raise TemplateOperationIncomplete(ctx, family, members)
+        raise TemplateOperationError(members[0]["template_id"] or None)
+    if action == "GetTemplate" and any(member["operation_state"] == "missing" for member in members):
+        raise TemplateOperationError(members[0]["template_id"] or None)
     if action != "GetTemplate":
         return None, members
     if default.template_id != anchor.template.template_id:
@@ -288,7 +288,7 @@ async def _template(ctx, action, options):
         validate_native_request(action, wire["path"], wire["query"], wire["body"])
     missing = any(member["operation_state"] == "missing" for member in members)
     if updating and missing:
-        raise TemplateOperationIncomplete(ctx, family, members)
+        raise TemplateOperationError(members[0]["template_id"] or None)
     indices = range(len(members)) if updating else [*range(1, len(members)), 0]
     first_result = None
     for index in indices:
@@ -296,18 +296,17 @@ async def _template(ctx, action, options):
         if member["operation_state"] == "missing":
             continue
         if index == 0 and missing:
-            # Lists have no IDs for missing sizes. Keep the default available for inspection.
-            raise TemplateOperationIncomplete(ctx, family, members)
+            raise TemplateOperationError(members[0]["template_id"] or None)
         try:
             result = await ctx.write(action, member["template_id"], body)
         except _DeadlineExceeded as exc:
-            raise TemplateOperationIncomplete(ctx, family, members) from exc
+            raise TemplateOperationError(members[0]["template_id"] or None) from exc
         except (asyncio.CancelledError, KeyboardInterrupt) as exc:
             member.update(operation_state="unknown", error=_failure(exc))
-            raise TemplateOperationIncomplete(ctx, family, members) from exc
+            raise TemplateOperationError(members[0]["template_id"] or None) from exc
         except Exception as exc:
             member.update(operation_state="failed" if _was_rejected(exc) else "unknown", error=_failure(exc))
-            raise TemplateOperationIncomplete(ctx, family, members) from exc
+            raise TemplateOperationError(members[0]["template_id"] or None) from exc
         member["operation_state"] = "done"
         if index == 0:
             first_result = result
@@ -350,29 +349,21 @@ def _matches_user_tags(row, filters):
 async def _list_templates(ctx, options):
     query = dict(options["query"])
     size = query.get("maxResults", 20)
-    accepted, seen = [], {query.get("nextToken")}
-    while True:
-        query["maxResults"] = size - len(accepted)
-        page = await ctx.native("ListTemplates", {**options, "query": query})
-        for item in page.templates:
-            family = _marked(item)
-            if family is None:
-                accepted.append(item)
+    page = await ctx.native("ListTemplates", options)
+    accepted = []
+    for item in page.templates:
+        family = _marked(item)
+        if family is None:
+            accepted.append(item)
+            continue
+        if item.name != family.names[0]:
+            continue
+        if requested := query.get("resourceTags"):
+            rows, _ = await _members(ctx, family, item)
+            if len(rows) != len(family.sizes) or not all(_matches_user_tags(row, requested) for row in rows.values()):
                 continue
-            if item.name != family.names[0]:
-                continue
-            if requested := query.get("resourceTags"):
-                rows, _ = await _members(ctx, family, item)
-                if len(rows) != len(family.sizes) or not all(_matches_user_tags(row, requested) for row in rows.values()):
-                    continue
-            accepted.append(_public(item, family))
-        token = page.next_token
-        if token is UNSET or not token or len(accepted) == size:
-            return replace(page, templates=accepted, max_results=size)
-        if token in seen:
-            raise CloudResponseContractError("$.nextToken", page.api_metadata)
-        seen.add(token)
-        query["nextToken"] = token
+        accepted.append(_public(item, family))
+    return replace(page, templates=accepted, max_results=size)
 
 
 async def _list_sandboxes(ctx, options):
@@ -390,7 +381,7 @@ async def _list_sandboxes(ctx, options):
     else:
         _, members = await _details(ctx, family, anchor, action="ListSandboxes")
         if any(not m["template_id"] for m in members):
-            raise TemplateOperationIncomplete(ctx, family, members)
+            raise TemplateOperationError(members[0]["template_id"] or None)
         default, public_name = members[0]["template_id"], family.name
         names = {m["template_id"]: m["cloud_name"] for m in members if m["template_id"]}
         candidate_names = set(family.names) | {public_name}
@@ -462,7 +453,7 @@ async def _sandbox(ctx, action, options):
         member = rows.get(chosen_name)
         default_row = rows.get(default_name)
         if member is None or default_row is None:
-            raise TemplateOperationIncomplete(ctx, family, _observed_members(family, rows, "done"))
+            raise TemplateOperationError(default_row.template_id if default_row is not None else None)
         default = default_row.template_id
         public_name = family.name
     else:

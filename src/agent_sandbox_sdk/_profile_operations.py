@@ -18,29 +18,24 @@ from ._control import CloudApiError, CloudResponseContractError
 from ._transport import _CredentialLookupFailed, _MissingSigningCredential, _client_timeout
 
 
-class TemplateOperationIncomplete(Exception):
-    """Confirmed IDs and individual outcomes of a partial template operation."""
+class TemplateOperationError(Exception):
+    """A template operation failed. The original error is available as __cause__."""
 
-    def __init__(self, ctx, family, members):
-        self.team_id = ctx.team
-        self.endpoint = str(ctx.client._transport._endpoint)
-        self.name = family.name
-        self.creation_tag = family.key
-        self.members = tuple(_profile(member) for member in members)
-        self.template_id = members[0]["template_id"] or None
-        super().__init__(f"template {family.name!r}: the operation is incomplete")
+    def __init__(self, template_id=None):
+        self.template_id = template_id
+        super().__init__("template operation failed")
 
 
 def _profile(member, status=UNSET):
-    values = dict(member)
-    values["template_id"] = values["template_id"] or UNSET
-    return models.TemplateProfileInfo(**values, status=status)
+    return models.TemplateProfileInfo(
+        cpu=member["cpu"], memory_size=member["memory_size"], cloud_name=member["cloud_name"],
+        template_id=member["template_id"] or UNSET, status=status)
 
 
 def _failure(exc):
     if isinstance(exc, CloudApiError):
-        return models.TemplateProfileErrorInfo(code=exc.code, message=exc.message, request_id=exc.request_id)
-    return models.TemplateProfileErrorInfo(code=type(exc).__name__)
+        return {"code": exc.code, "message": exc.message, "request_id": exc.request_id}
+    return {"code": type(exc).__name__}
 
 
 def _was_rejected(exc):
