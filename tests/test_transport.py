@@ -10,9 +10,9 @@ import pytest
 from alibabacloud_credentials.client import Client as CredentialClient
 from alibabacloud_credentials.models import Config
 
-from agent_sandbox_sdk import _version
+from agent_sandbox_sdk import AgentSandbox
 from agent_sandbox_sdk._common import UNSET
-from agent_sandbox_sdk._transport import PreviewUnsupportedError, Transport
+from agent_sandbox_sdk._transport import Transport
 
 
 @pytest.fixture
@@ -85,17 +85,17 @@ def test_signed_native_request_preserves_path_body_and_service_error(listener, u
     replies.append((429, {"Retry-After": "5", "x-acs-request-id": "req"}, b'{"code":"Busy"}'))
     transport = Transport(endpoint, credential())
     status, headers, payload = invoke(
-        transport, "UpdateApiKey", path={"apiKeyID": "key/+ ?"}, body={"vpcBindings": None},
+        transport, "UpdateApiKey", path={"teamId": "t", "apiKeyId": "key/+ ?"}, body={"allowedVpcs": None},
         headers={"x-test": "accepted"}, use_async=use_async,
     )
     assert status == 429 and payload == {"code": "Busy"}
     assert headers["retry-after"] == "5" and headers["x-acs-request-id"] == "req"
     assert len(captures) == 1
     method, path, headers, body = captures[0]
-    assert (method, path) == ("PUT", "/pop/2026-08-20/api-keys/key%2F%2B%20%3F")
-    assert headers["x-acs-action"] == "UpdateApiKey" and headers["x-acs-version"] == "2026-08-20"
+    assert (method, path) == ("PATCH", "/pop/2026-12-15/teams/t/apiKeys/key%2F%2B%20%3F")
+    assert headers["x-acs-action"] == "UpdateApiKey" and headers["x-acs-version"] == "2026-12-15"
     assert headers["x-acs-security-token"] == "test-session-value"
-    assert body == b'{"vpcBindings":null}'
+    assert body == b'{"allowedVpcs":null}'
     check_signature(captures[0])
 
 
@@ -103,32 +103,31 @@ def test_signed_native_request_preserves_path_body_and_service_error(listener, u
 def test_snapshot_native_route_and_json_queries(listener, use_async):
     endpoint, replies, captures = listener
     replies.append((200, {}, b'{"snapshots":[]}'))
-    result = invoke(Transport(endpoint, credential()), "ListSnapshots", query={
-        "resourceTags": [{"key": "project", "value": "a+b c"}], "maxResults": 5,
+    result = invoke(Transport(endpoint, credential()), "ListSnapshots", path={"teamId": "t"}, query={
+        "resourceTags": [{"tagKey": "project", "tagValue": "a+b c"}], "maxResults": 5,
     }, use_async=use_async)
     assert result[2] == {"snapshots": []}
     _, path, _, body = captures[0]
-    assert urlsplit(path).path == "/pop/2026-08-20/snapshots" and body == b""
+    assert urlsplit(path).path == "/pop/2026-12-15/teams/t/snapshots" and body == b""
     query = parse_qs(urlsplit(path).query)
-    assert json.loads(query["resourceTags"][0]) == [{"key": "project", "value": "a+b c"}]
+    assert json.loads(query["resourceTags"][0]) == [{"tagKey": "project", "tagValue": "a+b c"}]
     assert query["maxResults"] == ["5"]
     check_signature(captures[0])
 
 
-def test_target_repeated_states_and_tags_signed_together(listener, monkeypatch):
-    monkeypatch.setattr(_version, "TARGET_API", True)
+def test_target_repeated_states_and_tags_signed_together(listener):
     endpoint, replies, captures = listener
     replies.append((200, {}, b'{"sandboxes":[]}'))
-    invoke(Transport(endpoint, credential()), "listSandboxesV2",
-           path={"teamID": "team/a"}, query={
-               "state": ["running", "paused"], "templateID": "a b",
-               "resourceTags": [{"key": "k", "value": "空格"}],
+    invoke(Transport(endpoint, credential()), "ListSandboxes",
+           path={"teamId": "team/a"}, query={
+               "state": ["running", "paused"], "templateId": "a b",
+               "resourceTags": [{"tagKey": "k", "tagValue": "空格"}],
            })
     _, path, _, body = captures[0]
-    assert urlsplit(path).path == "/pop/2026-08-20/teams/team%2Fa/sandboxes"
+    assert urlsplit(path).path == "/pop/2026-12-15/teams/team%2Fa/sandboxes"
     assert parse_qs(urlsplit(path).query) == {
-        "state": ["running", "paused"], "templateID": ["a b"],
-        "resourceTags": ['[{"key":"k","value":"空格"}]'],
+        "state": ["running", "paused"], "templateId": ["a b"],
+        "resourceTags": ['[{"tagKey":"k","tagValue":"空格"}]'],
     }
     assert body == b""
     check_signature(captures[0])
@@ -142,9 +141,9 @@ def test_distinct_empty_bodies_and_no_automatic_redirect(listener):
         (200, {}, b"null"),
         (202, {}, b'{"requestId":"accepted"}'),
     ])
-    first = invoke(transport, "UpdateApiKey", path={"apiKeyID": "a"})
-    second = invoke(transport, "UpdateApiKey", path={"apiKeyID": "a"}, body={})
-    third = invoke(transport, "DeleteWarmPool", path={"teamID": "t", "templateID": "b"})
+    first = invoke(transport, "UpdateApiKey", path={"teamId": "t", "apiKeyId": "a"})
+    second = invoke(transport, "UpdateApiKey", path={"teamId": "t", "apiKeyId": "a"}, body={})
+    third = invoke(transport, "DeleteWarmPool", path={"teamId": "t", "templateId": "b"})
     assert first[0] == 307 and first[2] is UNSET
     assert second[2] is None
     assert third[0] == 202 and third[2] == {"requestId": "accepted"}
@@ -153,19 +152,45 @@ def test_distinct_empty_bodies_and_no_automatic_redirect(listener):
         check_signature(request)
 
 
-def test_preview_rejects_incompatible_operations_before_authorizing_or_sending(listener, monkeypatch):
-    monkeypatch.setattr(_version, "TARGET_API", False)
-    endpoint, _, captures = listener
-    # This object cannot sign; a credential lookup here would fail the test.
-    transport = Transport(endpoint, object())
-    for operation in ("createSandbox", "listSandboxesV2", "getSandboxV2", "deleteSandbox",
-                      "updateSandbox", "pauseSandbox", "connectSandbox", "allocateSandboxL4Endpoint",
-                      "createTemplateV2", "listTemplatesV2", "deleteTemplateV2", "getTemplateV2",
-                      "updateTemplateV2"):
-        with pytest.raises(PreviewUnsupportedError) as error:
-            invoke(transport, operation)
-        assert error.value.operation_id == operation and error.value.reason
-    assert not captures
+@pytest.mark.parametrize("use_async", [False, True], ids=["sync", "async"])
+def test_public_key_update_preserves_each_source_representation_over_http(listener, use_async):
+    endpoint, replies, captures = listener
+    client = AgentSandbox(endpoint=endpoint, credential=credential())
+    resource = client.AsyncApiKey if use_async else client.ApiKey
+    cases = [
+        ({}, None),
+        ({"allowed_vpcs": None}, {"allowedVpcs": None}),
+        ({"ip_whitelist": None, "ip_blacklist": None}, {"ipWhitelist": None, "ipBlacklist": None}),
+        ({"ip_blacklist": []}, {"ipBlacklist": []}),
+        ({"allowed_vpcs": []}, {"allowedVpcs": []}),
+        ({"empty_body": True}, {}),
+    ]
+    success = b'{"code":"OK","message":"ok","requestId":"r","apiKey":{"apiKeyId":"k"}}'
+    for fields, expected in cases:
+        replies.append((200, {}, success))
+        call = resource.update("k", team_id="t", **fields)
+        result = asyncio.run(call) if use_async else call
+        assert result.api_key.api_key_id == "k"
+        verb, route, headers, content = captures[-1]
+        assert (verb, route) == ("PATCH", "/pop/2026-12-15/teams/t/apiKeys/k")
+        if expected is None:
+            assert content == b"" and "content-type" not in headers
+        else:
+            assert json.loads(content) == expected and headers.get_content_type() == "application/json"
+        check_signature(captures[-1])
+    with pytest.raises(ValueError, match="empty_body"):
+        call = resource.update("k", team_id="t", empty_body=True, allowed_vpcs=None)
+        if use_async:
+            asyncio.run(call)
+    assert len(captures) == len(cases)
+
+
+def test_nullable_cursor_is_omitted_from_signed_query(listener):
+    endpoint, replies, captures = listener
+    replies.append((200, {}, b'{"teams":[]}'))
+    invoke(Transport(endpoint, credential()), "ListTeams", query={"nextToken": None, "maxResults": 1})
+    assert urlsplit(captures[0][1]).query == "maxResults=1"
+    check_signature(captures[0])
 
 
 @pytest.mark.parametrize("endpoint", [

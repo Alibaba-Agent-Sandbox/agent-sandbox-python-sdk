@@ -1,6 +1,6 @@
 # SDK methods and envd routes
 
-Archived from `docs/data.md` at `35e9d14`. The table describes the protocol and method mapping for the pinned dependency.
+Archived from `docs/data.md` at `67cff67`. The table describes the protocol and method mapping for the pinned dependency. The earlier envd 0.5.2 file example and its original measurements are preserved in [the December 4 observations](2026-12-04-target-observations.json).
 
 ## envd 协议与 SDK 入口
 

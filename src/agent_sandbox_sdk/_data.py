@@ -3,13 +3,12 @@
 import re
 from dataclasses import dataclass
 from ipaddress import ip_address
-from typing import Generic, Mapping, Optional, TypeVar, Union
+from typing import Generic, Optional, TypeVar
 from urllib.parse import urlsplit
 
+import httpx
 from e2b import AsyncSandbox as NativeAsyncSandbox
 from e2b import Sandbox as NativeSandbox
-from e2b.api.client.models.sandbox import Sandbox as CurrentCreateResponse
-from e2b.api.client.models.sandbox_detail import SandboxDetail as CurrentDetailResponse
 from e2b.connection_config import ConnectionConfig
 from e2b.sandbox_async.commands.command import Commands as AsyncCommands
 from e2b.sandbox_async.commands.pty import Pty as AsyncPty
@@ -19,7 +18,6 @@ from e2b.sandbox_sync.commands.pty import Pty
 from e2b.sandbox_sync.filesystem.filesystem import Filesystem
 from packaging.version import InvalidVersion, Version
 
-from . import _version
 from ._models import SandboxConnectionInfo, SandboxConnectionResult
 
 
@@ -72,6 +70,48 @@ def _header_text(value: object) -> bool:
     )
 
 
+_DNS_LABEL = re.compile(r"[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?", re.ASCII | re.IGNORECASE)
+
+
+def regional_envd_origin(endpoint: httpx.URL, sandbox: SandboxConnectionInfo) -> Optional[str]:
+    """Only derive the standard instance route in the authenticated POP endpoint's region."""
+    labels = endpoint.host.split(".")
+    if (endpoint.scheme != "https" or endpoint.port is not None or len(labels) != 4
+            or labels[0] != "sandbox" or labels[2:] != ["aliyuncs", "com"]):
+        return None
+    region = labels[1]
+    if not _DNS_LABEL.fullmatch(region) or sandbox.domain not in (
+        f"{region}.e2b.fc.aliyuncs.com", f"{region}.sandbox.aliyuncs.com",
+    ):
+        return None
+    instance_label = f"{ConnectionConfig.envd_port}-{sandbox.sandbox_id}"
+    if not _DNS_LABEL.fullmatch(sandbox.sandbox_id) or not _DNS_LABEL.fullmatch(instance_label):
+        return None
+    return f"https://{instance_label}.{sandbox.domain}"
+
+
+def _health_version(response: httpx.Response) -> Optional[str]:
+    versions = response.headers.get_list("X-Envd-Version")
+    if not response.is_success or len(versions) != 1:
+        return None
+    reported = versions[0]
+    # The same hosted instance reports this build in /health and 0.6.1 at creation.
+    if reported == "0.6.1-microsandbox-20260602":
+        return "0.6.1"
+    if len(reported) > 128:
+        return None
+    try:
+        version = Version(reported)
+    except InvalidVersion:
+        return None
+    return reported if str(version) == reported and version.local is None else None
+
+
+def _health_timeout(request_timeout: Optional[float]) -> float:
+    # A best-effort read following a successful control write should always be bounded.
+    return min(request_timeout, 5.0) if request_timeout else 5.0
+
+
 def _check_routing(origin: Optional[str], direct: Optional[str], sandbox_id: str, domain: str) -> bool:
     """Recognize E2B port routes while permitting an explicitly trusted custom gateway."""
     if not _header_text(sandbox_id) or not _header_text(domain):
@@ -92,39 +132,6 @@ def _check_routing(origin: Optional[str], direct: Optional[str], sandbox_id: str
             # sandbox routing headers. A shared E2B gateway cannot route them.
             raise ValueError("envd_direct_url requires an instance-specific file origin")
     return matched
-
-
-@dataclass(frozen=True, kw_only=True, repr=False)
-class CurrentSandboxConnection:
-    """Data credentials issued by the current Express control API (preview only)."""
-
-    sandbox_id: str
-    domain: str
-    envd_version: str
-    envd_access_token: str
-    traffic_access_token: Optional[str] = None
-
-    @classmethod
-    def from_response(
-        cls, response: Union[Mapping[str, object], CurrentCreateResponse, CurrentDetailResponse]
-    ) -> "CurrentSandboxConnection":
-        """Read the current create/connect response JSON or its official E2B model."""
-        if isinstance(response, (CurrentCreateResponse, CurrentDetailResponse)):
-            response = response.to_dict()
-        if not isinstance(response, Mapping):
-            raise TypeError("expected current Sandbox response JSON or an E2B Sandbox response model")
-        values: dict[str, str] = {}
-        for name in ("sandboxID", "domain", "envdVersion", "envdAccessToken"):
-            value = response.get(name)
-            if not isinstance(value, str) or not _header_text(value):
-                raise ValueError(f"missing or invalid current Sandbox response field: {name}")
-            values[name] = value
-        traffic = response.get("trafficAccessToken")
-        if traffic is not None and not isinstance(traffic, str):
-            raise ValueError("invalid current Sandbox response field: trafficAccessToken")
-        return cls(sandbox_id=values["sandboxID"], domain=values["domain"],
-                   envd_version=values["envdVersion"], envd_access_token=values["envdAccessToken"],
-                   traffic_access_token=traffic)
 
 
 class _DataConfig(ConnectionConfig):
@@ -153,8 +160,8 @@ _Native = TypeVar("_Native", NativeSandbox, NativeAsyncSandbox)
 
 @dataclass(frozen=True, repr=False)
 class _Binding(Generic[_Native]):
-    result: Union[SandboxConnectionResult, CurrentSandboxConnection]
-    sandbox: Union[SandboxConnectionInfo, CurrentSandboxConnection]
+    result: SandboxConnectionResult
+    sandbox: SandboxConnectionInfo
     native: Optional[_Native]
     api_url: Optional[str]
     direct_url: Optional[str]
@@ -168,26 +175,17 @@ class _DataMethods(Generic[_Native]):
 
     def _bind_data(
         self,
-        connection: Union[SandboxConnectionResult, CurrentSandboxConnection],
+        connection: SandboxConnectionResult,
         *,
         envd_version: Optional[str] = None,
         envd_url: Optional[str] = None,
         envd_direct_url: Optional[str] = None,
     ) -> None:
         """Swap complete snapshots on reconnect; existing native subobjects keep theirs."""
-        if isinstance(connection, CurrentSandboxConnection):
-            if _version.TARGET_API:
-                raise TypeError("this version requires a target SandboxConnectionResult")
-            if envd_version is not None and envd_version != connection.envd_version:
-                raise ValueError("envd_version disagrees with the current Sandbox response")
-            sandbox = connection
-            token = connection.envd_access_token
-            envd_version = connection.envd_version
-        elif isinstance(connection, SandboxConnectionResult):
-            sandbox = connection.sandbox
-            token = sandbox.access_token
-        else:
-            raise TypeError("invalid Sandbox connection result")
+        if not isinstance(connection, SandboxConnectionResult):
+            raise TypeError("connection must be a POP SandboxConnectionResult")
+        sandbox = connection.sandbox
+        token = sandbox.access_token
         origin = _origin(envd_url, "envd_url")
         direct = _origin(envd_direct_url, "envd_direct_url")
         try:
@@ -229,7 +227,7 @@ class _DataMethods(Generic[_Native]):
         )
 
     @property
-    def result(self) -> Union[SandboxConnectionResult, CurrentSandboxConnection]:
+    def result(self) -> SandboxConnectionResult:
         return self._binding.result
 
     @property
@@ -238,10 +236,7 @@ class _DataMethods(Generic[_Native]):
 
     @property
     def team_id(self) -> str:
-        sandbox = self._binding.sandbox
-        if isinstance(sandbox, CurrentSandboxConnection):
-            raise DataConnectionUnavailable(sandbox.sandbox_id, ("team_id",))
-        return sandbox.team_id
+        return self._binding.sandbox.team_id
 
     @property
     def sandbox_domain(self) -> str:
@@ -280,6 +275,19 @@ class _DataMethods(Generic[_Native]):
             raise DataConnectionUnavailable(binding.sandbox.sandbox_id, missing)
         return binding.native
 
+    def _health_request(self) -> Optional[httpx.Request]:
+        binding = self._binding
+        if binding.api_url is None or not _header_text(binding.sandbox.access_token):
+            return None
+        return httpx.Request("GET", f"{binding.api_url}/health", headers={"X-Access-Token": binding.sandbox.access_token})
+
+    def _bind_health_version(self, response: httpx.Response) -> None:
+        version = _health_version(response)
+        if version is not None:
+            binding = self._binding
+            self._bind_data(binding.result, envd_version=version, envd_url=binding.api_url,
+                            envd_direct_url=binding.direct_url)
+
     def download_url(
         self, path: str, user: Optional[str] = None, use_signature_expiration: Optional[int] = None
     ) -> str:
@@ -304,6 +312,20 @@ class _DataMethods(Generic[_Native]):
 class SandboxData(_DataMethods[NativeSandbox]):
     _native_type = NativeSandbox
 
+    def _discover_envd_version(self, request_timeout: Optional[float]) -> None:
+        request = self._health_request()
+        if request is None:
+            return
+        try:
+            with httpx.Client(timeout=_health_timeout(request_timeout), follow_redirects=False) as client:
+                response = client.send(request, stream=True)
+                try:
+                    self._bind_health_version(response)
+                finally:
+                    response.close()
+        except httpx.RequestError:
+            pass  # The successful control operation still owns a usable handle.
+
     @property
     def files(self) -> Filesystem:
         return self._native.files
@@ -322,6 +344,20 @@ class SandboxData(_DataMethods[NativeSandbox]):
 
 class AsyncSandboxData(_DataMethods[NativeAsyncSandbox]):
     _native_type = NativeAsyncSandbox
+
+    async def _discover_envd_version(self, request_timeout: Optional[float]) -> None:
+        request = self._health_request()
+        if request is None:
+            return
+        try:
+            async with httpx.AsyncClient(timeout=_health_timeout(request_timeout), follow_redirects=False) as client:
+                response = await client.send(request, stream=True)
+                try:
+                    self._bind_health_version(response)
+                finally:
+                    await response.aclose()
+        except httpx.RequestError:
+            pass
 
     @property
     def files(self) -> AsyncFilesystem:

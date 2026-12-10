@@ -369,7 +369,7 @@ def error_detail(exc):
     detail = {"error": type(exc).__name__}
     if type(exc) is AssertionError and exc.args and isinstance(exc.args[0], str):
         # Only constant assertion messages from this module are reportable.
-        if exc.args[0] in ("signed upload readback", "signed download readback", "existing directory",
+        if exc.args[0] in ("signed upload readback", "signed download readback", "envd health on resolved host", "existing directory",
                            "missing event for the written file", "async watcher did not notify clean termination",
                            "owned process still listed after kill", "sync closed stream still yielded unread bytes",
                            "async closed stream still yielded unread bytes"):

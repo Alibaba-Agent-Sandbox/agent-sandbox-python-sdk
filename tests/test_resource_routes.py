@@ -1,9 +1,8 @@
 """Exercise every public resource operation through the installed build and a signed HTTP listener.
 
-control_routes.tsv freezes the SDK's Sandbox/2026-08-20 and SbxGW operations.
-Its routes and inputs are independent of the SDK's dispatch table.
-control_results.json pairs service response examples with their expected public
-model fields. All examples use synthetic identifiers.
+control_routes.tsv and control_results.json contain synthetic 2026-12-15
+requests and responses frozen independently of the SDK's dispatch table.
+Exercise both normal calls and real signed HTTP rejection handling.
 """
 
 import asyncio
@@ -21,9 +20,8 @@ from urllib.parse import parse_qs, urlsplit
 import pytest
 from alibabacloud_credentials.client import Client as CredentialClient
 from alibabacloud_credentials.models import Config
-from packaging.version import Version
 
-from agent_sandbox_sdk import AgentSandbox, CloudApiError, PreviewUnsupportedError, __version__, models
+from agent_sandbox_sdk import AgentSandbox, CloudApiError, models
 
 
 with (Path(__file__).parent / "fixtures" / "control_routes.tsv").open(encoding="utf-8") as stream:
@@ -31,8 +29,8 @@ with (Path(__file__).parent / "fixtures" / "control_routes.tsv").open(encoding="
 
 RESULTS = json.loads((Path(__file__).parent / "fixtures" / "control_results.json").read_text(encoding="utf-8"))
 CASES_BY_ACTION = {case["action"]: case for case in CASES}
-INSTANCE_OPERATIONS = {"getSandboxV2", "deleteSandbox", "updateSandbox", "pauseSandbox",
-                       "connectSandbox", "allocateSandboxL4Endpoint"}
+INSTANCE_OPERATIONS = {"GetSandbox", "DeleteSandbox", "UpdateSandbox", "PauseSandbox",
+                       "ConnectSandbox", "AllocateSandboxL4Endpoint"}
 
 
 @pytest.fixture(scope="module")
@@ -45,7 +43,8 @@ def gateway():
             captures.append((self.command, self.path, self.headers, body))
             action = self.headers.get("x-acs-action")
             case = CASES_BY_ACTION[action]
-            status, payload = int(case["status"]), RESULTS[case["response"]]["payload"]
+            status = int(self.headers.get("X-Test-Success-Status", case["status"]))
+            payload = RESULTS[case["response"]]["payload"]
             if self.headers.get("X-Test-Scenario") == "denied":
                 status = 403
                 payload = {"Code": "Forbidden", "Message": "insufficient privilege", "RequestId": "denied-request"}
@@ -78,7 +77,7 @@ def gateway():
 def verify_signed_route(case, capture):
     verb, path, headers, body = capture
     url = urlsplit(path)
-    assert (verb, url.path) == (case["verb"], "/pop/2026-08-20/" + case["path"])
+    assert (verb, url.path) == (case["verb"], "/pop/2026-12-15/" + case["path"])
     expected_query = json.loads(case["query"])
     expected_query = {name: values if isinstance(values, list) else [values]
                       for name, values in expected_query.items()}
@@ -91,7 +90,7 @@ def verify_signed_route(case, capture):
     else:
         assert headers.get_content_type() == "application/json"
         assert json.loads(body) == json.loads(case["body"])
-    assert headers["x-acs-action"] == case["action"] and headers["x-acs-version"] == "2026-08-20"
+    assert headers["x-acs-action"] == case["action"] and headers["x-acs-version"] == "2026-12-15"
     algorithm, fields = headers["Authorization"].split(" ", 1)
     parts = dict(field.split("=", 1) for field in fields.split(","))
     assert algorithm == "ACS3-HMAC-SHA256" and parts["Credential"] == "local-test"
@@ -125,7 +124,7 @@ async def run_operation(bound, case, arguments, use_async, captures, *, denied=F
     resource, method = case["resource_method"].split(".")
     example = RESULTS[case["response"]]
     before = len(captures)
-    scope = {"X-Test-Scenario": "denied"} if denied else {}
+    scope = {"X-Test-Scenario": "denied"} if denied else {"X-Test-Success-Status": str(case["status"])}
     value = getattr(bound, method)(**arguments, api_headers=scope)
     result_type = case["result_type"]
     if method == "list":
@@ -149,6 +148,10 @@ async def run_operation(bound, case, arguments, use_async, captures, *, denied=F
         result_type = "SandboxConnectionResult"
     assert isinstance(result, getattr(models, result_type)), (resource, method)
     check_fields(result, example["fields"])
+    if result_type == "OperationSuccessResult":
+        assert isinstance(result, dict)
+        assert json.loads(json.dumps(result)) == example["fields"]
+        assert result.request_id == result["request_id"] == "body-request"
     assert result.api_metadata.status_code == int(case["status"])
     assert result.api_metadata.headers["x-acs-request-id"] == "header-request"
 
@@ -163,12 +166,6 @@ def test_public_operation_reaches_its_signed_route(case, use_async, gateway, mon
     bound = getattr(client, ("Async" if use_async else "") + resource)
     arguments = json.loads(case["arguments"])
     before = len(captures)
-    if Version(__version__) == Version("0.0.1-preview") and case["service"] == "target":
-        with pytest.raises(PreviewUnsupportedError) as error:
-            asyncio.run(run_operation(bound, case, arguments, use_async, captures))
-        assert error.value.operation_id == case["action"] and error.value.reason
-        assert len(captures) == before
-        return
     asyncio.run(run_operation(bound, case, arguments, use_async, captures))
     assert len(captures) == before + 1
     verify_signed_route(case, captures[-1])
@@ -179,15 +176,31 @@ def test_public_operation_reaches_its_signed_route(case, use_async, gateway, mon
     verify_signed_route(case, captures[-1])
 
 
+@pytest.mark.parametrize("action", [
+    "CreateApiKey", "CreateTeam", "CreateSandbox", "ConnectSandbox", "CreateTemplate",
+    "CreateTemplateCache", "CreateWarmPool", "CreateSnapshot", "CreateVolume",
+])
+@pytest.mark.parametrize("use_async", [False, True], ids=["sync", "async"])
+def test_created_response_returns_same_resource_and_original_status(action, use_async, gateway, monkeypatch):
+    monkeypatch.setenv("NO_PROXY", "127.0.0.1")
+    client, captures = gateway
+    case = dict(CASES_BY_ACTION[action], status=201)
+    resource = case["resource_method"].split(".")[0]
+    bound = getattr(client, ("Async" if use_async else "") + resource)
+    before = len(captures)
+    asyncio.run(run_operation(bound, case, json.loads(case["arguments"]), use_async, captures))
+    assert len(captures) == before + 1
+    verify_signed_route(case, captures[-1])
+
+
 def bound_handle(cls):
-    # Local binding is available in both builds, independent of cloud create support.
     # The identity comes from the successful target connection model.
     metadata = models.ApiMetadata(status_code=200, headers={})
     connection = models.SandboxConnectionResult(sandbox=models.SandboxConnectionInfo(
         api_metadata=metadata,
         sandbox_id="s", team_id="t", state="running", on_timeout="kill", auto_resume=False,
         domain="example.test", access_token="synthetic",
-    ), api_metadata=metadata, success=True, http_status_code=200, code="200", message="success",
+    ), api_metadata=metadata, code="200", message="success",
         request_id="body-request")
     return cls(connection=connection, envd_version="0.5.2", envd_url="http://127.0.0.1:1")
 
@@ -204,11 +217,6 @@ def test_instance_control_uses_bound_identity(action, use_async, gateway, monkey
     del args["sandbox_id"], args["team_id"]
     handle = bound_handle(cls)
     before = len(captures)
-    if Version(__version__) == Version("0.0.1-preview"):
-        with pytest.raises(PreviewUnsupportedError) as err:
-            asyncio.run(run_operation(handle, case, args, use_async, captures))
-        assert err.value.operation_id == action and len(captures) == before
-        return
     asyncio.run(run_operation(handle, case, args, use_async, captures))
     assert len(captures) == before + 1
     verify_signed_route(case, captures[-1])
@@ -241,12 +249,57 @@ def test_contract_cases_cover_the_public_cloud_methods_and_instance_bindings(gat
         assert actual == expected
 
 
-def test_pop_only_resources_are_absent_from_public_sdk(gateway):
-    client, _ = gateway
-    annotations = inspect.get_annotations(AgentSandbox)
-    for resource in ("CustomDomain", "ResourceGroup", "ResourceTag", "Metrics", "ResourceUsage"):
-        for prefix in ("", "Async"):
-            assert not hasattr(client, prefix + resource)
-            assert prefix + resource not in annotations
-    for name in ("CustomDomainCertConfig", "CustomDomainInfo", "MetricDataQueryResult", "ResourceUsageInfo"):
-        assert not hasattr(models, name)
+@pytest.mark.parametrize("use_async", [False, True], ids=["sync", "async"])
+def test_request_local_combinations_fail_before_sending_and_preserve_valid_values(gateway, use_async):
+    client, captures = gateway
+    prefix = "Async" if use_async else ""
+    sandbox = getattr(client, prefix + "Sandbox")
+    quota = getattr(client, prefix + "Quota")
+
+    def call(method, **arguments):
+        result = method(**arguments)
+        return asyncio.run(result) if use_async else result
+
+    create = {"team_id": "t", "template_id": "tpl"}
+    update = {"team_id": "t", "sandbox_id": "s"}
+
+    def identity(oauth):
+        return {"managed_identity": {"name": "reports", "oauth": oauth}}
+
+    starting_count = len(captures)
+    for method, args, field in [
+        (sandbox.create, {**create, "timeout": 2, "idle_timeout": 60}, "idle_timeout"),
+        (sandbox.update, {**update, "timeout": 300, "idle_timeout": 301}, "idle_timeout"),
+        (sandbox.create, {**create, "iam": identity({"user_id": "u", "user_assertion_ref": "ref"})}, "user_id"),
+        (sandbox.create, {**create, "iam": identity({"authorization_state": "opaque"})}, "callback_url"),
+        (sandbox.create, {**create, "iam": identity({"callback_url": "app:/callback"})}, "authorization_state"),
+        (sandbox.create, {**create, "metadata": {"fc.sandbox.id": "old-id"}}, "sandbox_id"),
+        (sandbox.create, {**create, "metadata": {"layerTemplateMounts": "[]"}}, "layer_template_mounts"),
+        (sandbox.update, {**update, "volume_mounts": [{"name": "a", "path": "/data/a/"},
+                                                      {"name": "b", "path": "/data/a"}]}, "distinct"),
+        (sandbox.create, {**create, "volume_mounts": [{"name": "a", "path": "/"}]}, "reserved"),
+        (sandbox.allocate_l4_endpoint, {**update, "internal_port": 8100, "protocol": "udp"}, "tcp"),
+        (quota.update, {"team_id": "t", "scaling_cpu_per_minute": -2}, "scaling_cpu_per_minute"),
+    ]:
+        with pytest.raises(ValueError, match=field):
+            call(method, **args)
+    assert len(captures) == starting_count
+
+    mounts = [{"name": "work", "path": "/work/a"}, {"name": "work", "path": "/work/b"}]
+    oauth = {"user_id": "u", "authorization_state": "opaque", "callback_url": "app:/callback"}
+    call(sandbox.create, **create, timeout=2, idle_timeout=59, iam=identity(oauth), volume_mounts=mounts)
+    request = json.loads(captures[-1][3])
+    assert (request["timeout"], request["idleTimeout"], request["volumeMounts"]) == (2, 59, mounts)
+    assert request["iam"]["managedIdentity"]["oauth"] == {
+        "userId": "u", "authorizationState": "opaque", "callbackUrl": "app:/callback",
+    }
+    call(sandbox.create, **create, timeout=0, idle_timeout=600)
+    assert json.loads(captures[-1][3])["timeout"] == 0
+    call(sandbox.update, **update, idle_timeout=None)
+    assert json.loads(captures[-1][3]) == {"idleTimeout": None}
+    call(sandbox.update, **update, idle_timeout=300)
+    assert json.loads(captures[-1][3]) == {"idleTimeout": 300}
+    call(sandbox.allocate_l4_endpoint, **update, internal_port=8100, protocol="TcP")
+    assert json.loads(captures[-1][3]) == {"internalPort": 8100, "protocol": "TcP"}
+    call(quota.update, team_id="t", scaling_cpu_per_minute=-1)
+    assert json.loads(captures[-1][3]) == {"scalingCpuPerMinute": -1}

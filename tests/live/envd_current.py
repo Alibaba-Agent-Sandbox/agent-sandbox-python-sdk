@@ -22,7 +22,7 @@ import httpx
 
 
 @contextmanager
-def owned_instance(report):
+def owned_instance(report, template="base"):
     base = os.environ["E2B_API_URL"].rstrip("/")
     domain = os.environ["E2B_DOMAIN"]
     match = re.fullmatch(r"([a-z0-9-]+)\.e2b\.fc\.aliyuncs\.com", domain)
@@ -36,7 +36,7 @@ def owned_instance(report):
         owned = None
         try:
             response = control.post("/sandboxes", json={
-                "templateID": "base", "timeout": 600, "secure": True,
+                "templateID": template, "timeout": 600, "secure": True,
                 "network": {"allowPublicTraffic": False}, "metadata": marker,
             })
             report["create"] = response.status_code
@@ -113,6 +113,7 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--output-dir", type=Path, required=True)
     parser.add_argument("--target-python", type=Path)
+    parser.add_argument("--template", default="base", help="current-service template for this data-only run")
     args = parser.parse_args()
     if not __debug__:
         parser.error("run without Python optimization so assertions are enabled")
@@ -122,7 +123,7 @@ def main():
     if args.target_python is not None:
         workers["target"] = args.target_python
     try:
-        with owned_instance(report) as source:
+        with owned_instance(report, args.template) as source:
             report["workers"] = exercise(source, workers, args.output_dir)
     except Exception as error:
         report["error"] = type(error).__name__

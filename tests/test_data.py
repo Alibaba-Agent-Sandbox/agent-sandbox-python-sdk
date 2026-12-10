@@ -29,8 +29,6 @@ from e2b.sandbox_sync.commands.pty import Pty
 from e2b.sandbox_sync.filesystem.filesystem import Filesystem
 
 from agent_sandbox_sdk import AgentSandbox, DataConnectionUnavailable, FileContent
-from agent_sandbox_sdk import _version
-from agent_sandbox_sdk._data import CurrentSandboxConnection
 from agent_sandbox_sdk.client import AsyncSandbox, Sandbox
 from agent_sandbox_sdk._models import ApiMetadata, SandboxConnectionInfo, SandboxConnectionResult
 
@@ -43,8 +41,7 @@ def _connection(token="instance-token"):
         domain="sandbox.example", traffic_access_token="business-port-only",
     )
     return SandboxConnectionResult(
-        api_metadata=metadata, sandbox=sandbox, success=True, code="OK", message="",
-        http_status_code=200, request_id="fixture",
+        api_metadata=metadata, sandbox=sandbox, code="OK", message="", request_id="fixture",
     )
 
 
@@ -274,44 +271,16 @@ def test_connection_refresh_and_independent_direct_origin(envd):
     assert sb.traffic_access_token == "business-port-only"
 
 
-def _current_response():
-    return {
+def test_legacy_response_cannot_supply_a_target_data_handle(envd):
+    legacy = CurrentCreateResponse.from_dict({
         "sandboxID": "test-instance", "clientID": "fixture", "templateID": "base",
         "domain": "sandbox.example", "envdVersion": "0.6.1",
         "envdAccessToken": "instance-token", "trafficAccessToken": "business-port-only",
-    }
-
-
-def test_current_response_adapter_scopes_management_and_uses_real_version(envd):
-    payload = _current_response()
-    connection = CurrentSandboxConnection.from_response(CurrentCreateResponse.from_dict(payload))
-    assert connection == CurrentSandboxConnection.from_response(payload)
-    assert payload["envdAccessToken"] not in repr(connection)
-    assert not hasattr(connection, "team_id")
+    })
     sdk = AgentSandbox(endpoint="sandbox.example")
-    if _version.TARGET_API:
-        with pytest.raises(TypeError):
-            sdk.Sandbox(connection=connection, envd_url=envd.url, envd_version="0.6.1")
-        return
-    sb = sdk.Sandbox(connection=connection, envd_url=envd.url)
-    assert sb.result is connection and sb.is_running()
-    assert sb.commands.run("printf ready").stdout == "ready"
-    a = sdk.AsyncSandbox(connection=connection, envd_url=envd.url)
-    assert asyncio.run(a.is_running())
-    with pytest.raises(ValueError, match="disagrees"):
-        sdk.Sandbox(connection=connection, envd_url=envd.url, envd_version="0.5.2")
-    # A current response does not authenticate the Team or source of a POP mutation.
-    with pytest.raises(DataConnectionUnavailable) as denied:
-        sb.kill()
-    assert denied.value.missing_fields == ("team_id",)
-
-
-@pytest.mark.parametrize("field", ["sandboxID", "domain", "envdAccessToken", "envdVersion"])
-def test_current_record_requires_actual_data_fields(field):
-    response = _current_response()
-    del response[field]
-    with pytest.raises(ValueError, match=field):
-        CurrentSandboxConnection.from_response(response)
+    for cls in (sdk.Sandbox, sdk.AsyncSandbox):
+        with pytest.raises(TypeError, match="SandboxConnectionResult"):
+            cls(connection=legacy, envd_url=envd.url, envd_version="0.6.1")
 
 
 @pytest.mark.parametrize("cls,native", [(Sandbox, Upstream), (AsyncSandbox, UpstreamAsync)])

@@ -1,30 +1,48 @@
 # 在 Sandbox 中运行命令、使用终端和传文件
 
-用 `sb.commands` 执行命令、`sb.files` 读写文件、`sb.pty` 打开交互终端。这些方法使用 E2B Python 2.51.0 的参数和返回类型。
+在支持此版本的标准地域，用 `Sandbox.create(...)` 或 `Sandbox.connect(...)` 取得实例后，就可以在上面运行命令、传文件和打开终端。SDK 自动使用该实例的访问令牌。
 
-## 绑定已有连接
-
-`handle` 是 `client.Sandbox.create(...)` 或 `client.Sandbox.connect(...)` 返回的实例。连接实例内的命令和文件服务（envd）时，`envd_version` 填该实例实际使用的服务版本，`envd_url` 填其可信的 HTTPS 地址。实例令牌已包含在 `handle.result` 中。[配置凭据与创建实例](README.md)
+## 在已有实例中执行命令
 
 ```python
-sb = client.Sandbox(
-    connection=handle.result,
-    envd_version=envd_version,
-    envd_url=envd_url,
-)
-print(sb.commands.run("pwd").stdout)
+sb = client.Sandbox.connect(sandbox_id, team_id=team_id)
+sb.files.write("/tmp/message.txt", "ready\n")
+result = sb.commands.run("cat /tmp/message.txt")
+print(result.stdout, end="")
 ```
 
-异步客户端使用相同参数创建 `client.AsyncSandbox(...)`，然后调用 `await sb.commands.run("pwd")`。遇到 `DataConnectionUnavailable` 时，查看异常的 `missing_fields` 可知道缺少哪项。要生成供其他程序上传或下载的链接，连接时还要传 `envd_direct_url`（可直接访问该实例的文件服务地址）。
+保留 `sb.sandbox_id` 可在之后用 `connect` 重连。自己创建的临时实例用完后，用 `sb.kill()` 释放。[各方法的输入和运行输出](data-examples.md)
+
+## 二代实例的文件输入和返回值
+
+下面的输入和输出来自杭州同一个二代实例（envd 0.6.1），使用 0.0.1 安装包。示例在实例内已有的 `/tmp/target-sdk-docs` 目录操作。写入四个字节后，`WriteInfo` 给出远端文件名和路径。
+
+```python
+print(repr(sb.files.write("/tmp/target-sdk-docs/doc.bin", b"A\x00\xff\n", request_timeout=8)))
+```
+
+```text
+WriteInfo(name='doc.bin', type=<FileType.FILE: 'file'>, path='/tmp/target-sdk-docs/doc.bin', metadata=None)
+```
+
+以 `format="bytes"` 读出同一文件，结果类型为 `bytearray`。其中的零字节、`0xff` 和换行符都保留。
+
+```python
+print(repr(sb.files.read("/tmp/target-sdk-docs/doc.bin", format="bytes", request_timeout=8)))
+```
+
+```text
+bytearray(b'A\x00\xff\n')
+```
 
 ## 命令与终端
 
-异步实例的命令、文件和终端操作用 `await`。`get_host`、`upload_url` 和 `download_url` 可以直接取返回值。
+在异步实例中用 `await` 运行命令、读写文件和操作终端。`get_host`、`upload_url` 和 `download_url` 直接返回字符串。
 
 | Python 调用 | 用途和结果 |
 | --- | --- |
-| `sb.is_running()` | 检查能否连接 envd。成功返回 `True`，收到 502 时返回 `False`。认证失败或超时会抛出异常。 |
-| `sb.get_host(port)` | 返回实例指定端口的主机名。若报缺少 `port_route`，请确认连接时填写了该实例专用的 envd 地址。访问受保护的业务端口时，使用这个实例的 `sb.traffic_access_token`。 |
+| `sb.is_running()` | 检查实例内的命令和文件服务（envd）是否可达。收到 502 时返回 `False`，认证失败或超时会抛出异常。 |
+| `sb.get_host(port)` | 返回指定端口的主机名。访问受保护的应用端口还需该实例的流量令牌。 |
 | `sb.commands.run(cmd, ...)` | 前台返回 `CommandResult`，可读取 `stdout`、`stderr`、`exit_code`。非零退出抛 `CommandExitException`。`background=True` 返回进程句柄，`stdin=True` 开启输入。支持 `envs`、`cwd`、`user` 和输出回调。 |
 | `sb.commands.list()` | 返回 `ProcessInfo` 列表，包含进程 ID、命令、参数和可用的工作目录等。 |
 | `sb.commands.connect(pid)` | 连接已有进程的输出并返回命令句柄。异步形式可在连接时传 `on_stdout` 和 `on_stderr`。 |
@@ -33,11 +51,9 @@ print(sb.commands.run("pwd").stdout)
 | `sb.pty.create(size)`、`sb.pty.connect(pid)` | 创建或连接交互终端并返回句柄。尺寸使用 `e2b.PtySize(rows=24, cols=80)`。同步句柄用 `handle.wait(on_pty=callback)` 接收终端字节，异步创建或连接时须传 `on_data=callback`。 |
 | `sb.pty.resize(pid, size)`、`sb.pty.send_stdin(pid, data)`、`sb.pty.kill(pid)` | 调整终端尺寸、向终端发送字节或关闭进程。 |
 
-后台命令返回的 `handle` 可以等待结束（`wait()`）、断开输出（`disconnect()`）或终止进程（`kill()`）。断开输出后进程可继续运行。向命令写入用 `handle.send_stdin(...)`，写完用 `handle.close_stdin()`。向交互终端写入用 `sb.pty.send_stdin(pid, data)`。
+命令句柄提供 `wait()`、`disconnect()` 和 `kill()`。运行中断开输出后进程可以继续执行。普通命令句柄另可使用 `send_stdin()`、`close_stdin()`，终端输入通过 `sb.pty.send_stdin()`。同步后台命令将输出回调传给 `wait(on_stdout=..., on_stderr=...)`，异步后台命令将回调传给 `run` 或 `connect` 后再 `await handle.wait()`。
 
-同步后台命令的输出回调传给 `handle.wait(on_stdout=..., on_stderr=...)`。异步后台命令的回调传给 `run` 或 `connect`，然后用 `await handle.wait()` 等待结束。
-
-命令和终端的 `timeout` 控制连接最多保持多少秒，默认通常为 60 秒。同步调用用 `timeout` 设置这个时长。异步调用还可以用 `request_timeout` 限制等待首个事件的秒数。
+连接命令或终端输出时，用 `timeout` 限制连接的持续时间（秒，默认 60）。在异步调用中，`request_timeout` 还会限制等待第一个事件的时间。
 
 ## 文件与目录
 
@@ -45,14 +61,16 @@ print(sb.commands.run("pwd").stdout)
 | --- | --- |
 | `sb.files.read(path, format="text")` | `text` 返回 `str`，`bytes` 返回 `bytearray`，`stream` 返回读取流。同步用 `with` 或 `close()`，异步先 `await read(...)`，再用 `async with` 或 `aclose()` 释放。 |
 | `sb.files.write(path, data)` | 向实例内的 `path` 写入文本、字节或已打开的文件对象，返回 `WriteInfo`。普通字符串会原样写入文件。 |
-| `sb.files.write_files(files)` | 接受每项有 `path`、`data` 的列表，返回写入结果列表。批量写入中途出错时，已写入的文件可能保留，请逐个核对目标路径。 |
+| `sb.files.write_files(files)` | 接受每项有 `path`、`data` 的列表，返回写入结果列表。批量上传中途出错时，已写入的文件可能保留，请逐个核对目标路径。 |
 | `sb.files.list(path, depth=1)`、`sb.files.get_info(path)` | 返回目录条目的 `EntryInfo` 列表，或指定路径的单个 `EntryInfo`。 |
-| `sb.files.exists(path)`、`sb.files.make_dir(path)` | `exists` 查询路径是否存在。`make_dir` 递归创建目录。杭州二代实例的 envd 0.6.1 首次创建返回 `True`，再次创建同一目录返回 `False`。 |
-| `sb.files.rename(old_path, new_path)`、`sb.files.remove(path)` | 移动或重命名后返回新位置的文件信息。删除成功返回 `None`。 |
+| `sb.files.exists(path)`、`sb.files.make_dir(path)` | `exists` 查询路径是否存在。`make_dir` 递归创建目录。杭州二代 envd 0.6.1 首次创建返回 `True`，重复创建同一目录返回 `False`。 |
+| `sb.files.rename(old_path, new_path)`、`sb.files.remove(path)` | 移动／重命名返回目的条目，删除成功返回 `None`。 |
 | `sb.files.watch_dir(path, ...)` | 同步句柄用 `get_new_events()` 拉取事件并可 `stop()`。异步调用需提供 `on_event` 回调，以 `await handle.stop()` 停止监听。 |
-| `sb.upload_url(path, ...)`、`sb.download_url(path, ...)` | 返回上传或下载链接。可传 `user` 和签名有效秒数 `use_signature_expiration`。访问受保护实例的文件链接时，在 `X-Access-Token` 请求头中传入 `sb.result.sandbox.access_token`。直接调用 `sb.files` 时 SDK 会自动携带令牌。 |
+| `sb.upload_url(path, ...)`、`sb.download_url(path, ...)` | 生成给外部程序使用的文件链接。可设置 `user` 和有效秒数 `use_signature_expiration`。访问受保护的实例时，外部程序还需在 `X-Access-Token` 请求头中提供同一实例的 envd 令牌。`sb.files` 会自动携带这个令牌。 |
 
-上传文件时请省略自定义 `metadata`。使用 `watch_dir` 监听子目录可传 `recursive=True`（envd 0.1.4 起）。要在事件里读取文件信息，需 `include_entry=True`（0.6.3 起）。监听网络挂载目录需 `allow_network_mounts=True`（0.6.4 起）。使用前请确认实例支持该选项。在 envd 0.6.1 上，后两项会抛出 `TemplateException`。[极速版支持的参数](https://help.aliyun.com/zh/agent-sandbox/e2b-compatibility-explanation)
+可逐个或批量上传文件。请求压缩下载时，实例也可能返回未压缩的内容。
+
+在极速版上传文件时请省略自定义 `metadata`。监听子目录（`recursive=True`）需要 envd 0.1.4 或更高版本。要在事件中包含条目信息（`include_entry=True`）或监听网络挂载点（`allow_network_mounts=True`），分别需要至少 0.6.3 和 0.6.4。在 0.6.1 上启用这两个选项会抛出 `TemplateException`，也请确认地域服务对这些选项的支持。[阿里云极速版兼容说明](https://help.aliyun.com/zh/agent-sandbox/e2b-compatibility-explanation)
 
 下面的示例从本机读取 `report.pdf`，在自己实例的可写 `/tmp` 目录中创建或覆盖两个文件，再将 PDF 下载到本机的 `downloaded.pdf`。
 
@@ -71,6 +89,21 @@ with sb.files.read(info.path, format="stream") as chunks:
             output.write(chunk)
 ```
 
-`FileContent.from_path(path)` 和 `FileContent.from_base64(content)` 默认返回 `bytes`。传 `encoding="ascii"` 或 `"utf-8"` 可取得保留原始换行的文本。上传大文件时用 `FileContent.open(path)`，异步上传时在 `with` 块里等待 `await sb.files.write(...)` 完成。
+`FileContent.from_path(path)` 和 `from_base64(content)` 默认返回 `bytes`。指定 `encoding="ascii"` 或 `"utf-8"` 可取得文本，并保留换行。大文件用 `FileContent.open` 管理单个本地流，异步上传时让该流保持打开直至 `await` 结束。
 
-[使用本地文件向 Sandbox 上传内容](README.md#上传本地文件)
+## 手动指定已有实例的连接信息
+
+`commands`、`files` 或 `pty` 抛出 `DataConnectionUnavailable` 时，可从异常的 `missing_fields` 查看缺少的信息。已有的 `sb.sandbox_id` 仍可用于查询或释放实例。
+
+使用自定义地址或自动连接失败时，可填写该实例的 envd 版本和 HTTPS 地址，继续使用同一个实例。
+
+```python
+data = client.Sandbox(
+    connection=sb.result,
+    envd_version=envd_version,
+    envd_url=envd_url,
+)
+print(data.commands.run("pwd").stdout, end="")
+```
+
+异步使用 `client.AsyncSandbox(...)` 及 `await data.commands.run(...)`。手动配置时如需生成给其他程序使用的上传或下载链接，还应传入可直达该实例的 `envd_direct_url`。

@@ -12,7 +12,7 @@ For a successful response that declares an optional `code`, `message` or `reques
 
 ## API design
 
-This branch retains its existing distribution contract. Its 35 typed success models with optional receipt strings now default to None. Validate required body fields before reading a fallback header ID. Model types and routes belong to this branch’s existing API. The upgrade table describes the December candidate. The local usage guide documents attribute reads on the installable distribution.
+In the December contract, seven typed page envelopes declare optional receipt strings. The other 26 typed success envelopes that declare these attributes require them. Validate required response bodies before applying any header fallback. SnapshotPage has no such attributes. The reference generator renders complete output paths at each of the 46 methods, including pages, projected resources and sandbox handles. Both final-recipe helpers document their return at the method. The two-column upgrade table names changes in value guarantees.
 
 ## Alternatives considered
 

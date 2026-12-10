@@ -534,7 +534,7 @@
     - `reason`（可缺，`PublicTemplateStatusReasonInfo`）状态说明。
       - `message`（可缺，`str`）原因说明。
       - `step`（可缺，`str`）对应步骤。
-  - `result.template.qos`（必返，`str`）模板套餐，取 `economy`、`default` 或 `performance`。
+  - `result.template.qos`（普通模板必返，`str`）模板套餐，取 `economy`、`default` 或 `performance`。Layer 模板省略。
   - `result.template.template_type`（普通模板可缺，`str`）普通模板取 `default`。
   - `result.template.team_name`（可缺，`str`）所属 Team 名称。
   - `result.template.resource_group_id`（可缺，`str`）资源组 ID。
@@ -590,6 +590,308 @@
   - `result.code`　`str | None` → `str`（必返）。字典键 `"code"` 从可缺改为必有。preview 有值时只接受 `"200"`。**0.0.1 不限定成功业务码的具体字符串。**
   - `result.message`　`str | None` → `str`（必返）。字典键 `"message"` 从可缺改为必有。
   - `result.request_id`　`str | None` → `str`（必返）。字典键 `"request_id"` 从可缺改为必有。
+
+</td>
+</tr>
+<tr>
+<td valign="top"><a id="sdk-templatecache-create" name="sdk-templatecache-create"></a><code>client.TemplateCache.create</code></td>
+<td>
+
+入参
+
+- 新增
+  - `team_id`（必填，`str`）所属 Team ID。
+  - `template_id`（必填，`str`）要缓存的模板 ID。
+
+出参
+
+- 新增
+  - `result.code`（必返，`str`）结果码。
+  - `result.message`（必返，`str`）结果消息。
+  - `result.request_id`（必返，`str`）请求 ID。
+  - `result.template_cache`（必返，`TemplateCacheInfo`）缓存详情。
+    - `team_id`（可缺，`str`）所属 Team ID。
+    - `template_id`（可缺，`str`）模板 ID。
+    - `status`（可缺，`str`）缓存状态。
+    - `status_reason`（可缺，`str`）状态说明。
+    - `progress`（可缺，`int`）缓存进度。
+    - `created_time`（可缺，`str`）创建时间。
+    - `image_digest`（可缺，`str`）镜像 digest。
+    - `image_size_mb`（可缺，`int`）镜像大小，单位 MB。
+    - `ready_time`（可缺，`str`）就绪时间。
+
+</td>
+</tr>
+<tr>
+<td valign="top"><a id="sdk-templatecache-get-info" name="sdk-templatecache-get-info"></a><code>client.TemplateCache.get_info</code></td>
+<td>
+
+入参
+
+- 新增
+  - `template_id`（必填，`str`）缓存所属的模板 ID。
+  - `team_id`（必填，`str`）所属 Team ID。
+
+出参
+
+- 新增
+  - `result.code`（必返，`str`）结果码。
+  - `result.message`（必返，`str`）结果消息。
+  - `result.request_id`（必返，`str`）请求 ID。
+  - `result.template_cache`（必返，`TemplateCacheInfo`）缓存详情。
+    - `team_id`（可缺，`str`）所属 Team ID。
+    - `template_id`（可缺，`str`）模板 ID。
+    - `status`（可缺，`str`）缓存状态。
+    - `status_reason`（可缺，`str`）状态说明。
+    - `progress`（可缺，`int`）缓存进度。
+    - `created_time`（可缺，`str`）创建时间。
+    - `image_digest`（可缺，`str`）镜像 digest。
+    - `image_size_mb`（可缺，`int`）镜像大小，单位 MB。
+    - `ready_time`（可缺，`str`）就绪时间。
+
+</td>
+</tr>
+<tr>
+<td valign="top"><a id="sdk-templatecache-list" name="sdk-templatecache-list"></a><code>client.TemplateCache.list</code></td>
+<td>
+
+入参
+
+- 新增
+  - `team_id`（必填，`str`）所属 Team ID。
+  - `template_id`（选填，`str`）按模板 ID 筛选。
+  - `status`（选填，`str`）按缓存状态筛选。
+  - `max_results`（选填，`int`）每页数量上限。
+  - `next_token`（选填，`str | None`）分页游标。
+
+出参
+
+- 新增
+  - `page.code`（`str | None`，缺省为 `None`）结果码。
+  - `page.message`（`str | None`，缺省为 `None`）结果消息。
+  - `page.request_id`（`str | None`，缺省为 `None`）请求 ID。
+  - `page.template_caches`（可缺，`list[TemplateCacheInfo]`）本页缓存项。
+  - `page.next_token`（可缺，`str`）下一页游标。
+  - `page.max_results`（可缺，`int`）每页数量上限。
+  - `item.team_id`（可缺，`str`）所属 Team ID。
+  - `item.template_id`（可缺，`str`）模板 ID。
+  - `item.status`（可缺，`str`）缓存状态。
+  - `item.status_reason`（可缺，`str`）状态说明。
+  - `item.progress`（可缺，`int`）缓存进度。
+  - `item.created_time`（可缺，`str`）创建时间。
+  - `item.image_digest`（可缺，`str`）镜像 digest。
+  - `item.image_size_mb`（可缺，`int`）镜像大小，单位 MB。
+  - `item.ready_time`（可缺，`str`）就绪时间。
+
+</td>
+</tr>
+<tr>
+<td valign="top"><a id="sdk-templatecache-delete" name="sdk-templatecache-delete"></a><code>client.TemplateCache.delete</code></td>
+<td>
+
+入参
+
+- 新增
+  - `template_id`（必填，`str`）缓存所属的模板 ID。
+  - `team_id`（必填，`str`）所属 Team ID。
+
+出参
+
+- 新增
+  - `result`（必返，`OperationSuccessResult`）成功回执，含 `code`、`message`、`request_id` 三个键。
+  - `result.code`（必返，`str`）结果码。
+  - `result.message`（必返，`str`）结果消息。
+  - `result.request_id`（必返，`str`）请求 ID。
+
+</td>
+</tr>
+<tr>
+<td valign="top"><a id="sdk-warmpool-create" name="sdk-warmpool-create"></a><code>client.WarmPool.create</code></td>
+<td>
+
+入参
+
+- 新增
+  - `template_id`（必填，`str`）预热池绑定的模板 ID。
+  - `team_id`（必填，`str`）所属 Team ID。
+  - `capacity_policy`（必填，`WarmPoolCapacityPolicyOptions`）容量策略。
+    - `min_ready_sandboxes`（必填，`int`）最小就绪实例数。
+    - `scheduled_policies`（选填，`list[WarmPoolScheduledPolicyOptions]`）定时策略。
+      - `name`（每项必填，`str`）策略名称。
+      - `schedule_expression`（每项必填，`str`）定时表达式。
+      - `target`（每项必填，`int`）目标容量。
+      - `start_time`（每项选填，`str`）生效开始时间。
+      - `end_time`（每项选填，`str`）生效结束时间。
+      - `time_zone`（每项选填，`str`）时区。
+
+出参
+
+- 新增
+  - `result.code`（必返，`str`）结果码。
+  - `result.message`（必返，`str`）结果消息。
+  - `result.request_id`（必返，`str`）请求 ID。
+  - `result.warm_pool`（必返，`WarmPoolInfo`）预热池详情。
+    - `team_id`（可缺，`str`）所属 Team ID。
+    - `template_id`（可缺，`str`）模板 ID。
+    - `capacity_policy`（可缺，`WarmPoolCapacityPolicyInfo`）容量策略。
+      - `min_ready_sandboxes`（可缺，`int`）最小就绪实例数。
+      - `scheduled_policies`（可缺，`list[WarmPoolScheduledPolicyInfo]`）定时策略。
+        - `name`（每项可缺，`str`）策略名称。
+        - `schedule_expression`（每项可缺，`str`）定时表达式。
+        - `start_time`（每项可缺，`str`）开始时间。
+        - `end_time`（每项可缺，`str`）结束时间。
+        - `time_zone`（每项可缺，`str`）时区。
+        - `target`（每项可缺，`int`）目标容量。
+    - `deleting`（可缺，`bool`）是否正在删除。
+    - `source_unavailable`（可缺，`bool`）源模板是否不可用。
+    - `target_capacity`（可缺，`int`）目标容量。
+    - `ready`（可缺，`int | None`）就绪实例数。
+    - `preparing`（可缺，`int | None`）准备中实例数。
+    - `releasing`（可缺，`int | None`）释放中实例数。
+    - `capacity_observed_time`（可缺，`str | None`）容量观测时间。
+    - `current_error`（可缺，`str | None`）当前错误信息。
+
+</td>
+</tr>
+<tr>
+<td valign="top"><a id="sdk-warmpool-get-info" name="sdk-warmpool-get-info"></a><code>client.WarmPool.get_info</code></td>
+<td>
+
+入参
+
+- 新增
+  - `template_id`（必填，`str`）预热池绑定的模板 ID。
+  - `team_id`（必填，`str`）所属 Team ID。
+
+出参
+
+- 新增
+  - `result.code`（必返，`str`）结果码。
+  - `result.message`（必返，`str`）结果消息。
+  - `result.request_id`（必返，`str`）请求 ID。
+  - `result.warm_pool`（必返，`WarmPoolInfo`）预热池详情。
+    - `team_id`（可缺，`str`）所属 Team ID。
+    - `template_id`（可缺，`str`）模板 ID。
+    - `capacity_policy`（可缺，`WarmPoolCapacityPolicyInfo`）容量策略。
+      - `min_ready_sandboxes`（可缺，`int`）最小就绪实例数。
+      - `scheduled_policies`（可缺，`list[WarmPoolScheduledPolicyInfo]`）定时策略。
+        - `name`（每项可缺，`str`）策略名称。
+        - `schedule_expression`（每项可缺，`str`）定时表达式。
+        - `start_time`（每项可缺，`str`）开始时间。
+        - `end_time`（每项可缺，`str`）结束时间。
+        - `time_zone`（每项可缺，`str`）时区。
+        - `target`（每项可缺，`int`）目标容量。
+    - `deleting`（可缺，`bool`）是否正在删除。
+    - `source_unavailable`（可缺，`bool`）源模板是否不可用。
+    - `target_capacity`（可缺，`int`）目标容量。
+    - `ready`（可缺，`int | None`）就绪实例数。
+    - `preparing`（可缺，`int | None`）准备中实例数。
+    - `releasing`（可缺，`int | None`）释放中实例数。
+    - `capacity_observed_time`（可缺，`str | None`）容量观测时间。
+    - `current_error`（可缺，`str | None`）当前错误信息。
+
+</td>
+</tr>
+<tr>
+<td valign="top"><a id="sdk-warmpool-list" name="sdk-warmpool-list"></a><code>client.WarmPool.list</code></td>
+<td>
+
+入参
+
+- 新增
+  - `team_id`（必填，`str`）所属 Team ID。
+  - `max_results`（选填，`int`）每页数量上限。
+  - `next_token`（选填，`str | None`）分页游标。
+
+出参
+
+- 新增
+  - `page.code`（`str | None`，缺省为 `None`）结果码。
+  - `page.message`（`str | None`，缺省为 `None`）结果消息。
+  - `page.request_id`（`str | None`，缺省为 `None`）请求 ID。
+  - `page.warm_pools`（可缺，`list[WarmPoolConfigInfo]`）本页预热池配置项。
+  - `page.max_results`（可缺，`int`）每页数量上限。
+  - `page.next_token`（必返，`str | None`）下一页游标，无下一页时为 `None`。
+  - `item.team_id`（可缺，`str`）所属 Team ID。
+  - `item.template_id`（可缺，`str`）模板 ID。
+  - `item.capacity_policy`（可缺，`WarmPoolCapacityPolicyInfo`）容量策略。
+    - `min_ready_sandboxes`（可缺，`int`）最小就绪实例数。
+    - `scheduled_policies`（可缺，`list[WarmPoolScheduledPolicyInfo]`）定时策略。
+      - `name`（每项可缺，`str`）策略名称。
+      - `schedule_expression`（每项可缺，`str`）定时表达式。
+      - `start_time`（每项可缺，`str`）开始时间。
+      - `end_time`（每项可缺，`str`）结束时间。
+      - `time_zone`（每项可缺，`str`）时区。
+      - `target`（每项可缺，`int`）目标容量。
+  - `item.deleting`（可缺，`bool`）是否正在删除。
+
+</td>
+</tr>
+<tr>
+<td valign="top"><a id="sdk-warmpool-update" name="sdk-warmpool-update"></a><code>client.WarmPool.update</code></td>
+<td>
+
+入参
+
+- 新增
+  - `template_id`（必填，`str`）预热池绑定的模板 ID。
+  - `team_id`（必填，`str`）所属 Team ID。
+  - `capacity_policy`（必填，`WarmPoolCapacityPolicyOptions`）容量策略。
+    - `min_ready_sandboxes`（必填，`int`）最小就绪实例数。
+    - `scheduled_policies`（选填，`list[WarmPoolScheduledPolicyOptions]`）定时策略。
+      - `name`（每项必填，`str`）策略名称。
+      - `schedule_expression`（每项必填，`str`）定时表达式。
+      - `target`（每项必填，`int`）目标容量。
+      - `start_time`（每项选填，`str`）生效开始时间。
+      - `end_time`（每项选填，`str`）生效结束时间。
+      - `time_zone`（每项选填，`str`）时区。
+
+出参
+
+- 新增
+  - `result.code`（必返，`str`）结果码。
+  - `result.message`（必返，`str`）结果消息。
+  - `result.request_id`（必返，`str`）请求 ID。
+  - `result.warm_pool`（必返，`WarmPoolInfo`）预热池详情。
+    - `team_id`（可缺，`str`）所属 Team ID。
+    - `template_id`（可缺，`str`）模板 ID。
+    - `capacity_policy`（可缺，`WarmPoolCapacityPolicyInfo`）容量策略。
+      - `min_ready_sandboxes`（可缺，`int`）最小就绪实例数。
+      - `scheduled_policies`（可缺，`list[WarmPoolScheduledPolicyInfo]`）定时策略。
+        - `name`（每项可缺，`str`）策略名称。
+        - `schedule_expression`（每项可缺，`str`）定时表达式。
+        - `start_time`（每项可缺，`str`）开始时间。
+        - `end_time`（每项可缺，`str`）结束时间。
+        - `time_zone`（每项可缺，`str`）时区。
+        - `target`（每项可缺，`int`）目标容量。
+    - `deleting`（可缺，`bool`）是否正在删除。
+    - `source_unavailable`（可缺，`bool`）源模板是否不可用。
+    - `target_capacity`（可缺，`int`）目标容量。
+    - `ready`（可缺，`int | None`）就绪实例数。
+    - `preparing`（可缺，`int | None`）准备中实例数。
+    - `releasing`（可缺，`int | None`）释放中实例数。
+    - `capacity_observed_time`（可缺，`str | None`）容量观测时间。
+    - `current_error`（可缺，`str | None`）当前错误信息。
+
+</td>
+</tr>
+<tr>
+<td valign="top"><a id="sdk-warmpool-delete" name="sdk-warmpool-delete"></a><code>client.WarmPool.delete</code></td>
+<td>
+
+入参
+
+- 新增
+  - `template_id`（必填，`str`）预热池绑定的模板 ID。
+  - `team_id`（必填，`str`）所属 Team ID。
+
+出参
+
+- 新增
+  - `result`（必返，`OperationSuccessResult`）成功回执，含 `code`、`message`、`request_id` 三个键。
+  - `result.code`（必返，`str`）结果码。
+  - `result.message`（必返，`str`）结果消息。
+  - `result.request_id`（必返，`str`）请求 ID。
 
 </td>
 </tr>
@@ -1023,7 +1325,7 @@
 
 - 调整
   - `next_token`（选填，`str | None`）**0.0.1 要求游标与原查询的账号、Team、筛选条件一致。**
-  - `max_results`（选填，`int`）preview 每页最多 100 项。两版 SDK 都接受 32 位整数。0.0.1 未明确每页上限。
+  - `max_results`（选填，`int`）默认 20。两版 SDK 都接受 32 位整数，实际每页数量由服务决定。
 
 出参
 
@@ -1046,144 +1348,6 @@
 - 调整
   - `result`（`OperationSuccessResult`）**preview 允许返回空字典。0.0.1 成功时包含三个键，`result == {}` 恒为 `False`。**
   - `result.code`　`str | None` → `str`（必返）。字典键 `"code"` 从可缺改为必有。preview 有值时只接受 `"200"`。**0.0.1 不限定成功业务码的具体字符串。**
-  - `result.message`　`str | None` → `str`（必返）。字典键 `"message"` 从可缺改为必有。
-  - `result.request_id`　`str | None` → `str`（必返）。字典键 `"request_id"` 从可缺改为必有。
-
-</td>
-</tr>
-<tr>
-<td valign="top"><a id="sdk-templatecache-create" name="sdk-templatecache-create"></a><code>client.TemplateCache.create</code><br>【可能不兼容变更】</td>
-<td>
-
-出参
-
-- 调整
-  - `result.code`　`str | None` → `str`（必返）。preview 有值时只接受 `"200"`。**0.0.1 不限定成功业务码的具体字符串。**
-  - `result.message`　`str | None` → `str`（必返）。
-  - `result.request_id`　`str | None` → `str`（必返）。
-
-</td>
-</tr>
-<tr>
-<td valign="top"><a id="sdk-templatecache-get-info" name="sdk-templatecache-get-info"></a><code>client.TemplateCache.get_info</code><br>【可能不兼容变更】</td>
-<td>
-
-出参
-
-- 调整
-  - `result.code`　`str | None` → `str`（必返）。preview 有值时只接受 `"200"`。**0.0.1 不限定成功业务码的具体字符串。**
-  - `result.message`　`str | None` → `str`（必返）。
-  - `result.request_id`　`str | None` → `str`（必返）。
-
-</td>
-</tr>
-<tr>
-<td valign="top"><a id="sdk-templatecache-list" name="sdk-templatecache-list"></a><code>client.TemplateCache.list</code><br>【可能不兼容变更】</td>
-<td>
-
-入参
-
-- 调整
-  - `max_results`（选填，`int`）preview 每页最多 100 项。两版 SDK 都接受 32 位整数。0.0.1 未明确每页上限。
-
-出参
-
-- 调整
-  - `page.code`（`str | None`，缺省为 `None`）preview 有值时只接受 `"200"`。**0.0.1 不限定成功业务码的具体字符串。**
-  - **`item.team_id`（`str`）必返 → 可缺。**
-
-</td>
-</tr>
-<tr>
-<td valign="top"><a id="sdk-templatecache-delete" name="sdk-templatecache-delete"></a><code>client.TemplateCache.delete</code><br>【可能不兼容变更】</td>
-<td>
-
-出参
-
-- 调整
-  - `result`（`OperationSuccessResult`）**preview 允许返回空字典。0.0.1 成功时包含三个键，`result == {}` 恒为 `False`。**
-  - `result.code`　`str | None` → `str`（必返）。字典键 `"code"` 从可缺改为必有。preview 有值时只接受 `"200"`。**0.0.1 不限定成功业务码的具体字符串。**
-  - `result.message`　`str | None` → `str`（必返）。字典键 `"message"` 从可缺改为必有。
-  - `result.request_id`　`str | None` → `str`（必返）。字典键 `"request_id"` 从可缺改为必有。
-
-</td>
-</tr>
-<tr>
-<td valign="top"><a id="sdk-warmpool-create" name="sdk-warmpool-create"></a><code>client.WarmPool.create</code></td>
-<td>
-
-出参
-
-- 调整
-  - `result.warm_pool`（`WarmPoolInfo`）0.0.1 的返回值可包含以下七项容量与状态信息，均可省略。preview 收到这些字段时也会返回。
-    - `source_unavailable`（`bool`）关联模板的来源是否不可用。
-    - `target_capacity`（`int`）目标实例数。
-    - `ready`（`int | None`）已就绪实例数。
-    - `preparing`（`int | None`）准备中的实例数。
-    - `releasing`（`int | None`）释放中的实例数。
-    - `capacity_observed_time`（`str | None`）最近一次获取容量数据的时间。
-    - `current_error`（`str | None`）当前错误信息。
-  - `result.code`　`str | None` → `str`（必返）。
-  - `result.message`　`str | None` → `str`（必返）。
-  - `result.request_id`　`str | None` → `str`（必返）。
-
-</td>
-</tr>
-<tr>
-<td valign="top"><a id="sdk-warmpool-get-info" name="sdk-warmpool-get-info"></a><code>client.WarmPool.get_info</code></td>
-<td>
-
-出参
-
-- 调整
-  - `result.code`　`str | None` → `str`（必返）。
-  - `result.message`　`str | None` → `str`（必返）。
-  - `result.request_id`　`str | None` → `str`（必返）。
-
-</td>
-</tr>
-<tr>
-<td valign="top"><a id="sdk-warmpool-list" name="sdk-warmpool-list"></a><code>client.WarmPool.list</code><br>【可能不兼容变更】</td>
-<td>
-
-出参
-
-- 调整
-  - **`item.team_id`（`str`）必返 → 可缺。**
-  - `page.next_token`（`str | None`）preview 末页可以省略该字段，属性值为 `UNSET`。**0.0.1 的末页用 `None` 表示。** 分页器自身的 `pages.has_next` 在两版的末页均为 `False`。
-
-</td>
-</tr>
-<tr>
-<td valign="top"><a id="sdk-warmpool-update" name="sdk-warmpool-update"></a><code>client.WarmPool.update</code></td>
-<td>
-
-出参
-
-- 调整
-  - `result.warm_pool`（`WarmPoolInfo`）0.0.1 的返回值可包含以下七项容量与状态信息，均可省略。preview 收到这些字段时也会返回。
-    - `source_unavailable`（`bool`）关联模板的来源是否不可用。
-    - `target_capacity`（`int`）目标实例数。
-    - `ready`（`int | None`）已就绪实例数。
-    - `preparing`（`int | None`）准备中的实例数。
-    - `releasing`（`int | None`）释放中的实例数。
-    - `capacity_observed_time`（`str | None`）最近一次获取容量数据的时间。
-    - `current_error`（`str | None`）当前错误信息。
-  - `result.code`　`str | None` → `str`（必返）。
-  - `result.message`　`str | None` → `str`（必返）。
-  - `result.request_id`　`str | None` → `str`（必返）。
-
-</td>
-</tr>
-<tr>
-<td valign="top"><a id="sdk-warmpool-delete" name="sdk-warmpool-delete"></a><code>client.WarmPool.delete</code><br>【可能不兼容变更】</td>
-<td>
-
-出参
-
-- 调整
-  - `result`（`OperationSuccessResult`）**preview 允许返回空字典。0.0.1 成功时包含三个键，`result == {}` 恒为 `False`。**
-  - `result.code`　`str | None` → `str`（必返）。字典键 `"code"` 从可缺改为必有。
   - `result.message`　`str | None` → `str`（必返）。字典键 `"message"` 从可缺改为必有。
   - `result.request_id`　`str | None` → `str`（必返）。字典键 `"request_id"` 从可缺改为必有。
 
