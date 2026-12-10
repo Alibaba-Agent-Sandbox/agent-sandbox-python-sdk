@@ -2,6 +2,7 @@
 
 | Task | Current entry |
 | --- | --- |
+| Preview list filters in the Python upgrade guide | [Migration guide correction](notes/implemented/process/2026-12-10-list-filter-upgrade-guide.md) |
 | Regional envd streams on the target SDK | [Decision and regression coverage](notes/implemented/feature/2026-12-10-regional-envd-streams.md) |
 | Method-by-method upgrade guide | [Format](notes/implemented/process/2026-12-07-migration-details-only.md), [checks](evidence/verify/2026-12-07-migration-details-only.md) |
 | Python upgrade overview by method | [Format](notes/implemented/process/2026-12-07-migration-method-index.md), [coverage and links](evidence/verify/2026-12-07-migration-method-index.md) |
