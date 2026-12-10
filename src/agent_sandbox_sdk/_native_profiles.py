@@ -11,7 +11,7 @@ from . import _models as models
 from . import _preview_templates
 from ._common import UNSET
 from ._control import CloudApiError, CloudResponseContractError, validate_native_request
-from ._profile_operations import TemplateOperationError, _DeadlineExceeded, _failure, _profile, _run_sync, _was_rejected
+from ._profile_operations import TemplateOperationError, _DeadlineExceeded, _profile, _run_sync, _was_rejected
 from ._template_sizes import Size, check_fixed_size, cpu_count, looks_managed, memory_mb, physical_names, profile_sizes, selected_size
 from ._transport import PreviewUnsupportedError, _CredentialLookupFailed, _MissingSigningCredential
 
@@ -157,7 +157,6 @@ async def _create(ctx, options):
             raise
         except (Exception, asyncio.CancelledError, KeyboardInterrupt) as error:
             member["operation_state"] = "failed" if _was_rejected(error) else "unknown"
-            member["error"] = _failure(error)
             raise
         member.update(template_id=result.template.template_id, operation_state="done")
         return result
@@ -205,14 +204,11 @@ async def _create(ctx, options):
         except _DeadlineExceeded:
             break
         except (asyncio.CancelledError, KeyboardInterrupt) as exc:
-            member["cleanup_state"] = "unknown"
-            member["cleanup_error"] = _failure(exc)
             raise operation_error() from exc
-        except Exception as exc:
-            member["cleanup_state"] = "failed" if _was_rejected(exc) else "unknown"
-            member["cleanup_error"] = _failure(exc)
-        else:
-            member["cleanup_state"] = "done"
+        except Exception:
+            # An unconfirmed delete keeps the default available for a later lookup.
+            continue
+        member["cleanup_state"] = "done"
     raise operation_error() from failure
 
 
@@ -230,9 +226,6 @@ def _observed_members(family, rows, state):
 async def _details(ctx, family, anchor, *, action):
     rows, conflicts = await _members(ctx, family, anchor.template, check_missing=action == "DeleteTemplate")
     members = _observed_members(family, rows, "done" if action in ("GetTemplate", "ListSandboxes") else "pending")
-    for member in members:
-        if member["cloud_name"] in conflicts:
-            member.update(operation_state="failed", error={"code": "TemplateIdentityConflict"})
     if conflicts:
         raise TemplateOperationError(members[0]["template_id"] or None)
     default = rows.get(family.names[0])
@@ -299,15 +292,8 @@ async def _template(ctx, action, options):
             raise TemplateOperationError(members[0]["template_id"] or None)
         try:
             result = await ctx.write(action, member["template_id"], body)
-        except _DeadlineExceeded as exc:
+        except (Exception, asyncio.CancelledError, KeyboardInterrupt) as exc:
             raise TemplateOperationError(members[0]["template_id"] or None) from exc
-        except (asyncio.CancelledError, KeyboardInterrupt) as exc:
-            member.update(operation_state="unknown", error=_failure(exc))
-            raise TemplateOperationError(members[0]["template_id"] or None) from exc
-        except Exception as exc:
-            member.update(operation_state="failed" if _was_rejected(exc) else "unknown", error=_failure(exc))
-            raise TemplateOperationError(members[0]["template_id"] or None) from exc
-        member["operation_state"] = "done"
         if index == 0:
             first_result = result
     if updating:

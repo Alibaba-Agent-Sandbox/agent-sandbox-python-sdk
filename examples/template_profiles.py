@@ -5,7 +5,7 @@ import os
 from time import monotonic, sleep
 from uuid import uuid4
 
-from agent_sandbox_sdk import CloudResponseContractError, TemplateOperationIncomplete, UNSET
+from agent_sandbox_sdk import CloudResponseContractError, TemplateOperationError, UNSET
 from _config import client_for_team
 
 
@@ -47,7 +47,7 @@ def main():
             try:
                 sb = client.Sandbox.create(team_id=team_id, template_id=template_id,
                                            cpu=chosen.cpu, memory_size=chosen.memory_size, timeout=120)
-            except (TemplateOperationIncomplete, CloudResponseContractError) as exc:
+            except CloudResponseContractError as exc:
                 if sid := getattr(exc, "sandbox_id", None):
                     client.Sandbox.kill(sid, team_id=team_id)
                 raise
@@ -57,10 +57,10 @@ def main():
                 sb.kill()
         finally:
             client.Template.delete(template_id, team_id=team_id)
-    except TemplateOperationIncomplete as exc:
+    except TemplateOperationError as exc:
         print(f"template operation incomplete: {name}", flush=True)
-        for member in exc.members:
-            print(member.cpu, member.memory_size, member.template_id, member.operation_state)
+        if exc.template_id:
+            print(f"default template ID: {exc.template_id}", flush=True)
         raise
 
 

@@ -32,12 +32,6 @@ def _profile(member, status=UNSET):
         template_id=member["template_id"] or UNSET, status=status)
 
 
-def _failure(exc):
-    if isinstance(exc, CloudApiError):
-        return {"code": exc.code, "message": exc.message, "request_id": exc.request_id}
-    return {"code": type(exc).__name__}
-
-
 def _was_rejected(exc):
     # A contract or transport error after submission cannot establish what happened.
     if isinstance(exc, (_CredentialLookupFailed, _MissingSigningCredential)):  # The POP request was never signed or sent.

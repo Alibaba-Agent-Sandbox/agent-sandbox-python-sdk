@@ -28,7 +28,7 @@ client = AgentSandbox(
 
 同一个客户端再次使用自己创建的 Key 时，按该 Key 的 ID 查询详情，只需要 `sandbox:DescribeApiKey` 权限。新客户端会重新查找。Key 失效、停用或已轮换时，请提供可用的 Key。
 
-删除 Key 前，先用 `client.ApiKey.update(key_id, team_id=team_id, status="inactive")` 停用，再调用 `client.ApiKey.delete(key_id, team_id=team_id)`。直接删除活动 Key 会收到 `InvalidApiKeyStatus`。更新、重置和删除 Key 还需要 `sandbox:DescribeApiKey` 权限。[Key 的调用与返回](preview-methods.md#apikey)
+删除 Key 前，先用 `client.ApiKey.update(key_id, team_id=team_id, status="inactive")` 停用，再调用 `client.ApiKey.delete(key_id, team_id=team_id)`。直接删除活动 Key 会收到 `InvalidApiKeyStatus`。每次更新、重置或删除时，SDK 先调用一次 `DescribeApiKey` 核对 Key 所属的 Team，因此还需要 `sandbox:DescribeApiKey` 权限。核对成功后再发送一次写请求。[Key 的调用与返回](preview-methods.md#apikey)
 
 配置私网 TCP 访问时，Team Key 需要 `sandbox.runtime.vpc.configure` 权限。给端口分配地址还需要 `sandbox-endpoint:allocate` 权限。[四层端点](preview-methods.md#sandboxallocate_l4_endpoint)
 
