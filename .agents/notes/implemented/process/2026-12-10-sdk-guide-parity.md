@@ -10,6 +10,8 @@ The two SDK guides sent readers to different places for the same task. The Pytho
 
 Use the same task index, resource order and multi-size template topics as the [Go guide](https://github.com/Alibaba-Agent-Sandbox/agent-sandbox-go-sdk/blob/main/docs/README.md). Both READMEs start from creating a sandbox, running a file and releasing the instance. Keep language-specific types, runnable examples and recorded responses with their respective methods.
 
+The shared multi-size design also describes case-sensitive prefix filtering, continuation with the SDK cursor, and how to check the original cloud IDs after a partial deletion.
+
 ## API design
 
 The Python reference lists the options supported by each preview operation. The configuration guide describes constructor arguments, RAM actions and their resource scope. Preserve existing method links.
