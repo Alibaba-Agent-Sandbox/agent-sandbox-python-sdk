@@ -7,3 +7,5 @@ A control result, page, or error exposes the request ID of the HTTP exchange tha
 Regenerate the public types with `python scripts/generate_control_sdk.py`. Run the installed-wheel tests and `python scripts/check_docs.py`. The matching Go module compares field locations, nested types, public call bindings and the data method signatures with this SDK.
 
 Snapshot list results apply the response-only field projection when resolving the page request ID. A missing or blank body ID and a valid service header produce the same ID in the typed page and its metadata. The public routing fixture exercises both sync and async pages.
+
+The version comparison records that an attempted Layer update returns the service disposition and its request ID through the ordinary Template update call.
