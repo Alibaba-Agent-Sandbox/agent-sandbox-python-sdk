@@ -504,7 +504,7 @@
   - **`build_config["os_type"]`（原选填，`str`）0.0.1 只在创建时接受操作系统类型。**
   - **`plan`（原选填，`str`）0.0.1 移除此订阅计划字段。使用 QoS 时按目标接口选择取值。**
 - 调整
-  - `template_id`（必填，`str`）preview 默认需要 `sandbox:GetTemplate` 和 `sandbox:UpdateTemplate`，操作多规格模板还需 `sandbox:ListTemplates`。指定 `physical_only=True` 对单个云模板 ID 写入时只需 `sandbox:UpdateTemplate`。0.0.1 只需 `sandbox:UpdateTemplate`，按传入的 ID 操作单个模板。 **更新 Layer 模板时，preview 默认模式在读取后抛出 `PreviewUnsupportedError`。直接写入和 0.0.1 均可读取服务错误。**
+  - `template_id`（必填，`str`）preview 默认需要 `sandbox:GetTemplate` 和 `sandbox:UpdateTemplate`，操作多规格模板还需 `sandbox:ListTemplates`。指定 `physical_only=True` 对单个云模板 ID 写入时只需 `sandbox:UpdateTemplate`。0.0.1 只需 `sandbox:UpdateTemplate`，按传入的 ID 操作单个模板。 两版均提交 Layer 更新，并从服务回执读取结果。
   - `runtime_config`（选填，`dict | None`）可传 `None` 恢复整组默认配置，也可单独清除下列字段。
     - `cpu`（选填，`int | float | None`）vCPU 核数，有值时须为正整数，如 `2` 或 `2.0`。
     - `memory_size`（选填，`int | None`）内存容量，至少 1 MB。
