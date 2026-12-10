@@ -63,6 +63,8 @@ def test_public_signature_wire_bindings_and_requiredness(path, verb, operation, 
     if action == "ListTemplates":
         # The preview also exposes the current native ListTemplates prefix query.
         expected["prefix"] = ("query", "prefix", False)
+    if action in ("CreateTeam", "UpdateTeam", "UpdateTemplate", "ListTeams"):
+        expected["plan"] = ("query" if action == "ListTeams" else "body", "plan", False)
     body = operation.get("requestBody", {}).get("content", {}).get("application/json", {}).get("schema", {})
     root = resolve(body)
     branches = [root] if root.get("properties") else [resolve(b) for b in root.get("oneOf", [])]

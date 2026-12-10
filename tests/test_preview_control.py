@@ -245,7 +245,7 @@ def test_create_by_name_uses_only_an_exact_same_team_gen2_template_id(wire, monk
     assert run(name).sandbox_id == "owned"
     args_sent(wire.sent[-1], method="POST", path="/sandboxes", json_value={
         "templateID": "tmpl-physical", "secure": True, "metadata": {
-            "abx:profile-default": "tmpl-physical", "abx:profile-physical": "tmpl-physical"}})
+            "abx:profile-physical": "tmpl-physical"}})
     for rows in ([], [{**row, "name": "different"}],
                  [{**row, "runtimeConfig": {"sandboxConfig": {"generation": 1}}}],
                  [row, {**row, "templateID": "duplicate"}]):
@@ -369,6 +369,7 @@ def test_current_receipt_projects_the_canonical_fields(wire, asynchronous):
                            "egressProxy": {"password": "private-value"}},
                "lifecycle": {"onTimeout": "pause", "autoResume": False},
                "metadata": {"UPPER_key": "zero", "fc.sandbox.private": "hidden"},
+               "volumeMounts": [{"name": "reports", "path": "/mnt/reports", "extraToken": "hidden"}],
                "envdAccessToken": "no-detail-token"}
         wire.add(200, row)
         info = await run(handle.get_info())
@@ -390,8 +391,17 @@ def test_current_receipt_projects_the_canonical_fields(wire, asynchronous):
             assert item.network.allow_public_traffic is item.network.allow_internet_access is False
             assert item.network.mask_request_host is UNSET and item.network.allow_out == []
             assert item.network.extra_fields == {} and "network" not in item.extra_fields
+            mount, = item.volume_mounts
+            assert (mount.name, mount.path, mount.extra_fields) == ("reports", "/mnt/reports", {})
             assert item.on_timeout == "pause" and item.auto_resume is False
             assert item.metadata == {"UPPER_key": "zero"} and "envdAccessToken" not in item.extra_fields
+        wire.add(200, {"sandboxID": "owned", "state": "running", "volumeMounts": []})
+        assert (await run(handle.get_info())).volume_mounts == []
+        wire.add(200, {"sandboxID": "owned", "state": "running"})
+        assert (await run(handle.get_info())).volume_mounts is UNSET
+        wire.add(200, {"sandboxID": "owned", "state": "running", "volumeMounts": [{"name": "reports"}]})
+        with pytest.raises(CloudResponseContractError):
+            await run(handle.get_info())
         wire.add(200, [{"sandboxID": "partial", "state": "future_success", "network": None,
                         "lifecycle": None, "metadata": None, "cpuCount": 0, "memoryMB": 0}])
         (partial,) = await run(resource.list(team_id=TEAM).next_items())
@@ -478,3 +488,22 @@ def test_minimum_and_default_timeout_are_preserved_on_current_service(wire, asyn
         args_sent(wire.sent[-1], method="POST", path="/sandboxes/owned/connect", json_value={"timeout": 60})
 
     asyncio.run(exercise())
+
+
+@pytest.mark.parametrize("asynchronous", [False, True])
+@pytest.mark.parametrize("extra, expected", [
+    ({"metadata": {"private-name\n": 3}}, "$.metadata.*"),
+    ({"env_vars": {"private-name\n": 3}}, "$.envVars.*"),
+    ({"network": {"rules": {"private-name\n": [{"transform": {"headers": {"private-name\n": 3}}}]}}},
+     "$.network.rules.*[0].transform.headers.*"),
+])
+def test_invalid_map_values_show_only_declared_field_paths(wire, asynchronous, extra, expected):
+    resource = client().AsyncSandbox if asynchronous else client().Sandbox
+    with pytest.raises(ValueError) as failure:
+        result = resource.create("base", team_id=TEAM, **extra)
+        if asynchronous:
+            asyncio.run(result)
+    assert expected in str(failure.value)
+    assert "private-name" not in str(failure.value)
+    assert "\n" not in str(failure.value)
+    assert not wire.sent

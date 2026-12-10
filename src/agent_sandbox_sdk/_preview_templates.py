@@ -31,6 +31,8 @@ def _write_body(action, public, team):
     if not create and _has_null(public):
         raise PreviewUnsupportedError(action, "the current template update cannot reset overrides with null")
     body = {"name": public["name"], "teamID": team} if create else {}
+    if "plan" in public:
+        body["plan"] = public["plan"]
     if layer:
         body["templateType"] = "layer"
     if "resourceTags" in public:
@@ -38,7 +40,9 @@ def _write_body(action, public, team):
     runtime = {_RUNTIME[key]: value for key, value in (public.get("runtimeConfig") or {}).items()
                if key != "allowedVpcs" or value is not None}
     build = public.get("buildConfig", {})
-    sandbox = {key: build[key] for key in _BUILD if key in build}
+    sandbox = {key: build[key] for key in (*_BUILD, "registryType", "acrInstanceId") if key in build}
+    if create and sandbox.get("registryType") == "acree" and not sandbox.get("acrInstanceId", "").strip():
+        raise ValueError("source registry_type acree requires acr_instance_id")
     if create and not layer:
         sandbox["generation"] = 2
     registry = build.get("registryConfig", {}).copy()
@@ -51,8 +55,9 @@ def _write_body(action, public, team):
         runtime["sandboxConfig"] = sandbox
     if runtime or isinstance(public.get("runtimeConfig"), dict):
         body["runtimeConfig"] = runtime
-    if "installStorageClients" in build:
-        body["buildConfig"] = {"installStorageClients": build["installStorageClients"]}
+    actions = {key: build[key] for key in ("copy", "installStorageClients") if key in build}
+    if actions:
+        body["buildConfig"] = actions
     return body
 
 
@@ -111,7 +116,7 @@ def _record(row, kind):
     sandbox = runtime.get("sandboxConfig", {})
     # The response excludes registry credentials and TLS settings. Only the
     # declared network fields can be exposed as public build configuration.
-    build = {k: sandbox[k] for k in _BUILD if k in sandbox}
+    build = {k: sandbox[k] for k in (*_BUILD, "acrInstanceId") if k in sandbox}
     stored_build = row.get("buildConfig")
     if isinstance(stored_build, dict) and "installStorageClients" in stored_build:
         build["installStorageClients"] = stored_build["installStorageClients"]
@@ -160,7 +165,7 @@ def _page(request, response):
         kind = _kind(row)
         if kind is not None:
             items.append(_record(row, kind))
-    data = {**_receipt(payload), "templates": items, "maxResults": limit}
+    data = {**_receipt(payload), "templates": items, "maxResults": payload.get("maxResults", limit)}
     if token := payload.get("nextToken"):
         data["nextToken"] = token
     return preview_model(models.TemplatePage, data, metadata)

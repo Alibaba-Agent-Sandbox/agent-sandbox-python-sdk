@@ -414,3 +414,89 @@ def test_after_send_credential_error_cannot_release_creation_claim():
     with pytest.raises(PreviewTeamKeyError, match="already requested"):
         asyncio.run(resolver.get_async("team"))
     assert [a for _, a, _ in calls] == ["ListApiKeys", "CreateApiKey", "ListApiKeys"]
+
+
+def test_cancelled_key_creation_releases_only_an_unsubmitted_claim(monkeypatch):
+    valid = CredentialClient(Config(type="access_key", access_key_id="test-id", access_key_secret="test-secret"))
+
+    async def run(after_send):
+        entered = asyncio.Event()
+        actions = []
+        creds_calls = 0
+
+        class Credential:
+            async def get_credential_async(self):
+                nonlocal creds_calls
+                creds_calls += 1
+                if creds_calls == 2 and not after_send:
+                    entered.set()
+                    await asyncio.Future()
+                return valid.get_credential()
+
+        async def send(client, request):
+            action = request.headers["x-acs-action"]
+            actions.append(action)
+            if after_send and action == "CreateApiKey":
+                entered.set()
+                await asyncio.Future()
+            response = page() if action == "ListApiKeys" else detail()
+            return httpx.Response(200, json=response, request=request)
+
+        monkeypatch.setattr(httpx.AsyncClient, "send", send)
+        client = AgentSandbox(endpoint="http://127.0.0.1", credential=Credential())
+        resolver = PreviewTeamKeys(client, create_if_missing=True)
+        task = asyncio.create_task(resolver.get_async("team"))
+        await asyncio.wait_for(entered.wait(), 2)
+        task.cancel("cancelled by caller")
+        with pytest.raises(asyncio.CancelledError):
+            await task
+        assert task.cancelled()
+        if after_send:
+            with pytest.raises(PreviewTeamKeyError, match="already requested"):
+                await resolver.get_async("team")
+            assert actions == ["ListApiKeys", "CreateApiKey", "ListApiKeys"]
+        else:
+            assert await resolver.get_async("team") == "e2b_local-test-only"
+            assert actions == ["ListApiKeys", "ListApiKeys", "CreateApiKey"]
+
+    for after_send in (False, True):
+        asyncio.run(run(after_send))
+
+@pytest.mark.parametrize("direction", ["sync", "async"])
+def test_nested_credential_failure_after_key_submission_keeps_claim(monkeypatch, direction):
+    normal = CredentialClient(Config(type="access_key", access_key_id="test-id", access_key_secret="test-secret"))
+    class Unavailable:
+        def get_credential(self):
+            raise CredentialException("unavailable")
+
+        async def get_credential_async(self):
+            return self.get_credential()
+
+    other = AgentSandbox(endpoint="http://127.0.0.1", credential=Unavailable())
+    client = AgentSandbox(endpoint="http://127.0.0.1", credential=normal)
+    resolver = PreviewTeamKeys(client, create_if_missing=True)
+    actions = []
+
+    def response(request):
+        actions.append(request.headers["x-acs-action"])
+        return httpx.Response(200, json=page(), request=request)
+
+    def send(_, request):
+        result = response(request)
+        if actions[-1] == "CreateApiKey":
+            other.ApiKey.create(team_id="test")
+        return result
+
+    async def send_async(_, request):
+        result = response(request)
+        if actions[-1] == "CreateApiKey":
+            await other.AsyncApiKey.create(team_id="test")
+        return result
+
+    monkeypatch.setattr(httpx.Client, "send", send)
+    monkeypatch.setattr(httpx.AsyncClient, "send", send_async)
+    with pytest.raises(CredentialException):
+        resolve(resolver, direction)
+    with pytest.raises(PreviewTeamKeyError, match="already requested"):
+        resolve(resolver, direction)
+    assert actions == ["ListApiKeys", "CreateApiKey", "ListApiKeys"]

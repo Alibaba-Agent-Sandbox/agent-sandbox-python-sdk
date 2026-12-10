@@ -349,6 +349,7 @@ class Team:
         description: Union[str, UnsetType] = UNSET,
         resource_group_id: Union[str, UnsetType] = UNSET,
         qos: Union[Literal['economy', 'default', 'performance'], UnsetType] = UNSET,
+        plan: Union[str, UnsetType] = UNSET,
         request_timeout: Optional[float] = None,
         api_headers: Optional[Dict[str, str]] = None,
     ) -> TeamCreateResult:
@@ -363,6 +364,7 @@ class Team:
         max_results: Union[int, UnsetType] = UNSET,
         next_token: Union[str, None, UnsetType] = UNSET,
         qos: Union[Literal['economy', 'default', 'performance'], UnsetType] = UNSET,
+        plan: Union[str, UnsetType] = UNSET,
         request_timeout: Optional[float] = None,
         api_headers: Optional[Dict[str, str]] = None,
     ) -> CloudPaginator[TeamInfo, TeamPage]:
@@ -397,6 +399,7 @@ class Team:
         name: Union[str, UnsetType] = UNSET,
         resource_group_id: Union[str, UnsetType] = UNSET,
         qos: Union[Literal['economy', 'default', 'performance'], UnsetType] = UNSET,
+        plan: Union[str, UnsetType] = UNSET,
         request_timeout: Optional[float] = None,
         api_headers: Optional[Dict[str, str]] = None,
     ) -> TeamUpdateResult:
@@ -412,6 +415,7 @@ class AsyncTeam:
         description: Union[str, UnsetType] = UNSET,
         resource_group_id: Union[str, UnsetType] = UNSET,
         qos: Union[Literal['economy', 'default', 'performance'], UnsetType] = UNSET,
+        plan: Union[str, UnsetType] = UNSET,
         request_timeout: Optional[float] = None,
         api_headers: Optional[Dict[str, str]] = None,
     ) -> TeamCreateResult:
@@ -426,6 +430,7 @@ class AsyncTeam:
         max_results: Union[int, UnsetType] = UNSET,
         next_token: Union[str, None, UnsetType] = UNSET,
         qos: Union[Literal['economy', 'default', 'performance'], UnsetType] = UNSET,
+        plan: Union[str, UnsetType] = UNSET,
         request_timeout: Optional[float] = None,
         api_headers: Optional[Dict[str, str]] = None,
     ) -> AsyncCloudPaginator[TeamInfo, TeamPage]:
@@ -460,6 +465,7 @@ class AsyncTeam:
         name: Union[str, UnsetType] = UNSET,
         resource_group_id: Union[str, UnsetType] = UNSET,
         qos: Union[Literal['economy', 'default', 'performance'], UnsetType] = UNSET,
+        plan: Union[str, UnsetType] = UNSET,
         request_timeout: Optional[float] = None,
         api_headers: Optional[Dict[str, str]] = None,
     ) -> TeamUpdateResult:
@@ -777,6 +783,7 @@ class Template:
         runtime_config: Union[TemplateRuntimeUpdateConfig, None, UnsetType] = UNSET,
         build_config: Union[TemplateBuildUpdateConfig, None, UnsetType] = UNSET,
         qos: Union[Literal['economy', 'default', 'performance'], None, UnsetType] = UNSET,
+        plan: Union[str, UnsetType] = UNSET,
         request_timeout: Optional[float] = None,
         api_headers: Optional[Dict[str, str]] = None,
     ) -> TemplateUpdateResult:
@@ -846,6 +853,7 @@ class AsyncTemplate:
         runtime_config: Union[TemplateRuntimeUpdateConfig, None, UnsetType] = UNSET,
         build_config: Union[TemplateBuildUpdateConfig, None, UnsetType] = UNSET,
         qos: Union[Literal['economy', 'default', 'performance'], None, UnsetType] = UNSET,
+        plan: Union[str, UnsetType] = UNSET,
         request_timeout: Optional[float] = None,
         api_headers: Optional[Dict[str, str]] = None,
     ) -> TemplateUpdateResult:

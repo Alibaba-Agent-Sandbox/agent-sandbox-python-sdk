@@ -244,6 +244,9 @@ def _finish(action, options, native, request, page_prefix, response):
         for name in ("ipWhitelist", "ipBlacklist"):
             if name not in data["apiKey"] and name in payload:
                 data["apiKey"][name] = payload[name]
+    if action in ("CreateSnapshot", "GetSnapshot"):
+        receipt = {key: payload[key] for key in ("success", "httpStatusCode") if key in payload}
+        metadata = replace(metadata, envelope_fields=MappingProxyType(receipt))
     if page_prefix is not None:
         counters = {key: payload.get(key) for key in ("pageNumber", "pageSize", "total")}
         number, size, total = counters.values()

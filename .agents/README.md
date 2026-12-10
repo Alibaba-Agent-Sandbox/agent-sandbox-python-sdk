@@ -3,6 +3,7 @@
 | Task | Current entry |
 | --- | --- |
 | Multi-size error handling and example | [Decision](notes/implemented/feature/2026-12-10-profile-errors-and-example.md) |
+| Regional control fields and client error handling | [Decision](notes/implemented/feature/2026-12-10-regional-contract-and-client-errors.md) |
 | Template name prefix and SDK result examples | [Decision](notes/implemented/feature/2026-12-10-template-prefix-and-method-examples.md) |
 | Profile final review: operation-level errors and variable list pages | [Decision](notes/implemented/feature/2026-12-10-profile-final-review.md) |
 | Preview 模板、凭据、分页和数据连接 | [逐项修复决定](notes/implemented/feature/2026-12-09-preview-review-fixes.md) |

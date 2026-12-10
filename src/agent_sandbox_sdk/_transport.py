@@ -2,11 +2,14 @@
 
 from __future__ import annotations
 
+import asyncio
 import ipaddress
 import json
+import logging
 import math
 import re
-from contextlib import contextmanager
+from contextlib import AsyncExitStack, contextmanager
+from contextvars import ContextVar
 from typing import Any
 from urllib.parse import quote, urlencode, urlsplit
 
@@ -115,12 +118,52 @@ class _MissingSigningCredential(ValueError):
     """A credential provider returned no usable signing key."""
 
 
+# Only the automatic creator owns this callback. Consume it at the first
+# matching transport entry so an unrelated failure inside send cannot release it.
+_release_unsent_key = ContextVar("agent_sandbox_release_unsent_key", default=None)
+
+
 @contextmanager
-def _credential_lookup():
+def _before_pop_send(operation_id):
+    release = _release_unsent_key.get() if operation_id == "CreateApiKey" else None
+    if release is not None:
+        _release_unsent_key.set(None)
     try:
         yield
-    except CredentialException as exc:
-        raise _CredentialLookupFailed(exc.message, exc.code, exc.request_id) from exc
+    except (_CredentialLookupFailed, _MissingSigningCredential, asyncio.CancelledError):
+        if release is not None:
+            release()
+        raise
+
+
+_credential_lookup_active = ContextVar("agent_sandbox_credential_lookup", default=False)
+
+
+def _safe_credential_log(record):
+    # The pinned provider logs URI responses and tracebacks before raising. Leave
+    # other callers of these libraries alone, including concurrent tasks.
+    if _credential_lookup_active.get():
+        record.msg = "POP credential provider diagnostic"
+        record.args = ()
+        record.exc_info = record.exc_text = record.stack_info = None
+    return True
+
+
+for _provider_logger in ("credentials", "alibabacloud-tea", "urllib3.connectionpool"):
+    logging.getLogger(_provider_logger).addFilter(_safe_credential_log)
+
+
+@contextmanager
+def _credential_lookup():
+    scope = _credential_lookup_active.set(True)
+    try:
+        yield
+    except Exception as exc:
+        failure = _CredentialLookupFailed("Could not obtain RAM credentials for the POP request")
+        failure.provider_error = exc
+        raise failure from None
+    finally:
+        _credential_lookup_active.reset(scope)
 
 
 def _authorize(request: httpx.Request, query: dict[str, str], credential) -> None:
@@ -192,17 +235,20 @@ class Transport:
     def request(self, operation_id, *, path, query, body, headers, request_timeout):
         request, query_params = self._prepare(operation_id, path, query, body, headers)
         timeout = _client_timeout(request_timeout)
-        with _credential_lookup():
-            credential = self._credential.get_credential()
-        _authorize(request, query_params, credential)
+        with _before_pop_send(operation_id):
+            with _credential_lookup():
+                credential = self._credential.get_credential()
+            _authorize(request, query_params, credential)
         with httpx.Client(timeout=timeout, follow_redirects=False) as client:
             return _result(client.send(request))
 
     async def request_async(self, operation_id, *, path, query, body, headers, request_timeout):
         request, query_params = self._prepare(operation_id, path, query, body, headers)
         timeout = _client_timeout(request_timeout)
-        with _credential_lookup():
-            credential = await self._credential.get_credential_async()
-        _authorize(request, query_params, credential)
-        async with httpx.AsyncClient(timeout=timeout, follow_redirects=False) as client:
+        async with AsyncExitStack() as stack:
+            with _before_pop_send(operation_id):
+                with _credential_lookup():
+                    credential = await self._credential.get_credential_async()
+                _authorize(request, query_params, credential)
+                client = await stack.enter_async_context(httpx.AsyncClient(timeout=timeout, follow_redirects=False))
             return _result(await client.send(request))

@@ -10,7 +10,6 @@ import json
 from pathlib import Path
 import pprint
 import re
-from runpy import run_path
 
 from generate_client_typing import client_stub, init_stub
 
@@ -57,6 +56,9 @@ INPUT_NAMES = {
     "HTTPHeaderRule": "HttpHeaderRuleOptions", "HTTPHeaderTransform": "HttpHeaderTransformConfig",
     "OAuthConfiguration": "OAuthConfig", "OAuthProvider": "OAuthProviderOptions",
     "Tag": "ResourceTagOptions", "VPCConfig": "VpcConfig", "IPConfig": "ApiKeyIpRuleOptions",
+    "CreateTemplateCopyAction": "TemplateImageCopyConfig",
+    "PublicUpdateTemplateCopyAction": "TemplateImageCopyUpdateConfig",
+    "TemplateCopyRegistryConfig": "TemplateCopyRegistryConfig",
     "CreateTemplateBuildConfig": "TemplateBuildConfig", "CreateLayerTemplateBuildConfig": "LayerTemplateBuildConfig",
     "CreateTemplateRuntimeConfig": "TemplateRuntimeConfig",
     "PublicUpdateTemplateBuildConfig": "TemplateBuildUpdateConfig",
@@ -323,7 +325,13 @@ def callable_ast(method, params, positional, returns, asynchronous, paginated):
 
 
 def compile_sdk(contract):
-    original = contract["components"]["schemas"]
+    extensions = json.loads((ROOT / "specs/preview-control-extensions.json").read_text())
+    original = deepcopy(contract["components"]["schemas"])
+    for name, schema in extensions["schemas"].items():
+        if name in original:
+            original[name]["properties"].update(schema["properties"])
+        else:
+            original[name] = schema
     input_schemas = deepcopy(original)
     for name, fields in NULLABLE_INPUTS.items():
         for wire in fields:
@@ -344,11 +352,8 @@ def compile_sdk(contract):
             for field in [*methods.get("parameters", []), *op.get("parameters", [])]:
                 field = deref(field, contract["components"]["parameters"])
                 fields[(field["in"], field["name"])] = field
-            if action == "ListTemplates":
-                # The preview service added this query after the December contract was supplied.
-                native = run_path(str(SOURCE / "_native_template_schema.py"))["OPERATIONS"]
-                location, wire, shape, required = native[action]["parameters"]["prefix"]
-                fields.setdefault((location, wire), {"name": wire, "schema": shape, "required": required})
+            for wire, shape in extensions["queries"].get(action, {}).items():
+                fields[("query", wire)] = {"name": wire, "schema": shape}
             for (location, wire), field in fields.items():
                 shape = field.get("schema") or field["content"]["application/json"]["schema"]
                 params[snake(wire)] = (location, wire, norm(shape), field.get("required", False))

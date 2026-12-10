@@ -2,6 +2,7 @@
 
 import argparse
 import os
+import sys
 from time import monotonic, sleep
 from uuid import uuid4
 
@@ -19,7 +20,7 @@ def wait_ready(templates, template_id, team_id, cpu, memory_size, seconds):
             if member.status.state == "ready":
                 return
             if member.status.state in ("error", "updateFailed"):
-                raise RuntimeError(f"template {member.template_id} build failed")
+                raise RuntimeError("template build failed")
         remaining = deadline - monotonic()
         if remaining <= 0:
             raise TimeoutError("the selected template size did not reach ready before the timeout")
@@ -58,11 +59,13 @@ def main():
         finally:
             client.Template.delete(template_id, team_id=team_id)
     except TemplateOperationError as exc:
-        print(f"template operation incomplete: {name}", flush=True)
+        description = f"template operation failed: {name}"
         if exc.template_id:
-            print(f"default template ID: {exc.template_id}", flush=True)
-        raise
+            description += f" (default template ID: {exc.template_id})"
+        print(description, file=sys.stderr)
+        return 1
+    return 0
 
 
 if __name__ == "__main__":
-    main()
+    raise SystemExit(main())
