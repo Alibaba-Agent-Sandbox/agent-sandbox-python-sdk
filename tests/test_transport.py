@@ -15,7 +15,7 @@ from alibabacloud_credentials.models import Config
 from alibabacloud_credentials.exceptions import CredentialException
 from Tea.core import TeaCore
 
-from agent_sandbox_sdk import AgentSandbox, CloudResponseContractError, PaginationContractError
+from agent_sandbox_sdk import AgentSandbox, CloudApiError, CloudResponseContractError, PaginationContractError
 from agent_sandbox_sdk._common import UNSET
 from agent_sandbox_sdk._transport import PreviewUnsupportedError, Transport
 
@@ -82,6 +82,36 @@ def invoke(transport, operation, *, path=None, query=None, body=UNSET, headers=N
     if use_async:
         return asyncio.run(transport.request_async(operation, **options))
     return transport.request(operation, **options)
+
+
+@pytest.mark.parametrize("use_async", [False, True], ids=["sync", "async"])
+@pytest.mark.parametrize("physical", [False, True])
+@pytest.mark.parametrize("accepted", [False, True])
+def test_layer_update_returns_native_write_receipt(listener, use_async, physical, accepted):
+    endpoint, replies, calls = listener
+    client = AgentSandbox(endpoint=endpoint, credential=credential())
+    templates = client.AsyncTemplate if use_async else client.Template
+    if not physical:
+        replies.append((200, {"x-acs-request-id": "detail"}, b'{"templateID":"tpl","teamID":"team","templateType":"layer"}'))
+    if accepted:
+        replies.append((200, {"x-acs-request-id": "layer-write"}, b'{"templateID":"tpl"}'))
+    else:
+        replies.append((403, {"x-acs-request-id": "layer-write"}, b'{"Code":"Forbidden","Message":"denied"}'))
+
+    def update():
+        result = templates.update("tpl", team_id="team", physical_only=physical, runtime_config={"memory_size": 3072})
+        return asyncio.run(result) if use_async else result
+
+    if accepted:
+        result = update()
+        assert result.template.template_id == "tpl" and result.api_metadata.request_id == "layer-write"
+    else:
+        with pytest.raises(CloudApiError) as caught:
+            update()
+        assert (caught.value.status_code, caught.value.code, caught.value.request_id) == (403, "Forbidden", "layer-write")
+    assert [call[0] for call in calls] == ([] if physical else ["GET"]) + ["PUT"]
+    assert urlsplit(calls[-1][1]).path == "/pop/2026-08-20/templates/tpl"
+    assert json.loads(calls[-1][3]) == {"runtimeConfig": {"memorySize": 3072}}
 
 
 @pytest.mark.parametrize("use_async", [False, True], ids=["sync", "async"])
