@@ -3,13 +3,17 @@
 import re
 from dataclasses import dataclass
 from ipaddress import ip_address
+from types import SimpleNamespace
 from typing import Generic, Optional, TypeVar
 from urllib.parse import urlsplit
 
 import httpx
 from e2b import AsyncSandbox as NativeAsyncSandbox
 from e2b import Sandbox as NativeSandbox
+from e2b.api import envd_pool_shard, proxy_to_config
 from e2b.connection_config import ConnectionConfig
+from e2b.envd import client_async as async_rpc
+from e2b.envd import client_sync as sync_rpc
 from e2b.sandbox_async.commands.command import Commands as AsyncCommands
 from e2b.sandbox_async.commands.pty import Pty as AsyncPty
 from e2b.sandbox_async.filesystem.filesystem import Filesystem as AsyncFilesystem
@@ -17,8 +21,12 @@ from e2b.sandbox_sync.commands.command import Commands
 from e2b.sandbox_sync.commands.pty import Pty
 from e2b.sandbox_sync.filesystem.filesystem import Filesystem
 from packaging.version import InvalidVersion, Version
+from pyqwest import Client as AsyncHTTPClient, SyncClient as SyncHTTPClient
 
 from ._models import SandboxConnectionInfo, SandboxConnectionResult
+
+
+_REGIONAL_DOMAIN = re.compile(r"([a-z0-9-]+)\.(?:e2b\.fc|sandbox)\.aliyuncs\.com")
 
 
 class DataConnectionUnavailable(Exception):
@@ -158,6 +166,31 @@ class _DataConfig(ConnectionConfig):
 _Native = TypeVar("_Native", NativeSandbox, NativeAsyncSandbox)
 
 
+def _configure_regional_streams(native: _Native, origin: str) -> None:
+    route = urlsplit(origin)
+    label, _, domain = route.hostname.rstrip(".").partition(".")
+    if not (
+        route.scheme == "https" and route.port in (None, 443)
+        and label == f"{ConnectionConfig.envd_port}-{native.sandbox_id.lower()}"
+        and _REGIONAL_DOMAIN.fullmatch(domain)
+    ):
+        return
+
+    # An open output stream on the regional route can stall other requests
+    # in the same pool. E2B's HTTP/1.1 pool keeps these streams separate.
+    config = native.connection_config
+    if isinstance(native, NativeAsyncSandbox):
+        rpc, http_client = async_rpc, AsyncHTTPClient
+    else:
+        rpc, http_client = sync_rpc, SyncHTTPClient
+    pool = rpc.get_pyqwest_transport(proxy_to_config(config.proxy), http2=False, pool_shard=envd_pool_shard(config))
+    streaming = http_client(rpc.PlainHTTPErrorTransport(pool))
+    for component in (native.commands, native.pty, native.files):
+        client = component._rpc
+        normal = client._http_client
+        client._http_client = SimpleNamespace(get=normal.get, post=normal.post, stream=streaming.stream)
+
+
 @dataclass(frozen=True, repr=False)
 class _Binding(Generic[_Native]):
     result: SandboxConnectionResult
@@ -221,6 +254,7 @@ class _DataMethods(Generic[_Native]):
                 traffic_access_token=None,
                 connection_config=config,
             )
+            _configure_regional_streams(native, origin)
 
         self._binding = _Binding(
             connection, sandbox, native, origin, direct, port_route_confirmed, missing
