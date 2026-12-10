@@ -75,6 +75,8 @@ finally:
 
 默认档和所选档都有 ID 时，SDK 就会提交启动请求。若其中一档暂时查不到，抛出 `TemplateOperationError`。
 
+如果 `template_id` 是实例服务支持的模板别名，POP 查询可能返回 `TemplateNotFound`。省略规格时，SDK 将传入的标识提交给实例服务一次，返回创建结果或服务错误。指定规格时，SDK 需要查到模板，查询失败会直接返回该错误。
+
 按名称或按 ID 指定规格，需要该 Team 的模板读取权限。使用 Team Key 直接启动默认档时，传创建结果中的 `result.template.template_id`。创建实例时，`metadata` 的 `abx:profile-default`、`abx:profile-physical` 为保留键。
 
 | 操作 | 用法 |

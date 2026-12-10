@@ -29,4 +29,4 @@ python examples/sandbox_batch.py
 
 三个示例都在结束时释放实例，实例超时设为 180 秒。默认地域为杭州。其他地域设置 `SANDBOX_POP_ENDPOINT`，自定义地址还需设置同地域的 `SANDBOX_ENDPOINT`。[命令、终端与文件接口](../docs/data.md)
 
-多规格示例需要设置 `SANDBOX_TEMPLATE_IMAGE`，指向目标地域可拉取的 Linux 镜像，并使用有权创建、查询和删除测试模板的 RAM 身份。部分失败时，示例列出各档已知的 ID 和本次操作状态。[权限和失败处理](../docs/template-profiles.md)
+多规格示例需要设置 `SANDBOX_TEMPLATE_IMAGE`，指向目标地域可拉取的 Linux 镜像，并使用有权创建、查询和删除测试模板的 RAM 身份。多规格操作部分失败时，示例打印模板名称和已知的默认档 ID，再抛出原异常。可据此核对云端资源并清理剩余模板。[权限和失败处理](../docs/template-profiles.md)

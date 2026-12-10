@@ -4,6 +4,9 @@ import asyncio
 from copy import deepcopy
 import inspect
 import json
+from pathlib import Path
+import runpy
+import sys
 from threading import Lock
 from types import SimpleNamespace
 
@@ -40,7 +43,7 @@ class Services:
         self.errors = {}
         self.count = 0
         self.launch_override = {}
-        self.launch_error = None
+        self.launch_response = None
         transport = httpx.MockTransport(self.sandbox_http)
         monkeypatch.setattr(_preview_control, "httpx", SimpleNamespace(
             Request=httpx.Request, Client=lambda **kw: httpx.Client(transport=transport, **kw),
@@ -121,8 +124,8 @@ class Services:
             assert "cpu" not in data and "memorySize" not in data
             physical = data["templateID"]
             self.launches.append(physical)
-            if self.launch_error is not None:
-                return self.launch_error
+            if self.launch_response is not None:
+                return self.launch_response
             sid = f"s-{len(self.launches)}"
             rt = self.templates[physical]["runtimeConfig"]
             self.instances[sid] = {"sandboxID": sid, "templateID": self.templates[physical]["name"],
@@ -471,6 +474,31 @@ def test_first_create_stops_the_batch(cloud, error, default_state):
     assert cloud.writes == [("CreateTemplate", name)]
 
 
+def test_template_profiles_example_reports_a_partial_create(monkeypatch, capsys):
+    cloud = Services(False, monkeypatch)
+    templates, sandbox = cloud.make_client()
+    pop = cloud.pop
+
+    def lose_additional_receipt(action, **options):
+        if action == "CreateTemplate" and not options["body"]["name"].endswith("_d"):
+            raise httpx.ReadTimeout("additional create result unknown")
+        return pop(action, **options)
+
+    cloud.pop = lose_additional_receipt
+    example = Path(__file__).resolve().parents[1] / "examples" / "template_profiles.py"
+    monkeypatch.syspath_prepend(str(example.parent))
+    monkeypatch.setattr("_config.client_for_team", lambda _: SimpleNamespace(Template=templates, Sandbox=sandbox))
+    monkeypatch.setattr(sys, "argv", [str(example), "--image", "fixture-image"])
+    monkeypatch.setenv("SANDBOX_TEAM_ID", TEAM)
+    monkeypatch.setenv("AGENT_SANDBOX_TEMPLATE_PROFILES", '[{"cpu":4,"memory_size":8192}]')
+    with pytest.raises(TemplateOperationError) as failure:
+        runpy.run_path(str(example), run_name="__main__")
+    assert isinstance(failure.value.__cause__, httpx.ReadTimeout)
+    assert failure.value.template_id == "t-1" and set(cloud.templates) == {"t-1"}
+    assert "default template ID: t-1" in capsys.readouterr().out
+    assert not cloud.launches
+
+
 @pytest.mark.parametrize("failure_kind", ["rejected", "unknown", "cleanup_failed"])
 def test_cleanup_only_owns_confirmed_creates(cloud, failure_kind):
     tpl, _ = cloud.make_client()
@@ -600,6 +628,30 @@ def test_receipt_mismatch_keeps_created_instance_id(cloud):
     with pytest.raises(CloudResponseContractError) as failure:
         run(sb.create(default, cpu=4, memory_size=8192, **AUTH))
     assert failure.value.sandbox_id == "s-1" and failure.value.template_id == cloud.launches[0]
+
+
+def test_service_selector_without_a_pop_template_id(cloud):
+    _, sandbox = cloud.make_client()
+    selector = "service-selector"
+    cloud.launch_response = httpx.Response(201, json={
+        "sandboxID": "selected", "templateID": selector, "domain": DOMAIN,
+        "envdVersion": "0.6.1", "envdAccessToken": "fixture-instance",
+    })
+    handle = run(sandbox.create(selector, **AUTH))
+    assert handle.sandbox_id == "selected" and cloud.launches == [selector]
+
+    cloud.launch_response = httpx.Response(400, headers={"x-request-id": "create-id"},
+                                          json={"code": "Unavailable", "message": "cannot launch"})
+    with pytest.raises(CloudApiError) as unconfigured:
+        run(sandbox.create(selector, **AUTH))
+    assert (unconfigured.value.status_code, unconfigured.value.code, unconfigured.value.request_id) == (
+        400, "Unavailable", "create-id")
+    with pytest.raises(CloudApiError) as sized:
+        run(sandbox.create(selector, **SIZE, **AUTH))
+    assert (sized.value.status_code, sized.value.code, sized.value.request_id) == (
+        404, "TemplateNotFound", "req-fixture")
+    assert cloud.reads == [("GetTemplate", selector)] * 3
+    assert cloud.launches == [selector, selector]
 
 
 def test_parallel_creates_submit_every_additional_size(cloud, monkeypatch):
@@ -761,8 +813,8 @@ def test_selected_template_build_failure_is_returned_by_create_sandbox(cloud):
     tpl, sb = cloud.make_client()
     template = run(tpl.create("build", **CREATE)).template
     cloud.templates[template.template_id]["status"] = {"state": "error", "reason": {"message": "image unavailable"}}
-    cloud.launch_error = httpx.Response(409, json={"code": "TemplateNotReady", "message": "cloud build failed"},
-                                        headers={"x-request-id": "sandbox-request"})
+    cloud.launch_response = httpx.Response(409, json={"code": "TemplateNotReady", "message": "cloud build failed"},
+                                           headers={"x-request-id": "sandbox-request"})
     with pytest.raises(CloudApiError) as failure:
         run(sb.create(template.template_id, **AUTH))
     assert (failure.value.code, failure.value.message, failure.value.request_id) == (
