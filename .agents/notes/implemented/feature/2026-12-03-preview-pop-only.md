@@ -24,7 +24,7 @@ The original design, POP metadata and supplied OpenAPI remain the generator inpu
 
 ## Test strategy
 
-Exercise the absence of the five resource groups and their async counterparts on the installed package. Compare the retained operations and models against the previous preview, test the resource group and tag fields, and verify a read-only POP migration with the separate official client. [Verification](../../../evidence/verify/2026-12-03-preview-pop-only.md)
+Exercise the absence of the five resource groups and their async counterparts on the installed package. Compare the retained operations and models against the previous preview, test the resource group and tag fields, and verify a read-only POP migration with the separate official client. [Verification](https://github.com/Alibaba-Agent-Sandbox/agent-sandbox-python-sdk/blob/299b313e050566987d5028d4df3d6b16475ebc17/.agents/evidence/verify/2026-12-03-preview-pop-only.md)
 
 ## Acceptance criteria
 

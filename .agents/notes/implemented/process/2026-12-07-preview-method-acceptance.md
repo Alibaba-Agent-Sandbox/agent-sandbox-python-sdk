@@ -26,4 +26,4 @@ Run sync and async control lifecycles, compare base and second-generation envd m
 
 ## Acceptance criteria
 
-Every method has a result for each applicable mode. Provisioned resources are reconciled and cleaned up. Service limitations and failed workstation cases retain their measured outcomes. [Verification and method-level samples](../../../evidence/verify/2026-12-07-preview-method-acceptance.md).
+Every method has a result for each applicable mode. Provisioned resources are reconciled and cleaned up. Service limitations and failed workstation cases retain their measured outcomes. [Verification and method-level samples](https://github.com/Alibaba-Agent-Sandbox/agent-sandbox-python-sdk/blob/299b313e050566987d5028d4df3d6b16475ebc17/.agents/evidence/verify/2026-12-07-preview-method-acceptance.md).

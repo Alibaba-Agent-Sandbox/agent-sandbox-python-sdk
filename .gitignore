@@ -15,9 +15,10 @@ build/
 dist/
 *.egg-info/
 
-# Local secrets and scratch data; sanitized evidence remains tracked
+# Local secrets and scratch data
 .env
 .env.*
 !.env.example
 .agents/tmp/
 .DS_Store
+.agents/evidence/verify/

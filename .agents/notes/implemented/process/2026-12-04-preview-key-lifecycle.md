@@ -28,4 +28,4 @@ Exercise both client modes on the service, save call-site output with secrets ex
 
 ## Acceptance criteria
 
-The four positive examples have independently checked effects. Rejections, limitations and any intermediate cleanup failure are traceable. The final resource checks cover the actual Teams, Keys, instances and templates created by the probes. See the [verification record](../../../evidence/verify/2026-12-04-preview-key-lifecycle.md).
+The four positive examples have independently checked effects. Rejections, limitations and any intermediate cleanup failure are traceable. The final resource checks cover the actual Teams, Keys, instances and templates created by the probes. See the [verification record](https://github.com/Alibaba-Agent-Sandbox/agent-sandbox-python-sdk/blob/299b313e050566987d5028d4df3d6b16475ebc17/.agents/evidence/verify/2026-12-04-preview-key-lifecycle.md).

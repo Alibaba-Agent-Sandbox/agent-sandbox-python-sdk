@@ -26,4 +26,4 @@ Extract the actual Python and output blocks from both READMEs. Run them against 
 
 ## Acceptance criteria
 
-Both language editions show the same program and literal output. The wheel and sdist descriptions match the Chinese README. The live example ends with the instance released. [Verification](../../../evidence/verify/2026-12-04-preview-sandbox-quickstart.md)
+Both language editions show the same program and literal output. The wheel and sdist descriptions match the Chinese README. The live example ends with the instance released. [Verification](https://github.com/Alibaba-Agent-Sandbox/agent-sandbox-python-sdk/blob/299b313e050566987d5028d4df3d6b16475ebc17/.agents/evidence/verify/2026-12-04-preview-sandbox-quickstart.md)

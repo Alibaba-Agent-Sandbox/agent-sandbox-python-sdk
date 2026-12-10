@@ -1,6 +1,6 @@
 # Preview 逐项修复
 
-针对预发布 Python、Go 客户端的 F01–F25 审查，本记录只列本仓库的决定。项目 Issue 为 [#94](https://github.com/Alibaba-Agent-Sandbox/agent-sandbox-python-sdk/issues/94)。[验证范围和实测输出](../../../evidence/verify/2026-12-09-preview-review-fixes.md)
+针对预发布 Python、Go 客户端的 F01–F25 审查，本记录只列本仓库的决定。项目 Issue 为 [#94](https://github.com/Alibaba-Agent-Sandbox/agent-sandbox-python-sdk/issues/94)。[验证范围和实测输出](https://github.com/Alibaba-Agent-Sandbox/agent-sandbox-python-sdk/blob/299b313e050566987d5028d4df3d6b16475ebc17/.agents/evidence/verify/2026-12-09-preview-review-fixes.md)
 
 | 编号 | 决定 |
 | --- | --- |
@@ -25,4 +25,4 @@
 
 ## 后台命令期间使用同一个 Sandbox
 
-工作站的公开实例地址上，原生 E2B 客户端在后台命令仍运行时无法列进程、读文件，关流后查询文件也失败。同一实例使用 E2B 已有的独立 HTTP/1.1 连接池处理长时间输出时，这些操作在两个模式下均成功。新制品在绑定官方 HTTPS 实例地址时为命令、PTY、异步目录监听的流式 RPC 预先选用这个连接池，使用原生对象、回调、编解码和错误类型。域名、实例和 envd 端口必须匹配；自定义网关沿用上游设置。每个业务请求只选择一次传输。验收使用同一台实例在两个地点复测。[后台流问题 #30](https://github.com/Alibaba-Agent-Sandbox/agent-sandbox-python-sdk/issues/30) · [完整实测记录](../../../evidence/verify/2026-12-09-preview-review-fixes.md)
+工作站的公开实例地址上，原生 E2B 客户端在后台命令仍运行时无法列进程、读文件，关流后查询文件也失败。同一实例使用 E2B 已有的独立 HTTP/1.1 连接池处理长时间输出时，这些操作在两个模式下均成功。新制品在绑定官方 HTTPS 实例地址时为命令、PTY、异步目录监听的流式 RPC 预先选用这个连接池，使用原生对象、回调、编解码和错误类型。域名、实例和 envd 端口必须匹配；自定义网关沿用上游设置。每个业务请求只选择一次传输。验收使用同一台实例在两个地点复测。[后台流问题 #30](https://github.com/Alibaba-Agent-Sandbox/agent-sandbox-python-sdk/issues/30) · [完整实测记录](https://github.com/Alibaba-Agent-Sandbox/agent-sandbox-python-sdk/blob/299b313e050566987d5028d4df3d6b16475ebc17/.agents/evidence/verify/2026-12-09-preview-review-fixes.md)

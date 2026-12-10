@@ -26,4 +26,4 @@ Use temporary owned resources. Verify template and quota updates by reading the 
 
 ## Acceptance criteria
 
-A reader can locate every method, its parameters, Python result and applicable limitations. A change to the official POP catalog can be detected. A positive cloud claim has a successful operation and an observable effect for the named environment. Cross-location production gaps and account-specific denials remain visible. [Full review](../../../evidence/verify/2026-12-07-gen2-sdk-review.md).
+A reader can locate every method, its parameters, Python result and applicable limitations. A change to the official POP catalog can be detected. A positive cloud claim has a successful operation and an observable effect for the named environment. Cross-location production gaps and account-specific denials remain visible. [Full review](https://github.com/Alibaba-Agent-Sandbox/agent-sandbox-python-sdk/blob/299b313e050566987d5028d4df3d6b16475ebc17/.agents/evidence/verify/2026-12-07-gen2-sdk-review.md).

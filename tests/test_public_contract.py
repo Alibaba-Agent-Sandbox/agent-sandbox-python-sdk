@@ -60,6 +60,9 @@ def test_public_signature_wire_bindings_and_requiredness(path, verb, operation, 
     expected = {}
     for field in map(resolve, [*shared, *operation.get("parameters", [])]):
         expected[python_name(field["name"])] = (field["in"], field["name"], field.get("required", False))
+    if action == "ListTemplates":
+        # The preview also exposes the current native ListTemplates prefix query.
+        expected["prefix"] = ("query", "prefix", False)
     body = operation.get("requestBody", {}).get("content", {}).get("application/json", {}).get("schema", {})
     root = resolve(body)
     branches = [root] if root.get("properties") else [resolve(b) for b in root.get("oneOf", [])]

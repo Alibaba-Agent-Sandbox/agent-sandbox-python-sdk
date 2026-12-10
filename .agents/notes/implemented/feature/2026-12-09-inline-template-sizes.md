@@ -24,7 +24,7 @@ Python uses the standard JSON decoder and the existing regional template and ins
 
 ## Verification
 
-Use the public sync and async methods from an installed wheel. Check exact selected IDs, no I/O on half a pair, missing permissions, default-only creation and reads after the environment changes. In Hangzhou, start a non-default size and verify it from the running instance. [Executed checks](../../../evidence/verify/2026-12-09-inline-template-sizes.md)
+Use the public sync and async methods from an installed wheel. Check exact selected IDs, no I/O on half a pair, missing permissions, default-only creation and reads after the environment changes. In Hangzhou, start a non-default size and verify it from the running instance. [Executed checks](https://github.com/Alibaba-Agent-Sandbox/agent-sandbox-python-sdk/blob/299b313e050566987d5028d4df3d6b16475ebc17/.agents/evidence/verify/2026-12-09-inline-template-sizes.md)
 
 ## Acceptance criteria
 

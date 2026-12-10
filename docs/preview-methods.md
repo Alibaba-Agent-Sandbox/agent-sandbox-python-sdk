@@ -1,6 +1,6 @@
 # 0.0.1-preview 方法手册与返回示例
 
-本手册适用于 Python 包 `0.0.1rc0`。标为「实际输出」的代码块来自对应的运行记录。尖括号替代了资源名称、ID、凭据或内存地址。命令、文件和终端使用 E2B Python 2.51.0。
+本手册适用于 Python 包 `0.0.1rc0`。每个示例展示调用和应用可读取的结果。尖括号隐去了资源名称、ID、凭据或内存地址。命令、文件和终端使用 E2B Python 2.51.0。
 
 ## 按任务查找方法
 
@@ -83,6 +83,44 @@ asyncio.run(main())
 ```
 
 下文含 `await` 的片段可以放进这样的 `async def` 函数，也可以在 `python -m asyncio` 交互环境中运行。
+
+### 读取请求 ID 和公共响应信息
+
+每次成功的云控制调用都能从结果的 `api_metadata` 读取 HTTP 状态码、服务提供的请求 ID 和经过筛选的响应头。同步与异步调用使用相同的字段。
+
+| 调用 | 业务结果 | 请求 ID |
+| --- | --- | --- |
+| `result = client.Team.get_info(team_id=team_id)` | `result.team.name`、`result.team.status` | `result.request_id` 或 `result.api_metadata.request_id` |
+| `sb = client.Sandbox.create(...)` 或 `connect(...)` | `sb.sandbox_id`，后续可调用 `sb.commands`、`sb.files`、`sb.pty` | `sb.result.api_metadata.request_id` |
+| `info = sb.get_info()`，或 `result = sb.kill()` | 分别取得实例详情或操作回执 | `info.api_metadata.request_id` 或 `result.api_metadata.request_id` |
+| `items = pages.next_items()` | 本页的条目，整页对象为 `pages.last_result` | `pages.last_metadata.request_id`，每次成功取页后更新 |
+| 抛出 `CloudApiError` | `exc.code`、`exc.message`、`exc.status_code` | `exc.request_id` |
+
+API 提供 `requestId` 或 `RequestId` 时，SDK 读取正文中的值；正文省略时使用 `x-acs-request-id` 或 `x-request-id` 响应头。服务未提供请求 ID 时，`api_metadata.request_id` 为 `UNSET`，声明了 `request_id` 的回执上该属性为 `None`。分页器在首次取页前的 `last_metadata` 为 `UNSET`。HTTP 204 的空回执也保留这一次请求的元数据。
+
+```python
+result = client.Team.get_info(team_id=team_id)
+print(result.team.status, result.code, result.message)
+print(result.api_metadata.status_code, result.request_id)
+```
+
+```text
+active 200 success
+200 <request-id>
+```
+
+查询不存在的 Team 时，可以把服务端请求 ID 提供给支持人员。
+
+```python
+try:
+    client.Team.get_info(team_id=missing_team_id)
+except CloudApiError as exc:
+    print(exc.status_code, exc.code, exc.request_id)
+```
+
+```text
+404 TeamNotFound <request-id>
+```
 
 ## Sandbox
 
@@ -802,6 +840,7 @@ template_id = result.template.template_id
 | 参数 | 类型 | 是否必填 | 说明 |
 | --- | --- | --- | --- |
 | `team_id` | `str` | 必填 | 要查询普通模板和 Layer 的 Team ID。需要 `sandbox:ListTemplates` 权限 |
+| `prefix` | `str` | 非必填 | 按创建模板时填写的名称前缀筛选，区分大小写。省略或传 `""` 时保留符合其他条件的全部模板。手动翻页时沿用相同的前缀、标签和每页条数 |
 | `max_results` | `int` | 非必填 | 服务本页返回的物理模板数，1 至 100，默认 20。多规格模板按可见的默认档占一项，显示创建时的名称；合并后本页条数可能少于 `max_results`，也可能为空 |
 | `next_token` | `str / None` | 非必填 | 上一页的续页标记 |
 | `resource_tags` | `list[ListTemplatesResourceTagsItem]` | 非必填 | 标签筛选，例如 `[{"tag_key": "stage", "tag_value": "dev"}]`。多规格模板须各档均可见且都匹配。每项的 `tag_key`、`tag_value` 均非必填 |
@@ -823,7 +862,7 @@ template_id = result.template.template_id
 | `pages.pagination_error.details` | `dict` | 发生分页错误时 | 空字典。 |
 | `pages.pagination_error.last_result` | `TemplatePage` | 发生分页错误时 | 发生错误的那一页。 |
 
-调用 `pages.next_items()`（异步加 `await`）返回 `list[TemplateInfo]`，本页无匹配项时为 `[]`。`page = pages.last_result`。每次取页只读取一页服务结果，不为凑满 `max_results` 额外补页。服务仍有 `next_token` 时，空页也可以继续读取。
+调用 `pages.next_items()`（异步加 `await`）返回 `list[TemplateInfo]`，本页无匹配项时为 `[]`。`page = pages.last_result`。每次取页只读取一页服务结果，不为凑满 `max_results` 额外补页。按前缀查询时，分页器先查普通模板，再查匹配公开名称的多规格模板。只要 `pages.has_next` 为 `True` 就继续读取，包括当前页为空的情况。
 
 | 字段 | Python 类型 | 返回情况 | 含义 |
 | --- | --- | --- | --- |
@@ -903,6 +942,19 @@ print([{"template_id": t.template_id, "name": t.name, "template_type": t.templat
 
 ```text
 [{'template_id': '<template-id-1>', 'name': '<template-name-1>', 'template_type': 'default'}, {'template_id': '<template-id-2>', 'name': '<template-name-2>', 'template_type': 'default'}]
+```
+
+要查看以 `e2` 开头的模板及其构建状态，可遍历分页器。下例中的模板名已脱敏。
+
+```python
+pages = client.Template.list(team_id=team_id, prefix="e2", max_results=1)
+while pages.has_next:
+    for template in pages.next_items():
+        print(template.name, template.status.state, pages.last_metadata.status_code)
+```
+
+```text
+<template-name> ready 200
 ```
 
 ### `Template.get_info`

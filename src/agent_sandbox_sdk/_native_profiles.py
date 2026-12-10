@@ -346,13 +346,43 @@ def _matches_user_tags(row, filters):
     return True
 
 
+def _template_prefix_query(query, prefix):
+    # Ordinary names and managed cloud names use separate native prefix queries.
+    token = query.pop("nextToken", None)
+    phase = "ordinary"
+    if token:
+        parts = token.split(":", 2)
+        if (len(parts) != 3 or parts[0] != "tpl" or parts[1] not in {"ordinary", "managed"}
+                or (parts[1] == "ordinary" and not parts[2])):
+            raise ValueError("use a next_token returned by the template query with the same prefix")
+        _, phase, native_token = parts
+        if native_token:
+            query["nextToken"] = native_token
+    if phase == "managed":
+        query["prefix"] = "abx_" + prefix
+    return phase
+
+
 async def _list_templates(ctx, options):
     query = dict(options["query"])
-    size = query.get("maxResults", 20)
-    page = await ctx.native("ListTemplates", options)
+    prefix = query.get("prefix")
+    phase = _template_prefix_query(query, prefix) if prefix else None
+    page = await ctx.native("ListTemplates", {**options, "query": query})
+    token = page.next_token
+    if phase:
+        if isinstance(token, str) and token:
+            if token == query.get("nextToken"):
+                raise CloudResponseContractError("$.nextToken", page.api_metadata)
+            token = f"tpl:{phase}:{token}"
+        elif phase == "ordinary":
+            token = "tpl:managed:"
     accepted = []
     for item in page.templates:
         family = _marked(item)
+        if phase:
+            source, name = ("ordinary", item.name) if family is None else ("managed", family.name)
+            if source != phase or not isinstance(name, str) or not name.startswith(prefix):
+                continue
         if family is None:
             accepted.append(item)
             continue
@@ -363,7 +393,7 @@ async def _list_templates(ctx, options):
             if len(rows) != len(family.sizes) or not all(_matches_user_tags(row, requested) for row in rows.values()):
                 continue
         accepted.append(_public(item, family))
-    return replace(page, templates=accepted, max_results=size)
+    return replace(page, templates=accepted, next_token=token)
 
 
 async def _list_sandboxes(ctx, options):

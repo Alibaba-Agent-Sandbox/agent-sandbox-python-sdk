@@ -12,4 +12,4 @@ Create the preferred size first. Submit at most three further creates concurrent
 
 ## Verification
 
-The changes have regressions for ownership, permissions, concurrent writes, incomplete results, cancellation and filtered pages. See [executed tests and cloud results](../../../evidence/verify/2026-12-09-preview-template-profiles.md).
+The changes have regressions for ownership, permissions, concurrent writes, incomplete results, cancellation and filtered pages. See [executed tests and cloud results](https://github.com/Alibaba-Agent-Sandbox/agent-sandbox-python-sdk/blob/299b313e050566987d5028d4df3d6b16475ebc17/.agents/evidence/verify/2026-12-09-preview-template-profiles.md).

@@ -28,4 +28,4 @@ Compare the preview input and output tables with the installed package and saved
 
 ## Acceptance criteria
 
-One field has the same meaning throughout the reference. The proposal covers the 18 affected methods and identifies every new entry point as proposed. See [verification](../../../evidence/verify/2026-12-08-template-clarity-review.md).
+One field has the same meaning throughout the reference. The proposal covers the 18 affected methods and identifies every new entry point as proposed. See [verification](https://github.com/Alibaba-Agent-Sandbox/agent-sandbox-python-sdk/blob/299b313e050566987d5028d4df3d6b16475ebc17/.agents/evidence/verify/2026-12-08-template-clarity-review.md).

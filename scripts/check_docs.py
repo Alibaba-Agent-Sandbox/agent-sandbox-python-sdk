@@ -42,7 +42,7 @@ def markdown_files():
     research_index = ROOT / ".agents/research/README.md"
     if research_index.exists():
         paths.append(research_index)
-    for area in ("notes", "templates", "evidence"):
+    for area in ("notes", "templates"):
         paths.extend(walk_files(ROOT / ".agents" / area, ".md"))
     return sorted(set(paths))
 

@@ -24,7 +24,7 @@ The private template schema was extracted from the fixed native metadata, SHA-25
 
 ## Test strategy
 
-Compile both contract projections, exercise success and error responses in the installed SDK, then call the real Hangzhou service with disposable resources through both sync and async interfaces. Cross-check write effects with separately issued reads, real file bytes and terminal or missing records. [Verification](../../../evidence/verify/2026-12-07-gen2-preview-templates.md)
+Compile both contract projections, exercise success and error responses in the installed SDK, then call the real Hangzhou service with disposable resources through both sync and async interfaces. Cross-check write effects with separately issued reads, real file bytes and terminal or missing records. [Verification](https://github.com/Alibaba-Agent-Sandbox/agent-sandbox-python-sdk/blob/299b313e050566987d5028d4df3d6b16475ebc17/.agents/evidence/verify/2026-12-07-gen2-preview-templates.md)
 
 ## Acceptance criteria
 

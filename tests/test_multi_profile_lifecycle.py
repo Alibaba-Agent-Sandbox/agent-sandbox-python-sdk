@@ -84,6 +84,8 @@ class Services:
         if action == "ListTemplates":
             assert query["teamID"] == TEAM
             candidates = list(self.templates.values())
+            if prefix := query.get("prefix"):
+                candidates = [row for row in candidates if row["name"].startswith(prefix)]
             for tag in query.get("resourceTags", ()):
                 candidates = [r for r in candidates if any(
                     ("key" not in tag or tag["key"] == t["tagKey"]) and ("value" not in tag or tag["value"] == t["tagValue"])
@@ -416,6 +418,31 @@ def test_template_list_returns_one_grouped_service_page(cloud):
     second = run(pages.next_items())
     assert [item.name for item in second] == ["fixed"]
     assert not pages.has_next
+
+
+def test_template_prefix_matches_public_names_across_physical_pages(cloud, monkeypatch):
+    monkeypatch.setenv("AGENT_SANDBOX_TEMPLATE_PROFILES", '[{"cpu":2,"memory_size":4096}]')
+    templates, _ = cloud.make_client()
+    tag = [{"tag_key": "owner", "tag_value": "qa"}]
+    for name in ("abx_Report", "Other"):
+        run(templates.create(name, resource_tags=tag, **CREATE))
+    for name, tags in (("abx_Read", tag), ("abx_Read2", tag), ("abx_report", tag), ("abx_RePrivate", [])):
+        run(templates.create(name, resource_tags=tags, build_config={"image": "base"}, **AUTH))
+
+    query = dict(AUTH, prefix="abx_Re", max_results=1, resource_tags=tag)
+    page = templates.list(**query)
+    assert [row.name for row in run(page.next_items())] == ["abx_Read"]
+    # A fresh client can resume with the public cursor.
+    fresh, _ = cloud.make_client()
+    resumed = fresh.list(next_token=page.next_token, **query)
+    assert [row.name for row in items(resumed)] == ["abx_Read2", "abx_Report"]
+    names = [row.name for row in items(templates.list(**AUTH))]
+    assert [row.name for row in items(templates.list(prefix="", **AUTH))] == names
+    assert "Other" in names and "abx_report" in names
+    # Both native prefixes cover this group's physical names.
+    assert sorted(row.name for row in items(templates.list(prefix="abx_", **AUTH))) == sorted(
+        name for name in names if name.startswith("abx_"))
+    assert not items(templates.list(prefix="Other_1", **AUTH))
 
 
 @pytest.mark.parametrize("error, default_state", [

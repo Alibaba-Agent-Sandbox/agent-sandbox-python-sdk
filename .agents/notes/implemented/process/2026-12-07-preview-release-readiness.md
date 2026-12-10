@@ -28,4 +28,4 @@ Install the final wheel outside the repository. Exercise control and data method
 
 ## Acceptance criteria
 
-The [method results and limitations](../../../evidence/verify/2026-12-07-preview-release-readiness.md) distinguish positive calls, observed errors, earlier first-generation evidence and local helpers. Release requires successful private TCP access and reliable workstation operations.
+The [method results and limitations](https://github.com/Alibaba-Agent-Sandbox/agent-sandbox-python-sdk/blob/299b313e050566987d5028d4df3d6b16475ebc17/.agents/evidence/verify/2026-12-07-preview-release-readiness.md) distinguish positive calls, observed errors, earlier first-generation evidence and local helpers. Release requires successful private TCP access and reliable workstation operations.

@@ -8,7 +8,7 @@ Identify E2B/POP ownership, affected parameters or models, and migration markers
 
 ## Validation
 
-List commands actually run, their results, and material limitations. Distinguish static checks, local execution, installed artifacts and real-backend checks. Link the repository engineering record and verification evidence.
+List commands actually run, their results, and material limitations. Distinguish static checks, local execution, installed artifacts and real-backend checks. Link the engineering decision and applicable CI run.
 
 ## Remaining work
 

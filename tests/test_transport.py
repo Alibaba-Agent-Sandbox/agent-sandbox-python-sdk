@@ -10,6 +10,7 @@ import pytest
 from alibabacloud_credentials.client import Client as CredentialClient
 from alibabacloud_credentials.models import Config
 
+from agent_sandbox_sdk import AgentSandbox, CloudResponseContractError
 from agent_sandbox_sdk._common import UNSET
 from agent_sandbox_sdk._transport import PreviewUnsupportedError, Transport
 
@@ -76,6 +77,55 @@ def invoke(transport, operation, *, path=None, query=None, body=UNSET, headers=N
     if use_async:
         return asyncio.run(transport.request_async(operation, **options))
     return transport.request(operation, **options)
+
+
+@pytest.mark.parametrize("use_async", [False, True], ids=["sync", "async"])
+def test_template_prefix_and_native_cursors_reach_signed_pop_requests(listener, use_async):
+    endpoint, replies, captures = listener
+    client = AgentSandbox(endpoint=endpoint, credential=credential())
+    resource = client.AsyncTemplate if use_async else client.Template
+    prefix = "Ab+c_%"
+    pages = resource.list(team_id="t", prefix=prefix, max_results=1)
+    native_cursor = "next:+/=&"
+
+    def read():
+        return asyncio.run(pages.next_items()) if use_async else pages.next_items()
+
+    for expected_prefix, sent_cursor, returned_cursor in (
+        (prefix, None, native_cursor), (prefix, native_cursor, None),
+        ("abx_" + prefix, None, native_cursor), ("abx_" + prefix, native_cursor, native_cursor),
+    ):
+        payload = {"templates": [], **({"nextToken": returned_cursor} if returned_cursor else {})}
+        replies.append((200, {"Content-Type": "application/json"}, json.dumps(payload).encode()))
+        if sent_cursor and sent_cursor == returned_cursor:
+            with pytest.raises(CloudResponseContractError, match="nextToken"):
+                read()
+        else:
+            assert pages.has_next and read() == []
+        method, path, headers, body = captures[-1]
+        assert method == "GET" and headers["x-acs-action"] == "ListTemplates" and not body
+        assert parse_qs(urlsplit(path).query) == {
+            "teamID": ["t"], "maxResults": ["1"], "prefix": [expected_prefix],
+            **({"nextToken": [sent_cursor]} if sent_cursor else {}),
+        }
+        check_signature(captures[-1])
+    assert len(captures) == 4
+
+
+@pytest.mark.parametrize("use_async", [False, True], ids=["sync", "async"])
+@pytest.mark.parametrize("filters", [{}, {"prefix": ""}], ids=["omitted", "empty"])
+def test_unfiltered_template_list_keeps_native_pagination(listener, use_async, filters):
+    endpoint, replies, captures = listener
+    client = AgentSandbox(endpoint=endpoint, credential=credential())
+    resource = client.AsyncTemplate if use_async else client.Template
+    pages = resource.list(team_id="t", next_token="raw-token", **filters)
+    replies.append((200, {}, b'{"templates": []}'))
+    assert (asyncio.run(pages.next_items()) if use_async else pages.next_items()) == []
+    assert not pages.has_next
+    query = parse_qs(urlsplit(captures[0][1]).query, keep_blank_values=True)
+    assert query == {"teamID": ["t"], "maxResults": ["20"], "nextToken": ["raw-token"],
+                     **{key: [value] for key, value in filters.items()}}
+    check_signature(captures[0])
 
 
 @pytest.mark.parametrize("use_async", [False, True])

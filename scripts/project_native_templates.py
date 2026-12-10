@@ -10,7 +10,7 @@ import re
 from generate_control_sdk import snake
 
 OUTPUT = Path(__file__).resolve().parents[1] / "src/agent_sandbox_sdk/_native_template_schema.py"
-SOURCE_SHA256 = "1ec31f2cbf1e8c1feab4205208cfa04cf2ac9f235de4dd8956809e2ba9de0c5a"
+SOURCE_SHA256 = "b30f84a19f6a6152e933ece5d0fcfd7e3d546ebb764dbecf4f76f5224b1d33ed"
 ACTIONS = ("CreateTemplate", "GetTemplate", "ListTemplates", "UpdateTemplate", "DeleteTemplate")
 
 

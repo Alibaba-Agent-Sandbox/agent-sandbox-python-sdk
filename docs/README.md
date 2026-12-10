@@ -2,7 +2,7 @@
 
 使用 Python 3.10 或更高版本。在 SDK 源码目录运行 `python -m pip install .`，或用 `python -m pip install <wheel 文件路径>` 安装已有的 wheel。预览版的包版本为 `0.0.1rc0`，导入名为 `agent_sandbox_sdk`。
 
-按方法查看参数和真实输出，或直接运行文件上传、异步批处理、终端和凭据管理示例。[逐方法手册](preview-methods.md) · [Python 示例](../examples/README.md)
+按方法查看参数和真实输出，或直接运行文件上传、异步批处理、终端和凭据管理示例。[逐方法手册](preview-methods.md) · [请求 ID 和响应信息](preview-methods.md#读取请求-id-和公共响应信息) · [Python 示例](../examples/README.md)
 
 ## 创建实例、运行命令与清理
 
