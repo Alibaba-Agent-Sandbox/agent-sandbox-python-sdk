@@ -25,3 +25,21 @@ jobs:
           uv pip install --python .venv/bin/python --no-deps --reinstall dist/*.whl
           cd "$RUNNER_TEMP"
           "$GITHUB_WORKSPACE/.venv/bin/python" -I -m pytest -q "$GITHUB_WORKSPACE/tests"
+      - name: Check out the matching Go SDK
+        if: matrix.python == '3.12'
+        uses: actions/checkout@v4
+        with:
+          repository: Alibaba-Agent-Sandbox/agent-sandbox-go-sdk
+          ref: 80a0a034f7b9f9e1897573fb72c0ba3eba17d22b
+          path: .ci-go-contract
+          persist-credentials: false
+      - uses: actions/setup-go@v5
+        if: matrix.python == '3.12'
+        with:
+          go-version: '1.25.x'
+          cache: false
+      - name: Compare public resource and data methods with Go
+        if: matrix.python == '3.12'
+        run: |
+          .venv/bin/python -I .ci-go-contract/scripts/check_python_parity.py "$GITHUB_WORKSPACE"
+          .venv/bin/python -I .ci-go-contract/scripts/check_data_parity.py

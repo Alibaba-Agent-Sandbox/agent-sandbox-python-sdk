@@ -9,3 +9,5 @@ Regenerate the public types with `python scripts/generate_control_sdk.py`. Run t
 Snapshot list results apply the response-only field projection when resolving the page request ID. A missing or blank body ID and a valid service header produce the same ID in the typed page and its metadata. The public routing fixture exercises both sync and async pages.
 
 The version comparison records that an attempted Layer update returns the service disposition and its request ID through the ordinary Template update call.
+
+The Python 3.12 wheel job runs the matching Go revision’s control and data checks against this checkout and the installed wheel. The installed-wheel tests enumerate all public resource callables, distinguish template and sandbox helpers, and check each control’s request timeout and headers. When changing a shared contract, pin the reviewed counterpart commit in each workflow.
