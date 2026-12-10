@@ -77,9 +77,9 @@ def _definitions(namespace, output):
     return {**definitions, **TARGET_OUTPUT_OVERRIDES, "SandboxState": {"type": "string"}}
 
 
-def _expanded(shape, namespace):
+def _expanded(shape, definitions):
     if "$ref" in shape:
-        return _expanded(SCHEMAS[namespace][shape["$ref"].rsplit("/", 1)[-1]], namespace)
+        return _expanded(definitions[shape["$ref"].rsplit("/", 1)[-1]], definitions)
     if "allOf" in shape:
         # An input field can be an allOf wrapper around a VPC object. Use its
         # inherited property names when encoding; validation still uses the
@@ -87,7 +87,7 @@ def _expanded(shape, namespace):
         merged = {}
         properties = {}
         for part in [*shape["allOf"], {k: v for k, v in shape.items() if k != "allOf"}]:
-            parent = _expanded(part, namespace)
+            parent = _expanded(part, definitions)
             merged.update(parent)
             properties.update(parent.get("properties", {}))
         if properties:
@@ -98,7 +98,7 @@ def _expanded(shape, namespace):
             # Regular and layer template build inputs share field names but
             # permit different values. Resolve *names* here. The unmodified
             # schema still validates the actual branch, exclusions and nulls.
-            branches = [_expanded(branch, namespace) for branch in shape[keyword] if branch != {"type": "null"}]
+            branches = [_expanded(branch, definitions) for branch in shape[keyword] if branch != {"type": "null"}]
             if len(branches) == 1:
                 return {**branches[0], **{k: v for k, v in shape.items() if k != keyword}}
             variants = {}
@@ -115,7 +115,7 @@ def _expanded(shape, namespace):
 
 def _input(value, shape, namespace, path):
     """Map only declared business properties. Dictionary keys such as env vars stay literal."""
-    shape = _expanded(shape, namespace)
+    shape = _expanded(shape, SCHEMAS[namespace])
     if shape.get("readOnly"):
         raise ValueError(f"{path} is read-only")
     if isinstance(value, (list, tuple)):
@@ -361,16 +361,16 @@ def _result(action, response):
         schema_status = 200
     if schema_status not in op["responses"]:
         raise CloudResponseContractError("$.status", metadata)
-    if isinstance(payload, Mapping) and isinstance(metadata.request_id, str):
-        shape = _expanded(op["responses"][schema_status][1], op["namespace"])
-        if "requestId" in shape.get("properties", {}):
-            payload = {**payload, "requestId": metadata.request_id}
     validation_payload = payload
     if isinstance(payload, Mapping):
+        shape = _expanded(op["responses"][schema_status][1], _definitions(op["namespace"], output=True))
+        declared = shape.get("properties", {})
+        if "requestId" in declared and isinstance(metadata.request_id, str):
+            payload = {**payload, "requestId": metadata.request_id}
+            validation_payload = payload
         receipt = {key: payload[key] for key in ("success", "httpStatusCode", "ipWhitelist", "ipBlacklist") if key in payload}
         if receipt:
             metadata = replace(metadata, envelope_fields=_readonly(receipt))
-            declared = _expanded(op["responses"][schema_status][1], op["namespace"]).get("properties", {})
             validation_payload = {key: value for key, value in payload.items() if key not in receipt or key in declared}
     failure = _violation(action, schema_status, validation_payload)
     if failure:

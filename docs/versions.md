@@ -353,6 +353,8 @@
 - 新增
   - `client_token`（选填，非空 `str`）创建请求的去重标识。服务支持时，有效期为首次受理后 24 小时。
 - 删除
+  - **`runtime_config["sandbox_config"]["generation"]`（原选填，`int`）是 preview 的运行代际写入参数。0.0.1 的创建和更新合同均省略此输入。**
+  - **`build_config["envd_inject"]["enabled"]`（传入注入配置时必填，`bool`）是 preview 的 envd 注入开关。0.0.1 的创建和更新合同均省略此输入。**
   - **`build_config["registry_type"]`（原选填，`str`）0.0.1 的源镜像配置移除此字段。**
   - **`build_config["acr_instance_id"]`（原选填，`str`）0.0.1 移除指定源 ACR 企业版实例 ID 的参数。**
   - **`build_config["copy"]`（原选填，`TemplateImageCopyConfig`）0.0.1 移除镜像复制目标配置。**
@@ -361,7 +363,8 @@
   - **`build_config["copy"]["registry_type"]`（原选填，`str`）随复制配置移除。目标仓库类型。**
   - **`build_config["copy"]["acr_instance_id"]`（原选填，`str`）随复制配置移除。目标 ACR 企业版实例 ID。**
   - **`build_config["copy"]["registry_config"]`（原选填，`TemplateCopyRegistryConfig`）随复制配置移除。目标认证、TLS 和 VPC 配置。**
-
+- 调整
+  - **`team_id`（`str`）从普通模板的选填项改为必填。preview 单次创建只需 `sandbox:CreateTemplate`，多规格创建还需 `sandbox:ListTemplates`。0.0.1 按指定 Team 创建一个模板，需 `sandbox:CreateTemplate`。**
 
 出参
 
@@ -409,6 +412,8 @@
       - `v_switch_id`（可缺，`str`）交换机 ID。
       - `security_group_id`（可缺，`str`）安全组 ID。
 - 调整
+  - **从 preview 多规格回执的 `result.api_metadata.template_writes` 可读取每档的操作、模板 ID、服务请求 ID 和 HTTP 状态。0.0.1 每次处理一个模板，其写请求 ID 在 `result.api_metadata.request_id`。**
+  - 服务在模板回包附加这些字段时，可从 `result.template` 读取 `runtime_config.sandbox_config.generation`、`build_config.envd_inject.enabled`、`build_config.acr_instance_id`、`build_config.copy`。复制配置含 `enabled`、`image`、`registry_type`、`acr_instance_id`。
   - `result.template.name`（必返，`str`）preview 在多规格模板回执中返回公开名称。0.0.1 的普通模板和 Layer 模板回执均返回名称。
   - `result.code`　`str | None` → `str`（必返）。preview 有值时只接受 `"200"`。**0.0.1 不限定成功业务码的具体字符串。**
   - `result.message`　`str | None` → `str`（必返）。
@@ -430,6 +435,7 @@
 - 新增
   - `result.template.qos`（普通模板必返，`str`）套餐，取 `economy`、`default` 或 `performance`。
 - 调整
+  - 服务在模板回包附加这些字段时，可从 `result.template` 读取 `runtime_config.sandbox_config.generation`、`build_config.envd_inject.enabled`、`build_config.acr_instance_id`、`build_config.copy`。复制配置含 `enabled`、`image`、`registry_type`、`acr_instance_id`。
   - `result.template.team_id`（必返，`str`）两版成功时均返回Team ID。0.0.1 的类型标注从 `str | UnsetType` 收紧为 `str`。
   - `result.template.template_id`（必返，`str`）preview 的普通模板回执返回传入的 ID。用任一成员 ID 查询多规格模板时，回执返回默认档真实 ID。**0.0.1 在历史模板缺少不透明 ID 时返回模板名。**
   - `result.template.name`（`str`）模板名称，可缺 → 必返。
@@ -452,7 +458,7 @@
 入参
 
 - 调整
-  - `prefix` 仍可按名称前缀区分大小写筛选。0.0.1 在读取每页后按服务返回的模板名筛选，并保留服务游标。preview 多规格按创建时的公开名称筛选。
+  - `prefix`（选填，`str`）仍可按名称前缀区分大小写筛选。0.0.1 在读取每页后按服务返回的模板名筛选，并保留服务游标。preview 多规格按创建时的公开名称筛选。省略或传空字符串时保留其他筛选条件。续页沿用首次传入的前缀。
   - **`next_token`（选填，`str | None`）两版的分页游标不保证通用。**
 
 出参
@@ -460,6 +466,8 @@
 - 新增
   - `item.qos`（普通模板必返，`str`）套餐，取 `economy`、`default` 或 `performance`。
 - 调整
+  - 服务在模板回包附加这些字段时，可从 `item` 读取 `runtime_config.sandbox_config.generation`、`build_config.envd_inject.enabled`、`build_config.acr_instance_id`、`build_config.copy`。复制配置含 `enabled`、`image`、`registry_type`、`acr_instance_id`。
+  - 调用 `pager.next_items()` 后，从 `pager.last_metadata.request_id` 读取本页请求 ID。当本页没有前缀匹配项且服务返回游标时，可以继续读取下一页。
   - `page.code`（`str | None`，缺省为 `None`）preview 有值时只接受 `"200"`。**0.0.1 不限定成功业务码的具体字符串。**
   - `item.team_id`（必返，`str`）两版成功时均返回Team ID。0.0.1 的类型标注从 `str | UnsetType` 收紧为 `str`。
   - `item.name`（`str`）模板名称，可缺 → 必返。
@@ -482,6 +490,9 @@
 - 新增
   - `qos`（选填，`str | None`）仅普通模板可传，须单独更新。取 `economy`、`default` 或 `performance`。`None` 恢复使用 Team 的套餐。
 - 删除
+  - **`physical_only`（preview 选填，`bool`）在 0.0.1 移除。0.0.1 直接向传入的物理模板 ID 发出写请求。**
+  - **`runtime_config["sandbox_config"]["generation"]`（原选填，`int`）是 preview 的运行代际写入参数。0.0.1 的创建和更新合同均省略此输入。**
+  - **`build_config["envd_inject"]["enabled"]`（原选填，`bool`）是 preview 的 envd 注入开关。0.0.1 的创建和更新合同均省略此输入。**
   - **`build_config["registry_type"]`（原选填，`str`）0.0.1 的源镜像配置移除此字段。**
   - **`build_config["acr_instance_id"]`（原选填，`str`）0.0.1 移除指定源 ACR 企业版实例 ID 的参数。**
   - **`build_config["copy"]`（原选填，`TemplateImageCopyUpdateConfig`）0.0.1 移除镜像复制目标配置。**
@@ -573,6 +584,8 @@
       - `v_switch_id`（可缺，`str`）交换机 ID。
       - `security_group_id`（可缺，`str`）安全组 ID。
 - 调整
+  - **从 preview 多规格回执的 `result.api_metadata.template_writes` 可读取每档的操作、模板 ID、服务请求 ID 和 HTTP 状态。0.0.1 每次处理一个模板，其写请求 ID 在 `result.api_metadata.request_id`。**
+  - 服务在模板回包附加这些字段时，可从 `result.template` 读取 `runtime_config.sandbox_config.generation`、`build_config.envd_inject.enabled`、`build_config.acr_instance_id`、`build_config.copy`。复制配置含 `enabled`、`image`、`registry_type`、`acr_instance_id`。
   - `result.template.name`（必返，`str`）preview 在多规格模板回执中返回公开名称。0.0.1 的普通模板和 Layer 模板回执均返回名称。
   - `result.template.template_id`（必返，`str`）preview 的普通模板回执返回传入的 ID。用任一成员 ID 更新多规格模板时，回执返回默认档真实 ID。**0.0.1 在历史模板缺少不透明 ID 时返回模板名。**
   - `result.code`　`str | None` → `str`（必返）。preview 有值时只接受 `"200"`。**0.0.1 不限定成功业务码的具体字符串。**
@@ -587,12 +600,15 @@
 
 入参
 
+- 删除
+  - **`physical_only`（preview 选填，`bool`）在 0.0.1 移除。0.0.1 直接向传入的物理模板 ID 发出写请求。**
 - 调整
   - `template_id`（必填，`str`）preview 默认需要 `sandbox:GetTemplate` 和 `sandbox:DeleteTemplate`，操作多规格模板还需 `sandbox:ListTemplates`。指定 `physical_only=True` 对单个云模板 ID 写入时只需 `sandbox:DeleteTemplate`。0.0.1 只需 `sandbox:DeleteTemplate`，按传入的 ID 操作单个模板。
 
 出参
 
 - 调整
+  - **从 preview 多规格回执的 `result.api_metadata.template_writes` 可读取每档的操作、模板 ID、服务请求 ID 和 HTTP 状态。0.0.1 每次处理一个模板，其写请求 ID 在 `result.api_metadata.request_id`。**
   - `result`（`OperationSuccessResult`）**preview 允许返回空字典。0.0.1 成功时包含三个键，`result == {}` 恒为 `False`。**
   - `result.code`　`str | None` → `str`（必返）。字典键 `"code"` 从可缺改为必有。preview 有值时只接受 `"200"`。**0.0.1 不限定成功业务码的具体字符串。**
   - `result.message`　`str | None` → `str`（必返）。字典键 `"message"` 从可缺改为必有。
