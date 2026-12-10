@@ -65,8 +65,6 @@
 出参
 
 - 新增
-  - `sb.result.sandbox.template_name`（可缺，`str`）模板名称。
-  - `sb.result.sandbox.snapshot_id`（可缺，`str`）源快照 ID。
   - `sb.result.sandbox.pause_mode`（暂停完成后可返回，`str`）`full` 表示同时保存内存和文件系统，`filesystem` 表示仅保存文件系统。
   - `sb.result.sandbox.resource_tags`（可缺，`list[ResourceTagInfo]`）实例的资源标签。
     - `tag_key`（每项必返，`str`）标签键。
@@ -85,6 +83,7 @@
   - **`sb.result.sandbox.extra_fields["diskSizeMB"]`（原可缺，`int | None`）原始磁盘容量，单位为 MiB。**
 - 调整
   - `sb`（必返，同步 `Sandbox`、异步 `AsyncSandbox`）创建时无需手填 envd 版本。preview 从连接回执中取得。0.0.1 在标准地域地址、有可用的同地域实例域名和实例令牌时尝试读取。**preview 的回执缺少版本时抛 `CloudResponseContractError`。0.0.1 读取不到版本时仍返回实例，使用 `commands`、`files`、`pty`、`is_running()`、`download_url()` 或 `upload_url()` 时抛 `DataConnectionUnavailable`。** 已确认端口域名时仍可用 `get_host(port)`。
+  - `sb.result.sandbox.template_name`（可缺，`str`）preview 在能确认模板名称时返回。0.0.1 可直接返回实例使用的模板名。
   - `sb.result.code`　`str | None` → `str`（必返）。
   - `sb.result.message`　`str | None` → `str`（必返）。
   - `sb.result.request_id`　`str | None` → 非空 `str`（必返）。
@@ -116,7 +115,6 @@
 
 - 新增
   - `sb.result.sandbox.template_name`（可缺，`str`）模板名称。
-  - `sb.result.sandbox.snapshot_id`（可缺，`str`）源快照 ID。
   - `sb.result.sandbox.pause_mode`（暂停完成后可返回，`str`）`full` 表示同时保存内存和文件系统，`filesystem` 表示仅保存文件系统。
   - `sb.result.sandbox.resource_tags`（可缺，`list[ResourceTagInfo]`）实例的资源标签。
     - `tag_key`（每项必返，`str`）标签键。
@@ -174,7 +172,6 @@
 
 - 新增
   - `info.template_name`（可缺，`str`）模板名称。
-  - `info.snapshot_id`（可缺，`str`）源快照 ID。
   - `info.pause_mode`（暂停完成后可返回，`str`）`full` 表示同时保存内存和文件系统，`filesystem` 表示仅保存文件系统。
   - `info.resource_tags`（可缺，`list[ResourceTagInfo]`）实例的资源标签。
     - `tag_key`（每项必返，`str`）标签键。
@@ -213,20 +210,17 @@
 入参
 
 - 新增
-  - `template_id`（选填，非空 `str`）按模板 ID 筛选。
   - `resource_tags`（选填，`list[dict]`）按资源标签筛选。
     - `tag_key`（每项必填，`str`）标签键，至少 1 个字符。
     - `tag_value`（每项必填，`str`）标签值，可为空字符串。
 - 调整
+  - `template_id`（选填，非空 `str`）preview 按模板 ID 筛选时还需读取模板。0.0.1 使用有权列出该 Team 实例的 RAM 身份即可。
   - `state`（选填，`list[str]`）在 `running`、`paused`、`snapshotting`、`snapshot_failed`、`terminated` 外，新增 `pausing`、`resuming`、`pause_fail`、`resume_fail`。省略时，两版均包含仍可见的 `terminated` 记录。空列表 `[]` 在 preview 会报错，在 0.0.1 表示不限状态。
   - **`next_token`（选填，非空 `str` 或 `None`）0.0.1 不保证能续用 preview 的分页游标。**
 
 出参
 
 - 新增
-  - `page.max_results`（必返，`int`）本次分页采用的每页上限，1–100，默认 20。
-  - `item.template_name`（可缺，`str`）模板名称。
-  - `item.snapshot_id`（可缺，`str`）源快照 ID。
   - `item.pause_mode`（暂停完成后可返回，`str`）`full` 表示同时保存内存和文件系统，`filesystem` 表示仅保存文件系统。
   - `item.resource_tags`（可缺，`list[ResourceTagInfo]`）实例的资源标签。
     - `tag_key`（每项必返，`str`）标签键。
@@ -243,6 +237,8 @@
   - **`item.extra_fields["memoryMB"]`（原可缺，`int | None`）原始内存容量，单位为 MiB。**
   - **`item.extra_fields["diskSizeMB"]`（原可缺，`int | None`）原始磁盘容量，单位为 MiB。**
 - 调整
+  - `page.max_results`（`int`）每页条数上限，1–100，默认 20。preview 按模板 ID 筛选时返回，0.0.1 每页必返。
+  - `item.template_name`（可缺，`str`）preview 按模板 ID 筛选时可返回模板名。0.0.1 未指定模板 ID 时也可返回。
   - `item.sandbox_id`（必返，`str`）两版成功时均返回实例 ID。0.0.1 的类型标注从 `str | UnsetType` 收紧为 `str`。
   - `page.code`　`None` → `str`（必返）。
   - `page.message`　`None` → `str`（必返）。
@@ -455,6 +451,8 @@
 
 入参
 
+- 删除
+  - **`prefix`（原选填，`str`）preview 可按模板名称前缀筛选，区分大小写。0.0.1 移除此入参。**
 - 调整
   - **`next_token`（选填，`str | None`）两版的分页游标不保证通用。**
 
