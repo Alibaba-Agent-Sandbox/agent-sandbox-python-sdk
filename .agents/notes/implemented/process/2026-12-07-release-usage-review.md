@@ -26,4 +26,4 @@ Install the built wheel outside the checkout, inspect source and wheel license c
 
 ## Acceptance criteria
 
-The release branch describes the data connection it actually offers. It distinguishes the candidate's service availability and the remaining production conditions. [Verification](../../../evidence/verify/2026-12-07-release-usage-review.md).
+The release branch describes the data connection it actually offers. It distinguishes the candidate's service availability and the remaining production conditions. [Verification](https://github.com/Alibaba-Agent-Sandbox/agent-sandbox-python-sdk/blob/0a8b6f5a6ec1e12759470820954b98c272433205/.agents/evidence/verify/2026-12-07-release-usage-review.md).

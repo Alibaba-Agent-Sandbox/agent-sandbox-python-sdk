@@ -20,7 +20,7 @@ Assigning each method to only one column would hide enhancements for methods tha
 
 ## Dependencies
 
-The [previous inventory](../../../evidence/verify/2026-12-07-complete-migration-overview.md) records the original category assignments.
+The [previous inventory](https://github.com/Alibaba-Agent-Sandbox/agent-sandbox-python-sdk/blob/0a8b6f5a6ec1e12759470820954b98c272433205/.agents/evidence/verify/2026-12-07-complete-migration-overview.md) records the original category assignments.
 
 ## Test strategy
 
@@ -28,4 +28,4 @@ Compare each column with the previous inventory and check that every link resolv
 
 ## Acceptance criteria
 
-The overview contains two headers and two method lists in one body row. Each method appears at most once per column. The [verification record](../../../evidence/verify/2026-12-07-migration-method-index.md) covers the table shape and the linked details.
+The overview contains two headers and two method lists in one body row. Each method appears at most once per column. The [verification record](https://github.com/Alibaba-Agent-Sandbox/agent-sandbox-python-sdk/blob/0a8b6f5a6ec1e12759470820954b98c272433205/.agents/evidence/verify/2026-12-07-migration-method-index.md) covers the table shape and the linked details.

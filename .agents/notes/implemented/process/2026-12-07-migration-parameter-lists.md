@@ -20,7 +20,7 @@ Grouping by authentication, creation source or feature mixed inputs, return valu
 
 ## Dependencies
 
-The two SDK implementations, the current service metadata, the supplied December OpenAPI and the [operation inventory](../../../evidence/verify/2026-12-07-migration-field-review.json).
+The two SDK implementations, the current service metadata, the supplied December OpenAPI and the [operation inventory](https://github.com/Alibaba-Agent-Sandbox/agent-sandbox-python-sdk/blob/0a8b6f5a6ec1e12759470820954b98c272433205/.agents/evidence/verify/2026-12-07-migration-field-review.json).
 
 ## Test strategy
 
@@ -28,4 +28,4 @@ Render both guides with GitHub Flavored Markdown. Check row coverage, change gro
 
 ## Acceptance criteria
 
-Both documented branches contain the same table. All 47 reviewed entries have one row each, with a separate list item for every field described. [Verification](../../../evidence/verify/2026-12-07-migration-parameter-lists.md).
+Both documented branches contain the same table. All 47 reviewed entries have one row each, with a separate list item for every field described. [Verification](https://github.com/Alibaba-Agent-Sandbox/agent-sandbox-python-sdk/blob/0a8b6f5a6ec1e12759470820954b98c272433205/.agents/evidence/verify/2026-12-07-migration-parameter-lists.md).

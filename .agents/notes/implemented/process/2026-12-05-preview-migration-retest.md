@@ -24,7 +24,7 @@ The comparison uses preview source `5057cc3`, candidate runtime source `9aca7a5`
 
 ## Test strategy
 
-Compare installed control signatures and models, exercise the reader's version check and first-page read, and reconcile the cloud and local observations with the relevant artifact. [Verification](../../../evidence/verify/2026-12-05-preview-migration-retest.md)
+Compare installed control signatures and models, exercise the reader's version check and first-page read, and reconcile the cloud and local observations with the relevant artifact. [Verification](https://github.com/Alibaba-Agent-Sandbox/agent-sandbox-python-sdk/blob/0a8b6f5a6ec1e12759470820954b98c272433205/.agents/evidence/verify/2026-12-05-preview-migration-retest.md)
 
 ## Acceptance criteria
 

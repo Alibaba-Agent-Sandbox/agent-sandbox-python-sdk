@@ -28,4 +28,4 @@ Resolve the published methods and field paths and check the runnable examples an
 
 ## Acceptance criteria
 
-The Template row names the changed input and returned fields. The Snapshot row names the two newly usable inputs. [Verification](../../../evidence/verify/2026-12-07-migration-input-output.md).
+The Template row names the changed input and returned fields. The Snapshot row names the two newly usable inputs. [Verification](https://github.com/Alibaba-Agent-Sandbox/agent-sandbox-python-sdk/blob/0a8b6f5a6ec1e12759470820954b98c272433205/.agents/evidence/verify/2026-12-07-migration-input-output.md).

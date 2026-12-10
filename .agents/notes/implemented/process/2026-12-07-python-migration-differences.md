@@ -28,11 +28,11 @@ The comparison uses the aligned preview and the December candidate. The named re
 
 ## Test strategy
 
-Read both Python implementations and the supplied contract, challenge the draft against the method results, and check the Markdown, links and rendered table. [Verification](../../../evidence/verify/2026-12-07-python-migration-differences.md)
+Read both Python implementations and the supplied contract, challenge the draft against the method results, and check the Markdown, links and rendered table. [Verification](https://github.com/Alibaba-Agent-Sandbox/agent-sandbox-python-sdk/blob/0a8b6f5a6ec1e12759470820954b98c272433205/.agents/evidence/verify/2026-12-07-python-migration-differences.md)
 
-Check the two RAM constructor forms and the preview-only keywords in the wheels. [Credential migration verification](../../../evidence/verify/2026-12-07-migration-credentials.md)
+Check the two RAM constructor forms and the preview-only keywords in the wheels. [Credential migration verification](https://github.com/Alibaba-Agent-Sandbox/agent-sandbox-python-sdk/blob/0a8b6f5a6ec1e12759470820954b98c272433205/.agents/evidence/verify/2026-12-07-migration-credentials.md)
 
-Run the shared creation example with preview and compare the additional source forms with the installed candidate and the supplied contract. [Creation example verification](../../../evidence/verify/2026-12-07-sandbox-create-migration-examples.md)
+Run the shared creation example with preview and compare the additional source forms with the installed candidate and the supplied contract. [Creation example verification](https://github.com/Alibaba-Agent-Sandbox/agent-sandbox-python-sdk/blob/0a8b6f5a6ec1e12759470820954b98c272433205/.agents/evidence/verify/2026-12-07-sandbox-create-migration-examples.md)
 
 ## Acceptance criteria
 
