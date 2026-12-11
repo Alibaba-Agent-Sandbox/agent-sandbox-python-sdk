@@ -127,6 +127,47 @@ def test_configured_template_is_read_even_when_no_items_are_listed(monkeypatch):
     assert seen == ["Template.get_info"]
 
 
+@pytest.mark.parametrize("direction", ["sync", "async"])
+def test_all_reads_reaches_every_operation_when_service_rejects_version(monkeypatch, direction):
+    monkeypatch.setenv("SDK_ACCEPTANCE_READ_TEAM_ID", "test-team")
+    monkeypatch.setenv("SDK_ACCEPTANCE_READ_TEMPLATE_ID", "known-template")
+    resources = ("Team", "Quota", "ApiKey", "Volume", "Snapshot", "Template", "Sandbox")
+    received = []
+
+    def rejected(name, **args):
+        received.append((name, args))
+        raise probe.CloudApiError(status_code=400, code="InvalidVersion",
+                                  request_id="present" if name.endswith(".list") else probe.UNSET)
+
+    def method(name):
+        if direction == "sync":
+            return lambda **args: rejected(name, **args)
+
+        async def call(**args):
+            return rejected(name, **args)
+        return call
+
+    prefix = "Async" if direction == "async" else ""
+    client = SimpleNamespace(**{
+        prefix + resource: SimpleNamespace(**{action: method(resource + "." + action)
+                                              for action in ("list", "get_info")})
+        for resource in resources
+    })
+    report = io.StringIO()
+    calls = probe.Calls(client, direction, report)
+    asyncio.run(probe.reads(calls, all_reads=True))
+    assert len(received) == 14
+    assert {name for name, _ in received} == {resource + "." + action for resource in resources
+                                              for action in ("list", "get_info")}
+    assert dict(received)["Template.get_info"] == {"template_id": "known-template", "team_id": "test-team"}
+    assert calls.failed
+    rows = list(map(json.loads, report.getvalue().splitlines()))
+    assert len(rows) == 14
+    for row in rows:
+        assert (row["verdict"], row["http"], row["code"]) == ("CLOUD_ERROR", 400, "InvalidVersion")
+        assert row["request_id_present"] == row["method"].endswith(".list")
+
+
 def test_template_waits_for_ready_update_and_confirms_cleanup(monkeypatch):
     monkeypatch.setenv("SDK_ACCEPTANCE_OWNED_TEAM_ID", "team")
     monkeypatch.setenv("SDK_ACCEPTANCE_TEMPLATE_IMAGE", "test-image")

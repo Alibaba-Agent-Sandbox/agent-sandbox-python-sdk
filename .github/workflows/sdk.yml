@@ -30,7 +30,7 @@ jobs:
         uses: actions/checkout@v4
         with:
           repository: Alibaba-Agent-Sandbox/agent-sandbox-go-sdk
-          ref: 222248caac5d78a247a99ac9dd1af4520126aca7
+          ref: 3b140d8f78b4b29cee92ede443e8f7e1921633a9
           path: .ci-go-contract
           persist-credentials: false
       - uses: actions/setup-go@v5
