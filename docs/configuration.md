@@ -1,0 +1,97 @@
+# 客户端配置与权限
+
+## 配置 RAM 凭据
+
+在 RAM 控制台将所需权限授予运行应用的用户或角色。ECS 或其他具有 RAM 角色的运行环境可以使用默认凭据链。使用 STS 临时凭据时，同时提供 AccessKey ID、AccessKey Secret 和 Security Token。[阿里云 Python 凭据配置](https://help.aliyun.com/zh/sdk/developer-reference/v2-manage-python-access-credentials)
+
+```python
+import os
+from agent_sandbox_sdk import AgentSandbox
+
+client = AgentSandbox(endpoint=os.environ["SANDBOX_POP_ENDPOINT"])
+```
+
+| 配置 | 类型 | 用途 |
+| --- | --- | --- |
+| `endpoint` | `str`，必填 | 资源所在地域的服务端点。 |
+| `credential` | `alibabacloud_credentials.client.Client`，非必填 | 省略时使用阿里云默认凭据链。 |
+| `request_timeout` | `float`，非必填 | 控制和实例请求的默认秒数，0 关闭该期限。可以逐次覆盖。 |
+| `api_headers` | `dict[str, str]`，非必填 | 附加控制请求头，实例 HTTP 请求使用其中的 User-Agent。 |
+| `proxy` | `str`，非必填 | 控制和实例请求使用的 HTTP 或 SOCKS5 代理。 |
+| `logger` | `logging.Logger`，非必填 | 接收请求日志。 |
+| `retries` | `int`，非必填 | 同一实例遇到限流时重试连接的次数，默认 0。 |
+
+## 按方法授予权限
+
+以下策略仅允许列出指定账号和地域的 Team。将尖括号中的占位符换成实际值。
+
+```json
+{
+  "Version": "1",
+  "Statement": [{
+    "Effect": "Allow",
+    "Action": "sandbox:ListTeams",
+    "Resource": "acs:sandbox:<region>:<account-id>:teams/*"
+  }]
+}
+```
+
+表中的 `teams/…` 之前均为 `acs:sandbox:<region>:<account-id>:`。花括号表示实际资源 ID。`ApiKey` 资源的 create、reset 和 delete 等权限只授予管理凭据的身份。实例内的 commands、files 和 pty 使用对应实例的访问令牌。
+
+| Python 方法 | RAM Action | 资源范围 |
+| --- | --- | --- |
+| `ApiKey.create` | `sandbox:CreateApiKey` | `teams/{teamId}/apikeys/*` |
+| `ApiKey.delete` | `sandbox:DeleteApiKey` | `teams/{teamId}/apikeys/*` |
+| `ApiKey.get_info` | `sandbox:DescribeApiKey` | `teams/{teamId}/apikeys/*` |
+| `ApiKey.list` | `sandbox:ListApiKeys` | `teams/{teamId}/apikeys/*` |
+| `ApiKey.reset` | `sandbox:ResetApiKey` | `teams/{teamId}/apikeys/*` |
+| `ApiKey.update` | `sandbox:UpdateApiKey` | `teams/{teamId}/apikeys/*` |
+| `Quota.delete` | `sandbox:DeleteQuota` | `teams/{teamId}/quotas/*` |
+| `Quota.get_info` | `sandbox:DescribeQuota` | `teams/{teamId}/quotas/*` |
+| `Quota.list` | `sandbox:ListQuota` | `teams/{teamId}/quotas/*` |
+| `Quota.update` | `sandbox:UpdateQuota` | `teams/{teamId}/quotas/*` |
+| `Sandbox.allocate_l4_endpoint` | 本版接口未公布 Action 名 | 当前 Team 的指定实例 |
+| `Sandbox.connect` | 本版接口未公布 Action 名 | 当前 Team 的指定实例 |
+| `Sandbox.create` | 本版接口未公布 Action 名 | 当前 Team |
+| `Sandbox.get_info` | 本版接口未公布 Action 名 | 当前 Team 的指定实例 |
+| `Sandbox.kill` | 本版接口未公布 Action 名 | 当前 Team 的指定实例 |
+| `Sandbox.list` | 本版接口未公布 Action 名 | 当前 Team |
+| `Sandbox.pause` | 本版接口未公布 Action 名 | 当前 Team 的指定实例 |
+| `Sandbox.update` | 本版接口未公布 Action 名 | 当前 Team 的指定实例 |
+| `Snapshot.create` | `sandbox:CreateSnapshot` | `teams/{teamId}/snapshots/*` |
+| `Snapshot.delete` | `sandbox:DeleteSnapshot` | `teams/{teamId}/snapshots/{snapshotId}` |
+| `Snapshot.get_info` | `sandbox:GetSnapshot` | `teams/{teamId}/snapshots/{snapshotId}` |
+| `Snapshot.list` | `sandbox:ListSnapshots` | `teams/{teamId}/snapshots/*` |
+| `Team.create` | `sandbox:CreateTeam` | `teams/{teamId}` |
+| `Team.delete` | `sandbox:DeleteTeam` | `teams/{teamId}` |
+| `Team.get_info` | `sandbox:GetTeam` | `teams/{teamId}` |
+| `Team.list` | `sandbox:ListTeams` | `teams/*` |
+| `Team.update` | `sandbox:UpdateTeam` | `teams/{teamId}` |
+| `Template.create` | `sandbox:CreateTemplate` | `teams/{teamId}/templates/*` |
+| `Template.delete` | `sandbox:DeleteTemplate` | `teams/{teamId}/templates/{templateId}` |
+| `Template.get_info` | `sandbox:GetTemplate` | `teams/{teamId}/templates/{templateId}` |
+| `Template.list` | `sandbox:ListTemplates` | `teams/{teamId}/templates/*` |
+| `Template.update` | `sandbox:UpdateTemplate` | `teams/{teamId}/templates/{templateId}` |
+| `Volume.create` | `sandbox:CreateVolume` | `acs:*:<region>:<account-id>:*`、`teams/{teamId}/volumes/*` |
+| `Volume.delete` | `sandbox:DeleteVolume` | `teams/{teamId}/volumes/{volumeId}`、`acs:*:<region>:<account-id>:*` |
+| `Volume.get_info` | `sandbox:GetVolume` | `teams/{teamId}/volumes/{volumeId}`、`acs:*:<region>:<account-id>:*` |
+| `Volume.list` | `sandbox:ListVolumes` | `acs:*:<region>:<account-id>:*`、`teams/{teamId}/volumes/*` |
+| `Volume.update` | `sandbox:UpdateVolume` | `acs:*:<region>:<account-id>:*`、`teams/{teamId}/volumes/{volumeId}` |
+
+Sandbox 实例的八个控制方法均使用 RAM。为这些操作授权时，以目标地域在 RAM 中列出的 Action 和资源格式为准。[阿里云 Sandbox API](https://api.aliyun.com/product/Sandbox)
+
+
+## 从已有连接回执构造实例
+
+已有服务返回的 `SandboxConnectionResult`、可信的 envd 版本和实例地址时，可以在本机构造实例句柄。正常调用 `Sandbox.create` 或 `Sandbox.connect` 已经返回句柄。
+
+```python
+sb = client.Sandbox(
+    connection=receipt,
+    envd_url=envd_url,
+    envd_version=envd_version,
+    envd_direct_url=file_origin,
+)
+```
+
+`envd_direct_url` 是可选的外部文件传输地址。回执含实例凭据，只在可信环境内传递。[实例内操作](data.md)

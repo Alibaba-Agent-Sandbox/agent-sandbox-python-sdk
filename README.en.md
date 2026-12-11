@@ -8,9 +8,11 @@ The `0.0.1` candidate targets the Alibaba Cloud Sandbox `2026-12-15` control API
 
 ## Install the candidate from source
 
-Use Python 3.10 or later. Run these commands from the candidate source directory. The last command prints `0.0.1`. [Candidate source](https://github.com/Alibaba-Agent-Sandbox/agent-sandbox-python-sdk/tree/feat/target-openapi-20261215)
+Use Python 3.10 or later. Run these commands from the candidate directory shown below. The last command prints `0.0.1`. [Candidate source](https://github.com/Alibaba-Agent-Sandbox/agent-sandbox-python-sdk/tree/0.0.1)
 
 ```bash
+git clone --branch 0.0.1 --single-branch https://github.com/Alibaba-Agent-Sandbox/agent-sandbox-python-sdk.git
+cd agent-sandbox-python-sdk
 python3 -m venv .venv
 source .venv/bin/activate
 python -m pip install .
@@ -46,7 +48,7 @@ The command prints `Hello from the sandbox!`, and `sb.kill()` releases the insta
 
 - [Control methods, parameters and return values (Chinese)](docs/control.md)
 - [Preview migration, by operation (Chinese)](docs/versions.md)
-- [SDK user guide (Chinese)](docs/README.md)
+- [SDK user guide (Chinese)](docs/README.md) · [RAM credentials and permissions (Chinese)](docs/configuration.md)
 - [Commands, files, and terminals (Chinese)](docs/data.md)
 - [Check instance state and readiness (Chinese)](docs/sandbox-states.md)
 - [Report an issue](https://github.com/Alibaba-Agent-Sandbox/agent-sandbox-python-sdk/issues) · [Contributing guide](CONTRIBUTING.md)

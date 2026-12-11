@@ -443,7 +443,7 @@ class QuotaPage(CloudInfo):
 @dataclass(frozen=True, kw_only=True, repr=False)
 class QuotaUpdateResult(CloudInfo):
     quota: 'QuotaInfo'
-    usage: 'Union[QuotaUsageInfo, UnsetType]' = UNSET
+    usage: 'QuotaUsageInfo'
     request_id: 'str'
     code: 'str'
     message: 'str'

@@ -8,9 +8,11 @@
 
 ## 从候选源码安装
 
-使用 Python 3.10 或更高版本。在候选源码根目录运行以下命令，安装后会打印 `0.0.1`。[候选源码](https://github.com/Alibaba-Agent-Sandbox/agent-sandbox-python-sdk/tree/feat/target-openapi-20261215)
+使用 Python 3.10 或更高版本。在 Bash 中运行以下命令，安装后会打印 `0.0.1`。[候选源码](https://github.com/Alibaba-Agent-Sandbox/agent-sandbox-python-sdk/tree/0.0.1)
 
 ```bash
+git clone --branch 0.0.1 --single-branch https://github.com/Alibaba-Agent-Sandbox/agent-sandbox-python-sdk.git
+cd agent-sandbox-python-sdk
 python3 -m venv .venv
 source .venv/bin/activate
 python -m pip install .
@@ -46,7 +48,7 @@ finally:
 
 - [控制方法、参数与返回值](docs/control.md)
 - [按方法从 preview 迁移](docs/versions.md)
-- [SDK 使用指南](docs/README.md)
+- [SDK 使用指南](docs/README.md) · [RAM 凭据与权限](docs/configuration.md)
 - [命令、文件与终端](docs/data.md)
 - [判断实例是否已终止或可以执行命令](docs/sandbox-states.md)
 - [提交问题](https://github.com/Alibaba-Agent-Sandbox/agent-sandbox-python-sdk/issues) · [贡献指南](CONTRIBUTING.md)

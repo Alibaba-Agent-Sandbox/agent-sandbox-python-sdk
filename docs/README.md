@@ -2,9 +2,18 @@
 
 用 Python 3.10 或更高版本，在支持 `2026-12-15` API 的地域使用 0.0.1 候选版。[安装步骤](../README.md#从候选源码安装) · [从 preview 升级](versions.md)
 
+| 想做什么 | 从哪里开始 |
+| --- | --- |
+| 从已就绪的模板创建实例、运行命令并释放 | [创建实例](#从模板创建实例写文件和执行命令) |
+| 配置 RAM 身份、了解方法所需权限 | [配置与权限](configuration.md) |
+| 查一个控制方法的入参、出参或请求 ID | [控制方法手册](control.md) |
+| 在已有实例中运行命令、操作文件或使用终端 | [命令、文件与终端](data.md) · [逐方法调用与返回](data-examples.md) |
+| 判断暂停、恢复或终止状态 | [实例状态](sandbox-states.md) |
+| 从 preview 迁移 | [逐方法变更](versions.md) |
+
 ## 从模板创建实例、写文件和执行命令
 
-选择一个已提供该 API 的地域和该 Team 中已就绪的二代 Linux 模板。将地域主机名、Team ID 和模板 ID 分别设为 `SANDBOX_POP_ENDPOINT`、`SANDBOX_TEAM_ID`、`SANDBOX_TEMPLATE_ID`。使用对该 Team 有创建和删除 Sandbox 权限的 RAM 身份。SDK 默认读取阿里云凭据链，也可以用 `credential=` 传入已有的 `alibabacloud_credentials.client.Client`。[配置 RAM 凭据](https://help.aliyun.com/zh/sdk/developer-reference/v2-manage-python-access-credentials)
+选择一个已提供该 API 的地域和该 Team 中已就绪的二代 Linux 模板。将地域主机名、Team ID 和模板 ID 分别设为 `SANDBOX_POP_ENDPOINT`、`SANDBOX_TEAM_ID`、`SANDBOX_TEMPLATE_ID`。使用对该 Team 有创建和删除 Sandbox 权限的 RAM 身份。SDK 默认读取阿里云凭据链，也可以用 `credential=` 传入已有的 `alibabacloud_credentials.client.Client`。[配置 RAM 凭据](configuration.md)
 
 ```python
 import os

@@ -133,7 +133,7 @@
 入参
 
 - 调整
-  - `envd_version`（`str`）两版只有手动构造 `Sandbox` 或 `AsyncSandbox` 时必填。preview 可读 `connection.sandbox.extra_fields["envdVersion"]`，传入值须与回执中的版本（若有）一致。**0.0.1 的连接回执没有这个键，手动构造时须另行取得实际版本。** 两版的 `create()`、`connect()` 均不接收此参数。
+  - `envd_version`（`str`）手动绑定时填写实例实际版本。preview 可从回执 `connection.sandbox.extra_fields["envdVersion"]` 取值。0.0.1 在服务提供该扩展字段时用 `connection.sandbox.envd_version` 读取，服务省略时须从实例取得。两版的 `create()` 和 `connect()` 也能用可选的 `envd_version` 覆盖新句柄的连接设置。
 
 出参
 

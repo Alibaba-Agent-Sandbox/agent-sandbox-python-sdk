@@ -61,7 +61,7 @@ READ = {
     "ApiKey": "result.api_key.api_key_id",
     "Sandbox": "result.sandbox_id, result.state",
     "Snapshot": "result.snapshot.snapshot_id", "Team": "result.team.team_id, result.team.name",
-    "Template": "result.template.template_id, result.template.status.state",
+    "Template": "result.template.template_id",
     "Volume": "result.volume.volume_id",
     "Quota": "result.quota.cpu",
 }
@@ -269,7 +269,7 @@ def parameter_rows(schema, definitions, prefix=""):
     schema = resolved(schema, definitions)
     for wire, value in schema.get("properties", {}).items():
         key = prefix + snake(wire)
-        requirement = "必填" if wire in schema.get("required", []) else "可省"
+        requirement = "必填" if wire in schema.get("required", []) else "非必填"
         if value.get("writeOnly"):
             requirement += "，仅输入"
         if value.get("readOnly"):
@@ -312,7 +312,7 @@ def root_parameters(path_item, operation, components):
         wire, location = param["name"], param["in"]
         shape = param.get("schema", param.get("content", {}).get("application/json", {}).get("schema", {}))
         code = rules(shape)
-        parameters[wire] = (snake(wire), wire, location, shape_type(shape, definitions), "必填" if param.get("required") or location == "path" else "可省", code)
+        parameters[wire] = (snake(wire), wire, location, shape_type(shape, definitions), "必填" if param.get("required") or location == "path" else "非必填", code)
         items = shape.get("items", {})
         if location == "query" and items.get("properties"):
             for child, child_wire, typ, condition, limits in parameter_rows(items, definitions, snake(wire) + "[]."):
@@ -328,11 +328,11 @@ def root_parameters(path_item, operation, components):
         declared = [b for b in branches if wire in b.get("properties", {})]
         shapes = [b["properties"][wire] for b in declared]
         require = [wire in b.get("required", ()) for b in declared]
-        presence = "必填" if all(require) else "可省"
+        presence = "必填" if all(require) else "非必填"
         if len(declared) != len(branches):
             presence = "仅适用于 " + "、".join(branch_name(b) for b in declared) + "，" + presence
         elif any(require) and not all(require):
-            presence = "，".join(branch_name(b) + ("必填" if r else "可省") for b, r in zip(declared, require))
+            presence = "，".join(branch_name(b) + ("必填" if r else "非必填") for b, r in zip(declared, require))
         types = " / ".join(dict.fromkeys(shape_type(shape, definitions) for shape in shapes))
         limits = [rules(shape) for shape in shapes]
         limit = limits[0]
@@ -491,7 +491,7 @@ def return_table(action, returns, schema, writer):
         for wire in ("code", "message", "requestId"):
             rows.append((f'result.api_metadata.envelope_fields["{wire}"]', "str", "必返", OUTPUT_MEANING[snake(wire)]))
     return [
-        "", "**出参**　" + label, "", "| 字段 | Python 类型 | 返回情况 | 含义 |", "| --- | --- | --- | --- |",
+        "", "**出参**　" + label, "", "| 出参字段 | Python 类型 | 返回情况 | 含义 |", "| --- | --- | --- | --- |",
         *[f"| `{path}` | `{kind.replace(' 或 ', '` 或 `').replace(' / ', '` / `')}` | {condition} | {meaning} |"
           for path, kind, condition, meaning in rows],
     ]
@@ -514,6 +514,19 @@ def render():
 
 这些方法适用于 Python SDK 0.0.1 候选版。请使用已开放 `2026-12-15` API 的地域。若遇到 `InvalidVersion`，可先用团队列表检查地域支持情况。[检查地域](README.md#判断地域是否提供此版本)
 
+## 按任务查找方法
+
+| 任务 | 方法入口 |
+| --- | --- |
+| 创建、连接、查询、暂停或释放实例 | [Sandbox](#sandbox) |
+| 创建、查询、更新或删除模板 | [Template](#template) |
+| 管理团队和团队凭据 | [Team](#team) · [ApiKey](#apikey) |
+| 查询或调整团队配额 | [Quota](#quota) |
+| 管理卷和实例快照 | [Volume](#volume) · [Snapshot](#snapshot) |
+| 执行命令、操作文件和终端 | [实例方法](data-examples.md) |
+
+## 如何调用资源方法
+
 ```python
 import os
 
@@ -534,9 +547,26 @@ client = AgentSandbox(endpoint=os.environ["SANDBOX_POP_ENDPOINT"])
 
 嵌套输入用字典填写，字段见页末。`env_vars` 和 `metadata` 中自定义的键保持原样。
 
+### 读取请求 ID 和公共响应信息
+
+创建或连接实例后读 `sb.result.api_metadata`。其他成功响应读 `result.api_metadata`，读取一页后用 `pages.last_metadata` 取得该页的信息。每次响应均可读取 `status_code` 和 `request_id`。
+
+```python
+from agent_sandbox_sdk import CloudApiError
+
+try:
+    client.Team.list(max_results=1).next_items()
+except CloudApiError as error:
+    print(error.status_code, error.code, error.request_id)
+```
+
+服务错误的 `error.code` 保留响应正文中的业务码类型。数字按数值读取，字符串按字符串读取，省略时为 `UNSET`。HTTP 状态码单独从 `error.status_code` 读取。
+
+参数绑定时产生的本地异常没有云端请求 ID。服务已响应但必需字段缺失时，可从 `CloudResponseContractError` 读取 `field_path` 和当次请求 ID。实例内命令、文件和终端的错误使用相应的数据接口。[实例方法](data-examples.md)
+
 出参表使用 Python 属性名。`可缺` 表示缺少该字段时读取为 `UNSET`，标明“缺值时为 None”的字段直接返回 `None`。嵌套字段的返回情况以父对象有值为前提，`[]` 表示列表中的一项。资源和列表项也可通过 `api_metadata`、`extra_fields` 读取响应信息和其他字段。"""]
     used = set()
-    groups = ["Team", "ApiKey", "Quota", "Sandbox", "Template", "Snapshot", "Volume"]
+    groups = ["Sandbox", "Template", "Team", "ApiKey", "Quota", "Volume", "Snapshot"]
     for resource in groups:
         lines.extend(["", f"## {resource}"])
         for action, args in EXAMPLES.items():
@@ -548,7 +578,7 @@ client = AgentSandbox(endpoint=os.environ["SANDBOX_POP_ENDPOINT"])
             for parameter in [*path_item.get("parameters", []), *op.get("parameters", [])]:
                 used.update(used_schemas(resolved(parameter, components["parameters"])))
             lines.extend(["", f"### `{group}.{method}`", "", ("**入参**　" + INPUT_GROUPS.get(action, "")).rstrip()])
-            lines.extend(["", "| Python 参数 | 类型或子结构 | 填写条件 | 含义与限制 |", "| --- | --- | --- | --- |"])
+            lines.extend(["", "| 入参 | Python 类型 | 填写条件 | 含义和取值 |", "| --- | --- | --- | --- |"])
             for name, wire, _, typ, required, limits in root_parameters(path_item, op, components):
                 if wire in NULL_INPUTS.get(action, set()) and "None" not in typ:
                     typ += " / None"
@@ -560,18 +590,18 @@ client = AgentSandbox(endpoint=os.environ["SANDBOX_POP_ENDPOINT"])
                 lines.append(f"| `{name}` | `{typ}` | {required} | {limits} |")
             if action in {"CreateSandbox", "ConnectSandbox"}:
                 lines.extend([
-                    "| `envd_url` | `str` | 可省 | 该实例用于健康检查、文件 HTTP 和 RPC 的 envd 地址 |",
-                    "| `envd_direct_url` | `str` | 可省 | 生成上传和下载链接所用的外部实例地址 |",
-                    "| `envd_version` | `str` | 可省 | 该实例运行的 envd 版本 |",
-                    "| `proxy` | `str` | 可省 | 用于本次控制请求及新实例句柄的 HTTP 或 SOCKS5 代理 URL |",
-                    "| `logger` | `logging.Logger` | 可省 | 接收控制和实例请求的日志 |",
+                    "| `envd_url` | `str` | 非必填 | 该实例用于健康检查、文件 HTTP 和 RPC 的 envd 地址 |",
+                    "| `envd_direct_url` | `str` | 非必填 | 生成上传和下载链接所用的外部实例地址 |",
+                    "| `envd_version` | `str` | 非必填 | 该实例运行的 envd 版本 |",
+                    "| `proxy` | `str` | 非必填 | 用于本次控制请求及新实例句柄的 HTTP 或 SOCKS5 代理 URL |",
+                    "| `logger` | `logging.Logger` | 非必填 | 接收控制和实例请求的日志 |",
                 ])
             if action == "ConnectSandbox":
-                lines.append("| `retries` | `int` | 可省 | 同一实例连接收到 HTTP 429 时允许的重试次数。服务须提供有效的 Retry-After 秒数且等待不超出期限。默认 0 |")
+                lines.append("| `retries` | `int` | 非必填 | 同一实例连接收到 HTTP 429 时允许的重试次数。服务须提供有效的 Retry-After 秒数且等待不超出期限。默认 0 |")
             if action == "ListTemplates":
-                lines.append("| `prefix` | `str` | 可省 | 按服务返回的模板名区分大小写筛选。省略或空字符串保留全部匹配项，空页仍可有下一页 |")
+                lines.append("| `prefix` | `str` | 非必填 | 按服务返回的模板名区分大小写筛选。省略或空字符串保留全部匹配项，空页仍可有下一页 |")
             if action == "UpdateApiKey":
-                lines.append("| `empty_body` | `bool` | 可省 | 单独传 True 清空全部 IP 和 VPC 来源限制 |")
+                lines.append("| `empty_body` | `bool` | 非必填 | 单独传 True 清空全部 IP 和 VPC 来源限制 |")
 
             example = f"client.{group}.{method}({args})"
             if method == "list":
@@ -587,7 +617,8 @@ client = AgentSandbox(endpoint=os.environ["SANDBOX_POP_ENDPOINT"])
             (response,) = [v for k, v in op["responses"].items() if k.startswith("2")]
             schema = response["content"]["application/json"]["schema"]
             lines.extend(return_table(action, returns, schema, writer))
-            lines.extend(["", "```python", sample, "```"])
+            metadata = "pages.last_metadata" if method == "list" else "sb.result.api_metadata" if action in {"CreateSandbox", "ConnectSandbox"} else "result.api_metadata"
+            lines.extend(["", "**调用**", "", "```python", sample, f"print({metadata}.status_code, {metadata}.request_id)", "```"])
     lines.extend(["", "## 嵌套输入字段", "", "表中“必填”表示使用这项配置时需要提供该字段。"])
     pending = sorted(used)
     while pending:

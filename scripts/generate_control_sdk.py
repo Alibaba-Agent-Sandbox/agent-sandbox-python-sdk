@@ -366,9 +366,6 @@ def compile_sdk(contract):
                     continue
                 shape = response["content"]["application/json"]["schema"]
                 full = deref(shape, output_schemas)
-                if action == "UpdateTeamQuota":
-                    full = {**full, "required": [key for key in full["required"] if key != "usage"]}
-                    shape = full
                 typeof = "Get" if method == "get_info" else pascal(method)
                 if method == "list":
                     model = resource + "Page"
