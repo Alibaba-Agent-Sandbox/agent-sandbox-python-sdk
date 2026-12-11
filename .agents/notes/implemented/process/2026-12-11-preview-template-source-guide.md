@@ -22,7 +22,7 @@ The preview SDKs share the Team sandbox service and the regional POP template AP
 
 ## Test strategy
 
-Exercise the existing local template-selection, snapshot and pagination cases. Check the two snapshot inputs in each selection guide and the documented resource calls in both SDKs.
+Exercise the existing local template-selection, snapshot and pagination cases. Check the two snapshot inputs in each selection guide and the documented resource calls in both SDKs. Run the file-path and Base64 examples locally with the same UTF-8 input and `cp65001` encoding used in the Go reference.
 
 ## Acceptance criteria
 
