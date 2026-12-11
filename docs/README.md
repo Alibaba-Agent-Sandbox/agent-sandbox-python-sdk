@@ -15,7 +15,7 @@
 
 运行前，设置目标 Team 的 ID（`SANDBOX_TEAM_ID`）和该 Team 中已就绪的 Linux 模板 ID（`SANDBOX_TEMPLATE_ID`）。Team ID 可以向管理员获取，也可以用下文的 `Team.list()` 查询。已有这个 Team 的 API Key 时，通过运行环境设置 `SANDBOX_API_KEY`。
 
-此例仅配置 RAM 时，按模板 ID 读取模板需要 `sandbox:GetTemplate`，在 Team 中查找已有 Key 需要 `sandbox:ListApiKeys` 和 `sandbox:DescribeApiKey`。SDK 会尝试使用唯一有效且能读取完整值的 Key。找不到、找到多个或只能读到掩码时，请配置所选的 Key。[配置 Team API Key](configuration.md#配置-team-api-key)
+本例按模板 ID 启动并省略 CPU 和内存，不需要模板读取权限。仅配置 RAM 时，在 Team 中查找已有 Key 需要 `sandbox:ListApiKeys` 和 `sandbox:DescribeApiKey`。SDK 会尝试使用唯一有效且能读取完整值的 Key。找不到、找到多个或只能读到掩码时，请配置所选的 Key。[配置 Team API Key](configuration.md#配置-team-api-key)
 
 ```python
 import os
@@ -61,7 +61,7 @@ info = client.Snapshot.get_info(snapshot_id, team_id=team_id)
 print(info.snapshot.status)
 ```
 
-状态为 `Available` 后，可以用快照全名创建另一个实例。
+状态为 `Available` 后，可以分别按快照 ID 或名称恢复。按 ID 时传 `snapshot_id=snapshot_id`，按名称时传 `snapshot_name=f"{team_name}/{marker}"`。创建时只传其中一项。下例使用名称。
 
 ```python
 copy = client.Sandbox.create(team_id=team_id, snapshot_name=f"{team_name}/{marker}", timeout=480)

@@ -124,6 +124,14 @@ except CloudApiError as exc:
 
 从本次结果的 `api_metadata.envelope_fields` 读取服务实际返回的 `success`、`httpStatusCode`，以及 API Key 回包顶层的 `ipWhitelist` 和 `ipBlacklist`。实际 HTTP 状态在 `api_metadata.status_code`。
 
+### 读取多页结果
+
+`list(...)` 返回分页器。每次 `next_items()` 读取一页后，使用 `pages.last_metadata.request_id` 取得这页的请求 ID。遇到空页时继续检查 `pages.has_next`，异步代码使用 `await pages.next_items()`。[模板列表示例](#templatelist)
+
+### 错误类型
+
+服务错误使用 `CloudApiError` 读取 `status_code`、`code` 和 `request_id`。响应缺少必须字段时，可从 `CloudResponseContractError.field_path` 获取字段位置。请求发送前发生的参数错误没有服务请求 ID。[读取公共响应信息](#读取请求-id-和公共响应信息)
+
 ## Sandbox
 
 ### `Sandbox.create`
@@ -132,7 +140,7 @@ except CloudApiError as exc:
 
 分别用 `template_id`、`template_name`、`snapshot_id`、`snapshot_name` 选择启动来源，每次填写其中一项。
 
-| 参数 | 类型 | 是否必填 | 说明 |
+| 入参 | Python 类型 | 填写条件 | 含义和取值 |
 | --- | --- | --- | --- |
 | `template_id` | `str` | 非必填 | 已就绪模板的 ID。按 ID 选规格需 `sandbox:GetTemplate`。用默认档 ID 启动默认档只查该 ID。需要查其他档时还需 `sandbox:ListTemplates`。省略规格时直接按填写的 ID 启动 |
 | `team_id` | `str` | 必填 | Team ID |
@@ -189,7 +197,7 @@ except CloudApiError as exc:
 <a id="preview-control-sandbox-network"></a>
 <a id="preview-control-sandbox-connection"></a>
 
-| 字段 | Python 类型 | 返回情况 | 含义 |
+| 出参字段 | Python 类型 | 返回情况 | 含义 |
 | --- | --- | --- | --- |
 | `sb.sandbox_id` | `str` | 必返 | 实例 ID。 |
 | `sb.team_id` | `str` | 必返 | 本次创建或连接指定的 Team ID。 |
@@ -214,7 +222,7 @@ except CloudApiError as exc:
 
 `s = sb.result.sandbox`。
 
-| 字段 | Python 类型 | 返回情况 | 含义 |
+| 出参字段 | Python 类型 | 返回情况 | 含义 |
 | --- | --- | --- | --- |
 | `s.sandbox_id` | `str` | 必返 | 实例 ID。 |
 | `s.state` | `str` | 可缺 | 实例状态。 |
@@ -267,7 +275,7 @@ print({"sandbox_id": sb.sandbox_id, "template_id": sb.result.sandbox.template_id
 
 **入参**
 
-| 参数 | 类型 | 是否必填 | 说明 |
+| 入参 | Python 类型 | 填写条件 | 含义和取值 |
 | --- | --- | --- | --- |
 | `team_id` | `str` | 必填 | Team ID |
 | `template_id` | `str` | 非必填 | 固定规格模板 ID 或多规格模板任一档 ID，返回从该模板直接启动的可见实例。本页为空时仍可有下一页。多规格模板缺少成员 ID 时，取页抛出 `TemplateOperationError`。无法确认某台候选实例的来源时，取页抛出 `PreviewUnsupportedError` |
@@ -287,7 +295,7 @@ print({"sandbox_id": sb.sandbox_id, "template_id": sb.result.sandbox.template_id
 <a id="return-paginator"></a>
 <a id="preview-control-page-sandbox"></a>
 
-| 字段 | Python 类型 | 返回情况 | 含义 |
+| 出参字段 | Python 类型 | 返回情况 | 含义 |
 | --- | --- | --- | --- |
 | `pages.has_next` | `bool` | 初始为 `True` | 能继续取页时为 `True`。读完最后一页或发现分页格式错误时为 `False`。 |
 | `pages.next_token` | `str` 或 `None` | 可能为 `None` | 初始为传入的游标，省略时为 `None`。成功取页后是下一页的游标，读完为 `None`。 |
@@ -300,7 +308,7 @@ print({"sandbox_id": sb.sandbox_id, "template_id": sb.result.sandbox.template_id
 
 调用 `pages.next_items()`（异步加 `await`）返回 `list[SandboxInfo]`，本页无匹配项时为 `[]`。`page = pages.last_result`。
 
-| 字段 | Python 类型 | 返回情况 | 含义 |
+| 出参字段 | Python 类型 | 返回情况 | 含义 |
 | --- | --- | --- | --- |
 | `page.code` | `str` 或 `None` | 值为 `None` | 业务结果码。 |
 | `page.message` | `str` 或 `None` | 值为 `None` | 业务结果说明。 |
@@ -317,7 +325,7 @@ print({"sandbox_id": sb.sandbox_id, "template_id": sb.result.sandbox.template_id
 
 `item` 为本页列表中的一个 `SandboxInfo`。
 
-| 字段 | Python 类型 | 返回情况 | 含义 |
+| 出参字段 | Python 类型 | 返回情况 | 含义 |
 | --- | --- | --- | --- |
 | `item.sandbox_id` | `str` | 必返 | 实例 ID。 |
 | `item.state` | `str` | 必返 | 实例状态。可返回 `running`、`paused`、`snapshotting`、`snapshot_failed`。省略状态筛选或筛选终态时，还可返回 `terminated`。 |
@@ -353,6 +361,8 @@ print({"sandbox_id": sb.sandbox_id, "template_id": sb.result.sandbox.template_id
 
 本页的条目和嵌套对象也可读取 `api_metadata`（同一页的响应信息）和 `extra_fields`（附加字段）。
 
+本次 HTTP 状态码和请求 ID 分别读取 `pages.last_metadata.status_code`、`pages.last_metadata.request_id`。先调用 `pages.next_items()` 读取该页。
+
 **调用**
 
 ```python
@@ -370,7 +380,7 @@ print([{"sandbox_id": s.sandbox_id, "state": s.state} for s in items])
 
 **入参**
 
-| 参数 | 类型 | 是否必填 | 说明 |
+| 入参 | Python 类型 | 填写条件 | 含义和取值 |
 | --- | --- | --- | --- |
 | `sandbox_id` | `str` | 必填 | 实例 ID |
 | `team_id` | `str` | 必填 | Team ID |
@@ -382,7 +392,7 @@ print([{"sandbox_id": s.sandbox_id, "state": s.state} for s in items])
 <a id="sandbox-详情与分页结果"></a>
 <a id="preview-control-sandbox-info"></a>
 
-| 字段 | Python 类型 | 返回情况 | 含义 |
+| 出参字段 | Python 类型 | 返回情况 | 含义 |
 | --- | --- | --- | --- |
 | `info.sandbox_id` | `str` | 必返 | 实例 ID。 |
 | `info.state` | `str` | 必返 | 实例状态。可返回 `running`、`paused`、`snapshotting`、`snapshot_failed`。终止实例的详情查询返回 404。 |
@@ -425,6 +435,10 @@ print([{"sandbox_id": s.sandbox_id, "state": s.state} for s in items])
 
 **按实例 ID 查询**
 
+本次 HTTP 状态码和请求 ID 分别读取 `info.api_metadata.status_code`、`info.api_metadata.request_id`。
+
+**调用**
+
 ```python
 info = client.Sandbox.get_info(sandbox_id, team_id=team_id)
 print(type(info).__name__, {
@@ -463,7 +477,7 @@ print({"response_type": type(info).__name__,
 
 每次调用可修改 `timeout` 或 `network` 中的一项。
 
-| 参数 | 类型 | 是否必填 | 说明 |
+| 入参 | Python 类型 | 填写条件 | 含义和取值 |
 | --- | --- | --- | --- |
 | `sandbox_id` | `str` | 必填 | 实例 ID |
 | `team_id` | `str` | 必填 | Team ID |
@@ -490,7 +504,7 @@ print({"response_type": type(info).__name__,
 
 <a id="preview-control-sandbox-update"></a>
 
-| 字段 | Python 类型 | 返回情况 | 含义 |
+| 出参字段 | Python 类型 | 返回情况 | 含义 |
 | --- | --- | --- | --- |
 | `info.sandbox_id` | `str` | 始终为 `UNSET` | 实例 ID。 |
 | `info.state` | `str` | 始终为 `UNSET` | 实例状态。 |
@@ -521,6 +535,8 @@ print({"response_type": type(info).__name__,
 | `info.api_metadata.envelope_fields` | `Mapping[str, Any]` | 必返 | 空映射。 |
 | `info.extra_fields` | `dict[str, Any]` | 必返 | 空字典。 |
 
+本次 HTTP 状态码和请求 ID 分别读取 `result.api_metadata.status_code`、`result.api_metadata.request_id`。
+
 **调用**
 
 ```python
@@ -539,7 +555,7 @@ print({"response_type": type(result).__name__,
 
 **入参**
 
-| 参数 | 类型 | 是否必填 | 说明 |
+| 入参 | Python 类型 | 填写条件 | 含义和取值 |
 | --- | --- | --- | --- |
 | `sandbox_id` | `str` | 必填 | 运行中的实例 ID。用已绑定的实例调用时自动提供 |
 | `team_id` | `str` | 必填 | 实例所属的 Team。用已绑定的实例调用时自动提供 |
@@ -555,15 +571,25 @@ print({"response_type": type(result).__name__,
 **调用**
 
 ```python
-result = sb.append_mounts(named_volume_mounts=[{"name": "reports", "path": "/mnt/reports"}])
-print(result.api_metadata.status_code, result.request_id)
+try:
+    result = sb.append_mounts(named_volume_mounts=[{"name": volume_name, "path": mount_path}])
+except CloudApiError as exc:
+    print(exc.status_code, bool(exc.request_id))
+else:
+    print(result.api_metadata.status_code, result.api_metadata.request_id)
+```
+
+当实例缺少所请求 OSS 存储所需的执行角色时，这次调用返回了下面的状态和请求 ID 可用性。请给实例配置可访问相应存储的执行角色后再追加。
+
+```text
+409 True
 ```
 
 ### `Sandbox.pause`
 
 **入参**
 
-| 参数 | 类型 | 是否必填 | 说明 |
+| 入参 | Python 类型 | 填写条件 | 含义和取值 |
 | --- | --- | --- | --- |
 | `sandbox_id` | `str` | 必填 | 支持完整暂停的实例 ID |
 | `team_id` | `str` | 必填 | Team ID |
@@ -575,7 +601,7 @@ print(result.api_metadata.status_code, result.request_id)
 
 <a id="preview-control-ack"></a>
 
-| 字段 | Python 类型 | 返回情况 | 含义 |
+| 出参字段 | Python 类型 | 返回情况 | 含义 |
 | --- | --- | --- | --- |
 | `result.code` | `str` 或 `None` | 未返回时为 `None` | 业务结果码。 |
 | `result.message` | `str` 或 `None` | 未返回时为 `None` | 业务结果说明。 |
@@ -604,7 +630,7 @@ print(result)
 
 **入参**
 
-| 参数 | 类型 | 是否必填 | 说明 |
+| 入参 | Python 类型 | 填写条件 | 含义和取值 |
 | --- | --- | --- | --- |
 | `sandbox_id` | `str` | 必填 | 实例 ID。连接已暂停的实例会恢复运行 |
 | `team_id` | `str` | 必填 | Team ID |
@@ -621,7 +647,7 @@ print(result)
 
 **出参**　同步返回 `Sandbox`，异步返回 `AsyncSandbox`。
 
-| 字段 | Python 类型 | 返回情况 | 含义 |
+| 出参字段 | Python 类型 | 返回情况 | 含义 |
 | --- | --- | --- | --- |
 | `sb.sandbox_id` | `str` | 必返 | 实例 ID。 |
 | `sb.team_id` | `str` | 必返 | 本次创建或连接指定的 Team ID。 |
@@ -646,7 +672,7 @@ print(result)
 
 `s = sb.result.sandbox`。
 
-| 字段 | Python 类型 | 返回情况 | 含义 |
+| 出参字段 | Python 类型 | 返回情况 | 含义 |
 | --- | --- | --- | --- |
 | `s.sandbox_id` | `str` | 必返 | 实例 ID。 |
 | `s.state` | `str` | 可缺 | 实例状态。 |
@@ -703,7 +729,7 @@ print({"response_type": type(result).__name__,
 
 **入参**
 
-| 参数 | 类型 | 是否必填 | 说明 |
+| 入参 | Python 类型 | 填写条件 | 含义和取值 |
 | --- | --- | --- | --- |
 | `sandbox_id` | `str` | 必填 | 实例 ID |
 | `team_id` | `str` | 必填 | Team ID |
@@ -712,7 +738,7 @@ print({"response_type": type(result).__name__,
 
 **出参**　`OperationSuccessResult`，可按字典读取。响应正文为空时，`dict(result)` 为 `{}`。正文中实际返回的键才出现在字典里。
 
-| 字段 | Python 类型 | 返回情况 | 含义 |
+| 出参字段 | Python 类型 | 返回情况 | 含义 |
 | --- | --- | --- | --- |
 | `result.code` | `str` 或 `None` | 未返回时为 `None` | 业务结果码。 |
 | `result.message` | `str` 或 `None` | 未返回时为 `None` | 业务结果说明。 |
@@ -756,7 +782,7 @@ print((result.code, result.message, bool(result.request_id)))
 
 **入参**
 
-| 参数 | 类型 | 是否必填 | 说明 |
+| 入参 | Python 类型 | 填写条件 | 含义和取值 |
 | --- | --- | --- | --- |
 | `sandbox_id` | `str` | 必填 | 已配置入站 VPC 的运行中实例 ID |
 | `team_id` | `str` | 必填 | 实例所属 Team |
@@ -769,7 +795,7 @@ print((result.code, result.message, bool(result.request_id)))
 
 <a id="preview-control-l4"></a>
 
-| 字段 | Python 类型 | 返回情况 | 含义 |
+| 出参字段 | Python 类型 | 返回情况 | 含义 |
 | --- | --- | --- | --- |
 | `result.host` | `str` | 必返 | 用于访问私网端口的主机地址。 |
 | `result.port` | `int` | 必返 | 对外分配的端口（1–65535）。 |
@@ -805,7 +831,7 @@ CloudApiError 503 503
 
 **入参**
 
-| 参数 | 类型 | 是否必填 | 说明 |
+| 入参 | Python 类型 | 填写条件 | 含义和取值 |
 | --- | --- | --- | --- |
 | `name` | `str` | 必填 | Team 内唯一的模板名。多规格模板的名称以字母或数字开头，可含字母、数字、连字符和下划线。拼入规格后的云模板名最长 36 字符 |
 | `team_id` | `str` | 非必填 | 单次创建普通模板可省略 Team。多规格和 Layer 需要 Team ID。创建需要 `sandbox:CreateTemplate`，多规格还需 `sandbox:ListTemplates`，清理已建档需 `sandbox:DeleteTemplate` |
@@ -851,7 +877,7 @@ CloudApiError 503 503
 
 **出参**　`TemplateCreateResult`。
 
-| 字段 | Python 类型 | 返回情况 | 含义 |
+| 出参字段 | Python 类型 | 返回情况 | 含义 |
 | --- | --- | --- | --- |
 | `result.template` | `TemplateInfo` | 必返 | 模板信息。 |
 | `result.code` | `str` 或 `None` | 未返回时为 `None` | 业务结果码。 |
@@ -865,7 +891,7 @@ CloudApiError 503 503
 | `result.api_metadata.envelope_fields` | `Mapping[str, Any]` | 必返 | 空映射。 |
 | `result.extra_fields` | `dict[str, Any]` | 必返 | 服务返回的其他字段，可为空字典。 |
 
-| 字段 | Python 类型 | 返回情况 | 含义 |
+| 出参字段 | Python 类型 | 返回情况 | 含义 |
 | --- | --- | --- | --- |
 | `result.template.template_id` | `str` | 必返 | 单规格模板的 ID，或多规格模板默认档的 ID。默认档是创建时填写的 CPU 和内存对应的那一档，不是最小规格。 |
 | `result.template.name` | `str` | 多规格模板返回 | 创建时填写的公开名称。 |
@@ -893,6 +919,8 @@ CloudApiError 503 503
 **创建使用 OCI 源镜像的普通模板**
 
 用本地域可拉取的镜像地址替换 `image`。本次创建关闭了镜像复制。示例读取响应状态、模板 ID 和请求 ID。
+
+**调用**
 
 ```python
 from uuid import uuid4
@@ -933,7 +961,7 @@ template_id = result.template.template_id
 
 **入参**
 
-| 参数 | 类型 | 是否必填 | 说明 |
+| 入参 | Python 类型 | 填写条件 | 含义和取值 |
 | --- | --- | --- | --- |
 | `team_id` | `str` | 必填 | 要查询普通模板和 Layer 的 Team ID。需要 `sandbox:ListTemplates` 权限 |
 | `prefix` | `str` | 非必填 | 按创建模板时填写的名称前缀筛选，区分大小写。省略或传 `""` 时保留符合其他条件的全部模板。手动翻页时沿用相同的前缀、标签和每页条数 |
@@ -955,7 +983,7 @@ template_id = result.template.template_id
 
 <a id="preview-control-page-template"></a>
 
-| 字段 | Python 类型 | 返回情况 | 含义 |
+| 出参字段 | Python 类型 | 返回情况 | 含义 |
 | --- | --- | --- | --- |
 | `pages.has_next` | `bool` | 初始为 `True` | 能继续取页时为 `True`。读完最后一页或发现分页格式错误时为 `False`。 |
 | `pages.next_token` | `str` 或 `None` | 可能为 `None` | 初始为传入的游标，省略时为 `None`。成功取页后是下一页的游标，读完为 `None`。 |
@@ -969,7 +997,7 @@ template_id = result.template.template_id
 
 调用 `pages.next_items()`（异步加 `await`）返回 `list[TemplateInfo]`，本页无匹配项时为 `[]`。`page = pages.last_result`。每次取页只读取一页服务结果，不为凑满 `max_results` 额外补页。按前缀查询时，分页器先查普通模板，再查匹配公开名称的多规格模板。只要 `pages.has_next` 为 `True` 就继续读取，包括当前页为空的情况。
 
-| 字段 | Python 类型 | 返回情况 | 含义 |
+| 出参字段 | Python 类型 | 返回情况 | 含义 |
 | --- | --- | --- | --- |
 | `page.request_id` | `str` 或 `None` | 未返回时为 `None` | 请求 ID。正文省略时取响应头。 |
 | `page.code` | `str` 或 `None` | 未返回时为 `None` | 业务结果码。 |
@@ -986,7 +1014,7 @@ template_id = result.template.template_id
 
 `item` 为本页列表中的一个 `TemplateInfo`。
 
-| 字段 | Python 类型 | 返回情况 | 含义 |
+| 出参字段 | Python 类型 | 返回情况 | 含义 |
 | --- | --- | --- | --- |
 | `item.template_id` | `str` | 必返 | 单规格模板的 ID，或多规格模板默认档的 ID。默认档是创建时填写的规格，不是最小规格。 |
 | `item.name` | `str` | 可缺 | 模板名称。 |
@@ -1043,6 +1071,8 @@ template_id = result.template.template_id
 
 本页的条目和嵌套对象也可读取 `api_metadata`（同一页的响应信息）和 `extra_fields`（附加字段）。
 
+本次 HTTP 状态码和请求 ID 分别读取 `pages.last_metadata.status_code`、`pages.last_metadata.request_id`。先调用 `pages.next_items()` 读取该页。
+
 **调用**
 
 ```python
@@ -1075,7 +1105,7 @@ while pages.has_next:
 
 **入参**
 
-| 参数 | 类型 | 是否必填 | 说明 |
+| 入参 | Python 类型 | 填写条件 | 含义和取值 |
 | --- | --- | --- | --- |
 | `template_id` | `str` | 必填 | 普通模板或 Layer 模板的 ID。查询需要 `sandbox:GetTemplate`。两档及以上可传其中任一档的 ID，还需 `sandbox:ListTemplates`。已删除的 ID 返回 404 |
 | `team_id` | `str` | 必填 | Team ID |
@@ -1087,7 +1117,7 @@ while pages.has_next:
 <a id="preview-control-template"></a>
 <a id="preview-control-template-config"></a>
 
-| 字段 | Python 类型 | 返回情况 | 含义 |
+| 出参字段 | Python 类型 | 返回情况 | 含义 |
 | --- | --- | --- | --- |
 | `result.template` | `TemplateInfo` | 必返 | 模板信息。 |
 | `result.code` | `str` 或 `None` | 未返回时为 `None` | 业务结果码。 |
@@ -1100,7 +1130,7 @@ while pages.has_next:
 | `result.api_metadata.envelope_fields` | `Mapping[str, Any]` | 必返 | 空映射。 |
 | `result.extra_fields` | `dict[str, Any]` | 必返 | 服务返回的其他字段，可为空字典。 |
 
-| 字段 | Python 类型 | 返回情况 | 含义 |
+| 出参字段 | Python 类型 | 返回情况 | 含义 |
 | --- | --- | --- | --- |
 | `result.template.template_id` | `str` | 必返 | 单规格模板的 ID，或多规格模板默认档的 ID。默认档是创建时填写的 CPU 和内存对应的那一档，不是最小规格。 |
 | `result.template.name` | `str` | 可缺 | 模板名称。 |
@@ -1188,7 +1218,7 @@ TemplateGetResult {'template_id': '<template-id>', 'state': 'ready', 'memory_siz
 
 运行配置、构建配置或 `plan` 可单独提交。对 Layer 调用更新时，服务返回本次写入结果或错误。
 
-| 参数 | 类型 | 是否必填 | 说明 |
+| 入参 | Python 类型 | 填写条件 | 含义和取值 |
 | --- | --- | --- | --- |
 | `template_id` | `str` | 必填 | 普通模板 ID。多规格可传其中任一档的 ID 更新所有档。固定规格需要 `sandbox:GetTemplate`、`sandbox:UpdateTemplate`，两档及以上还需 `sandbox:ListTemplates` |
 | `team_id` | `str` | 必填 | Team ID |
@@ -1233,7 +1263,7 @@ TemplateGetResult {'template_id': '<template-id>', 'state': 'ready', 'memory_siz
 
 **出参**　`TemplateUpdateResult`。
 
-| 字段 | Python 类型 | 返回情况 | 含义 |
+| 出参字段 | Python 类型 | 返回情况 | 含义 |
 | --- | --- | --- | --- |
 | `result.template` | `TemplateInfo` | 必返 | 模板信息。 |
 | `result.code` | `str` 或 `None` | 未返回时为 `None` | 业务结果码。 |
@@ -1247,7 +1277,7 @@ TemplateGetResult {'template_id': '<template-id>', 'state': 'ready', 'memory_siz
 | `result.api_metadata.envelope_fields` | `Mapping[str, Any]` | 必返 | 空映射。 |
 | `result.extra_fields` | `dict[str, Any]` | 必返 | 服务返回的其他字段，可为空字典。 |
 
-| 字段 | Python 类型 | 返回情况 | 含义 |
+| 出参字段 | Python 类型 | 返回情况 | 含义 |
 | --- | --- | --- | --- |
 | `result.template.template_id` | `str` | 必返 | 单规格模板的 ID，或多规格模板默认档的 ID。 |
 | `result.template.name` | `str` | 多规格模板返回 | 创建时填写的公开名称。 |
@@ -1312,7 +1342,7 @@ print(updated.api_metadata.status_code, bool(updated.request_id))
 
 **入参**
 
-| 参数 | 类型 | 是否必填 | 说明 |
+| 入参 | Python 类型 | 填写条件 | 含义和取值 |
 | --- | --- | --- | --- |
 | `template_id` | `str` | 必填 | 要删除的模板 ID。需要 `sandbox:GetTemplate`、`sandbox:DeleteTemplate`，两档及以上还需 `sandbox:ListTemplates`。仍被引用的 Layer 可能无法删除 |
 | `team_id` | `str` | 必填 | Team ID |
@@ -1322,7 +1352,7 @@ print(updated.api_metadata.status_code, bool(updated.request_id))
 
 **出参**　`OperationSuccessResult`。单规格删除可返回空字典 `{}`。多规格删除成功时返回默认档的删除结果。只要有一档缺少删除确认，整次删除抛出 `TemplateOperationError`；已知默认档 ID 在 `exc.template_id`，原始错误在 `exc.__cause__`。
 
-| 字段 | Python 类型 | 返回情况 | 含义 |
+| 出参字段 | Python 类型 | 返回情况 | 含义 |
 | --- | --- | --- | --- |
 | `result.code` | `str` 或 `None` | 未返回时为 `None` | 业务结果码。 |
 | `result.message` | `str` 或 `None` | 未返回时为 `None` | 业务结果说明。 |
@@ -1333,7 +1363,7 @@ print(updated.api_metadata.status_code, bool(updated.request_id))
 | `result.api_metadata.request_id` | `str` | 可缺 | 请求 ID。 |
 | `result.api_metadata.template_writes` | `tuple[TemplateWriteReceipt, ...]` | 多规格写入有回执时 | 每条包含 `action`、已取得的 `template_id`、服务返回的 `request_id` 和 `status_code`。部分失败从 `TemplateOperationError.template_writes` 读取 |
 | `result.api_metadata.envelope_fields` | `Mapping[str, Any]` | 必返 | 空映射。 |
-| `result.extra_fields` | `dict[str, Any]` | 必返 | 服务返回的其他字段，可为空字典。 |
+| `result.extra_fields` | `dict[str, Any]` | 必返 | 服务若返回正文中的 `success`、`httpStatusCode`，用 `result.extra_fields["success"]`、`result.extra_fields["httpStatusCode"]` 读取。 |
 
 **调用**
 
@@ -1356,7 +1386,7 @@ OperationSuccessResult {'code': '200', 'message': 'success'}
 
 **入参**
 
-| 参数 | 类型 | 是否必填 | 说明 |
+| 入参 | Python 类型 | 填写条件 | 含义和取值 |
 | --- | --- | --- | --- |
 | `name` | `str` | 非必填 | 名称 |
 | `description` | `str` | 非必填 | 说明 |
@@ -1372,7 +1402,7 @@ OperationSuccessResult {'code': '200', 'message': 'success'}
 
 <a id="preview-control-team"></a>
 
-| 字段 | Python 类型 | 返回情况 | 含义 |
+| 出参字段 | Python 类型 | 返回情况 | 含义 |
 | --- | --- | --- | --- |
 | `result.team` | `TeamInfo` | 必返 | 团队信息。 |
 | `result.code` | `str` 或 `None` | 未返回时为 `None` | 业务结果码。 |
@@ -1385,7 +1415,7 @@ OperationSuccessResult {'code': '200', 'message': 'success'}
 | `result.api_metadata.envelope_fields` | `Mapping[str, Any]` | 必返 | 空映射。 |
 | `result.extra_fields` | `dict[str, Any]` | 必返 | 服务返回的其他字段，可为空字典。 |
 
-| 字段 | Python 类型 | 返回情况 | 含义 |
+| 出参字段 | Python 类型 | 返回情况 | 含义 |
 | --- | --- | --- | --- |
 | `result.team.team_id` | `str` | 必返 | 团队 ID。 |
 | `result.team.name` | `str` | 可缺 | 团队名称。 |
@@ -1419,7 +1449,7 @@ print({"team_id": result.team.team_id, "name": result.team.name, "status": resul
 
 **入参**
 
-| 参数 | 类型 | 是否必填 | 说明 |
+| 入参 | Python 类型 | 填写条件 | 含义和取值 |
 | --- | --- | --- | --- |
 | `name` | `str` | 非必填 | 名称 |
 | `resource_group_id` | `str` | 非必填 | 资源组 ID |
@@ -1437,7 +1467,7 @@ print({"team_id": result.team.team_id, "name": result.team.name, "status": resul
 
 <a id="preview-control-page-team"></a>
 
-| 字段 | Python 类型 | 返回情况 | 含义 |
+| 出参字段 | Python 类型 | 返回情况 | 含义 |
 | --- | --- | --- | --- |
 | `pages.has_next` | `bool` | 初始为 `True` | 能继续取页时为 `True`。读完最后一页或发现分页格式错误时为 `False`。 |
 | `pages.next_token` | `str` 或 `None` | 可能为 `None` | 初始为传入的游标，省略时为 `None`。成功取页后是下一页的游标，读完为 `None`。 |
@@ -1450,7 +1480,7 @@ print({"team_id": result.team.team_id, "name": result.team.name, "status": resul
 
 调用 `pages.next_items()`（异步加 `await`）返回 `list[TeamInfo]`，本页无匹配项时为 `[]`。`page = pages.last_result`。
 
-| 字段 | Python 类型 | 返回情况 | 含义 |
+| 出参字段 | Python 类型 | 返回情况 | 含义 |
 | --- | --- | --- | --- |
 | `page.request_id` | `str` 或 `None` | 未返回时为 `None` | 请求 ID。正文省略时取响应头。 |
 | `page.code` | `str` 或 `None` | 未返回时为 `None` | 业务结果码。 |
@@ -1468,7 +1498,7 @@ print({"team_id": result.team.team_id, "name": result.team.name, "status": resul
 
 `item` 为本页列表中的一个 `TeamInfo`。
 
-| 字段 | Python 类型 | 返回情况 | 含义 |
+| 出参字段 | Python 类型 | 返回情况 | 含义 |
 | --- | --- | --- | --- |
 | `item.team_id` | `str` | 可缺 | 团队 ID。 |
 | `item.name` | `str` | 可缺 | 团队名称。 |
@@ -1484,6 +1514,8 @@ print({"team_id": result.team.team_id, "name": result.team.name, "status": resul
 | `item.read_only` | `bool` | 可缺 | 团队是否只读。 |
 
 本页的条目和嵌套对象也可读取 `api_metadata`（同一页的响应信息）和 `extra_fields`（附加字段）。
+
+本次 HTTP 状态码和请求 ID 分别读取 `pages.last_metadata.status_code`、`pages.last_metadata.request_id`。先调用 `pages.next_items()` 读取该页。
 
 **调用**
 
@@ -1517,7 +1549,7 @@ print(pages.last_metadata.status_code, len(items), items[0].plan == plan,
 
 **入参**
 
-| 参数 | 类型 | 是否必填 | 说明 |
+| 入参 | Python 类型 | 填写条件 | 含义和取值 |
 | --- | --- | --- | --- |
 | `team_id` | `str` | 必填 | Team ID |
 | `request_timeout` | `float / None` | 非必填 | 本次请求的超时秒数 |
@@ -1525,7 +1557,7 @@ print(pages.last_metadata.status_code, len(items), items[0].plan == plan,
 
 **出参**　`TeamGetResult`。
 
-| 字段 | Python 类型 | 返回情况 | 含义 |
+| 出参字段 | Python 类型 | 返回情况 | 含义 |
 | --- | --- | --- | --- |
 | `result.team` | `TeamInfo` | 必返 | 团队信息。 |
 | `result.code` | `str` 或 `None` | 未返回时为 `None` | 业务结果码。 |
@@ -1538,7 +1570,7 @@ print(pages.last_metadata.status_code, len(items), items[0].plan == plan,
 | `result.api_metadata.envelope_fields` | `Mapping[str, Any]` | 必返 | 空映射。 |
 | `result.extra_fields` | `dict[str, Any]` | 必返 | 服务返回的其他字段，可为空字典。 |
 
-| 字段 | Python 类型 | 返回情况 | 含义 |
+| 出参字段 | Python 类型 | 返回情况 | 含义 |
 | --- | --- | --- | --- |
 | `result.team.team_id` | `str` | 必返 | 团队 ID。 |
 | `result.team.name` | `str` | 可缺 | 团队名称。 |
@@ -1572,7 +1604,7 @@ print({"name": result.team.name, "description": result.team.description})
 
 **入参**
 
-| 参数 | 类型 | 是否必填 | 说明 |
+| 入参 | Python 类型 | 填写条件 | 含义和取值 |
 | --- | --- | --- | --- |
 | `team_id` | `str` | 必填 | Team ID |
 | `description` | `str` | 非必填 | 说明 |
@@ -1587,7 +1619,7 @@ print({"name": result.team.name, "description": result.team.description})
 
 **出参**　`TeamUpdateResult`。
 
-| 字段 | Python 类型 | 返回情况 | 含义 |
+| 出参字段 | Python 类型 | 返回情况 | 含义 |
 | --- | --- | --- | --- |
 | `result.team` | `TeamInfo` | 必返 | 团队信息。 |
 | `result.code` | `str` 或 `None` | 未返回时为 `None` | 业务结果码。 |
@@ -1600,7 +1632,7 @@ print({"name": result.team.name, "description": result.team.description})
 | `result.api_metadata.envelope_fields` | `Mapping[str, Any]` | 必返 | 空映射。 |
 | `result.extra_fields` | `dict[str, Any]` | 必返 | 服务返回的其他字段，可为空字典。 |
 
-| 字段 | Python 类型 | 返回情况 | 含义 |
+| 出参字段 | Python 类型 | 返回情况 | 含义 |
 | --- | --- | --- | --- |
 | `result.team.team_id` | `str` | 必返 | 团队 ID。 |
 | `result.team.name` | `str` | 可缺 | 团队名称。 |
@@ -1634,7 +1666,7 @@ print({"name": result.team.name, "description": result.team.description})
 
 **入参**
 
-| 参数 | 类型 | 是否必填 | 说明 |
+| 入参 | Python 类型 | 填写条件 | 含义和取值 |
 | --- | --- | --- | --- |
 | `team_id` | `str` | 必填 | 要删除的 Team ID，请先清理 Team 下的资源 |
 | `request_timeout` | `float / None` | 非必填 | 本次请求的超时秒数 |
@@ -1642,7 +1674,7 @@ print({"name": result.team.name, "description": result.team.description})
 
 **出参**　`OperationSuccessResult`，可按字典读取。响应正文为空时，`dict(result)` 为 `{}`。正文中实际返回的键才出现在字典里。
 
-| 字段 | Python 类型 | 返回情况 | 含义 |
+| 出参字段 | Python 类型 | 返回情况 | 含义 |
 | --- | --- | --- | --- |
 | `result.code` | `str` 或 `None` | 未返回时为 `None` | 业务结果码。 |
 | `result.message` | `str` 或 `None` | 未返回时为 `None` | 业务结果说明。 |
@@ -1673,7 +1705,7 @@ OperationSuccessResult {'code': '200'}
 
 **入参**
 
-| 参数 | 类型 | 是否必填 | 说明 |
+| 入参 | Python 类型 | 填写条件 | 含义和取值 |
 | --- | --- | --- | --- |
 | `team_id` | `str` | 非必填 | 省略时使用账号默认 Team。 |
 | `name` | `str` | 非必填 | 名称 |
@@ -1695,7 +1727,7 @@ OperationSuccessResult {'code': '200'}
 
 <a id="preview-control-apikey"></a>
 
-| 字段 | Python 类型 | 返回情况 | 含义 |
+| 出参字段 | Python 类型 | 返回情况 | 含义 |
 | --- | --- | --- | --- |
 | `result.api_key` | `ApiKeyInfo` | 必返 | Team API Key信息。 |
 | `result.code` | `str` 或 `None` | 未返回时为 `None` | 业务结果码。 |
@@ -1708,7 +1740,7 @@ OperationSuccessResult {'code': '200'}
 | `result.api_metadata.envelope_fields` | `Mapping[str, Any]` | 必返 | 空映射。 |
 | `result.extra_fields` | `dict[str, Any]` | 必返 | 服务返回的其他字段，可为空字典。 |
 
-| 字段 | Python 类型 | 返回情况 | 含义 |
+| 出参字段 | Python 类型 | 返回情况 | 含义 |
 | --- | --- | --- | --- |
 | `result.api_key.api_key_id` | `str` | 必返 | Key 资源 ID。 |
 | `result.api_key.api_key_value` | `str` | 可缺 | 本次签发的完整凭据。 |
@@ -1754,7 +1786,7 @@ ApiKeyCreateResult {'name': 'guide-key', 'status': 'active'}
 
 **入参**
 
-| 参数 | 类型 | 是否必填 | 说明 |
+| 入参 | Python 类型 | 填写条件 | 含义和取值 |
 | --- | --- | --- | --- |
 | `team_id` | `str` | 非必填 | 省略时查询当前身份有权访问的资源。 |
 | `name` | `str` | 非必填 | 名称 |
@@ -1771,7 +1803,7 @@ ApiKeyCreateResult {'name': 'guide-key', 'status': 'active'}
 
 <a id="preview-control-page-apikey"></a>
 
-| 字段 | Python 类型 | 返回情况 | 含义 |
+| 出参字段 | Python 类型 | 返回情况 | 含义 |
 | --- | --- | --- | --- |
 | `pages.has_next` | `bool` | 初始为 `True` | 能继续取页时为 `True`。读完最后一页或发现分页格式错误时为 `False`。 |
 | `pages.next_token` | `str` 或 `None` | 可能为 `None` | 初始为传入的游标，省略时为 `None`。成功取页后是下一页的游标，读完为 `None`。 |
@@ -1784,7 +1816,7 @@ ApiKeyCreateResult {'name': 'guide-key', 'status': 'active'}
 
 调用 `pages.next_items()`（异步加 `await`）返回 `list[ApiKeyInfo]`，本页无匹配项时为 `[]`。`page = pages.last_result`。
 
-| 字段 | Python 类型 | 返回情况 | 含义 |
+| 出参字段 | Python 类型 | 返回情况 | 含义 |
 | --- | --- | --- | --- |
 | `page.request_id` | `str` 或 `None` | 未返回时为 `None` | 请求 ID。正文省略时取响应头。 |
 | `page.code` | `str` 或 `None` | 未返回时为 `None` | 业务结果码。 |
@@ -1801,7 +1833,7 @@ ApiKeyCreateResult {'name': 'guide-key', 'status': 'active'}
 
 `item` 为本页列表中的一个 `ApiKeyInfo`。
 
-| 字段 | Python 类型 | 返回情况 | 含义 |
+| 出参字段 | Python 类型 | 返回情况 | 含义 |
 | --- | --- | --- | --- |
 | `item.api_key_id` | `str` | 可缺 | Key 资源 ID。 |
 | `item.api_key_value` | `str` | 可缺 | 完整凭据。列表通常仅返回掩码。 |
@@ -1830,6 +1862,8 @@ ApiKeyCreateResult {'name': 'guide-key', 'status': 'active'}
 
 本页的条目和嵌套对象也可读取 `api_metadata`（同一页的响应信息）和 `extra_fields`（附加字段）。
 
+本次 HTTP 状态码和请求 ID 分别读取 `pages.last_metadata.status_code`、`pages.last_metadata.request_id`。先调用 `pages.next_items()` 读取该页。
+
 **调用**
 
 ```python
@@ -1848,7 +1882,7 @@ print([{"name": r.name, "status": r.status} for r in items])
 
 **入参**
 
-| 参数 | 类型 | 是否必填 | 说明 |
+| 入参 | Python 类型 | 填写条件 | 含义和取值 |
 | --- | --- | --- | --- |
 | `api_key_id` | `str` | 必填 | API Key ID |
 | `team_id` | `str` | 非必填 | 提供时核对 Team 归属。省略时直接使用 Key ID。 |
@@ -1857,7 +1891,7 @@ print([{"name": r.name, "status": r.status} for r in items])
 
 **出参**　`ApiKeyGetResult`。
 
-| 字段 | Python 类型 | 返回情况 | 含义 |
+| 出参字段 | Python 类型 | 返回情况 | 含义 |
 | --- | --- | --- | --- |
 | `result.api_key` | `ApiKeyInfo` | 必返 | Team API Key信息。 |
 | `result.code` | `str` 或 `None` | 未返回时为 `None` | 业务结果码。 |
@@ -1870,7 +1904,7 @@ print([{"name": r.name, "status": r.status} for r in items])
 | `result.api_metadata.envelope_fields` | `Mapping[str, Any]` | 必返 | 空映射。 |
 | `result.extra_fields` | `dict[str, Any]` | 必返 | 服务返回的其他字段，可为空字典。 |
 
-| 字段 | Python 类型 | 返回情况 | 含义 |
+| 出参字段 | Python 类型 | 返回情况 | 含义 |
 | --- | --- | --- | --- |
 | `result.api_key.api_key_id` | `str` | 必返 | Key 资源 ID。 |
 | `result.api_key.api_key_value` | `str` | 可缺 | 完整凭据，能否读取取决于服务。 |
@@ -1916,7 +1950,7 @@ ApiKeyGetResult {'name': 'guide-key', 'status': 'active'}
 
 **入参**
 
-| 参数 | 类型 | 是否必填 | 说明 |
+| 入参 | Python 类型 | 填写条件 | 含义和取值 |
 | --- | --- | --- | --- |
 | `api_key_id` | `str` | 必填 | API Key ID |
 | `team_id` | `str` | 非必填 | 提供时核对 Team 归属。省略时直接使用 Key ID。 |
@@ -1938,7 +1972,7 @@ ApiKeyGetResult {'name': 'guide-key', 'status': 'active'}
 
 **出参**　`ApiKeyUpdateResult`。
 
-| 字段 | Python 类型 | 返回情况 | 含义 |
+| 出参字段 | Python 类型 | 返回情况 | 含义 |
 | --- | --- | --- | --- |
 | `result.api_key` | `ApiKeyInfo` | 必返 | Team API Key信息。 |
 | `result.code` | `str` 或 `None` | 未返回时为 `None` | 业务结果码。 |
@@ -1951,7 +1985,7 @@ ApiKeyGetResult {'name': 'guide-key', 'status': 'active'}
 | `result.api_metadata.envelope_fields` | `Mapping[str, Any]` | 必返 | 空映射。 |
 | `result.extra_fields` | `dict[str, Any]` | 必返 | 服务返回的其他字段，可为空字典。 |
 
-| 字段 | Python 类型 | 返回情况 | 含义 |
+| 出参字段 | Python 类型 | 返回情况 | 含义 |
 | --- | --- | --- | --- |
 | `result.api_key.api_key_id` | `str` | 必返 | Key 资源 ID。 |
 | `result.api_key.api_key_value` | `str` | 可缺 | 完整凭据，能否读取取决于服务。 |
@@ -1997,7 +2031,7 @@ ApiKeyUpdateResult {'name': 'guide-rotated', 'status': 'active'}
 
 **入参**
 
-| 参数 | 类型 | 是否必填 | 说明 |
+| 入参 | Python 类型 | 填写条件 | 含义和取值 |
 | --- | --- | --- | --- |
 | `api_key_id` | `str` | 必填 | API Key ID |
 | `team_id` | `str` | 非必填 | 提供时核对 Team 归属。省略时直接使用 Key ID。 |
@@ -2006,7 +2040,7 @@ ApiKeyUpdateResult {'name': 'guide-rotated', 'status': 'active'}
 
 **出参**　`ApiKeyResetResult`。
 
-| 字段 | Python 类型 | 返回情况 | 含义 |
+| 出参字段 | Python 类型 | 返回情况 | 含义 |
 | --- | --- | --- | --- |
 | `result.api_key` | `ApiKeyInfo` | 必返 | Team API Key信息。 |
 | `result.code` | `str` 或 `None` | 未返回时为 `None` | 业务结果码。 |
@@ -2019,7 +2053,7 @@ ApiKeyUpdateResult {'name': 'guide-rotated', 'status': 'active'}
 | `result.api_metadata.envelope_fields` | `Mapping[str, Any]` | 必返 | 空映射。 |
 | `result.extra_fields` | `dict[str, Any]` | 必返 | 服务返回的其他字段，可为空字典。 |
 
-| 字段 | Python 类型 | 返回情况 | 含义 |
+| 出参字段 | Python 类型 | 返回情况 | 含义 |
 | --- | --- | --- | --- |
 | `result.api_key.api_key_id` | `str` | 必返 | Key 资源 ID。 |
 | `result.api_key.api_key_value` | `str` | 可缺 | 本次签发的完整凭据。 |
@@ -2065,7 +2099,7 @@ ApiKeyResetResult {'name': 'guide-rotated', 'status': 'active'}
 
 **入参**
 
-| 参数 | 类型 | 是否必填 | 说明 |
+| 入参 | Python 类型 | 填写条件 | 含义和取值 |
 | --- | --- | --- | --- |
 | `api_key_id` | `str` | 必填 | 待删除的 Key ID，Key 必须已设为 `inactive` |
 | `team_id` | `str` | 非必填 | 提供时核对 Team 归属。省略时直接使用 Key ID。 |
@@ -2074,7 +2108,7 @@ ApiKeyResetResult {'name': 'guide-rotated', 'status': 'active'}
 
 **出参**　`OperationSuccessResult`，可按字典读取。响应正文为空时，`dict(result)` 为 `{}`。正文中实际返回的键才出现在字典里。
 
-| 字段 | Python 类型 | 返回情况 | 含义 |
+| 出参字段 | Python 类型 | 返回情况 | 含义 |
 | --- | --- | --- | --- |
 | `result.code` | `str` 或 `None` | 未返回时为 `None` | 业务结果码。 |
 | `result.message` | `str` 或 `None` | 未返回时为 `None` | 业务结果说明。 |
@@ -2105,7 +2139,7 @@ OperationSuccessResult {'code': '200'}
 
 **入参**
 
-| 参数 | 类型 | 是否必填 | 说明 |
+| 入参 | Python 类型 | 填写条件 | 含义和取值 |
 | --- | --- | --- | --- |
 | `max_results` | `int` | 非必填 | 每页条数，省略时使用服务默认页长 |
 | `next_token` | `str / None` | 非必填 | 上一页的续页标记，查第一页时省略 |
@@ -2116,7 +2150,7 @@ OperationSuccessResult {'code': '200'}
 
 <a id="preview-control-page-quota"></a>
 
-| 字段 | Python 类型 | 返回情况 | 含义 |
+| 出参字段 | Python 类型 | 返回情况 | 含义 |
 | --- | --- | --- | --- |
 | `pages.has_next` | `bool` | 初始为 `True` | 能继续取页时为 `True`。读完最后一页或发现分页格式错误时为 `False`。 |
 | `pages.next_token` | `str` 或 `None` | 可能为 `None` | 初始为传入的游标，省略时为 `None`。成功取页后是下一页的游标，读完为 `None`。 |
@@ -2129,7 +2163,7 @@ OperationSuccessResult {'code': '200'}
 
 调用 `pages.next_items()`（异步加 `await`）返回 `list[QuotaInfo]`，本页无匹配项时为 `[]`。`page = pages.last_result`。
 
-| 字段 | Python 类型 | 返回情况 | 含义 |
+| 出参字段 | Python 类型 | 返回情况 | 含义 |
 | --- | --- | --- | --- |
 | `page.quotas` | `list[QuotaInfo]` | 必返 | 本页条目列表，可以为空。 |
 | `page.next_token` | `str` | 可缺 | 下一页的游标。 |
@@ -2146,7 +2180,7 @@ OperationSuccessResult {'code': '200'}
 
 `item` 为本页列表中的一个 `QuotaInfo`。
 
-| 字段 | Python 类型 | 返回情况 | 含义 |
+| 出参字段 | Python 类型 | 返回情况 | 含义 |
 | --- | --- | --- | --- |
 | `item.tag_value` | `str` | 可缺 | 计量该配额的 Team ID。 |
 | `item.cpu` | `float` | 可缺 | vCPU 配额，单位核。 |
@@ -2159,6 +2193,8 @@ OperationSuccessResult {'code': '200'}
 | `item.create_sandbox_concurrency` | `int` | 可缺 | 从快照创建实例的并发数上限。 |
 
 本页的条目和嵌套对象也可读取 `api_metadata`（同一页的响应信息）和 `extra_fields`（附加字段）。
+
+本次 HTTP 状态码和请求 ID 分别读取 `pages.last_metadata.status_code`、`pages.last_metadata.request_id`。先调用 `pages.next_items()` 读取该页。
 
 **调用**
 
@@ -2180,7 +2216,7 @@ print([{"cpu": r.cpu, "memory_size": r.memory_size, "instance_count": r.instance
 
 **入参**
 
-| 参数 | 类型 | 是否必填 | 说明 |
+| 入参 | Python 类型 | 填写条件 | 含义和取值 |
 | --- | --- | --- | --- |
 | `team_id` | `str` | 必填 | Team ID |
 | `request_timeout` | `float / None` | 非必填 | 本次请求的超时秒数 |
@@ -2190,7 +2226,7 @@ print([{"cpu": r.cpu, "memory_size": r.memory_size, "instance_count": r.instance
 
 <a id="preview-control-quota"></a>
 
-| 字段 | Python 类型 | 返回情况 | 含义 |
+| 出参字段 | Python 类型 | 返回情况 | 含义 |
 | --- | --- | --- | --- |
 | `result.quota` | `QuotaInfo` | 必返 | 团队配额信息。 |
 | `result.usage` | `QuotaUsageInfo` | 必返 | 当前已占用的额度。 |
@@ -2204,7 +2240,7 @@ print([{"cpu": r.cpu, "memory_size": r.memory_size, "instance_count": r.instance
 | `result.api_metadata.envelope_fields` | `Mapping[str, Any]` | 必返 | 空映射。 |
 | `result.extra_fields` | `dict[str, Any]` | 必返 | 服务返回的其他字段，可为空字典。 |
 
-| 字段 | Python 类型 | 返回情况 | 含义 |
+| 出参字段 | Python 类型 | 返回情况 | 含义 |
 | --- | --- | --- | --- |
 | `result.quota.tag_value` | `str` | 可缺 | 计量该配额的 Team ID。 |
 | `result.quota.cpu` | `float` | 可缺 | vCPU 配额，单位核。 |
@@ -2245,7 +2281,7 @@ QuotaGetResult {'cpu': 0, 'memory_size': 0, 'instance_count': 0, 'usage_present'
 
 至少填写一项配额。
 
-| 参数 | 类型 | 是否必填 | 说明 |
+| 入参 | Python 类型 | 填写条件 | 含义和取值 |
 | --- | --- | --- | --- |
 | `team_id` | `str` | 必填 | Team ID |
 | `cpu` | `float` | 非必填 | vCPU 核数，整数。取消限额时与 `memory_size` 一起传 `-1` |
@@ -2261,7 +2297,7 @@ QuotaGetResult {'cpu': 0, 'memory_size': 0, 'instance_count': 0, 'usage_present'
 
 **出参**　`QuotaUpdateResult`。
 
-| 字段 | Python 类型 | 返回情况 | 含义 |
+| 出参字段 | Python 类型 | 返回情况 | 含义 |
 | --- | --- | --- | --- |
 | `result.quota` | `QuotaInfo` | 必返 | 团队配额信息。 |
 | `result.usage` | `QuotaUsageInfo` | 可缺 | 当前已占用的额度。 |
@@ -2275,7 +2311,7 @@ QuotaGetResult {'cpu': 0, 'memory_size': 0, 'instance_count': 0, 'usage_present'
 | `result.api_metadata.envelope_fields` | `Mapping[str, Any]` | 必返 | 空映射。 |
 | `result.extra_fields` | `dict[str, Any]` | 必返 | 服务返回的其他字段，可为空字典。 |
 
-| 字段 | Python 类型 | 返回情况 | 含义 |
+| 出参字段 | Python 类型 | 返回情况 | 含义 |
 | --- | --- | --- | --- |
 | `result.quota.tag_value` | `str` | 可缺 | 计量该配额的 Team ID。 |
 | `result.quota.cpu` | `float` | 可缺 | vCPU 配额，单位核。 |
@@ -2315,7 +2351,7 @@ QuotaUpdateResult {'cpu': 0, 'memory_size': 0, 'instance_count': 0, 'usage_prese
 
 **入参**
 
-| 参数 | 类型 | 是否必填 | 说明 |
+| 入参 | Python 类型 | 填写条件 | 含义和取值 |
 | --- | --- | --- | --- |
 | `team_id` | `str` | 必填 | Team ID |
 | `request_timeout` | `float / None` | 非必填 | 本次请求的超时秒数 |
@@ -2323,7 +2359,7 @@ QuotaUpdateResult {'cpu': 0, 'memory_size': 0, 'instance_count': 0, 'usage_prese
 
 **出参**　`OperationSuccessResult`，可按字典读取。响应正文为空时，`dict(result)` 为 `{}`。正文中实际返回的键才出现在字典里。
 
-| 字段 | Python 类型 | 返回情况 | 含义 |
+| 出参字段 | Python 类型 | 返回情况 | 含义 |
 | --- | --- | --- | --- |
 | `result.code` | `str` 或 `None` | 未返回时为 `None` | 业务结果码。 |
 | `result.message` | `str` 或 `None` | 未返回时为 `None` | 业务结果说明。 |
@@ -2358,7 +2394,7 @@ OperationSuccessResult {'code': '200'}
 
 四种存储配置必须选一项，分别为 `oss_volume_config`、`agentic_bucket_volume_config`、`juice_fs_volume_config`、`agentic_fs_volume_config`。
 
-| 参数 | 类型 | 是否必填 | 说明 |
+| 入参 | Python 类型 | 填写条件 | 含义和取值 |
 | --- | --- | --- | --- |
 | `name` | `str` | 必填 | 最多字符 `128`，正则 `^[a-zA-Z0-9_-]+$` |
 | `team_id` | `str` | 必填 | Team ID |
@@ -2385,7 +2421,7 @@ OperationSuccessResult {'code': '200'}
 
 <a id="preview-control-volume"></a>
 
-| 字段 | Python 类型 | 返回情况 | 含义 |
+| 出参字段 | Python 类型 | 返回情况 | 含义 |
 | --- | --- | --- | --- |
 | `result.volume` | `VolumeInfo` | 必返 | 存储卷信息。 |
 | `result.code` | `str` 或 `None` | 未返回时为 `None` | 业务结果码。 |
@@ -2398,7 +2434,7 @@ OperationSuccessResult {'code': '200'}
 | `result.api_metadata.envelope_fields` | `Mapping[str, Any]` | 必返 | 空映射。 |
 | `result.extra_fields` | `dict[str, Any]` | 必返 | 服务返回的其他字段，可为空字典。 |
 
-| 字段 | Python 类型 | 返回情况 | 含义 |
+| 出参字段 | Python 类型 | 返回情况 | 含义 |
 | --- | --- | --- | --- |
 | `result.volume.volume_id` | `str` | 必返 | 存储卷 ID。 |
 | `result.volume.user_id` | `str` | 可缺 | 卷所属用户的 ID。 |
@@ -2462,7 +2498,7 @@ print({'type': type(result).__name__,
 
 **入参**
 
-| 参数 | 类型 | 是否必填 | 说明 |
+| 入参 | Python 类型 | 填写条件 | 含义和取值 |
 | --- | --- | --- | --- |
 | `team_id` | `str` | 非必填 | 省略时查询当前身份有权访问的资源。 |
 | `name` | `str` | 非必填 | 名称 |
@@ -2479,7 +2515,7 @@ print({'type': type(result).__name__,
 
 <a id="preview-control-page-volume"></a>
 
-| 字段 | Python 类型 | 返回情况 | 含义 |
+| 出参字段 | Python 类型 | 返回情况 | 含义 |
 | --- | --- | --- | --- |
 | `pages.has_next` | `bool` | 初始为 `True` | 能继续取页时为 `True`。读完最后一页或发现分页格式错误时为 `False`。 |
 | `pages.next_token` | `str` 或 `None` | 可能为 `None` | 初始为传入的游标，省略时为 `None`。成功取页后是下一页的游标，读完为 `None`。 |
@@ -2492,7 +2528,7 @@ print({'type': type(result).__name__,
 
 调用 `pages.next_items()`（异步加 `await`）返回 `list[VolumeInfo]`，本页无匹配项时为 `[]`。`page = pages.last_result`。
 
-| 字段 | Python 类型 | 返回情况 | 含义 |
+| 出参字段 | Python 类型 | 返回情况 | 含义 |
 | --- | --- | --- | --- |
 | `page.request_id` | `str` 或 `None` | 未返回时为 `None` | 请求 ID。正文省略时取响应头。 |
 | `page.code` | `str` 或 `None` | 未返回时为 `None` | 业务结果码。 |
@@ -2509,7 +2545,7 @@ print({'type': type(result).__name__,
 
 `item` 为本页列表中的一个 `VolumeInfo`。
 
-| 字段 | Python 类型 | 返回情况 | 含义 |
+| 出参字段 | Python 类型 | 返回情况 | 含义 |
 | --- | --- | --- | --- |
 | `item.volume_id` | `str` | 可缺 | 存储卷 ID。 |
 | `item.user_id` | `str` | 可缺 | 卷所属用户的 ID。 |
@@ -2553,6 +2589,8 @@ print({'type': type(result).__name__,
 
 本页的条目和嵌套对象也可读取 `api_metadata`（同一页的响应信息）和 `extra_fields`（附加字段）。
 
+本次 HTTP 状态码和请求 ID 分别读取 `pages.last_metadata.status_code`、`pages.last_metadata.request_id`。先调用 `pages.next_items()` 读取该页。
+
 **调用**
 
 ```python
@@ -2570,7 +2608,7 @@ print([{"name": item.name, "storage_class": item.storage_class} for item in item
 
 **入参**
 
-| 参数 | 类型 | 是否必填 | 说明 |
+| 入参 | Python 类型 | 填写条件 | 含义和取值 |
 | --- | --- | --- | --- |
 | `volume_id` | `str` | 必填 | 卷 ID |
 | `team_id` | `str` | 必填 | Team ID |
@@ -2579,7 +2617,7 @@ print([{"name": item.name, "storage_class": item.storage_class} for item in item
 
 **出参**　`VolumeGetResult`。
 
-| 字段 | Python 类型 | 返回情况 | 含义 |
+| 出参字段 | Python 类型 | 返回情况 | 含义 |
 | --- | --- | --- | --- |
 | `result.volume` | `VolumeInfo` | 必返 | 存储卷信息。 |
 | `result.code` | `str` 或 `None` | 未返回时为 `None` | 业务结果码。 |
@@ -2592,7 +2630,7 @@ print([{"name": item.name, "storage_class": item.storage_class} for item in item
 | `result.api_metadata.envelope_fields` | `Mapping[str, Any]` | 必返 | 空映射。 |
 | `result.extra_fields` | `dict[str, Any]` | 必返 | 服务返回的其他字段，可为空字典。 |
 
-| 字段 | Python 类型 | 返回情况 | 含义 |
+| 出参字段 | Python 类型 | 返回情况 | 含义 |
 | --- | --- | --- | --- |
 | `result.volume.volume_id` | `str` | 必返 | 存储卷 ID。 |
 | `result.volume.user_id` | `str` | 可缺 | 卷所属用户的 ID。 |
@@ -2656,7 +2694,7 @@ print({'type': type(result).__name__,
 
 至少填写一项修改。四种存储配置最多选一项。修改挂载设置时，`role` 和 `vpc_config` 必须同时提供。
 
-| 参数 | 类型 | 是否必填 | 说明 |
+| 入参 | Python 类型 | 填写条件 | 含义和取值 |
 | --- | --- | --- | --- |
 | `volume_id` | `str` | 必填 | 卷 ID |
 | `team_id` | `str` | 必填 | Team ID |
@@ -2681,7 +2719,7 @@ print({'type': type(result).__name__,
 
 **出参**　`VolumeUpdateResult`。
 
-| 字段 | Python 类型 | 返回情况 | 含义 |
+| 出参字段 | Python 类型 | 返回情况 | 含义 |
 | --- | --- | --- | --- |
 | `result.volume` | `VolumeInfo` | 必返 | 存储卷信息。 |
 | `result.code` | `str` 或 `None` | 未返回时为 `None` | 业务结果码。 |
@@ -2694,7 +2732,7 @@ print({'type': type(result).__name__,
 | `result.api_metadata.envelope_fields` | `Mapping[str, Any]` | 必返 | 空映射。 |
 | `result.extra_fields` | `dict[str, Any]` | 必返 | 服务返回的其他字段，可为空字典。 |
 
-| 字段 | Python 类型 | 返回情况 | 含义 |
+| 出参字段 | Python 类型 | 返回情况 | 含义 |
 | --- | --- | --- | --- |
 | `result.volume.volume_id` | `str` | 必返 | 存储卷 ID。 |
 | `result.volume.user_id` | `str` | 可缺 | 卷所属用户的 ID。 |
@@ -2758,7 +2796,7 @@ print({'type': type(result).__name__,
 
 **入参**
 
-| 参数 | 类型 | 是否必填 | 说明 |
+| 入参 | Python 类型 | 填写条件 | 含义和取值 |
 | --- | --- | --- | --- |
 | `volume_id` | `str` | 必填 | 卷 ID |
 | `team_id` | `str` | 必填 | Team ID |
@@ -2767,7 +2805,7 @@ print({'type': type(result).__name__,
 
 **出参**　`OperationSuccessResult`，可按字典读取。响应正文为空时，`dict(result)` 为 `{}`。正文中实际返回的键才出现在字典里。
 
-| 字段 | Python 类型 | 返回情况 | 含义 |
+| 出参字段 | Python 类型 | 返回情况 | 含义 |
 | --- | --- | --- | --- |
 | `result.code` | `str` 或 `None` | 未返回时为 `None` | 业务结果码。 |
 | `result.message` | `str` 或 `None` | 未返回时为 `None` | 业务结果说明。 |
@@ -2798,7 +2836,7 @@ print({"code": result.code, "message": result.message})
 
 **入参**
 
-| 参数 | 类型 | 是否必填 | 说明 |
+| 入参 | Python 类型 | 填写条件 | 含义和取值 |
 | --- | --- | --- | --- |
 | `sandbox_id` | `str` | 必填 | 支持快照的 MicroSandbox 实例 ID |
 | `team_id` | `str` | 必填 | Team ID |
@@ -2819,7 +2857,7 @@ print({"code": result.code, "message": result.message})
 
 <a id="preview-control-snapshot"></a>
 
-| 字段 | Python 类型 | 返回情况 | 含义 |
+| 出参字段 | Python 类型 | 返回情况 | 含义 |
 | --- | --- | --- | --- |
 | `result.snapshot` | `SnapshotInfo` | 必返 | 快照信息。 |
 | `result.code` | `str` 或 `None` | 未返回时为 `None` | 业务结果码。 |
@@ -2832,7 +2870,7 @@ print({"code": result.code, "message": result.message})
 | `result.api_metadata.envelope_fields` | `Mapping[str, Any]` | 必返 | 服务返回时包含 `success`（布尔值）和 `httpStatusCode`（整数）。实际 HTTP 状态读取 `result.api_metadata.status_code`。 |
 | `result.extra_fields` | `dict[str, Any]` | 必返 | 服务返回的其他字段，可为空字典。 |
 
-| 字段 | Python 类型 | 返回情况 | 含义 |
+| 出参字段 | Python 类型 | 返回情况 | 含义 |
 | --- | --- | --- | --- |
 | `result.snapshot.snapshot_id` | `str` | 必返 | 快照 ID。 |
 | `result.snapshot.name` | `str` | 可缺 | 快照名称。 |
@@ -2872,7 +2910,7 @@ SnapshotCreateResult {'snapshot_id': '<snapshot-id>', 'status': 'Available'}
 
 **入参**
 
-| 参数 | 类型 | 是否必填 | 说明 |
+| 入参 | Python 类型 | 填写条件 | 含义和取值 |
 | --- | --- | --- | --- |
 | `team_id` | `str` | 非必填 | 省略时查询当前身份有权访问的资源。 按资源组筛选时须提供 Team。 |
 | `sandbox_id` | `str` | 非必填 | 实例 ID |
@@ -2894,7 +2932,7 @@ SnapshotCreateResult {'snapshot_id': '<snapshot-id>', 'status': 'Available'}
 
 <a id="preview-control-page-snapshot"></a>
 
-| 字段 | Python 类型 | 返回情况 | 含义 |
+| 出参字段 | Python 类型 | 返回情况 | 含义 |
 | --- | --- | --- | --- |
 | `pages.has_next` | `bool` | 初始为 `True` | 能继续取页时为 `True`。读完最后一页或发现分页格式错误时为 `False`。 |
 | `pages.next_token` | `str` 或 `None` | 可能为 `None` | 初始为传入的游标，省略时为 `None`。成功取页后是下一页的游标，读完为 `None`。 |
@@ -2907,7 +2945,7 @@ SnapshotCreateResult {'snapshot_id': '<snapshot-id>', 'status': 'Available'}
 
 调用 `pages.next_items()`（异步加 `await`）返回 `list[SnapshotInfo]`，本页无匹配项时为 `[]`。`page = pages.last_result`。
 
-| 字段 | Python 类型 | 返回情况 | 含义 |
+| 出参字段 | Python 类型 | 返回情况 | 含义 |
 | --- | --- | --- | --- |
 | `page.snapshots` | `list[SnapshotInfo]` | 必返 | 本页条目列表，可以为空。 |
 | `page.next_token` | `str` | 可缺 | 下一页的游标。 |
@@ -2924,7 +2962,7 @@ SnapshotCreateResult {'snapshot_id': '<snapshot-id>', 'status': 'Available'}
 
 `item` 为本页列表中的一个 `SnapshotInfo`。
 
-| 字段 | Python 类型 | 返回情况 | 含义 |
+| 出参字段 | Python 类型 | 返回情况 | 含义 |
 | --- | --- | --- | --- |
 | `item.snapshot_id` | `str` | 必返 | 快照 ID。 |
 | `item.name` | `str` | 可缺 | 快照名称。 |
@@ -2944,6 +2982,8 @@ SnapshotCreateResult {'snapshot_id': '<snapshot-id>', 'status': 'Available'}
 | `item.resource_tags[i].tag_value` | `str` | 可缺 | 标签值。 |
 
 本页的条目和嵌套对象也可读取 `api_metadata`（同一页的响应信息）和 `extra_fields`（附加字段）。
+
+本次 HTTP 状态码和请求 ID 分别读取 `pages.last_metadata.status_code`、`pages.last_metadata.request_id`。先调用 `pages.next_items()` 读取该页。
 
 **调用**
 
@@ -2984,7 +3024,7 @@ print(pages.last_metadata.status_code, len(items),
 
 **入参**
 
-| 参数 | 类型 | 是否必填 | 说明 |
+| 入参 | Python 类型 | 填写条件 | 含义和取值 |
 | --- | --- | --- | --- |
 | `snapshot_id` | `str` | 必填 | 快照 ID |
 | `team_id` | `str` | 必填 | Team ID |
@@ -2993,7 +3033,7 @@ print(pages.last_metadata.status_code, len(items),
 
 **出参**　`SnapshotGetResult`。
 
-| 字段 | Python 类型 | 返回情况 | 含义 |
+| 出参字段 | Python 类型 | 返回情况 | 含义 |
 | --- | --- | --- | --- |
 | `result.snapshot` | `SnapshotInfo` | 必返 | 快照信息。 |
 | `result.code` | `str` 或 `None` | 未返回时为 `None` | 业务结果码。 |
@@ -3006,7 +3046,7 @@ print(pages.last_metadata.status_code, len(items),
 | `result.api_metadata.envelope_fields` | `Mapping[str, Any]` | 必返 | 服务返回时包含 `success`（布尔值）和 `httpStatusCode`（整数）。实际 HTTP 状态读取 `result.api_metadata.status_code`。 |
 | `result.extra_fields` | `dict[str, Any]` | 必返 | 服务返回的其他字段，可为空字典。 |
 
-| 字段 | Python 类型 | 返回情况 | 含义 |
+| 出参字段 | Python 类型 | 返回情况 | 含义 |
 | --- | --- | --- | --- |
 | `result.snapshot.snapshot_id` | `str` | 必返 | 快照 ID。 |
 | `result.snapshot.name` | `str` | 可缺 | 快照名称。 |
@@ -3045,7 +3085,7 @@ print({"response_type": type(result).__name__,
 
 **入参**
 
-| 参数 | 类型 | 是否必填 | 说明 |
+| 入参 | Python 类型 | 填写条件 | 含义和取值 |
 | --- | --- | --- | --- |
 | `snapshot_id` | `str` | 必填 | 快照 ID |
 | `team_id` | `str` | 必填 | Team ID |
@@ -3054,7 +3094,7 @@ print({"response_type": type(result).__name__,
 
 **出参**　`OperationSuccessResult`，可按字典读取。响应正文为空时，`dict(result)` 为 `{}`。正文中实际返回的键才出现在字典里。
 
-| 字段 | Python 类型 | 返回情况 | 含义 |
+| 出参字段 | Python 类型 | 返回情况 | 含义 |
 | --- | --- | --- | --- |
 | `result.code` | `str` 或 `None` | 未返回时为 `None` | 业务结果码。 |
 | `result.message` | `str` 或 `None` | 未返回时为 `None` | 业务结果说明。 |
@@ -3101,7 +3141,7 @@ sb.files.make_dir(root)
 
 **入参**
 
-| 参数 | 类型 | 是否必填 | 说明 |
+| 入参 | Python 类型 | 填写条件 | 含义和取值 |
 | --- | --- | --- | --- |
 | `request_timeout` | `float / None` | 非必填 | 请求超时，单位为秒。默认 `None` |
 
@@ -3125,7 +3165,7 @@ True
 
 **入参**
 
-| 参数 | 类型 | 是否必填 | 说明 |
+| 入参 | Python 类型 | 填写条件 | 含义和取值 |
 | --- | --- | --- | --- |
 | `path` | `str` | 必填 | 实例中的路径 |
 | `user` | `str / None` | 非必填 | 实例中的用户名。默认 `None` |
@@ -3155,7 +3195,7 @@ print(repr(sorted(parse_qs(urlsplit(url).query))))
 
 **入参**
 
-| 参数 | 类型 | 是否必填 | 说明 |
+| 入参 | Python 类型 | 填写条件 | 含义和取值 |
 | --- | --- | --- | --- |
 | `path` | `str` | 必填 | 实例中的路径 |
 | `user` | `str / None` | 非必填 | 实例中的用户名。默认 `None` |
@@ -3184,7 +3224,7 @@ print(repr(sorted(parse_qs(urlsplit(url).query))))
 
 **入参**
 
-| 参数 | 类型 | 是否必填 | 说明 |
+| 入参 | Python 类型 | 填写条件 | 含义和取值 |
 | --- | --- | --- | --- |
 | `port` | `int` | 必填 | 实例中服务监听的端口 |
 
@@ -3209,7 +3249,7 @@ print(repr(host.replace(sb.sandbox_id, "<sandbox-id>")))
 
 **入参**
 
-| 参数 | 类型 | 是否必填 | 说明 |
+| 入参 | Python 类型 | 填写条件 | 含义和取值 |
 | --- | --- | --- | --- |
 | `request_timeout` | `float / None` | 非必填 | 请求超时，单位为秒。默认 `None` |
 
@@ -3218,7 +3258,7 @@ print(repr(host.replace(sb.sandbox_id, "<sandbox-id>")))
 <a id="进程文件和分页的返回值"></a>
 <a id="return-process-info"></a>
 
-| 字段 | Python 类型 | 返回情况 | 含义 |
+| 出参字段 | Python 类型 | 返回情况 | 含义 |
 | --- | --- | --- | --- |
 | `item.pid` | `int` | 必返 | 实例内的进程 ID。 |
 | `item.cmd` | `str` | 必返 | 启动进程的命令。 |
@@ -3250,7 +3290,7 @@ finally:
 
 **入参**
 
-| 参数 | 类型 | 是否必填 | 说明 |
+| 入参 | Python 类型 | 填写条件 | 含义和取值 |
 | --- | --- | --- | --- |
 | `pid` | `int` | 必填 | 实例中已启动的进程或终端 PID |
 | `request_timeout` | `float / None` | 非必填 | 请求超时，单位为秒。默认 `None` |
@@ -3276,7 +3316,7 @@ True
 
 **入参**
 
-| 参数 | 类型 | 是否必填 | 说明 |
+| 入参 | Python 类型 | 填写条件 | 含义和取值 |
 | --- | --- | --- | --- |
 | `pid` | `int` | 必填 | 以 `stdin=True` 启动的命令 PID |
 | `data` | `str / bytes` | 必填 | 写入命令标准输入的文本或字节 |
@@ -3305,7 +3345,7 @@ None
 
 **入参**
 
-| 参数 | 类型 | 是否必填 | 说明 |
+| 入参 | Python 类型 | 填写条件 | 含义和取值 |
 | --- | --- | --- | --- |
 | `pid` | `int` | 必填 | 以 `stdin=True` 启动的命令 PID，需要 envd 0.5.2 或更高 |
 | `request_timeout` | `float / None` | 非必填 | 请求超时，单位为秒。默认 `None` |
@@ -3333,7 +3373,7 @@ None
 
 **入参**
 
-| 参数 | 类型 | 是否必填 | 说明 |
+| 入参 | Python 类型 | 填写条件 | 含义和取值 |
 | --- | --- | --- | --- |
 | `cmd` | `str` | 必填 | 要执行的命令 |
 | `background` | `bool / None` | 非必填 | `True` 表示后台运行。默认 `None` |
@@ -3351,14 +3391,14 @@ None
 <a id="return-command-result"></a>
 <a id="return-command-handle"></a>
 
-| 字段 | Python 类型 | 返回情况 | 含义 |
+| 出参字段 | Python 类型 | 返回情况 | 含义 |
 | --- | --- | --- | --- |
 | `result.stdout` | `str` | 必返，可为空字符串 | 标准输出。 |
 | `result.stderr` | `str` | 必返，可为空字符串 | 标准错误输出。 |
 | `result.exit_code` | `int` | 必返 | 进程退出码。正常返回时为 `0`。 |
 | `result.error` | `str` 或 `None` | 可为 `None` | 服务随进程退出报告的错误信息。 |
 
-| 字段 | Python 类型 | 返回情况 | 含义 |
+| 出参字段 | Python 类型 | 返回情况 | 含义 |
 | --- | --- | --- | --- |
 | `handle.pid` | `int` | 同步、异步都有 | 实例内的进程 ID。 |
 | `handle.stdout` | `str` | 仅异步，可为空字符串 | 已收到的标准输出。 |
@@ -3385,7 +3425,7 @@ CommandResult(stderr='', stdout='worked', exit_code=0, error=None)
 
 **入参**
 
-| 参数 | 类型 | 是否必填 | 说明 |
+| 入参 | Python 类型 | 填写条件 | 含义和取值 |
 | --- | --- | --- | --- |
 | `pid` | `int` | 必填 | 实例中已启动的进程或终端 PID |
 | `timeout` | `float / None` | 非必填 | 最长运行时间，单位为秒。默认 `60` |
@@ -3395,7 +3435,7 @@ CommandResult(stderr='', stdout='worked', exit_code=0, error=None)
 
 **出参**　同步返回 `CommandHandle`，异步返回 `AsyncCommandHandle`。
 
-| 字段 | Python 类型 | 返回情况 | 含义 |
+| 出参字段 | Python 类型 | 返回情况 | 含义 |
 | --- | --- | --- | --- |
 | `handle.pid` | `int` | 同步、异步都有 | 实例内的进程 ID。 |
 | `handle.stdout` | `str` | 仅异步，可为空字符串 | 已收到的标准输出。 |
@@ -3427,7 +3467,7 @@ resumed.wait()
 
 **入参**
 
-| 参数 | 类型 | 是否必填 | 说明 |
+| 入参 | Python 类型 | 填写条件 | 含义和取值 |
 | --- | --- | --- | --- |
 | `pid` | `int` | 必填 | 实例中已启动的进程或终端 PID |
 | `request_timeout` | `float / None` | 非必填 | 请求超时，单位为秒。默认 `None` |
@@ -3453,7 +3493,7 @@ True
 
 **入参**
 
-| 参数 | 类型 | 是否必填 | 说明 |
+| 入参 | Python 类型 | 填写条件 | 含义和取值 |
 | --- | --- | --- | --- |
 | `pid` | `int` | 必填 | 实例中已启动的进程或终端 PID |
 | `data` | `bytes` | 必填 | 终端输入字节 |
@@ -3481,7 +3521,7 @@ None
 
 **入参**
 
-| 参数 | 类型 | 是否必填 | 说明 |
+| 入参 | Python 类型 | 填写条件 | 含义和取值 |
 | --- | --- | --- | --- |
 | `size` | `PtySize` | 必填 | 终端尺寸，`PtySize(rows=行数, cols=列数)` |
 | `user` | `str / None` | 非必填 | 实例中的用户名。默认 `None` |
@@ -3493,7 +3533,7 @@ None
 
 **出参**　同步返回 `CommandHandle`，异步返回 `AsyncCommandHandle`。
 
-| 字段 | Python 类型 | 返回情况 | 含义 |
+| 出参字段 | Python 类型 | 返回情况 | 含义 |
 | --- | --- | --- | --- |
 | `handle.pid` | `int` | 同步、异步都有 | 实例内的进程 ID。 |
 | `handle.stdout` | `str` | 仅异步，可为空字符串 | 已收到的标准输出。 |
@@ -3524,7 +3564,7 @@ h.wait(on_pty=lambda chunk: None)
 
 **入参**
 
-| 参数 | 类型 | 是否必填 | 说明 |
+| 入参 | Python 类型 | 填写条件 | 含义和取值 |
 | --- | --- | --- | --- |
 | `pid` | `int` | 必填 | 实例中已启动的进程或终端 PID |
 | `timeout` | `float / None` | 非必填 | 最长运行时间，单位为秒。默认 `60` |
@@ -3533,7 +3573,7 @@ h.wait(on_pty=lambda chunk: None)
 
 **出参**　同步返回 `CommandHandle`，异步返回 `AsyncCommandHandle`。
 
-| 字段 | Python 类型 | 返回情况 | 含义 |
+| 出参字段 | Python 类型 | 返回情况 | 含义 |
 | --- | --- | --- | --- |
 | `handle.pid` | `int` | 同步、异步都有 | 实例内的进程 ID。 |
 | `handle.stdout` | `str` | 仅异步，可为空字符串 | 已收到的标准输出。 |
@@ -3566,7 +3606,7 @@ h.wait(on_pty=lambda chunk: None)
 
 **入参**
 
-| 参数 | 类型 | 是否必填 | 说明 |
+| 入参 | Python 类型 | 填写条件 | 含义和取值 |
 | --- | --- | --- | --- |
 | `pid` | `int` | 必填 | 实例中已启动的进程或终端 PID |
 | `size` | `PtySize` | 必填 | 终端尺寸，`PtySize(rows=行数, cols=列数)` |
@@ -3595,7 +3635,7 @@ None
 
 **入参**
 
-| 参数 | 类型 | 是否必填 | 说明 |
+| 入参 | Python 类型 | 填写条件 | 含义和取值 |
 | --- | --- | --- | --- |
 | `path` | `str` | 必填 | 实例中的路径 |
 | `format` | `'text' / 'bytes' / 'stream'` | 非必填 | `text`、`bytes` 或 `stream`。默认 `'text'` |
@@ -3634,7 +3674,7 @@ bytearray(b'data\x00\xff')
 
 **入参**
 
-| 参数 | 类型 | 是否必填 | 说明 |
+| 入参 | Python 类型 | 填写条件 | 含义和取值 |
 | --- | --- | --- | --- |
 | `path` | `str` | 必填 | 实例中的路径 |
 | `data` | `str / bytes / IO` | 必填 | 写入文件的内容。字符串按文本写入，已打开的文件按内容上传 |
@@ -3647,7 +3687,7 @@ bytearray(b'data\x00\xff')
 
 <a id="return-file-info"></a>
 
-| 字段 | Python 类型 | 返回情况 | 含义 |
+| 出参字段 | Python 类型 | 返回情况 | 含义 |
 | --- | --- | --- | --- |
 | `result.name` | `str` | 必返 | 文件、目录或链接的名称。 |
 | `result.path` | `str` | 必返 | 实例中的路径。 |
@@ -3673,7 +3713,7 @@ WriteInfo(name='written', type=<FileType.FILE: 'file'>, path='/tmp/sdk-acceptanc
 
 **入参**
 
-| 参数 | 类型 | 是否必填 | 说明 |
+| 入参 | Python 类型 | 填写条件 | 含义和取值 |
 | --- | --- | --- | --- |
 | `files` | `list[WriteEntry]` | 必填 | 每项含实例中的 `path` 和待写入的 `data`（文本、字节或已打开的文件） |
 | `user` | `str / None` | 非必填 | 实例中的用户名。默认 `None` |
@@ -3683,7 +3723,7 @@ WriteInfo(name='written', type=<FileType.FILE: 'file'>, path='/tmp/sdk-acceptanc
 
 **出参**　`list[WriteInfo]`。`item` 为列表中的一项。
 
-| 字段 | Python 类型 | 返回情况 | 含义 |
+| 出参字段 | Python 类型 | 返回情况 | 含义 |
 | --- | --- | --- | --- |
 | `item.name` | `str` | 必返 | 文件、目录或链接的名称。 |
 | `item.path` | `str` | 必返 | 实例中的路径。 |
@@ -3710,7 +3750,7 @@ print(repr(sb.files.write_files(files, request_timeout=7)))
 
 **入参**
 
-| 参数 | 类型 | 是否必填 | 说明 |
+| 入参 | Python 类型 | 填写条件 | 含义和取值 |
 | --- | --- | --- | --- |
 | `path` | `str` | 必填 | 实例中的路径 |
 | `depth` | `int / None` | 非必填 | 列举的目录层数。默认 `1` |
@@ -3719,7 +3759,7 @@ print(repr(sb.files.write_files(files, request_timeout=7)))
 
 **出参**　`list[EntryInfo]`。`item` 为列表中的一项。
 
-| 字段 | Python 类型 | 返回情况 | 含义 |
+| 出参字段 | Python 类型 | 返回情况 | 含义 |
 | --- | --- | --- | --- |
 | `item.name` | `str` | 必返 | 文件、目录或链接的名称。 |
 | `item.path` | `str` | 必返 | 实例中的路径。 |
@@ -3755,7 +3795,7 @@ print(repr([(entry.name, entry.type.value) for entry in entries]))
 
 **入参**
 
-| 参数 | 类型 | 是否必填 | 说明 |
+| 入参 | Python 类型 | 填写条件 | 含义和取值 |
 | --- | --- | --- | --- |
 | `path` | `str` | 必填 | 实例中的路径 |
 | `user` | `str / None` | 非必填 | 实例中的用户名。默认 `None` |
@@ -3785,7 +3825,7 @@ True
 
 **入参**
 
-| 参数 | 类型 | 是否必填 | 说明 |
+| 入参 | Python 类型 | 填写条件 | 含义和取值 |
 | --- | --- | --- | --- |
 | `path` | `str` | 必填 | 实例中的路径 |
 | `user` | `str / None` | 非必填 | 实例中的用户名。默认 `None` |
@@ -3793,7 +3833,7 @@ True
 
 **出参**　`EntryInfo`。
 
-| 字段 | Python 类型 | 返回情况 | 含义 |
+| 出参字段 | Python 类型 | 返回情况 | 含义 |
 | --- | --- | --- | --- |
 | `result.name` | `str` | 必返 | 文件、目录或链接的名称。 |
 | `result.path` | `str` | 必返 | 实例中的路径。 |
@@ -3828,7 +3868,7 @@ print(repr((result.name, result.size, result.type.value)))
 
 **入参**
 
-| 参数 | 类型 | 是否必填 | 说明 |
+| 入参 | Python 类型 | 填写条件 | 含义和取值 |
 | --- | --- | --- | --- |
 | `path` | `str` | 必填 | 实例中的路径 |
 | `user` | `str / None` | 非必填 | 实例中的用户名。默认 `None` |
@@ -3856,7 +3896,7 @@ None
 
 **入参**
 
-| 参数 | 类型 | 是否必填 | 说明 |
+| 入参 | Python 类型 | 填写条件 | 含义和取值 |
 | --- | --- | --- | --- |
 | `old_path` | `str` | 必填 | 实例中的原路径 |
 | `new_path` | `str` | 必填 | 实例中的目标路径 |
@@ -3865,7 +3905,7 @@ None
 
 **出参**　`EntryInfo`。名称和路径为移动后的值。
 
-| 字段 | Python 类型 | 返回情况 | 含义 |
+| 出参字段 | Python 类型 | 返回情况 | 含义 |
 | --- | --- | --- | --- |
 | `result.name` | `str` | 必返 | 文件、目录或链接的名称。 |
 | `result.path` | `str` | 必返 | 实例中的路径。 |
@@ -3899,7 +3939,7 @@ EntryInfo(name='after', type=<FileType.FILE: 'file'>, path='/tmp/sdk-acceptance-
 
 **入参**
 
-| 参数 | 类型 | 是否必填 | 说明 |
+| 入参 | Python 类型 | 填写条件 | 含义和取值 |
 | --- | --- | --- | --- |
 | `path` | `str` | 必填 | 实例中的路径 |
 | `user` | `str / None` | 非必填 | 实例中的用户名。默认 `None` |
@@ -3928,7 +3968,7 @@ False
 
 **入参**
 
-| 参数 | 类型 | 是否必填 | 说明 |
+| 入参 | Python 类型 | 填写条件 | 含义和取值 |
 | --- | --- | --- | --- |
 | `path` | `str` | 必填 | 实例中的路径 |
 | `user` | `str / None` | 非必填 | 实例中的用户名。默认 `None` |
@@ -3944,7 +3984,7 @@ False
 
 <a id="return-filesystem-event"></a>
 
-| 字段 | Python 类型 | 返回情况 | 含义 |
+| 出参字段 | Python 类型 | 返回情况 | 含义 |
 | --- | --- | --- | --- |
 | `event.name` | `str` | 必返 | 相对于被监听目录的路径。 |
 | `event.type` | `FilesystemEventType` | 必返 | `event.type.value` 可为 `create`、`write`、`chmod`、`rename` 或 `remove`。 |
@@ -4023,7 +4063,7 @@ None
 
 **入参**
 
-| 参数 | 类型 | 是否必填 | 说明 |
+| 入参 | Python 类型 | 填写条件 | 含义和取值 |
 | --- | --- | --- | --- |
 | `on_pty` | `Callable[[bytes], None] / None` | 非必填 | 仅同步调用。每次收到终端的输出字节时调用。默认 `None` |
 | `on_stdout` | `Callable[[str], None] / None` | 非必填 | 仅同步调用。每次收到标准输出文本时调用。默认 `None` |
@@ -4031,7 +4071,7 @@ None
 
 **出参**　成功返回 `CommandResult`。进程以非零状态退出时抛出 `CommandExitException`，可从异常读取相同的四个字段。
 
-| 字段 | Python 类型 | 返回情况 | 含义 |
+| 出参字段 | Python 类型 | 返回情况 | 含义 |
 | --- | --- | --- | --- |
 | `result.stdout` | `str` | 必返，可为空字符串 | 标准输出。 |
 | `result.stderr` | `str` | 必返，可为空字符串 | 标准错误输出。 |
@@ -4079,7 +4119,7 @@ True
 
 **入参**
 
-| 参数 | 类型 | 是否必填 | 说明 |
+| 入参 | Python 类型 | 填写条件 | 含义和取值 |
 | --- | --- | --- | --- |
 | `data` | `str / bytes` | 必填 | 写入命令标准输入的文本或字节。限启用了标准输入的命令句柄 |
 | `request_timeout` | `float / None` | 非必填 | 请求超时，单位为秒。默认 `None` |
@@ -4107,7 +4147,7 @@ None
 
 **入参**
 
-| 参数 | 类型 | 是否必填 | 说明 |
+| 入参 | Python 类型 | 填写条件 | 含义和取值 |
 | --- | --- | --- | --- |
 | `request_timeout` | `float / None` | 非必填 | 请求超时，单位为秒。限命令句柄，关闭标准输入需要 envd 0.5.2 或更高。默认 `None` |
 
@@ -4134,7 +4174,7 @@ None
 
 **入参**
 
-| 参数 | 类型 | 是否必填 | 说明 |
+| 入参 | Python 类型 | 填写条件 | 含义和取值 |
 | --- | --- | --- | --- |
 | `request_timeout` | `float / None` | 非必填 | 仅同步调用。请求超时，单位为秒。默认 `None` |
 
@@ -4161,13 +4201,13 @@ None
 
 **入参**
 
-| 参数 | 类型 | 是否必填 | 说明 |
+| 入参 | Python 类型 | 填写条件 | 含义和取值 |
 | --- | --- | --- | --- |
 | `request_timeout` | `float / None` | 非必填 | 请求超时，单位为秒。默认 `None` |
 
 **出参**　同步返回 `list[FilesystemEvent]`，自上次读取以来无新事件时为 `[]`。`event` 为其中一项。
 
-| 字段 | Python 类型 | 返回情况 | 含义 |
+| 出参字段 | Python 类型 | 返回情况 | 含义 |
 | --- | --- | --- | --- |
 | `event.name` | `str` | 必返 | 相对于被监听目录的路径。 |
 | `event.type` | `FilesystemEventType` | 必返 | `event.type.value` 可为 `create`、`write`、`chmod`、`rename` 或 `remove`。 |
@@ -4263,13 +4303,13 @@ None
 
 **入参**
 
-| 参数 | 类型 | 是否必填 | 说明 |
+| 入参 | Python 类型 | 填写条件 | 含义和取值 |
 | --- | --- | --- | --- |
 | `payload` | `dict` | 必填 | 必填键为 `name`、`path`，可选键为 `type`、`metadata` |
 
 **出参**　`WriteInfo`。
 
-| 字段 | Python 类型 | 返回情况 | 含义 |
+| 出参字段 | Python 类型 | 返回情况 | 含义 |
 | --- | --- | --- | --- |
 | `result.name` | `str` | 必返 | 文件、目录或链接的名称。 |
 | `result.path` | `str` | 必返 | 实例中的路径。 |
@@ -4295,7 +4335,7 @@ WriteInfo(name='payload', type=<FileType.FILE: 'file'>, path='/work/payload', me
 
 **入参**
 
-| 参数 | 类型 | 是否必填 | 说明 |
+| 入参 | Python 类型 | 填写条件 | 含义和取值 |
 | --- | --- | --- | --- |
 | `request_timeout` | `float / None` | 非必填 | 用关键字传入。请求超时，单位为秒。默认 `None` |
 | `api_headers` | `dict[str, str] / None` | 非必填 | 用关键字传入。附加请求头。默认 `None` |
@@ -4314,7 +4354,7 @@ WriteInfo(name='payload', type=<FileType.FILE: 'file'>, path='/work/payload', me
 
 <details><summary>SandboxInfo · 实例</summary>
 
-| 字段 | Python 类型 | 返回情况 | 含义 |
+| 出参字段 | Python 类型 | 返回情况 | 含义 |
 | --- | --- | --- | --- |
 | `item.sandbox_id` | `str` | 必返 | 实例 ID。 |
 | `item.state` | `str` | 必返 | 实例状态。可返回 `running`、`paused`、`snapshotting`、`snapshot_failed`。省略状态筛选或筛选终态时，还可返回 `terminated`。 |
@@ -4354,7 +4394,7 @@ WriteInfo(name='payload', type=<FileType.FILE: 'file'>, path='/work/payload', me
 
 <details><summary>TemplateInfo · 模板</summary>
 
-| 字段 | Python 类型 | 返回情况 | 含义 |
+| 出参字段 | Python 类型 | 返回情况 | 含义 |
 | --- | --- | --- | --- |
 | `item.template_id` | `str` | 必返 | 模板 ID。 |
 | `item.name` | `str` | 可缺 | 模板名称。 |
@@ -4413,7 +4453,7 @@ WriteInfo(name='payload', type=<FileType.FILE: 'file'>, path='/work/payload', me
 
 <details><summary>TeamInfo · 团队</summary>
 
-| 字段 | Python 类型 | 返回情况 | 含义 |
+| 出参字段 | Python 类型 | 返回情况 | 含义 |
 | --- | --- | --- | --- |
 | `item.team_id` | `str` | 可缺 | 团队 ID。 |
 | `item.name` | `str` | 可缺 | 团队名称。 |
@@ -4437,7 +4477,7 @@ WriteInfo(name='payload', type=<FileType.FILE: 'file'>, path='/work/payload', me
 
 <details><summary>ApiKeyInfo · Team API Key</summary>
 
-| 字段 | Python 类型 | 返回情况 | 含义 |
+| 出参字段 | Python 类型 | 返回情况 | 含义 |
 | --- | --- | --- | --- |
 | `item.api_key_id` | `str` | 可缺 | Key 资源 ID。 |
 | `item.api_key_value` | `str` | 可缺 | 完整凭据。列表通常仅返回掩码。 |
@@ -4473,7 +4513,7 @@ WriteInfo(name='payload', type=<FileType.FILE: 'file'>, path='/work/payload', me
 
 <details><summary>QuotaInfo · 团队配额</summary>
 
-| 字段 | Python 类型 | 返回情况 | 含义 |
+| 出参字段 | Python 类型 | 返回情况 | 含义 |
 | --- | --- | --- | --- |
 | `item.tag_value` | `str` | 可缺 | 计量该配额的 Team ID。 |
 | `item.cpu` | `float` | 可缺 | vCPU 配额，单位核。 |
@@ -4495,7 +4535,7 @@ WriteInfo(name='payload', type=<FileType.FILE: 'file'>, path='/work/payload', me
 
 <details><summary>VolumeInfo · 存储卷</summary>
 
-| 字段 | Python 类型 | 返回情况 | 含义 |
+| 出参字段 | Python 类型 | 返回情况 | 含义 |
 | --- | --- | --- | --- |
 | `item.volume_id` | `str` | 可缺 | 存储卷 ID。 |
 | `item.user_id` | `str` | 可缺 | 卷所属用户的 ID。 |
@@ -4546,7 +4586,7 @@ WriteInfo(name='payload', type=<FileType.FILE: 'file'>, path='/work/payload', me
 
 <details><summary>SnapshotInfo · 快照</summary>
 
-| 字段 | Python 类型 | 返回情况 | 含义 |
+| 出参字段 | Python 类型 | 返回情况 | 含义 |
 | --- | --- | --- | --- |
 | `item.snapshot_id` | `str` | 必返 | 快照 ID。 |
 | `item.name` | `str` | 可缺 | 快照名称。 |
@@ -4593,7 +4633,7 @@ print([(type(t).__name__, bool(t.team_id), bool(t.name)) for t in items])
 
 **入参**
 
-| 参数 | 类型 | 是否必填 | 说明 |
+| 入参 | Python 类型 | 填写条件 | 含义和取值 |
 | --- | --- | --- | --- |
 | `image` | `str` | 必填 | 镜像地址 |
 | `username` | `str / None` | 非必填 | 私有仓库用户名，与 `password` 一起填写。两项均须为非空字符串。默认 `None` |
@@ -4620,7 +4660,7 @@ TemplateRecipe
 
 **入参**
 
-| 参数 | 类型 | 是否必填 | 说明 |
+| 入参 | Python 类型 | 填写条件 | 含义和取值 |
 | --- | --- | --- | --- |
 | `command` | `str / list[str]` | 必填 | 一条命令或按顺序执行的命令列表 |
 | `user` | `str / None` | 非必填 | 执行命令的用户名。默认 `None` |
@@ -4649,7 +4689,7 @@ True
 
 **入参**
 
-| 参数 | 类型 | 是否必填 | 说明 |
+| 入参 | Python 类型 | 填写条件 | 含义和取值 |
 | --- | --- | --- | --- |
 | `user` | `str` | 必填 | 实例中的用户名 |
 
@@ -4677,7 +4717,7 @@ True
 
 **入参**
 
-| 参数 | 类型 | 是否必填 | 说明 |
+| 入参 | Python 类型 | 填写条件 | 含义和取值 |
 | --- | --- | --- | --- |
 | `workdir` | `str / Path` | 必填 | 模板中的工作目录 |
 
@@ -4705,7 +4745,7 @@ True
 
 **入参**
 
-| 参数 | 类型 | 是否必填 | 说明 |
+| 入参 | Python 类型 | 填写条件 | 含义和取值 |
 | --- | --- | --- | --- |
 | `envs` | `dict[str, str]` | 必填 | 环境变量名与值 |
 
@@ -4733,7 +4773,7 @@ True
 
 **入参**
 
-| 参数 | 类型 | 是否必填 | 说明 |
+| 入参 | Python 类型 | 填写条件 | 含义和取值 |
 | --- | --- | --- | --- |
 | `start_cmd` | `str` | 必填 | 实例启动命令 |
 | `ready_cmd` | `str / ReadyCmd` | 必填 | 就绪检查命令 |
@@ -4762,7 +4802,7 @@ False
 
 **入参**
 
-| 参数 | 类型 | 是否必填 | 说明 |
+| 入参 | Python 类型 | 填写条件 | 含义和取值 |
 | --- | --- | --- | --- |
 | `ready_cmd` | `str / ReadyCmd` | 必填 | 就绪检查命令 |
 
@@ -4790,7 +4830,7 @@ False
 
 **入参**
 
-| 参数 | 类型 | 是否必填 | 说明 |
+| 入参 | Python 类型 | 填写条件 | 含义和取值 |
 | --- | --- | --- | --- |
 | `file_path` | `str / Path` | 必填 | 本地文件路径 |
 | `encoding` | `str / None` | 非必填 | 用关键字传入。用于解码文本的字符编码，例如 `utf-8`。默认 `None` |
@@ -4823,7 +4863,7 @@ b'A\r\n'
 
 **入参**
 
-| 参数 | 类型 | 是否必填 | 说明 |
+| 入参 | Python 类型 | 填写条件 | 含义和取值 |
 | --- | --- | --- | --- |
 | `base64_data` | `str / bytes` | 必填 | Base64 编码的内容 |
 | `encoding` | `str / None` | 非必填 | 用关键字传入。用于解码文本的字符编码，例如 `utf-8`。默认 `None` |
@@ -4852,7 +4892,7 @@ b'A\x00'
 
 **入参**
 
-| 参数 | 类型 | 是否必填 | 说明 |
+| 入参 | Python 类型 | 填写条件 | 含义和取值 |
 | --- | --- | --- | --- |
 | `file_path` | `str / Path` | 必填 | 本地文件路径 |
 

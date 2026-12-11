@@ -10,6 +10,8 @@ Start preview contributions on a topic branch from `main`. Put instructions for 
 
 Organize the user guide and method reference by the same tasks as the [Go SDK](https://github.com/Alibaba-Agent-Sandbox/agent-sandbox-go-sdk/blob/main/docs/README.md). Document this language’s callable parameters, return types, error handling and examples. Label observed output with its source language when the distinction matters.
 
+Use `python scripts/check_user_guide_parity.py . /path/to/matching-go-sdk` to check the paired user guides against both public method sets. Use the same service version in both checkouts.
+
 The public checkout includes the projected control API and generator. Run `python scripts/generate_control_sdk.py --check` to verify methods, models and stubs. The original API is needed only to verify or replace the projection. For a change to a generated contract, identify the affected operation in an issue or pull request so maintainers can reproduce the generation step. [Generator inputs](scripts/README.md)
 
 ## Run the checks

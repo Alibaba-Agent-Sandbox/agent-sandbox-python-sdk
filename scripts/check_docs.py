@@ -102,9 +102,9 @@ def main():
         preview_page = public_page and version != release
         content = "\n".join(without_fences(path.read_text(encoding="utf-8")))
         if origin == Path("docs/preview-methods.md"):
-            for table in re.findall(r"^\| 参数 \|[^\n]*(?:\n\|[^\n]*)*", content, re.MULTILINE):
+            for table in re.findall(r"^\| 入参 \|[^\n]*(?:\n\|[^\n]*)*", content, re.MULTILINE):
                 rows = table.splitlines()
-                if rows[0] != "| 参数 | 类型 | 是否必填 | 说明 |":
+                if rows[0] != "| 入参 | Python 类型 | 填写条件 | 含义和取值 |":
                     failures.append(f"{origin}: expected a required/optional column in {rows[0]}")
                 for row in rows[2:]:
                     cells = [cell.strip() for cell in row.strip("|").split("|")]
