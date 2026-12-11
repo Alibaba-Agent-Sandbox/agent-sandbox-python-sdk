@@ -11,7 +11,38 @@ from generate_control_sdk import snake
 
 OUTPUT = Path(__file__).resolve().parents[1] / "src/agent_sandbox_sdk/_native_template_schema.py"
 SOURCE_SHA256 = "b30f84a19f6a6152e933ece5d0fcfd7e3d546ebb764dbecf4f76f5224b1d33ed"
+PUBLIC_CONTRACT_SHA256 = "67ea2e32a81e25f08ee75a5540092c0c7974e467749683fd16d301db86b5d311"
 ACTIONS = ("CreateTemplate", "GetTemplate", "ListTemplates", "UpdateTemplate", "DeleteTemplate")
+
+
+def referenced_schemas(node):
+    if isinstance(node, dict):
+        for key, value in node.items():
+            if key == "$ref":
+                prefix = "#/components/schemas/"
+                if not isinstance(value, str) or not value.startswith(prefix):
+                    raise ValueError(f"unsupported catalog reference: {value!r}")
+                yield value[len(prefix):]
+            else:
+                yield from referenced_schemas(value)
+    elif isinstance(node, list):
+        for value in node:
+            yield from referenced_schemas(value)
+
+
+def public_contract_sha256(document):
+    """Include complete operations and every schema reachable through their references."""
+    catalog = document["components"]["schemas"]
+    schemas = {}
+    pending = set(referenced_schemas(document["apis"]))
+    while pending:
+        name = pending.pop()
+        if name not in schemas:
+            schemas[name] = catalog[name]
+            pending.update(referenced_schemas(catalog[name]))
+    contract = {"info": document["info"], "apis": document["apis"], "schemas": schemas}
+    data = json.dumps(contract, sort_keys=True, ensure_ascii=False, separators=(",", ":"))
+    return sha256(data.encode("utf-8")).hexdigest()
 
 
 def shape(node):
@@ -167,9 +198,16 @@ if __name__ == "__main__":
     parser.add_argument("--check", action="store_true")
     args = parser.parse_args()
     raw = args.metadata.read_bytes()
-    if sha256(raw).hexdigest() != SOURCE_SHA256:
-        parser.error("the input differs from the pinned native template contract")
+    if not args.check and sha256(raw).hexdigest() != SOURCE_SHA256:
+        parser.error("generation requires the pinned native template catalog")
     document = json.loads(raw)
+    if args.check:
+        try:
+            fingerprint = public_contract_sha256(document)
+        except (KeyError, ValueError) as exc:
+            parser.error(f"invalid public operation or schema reference: {exc}")
+        if fingerprint != PUBLIC_CONTRACT_SHA256:
+            parser.error("the regional API operations or their referenced schemas changed")
     extensions = OUTPUT.parents[2] / "specs/preview-control-extensions.json"
     for path, output in ((OUTPUT, project(document)),
                          (extensions, json.dumps(preview_extensions(document), indent=2) + "\n")):

@@ -13,3 +13,5 @@ An existing Layer template can receive an update through the ordinary template m
 The Python 3.12 wheel job runs the matching Go revision’s control and data checks against this checkout and the installed wheel. The installed-wheel tests enumerate all public resource callables, distinguish template and sandbox helpers, and check each control’s request timeout and headers. When changing a shared contract, pin the reviewed counterpart commit in each workflow.
 
 A per-page request inherits headers supplied when creating the paginator. A page override replaces only matching header names for that request and leaves the paginator defaults available to later requests. Regional examples select the POP endpoint for RAM operations and the Team gateway for Sandbox operations. An explicit Team gateway can be supplied with E2B_API_URL.
+
+Catalog regeneration keeps the exact reviewed input. The regional CI check covers the product and version, all published API definitions, and every component reachable from their inputs, outputs or errors. Unreferenced component definitions can change independently.
