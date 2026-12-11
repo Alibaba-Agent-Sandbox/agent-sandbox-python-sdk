@@ -44,3 +44,5 @@
 Record scoped decisions under `notes/`. Report check summaries in the pull request. Retain detailed results outside the checkout or as CI artifacts.
 
 The design workspace retains the existing `research/README.md` index, immutable source snapshots and historical decisions. Previous records describe the named revisions only. Load a relevant original when changing an API mapping. The SDK wheel contains the reviewed runtime contracts and uses no research files at runtime.
+
+- [Same-version public API and user guide contracts](notes/implemented/feature/2026-12-11-same-version-user-guides.md)
