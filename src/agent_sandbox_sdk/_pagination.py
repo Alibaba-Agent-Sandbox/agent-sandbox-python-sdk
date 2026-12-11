@@ -9,6 +9,7 @@ from typing import Dict, Generic, List, Optional, TypeVar
 from e2b import SandboxException
 
 from ._common import UNSET
+from ._transport import _headers
 
 
 ItemT = TypeVar("ItemT")
@@ -42,10 +43,11 @@ class _PageState(Generic[ItemT, PageT]):
     def _request(self, timeout, headers):
         if not self.has_next:
             raise SandboxException("The paginator is exhausted")
+        list_headers = self._arguments["api_headers"]
         return {
             **self._arguments,
             "request_timeout": self._arguments["request_timeout"] if timeout is None else timeout,
-            "api_headers": self._arguments["api_headers"] if headers is None else headers,
+            "api_headers": list_headers if headers is None else _headers(list_headers) | _headers(headers),
         }
 
     def _fail(self, message):

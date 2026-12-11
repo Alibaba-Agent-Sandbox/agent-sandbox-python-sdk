@@ -173,6 +173,24 @@ def test_api_key_value_is_preserved_in_result_and_omitted_from_repr():
     assert secret not in repr(result)
 
 
+@pytest.mark.parametrize("asynchronous", [False, True], ids=["sync", "async"])
+def test_page_headers_override_only_supplied_names_for_one_page(asynchronous):
+    client, transport = client_with(
+        ok({"snapshots": [], "nextToken": "second"}),
+        ok({"snapshots": [], "nextToken": "third"}),
+        ok({"snapshots": []}),
+    )
+    resource = client.AsyncSnapshot if asynchronous else client.Snapshot
+    pages = resource.list(team_id="t", api_headers={"X-List": "keep", "X-Shared": "original"})
+    for options in ({}, {"api_headers": {"x-shared": "override", "X-Page": "once"}}, {}):
+        result = pages.next_items(**options)
+        assert (asyncio.run(result) if asynchronous else result) == []
+    actual = [{key.lower(): value for key, value in req["headers"].items()} for _, req in transport.calls]
+    first = {"x-list": "keep", "x-shared": "original"}
+    assert actual == [first, {**first, "x-shared": "override", "x-page": "once"}, first]
+    assert not pages.has_next
+
+
 def test_paging_is_lazy_preserves_filters_and_supports_failure_retry():
     client, transport = client_with(
         ok({"snapshots": [], "nextToken": "next"}), TimeoutError(),

@@ -312,6 +312,10 @@ async def scenario(mode, pop, team, template, ingress_vpc, ref_key, raw, steps, 
     ))
     cls = client.Sandbox if family == "explicit" else client.AsyncSandbox
     marker = {"sdkAcceptance": secrets.token_hex(16)}
+    volume = os.environ.get("SDK_ACCEPTANCE_MOUNT_VOLUME")
+    create_metadata = marker.copy()
+    if volume and (role := os.environ.get("SDK_ACCEPTANCE_MOUNT_ROLE_ARN")):
+        create_metadata["fc.sandbox.auth.role"] = role
     sid = None
     owned = False
     definitely_rejected = False
@@ -404,7 +408,7 @@ async def scenario(mode, pop, team, template, ingress_vpc, ref_key, raw, steps, 
     try:
         try:
             sb = await resolve(cls.create(
-                team_id=team, template_id=template, timeout=355, metadata=marker,
+                team_id=team, template_id=template, timeout=355, metadata=create_metadata,
                 network={"allow_public_traffic": False},
                 **({"ingress_vpc_config": ingress_vpc} if ingress_vpc else {}),
             ))
@@ -473,7 +477,6 @@ async def scenario(mode, pop, team, template, ingress_vpc, ref_key, raw, steps, 
                 steps.record("pause_memory_false", "PASS", requested_memory=False, **facts)
                 await steps.run("get_after_pause_memory_false", lambda: await_detail("paused", 45), lambda facts: facts)
                 await steps.run("connect_after_pause_memory_false", lambda: sb.connect(timeout=180), connected)
-        volume = os.environ.get("SDK_ACCEPTANCE_MOUNT_VOLUME")
         if volume:
             await steps.run("append_mounts", lambda: check_named_volume(
                 sb, volume, os.environ["SDK_ACCEPTANCE_MOUNT_FILE"], os.environ["SDK_ACCEPTANCE_MOUNT_SHA256"]),

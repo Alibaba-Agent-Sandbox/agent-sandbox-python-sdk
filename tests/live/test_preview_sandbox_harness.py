@@ -1,10 +1,14 @@
 """Offline checks for the owned lifecycle probe. No credential discovery or I/O."""
+import asyncio
+from hashlib import sha256
 import importlib.util
 import json
 from pathlib import Path
 import sys
+from types import SimpleNamespace
 
 import httpx
+import pytest
 
 from agent_sandbox_sdk import CloudApiError
 
@@ -51,13 +55,39 @@ def test_report_keeps_only_whitelisted_service_reason_categories():
     assert probe.safe_error(exc) == {"error": "CloudApiError", "http": 400, "code": 400, "reason_category": "unsupported"}
 
 
+@pytest.mark.parametrize("mode", ["explicit-sync", "auto-async"])
+@pytest.mark.parametrize("volume,role,expected", [
+    ("fixture-volume", "fixture-role-arn", "fixture-role-arn"),
+    ("fixture-volume", "", None),
+    ("", "fixture-role-arn", None),
+])
+def test_storage_role_applies_only_at_creation_for_mount_fixture(monkeypatch, mode, volume, role, expected):
+    sent = []
+
+    def declined(**options):
+        sent.append(options["metadata"])
+        raise CloudApiError(status_code=403, code="Rejected")
+
+    async def declined_async(**options):
+        return declined(**options)
+
+    resources = SimpleNamespace(
+        Sandbox=SimpleNamespace(create=declined),
+        AsyncSandbox=SimpleNamespace(create=declined_async),
+    )
+    monkeypatch.setattr(probe, "AgentSandbox", lambda **options: resources)
+    monkeypatch.setenv("SDK_ACCEPTANCE_MOUNT_VOLUME", volume)
+    monkeypatch.setenv("SDK_ACCEPTANCE_MOUNT_ROLE_ARN", role)
+    report = {}
+    asyncio.run(probe.scenario(mode, "endpoint", "team", "template", None, "unused", None,
+                               probe.Checks(report, lambda: None), None))
+    metadata, = sent
+    assert metadata.pop("sdkAcceptance")
+    assert metadata == ({"fc.sandbox.auth.role": expected} if expected else {})
+    assert "fixture-role-arn" not in json.dumps(report)
+
+
 def test_append_mounts_checks_the_file_at_the_returned_instance():
-    import asyncio
-    from hashlib import sha256
-    from types import SimpleNamespace
-
-    import pytest
-
     mount = {}
     payload = b"known\0\xff"
 
