@@ -106,25 +106,34 @@ def check_methods(path, controls, data, language):
     return errors
 
 
+def guide_topics(path, title):
+    topics = []
+    model_appendix = False
+    for level, name, _ in headings(path.read_text()):
+        if level == 2:
+            model_appendix = title == "control.md" and name == "嵌套输入字段"
+        # The two model appendices retain their language-specific concrete type names.
+        if level == 2 or level == 3 and not model_appendix:
+            topics.append((level, normalize(name.removeprefix("sb."))))
+    return topics
+
+
+def migration_rows(path):
+    aliases = {"sdk-new-client": "sdk-client", "sdk-agentsandbox": "sdk-client"}
+    identifiers = re.findall(r'<a id="(sdk-[^"]+)"', path.read_text())
+    return [aliases.get(key, key) for key in identifiers]
+
+
 def audit(python, go):
     py_docs, go_docs = guide_files(python), guide_files(go)
     errors = []
     if py_docs.keys() != go_docs.keys():
         errors.append(f"different guides: {sorted(py_docs.keys() ^ go_docs.keys())}")
     for title in sorted(py_docs.keys() & go_docs.keys()):
-        # The control appendices index the concrete model names of each language.
-        # For the remaining guides compare both task headings and subtask headings.
-        max_depth = 2 if title == "control.md" else 3
-        py_topics, go_topics = ([(level, normalize(name.removeprefix("sb.")))
-                                for level, name, _ in headings(files[title].read_text())
-                                if 2 <= level <= max_depth] for files in (py_docs, go_docs))
+        py_topics, go_topics = (guide_topics(files[title], title) for files in (py_docs, go_docs))
         if py_topics != go_topics:
             errors.append(f"{title}: task headings differ: {py_topics} vs {go_topics}")
         if title == "versions.md":
-            def migration_rows(path):
-                identifiers = re.findall(r'<a id="(sdk-[^"]+)"', path.read_text())
-                return [key.removeprefix("sdk-").replace("new-client", "client")
-                        .replace("agentsandbox", "client") for key in identifiers]
             if migration_rows(py_docs[title]) != migration_rows(go_docs[title]):
                 errors.append("versions.md: the migration rows are missing or out of order")
     for title in ("README.md", "README.en.md"):
