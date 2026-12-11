@@ -244,6 +244,7 @@ except CloudApiError as exc:
 | `s.network.allow_internet_access` | `bool` | 可缺 | 默认是否允许实例访问互联网。 |
 | `s.network.allow_out` | `list[str]` | 可缺 | 允许出站访问的目标列表。 |
 | `s.network.deny_out` | `list[str]` | 可缺 | 禁止出站访问的目标列表。 |
+| `s.network.rules` | `dict[str, list[dict[str, Any]]] / None` | 可缺 | 服务返回的目标主机及相应请求头规则。省略为 `UNSET`，显式空值为 `None`。 |
 | `s.resource_tags` | `list[ResourceTagInfo]` | 始终为 `UNSET` | 云资源标签。 |
 | `s.on_timeout` | `str` | 可缺 | 达到超时限制时执行的操作，如 `kill`（终止）或 `pause`（暂停）。 |
 | `s.auto_resume` | `bool` | 可缺 | 是否允许访问流量自动恢复已完整暂停的实例。 |
@@ -350,6 +351,7 @@ print({"sandbox_id": sb.sandbox_id, "template_id": sb.result.sandbox.template_id
 | `item.network.allow_internet_access` | `bool` | 可缺 | 默认是否允许实例访问互联网。 |
 | `item.network.allow_out` | `list[str]` | 可缺 | 允许出站访问的目标列表。 |
 | `item.network.deny_out` | `list[str]` | 可缺 | 禁止出站访问的目标列表。 |
+| `item.network.rules` | `dict[str, list[dict[str, Any]]] / None` | 可缺 | 服务返回的目标主机及相应请求头规则。省略为 `UNSET`，显式空值为 `None`。 |
 | `item.resource_tags` | `list[ResourceTagInfo]` | 始终为 `UNSET` | 云资源标签。 |
 | `item.on_timeout` | `str` | 可缺 | 达到超时限制时执行的操作，如 `kill`（终止）或 `pause`（暂停）。 |
 | `item.auto_resume` | `bool` | 可缺 | 是否允许访问流量自动恢复已完整暂停的实例。 |
@@ -521,7 +523,7 @@ print({"response_type": type(info).__name__,
 | `info.disk_size` | `int` | 始终为 `UNSET` | 磁盘容量，单位 MB。 |
 | `info.metadata` | `dict[str, str]` | 始终为 `UNSET` | 自定义元数据，键和值均为字符串。 |
 | `info.network` | `SandboxNetworkInfo` | 始终为 `UNSET` | 实例网络设置。 |
-| `info.volume_mounts` | `list[SandboxVolumeMountInfo]` | HTTP 204 时为 `UNSET` | 实例挂载的卷与目录。 |
+| `info.volume_mounts` | `list[SandboxVolumeMountInfo]` | HTTP 204 时为 `UNSET` | 实例挂载的卷与目录。此响应没有卷条目，需查询 `Sandbox.get_info` 读取卷名和实例内的路径。 |
 | `info.resource_tags` | `list[ResourceTagInfo]` | 始终为 `UNSET` | 云资源标签。 |
 | `info.on_timeout` | `str` | 始终为 `UNSET` | 达到超时限制时执行的操作，如 `kill`（终止）或 `pause`（暂停）。 |
 | `info.auto_resume` | `bool` | 始终为 `UNSET` | 是否允许访问流量自动恢复已完整暂停的实例。 |
@@ -704,6 +706,7 @@ print(result)
 | `s.network.allow_internet_access` | `bool` | 可缺 | 默认是否允许实例访问互联网。 |
 | `s.network.allow_out` | `list[str]` | 可缺 | 允许出站访问的目标列表。 |
 | `s.network.deny_out` | `list[str]` | 可缺 | 禁止出站访问的目标列表。 |
+| `s.network.rules` | `dict[str, list[dict[str, Any]]] / None` | 可缺 | 服务返回的目标主机及相应请求头规则。省略为 `UNSET`，显式空值为 `None`。 |
 | `s.resource_tags` | `list[ResourceTagInfo]` | 始终为 `UNSET` | 云资源标签。 |
 | `s.on_timeout` | `str` | 可缺 | 达到超时限制时执行的操作，如 `kill`（终止）或 `pause`（暂停）。 |
 | `s.auto_resume` | `bool` | 可缺 | 是否允许访问流量自动恢复已完整暂停的实例。 |
@@ -1060,7 +1063,9 @@ template_id = result.template.template_id
 | `item.build_config.network_config` | `PublicTemplateBuildNetworkConfigInfo` | 可缺 | 构建时使用的网络。 |
 | `item.build_config.os_type` | `str` | 可缺 | 操作系统和架构。 |
 | `item.build_config.acr_instance_id` | `str` | 可缺 | 服务返回的源 ACR 企业版实例 ID。 |
+| `item.build_config.envd_inject` | `TemplateEnvdInjectConfigInfo` | 可缺 | 读取此模板的 envd 注入配置。 |
 | `item.build_config.envd_inject.enabled` | `bool` | 可缺 | 是否启用 envd 注入 |
+| `item.build_config.copy` | `TemplateImageCopyStatusInfo` | 可缺 | 读取镜像复制配置与目标镜像信息。 |
 | `item.build_config.copy.enabled` | `bool` | 可缺 | 是否启用镜像复制 |
 | `item.build_config.copy.image` | `str` | 可缺 | 目标镜像地址 |
 | `item.build_config.copy.registry_type` | `str` | 可缺 | 目标仓库类型 |
@@ -1186,7 +1191,9 @@ while pages.has_next:
 | `result.template.build_config.network_config` | `PublicTemplateBuildNetworkConfigInfo` | 可缺 | 构建时使用的网络。 |
 | `result.template.build_config.os_type` | `str` | 可缺 | 操作系统和架构。 |
 | `result.template.build_config.acr_instance_id` | `str` | 可缺 | 服务返回的源 ACR 企业版实例 ID。 |
+| `result.template.build_config.envd_inject` | `TemplateEnvdInjectConfigInfo` | 可缺 | 读取此模板的 envd 注入配置。 |
 | `result.template.build_config.envd_inject.enabled` | `bool` | 可缺 | 是否启用 envd 注入 |
+| `result.template.build_config.copy` | `TemplateImageCopyStatusInfo` | 可缺 | 读取镜像复制配置与目标镜像信息。 |
 | `result.template.build_config.copy.enabled` | `bool` | 可缺 | 是否启用镜像复制 |
 | `result.template.build_config.copy.image` | `str` | 可缺 | 目标镜像地址 |
 | `result.template.build_config.copy.registry_type` | `str` | 可缺 | 目标仓库类型 |
@@ -2962,7 +2969,8 @@ SnapshotCreateResult {'snapshot_id': '<snapshot-id>', 'status': 'Available'}
 | `page.next_token` | `str` | 可缺 | 下一页的游标。 |
 | `page.max_results` | `int` | 可缺 | 每页条数。 |
 | `page.total_count` | `int` | 可缺 | 服务返回的总数。缺省为 `UNSET`，返回 0 时保留 0。 |
-| `page.code`、`page.message` | `str` 或 `None` | 可缺 | 本页的业务码和说明。 |
+| `page.code` | `str / None` | 可缺 | 本页响应正文中的业务码。服务省略时为 `None`。 |
+| `page.message` | `str / None` | 可缺 | 本页响应正文中的说明。服务省略时为 `None`。 |
 | `page.request_id` | `str` 或 `None` | 可缺 | 本页请求 ID，正文省略时取响应头。 |
 | `page.api_metadata` | `ApiMetadata` | 必返 | 本次请求的响应信息。 |
 | `page.api_metadata.status_code` | `int` | 必返 | HTTP 响应状态码。 |
@@ -4407,6 +4415,7 @@ WriteInfo(name='payload', type=<FileType.FILE: 'file'>, path='/work/payload', me
 | `item.network.allow_internet_access` | `bool` | 可缺 | 默认是否允许实例访问互联网。 |
 | `item.network.allow_out` | `list[str]` | 可缺 | 允许出站访问的目标列表。 |
 | `item.network.deny_out` | `list[str]` | 可缺 | 禁止出站访问的目标列表。 |
+| `item.network.rules` | `dict[str, list[dict[str, Any]]] / None` | 可缺 | 服务返回的目标主机及相应请求头规则。省略为 `UNSET`，显式空值为 `None`。 |
 | `item.resource_tags` | `list[ResourceTagInfo]` | 始终为 `UNSET` | 云资源标签。 |
 | `item.on_timeout` | `str` | 可缺 | 达到超时限制时执行的操作，如 `kill`（终止）或 `pause`（暂停）。 |
 | `item.auto_resume` | `bool` | 可缺 | 是否允许访问流量自动恢复已完整暂停的实例。 |
