@@ -8,7 +8,7 @@ Search the existing issues for the same behavior. For an SDK bug, include the so
 
 Use `main` for the preview that talks to the current Alibaba Cloud service. Use the `0.0.1` branch for changes to the 2026-12-15 POP control APIs. Create a topic branch from the version you intend to change. Put user-facing guidance in `docs/`, add a regression test for a behavior change, and report executed checks in the pull request, with detailed results in CI or outside the checkout. [Contributor instructions](AGENTS.md) · [Engineering records](.agents/README.md) · [Definition of done](.agents/definition-of-done.md)
 
-Use `python scripts/check_user_guide_parity.py . /path/to/matching-go-sdk` to check the paired user guides against both public method sets. Use the same service version in both checkouts.
+Use `python scripts/check_user_guide_parity.py . /path/to/matching-go-sdk` to check the paired user guides against both public method sets. Use the same service version in both checkouts. Run `python scripts/check_user_guide_fields.py . /path/to/matching-go-sdk` to compare each control method’s parameter and response-field tables.
 
 The public checkout includes the control contract used by the generator. Run `python scripts/generate_control_sdk.py --check` to compare it with the generated models, methods and signatures. For an API revision, record the original source digest and identify the operations and business fields that changed. [Generator inputs](scripts/README.md)
 

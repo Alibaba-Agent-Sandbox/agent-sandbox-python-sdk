@@ -42,5 +42,6 @@ jobs:
         if: matrix.python == '3.12'
         run: |
           python scripts/check_user_guide_parity.py "$GITHUB_WORKSPACE" .ci-go-contract
+          python scripts/check_user_guide_fields.py "$GITHUB_WORKSPACE" .ci-go-contract
           .venv/bin/python -I .ci-go-contract/scripts/check_python_parity.py "$GITHUB_WORKSPACE"
           .venv/bin/python -I .ci-go-contract/scripts/check_data_parity.py
