@@ -5,8 +5,13 @@ import json
 import os
 import time
 import uuid
+from pathlib import Path
+from runpy import run_path
 
+import httpx
 import pytest
+from alibabacloud_credentials.client import Client as CredentialClient
+from alibabacloud_credentials.models import Config
 
 from agent_sandbox_sdk import AgentSandbox, CloudApiError, CloudResponseContractError, TemplateOperationError, UNSET
 from agent_sandbox_sdk._control import native_payload
@@ -117,6 +122,58 @@ def _find_created_sandbox(sandbox, call, team, tag_key, marker):
         time.sleep(2)
 
 
+def _profile_client(team):
+    key = os.getenv("SANDBOX_API_KEY") or None
+    return AgentSandbox(
+        endpoint=(os.getenv("SANDBOX_POP_ENDPOINT") or os.getenv("SANDBOX_ENDPOINT")
+                  or "sandbox.cn-hangzhou.aliyuncs.com"),
+        sandbox_endpoint=os.getenv("E2B_API_URL") or None,
+        api_key=key,
+        api_key_team_id=team if key else None,
+    )
+
+
+@pytest.mark.parametrize(("pop_override", "team_gateway", "expected_pop", "expected_gateway"), [
+    (None, None, "sandbox.cn-shanghai.aliyuncs.com", "api.cn-shanghai.e2b.fc.aliyuncs.com"),
+    ("sandbox.cn-beijing.aliyuncs.com", None, "sandbox.cn-beijing.aliyuncs.com", "api.cn-beijing.e2b.fc.aliyuncs.com"),
+    ("https://pop.example.test", "https://team.example.test", "pop.example.test", "team.example.test"),
+])
+def test_profile_and_example_clients_separate_the_pop_and_team_gateways(
+    monkeypatch, profile_mode, pop_override, team_gateway, expected_pop, expected_gateway
+):
+    prefix, call = profile_mode
+    monkeypatch.setenv("SANDBOX_ENDPOINT", "sandbox.cn-shanghai.aliyuncs.com")
+    monkeypatch.setenv("SANDBOX_API_KEY", "local-test-key")
+    monkeypatch.setenv("SANDBOX_POP_ENDPOINT", pop_override or "")
+    monkeypatch.setenv("E2B_API_URL", team_gateway or "")
+    credential = CredentialClient(Config(type="access_key", access_key_id="test-key-id", access_key_secret="test-key-secret"))
+    monkeypatch.setattr("agent_sandbox_sdk._transport.CredentialClient", lambda: credential)
+    requests = []
+
+    def send(_client, request):
+        requests.append((request.url.host, request.url.path, request.headers.get("x-acs-action"),
+                         request.headers.get("x-api-key")))
+        if request.headers.get("x-acs-action"):
+            return httpx.Response(200, json={"teams": [], "pageNumber": 1, "pageSize": 100, "total": 0})
+        return httpx.Response(200, json={"sandboxID": "instance", "state": "running"})
+
+    async def async_send(client, request):
+        return send(client, request)
+
+    monkeypatch.setattr(httpx.Client, "send", send)
+    monkeypatch.setattr(httpx.AsyncClient, "send", async_send)
+    example = Path(__file__).resolve().parents[2] / "examples" / "_config.py"
+    for create_client in (_profile_client, run_path(str(example))["client_for_team"]):
+        client = create_client("test-team")
+        assert call(getattr(client, prefix + "Team").list().next_items()) == []
+        assert call(getattr(client, prefix + "Sandbox").get_info("instance", team_id="test-team")).state == "running"
+        assert requests == [
+            (expected_pop, "/pop/2026-08-20/teams", "ListTeams", None),
+            (expected_gateway, "/sandboxes/instance", None, "local-test-key"),
+        ]
+        requests.clear()
+
+
 @pytest.mark.skipif(os.getenv("SDK_LIVE_TEMPLATE_PROFILES") != "1", reason="requires an authorized Sandbox Team and template image")
 def test_hosted_template_profiles(profile_mode, monkeypatch, request):
     prefix, call = profile_mode
@@ -126,12 +183,7 @@ def test_hosted_template_profiles(profile_mode, monkeypatch, request):
         configured.append({"cpu": 2, "memory_size": 4096})
     monkeypatch.setenv("AGENT_SANDBOX_TEMPLATE_PROFILES", json.dumps(configured))
     team, image = os.environ["SANDBOX_TEAM_ID"], os.environ["SDK_ACCEPTANCE_TEMPLATE_IMAGE"]
-    config = {"endpoint": os.getenv("SANDBOX_POP_ENDPOINT", "sandbox.cn-hangzhou.aliyuncs.com")}
-    if endpoint := os.getenv("SANDBOX_ENDPOINT"):
-        config["sandbox_endpoint"] = endpoint
-    if key := os.getenv("SANDBOX_API_KEY"):
-        config.update(api_key=key, api_key_team_id=team)
-    client, reader = AgentSandbox(**config), AgentSandbox(**config)
+    client, reader = _profile_client(team), _profile_client(team)
     template, read_template = (getattr(c, prefix + "Template") for c in (client, reader))
     sandbox, read_sandbox = (getattr(c, prefix + "Sandbox") for c in (client, reader))
 

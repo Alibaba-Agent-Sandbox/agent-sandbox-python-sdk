@@ -37,11 +37,11 @@ SDK 使用运行程序的 RAM 用户或角色。若用临时 STS 凭据，在导
 | 用户操作 | RAM Action | 服务声明的资源范围 |
 | --- | --- | --- |
 | `ApiKey.create` | `sandbox:CreateApiKey` | `*` |
-| `ApiKey.delete` | `sandbox:DescribeApiKey`, `sandbox:DeleteApiKey` | `*` |
+| `ApiKey.delete` | `sandbox:DeleteApiKey`。提供 `team_id` 时还需 `sandbox:DescribeApiKey` | `*` |
 | `ApiKey.get_info` | `sandbox:DescribeApiKey` | `*` |
 | `ApiKey.list` | `sandbox:ListApiKeys` | `*` |
-| `ApiKey.reset` | `sandbox:DescribeApiKey`, `sandbox:ResetApiKey` | `*` |
-| `ApiKey.update` | `sandbox:DescribeApiKey`, `sandbox:UpdateApiKey` | `*` |
+| `ApiKey.reset` | `sandbox:ResetApiKey`。提供 `team_id` 时还需 `sandbox:DescribeApiKey` | `*` |
+| `ApiKey.update` | `sandbox:UpdateApiKey`。提供 `team_id` 时还需 `sandbox:DescribeApiKey` | `*` |
 | `Quota.delete` | `sandbox:DeleteQuota` | `*` |
 | `Quota.get_info` | `sandbox:DescribeQuota` | `*` |
 | `Quota.list` | `sandbox:ListQuota` | `*` |
@@ -70,7 +70,7 @@ SDK 使用运行程序的 RAM 用户或角色。若用临时 STS 凭据，在导
 
 ## 配置 Team API Key
 
-`Sandbox.create`、`list`、`get_info`、`update`、`pause`、`connect`、`kill` 和 `allocate_l4_endpoint` 使用所选 Team 的 API Key。已有 Key 时，把它的明文和对应的 Team ID 一起交给客户端。Team ID 可以从 `client.Team.list()` 的结果取得，Key 明文由 Team 管理员提供，或来自创建时保存的结果。
+`Sandbox.create`、`list`、`get_info`、`update`、`pause`、`connect`、`kill`、`allocate_l4_endpoint` 和 `append_mounts` 使用所选 Team 的 API Key。已有 Key 时，把它的明文和对应的 Team ID 一起交给客户端。Team ID 可以从 `client.Team.list()` 的结果取得，Key 明文由 Team 管理员提供，或来自创建时保存的结果。
 
 ```python
 import os
@@ -92,7 +92,7 @@ client = AgentSandbox(
 
 同一个客户端再次使用自己创建的 Key 时，按该 Key 的 ID 查询详情，只需要 `sandbox:DescribeApiKey` 权限。新客户端会重新查找。Key 失效、停用或已轮换时，请提供可用的 Key。
 
-删除 Key 前，先用 `client.ApiKey.update(key_id, team_id=team_id, status="inactive")` 停用，再调用 `client.ApiKey.delete(key_id, team_id=team_id)`。直接删除活动 Key 会收到 `InvalidApiKeyStatus`。每次更新、重置或删除时，SDK 先调用一次 `DescribeApiKey` 核对 Key 所属的 Team，因此还需要 `sandbox:DescribeApiKey` 权限。核对成功后再发送一次写请求。[Key 的调用与返回](preview-methods.md#apikey)
+更新、重置或删除 Key 时，只提供 Key ID 即可直接调用相应写操作。另传 `team_id` 时，SDK 先调用 `DescribeApiKey` 核对归属，核对成功后再提交写请求。删除前先用 `client.ApiKey.update(key_id, status="inactive")` 停用，再调用 `client.ApiKey.delete(key_id)`。直接删除活动 Key 会收到 `InvalidApiKeyStatus`。[Key 的调用与返回](preview-methods.md#apikey)
 
 只用显式 Team Key、按真实模板 ID 启动且省略规格时，无须模板读取权限。按 ID 选规格需要 `sandbox:GetTemplate`。如果要查找其他档，还需 `sandbox:ListTemplates`。只按名称启动时，若没有模板读取权限，SDK 将该名称交给实例服务解析。按受管名称选择 CPU 和内存时需要 `sandbox:ListTemplates`，列表缺少目标规格时还需 `sandbox:GetTemplate`。[按模板启动的权限](template-profiles.md#ram-权限)
 

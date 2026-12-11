@@ -136,7 +136,7 @@ def test_opt_in_create_only_with_confirmed_empty_list(direction):
 
 def test_example_with_empty_key_looks_up_team_keys(monkeypatch):
     monkeypatch.setenv("SANDBOX_API_KEY", "")
-    monkeypatch.setenv("SANDBOX_ENDPOINT", "http://127.0.0.1")
+    monkeypatch.setenv("E2B_API_URL", "http://127.0.0.1")
     example = run_path(str(Path(__file__).resolve().parents[1] / "examples" / "_config.py"))
     client = example["client_for_team"]("team", endpoint="http://127.0.0.1")
     empty_team, calls = sdk(page())
