@@ -45,6 +45,8 @@ async def resolve(value):
 
 def safe_error(error):
     fields = {"error": type(error).__name__}
+    if isinstance(error, CloudApiError):
+        fields["request_id_present"] = isinstance(error.request_id, str) and bool(error.request_id.strip())
     status = getattr(error, "status_code", None)
     if isinstance(status, int):
         fields["http"] = status
@@ -55,7 +57,10 @@ def safe_error(error):
     # Team, or other request inputs and must never be copied into the report.
     message = getattr(error, "message", "")
     if isinstance(message, str):
-        for phrase, category in (("whitelist", "allowlist"), ("allowlist", "allowlist"),
+        for phrase, category in (("storage mount client is missing", "missing_storage_client"),
+                                 ("sandbox is not running", "sandbox_not_running"),
+                                 ("sandbox is not in running state", "sandbox_not_running"),
+                                 ("whitelist", "allowlist"), ("allowlist", "allowlist"),
                                  ("memory=false", "memory_false"), ("microvm", "microvm"),
                                  ("micro-sandbox", "micro_sandbox"), ("not support", "unsupported")):
             if phrase in message.lower():
@@ -74,7 +79,7 @@ ASSERTIONS = {"Team key match", "current bound handle", "owned identity and meta
               "current empty mutation result", "egress policy effect", "egress baseline", "timeout reflected",
               "expected 404", "paused detail", "reconnected handle", "own resource cleanup", "mount receipt", "mounted file contents",
               "owned ready template", "assigned TCP endpoint", "private TCP response", "file contents after reconnect",
-              "file write result", "stopped instance"}
+              "file write result", "stopped instance", "mount source identity", "running and healthy mount source"}
 
 
 def validate_team(client, team, reference):
@@ -290,6 +295,15 @@ async def check_named_volume(sb, volume_name, relative_file, expected_sha256):
         raise ValueError("expected a relative file within the volume")
     if not re.fullmatch(r"[0-9a-f]{64}", expected_sha256):
         raise ValueError("expected a SHA-256 digest")
+    # Check the current instance and its envd after the last resume.
+    deadline = time.monotonic() + 45
+    while True:
+        source = await resolve(sb.get_info(request_timeout=8))
+        require(source.sandbox_id == sb.sandbox_id, "mount source identity")
+        if source.state == "running" and await resolve(sb.is_running(request_timeout=6)):
+            break
+        require(time.monotonic() < deadline, "running and healthy mount source")
+        await asyncio.sleep(2)
     mount_path = "/mnt/sdk-volume-" + secrets.token_hex(8)
     receipt = await resolve(sb.append_mounts(named_volume_mounts=[{"name": volume_name, "path": mount_path}]))
     require(200 <= receipt.api_metadata.status_code < 300, "mount receipt")
@@ -301,7 +315,9 @@ async def check_named_volume(sb, volume_name, relative_file, expected_sha256):
             break
     data = await resolve(sb.files.read(path, format="bytes", request_timeout=15))
     require(sha256(bytes(data)).hexdigest() == expected_sha256, "mounted file contents")
-    return {"http": receipt.api_metadata.status_code, "request_id_present": bool(receipt.request_id),
+    return {"http": receipt.api_metadata.status_code,
+            "request_id_present": isinstance(receipt.request_id, str) and bool(receipt.request_id.strip()),
+            "source_state_before_append": source.state, "envd_healthy_before_append": True,
             "mounted_bytes_match": True}
 
 
@@ -476,11 +492,13 @@ async def scenario(mode, pop, team, template, ingress_vpc, ref_key, raw, steps, 
             else:
                 steps.record("pause_memory_false", "PASS", requested_memory=False, **facts)
                 await steps.run("get_after_pause_memory_false", lambda: await_detail("paused", 45), lambda facts: facts)
-                await steps.run("connect_after_pause_memory_false", lambda: sb.connect(timeout=180), connected)
-        if volume:
+                connected_sb = await steps.run("connect_after_pause_memory_false", lambda: sb.connect(timeout=180), connected)
+        if volume and connected_sb is not None:
             await steps.run("append_mounts", lambda: check_named_volume(
-                sb, volume, os.environ["SDK_ACCEPTANCE_MOUNT_FILE"], os.environ["SDK_ACCEPTANCE_MOUNT_SHA256"]),
+                connected_sb, volume, os.environ["SDK_ACCEPTANCE_MOUNT_FILE"], os.environ["SDK_ACCEPTANCE_MOUNT_SHA256"]),
                 lambda facts: facts)
+        elif volume:
+            steps.record("append_mounts", "NOT_RUN", reason="no reconnected mount source")
         else:
             steps.record("append_mounts", "NOT_RUN", reason="no named read-only fixture volume supplied")
         await steps.run("network_effect", lambda: verify_egress(sb, steps))

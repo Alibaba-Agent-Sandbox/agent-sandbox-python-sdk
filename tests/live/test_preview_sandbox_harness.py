@@ -10,7 +10,7 @@ from types import SimpleNamespace
 import httpx
 import pytest
 
-from agent_sandbox_sdk import CloudApiError
+from agent_sandbox_sdk import CloudApiError, UNSET
 
 
 spec = importlib.util.spec_from_file_location("preview_lifecycle_probe", Path(__file__).with_name("preview_sandbox.py"))
@@ -52,7 +52,12 @@ def test_marker_search_compares_only_the_unique_tag_across_pages_and_states():
 
 def test_report_keeps_only_whitelisted_service_reason_categories():
     exc = CloudApiError(status_code=400, code=400, message="restricted instance with secret-value not supported")
-    assert probe.safe_error(exc) == {"error": "CloudApiError", "http": 400, "code": 400, "reason_category": "unsupported"}
+    assert probe.safe_error(exc) == {"error": "CloudApiError", "http": 400, "code": 400,
+                                     "request_id_present": False, "reason_category": "unsupported"}
+    conflict = CloudApiError(status_code=409, code=409, request_id="local-request", message="private fixture-value")
+    assert probe.safe_error(conflict) == {"error": "CloudApiError", "http": 409, "code": 409, "request_id_present": True}
+    missing_client = CloudApiError(status_code=400, code=400, message="storage mount client is missing in the sandbox")
+    assert probe.safe_error(missing_client)["reason_category"] == "missing_storage_client"
 
 
 @pytest.mark.parametrize("mode", ["explicit-sync", "auto-async"])
@@ -102,15 +107,56 @@ def test_append_mounts_checks_the_file_at_the_returned_instance():
         return payload
 
     files = SimpleNamespace(exists=lambda path, **kwargs: True, read=read)
-    sb = SimpleNamespace(append_mounts=append, files=files)
+    sb = SimpleNamespace(sandbox_id="owned", append_mounts=append, files=files,
+                         get_info=lambda **kwargs: SimpleNamespace(sandbox_id="owned", state="running"),
+                         is_running=lambda **kwargs: True)
 
     async def check(digest):
         return await probe.check_named_volume(sb, "test-volume", "subdir/probe", digest)
 
     result = asyncio.run(check(sha256(payload).hexdigest()))
-    assert result == {"http": 204, "request_id_present": True, "mounted_bytes_match": True}
+    assert result == {"http": 204, "request_id_present": True, "mounted_bytes_match": True,
+                      "source_state_before_append": "running", "envd_healthy_before_append": True}
     with pytest.raises(AssertionError, match="mounted file contents"):
         asyncio.run(check(sha256(b"different").hexdigest()))
     for path in ("/absolute", "../escape", "double//separator"):
         with pytest.raises(ValueError, match="relative file"):
             asyncio.run(probe.check_named_volume(sb, "test-volume", path, "1" * 64))
+
+
+def test_append_waits_for_resumed_instance_and_health_then_sends_once(monkeypatch):
+    calls = []
+    states = iter(["paused", "running", "running"])
+    health = iter([False, True])
+
+    async def detail(**kwargs):
+        state = next(states)
+        calls.append(state)
+        return SimpleNamespace(sandbox_id="owned", state=state)
+
+    async def is_running(**kwargs):
+        ready = next(health)
+        calls.append(("health", ready))
+        return ready
+
+    async def append(**kwargs):
+        calls.append("append")
+        raise CloudApiError(status_code=409, code=409, request_id=UNSET, message="test conflict")
+
+    async def skip_delay(seconds):
+        pass
+
+    monkeypatch.setattr(probe.asyncio, "sleep", skip_delay)
+    sb = SimpleNamespace(sandbox_id="owned", get_info=detail, is_running=is_running, append_mounts=append)
+    with pytest.raises(CloudApiError) as error:
+        asyncio.run(probe.check_named_volume(sb, "test-volume", "file", "1" * 64))
+    assert error.value.status_code == 409
+    assert calls == ["paused", "running", ("health", False), "running", ("health", True), "append"]
+
+
+def test_append_stops_before_writing_when_reconnected_instance_never_becomes_ready(monkeypatch):
+    elapsed = iter([10.0, 60.0])
+    monkeypatch.setattr(probe, "time", SimpleNamespace(monotonic=lambda: next(elapsed)))
+    sb = SimpleNamespace(sandbox_id="owned", get_info=lambda **kw: SimpleNamespace(sandbox_id="owned", state="paused"))
+    with pytest.raises(AssertionError, match="running and healthy mount source"):
+        asyncio.run(probe.check_named_volume(sb, "test-volume", "file", "1" * 64))
