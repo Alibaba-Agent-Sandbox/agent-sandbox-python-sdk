@@ -49,6 +49,7 @@ class Calls:
         self.direction = direction
         self.report = report
         self.failed = False
+        self.incomplete = False
         with ROUTES.open(encoding="utf-8") as source:
             self.actions = {
                 row["resource_method"]: row["action"] for row in csv.DictReader(source, delimiter="\t")
@@ -89,11 +90,13 @@ class Calls:
                 state = result.team.status
                 if state in {"active", "deleting", "delete_failed"}:
                     extra["state"] = state
-            self.record(method, verdict, stage, http=metadata.status_code, **extra)
+            self.record(method, verdict, stage, http=metadata.status_code,
+                        request_id_present=present(metadata.request_id), **extra)
             return result
         except CloudResponseContractError as exc:
             field = exc.field_path if re.fullmatch(r"[\w.$\[\]]{1,100}", exc.field_path) else "<field>"
-            self.record(method, "RESPONSE_CONTRACT_ERROR", stage, http=exc.status_code, field=field)
+            self.record(method, "RESPONSE_CONTRACT_ERROR", stage, http=exc.status_code, field=field,
+                        request_id_present=present(exc.request_id))
         except CloudApiError as exc:
             code = exc.code if isinstance(exc.code, str) and re.fullmatch(r"[A-Za-z.0-9_-]{1,70}", exc.code) else None
             status = exc.status_code if isinstance(exc.status_code, int) else None
@@ -104,13 +107,15 @@ class Calls:
                 "Snapshot.get_info": {"SnapshotNotFound"},
                 "Volume.get_info": {"VolumeNotFound"},
                 "Template.get_info": {"TemplateNotFound", "ResourceNotFound.Template"},
+                "ApiKey.get_info": {"ApiKeyNotFound", "ResourceNotFound.ApiKey"},
+                "Sandbox.get_info": {"SandboxNotFound", "ResourceNotFound.Sandbox"},
             }
             missing = code in not_found.get(method, set())
             self.absent = missing and status == 404
             verdict = "CLOUD_ERROR"
             if want_missing and self.absent:
                 verdict = "NEGATIVE_NOT_FOUND" if stage == "absent-fixture" else "CONFIRMED_ABSENT"
-            self.record(method, verdict, stage, http=status, code=code)
+            self.record(method, verdict, stage, http=status, code=code, request_id_present=present(exc.request_id))
         except Exception as exc:
             self.record(method, "ASSERTION_OR_CLIENT_ERROR", stage, error=type(exc).__name__,
                         http=getattr(metadata, "status_code", None))
@@ -122,11 +127,13 @@ def valid_items(key):
     return lambda rows: require(all(present(getattr(item, key)) for item in rows))
 
 
-async def reads(calls):
+async def reads(calls, *, all_reads=False):
     team_id = os.environ.get("SDK_ACCEPTANCE_READ_TEAM_ID")
     template_id = os.environ.get("SDK_ACCEPTANCE_READ_TEMPLATE_ID")
     if template_id and not team_id:
         raise ValueError("SDK_ACCEPTANCE_READ_TEMPLATE_ID requires SDK_ACCEPTANCE_READ_TEAM_ID")
+    if all_reads and not team_id:
+        raise ValueError("--all-reads requires SDK_ACCEPTANCE_READ_TEAM_ID")
     teams = await calls.call("Team.list", max_results=1, check=valid_items("team_id"))
     team_id = team_id or (teams[0].team_id if teams else None)
     if team_id:
@@ -149,8 +156,14 @@ async def reads(calls):
             if owner:
                 await calls.call("Quota.get_info", team_id=owner,
                                  check=lambda obj: require(obj.quota.tag_value == owner))
-        elif items:
-            identity = getattr(items[0], key)
+        elif items or all_reads:
+            fixture = os.environ.get("SDK_ACCEPTANCE_READ_" + key.upper()) if all_reads else None
+            identity = fixture or (getattr(items[0], key) if items else None)
+            if identity is None:
+                calls.incomplete = True
+                await calls.call(group + ".get_info", stage="absent-fixture", want_missing=True,
+                                 **scope, **{key: str(uuid.uuid4())})
+                continue
 
             def same_identity(response):
                 obj = getattr(response, field) if field else response
@@ -161,7 +174,7 @@ async def reads(calls):
 
             await calls.call(group + ".get_info", check=same_identity, **scope, **{key: identity})
 
-    if template_id:
+    if template_id and not all_reads:
         def same_template(result):
             item = result.template
             require(item.template_id == template_id and item.team_id in (team_id, UNSET))
@@ -396,8 +409,10 @@ async def main(options):
         elif options.owned_snapshot:
             await owned_snapshot(calls)
         else:
-            await reads(calls)
-        return 1 if calls.failed else 0
+            await reads(calls, all_reads=options.all_reads)
+        if calls.failed:
+            return 1
+        return 2 if calls.incomplete else 0
 
 
 if __name__ == "__main__":
@@ -406,6 +421,7 @@ if __name__ == "__main__":
     writes.add_argument("--owned-team", action="store_true", help="exercise a fresh disposable Team and quota")
     writes.add_argument("--owned-template", action="store_true", help="create, update and delete a disposable second-generation template")
     writes.add_argument("--owned-snapshot", action="store_true", help="test a snapshot of the designated owned sandbox")
+    writes.add_argument("--all-reads", action="store_true", help="exercise all seven list and detail pairs")
     parser.add_argument("--endpoint", required=True)
     parser.add_argument("--direction", choices=("sync", "async"), required=True)
     parser.add_argument("--report", required=True, type=Path)

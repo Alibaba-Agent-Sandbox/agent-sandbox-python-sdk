@@ -12,6 +12,15 @@ The default suite reads the public copy in this repository. Both checks run offl
 
 Use an installed wheel, the standard Alibaba Cloud RAM credential chain and a regional endpoint serving the matching API version. `tests/live/control.py --help` describes read-only checks and explicit write scenarios for disposable Teams, quotas, templates or snapshots. For read-only testing, supply `SDK_ACCEPTANCE_READ_TEAM_ID` for Team-scoped reads and optionally `SDK_ACCEPTANCE_READ_TEMPLATE_ID` for template details. To exercise ordinary second-generation Template CRUD, run with `--owned-template` and set `SDK_ACCEPTANCE_OWNED_TEAM_ID` and `SDK_ACCEPTANCE_TEMPLATE_IMAGE`. Each write scenario starts with a resource-specific read and stops if that call fails. Each invocation writes its own sanitized JSON-lines report to a new file.
 
+To exercise all 14 read-only methods, set `SDK_ACCEPTANCE_READ_TEAM_ID` and pass `--all-reads`. The driver uses IDs returned by each list. For a known fixture, set `SDK_ACCEPTANCE_READ_TEMPLATE_ID`, `SDK_ACCEPTANCE_READ_SANDBOX_ID`, `SDK_ACCEPTANCE_READ_SNAPSHOT_ID`, `SDK_ACCEPTANCE_READ_API_KEY_ID` or `SDK_ACCEPTANCE_READ_VOLUME_ID`. Without a fixture or a list item, the driver also sends the detail request with a fresh ID and records the service response. Exit 2 indicates missing positive coverage, and exit 1 indicates an error. The report records HTTP status, service error codes and whether each response supplied a request ID.
+
+```sh
+python tests/live/control.py --endpoint "$SANDBOX_POP_ENDPOINT" --all-reads \
+  --direction sync --report "$OUT/target-reads-sync.jsonl"
+```
+
+Repeat with `--direction async` and a new report path.
+
 `tests/live/target_sandbox.py` takes a Team and a ready sandbox template. It writes a file through the handle returned by creation, reconnects, reads back the same bytes and executes a command. It then deletes its instance and checks its terminal state with an independent request. Run each mode separately against a regional service that accepts the target API.
 
 ```sh
