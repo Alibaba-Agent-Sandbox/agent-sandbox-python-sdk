@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import argparse
 import ast
+import json
 import re
 from pathlib import Path
 
@@ -124,6 +125,61 @@ def missing_model_fields(models, name, observed, unavailable, prefix='', chain=(
     return missing
 
 
+def target_required(python):
+    """Obtain mandatory response members from the input OpenAPI, independently of generated models."""
+    spec = json.loads((python / 'specs/control-2026-12-15.json').read_text())
+    definitions = spec['components']['schemas']
+    operations = {op['operationId']: op for route in spec['paths'].values()
+                  for op in route.values() if isinstance(op, dict) and 'operationId' in op}
+    projections = {'GetSandbox': 'sandbox', 'UpdateSandbox': 'sandbox', 'AllocateSandboxL4Endpoint': 'endpoint'}
+
+    def shapes(shape, trail=()):
+        if '$ref' in shape:
+            key = shape['$ref'].split('/')[-1]
+            if key not in trail:
+                yield from shapes(definitions[key], (*trail,key))
+        for child in shape.get('allOf', []):
+            yield from shapes(child, trail)
+        yield shape
+
+    def walk(shape, path=()):
+        out = set()
+        for obj in shapes(shape):
+            properties = obj.get('properties', {})
+            out.update('.'.join((*path,normalize(k))) for k in obj.get('required', [])
+                       if not any(part.get('writeOnly') for part in shapes(properties.get(k, {}))))
+            for name, child in properties.items():
+                if not any(part.get('writeOnly') for part in shapes(child)):
+                    out.update(walk(child, (*path,normalize(name))))
+            if 'items' in obj:
+                out.update(walk(obj['items'], path))
+            for union in ('anyOf', 'oneOf'):
+                if obj.get(union):
+                    # A field is unconditionally required only if every variant requires it.
+                    out.update(set.intersection(*(walk(member, path) for member in obj[union])))
+        return out
+
+    results = {}
+    module = ast.parse((python / 'src/agent_sandbox_sdk/_resources.py').read_text())
+    for cls in module.body:
+        if not isinstance(cls, ast.ClassDef) or cls.name.startswith('Async'):
+            continue
+        for fn in cls.body:
+            if not isinstance(fn, ast.FunctionDef) or fn.name.startswith('_'):
+                continue
+            action = next(n.value for n in ast.walk(fn) if isinstance(n, ast.Constant)
+                          and isinstance(n.value,str) and n.value in operations)
+            shapes_by_status = [entry['content']['application/json']['schema']
+                                for status, entry in operations[action]['responses'].items()
+                                if status.isdigit() and 200 <= int(status) < 300]
+            must = set.intersection(*(walk(shape) for shape in shapes_by_status))
+            if action in projections:
+                prefix = projections[action] + '.'
+                must = {name.removeprefix(prefix) for name in must if name.startswith(prefix)}
+            results[normalize(cls.name+'.'+fn.name)] = must
+    return results
+
+
 def compare(python, go):
     methods = resources(python, go)
     reference = {lang: sections(guide_files(repo)['control.md'].read_text(), methods)
@@ -131,6 +187,7 @@ def compare(python, go):
     errors = []
     preview = (python / 'specs/preview-control-extensions.json').is_file()
     models = model_fields(python)
+    required = {} if preview else target_required(python)
     for method, (arguments, result_type) in sorted(declared(python).items()):
         py_expected = arguments - TRANSPORT
         if preview:
@@ -155,6 +212,13 @@ def compare(python, go):
         for field in sorted(conditions['python'].keys() & conditions['go'].keys()):
             if conditions['python'][field] != conditions['go'][field]:
                 errors.append(f'{method} {field}: required/optional conditions differ')
+        if not preview:
+            for language, blocks in reference.items():
+                rows = {response_path(row, method, language): condition
+                        for row, condition in table_rows(blocks[method], '出参字段')}
+                for path in sorted(required[method]):
+                    if '必返' not in rows.get(path, ''):
+                        errors.append(f'{language} {method} response {path} must be documented as required by OpenAPI')
         # The two guides use different type-zero conventions. The Python column explicitly
         # identifies preview parents that the operation never returns, including HTTP 204 receipts.
         unavailable = set()
