@@ -105,7 +105,7 @@ class Services:
             return 200, meta, {**receipt, "templateID": key}
         assert action == "DeleteTemplate"
         del self.templates[key]
-        return 200, meta, receipt
+        return 200, meta, {**receipt, "success": True, "httpStatusCode": 200}
 
     @staticmethod
     def page(rows, token, limit):
@@ -417,7 +417,9 @@ def test_create_list_get_select_update_delete(cloud):
         run(reader.update(large.template_id, runtime_config={"memory_size": 8192}, **AUTH))
     run(reader.update(chosen.template_id, runtime_config={"disk_size": 7168}, **AUTH))
     assert all(row["runtimeConfig"]["diskSize"] == 7168 for row in cloud.templates.values())
-    run(reader.delete(chosen.template_id, **AUTH))
+    deleted = run(reader.delete(chosen.template_id, **AUTH))
+    assert deleted.extra_fields == {"success": True, "httpStatusCode": 200}
+    assert len(deleted.api_metadata.template_writes) == len(default.profiles)
     assert not cloud.templates
     assert [pid for action, pid in cloud.writes if action == "DeleteTemplate"] == [
         second.template_id, chosen.template_id, large.template_id, small.template_id]

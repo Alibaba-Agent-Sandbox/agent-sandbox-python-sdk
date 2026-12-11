@@ -268,7 +268,7 @@ async def owned_template(calls):
     filtered = {"team_id": team, "resource_tags": tags, "max_results": 2}
 
     def matches(row):
-        return row.name == name and row.team_id == team and row.template_type == "default"
+        return row.name == name and row.team_id == team and row.template_type in (UNSET, "default")
 
     if await calls.call("Template.list", stage="preflight", **filtered) != []:
         raise RuntimeError("could not verify the new template tag was unused")
@@ -323,10 +323,8 @@ async def owned_template(calls):
             require(await calls.call("Template.list", stage="confirm-delete-list", **filtered) == [])
 
 
-async def verify_restored_file(calls, team, source_id, snapshot_name, filename, expected):
+async def verify_restored_file(calls, team, source_id, selector, filename, expected):
     resource = calls.client.AsyncSandbox if calls.direction == "async" else calls.client.Sandbox
-    group = calls.client.AsyncTeam if calls.direction == "async" else calls.client.Team
-    team_name = (await resolve(group.get_info(team))).team.name
     marker = uuid.uuid4().hex
     receipt_id = None
     owned_id = None
@@ -350,7 +348,7 @@ async def verify_restored_file(calls, team, source_id, snapshot_name, filename, 
 
     try:
         try:
-            restored = await resolve(resource.create(team_id=team, snapshot_name=f"{team_name}/{snapshot_name}",
+            restored = await resolve(resource.create(team_id=team, **selector,
                 timeout=300, metadata={"sdkRestore": marker}, network={"allow_public_traffic": False}))
         except CloudApiError as error:
             if error.status_code in {400, 401, 403, 404, 409, 422}:
@@ -363,6 +361,7 @@ async def verify_restored_file(calls, team, source_id, snapshot_name, filename, 
         observed = await resolve(restored.files.read(filename, format="bytes", request_timeout=15))
         require(bytes(observed) == expected)
         calls.record("Sandbox.create", "PASS", "restored-file", http=restored.result.api_metadata.status_code,
+                     selector=next(iter(selector)), request_id_returned=present(restored.result.api_metadata.request_id),
                      separate_instance=True, read_type=type(observed).__name__, byte_count=len(observed))
     finally:
         if submitted:
@@ -381,8 +380,9 @@ async def verify_restored_file(calls, team, source_id, snapshot_name, filename, 
             else:
                 raise RuntimeError("restored copy remains visible after deletion")
             calls.record("Sandbox.kill", "PASS", "deleted-restored-copy", http=deleted.api_metadata.status_code,
-                         independent_get=404)
+                         independent_get=404, selector=next(iter(selector)))
             require(receipt_id is None or receipt_id == owned_id)
+    return owned_id
 
 
 async def owned_snapshot(calls, restore_file=None):
@@ -444,7 +444,13 @@ async def owned_snapshot(calls, restore_file=None):
         else:
             raise RuntimeError("owned snapshot was not available in detail and list within the polling window")
         if restore_file is not None:
-            await verify_restored_file(calls, team, sandbox, name, restore_file, expected)
+            teams = calls.client.AsyncTeam if calls.direction == "async" else calls.client.Team
+            team_name = (await resolve(teams.get_info(team))).team.name
+            by_id = await verify_restored_file(calls, team, sandbox, {"snapshot_id": snapshot_id},
+                                               restore_file, expected)
+            by_name = await verify_restored_file(calls, team, sandbox, {"snapshot_name": f"{team_name}/{name}"},
+                                                 restore_file, expected)
+            require(by_id != by_name)
     finally:
         if snapshot_id is not None:
             current = await calls.call("Snapshot.get_info", stage="identify-before-delete", team_id=team,
@@ -479,7 +485,7 @@ if __name__ == "__main__":
     writes.add_argument("--owned-team", action="store_true", help="exercise a fresh disposable Team and quota")
     writes.add_argument("--owned-template", action="store_true", help="test an owned Gen2 template in the specified Team")
     writes.add_argument("--owned-snapshot", action="store_true", help="test a snapshot of the designated owned sandbox")
-    parser.add_argument("--restore-file", help="with --owned-snapshot, compare this nonempty test file on a new restored instance")
+    parser.add_argument("--restore-file", help="with --owned-snapshot, verify the file after separately restoring by ID and by name")
     parser.add_argument("--endpoint", required=True)
     parser.add_argument("--direction", choices=("sync", "async"), required=True)
     parser.add_argument("--report", required=True, type=Path)

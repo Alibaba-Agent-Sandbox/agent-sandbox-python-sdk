@@ -502,6 +502,33 @@ def test_snapshot_response_fields_and_list_count(session):
     assert pages.last_result.total_count is UNSET
 
 
+@pytest.mark.parametrize("body_id", [UNSET, None, "", "  ", "body-id"])
+def test_template_delete_reads_returned_status_and_request_id(session, body_id):
+    payload = {"code": "200", "message": "ok", "success": True, "httpStatusCode": 200,
+               "unexpectedField": "outside-the-public-receipt"}
+    if body_id is not UNSET:
+        payload["requestId"] = body_id
+    templates, wire = session("Template", response(payload))
+    result = run(templates.delete("tpl", team_id="team", physical_only=True))
+    expected_id = "body-id" if body_id == "body-id" else "request"
+    assert result.request_id == result.api_metadata.request_id == expected_id
+    assert (result.code, result.message) == ("200", "ok")
+    assert result.extra_fields == {"success": True, "httpStatusCode": 200}
+    assert [call[0] for call in wire.calls] == ["DeleteTemplate"]
+
+
+@pytest.mark.parametrize("failure_fields", [{"success": False}, {"httpStatusCode": 403}])
+def test_template_delete_rejects_explicit_business_failure_on_http_200(session, failure_fields):
+    payload = {"code": "200", "message": "refused", "requestId": "delete-id", **failure_fields}
+    templates, wire = session("Template", response(payload))
+    with pytest.raises(CloudApiError) as rejected:
+        run(templates.delete("tpl", team_id="team", physical_only=True))
+    error = rejected.value
+    assert type(error) is CloudApiError
+    assert (error.status_code, error.request_id, error.message) == (200, "delete-id", "refused")
+    assert [call[0] for call in wire.calls] == ["DeleteTemplate"]
+
+
 def test_physical_template_requests_and_sparse_first_generation_receipts(session):
     row = native_template(generation=1, resourceTags=[{"tagKey": "abx-profile-set"}], status={},
                           buildConfig={"envdInject": {"enabled": False},

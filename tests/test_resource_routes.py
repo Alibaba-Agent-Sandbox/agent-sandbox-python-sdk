@@ -1,4 +1,4 @@
-"""Exercise every public resource operation through the installed build and a signed HTTP listener.
+"""Exercise every public resource operation through the installed build and a local HTTP listener.
 
 control_routes.tsv freezes the SDK's Sandbox/2026-08-20 and SbxGW operations.
 Its routes and inputs are independent of the SDK's dispatch table.
@@ -22,7 +22,7 @@ import pytest
 from alibabacloud_credentials.client import Client as CredentialClient
 from alibabacloud_credentials.models import Config
 
-from agent_sandbox_sdk import AgentSandbox, CloudApiError, PreviewUnsupportedError, models
+from agent_sandbox_sdk import AgentSandbox, CloudApiError, models
 
 
 with (Path(__file__).parent / "fixtures" / "control_routes.tsv").open(encoding="utf-8") as stream:
@@ -30,6 +30,7 @@ with (Path(__file__).parent / "fixtures" / "control_routes.tsv").open(encoding="
 
 RESULTS = json.loads((Path(__file__).parent / "fixtures" / "control_results.json").read_text(encoding="utf-8"))
 CASES_BY_ACTION = {case["action"]: case for case in CASES}
+GATEWAY_ROUTES = {(case["verb"], case["path"]): case for case in CASES if case["service"] == "gateway"}
 INSTANCE_OPERATIONS = {"GetSandbox", "DeleteSandbox", "UpdateSandbox", "PauseSandbox",
                        "ConnectSandbox", "AllocateSandboxL4Endpoint", "AppendSandboxMounts"}
 
@@ -43,10 +44,10 @@ def gateway():
             body = self.rfile.read(int(self.headers.get("Content-Length", 0)))
             captures.append((self.command, self.path, self.headers, body))
             action = self.headers.get("x-acs-action")
-            if self.path == "/sandboxes/s/fc-volume-mounts":
-                assert self.headers.get("x-api-key") == "local-team-key" and action is None
-                action = "AppendSandboxMounts"
-            case = CASES_BY_ACTION[action]
+            if action:
+                case = CASES_BY_ACTION[action]
+            else:
+                case = GATEWAY_ROUTES[self.command, urlsplit(self.path).path]
             status, payload = int(case["status"]), RESULTS[case["response"]]["payload"]
             if self.headers.get("X-Test-Scenario") == "denied":
                 status = 403
@@ -79,15 +80,16 @@ def gateway():
             thread.join()
 
 
-def mount_client(origin):
+def team_client(origin):
     return AgentSandbox(endpoint=origin, sandbox_endpoint=origin,
                         api_key_team_id="t", api_key="local-team-key")
 
 
-def verify_signed_route(case, capture):
+def verify_route(case, capture):
     verb, path, headers, body = capture
     url = urlsplit(path)
-    assert (verb, url.path) == (case["verb"], "/pop/2026-08-20/" + case["path"])
+    expected_path = case["path"] if case["service"] == "gateway" else "/pop/2026-08-20/" + case["path"]
+    assert (verb, url.path) == (case["verb"], expected_path)
     expected_query = json.loads(case["query"])
     expected_query = {name: values if isinstance(values, list) else [values]
                       for name, values in expected_query.items()}
@@ -100,6 +102,13 @@ def verify_signed_route(case, capture):
     else:
         assert headers.get_content_type() == "application/json"
         assert json.loads(body) == json.loads(case["body"])
+    if case["service"] == "gateway":
+        assert headers["x-api-key"] == "local-team-key"
+        assert all(headers.get(name) is None for name in (
+            "Authorization", "x-acs-action", "x-access-token", "e2b-traffic-access-token"
+        ))
+        return
+    assert headers.get("x-api-key") is None
     assert headers["x-acs-action"] == case["action"] and headers["x-acs-version"] == "2026-08-20"
     algorithm, fields = headers["Authorization"].split(" ", 1)
     parts = dict(field.split("=", 1) for field in fields.split(","))
@@ -119,8 +128,8 @@ def check_fields(value, expected):
     for path, wanted in expected.items():
         actual = value
         for name in path.split("."):
-            if name == "api_metadata" and isinstance(actual, models.CloudInfo):
-                actual = actual.api_metadata
+            if name in ("api_metadata", "extra_fields") and isinstance(actual, models.CloudInfo):
+                actual = getattr(actual, name)
             elif isinstance(actual, Mapping):
                 actual = actual[name]
             elif isinstance(actual, list):
@@ -166,44 +175,30 @@ async def run_operation(bound, case, arguments, use_async, captures, *, denied=F
 
 @pytest.mark.parametrize("case", CASES, ids=lambda case: case["action"])
 @pytest.mark.parametrize("use_async", [False, True], ids=["sync", "async"])
-def test_public_operation_reaches_its_signed_route(case, use_async, gateway, monkeypatch):
+def test_public_operation_reaches_its_http_route(case, use_async, gateway, monkeypatch):
     monkeypatch.setenv("NO_PROXY", "127.0.0.1")
     monkeypatch.setenv("no_proxy", "127.0.0.1")
     client, captures, origin = gateway
     resource = case["resource_method"].split(".")[0]
     if case["service"] == "gateway":
-        client = mount_client(origin)
+        client = team_client(origin)
     bound = getattr(client, ("Async" if use_async else "") + resource)
     arguments = json.loads(case["arguments"])
     before = len(captures)
-    if case["service"] == "target":
-        with pytest.raises(PreviewUnsupportedError) as error:
-            asyncio.run(run_operation(bound, case, arguments, use_async, captures))
-        assert error.value.operation_id == case["action"] and error.value.reason
-        assert len(captures) == before
-        return
     asyncio.run(run_operation(bound, case, arguments, use_async, captures))
-    if case["service"] == "gateway":
-        verb, path, _, body = captures[-1]
-        assert (verb, path, json.loads(body)) == (case["verb"], case["path"], json.loads(case["body"]))
-        with pytest.raises(CloudApiError) as error:
-            asyncio.run(run_operation(bound, case, arguments, use_async, captures, denied=True))
-        assert (error.value.status_code, error.value.code, error.value.request_id) == (403, "Forbidden", "denied-request")
-        assert len(captures) == before + 2
-        return
     preflight_action = {"DeleteTemplate": "GetTemplate", "UpdateTemplate": "GetTemplate",
                         "DeleteApiKey": "DescribeApiKey", "ResetApiKey": "DescribeApiKey",
                         "UpdateApiKey": "DescribeApiKey"}.get(case["action"])
     preflight = preflight_action is not None
     assert len(captures) == before + 1 + preflight
     if preflight:
-        verify_signed_route(CASES_BY_ACTION[preflight_action], captures[before])
-    verify_signed_route(case, captures[-1])
+        verify_route(CASES_BY_ACTION[preflight_action], captures[before])
+    verify_route(case, captures[-1])
     with pytest.raises(CloudApiError) as err:
         asyncio.run(run_operation(bound, case, arguments, use_async, captures, denied=True))
     assert (err.value.status_code, err.value.code, err.value.request_id) == (403, "Forbidden", "denied-request")
     assert len(captures) == before + 2 + preflight
-    verify_signed_route(CASES_BY_ACTION[preflight_action] if preflight else case, captures[-1])
+    verify_route(CASES_BY_ACTION[preflight_action] if preflight else case, captures[-1])
 
 
 def bound_handle(cls):
@@ -224,22 +219,17 @@ def bound_handle(cls):
 def test_instance_control_uses_bound_identity(action, use_async, gateway, monkeypatch):
     monkeypatch.setenv("NO_PROXY", "127.0.0.1")
     monkeypatch.setenv("no_proxy", "127.0.0.1")
-    client, captures, origin = gateway
+    _, captures, origin = gateway
+    client = team_client(origin)
     case = CASES_BY_ACTION[action]
-    if case["service"] == "gateway":
-        client = mount_client(origin)
     cls = client.AsyncSandbox if use_async else client.Sandbox
     args = json.loads(case["arguments"])
     del args["sandbox_id"], args["team_id"]
     handle = bound_handle(cls)
     before = len(captures)
-    if case["service"] == "gateway":
-        asyncio.run(run_operation(handle, case, args, use_async, captures))
-        assert len(captures) == before + 1 and captures[-1][1] == case["path"]
-        return
-    with pytest.raises(PreviewUnsupportedError) as err:
-        asyncio.run(run_operation(handle, case, args, use_async, captures))
-    assert err.value.operation_id == action and len(captures) == before
+    asyncio.run(run_operation(handle, case, args, use_async, captures))
+    assert len(captures) == before + 1
+    verify_route(case, captures[-1])
 
 
 def test_contract_cases_cover_the_public_cloud_methods_and_instance_bindings(gateway):
