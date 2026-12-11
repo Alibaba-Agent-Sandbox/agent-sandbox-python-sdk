@@ -4,6 +4,7 @@
 
 | Task | Current entry |
 | --- | --- |
+| Singapore custom domain examples | [Guide decision](notes/implemented/process/2026-12-11-singapore-custom-domain-guide.md) |
 | Production POP operations and supported E2B methods | [Decision](notes/implemented/feature/2026-12-11-regional-pop-and-e2b-methods.md) |
 | Public parameters, responses and cross-language parity | [Decision](notes/implemented/feature/2026-12-10-public-parameter-parity.md) |
 | Control resources in this release | [Scope and verification criteria](notes/implemented/feature/2026-12-10-sdk-control-scope.md) |

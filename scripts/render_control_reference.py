@@ -16,12 +16,25 @@ SPEC = ROOT / "specs/control-2026-12-15.json"
 RESOURCES = ROOT / "src/agent_sandbox_sdk/_resources.py"
 OUTPUT = ROOT / "docs/control.md"
 
+CUSTOM_DOMAIN_INTRO = '这五个方法通过所选地域的 Sandbox/2026-08-20 接口管理域名，使用客户端配置的 RAM 身份。以下 Python 示例使用新加坡（`ap-southeast-1`），域名、描述、证书名称和请求 ID 均已脱敏。异步调用使用 `client.AsyncCustomDomain` 并等待各方法的结果。异步列表先调用 `list()` 取得分页器，再用 `await pages.next_items()` 取页。'
+
 # Keyword expressions in these examples refer to the user's actual resource IDs and configuration.
 EXAMPLES = {
-    "CreateCustomDomain": 'domain_name=domain_name, cert_config={"certificate": certificate_pem, "private_key": private_key_pem}, tls_config={"min_version": "TLSv1.2"}',
-    "ListCustomDomains": 'page_number=1, page_size=1',
+    "CreateCustomDomain": """
+    domain_name=domain_name,
+    description=description,
+    cert_config={
+        "cert_name": description,
+        "certificate": Path("fullchain.pem").read_text(encoding="ascii"),
+        "private_key": Path("private-key.pem").read_text(encoding="ascii"),
+    },
+""",
+    "ListCustomDomains": 'page_number=1, page_size=20',
     "GetCustomDomain": 'domain_name=domain_name',
-    "UpdateCustomDomain": 'domain_name=domain_name, description="业务入口"',
+    "UpdateCustomDomain": """
+    domain_name=domain_name,
+    description="sandbox-entry-updated",
+""",
     "DeleteCustomDomain": 'domain_name=domain_name',
     "ChangeResourceGroup": 'resource_type="Team", resource_id=team_id, new_resource_group_id=group_id',
     "GetMetricData": 'team_id=team_id, metric_names=["cpuUsedCores"], period=60',
@@ -66,8 +79,35 @@ EXAMPLES = {
 }
 # Select useful public fields rather than printing secrets or interpreter-dependent object addresses.
 REGIONAL_OBSERVATIONS = {
-    "ListCustomDomains": "在杭州读取第 1 页、每页 1 条时，同步和异步调用均返回 HTTP 200。本页有 0 个域名，请求 ID 有值。",
-    "GetCustomDomain": "在杭州查询一个未注册的域名时，同步和异步调用均返回 HTTP 404，异常类型为 `CloudApiError`，服务错误码为 `NotFound`，请求 ID 有值。",
+    "CreateCustomDomain": """```text
+api.sandbox.example.com sandbox-entry
+200 <请求 ID>
+```
+
+创建回执中的域名是控制域名。如需自定义 TLS，请在 `tls_config` 中填写该地域支持的 TLS 协议版本和加密套件组合。""",
+    "ListCustomDomains": """```text
+['api.sandbox.example.com']
+200 <请求 ID>
+```
+
+在杭州读取空列表时，同步和异步调用的第一页均返回 HTTP 200、0 个域名和非空请求 ID。""",
+    "GetCustomDomain": """```text
+api.sandbox.example.com sandbox-entry
+200 <请求 ID>
+```
+
+新加坡可用 `*.sandbox.example.com` 或创建回执中的 `api.sandbox.example.com` 查询同一条绑定。对裸域名 `sandbox.example.com` 的查询返回 HTTP 404（`NotFound`）。在杭州查询未注册的域名，同步和异步调用也都收到 `CloudApiError`，可读取 `error.status_code`、`error.code` 和 `error.request_id`。""",
+    "UpdateCustomDomain": """```text
+api.sandbox.example.com sandbox-entry-updated
+200 <请求 ID>
+```
+
+再次调用 `get_info` 可读到新描述。""",
+    "DeleteCustomDomain": """```text
+200 <请求 ID>
+```
+
+删除后再次调用 `get_info` 返回 HTTP 404（`NotFound`），列表中也查不到原绑定。""",
     "GetMetricData": "在杭州按一个 Team 查询 `cpuUsedCores`、设置 60 秒周期时，同步和异步调用均返回 HTTP 200，包含 1 个指标结果，请求 ID 有值。",
     "GetResourceUsage": "在杭州按一个 Team 查询最近两个已结束的 UTC 整点小时，指定 `activeVCPU` 和 `Hour` 时，同步和异步调用均返回 HTTP 200。该时段有 0 个用量分组，请求 ID 有值。",
 }
@@ -104,7 +144,7 @@ REGIONAL_OUTPUT = {
 }
 
 READ = {
-    "CustomDomain": "result.domain_name", "ResourceGroup": "result.request_id",
+    "CustomDomain": "result.domain_name, result.description", "ResourceGroup": "result.request_id",
     "Metrics": "len(result.metric_data.results)", "ResourceUsage": "len(result.resource_usage.groups)",
     "ApiKey": "result.api_key.api_key_id",
     "Sandbox": "result.sandbox_id, result.state",
@@ -132,7 +172,7 @@ OUTPUT_MEANING = {
     "tls_config": '域名使用的 TLS 协议配置。',
     "max_version": '允许的最高 TLS 协议版本。取值示例：TLSv1.2、TLSv1.3。不配置时使用服务端默认值，不要传入空字符串。',
     "min_version": '允许的最低 TLS 协议版本。取值示例：TLSv1.2、TLSv1.3。不配置时使用服务端默认值，不要传入空字符串。',
-    "cipher_suites": '允许使用的 TLS 加密套件列表。不配置时使用服务端默认套件。',
+    "cipher_suites": '允许使用的 TLS 加密套件列表。省略整个 TLS 配置时使用平台默认设置。',
     "has_more": '是否有下一页',
     "next_offset": '下一页偏移量',
     "metric_data": '各指标的查询结果。以 QuotaRatio 结尾的指标返回 0～100 的百分数（Percent），例如 25 表示 25%。',
@@ -225,7 +265,7 @@ OUTPUT_MEANING = {
 
 # Additional Python input rules that cannot be read from an individual schema field.
 INPUT_GROUPS = {
-    "CreateCustomDomain": "杭州服务要求使用已配置 DNS CNAME 的通配符域名（如 `*.sandbox.example.com`），并提供该域名的 PEM 证书和私钥。请先从平台取得当前账号和地域对应的 CNAME 目标，在自己的 DNS 服务完成配置。",
+    "CreateCustomDomain": '在 DNS 服务中为控制域名（如 `api.sandbox.example.com`）和通配域名（如 `*.sandbox.example.com`）分别设置平台为本账号和地域提供的 CNAME。证书须覆盖通配域名。创建时传入通配域名、非空证书名称、PEM 完整证书链，以及匹配的未加密 RSA 私钥。省略 `tls_config` 可使用平台的 TLS 设置。[自定义域名配置](https://help.aliyun.com/zh/agent-sandbox/custom-domain-name)',
     "CreateSandbox": "从 `template_id`、`template_name`、`snapshot_id`、`snapshot_name` 中选择一项。",
     "UpdateSandbox": "`timeout`、`idle_timeout`、`network`、`volume_mounts` 至少传一项。",
     "UpdateTeamQuota": "至少传一项配额。",
@@ -704,6 +744,8 @@ except CloudApiError as error:
     groups = ["Sandbox", "Template", "Team", "ApiKey", "Quota", "Volume", "Snapshot", "CustomDomain", "ResourceGroup", "Metrics", "ResourceUsage"]
     for resource in groups:
         lines.extend(["", f"## {resource}"])
+        if resource == "CustomDomain":
+            lines.extend(["", CUSTOM_DOMAIN_INTRO])
         for action, args in EXAMPLES.items():
             group, method, returns = methods[action]
             if group != resource:
@@ -743,14 +785,16 @@ except CloudApiError as error:
                 sample = f"pages = {example}\nitems = pages.next_items()\nprint([item.{ROW[group]} for item in items])"
             elif action in {"CreateSandbox", "ConnectSandbox"}:
                 sample = f"sb = {example}\nprint(sb.sandbox_id, sb.result.sandbox.state)"
+            elif action == "DeleteCustomDomain":
+                sample = f"result = {example}"
             else:
-                if action == "DeleteCustomDomain":
-                    read = "result.request_id"
-                elif returns == "OperationSuccessResult":
+                if returns == "OperationSuccessResult":
                     read = 'dict(result)'
                 else:
                     read = "result.host, result.port" if action == "AllocateSandboxL4Endpoint" else READ[group]
                 sample = f"result = {example}\nprint({read})"
+            if action == "CreateCustomDomain":
+                sample = 'from pathlib import Path\n\ndomain_name = "*.sandbox.example.com"\ndescription = "sandbox-entry"\n' + sample
             (response,) = [v for k, v in op["responses"].items() if k.startswith("2")]
             schema = response["content"]["application/json"]["schema"]
             lines.extend(return_table(action, returns, schema, writer))
