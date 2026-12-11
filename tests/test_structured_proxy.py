@@ -132,7 +132,8 @@ def test_structured_proxy_uses_authenticated_connect_only(tmp_path, monkeypatch,
     assert all(h.get("Proxy-Authorization") is None and h.get("X-Proxy-Route") is None and h.get("X-API-Key") == "selected-team" for h in origin_headers)
 
 
-def test_plain_http_proxy_settings_are_hop_headers():
+@pytest.mark.parametrize("asynchronous", [False, True], ids=["sync", "async"])
+def test_plain_http_proxy_settings_are_hop_headers(asynchronous):
     seen = []
     class Origin(QuietHandler):
         def do_GET(self):
@@ -162,19 +163,33 @@ def test_plain_http_proxy_settings_are_hop_headers():
                 self.wfile.write(response.content)
 
         with server(Forwarder) as proxy_port:
-            proxy = httpx.Proxy(f"http://127.0.0.1:{proxy_port}", headers={"X-Route": "proxy"},
-                                auth=("user", "fixture"))
-            api = ApiClient(ConnectionConfig(api_url=endpoint, api_key="team-key", proxy=proxy))
-            try:
-                assert api.get_httpx_client().get(endpoint).is_success
-                client = AgentSandbox(endpoint=endpoint, api_client=api)
-                assert client.Sandbox.get_metrics("id", api_url=endpoint, api_key="team-key", proxy=proxy) == []
-            finally:
-                api.close()
-    assert [where for where, _ in seen] == ["proxy", "origin"] * 2
-    for role, headers in seen:
-        assert headers.get("X-API-Key") == "team-key"
+            proxy = httpx.Proxy(f"http://127.0.0.1:{proxy_port}", auth=("user", "fixture"),
+                                headers={"X-Route": "proxy", "X-Trace-Label": "proxy-value"})
+            api = ApiClient(ConnectionConfig(api_url=endpoint, api_key="team-key", proxy=proxy)).with_headers(
+                {"x-trace-label": "view-value"})
+            bound = AgentSandbox(endpoint=endpoint, api_client=api)
+            plain = AgentSandbox(endpoint=endpoint)
+            conn = dict(api_url=endpoint, api_key="team-key", proxy=proxy)
+            async def exercise():
+                try:
+                    if asynchronous:
+                        response = await api.get_async_httpx_client().get(endpoint, headers={"X-Trace-Label": "request-value"})
+                        assert await bound.AsyncSandbox.get_metrics("id", **conn) == []
+                        assert await plain.AsyncSandbox.get_metrics("id", api_headers={"X-Trace-Label": "method-value"}, **conn) == []
+                    else:
+                        response = api.get_httpx_client().get(endpoint, headers={"X-Trace-Label": "request-value"})
+                        assert bound.Sandbox.get_metrics("id", **conn) == []
+                        assert plain.Sandbox.get_metrics("id", api_headers={"X-Trace-Label": "method-value"}, **conn) == []
+                    assert response.is_success
+                finally:
+                    await api.aclose()
+            asyncio.run(exercise())
+    assert [where for where, _ in seen] == ["proxy", "origin"] * 3
+    for (role, headers), expected in zip(seen, ["request-value"]*2 + ["view-value"]*2 + ["method-value"]*2):
+        assert headers.get("X-API-Key") == "team-key" and headers.get("X-Trace-Label") == expected
         if role == "proxy":
+            hops = {name.strip().lower() for name in headers.get("Connection", "").split(",")}
+            assert "x-route" in hops and "x-trace-label" not in hops
             assert headers.get("X-Route") == "proxy" and headers.get("Proxy-Authorization", "").startswith("Basic ")
         else:
             assert headers.get("X-Route") is None and headers.get("Proxy-Authorization") is None
