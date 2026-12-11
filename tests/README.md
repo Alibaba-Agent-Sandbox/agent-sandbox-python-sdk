@@ -21,6 +21,15 @@ python tests/live/control.py --endpoint "$SANDBOX_POP_ENDPOINT" --all-reads \
 
 Repeat with `--direction async` and a new report path.
 
+The Sandbox list requires a request ID. For the other six list methods the report records whether the service supplied one. To check an owned snapshot, pass `--owned-snapshot` and set `SDK_ACCEPTANCE_OWNED_TEAM_ID`, `SDK_ACCEPTANCE_OWNED_SANDBOX_ID` and `SDK_ACCEPTANCE_SNAPSHOT_NAME` to an owned source and an unused name. The driver confirms the source, Team and snapshot ID, waits for `Available` and verifies deletion through a new detail request and the filtered list.
+
+Two further `control.py` scenarios require a dedicated existing test Team in `SDK_ACCEPTANCE_OWNED_TEAM_ID`. Run each in both directions and give each run a fresh `--report` path. Both scenarios check the target POP version and resource access with a list request before creating anything.
+
+| Scenario | Required fixture and assertions |
+| --- | --- |
+| `--owned-api-key --confirm-long-lived-key-changes` | Enable this only when authorized to create and rotate a credential. The driver creates its own uniquely named Key with a one-hour expiration, checks the rename, verifies that rotation changes the returned credential while preserving its ID, and reads back deactivation before deletion. It confirms absence by independent detail and list requests. Reports omit credential values. |
+| `--owned-volume` | Set `SDK_ACCEPTANCE_OSS_BUCKET` and `SDK_ACCEPTANCE_OSS_ENDPOINT` for an existing regional OSS bucket. Optionally set `SDK_ACCEPTANCE_OSS_PREFIX` for the test path. The driver creates a read-only Volume, changes and reads back its bucket path, releases the configuration, and confirms absence by detail and list. |
+
 `tests/live/target_sandbox.py` takes a Team and a ready sandbox template. It writes a file through the handle returned by creation, reconnects, reads back the same bytes and executes a command. It then deletes its instance and checks its terminal state with an independent request. Run each mode separately against a regional service that accepts the target API.
 
 ```sh
@@ -29,5 +38,7 @@ python tests/live/target_sandbox.py --endpoint "$SANDBOX_POP_ENDPOINT" \
 ```
 
 Repeat with `--mode async`. For an explicitly verified custom envd route, supply `--envd-origin` and `--envd-version` together. The origin may include `{sandbox_id}`.
+
+Pass `--exercise-lifecycle` to update the new instance's timeout to 360 seconds, independently read it back, pause the instance, and confirm its paused and subsequent running states. The file written before pause is read through the reconnected handle. For a private TCP allocation, also pass `--exercise-l4` and set `SDK_ACCEPTANCE_L4_INGRESS_VPC` to JSON with `vpc_id`, `v_switch_ids` and `security_group_id`. Use an ingress-enabled Team, a Python 3 template and a runner that can reach the allocated private address. The driver checks bytes emitted by a listener in that specific instance. Each optional write reports its HTTP status and request-ID availability after checking its effect.
 
 `tests/live/envd_current.py` exercises a current Express instance using an explicitly configured Team API Key. An optional target worker adapts the instance data credentials to a local test envelope. These runs measure only the guest protocol. Production acceptance of the target control-to-data flow requires a real POP creation or connection response. [Release-specific verification](https://github.com/Alibaba-Agent-Sandbox/agent-sandbox-python-sdk/blob/0a8b6f5a6ec1e12759470820954b98c272433205/.agents/evidence/verify/2026-12-04-target-control.md)

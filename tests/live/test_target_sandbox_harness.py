@@ -8,6 +8,7 @@ import pytest
 
 from agent_sandbox_sdk import CloudApiError
 
+RECEIPT = SimpleNamespace(api_metadata=SimpleNamespace(status_code=200, request_id="fixture-request"))
 
 def load_harness():
     spec = spec_from_file_location("target_sandbox_probe", Path(__file__).with_name("target_sandbox.py"))
@@ -25,6 +26,7 @@ def test_uncertain_create_is_reconciled_by_its_team_and_metadata(monkeypatch, st
 
     class Page:
         has_next = True
+        last_result = RECEIPT
 
         def next_items(self):
             self.has_next = False
@@ -49,6 +51,7 @@ def test_uncertain_create_is_reconciled_by_its_team_and_metadata(monkeypatch, st
         def kill(self, sandbox_id, *, team_id):
             assert team_id == "test"
             deleted.append(sandbox_id)
+            return RECEIPT
 
         def get_info(self, sandbox_id, *, team_id):
             assert deleted == [sandbox_id] and team_id == "test"
@@ -85,7 +88,7 @@ def test_data_written_after_create_is_read_after_reconnect(monkeypatch, mode, ma
 
         def connect(self, **options):
             events.append("connect")
-            self.result = SimpleNamespace(sandbox=SimpleNamespace(sandbox_id=self.sandbox_id))
+            self.result = SimpleNamespace(api_metadata=RECEIPT.api_metadata, sandbox=SimpleNamespace(sandbox_id=self.sandbox_id))
             return self
 
         def write(self, path, data):
@@ -110,13 +113,13 @@ def test_data_written_after_create_is_read_after_reconnect(monkeypatch, mode, ma
 
     class Resource:
         def list(self, **options):
-            return SimpleNamespace(next_items=lambda: [])
+            return SimpleNamespace(next_items=lambda: [], last_result=RECEIPT)
 
         def create(self, **options):
             events.append("create")
             self.handle = Handle()
             self.handle.metadata = options["metadata"]
-            self.handle.result = object()
+            self.handle.result = RECEIPT
             return self.handle
 
         def __call__(self, *, connection, envd_version, envd_url):
@@ -128,6 +131,7 @@ def test_data_written_after_create_is_read_after_reconnect(monkeypatch, mode, ma
         def kill(self, sandbox_id, *, team_id):
             events.append("kill")
             assert sandbox_id == self.handle.sandbox_id and team_id == "test"
+            return RECEIPT
 
         def get_info(self, *args, **kwargs):
             events.append("confirm")
