@@ -21,7 +21,7 @@ import pytest
 from alibabacloud_credentials.client import Client as CredentialClient
 from alibabacloud_credentials.models import Config
 
-from agent_sandbox_sdk import AgentSandbox, CloudApiError, models
+from agent_sandbox_sdk import AgentSandbox, CloudApiError, CloudResponseContractError, models
 
 
 with (Path(__file__).parent / "fixtures" / "control_routes.tsv").open(encoding="utf-8") as stream:
@@ -341,3 +341,32 @@ def test_snapshot_list_and_detail_read_the_same_valid_id_as_response_metadata(ga
 
     asyncio.run(invoke())
     assert [headers["x-acs-action"] for _, _, headers, _ in captures[start:]] == ["ListSnapshots", "GetSnapshot"]
+
+
+@pytest.mark.parametrize("use_async", [False, True], ids=["sync", "async"])
+@pytest.mark.parametrize("usage", ["missing", None, {"cpu": 0, "instanceCount": 0}], ids=["missing", "null", "zeros"])
+def test_quota_update_requires_usage_in_the_success_response(gateway, monkeypatch, use_async, usage):
+    client, captures = gateway
+    receipt = RESULTS[CASES_BY_ACTION["UpdateTeamQuota"]["response"]]
+    payload = {**receipt["payload"]}
+    if usage == "missing":
+        del payload["usage"]
+    else:
+        payload["usage"] = usage
+    monkeypatch.setitem(receipt, "payload", payload)
+    start = len(captures)
+
+    async def update():
+        resource = client.AsyncQuota if use_async else client.Quota
+        result = resource.update(team_id="t", instance_count=0)
+        return await result if use_async else result
+
+    if isinstance(usage, dict):
+        result = asyncio.run(update())
+        assert (result.usage.cpu, result.usage.instance_count) == (0, 0)
+        assert result.api_metadata.request_id == "body-request"
+    else:
+        with pytest.raises(CloudResponseContractError) as error:
+            asyncio.run(update())
+        assert (error.value.field_path, error.value.status_code, error.value.request_id) == ("$.usage", 200, "body-request")
+    assert [headers["x-acs-action"] for _, _, headers, _ in captures[start:]] == ["UpdateTeamQuota"]
