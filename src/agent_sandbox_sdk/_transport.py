@@ -26,7 +26,7 @@ _HEADER_NAME = re.compile(r"[!#$%&'*+.^_`|~0-9A-Za-z-]+")
 _RESERVED_HEADERS = {
     "authorization", "proxy-authorization", "host", "cookie", "content-type",
     "content-length", "transfer-encoding", "connection", "x-api-key",
-    "x-access-token", "e2b-traffic-access-token", "x-acs-action", "x-acs-version",
+    "x-access-token", "e2b-traffic-access-token", "e2b-sandbox-id", "e2b-sandbox-port", "x-acs-action", "x-acs-version",
     "x-acs-date", "x-acs-security-token", "x-acs-accesskey-id", "x-acs-bearer-token",
     "x-acs-credentials-provider", "x-acs-zero-trust-idtoken", "x-acs-ram-auth-context",
 }
@@ -164,6 +164,7 @@ def _result(response: httpx.Response) -> tuple[int, dict[str, str], Any]:
 class Transport:
     def __init__(self, endpoint: str, credential: CredentialClient | None = None):
         self.connection_options = None
+        self.api_client = None
         self._endpoint = _endpoint_url(endpoint)
         self._credential = CredentialClient() if credential is None else credential
 
@@ -174,18 +175,26 @@ class Transport:
         encoded_query = urlencode(pairs, quote_via=quote, safe="~").encode("ascii")
         url = self._endpoint.copy_with(raw_path=pathname.encode("ascii") + (b"?" + encoded_query if pairs else b""))
         outgoing = _headers(headers)
-        outgoing.update({"x-acs-action": operation_id, "x-acs-version": _API_VERSION})
+        outgoing.update({"x-acs-action": operation_id, "x-acs-version": operation.get("api_version", _API_VERSION)})
         content = None
         if body is not UNSET:
             content = json.dumps(body, ensure_ascii=False, separators=(",", ":"), allow_nan=False).encode()
             outgoing["content-type"] = "application/json; charset=utf-8"
         return httpx.Request(operation["method"], url, headers=outgoing, content=content), pairs
 
+    def _configured_client(self, request, limit, *, asynchronous=False):
+        if self.api_client is not None:
+            return self.api_client._prepare(request, limit, asynchronous=asynchronous)
+        return None
+
     def request(self, operation_id, *, path, query, body, headers, request_timeout):
         def send(limit):
             request, pairs = self._prepare(operation_id, path, query, body, headers)
             timeout = _client_timeout(limit)
+            client = self._configured_client(request, limit)
             _authorize(request, pairs, self._credential.get_credential())
+            if client is not None:
+                return _result(client.send(request, auth=None, follow_redirects=False))
             with httpx.Client(timeout=timeout, follow_redirects=False, **http_options(self.connection_options)) as client:
                 return _result(client.send(request))
 
@@ -195,7 +204,10 @@ class Transport:
         async def send(limit):
             request, pairs = self._prepare(operation_id, path, query, body, headers)
             timeout = _client_timeout(limit)
+            client = self._configured_client(request, limit, asynchronous=True)
             _authorize(request, pairs, await self._credential.get_credential_async())
+            if client is not None:
+                return _result(await client.send(request, auth=None, follow_redirects=False))
             async with httpx.AsyncClient(timeout=timeout, follow_redirects=False, **http_options(self.connection_options, asynchronous=True)) as client:
                 return _result(await client.send(request))
 

@@ -43,6 +43,7 @@ def client_stub(classes, runtime_source):
         "from typing_extensions import Self",
         "from alibabacloud_credentials.client import Client as CredentialClient  # type: ignore[import-untyped]",
         "from . import _resources as resources",
+        "from .api_client import ApiClient",
         "from ._common import UnsetType",
         "from ._data import AsyncSandboxData, SandboxData",
         "from ._models import (",

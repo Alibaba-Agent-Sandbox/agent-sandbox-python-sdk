@@ -77,7 +77,8 @@ def gateway():
 def verify_signed_route(case, capture):
     verb, path, headers, body = capture
     url = urlsplit(path)
-    assert (verb, url.path) == (case["verb"], "/pop/2026-12-15/" + case["path"])
+    version = case.get("api_version") or "2026-12-15"
+    assert (verb, url.path) == (case["verb"], f"/pop/{version}/" + case["path"])
     expected_query = json.loads(case["query"])
     expected_query = {name: values if isinstance(values, list) else [values]
                       for name, values in expected_query.items()}
@@ -90,7 +91,7 @@ def verify_signed_route(case, capture):
     else:
         assert headers.get_content_type() == "application/json"
         assert json.loads(body) == json.loads(case["body"])
-    assert headers["x-acs-action"] == case["action"] and headers["x-acs-version"] == "2026-12-15"
+    assert headers["x-acs-action"] == case["action"] and headers["x-acs-version"] == version
     algorithm, fields = headers["Authorization"].split(" ", 1)
     parts = dict(field.split("=", 1) for field in fields.split(","))
     assert algorithm == "ACS3-HMAC-SHA256" and parts["Credential"] == "local-test"
@@ -227,7 +228,8 @@ def test_contract_cases_cover_the_public_cloud_methods_and_instance_bindings(gat
     expected = {case["resource_method"] for case in CASES}
     assert len(expected) == len(CASES) == len(CASES_BY_ACTION)
     expected_bound = {CASES_BY_ACTION[action]["resource_method"].split(".")[1] for action in INSTANCE_OPERATIONS}
-    helpers = {"Sandbox": {"is_running", "get_host", "download_url", "upload_url"}, "Template": {"from_image"}}
+    helpers = {"Sandbox": {"is_running", "get_host", "download_url", "upload_url",
+                         "get_mcp_url", "get_mcp_token", "get_metrics"}, "Template": {"from_image"}}
     for prefix in ("", "Async"):
         actual = set()
         for name, cls in vars(client).items():

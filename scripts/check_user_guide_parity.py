@@ -61,7 +61,7 @@ def resources(python, go):
 def data_methods(go):
     # Use the same Go/Python mapping that the installed e2b signature check verifies.
     spec = ast.parse((go / "scripts/check_data_parity.py").read_text())
-    data, helpers = set(), []
+    data, helpers, git = set(), [], set()
     for expr in spec.body:
         if not isinstance(expr, ast.Expr) or not isinstance(expr.value, ast.Call):
             continue
@@ -72,9 +72,11 @@ def data_methods(go):
         for py_name, go_name in zip(names.split(), go_names.split(), strict=True):
             if family in {"sandbox", "commands", "pty", "files"}:
                 data.add(normalize(py_name if family == "sandbox" else f"{family}.{py_name}"))
+            elif family == "git":
+                git.add(normalize(f"git.{py_name}"))
             else:
                 helpers.append((py_name, go_name.split(".")[-1]))
-    return data, helpers
+    return data, helpers, git
 
 
 def check_methods(path, controls, data, language):
@@ -142,7 +144,7 @@ def audit(python, go):
         if first != second:
             errors.append(f"{title}: first-page task headings differ: {first} vs {second}")
     controls = resources(python, go)
-    data, helpers = data_methods(go)
+    data, helpers, git = data_methods(go)
     data_tocs = []
     for docs, language in ((py_docs, "python"), (go_docs, "go")):
         if "control.md" not in docs:
@@ -161,6 +163,11 @@ def audit(python, go):
         if documented != controls:
             errors.append(f"{control}: missing or outdated resource methods: {sorted(documented ^ controls)}")
         errors.extend(check_methods(control, controls, set(), language))
+        if git:
+            if "git.md" in docs:
+                errors.extend(check_methods(docs["git.md"], set(), git, language))
+            else:
+                errors.append(f"{language}: missing Git reference")
         reference = docs.get("data-examples.md", control)
         data_tocs.append([(depth, normalize(title.removeprefix("sb.")))
                           for depth, title, _ in headings(reference.read_text())

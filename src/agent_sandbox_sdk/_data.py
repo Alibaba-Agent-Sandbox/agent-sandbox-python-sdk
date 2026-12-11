@@ -24,6 +24,8 @@ from packaging.version import InvalidVersion, Version
 from pyqwest import Client as AsyncHTTPClient, SyncClient as SyncHTTPClient
 
 from ._connection_options import ConnectionOptions, active, http_options
+from ._metrics import AsyncSandboxMetricsMethods, SandboxMetricsMethods
+from ._git import AsyncGit, Git
 from ._models import SandboxConnectionInfo, SandboxConnectionResult
 
 
@@ -279,6 +281,7 @@ class _DataMethods(Generic[_Native]):
                 traffic_access_token=None,
                 connection_config=config,
             )
+            native._git = AsyncGit(native.commands) if isinstance(native, NativeAsyncSandbox) else Git(native.commands)
             _configure_regional_streams(native, origin)
 
         self._binding = _Binding(
@@ -360,6 +363,10 @@ class _DataMethods(Generic[_Native]):
     ) -> str:
         return self._file_client().upload_url(path, user, use_signature_expiration)
 
+    def get_mcp_url(self) -> str:
+        """Return this sandbox's MCP gateway URL on port 50005."""
+        return f"https://{self.get_host(NativeSandbox.mcp_port)}/mcp"
+
     def get_host(self, port: int) -> str:
         binding = self._binding
         if not binding.port_route_confirmed:
@@ -371,7 +378,7 @@ class _DataMethods(Generic[_Native]):
         return f"{port}-{sandbox.sandbox_id}.{sandbox.domain}"
 
 
-class SandboxData(_DataMethods[NativeSandbox]):
+class SandboxData(SandboxMetricsMethods, _DataMethods[NativeSandbox]):
     _native_type = NativeSandbox
 
     def _discover_envd_version(self, request_timeout: Optional[float]) -> None:
@@ -397,14 +404,21 @@ class SandboxData(_DataMethods[NativeSandbox]):
         return self._native.commands
 
     @property
+    def git(self) -> Git:
+        return self._native.git
+
+    @property
     def pty(self) -> Pty:
         return self._native.pty
+
+    def get_mcp_token(self) -> Optional[str]:
+        return self._native.get_mcp_token()
 
     def is_running(self, request_timeout: Optional[float] = None) -> bool:
         return self._native.is_running(request_timeout)
 
 
-class AsyncSandboxData(_DataMethods[NativeAsyncSandbox]):
+class AsyncSandboxData(AsyncSandboxMetricsMethods, _DataMethods[NativeAsyncSandbox]):
     _native_type = NativeAsyncSandbox
 
     async def _discover_envd_version(self, request_timeout: Optional[float]) -> None:
@@ -430,8 +444,15 @@ class AsyncSandboxData(_DataMethods[NativeAsyncSandbox]):
         return self._native.commands
 
     @property
+    def git(self) -> AsyncGit:
+        return self._native.git
+
+    @property
     def pty(self) -> AsyncPty:
         return self._native.pty
+
+    async def get_mcp_token(self) -> Optional[str]:
+        return await self._native.get_mcp_token()
 
     async def is_running(self, request_timeout: Optional[float] = None) -> bool:
         return await self._native.is_running(request_timeout)
