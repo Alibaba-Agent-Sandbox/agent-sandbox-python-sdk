@@ -196,6 +196,7 @@ def compare(python, go):
         if py_expected & BINDING:
             go_expected.add('connection')
         paths = {}
+        response_conditions = {}
         conditions = {}
         for language, expected in [('python', py_expected), ('go', go_expected)]:
             block = reference[language].get(method, '')
@@ -207,8 +208,18 @@ def compare(python, go):
             extra = documented - expected - {normalize(v) for v in TRANSPORT}
             if missing or extra:
                 errors.append(f'{language} {method} input rows missing {sorted(missing)}, extra {sorted(extra)}')
-            paths[language] = {p for row, _ in table_rows(block, '出参字段')
-                               if (p := response_path(row, method, language))}
+            response_conditions[language] = {
+                path: condition for row, condition in table_rows(block, '出参字段')
+                if (path := response_path(row, method, language))
+            }
+            paths[language] = set(response_conditions[language])
+        for path in sorted(paths['python'] & paths['go']):
+            # Python makes an empty extras mapping available even when Go leaves the map nil.
+            if path.split('.')[-1] == 'extrafields':
+                continue
+            presence = {response_conditions[language][path] for language in ('python', 'go')}
+            if presence == {'必返', '可缺'}:
+                errors.append(f'{method} {path}: required/optional response conditions differ')
         for field in sorted(conditions['python'].keys() & conditions['go'].keys()):
             if conditions['python'][field] != conditions['go'][field]:
                 errors.append(f'{method} {field}: required/optional conditions differ')

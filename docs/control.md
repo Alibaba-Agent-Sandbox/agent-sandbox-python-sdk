@@ -31,6 +31,8 @@ client = AgentSandbox(endpoint=os.environ["SANDBOX_POP_ENDPOINT"])
 | --- | --- | --- |
 | `pages.next_items()`，异步为 `await pages.next_items()` | `request_timeout`、`api_headers`（均可省略） | 本页记录列表。例如 `Team.list` 对应 `list[TeamInfo]`。 |
 
+在 `list(..., api_headers=headers)` 设置的请求头适用于每一页。用 `pages.next_items(api_headers=overrides)` 覆盖本页的同名请求头，其他请求头继续发送。下一页沿用列表的设置。
+
 各方法还可传 `request_timeout`（请求超时秒数）和 `api_headers`（请求头字典）。支持 `client_token` 的地域允许在 24 小时内对同一次创建使用相同值和参数重试。
 
 嵌套输入用字典填写，字段见页末。`env_vars` 和 `metadata` 中自定义的键保持原样。
@@ -145,8 +147,8 @@ except CloudApiError as error:
 | `sb.result.sandbox.envd_version` | `str` 或 `None` | 可缺 | 实例服务的 envd 版本 |
 | `sb.result.sandbox.account_id` | `str` 或 `None` | 可缺 | 云账号 ID |
 | `sb.result.sandbox.user_id` | `str` 或 `None` | 可缺 | 用户 ID |
-| `sb.result.sandbox.memory_mb` | `int` 或 `None` | 可缺 | 快照的内存容量 |
-| `sb.result.sandbox.disk_size_mb` | `int` 或 `None` | 可缺 | 磁盘容量（MB） |
+| `sb.result.sandbox.memory_mb` | `int` 或 `None` | 可缺 | 实例网关返回的内存容量（MiB） |
+| `sb.result.sandbox.disk_size_mb` | `int` 或 `None` | 可缺 | 实例网关返回的磁盘容量（MiB） |
 | `sb.result.sandbox.sandbox_idle_timeout_in_seconds` | `int` 或 `None` | 可缺 | 实例空闲超时（秒） |
 | `sb.result.sandbox.secure` | `bool` 或 `None` | 可缺 | 实例是否启用安全模式 |
 | `sb.result.sandbox.volume_mounts` | `list[SandboxVolumeMountInfo]` | 可缺 | 服务返回的卷挂载列表 |
@@ -228,8 +230,8 @@ print(sb.result.api_metadata.status_code, sb.result.api_metadata.request_id)
 | `item.envd_version` | `str` 或 `None` | 可缺 | 实例服务的 envd 版本 |
 | `item.account_id` | `str` 或 `None` | 可缺 | 云账号 ID |
 | `item.user_id` | `str` 或 `None` | 可缺 | 用户 ID |
-| `item.memory_mb` | `int` 或 `None` | 可缺 | 快照的内存容量 |
-| `item.disk_size_mb` | `int` 或 `None` | 可缺 | 磁盘容量（MB） |
+| `item.memory_mb` | `int` 或 `None` | 可缺 | 实例网关返回的内存容量（MiB） |
+| `item.disk_size_mb` | `int` 或 `None` | 可缺 | 实例网关返回的磁盘容量（MiB） |
 | `item.sandbox_idle_timeout_in_seconds` | `int` 或 `None` | 可缺 | 实例空闲超时（秒） |
 | `item.secure` | `bool` 或 `None` | 可缺 | 实例是否启用安全模式 |
 | `item.volume_mounts` | `list[SandboxVolumeMountInfo]` | 可缺 | 服务返回的卷挂载列表 |
@@ -302,8 +304,8 @@ print(pages.last_metadata.status_code, pages.last_metadata.request_id)
 | `result.envd_version` | `str` 或 `None` | 可缺 | 实例服务的 envd 版本 |
 | `result.account_id` | `str` 或 `None` | 可缺 | 云账号 ID |
 | `result.user_id` | `str` 或 `None` | 可缺 | 用户 ID |
-| `result.memory_mb` | `int` 或 `None` | 可缺 | 快照的内存容量 |
-| `result.disk_size_mb` | `int` 或 `None` | 可缺 | 磁盘容量（MB） |
+| `result.memory_mb` | `int` 或 `None` | 可缺 | 实例网关返回的内存容量（MiB） |
+| `result.disk_size_mb` | `int` 或 `None` | 可缺 | 实例网关返回的磁盘容量（MiB） |
 | `result.sandbox_idle_timeout_in_seconds` | `int` 或 `None` | 可缺 | 实例空闲超时（秒） |
 | `result.secure` | `bool` 或 `None` | 可缺 | 实例是否启用安全模式 |
 | `result.volume_mounts` | `list[SandboxVolumeMountInfo]` | 可缺 | 服务返回的卷挂载列表 |
@@ -380,8 +382,8 @@ print(result.api_metadata.status_code, result.api_metadata.request_id)
 | `result.envd_version` | `str` 或 `None` | 可缺 | 实例服务的 envd 版本 |
 | `result.account_id` | `str` 或 `None` | 可缺 | 云账号 ID |
 | `result.user_id` | `str` 或 `None` | 可缺 | 用户 ID |
-| `result.memory_mb` | `int` 或 `None` | 可缺 | 快照的内存容量 |
-| `result.disk_size_mb` | `int` 或 `None` | 可缺 | 磁盘容量（MB） |
+| `result.memory_mb` | `int` 或 `None` | 可缺 | 实例网关返回的内存容量（MiB） |
+| `result.disk_size_mb` | `int` 或 `None` | 可缺 | 实例网关返回的磁盘容量（MiB） |
 | `result.sandbox_idle_timeout_in_seconds` | `int` 或 `None` | 可缺 | 实例空闲超时（秒） |
 | `result.secure` | `bool` 或 `None` | 可缺 | 实例是否启用安全模式 |
 | `result.volume_mounts` | `list[SandboxVolumeMountInfo]` | 可缺 | 服务返回的卷挂载列表 |
@@ -511,8 +513,8 @@ print(result.api_metadata.status_code, result.api_metadata.request_id)
 | `sb.result.sandbox.envd_version` | `str` 或 `None` | 可缺 | 实例服务的 envd 版本 |
 | `sb.result.sandbox.account_id` | `str` 或 `None` | 可缺 | 云账号 ID |
 | `sb.result.sandbox.user_id` | `str` 或 `None` | 可缺 | 用户 ID |
-| `sb.result.sandbox.memory_mb` | `int` 或 `None` | 可缺 | 快照的内存容量 |
-| `sb.result.sandbox.disk_size_mb` | `int` 或 `None` | 可缺 | 磁盘容量（MB） |
+| `sb.result.sandbox.memory_mb` | `int` 或 `None` | 可缺 | 实例网关返回的内存容量（MiB） |
+| `sb.result.sandbox.disk_size_mb` | `int` 或 `None` | 可缺 | 实例网关返回的磁盘容量（MiB） |
 | `sb.result.sandbox.sandbox_idle_timeout_in_seconds` | `int` 或 `None` | 可缺 | 实例空闲超时（秒） |
 | `sb.result.sandbox.secure` | `bool` 或 `None` | 可缺 | 实例是否启用安全模式 |
 | `sb.result.sandbox.volume_mounts` | `list[SandboxVolumeMountInfo]` | 可缺 | 服务返回的卷挂载列表 |
@@ -2119,7 +2121,7 @@ print(result.api_metadata.status_code, result.api_metadata.request_id)
 | `result.snapshot.resource_group_id` | `str` | 可缺 | 资源组 ID |
 | `result.snapshot.status` | `str` | 可缺 | 当前状态 |
 | `result.snapshot.cpu_count` | `int` 或 `float` | 可缺 | 快照的 CPU 核数 |
-| `result.snapshot.memory_mb` | `int` | 可缺 | 快照的内存容量 |
+| `result.snapshot.memory_mb` | `int` | 可缺 | 创建快照时的内存规格 |
 | `result.snapshot.source_sandbox_id` | `str` | 可缺 | 源实例 ID |
 | `result.snapshot.created_time` | `str` | 可缺 | 创建时间 |
 | `result.snapshot.expired_time` | `str` | 可缺 | 到期时间 |
@@ -2176,7 +2178,7 @@ print(result.api_metadata.status_code, result.api_metadata.request_id)
 | `item.resource_group_id` | `str` | 可缺 | 资源组 ID |
 | `item.status` | `str` | 可缺 | 当前状态 |
 | `item.cpu_count` | `int` 或 `float` | 可缺 | 快照的 CPU 核数 |
-| `item.memory_mb` | `int` | 可缺 | 快照的内存容量 |
+| `item.memory_mb` | `int` | 可缺 | 创建快照时的内存规格 |
 | `item.source_sandbox_id` | `str` | 可缺 | 源实例 ID |
 | `item.created_time` | `str` | 可缺 | 创建时间 |
 | `item.expired_time` | `str` | 可缺 | 到期时间 |
@@ -2231,7 +2233,7 @@ print(pages.last_metadata.status_code, pages.last_metadata.request_id)
 | `result.snapshot.resource_group_id` | `str` | 可缺 | 资源组 ID |
 | `result.snapshot.status` | `str` | 可缺 | 当前状态 |
 | `result.snapshot.cpu_count` | `int` 或 `float` | 可缺 | 快照的 CPU 核数 |
-| `result.snapshot.memory_mb` | `int` | 可缺 | 快照的内存容量 |
+| `result.snapshot.memory_mb` | `int` | 可缺 | 创建快照时的内存规格 |
 | `result.snapshot.source_sandbox_id` | `str` | 可缺 | 源实例 ID |
 | `result.snapshot.created_time` | `str` | 可缺 | 创建时间 |
 | `result.snapshot.expired_time` | `str` | 可缺 | 到期时间 |

@@ -78,7 +78,7 @@ OUTPUT_MEANING = {
     "account_id": "云账号 ID",
     "alias": "模板别名",
     "client_id": "客户端 ID",
-    "disk_size_mb": "磁盘容量（MB）",
+    "disk_size_mb": "实例网关返回的磁盘容量（MiB）",
     "envd_access_token": "访问实例 envd 的令牌",
     "envd_version": "实例服务的 envd 版本",
     "last_modified_time": "最后修改时间",
@@ -128,7 +128,7 @@ OUTPUT_MEANING = {
     "start_command": "启动命令", "ready_command": "就绪检查命令", "steps": "按顺序执行的构建步骤",
     "type": "步骤类型", "args": "步骤参数", "install_storage_clients": "是否安装存储客户端",
     "reason": "状态原因", "step": "对应步骤", "finished_at": "构建完成时间（UTC）。只在就绪、更新失败或首次构建失败且已记录时间时返回", "template_type": "模板类型",
-    "tag": "快照标签", "cpu_count": "快照的 CPU 核数", "memory_mb": "快照的内存容量", "source_sandbox_id": "源实例 ID",
+    "tag": "快照标签", "cpu_count": "快照的 CPU 核数", "memory_mb": "实例网关返回的内存容量（MiB）", "source_sandbox_id": "源实例 ID",
     "volume_id": "存储卷 ID", "storage_class": "存储类型", "oss_volume_config": "OSS 卷配置",
     "agentic_fs_volume_config": "AgenticFS 卷配置", "juice_fs_volume_config": "JuiceFS 卷配置",
     "agentic_bucket_volume_config": "Agentic Bucket 卷配置", "bucket_name": "存放数据的 OSS Bucket 名称",
@@ -408,6 +408,8 @@ def result_fields(shape, model, prefix, writer, *, page=False):
             kind, presence = "str 或 None", "缺值时为 None"
             if key == "request_id":
                 meaning = "请求 ID。正文未返回时读取响应头"
+        if model == "SnapshotInfo" and key == "memory_mb":
+            meaning = "创建快照时的内存规格"
         if model == "TemplateInfo" and key == "qos":
             presence = "普通模板必返，Layer 模板省略"
         if model == "TemplateInfo" and key == "template_type":
@@ -542,6 +544,8 @@ client = AgentSandbox(endpoint=os.environ["SANDBOX_POP_ENDPOINT"])
 | 分页方法 | 入参 | 出参 |
 | --- | --- | --- |
 | `pages.next_items()`，异步为 `await pages.next_items()` | `request_timeout`、`api_headers`（均可省略） | 本页记录列表。例如 `Team.list` 对应 `list[TeamInfo]`。 |
+
+在 `list(..., api_headers=headers)` 设置的请求头适用于每一页。用 `pages.next_items(api_headers=overrides)` 覆盖本页的同名请求头，其他请求头继续发送。下一页沿用列表的设置。
 
 各方法还可传 `request_timeout`（请求超时秒数）和 `api_headers`（请求头字典）。支持 `client_token` 的地域允许在 24 小时内对同一次创建使用相同值和参数重试。
 
