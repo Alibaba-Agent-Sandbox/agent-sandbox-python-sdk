@@ -1,0 +1,50 @@
+# 配置连接和 HTTP 客户端
+
+用 `ConnectionConfig` 计算 E2B 连接参数，用 `ApiClient` 给一个控制端点设置 HTTP 客户端。将它传给 `AgentSandbox` 后，同源 POP 请求使用 SDK 配置的 RAM 凭据签名。实例内的命令、文件、终端继续使用该实例自己的连接与令牌。
+
+```python
+import httpx
+from agent_sandbox_sdk import AgentSandbox, ApiClient, ConnectionConfig
+
+endpoint = "https://sandbox.cn-hangzhou.aliyuncs.com"
+config = ConnectionConfig(api_url=endpoint, domain="cn-hangzhou.sandbox.aliyuncs.com")
+http = ApiClient(config).with_headers({"X-Trace-Id": "example-1"})
+http = http.with_timeout(httpx.Timeout(20, connect=5)).with_cookies({"language": "zh"})
+client = AgentSandbox(endpoint=endpoint, api_client=http)
+try:
+    page = client.Team.list()
+    print([team.name for team in page.next_items()])
+finally:
+    http.close()
+```
+
+`ApiClient(config, transport=None, *, headers=None, cookies=None, timeout=UNSET, verify_ssl=True, follow_redirects=False, raise_on_unexpected_status=False)` 接受同步或异步 HTTPX 传输、请求头、Cookie、分阶段超时和 TLS 验证配置。省略超时沿用连接配置，显式传入 `None` 可关闭四个阶段的时限。直接使用 HTTPX 客户端时可以启用同源重定向。SDK 的签名请求保留服务返回的原始状态，SDK 方法按自身合同抛出服务错误。创建 SDK 时 `config.api_url` 要匹配选定控制端点的协议、主机和端口。
+
+| 方法 | 输入和结果 |
+| --- | --- |
+| `api.get_httpx_client()` | 返回创建或注入的 `httpx.Client`。同一对象反复调用复用客户端。 |
+| `api.set_httpx_client(client)` | 接受 `httpx.Client` 并返回 `api`。同步控制请求可以使用此连接池。 |
+| `api.get_async_httpx_client()` | 返回创建或注入的 `httpx.AsyncClient`。 |
+| `api.set_async_httpx_client(async_client)` | 接受 `httpx.AsyncClient` 并返回 `api`。异步控制请求可以使用此连接池。 |
+| `api.with_headers(headers)` | 接受 `dict[str, str]`，返回独立配置。已有业务头按名称覆盖，认证和签名头由 SDK 填写。 |
+| `api.with_cookies(cookies)` | 接受 `dict[str, str]`，返回附加这些 Cookie 的新配置。 |
+| `api.with_timeout(timeout)` | 接受 `httpx.Timeout`，返回使用指定连接、读取、写入和连接池超时的新配置。方法上的 `request_timeout` 优先。 |
+
+将需要不同配置的 `ApiClient` 分别传给 `AgentSandbox`。应用负责关闭自己注入的 HTTPX 客户端和底层传输。`api.close()` 关闭该对象创建的同步客户端，`await api.aclose()` 关闭它创建的异步及同步客户端。使用异步客户端时在所属事件循环中关闭。
+
+同源的 `Sandbox.get_metrics` 和 `AsyncSandbox.get_metrics` 使用此 HTTP 客户端的请求头、Cookie 和超时。按次设置 `request_timeout` 覆盖其超时；显式 `proxy` 使用指定代理。查询另一个端点时请传入该端点的 Team API Key，原端点的 HTTP 客户端和 Cookie 仅用于原端点。
+
+## E2B 配置方法
+
+| 方法 | 输入和结果 |
+| --- | --- |
+| `config.get_api_params(**opts)` | 返回包含生效配置的字典。单次可设置 `request_timeout`、`retries`、`headers`、`api_headers`、`api_key`、`validate_api_key`、`domain`、`api_url`、`debug`、`proxy`、`sandbox_url`。两个头字段合并为返回的 `headers`，其中 `api_headers` 优先。返回值还携带构造时的 `logger`。`validate_api_key` 保留上游的空操作语义。 |
+| `config.get_request_timeout(request_timeout=None)` | 返回单次或默认超时秒数，初始默认是 60 秒，0 表示关闭超时并返回 `None`。 |
+| `config.get_host(sandbox_id, sandbox_domain, port)` | 返回实例端口主机名，调试模式返回 `localhost:port`。 |
+| `config.get_sandbox_url(sandbox_id, sandbox_domain)` | 返回 envd 请求地址，优先用显式 `sandbox_url`。 |
+| `config.get_sandbox_direct_url(sandbox_id, sandbox_domain)` | 返回直连 envd 地址，优先用显式 `sandbox_url`。 |
+| `ConnectionConfig.set_integration(integration)` | 设置自动生成的 `User-Agent` 的集成名，传 `None` 清除。 |
+| `volume.get_api_params(**opts)` | `volume = VolumeConnectionConfig(...)`。返回 `domain`、`debug`、`token`、`api_url`、`request_timeout`、`headers`、`proxy`、`logger`，八项均支持单次覆盖。 |
+| `volume.get_request_timeout(request_timeout=None)` | 返回卷连接超时秒数，与普通连接相同，0 返回 `None`。 |
+
+`ConnectionConfig` 接受上述十一项配置以及构造期的 `extra_sandbox_headers` 和 `logger`。`VolumeConnectionConfig` 接受其八项配置。省略地址、域名或调试设置时沿用 E2B 的环境变量和默认值，在极速版使用时请明确选择地域。卷连接辅助方法可单独用于计算本地配置。极速版通过 POP 管理卷，在沙箱内通过挂载点读取文件。

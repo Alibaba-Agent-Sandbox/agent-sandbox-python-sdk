@@ -3154,6 +3154,410 @@ print(type(result).__name__, {"code": result.code})
 OperationSuccessResult {'code': '200'}
 ```
 
+## CustomDomain
+
+这些操作使用配置地域的 Sandbox/2026-08-20 接口。服务以 PEM 文本接收域名证书及私钥，权限取决于客户端配置的 RAM 身份。
+
+### `CustomDomain.create`
+
+**入参**　杭州服务要求使用已配置 DNS CNAME 的通配符域名（如 `*.sandbox.example.com`），并提供该域名的 PEM 证书和私钥。请先从平台取得当前账号和地域对应的 CNAME 目标，在自己的 DNS 服务完成配置。
+
+| 入参 | Python 类型 | 填写条件 | 含义和取值 |
+| --- | --- | --- | --- |
+| `domain_name` | `str` | 非必填 | 自定义域名。 |
+| `description` | `str` | 非必填 | 自定义域名的描述信息。 |
+| `cert_config` | `RegionalCertConfigOptions` | 非必填 | 域名使用的 HTTPS 证书配置。 |
+| `tls_config` | `RegionalTLSConfigOptions` | 非必填 | 域名使用的 TLS 协议配置。 |
+
+**出参**　`CustomDomainCreateResult`。
+
+| 出参字段 | Python 类型 | 返回情况 | 含义 |
+| --- | --- | --- | --- |
+| `result.domain_name` | `str` | 可缺 | 自定义域名。 |
+| `result.description` | `str` | 可缺 | 自定义域名的描述 |
+| `result.created_at` | `int` | 可缺 | 域名的创建时间，Unix 时间戳，单位为毫秒 |
+| `result.updated_at` | `int` | 可缺 | 域名的最后更新时间，Unix 时间戳，单位为毫秒 |
+| `result.cert_config` | `RegionalCertConfigInfo` | 可缺 | 域名使用的 HTTPS 证书配置 |
+| `result.cert_config.cert_name` | `str` | 可缺 | 证书名称，用于在控制台标识该证书。 |
+| `result.cert_config.certificate` | `str` | 可缺 | PEM 格式的证书公钥内容，包含完整的证书链。 |
+| `result.cert_config.private_key` | `str` | 可缺 | 服务端加密保存的证书私钥，查询时不返回明文。 |
+| `result.tls_config` | `RegionalTLSConfigInfo` | 可缺 | 域名使用的 TLS 协议配置。 |
+| `result.tls_config.max_version` | `str` | 可缺 | 允许的最高 TLS 协议版本。取值示例：TLSv1.2、TLSv1.3。不配置时使用服务端默认值，不要传入空字符串。 |
+| `result.tls_config.min_version` | `str` | 可缺 | 允许的最低 TLS 协议版本。取值示例：TLSv1.2、TLSv1.3。不配置时使用服务端默认值，不要传入空字符串。 |
+| `result.tls_config.cipher_suites` | `list[str]` | 可缺 | 允许使用的 TLS 加密套件列表。不配置时使用服务端默认套件。 |
+| `result.api_metadata` | `ApiMetadata` | 必返 | 本次调用的响应信息 |
+| `result.api_metadata.status_code` | `int` | 必返 | HTTP 状态码 |
+| `result.api_metadata.headers` | `dict[str, str]` | 必返 | 已过滤敏感头的响应头字典 |
+| `result.api_metadata.request_id` | `str` | 可缺 | 服务返回的请求 ID |
+| `result.api_metadata.envelope_fields` | `Mapping[str, Any]` | 必返 | 空映射 |
+| `result.extra_fields` | `dict[str, Any]` | 必返 | 服务返回的其他字段，可以为空字典 |
+
+**调用**
+
+```python
+result = client.CustomDomain.create(domain_name=domain_name, cert_config={"certificate": certificate_pem, "private_key": private_key_pem}, tls_config={"min_version": "TLSv1.2"})
+print(result.domain_name)
+print(result.api_metadata.status_code, result.api_metadata.request_id)
+```
+
+### `CustomDomain.list`
+
+**入参**
+
+| 入参 | Python 类型 | 填写条件 | 含义和取值 |
+| --- | --- | --- | --- |
+| `max_results` | `int` | 非必填 | 每页最多返回的记录数。。格式 `int32` |
+| `next_token` | `str` | 非必填 | 下一页分页标记，供后续查询使用。 |
+| `page_number` | `int` | 非必填 | 数字分页的页号，从 1 开始。 |
+| `page_size` | `int` | 非必填 | 数字分页的每页条数。 |
+
+**出参**　`CloudPaginator[RegionalCustomDomainRespInfo, CustomDomainPage]`，异步返回 `AsyncCloudPaginator[RegionalCustomDomainRespInfo, CustomDomainPage]`。`pages.next_items()` 返回 `list[RegionalCustomDomainRespInfo]`。`page` 指 `pages.last_result`，`item` 指本页的一项。
+
+| 出参字段 | Python 类型 | 返回情况 | 含义 |
+| --- | --- | --- | --- |
+| `pages.has_next` | `bool` | 必返 | 能否继续读取下一页 |
+| `pages.next_token` | `str` 或 `None` | 必返 | 下一次查询的游标 |
+| `pages.last_result` | `CustomDomainPage` | 首次读页前为 UNSET | 最近读取的页 |
+| `pages.last_metadata` | `ApiMetadata` | 首次读页前为 UNSET | 最近读取的页的响应信息 |
+| `pages.pagination_error` | `PaginationContractError` 或 `None` | 必返 | 记录列表缺失或游标重复时的异常 |
+| `page.custom_domains` | `list[RegionalCustomDomainRespInfo]` | 成功读页时必返 | 自定义域名。 |
+| `item.domain_name` | `str` | 可缺 | 自定义域名。 |
+| `item.description` | `str` | 可缺 | 自定义域名的描述 |
+| `item.created_at` | `int` | 可缺 | 域名的创建时间，Unix 时间戳，单位为毫秒 |
+| `item.updated_at` | `int` | 可缺 | 域名的最后更新时间，Unix 时间戳，单位为毫秒 |
+| `item.cert_config` | `RegionalCertConfigInfo` | 可缺 | 域名使用的 HTTPS 证书配置 |
+| `item.cert_config.cert_name` | `str` | 可缺 | 证书名称，用于在控制台标识该证书。 |
+| `item.cert_config.certificate` | `str` | 可缺 | PEM 格式的证书公钥内容，包含完整的证书链。 |
+| `item.cert_config.private_key` | `str` | 可缺 | 服务端加密保存的证书私钥，查询时不返回明文。 |
+| `item.tls_config` | `RegionalTLSConfigInfo` | 可缺 | 域名使用的 TLS 协议配置。 |
+| `item.tls_config.max_version` | `str` | 可缺 | 允许的最高 TLS 协议版本。取值示例：TLSv1.2、TLSv1.3。不配置时使用服务端默认值，不要传入空字符串。 |
+| `item.tls_config.min_version` | `str` | 可缺 | 允许的最低 TLS 协议版本。取值示例：TLSv1.2、TLSv1.3。不配置时使用服务端默认值，不要传入空字符串。 |
+| `item.tls_config.cipher_suites` | `list[str]` | 可缺 | 允许使用的 TLS 加密套件列表。不配置时使用服务端默认套件。 |
+| `page.total` | `int` | 可缺 | 匹配查询的域名总数 |
+| `page.has_more` | `bool` | 可缺 | 是否有下一页 |
+| `page.next_offset` | `int` | 可缺 | 下一页偏移量 |
+| `page.request_id` | `str` 或 `None` | 缺值时为 None | 请求 ID。正文未返回时读取响应头 |
+| `page.code` | `str` 或 `None` | 缺值时为 None | 结果码 |
+| `page.message` | `str` 或 `None` | 缺值时为 None | 结果说明 |
+| `page.max_results` | `int` | 可缺 | 每页最多返回的记录数 |
+| `page.next_token` | `str` | 可缺 | 下一页游标 |
+| `page.page_number` | `int` | 可缺 | 本次返回的数字页号。 |
+| `page.page_size` | `int` | 可缺 | 本次返回的数字页长。 |
+| `page.success` | `bool` | 可缺 | 服务返回的操作结果。 |
+| `page.http_status_code` | `int` | 可缺 | 服务正文记录的 HTTP 状态码。 |
+| `page.api_metadata` | `ApiMetadata` | 必返 | 本次调用的响应信息 |
+| `page.api_metadata.status_code` | `int` | 必返 | HTTP 状态码 |
+| `page.api_metadata.headers` | `dict[str, str]` | 必返 | 已过滤敏感头的响应头字典 |
+| `page.api_metadata.request_id` | `str` | 可缺 | 服务返回的请求 ID |
+| `page.api_metadata.envelope_fields` | `Mapping[str, Any]` | 必返 | 空映射 |
+| `page.extra_fields` | `dict[str, Any]` | 必返 | 服务返回的其他字段，可以为空字典 |
+
+**调用**
+
+```python
+pages = client.CustomDomain.list(page_number=1, page_size=1)
+items = pages.next_items()
+print([item.domain_name for item in items])
+print(pages.last_metadata.status_code, pages.last_metadata.request_id)
+```
+
+本操作的业务成功码为字符串 `"200"`。服务在 HTTP 200 正文中返回其他非空字符串业务码时，会抛出 `CloudApiError`，可读取 `error.status_code`、`error.code` 和 `error.request_id`。
+
+
+**实际输出**
+
+在杭州读取第 1 页、每页 1 条时，同步和异步调用均返回 HTTP 200。本页有 0 个域名，请求 ID 有值。
+
+### `CustomDomain.get_info`
+
+**入参**
+
+| 入参 | Python 类型 | 填写条件 | 含义和取值 |
+| --- | --- | --- | --- |
+| `domain_name` | `str` | 必填 | 自定义域名 |
+
+**出参**　`CustomDomainGetResult`。
+
+| 出参字段 | Python 类型 | 返回情况 | 含义 |
+| --- | --- | --- | --- |
+| `result.domain_name` | `str` | 可缺 | 自定义域名。 |
+| `result.description` | `str` | 可缺 | 自定义域名的描述 |
+| `result.created_at` | `int` | 可缺 | 域名的创建时间，Unix 时间戳，单位为毫秒 |
+| `result.updated_at` | `int` | 可缺 | 域名的最后更新时间，Unix 时间戳，单位为毫秒 |
+| `result.cert_config` | `RegionalCertConfigInfo` | 可缺 | 域名使用的 HTTPS 证书配置 |
+| `result.cert_config.cert_name` | `str` | 可缺 | 证书名称，用于在控制台标识该证书。 |
+| `result.cert_config.certificate` | `str` | 可缺 | PEM 格式的证书公钥内容，包含完整的证书链。 |
+| `result.cert_config.private_key` | `str` | 可缺 | 服务端加密保存的证书私钥，查询时不返回明文。 |
+| `result.tls_config` | `RegionalTLSConfigInfo` | 可缺 | 域名使用的 TLS 协议配置。 |
+| `result.tls_config.max_version` | `str` | 可缺 | 允许的最高 TLS 协议版本。取值示例：TLSv1.2、TLSv1.3。不配置时使用服务端默认值，不要传入空字符串。 |
+| `result.tls_config.min_version` | `str` | 可缺 | 允许的最低 TLS 协议版本。取值示例：TLSv1.2、TLSv1.3。不配置时使用服务端默认值，不要传入空字符串。 |
+| `result.tls_config.cipher_suites` | `list[str]` | 可缺 | 允许使用的 TLS 加密套件列表。不配置时使用服务端默认套件。 |
+| `result.api_metadata` | `ApiMetadata` | 必返 | 本次调用的响应信息 |
+| `result.api_metadata.status_code` | `int` | 必返 | HTTP 状态码 |
+| `result.api_metadata.headers` | `dict[str, str]` | 必返 | 已过滤敏感头的响应头字典 |
+| `result.api_metadata.request_id` | `str` | 可缺 | 服务返回的请求 ID |
+| `result.api_metadata.envelope_fields` | `Mapping[str, Any]` | 必返 | 空映射 |
+| `result.extra_fields` | `dict[str, Any]` | 必返 | 服务返回的其他字段，可以为空字典 |
+
+**调用**
+
+```python
+result = client.CustomDomain.get_info(domain_name=domain_name)
+print(result.domain_name)
+print(result.api_metadata.status_code, result.api_metadata.request_id)
+```
+
+**实际输出**
+
+在杭州查询一个未注册的域名时，同步和异步调用均返回 HTTP 404，异常类型为 `CloudApiError`，服务错误码为 `NotFound`，请求 ID 有值。
+
+### `CustomDomain.update`
+
+**入参**
+
+| 入参 | Python 类型 | 填写条件 | 含义和取值 |
+| --- | --- | --- | --- |
+| `domain_name` | `str` | 必填 | 域名。 |
+| `description` | `str` | 非必填 | 自定义域名的新描述信息。 |
+| `cert_config` | `RegionalCertConfigOptions` | 非必填 | 域名使用的新 HTTPS 证书配置。传入后整体覆盖原有配置。 |
+| `tls_config` | `RegionalTLSConfigOptions` | 非必填 | 域名使用的新 TLS 协议配置。传入后整体覆盖原有配置。 |
+
+**出参**　`CustomDomainUpdateResult`。
+
+| 出参字段 | Python 类型 | 返回情况 | 含义 |
+| --- | --- | --- | --- |
+| `result.domain_name` | `str` | 可缺 | 自定义域名。 |
+| `result.description` | `str` | 可缺 | 自定义域名的描述 |
+| `result.created_at` | `int` | 可缺 | 域名的创建时间，Unix 时间戳，单位为毫秒 |
+| `result.updated_at` | `int` | 可缺 | 域名的最后更新时间，Unix 时间戳，单位为毫秒 |
+| `result.cert_config` | `RegionalCertConfigInfo` | 可缺 | 域名使用的 HTTPS 证书配置 |
+| `result.cert_config.cert_name` | `str` | 可缺 | 证书名称，用于在控制台标识该证书。 |
+| `result.cert_config.certificate` | `str` | 可缺 | PEM 格式的证书公钥内容，包含完整的证书链。 |
+| `result.cert_config.private_key` | `str` | 可缺 | 服务端加密保存的证书私钥，查询时不返回明文。 |
+| `result.tls_config` | `RegionalTLSConfigInfo` | 可缺 | 域名使用的 TLS 协议配置。 |
+| `result.tls_config.max_version` | `str` | 可缺 | 允许的最高 TLS 协议版本。取值示例：TLSv1.2、TLSv1.3。不配置时使用服务端默认值，不要传入空字符串。 |
+| `result.tls_config.min_version` | `str` | 可缺 | 允许的最低 TLS 协议版本。取值示例：TLSv1.2、TLSv1.3。不配置时使用服务端默认值，不要传入空字符串。 |
+| `result.tls_config.cipher_suites` | `list[str]` | 可缺 | 允许使用的 TLS 加密套件列表。不配置时使用服务端默认套件。 |
+| `result.api_metadata` | `ApiMetadata` | 必返 | 本次调用的响应信息 |
+| `result.api_metadata.status_code` | `int` | 必返 | HTTP 状态码 |
+| `result.api_metadata.headers` | `dict[str, str]` | 必返 | 已过滤敏感头的响应头字典 |
+| `result.api_metadata.request_id` | `str` | 可缺 | 服务返回的请求 ID |
+| `result.api_metadata.envelope_fields` | `Mapping[str, Any]` | 必返 | 空映射 |
+| `result.extra_fields` | `dict[str, Any]` | 必返 | 服务返回的其他字段，可以为空字典 |
+
+**调用**
+
+```python
+result = client.CustomDomain.update(domain_name=domain_name, description="业务入口")
+print(result.domain_name)
+print(result.api_metadata.status_code, result.api_metadata.request_id)
+```
+
+**实际输出**
+
+在杭州对一次已查询为 404 的通配符域名更新描述，服务返回 HTTP 404，错误码为 `NotFound`，请求 ID 有值。随后再次查询该域名仍为 404。
+
+### `CustomDomain.delete`
+
+**入参**
+
+| 入参 | Python 类型 | 填写条件 | 含义和取值 |
+| --- | --- | --- | --- |
+| `domain_name` | `str` | 必填 | 要删除的域名。 |
+
+**出参**　`CustomDomainDeleteResult`。
+
+| 出参字段 | Python 类型 | 返回情况 | 含义 |
+| --- | --- | --- | --- |
+| `result.message` | `str` | 可缺 | 结果说明 |
+| `result.code` | `str` | 可缺 | 结果码 |
+| `result.request_id` | `str` | 可缺 | 请求 ID |
+| `result.api_metadata` | `ApiMetadata` | 必返 | 本次调用的响应信息 |
+| `result.api_metadata.status_code` | `int` | 必返 | HTTP 状态码 |
+| `result.api_metadata.headers` | `dict[str, str]` | 必返 | 已过滤敏感头的响应头字典 |
+| `result.api_metadata.request_id` | `str` | 可缺 | 服务返回的请求 ID |
+| `result.api_metadata.envelope_fields` | `Mapping[str, Any]` | 必返 | 空映射 |
+| `result.extra_fields` | `dict[str, Any]` | 必返 | 服务返回的其他字段，可以为空字典 |
+
+**调用**
+
+```python
+result = client.CustomDomain.delete(domain_name=domain_name)
+print(result.request_id)
+print(result.api_metadata.status_code, result.api_metadata.request_id)
+```
+
+本操作的业务成功码为字符串 `"200"`。服务在 HTTP 200 正文中返回其他非空字符串业务码时，会抛出 `CloudApiError`，可读取 `error.status_code`、`error.code` 和 `error.request_id`。
+
+
+**实际输出**
+
+在杭州删除一次已查询为 404 的通配符域名，服务返回 HTTP 200，请求 ID 有值。删除后查询仍为 HTTP 404（`NotFound`）。
+
+## ResourceGroup
+
+### `ResourceGroup.change`
+
+**入参**
+
+| 入参 | Python 类型 | 填写条件 | 含义和取值 |
+| --- | --- | --- | --- |
+| `resource_type` | `str` | 必填 | 资源类型 |
+| `resource_id` | `str` | 必填 | 资源 ID |
+| `new_resource_group_id` | `str` | 必填 | 新资源组Id |
+
+**出参**　`ResourceGroupChangeResult`。
+
+| 出参字段 | Python 类型 | 返回情况 | 含义 |
+| --- | --- | --- | --- |
+| `result.request_id` | `str` | 可缺 | 请求 ID |
+| `result.api_metadata` | `ApiMetadata` | 必返 | 本次调用的响应信息 |
+| `result.api_metadata.status_code` | `int` | 必返 | HTTP 状态码 |
+| `result.api_metadata.headers` | `dict[str, str]` | 必返 | 已过滤敏感头的响应头字典 |
+| `result.api_metadata.request_id` | `str` | 可缺 | 服务返回的请求 ID |
+| `result.api_metadata.envelope_fields` | `Mapping[str, Any]` | 必返 | 空映射 |
+| `result.extra_fields` | `dict[str, Any]` | 必返 | 服务返回的其他字段，可以为空字典 |
+
+**调用**
+
+```python
+result = client.ResourceGroup.change(resource_type="Team", resource_id=team_id, new_resource_group_id=group_id)
+print(result.request_id)
+print(result.api_metadata.status_code, result.api_metadata.request_id)
+```
+
+**实际输出**
+
+在杭州将独立测试 Team 移入新资源组后，服务返回 HTTP 200，请求 ID 有值。随后通过 `Team.get_info` 查得 Team 的资源组 ID 已更新为请求的目标 ID。
+
+## Metrics
+
+### `Metrics.get_info`
+
+**入参**
+
+| 入参 | Python 类型 | 填写条件 | 含义和取值 |
+| --- | --- | --- | --- |
+| `team_id` | `str` | 非必填 | 按 Team 查询时填写。省略时查询当前账号。账号配额和 Team 配额须分别查询。 |
+| `template_id` | `str` | 非必填 | 要查询的模板 ID。请同时填写模板所属的 teamID。 |
+| `sandbox_plan` | `str` | 非必填 | 按沙箱版本查询沙箱数量。仅适用于 sandboxCount，可选 eco、std、pro、ent。 |
+| `group_by` | `list[str]` | 非必填 | 例如，按 teamID 分组可分别查看各 Team 的指标。可组合最多 4 个不同的分组键，可用键因指标而异。不填时返回查询范围的整体结果。 |
+| `metric_names` | `list[str]` | 必填 | 每次请求指定 1～16 个不同的指标名称。可选指标及适用范围见监控指标目录。 |
+| `sandbox_id` | `str` | 非必填 | 要查询的沙箱 ID。请同时填写所属的 teamID 和 templateID，并选择支持按沙箱查询的指标。 |
+| `period` | `int` | 必填 | 单点和时序查询均须填写。时序查询中表示相邻数据点的间隔，单位为秒。可选值为 60、300、900、1800、3600、86400。。格式 `int32` |
+| `time` | `str` | 非必填 | 单点查询的时刻，填写当前或过去的 UTC 时间，精确到秒。省略 time、startTime 和 endTime 时，查询当前时刻。 |
+| `start_time` | `str` | 非必填 | 时序查询的开始时间，包含此时刻。请按示例填写 UTC 时间，精确到秒，并同时填写 endTime。 |
+| `end_time` | `str` | 非必填 | 时序查询的结束时间，区间不含此时刻。使用 UTC 整秒时间，须晚于 startTime。一次最多查询 7 天。区间须包含至少一个按 period 对齐的时间点，且这些时间点不能晚于当前时间。 |
+
+**出参**　`MetricsGetResult`。
+
+| 出参字段 | Python 类型 | 返回情况 | 含义 |
+| --- | --- | --- | --- |
+| `result.request_id` | `str` | 可缺 | 请求 ID |
+| `result.code` | `str` | 可缺 | 结果码 |
+| `result.message` | `str` | 可缺 | 结果说明 |
+| `result.metric_data` | `RegionalMetricDataInfo` | 可缺 | 各指标的查询结果。以 QuotaRatio 结尾的指标返回 0～100 的百分数（Percent），例如 25 表示 25%。 |
+| `result.metric_data.period` | `int` | 必返 | 本次查询使用的数据点间隔，单位为秒。 |
+| `result.metric_data.time` | `str` | 可缺 | 查询的时刻。仅单点查询返回。 |
+| `result.metric_data.start_time` | `str` | 可缺 | 时序查询的开始时间，包含此时刻 |
+| `result.metric_data.end_time` | `str` | 可缺 | 时序查询的结束时间，区间不含此时刻 |
+| `result.metric_data.group_by` | `list[str]` | 必返 | 本次查询使用的分组键。不分组时为空数组。 |
+| `result.metric_data.results` | `list[RegionalMetricDataInfoResultsItem]` | 必返 | 每个请求指标对应一条结果。 |
+| `result.metric_data.results[].metric_name` | `str` | 必返 | 对应请求中的指标名称。 |
+| `result.metric_data.results[].unit` | `str` | 必返 | 指标值的单位，例如 Core 表示 CPU 核。 |
+| `result.metric_data.results[].series` | `list[RegionalMetricDataInfoResultsItemSeriesItem]` | 必返 | 该指标的各条时间序列。没有数据点时返回空数组。 |
+| `result.metric_data.results[].series[].dimensions` | `dict[str, str]` | 必返 | 这条序列对应的 Team、模板或其他分组值。 |
+| `result.metric_data.results[].series[].points` | `list[RegionalMetricDataInfoResultsItemSeriesItemPointsItem]` | 必返 | 按时间先后排列的数据点，只列出有指标值的时刻。 |
+| `result.metric_data.results[].series[].points[].timestamp` | `str` | 必返 | 指标值对应的时间，使用 UTC 整秒时间。 |
+| `result.metric_data.results[].series[].points[].value` | `int` 或 `float` | 必返 | 该时刻的指标值，单位见 unit。 |
+| `result.success` | `bool` | 可缺 | 服务返回的操作结果。 |
+| `result.http_status_code` | `int` | 可缺 | 服务正文记录的 HTTP 状态码。 |
+| `result.api_metadata` | `ApiMetadata` | 必返 | 本次调用的响应信息 |
+| `result.api_metadata.status_code` | `int` | 必返 | HTTP 状态码 |
+| `result.api_metadata.headers` | `dict[str, str]` | 必返 | 已过滤敏感头的响应头字典 |
+| `result.api_metadata.request_id` | `str` | 可缺 | 服务返回的请求 ID |
+| `result.api_metadata.envelope_fields` | `Mapping[str, Any]` | 必返 | 空映射 |
+| `result.extra_fields` | `dict[str, Any]` | 必返 | 服务返回的其他字段，可以为空字典 |
+
+**调用**
+
+```python
+result = client.Metrics.get_info(team_id=team_id, metric_names=["cpuUsedCores"], period=60)
+print(len(result.metric_data.results))
+print(result.api_metadata.status_code, result.api_metadata.request_id)
+```
+
+本操作的业务成功码为字符串 `"200"`。服务在 HTTP 200 正文中返回其他非空字符串业务码时，会抛出 `CloudApiError`，可读取 `error.status_code`、`error.code` 和 `error.request_id`。
+
+
+**实际输出**
+
+在杭州按一个 Team 查询 `cpuUsedCores`、设置 60 秒周期时，同步和异步调用均返回 HTTP 200，包含 1 个指标结果，请求 ID 有值。
+
+## ResourceUsage
+
+### `ResourceUsage.get_info`
+
+**入参**
+
+| 入参 | Python 类型 | 填写条件 | 含义和取值 |
+| --- | --- | --- | --- |
+| `team_id` | `str` | 非必填 | 按 Team 查询时填写。省略时查询当前账号。 |
+| `template_id` | `str` | 非必填 | 要查询的模板 ID。请同时填写模板所属的 teamID。 |
+| `snapshot_id` | `str` | 非必填 | 指定要查询历史用量的快照 ID。 |
+| `sandbox_plan` | `str` | 非必填 | 要查询的沙箱版本，可选 eco、std、pro、ent。 |
+| `group_by` | `list[str]` | 非必填 | 可按 teamID、templateID、snapshotID、sandboxPlan 的任意组合分组，各键只填一次。不填时按整个查询范围汇总。按 snapshotID 分组时，仅返回关联到快照的用量。 |
+| `usage_names` | `list[str]` | 必填 | 每次请求指定 1～8 个不同的用量项名称。可选用量项见资源用量指标目录。 |
+| `start_time` | `str` | 必填 | 查询的开始时间，包含此时刻。请填写 UTC 整点，例如 00:00 UTC。 |
+| `end_time` | `str` | 必填 | 查询的结束时间，区间不含此时刻。请填写 UTC 整点，最晚可填当前小时的起点。一次可查询最多 7 天，结束时间须晚于开始时间。 |
+| `granularity` | `str` | 必填 | 选 All 可查看整个查询区间的累计用量。选 Hour 按小时查看。选 Day 从 startTime 起每 24 小时汇总，最后一段可不足 24 小时。 |
+
+**出参**　`ResourceUsageGetResult`。
+
+| 出参字段 | Python 类型 | 返回情况 | 含义 |
+| --- | --- | --- | --- |
+| `result.request_id` | `str` | 可缺 | 请求 ID |
+| `result.code` | `str` | 可缺 | 结果码 |
+| `result.message` | `str` | 可缺 | 结果说明 |
+| `result.resource_usage` | `RegionalResourceUsageInfo` | 可缺 | 查询区间及各组的用量结果。 |
+| `result.resource_usage.start_time` | `str` | 必返 | 请求区间的起点，包含该时刻 |
+| `result.resource_usage.end_time` | `str` | 必返 | 请求区间的终点，不包含该时刻 |
+| `result.resource_usage.granularity` | `str` | 必返 | 本次查询使用的汇总粒度，取值为 All、Hour 或 Day。 |
+| `result.resource_usage.group_by` | `list[str]` | 必返 | 本次查询使用的分组键。不分组时为空数组。 |
+| `result.resource_usage.groups` | `list[RegionalResourceUsageInfoGroupsItem]` | 必返 | 各分组的用量。不分组时汇总整个查询范围。没有匹配分组时返回空数组。 |
+| `result.resource_usage.groups[].dimensions` | `dict[str, str]` | 必返 | 本组用量对应的 Team、模板、快照或沙箱版本 |
+| `result.resource_usage.groups[].items` | `list[RegionalResourceUsageInfoGroupsItemItemsItem]` | 必返 | 每个请求用量项在本组中的查询结果。 |
+| `result.resource_usage.groups[].items[].usage_name` | `str` | 必返 | 请求中指定的用量项名称。 |
+| `result.resource_usage.groups[].items[].unit` | `str` | 必返 | 用量单位。CPU 为 CoreSecond（核秒），内存和磁盘为 GiBSecond（GiB 秒） |
+| `result.resource_usage.groups[].items[].total` | `int` 或 `float` | 可缺 | 整个查询区间的累计用量，可省略。零表示累计用量为零 |
+| `result.resource_usage.groups[].items[].buckets` | `list[RegionalResourceUsageInfoGroupsItemItemsItemBucketsItem]` | 可缺 | 按时间顺序返回有用量数据的小时或日分段。无可用分段时返回空数组。granularity 为 All 时省略。 |
+| `result.resource_usage.groups[].items[].buckets[].start_time` | `str` | 必返 | 这段用量统计的开始时间，包含此时刻 |
+| `result.resource_usage.groups[].items[].buckets[].end_time` | `str` | 必返 | 这段用量统计的结束时间，区间不含此时刻 |
+| `result.resource_usage.groups[].items[].buckets[].quantity` | `int` 或 `float` | 必返 | 这段时间内的累计用量，单位见 unit。 |
+| `result.success` | `bool` | 可缺 | 服务返回的操作结果。 |
+| `result.http_status_code` | `int` | 可缺 | 服务正文记录的 HTTP 状态码。 |
+| `result.api_metadata` | `ApiMetadata` | 必返 | 本次调用的响应信息 |
+| `result.api_metadata.status_code` | `int` | 必返 | HTTP 状态码 |
+| `result.api_metadata.headers` | `dict[str, str]` | 必返 | 已过滤敏感头的响应头字典 |
+| `result.api_metadata.request_id` | `str` | 可缺 | 服务返回的请求 ID |
+| `result.api_metadata.envelope_fields` | `Mapping[str, Any]` | 必返 | 空映射 |
+| `result.extra_fields` | `dict[str, Any]` | 必返 | 服务返回的其他字段，可以为空字典 |
+
+**调用**
+
+```python
+result = client.ResourceUsage.get_info(team_id=team_id, usage_names=["activeVCPU"], start_time=start_time, end_time=end_time, granularity="Hour")
+print(len(result.resource_usage.groups))
+print(result.api_metadata.status_code, result.api_metadata.request_id)
+```
+
+本操作的业务成功码为字符串 `"200"`。服务在 HTTP 200 正文中返回其他非空字符串业务码时，会抛出 `CloudApiError`，可读取 `error.status_code`、`error.code` 和 `error.request_id`。
+
+
+**实际输出**
+
+在杭州按一个 Team 查询最近两个已结束的 UTC 整点小时，指定 `activeVCPU` 和 `Hour` 时，同步和异步调用均返回 HTTP 200。该时段有 0 个用量分组，请求 ID 有值。
+
 ## Sandbox 数据方法
 
 下列示例中的 `sb` 由 `client.Sandbox.create()` 或 `connect()` 返回。异步实例使用 `client.AsyncSandbox`。命令、文件和终端操作使用 `await`。`get_host`、`download_url`、`upload_url` 在两种实例上都直接返回字符串。
@@ -4983,6 +5387,8 @@ True
 
 ## 嵌套输入字段
 
+域名方法的 `cert_config` 有 `cert_name`、`certificate`、`private_key` 三个可选字符串字段。域名的 `tls_config` 有可选字符串 `min_version`、`max_version` 以及可选字符串列表 `cipher_suites`。更新域名时，只有实际传入的配置会被替换。
+
 配置字典的字段与取值列在对应方法的入参表。
 
 | 配置 | 方法 |
@@ -4992,3 +5398,73 @@ True
 | API Key 的地址规则和授权策略 | [创建 API Key](#apikeycreate)、[更新 API Key](#apikeyupdate) |
 | 卷的存储和挂载配置 | [创建卷](#volumecreate)、[更新卷](#volumeupdate) |
 | 快照资源标签 | [创建快照](#snapshotcreate) |
+
+## MCP 网关、实例指标和本地辅助方法
+
+### `sb.get_mcp_url`
+
+**入参**
+
+从已连接的实例直接调用，无需参数。
+
+**出参**　返回字符串，包含实例的 HTTPS 业务域名、50005 端口路由和 `/mcp`。模板须在该端口运行兼容网关。受保护的业务端口还需实例的流量凭据。
+
+```python
+url = sb.get_mcp_url()
+print(url == f"https://{sb.get_host(50005)}/mcp")
+```
+
+实际输出为 `True`。异步实例也可直接读取 URL。
+
+### `sb.get_mcp_token`
+
+**入参**
+
+从已连接的实例直接调用，无需参数。异步调用使用 `await sb.get_mcp_token()`。
+
+**出参**　通过 envd 以 root 读取网关的 `/etc/mcp-gateway/.token`，保留文件内容。实例会缓存非空值。缺少该文件时会抛出 `FileNotFoundException`。模型凭据和 Team API Key 各有自己的认证用途。
+
+```python
+token = sb.get_mcp_token()
+print(bool(token))
+```
+
+在带令牌文件的实例上，实际输出为 `True`。杭州受保护实例上的测试网关使用此令牌完成了初始化、列出工具和调用工具。网关拒绝错误的 Bearer 令牌时返回 401，平台拒绝缺少流量令牌的请求时返回 403。
+
+### `sb.get_metrics`
+
+**入参**
+
+| 入参 | Python 类型 | 填写条件 | 含义和取值 |
+| --- | --- | --- | --- |
+| `sandbox_id` | `str` | 必填 | 按 ID 调用时填写。 `client.Sandbox.get_metrics(sandbox_id, ...)` 指定目标。实例方法使用已连接实例的 ID。 |
+| `start`、`end` | `datetime` | 非必填 | 查询起止时间，发送 Unix 整秒。可以只指定一个时间。 |
+| `api_key`、`domain`、`api_url` | `str` | 非必填 | Team API Key、地域域名、指标 API 地址。显式 URL 优先，更换地址需使用该端点的凭据。 |
+| `headers`、`api_headers` | `dict[str, str]` | 非必填 | 额外请求头，同名时 `api_headers` 优先。 |
+| `request_timeout`、`retries` | `float`、`int` | 非必填 | 请求时限以秒计，0 取消该时限。限流响应有有效 Retry-After 时按重试上限等待，传 0 禁用重试。 |
+| `debug`、`validate_api_key` | `bool` | 非必填 | debug 模式返回空列表。上游已停用 API Key 格式校验，保留该选项。 |
+| `proxy`、`sandbox_url` | HTTPX 代理配置、`str` | 非必填 | 代理用于指标请求，`sandbox_url` 是实例数据地址选项。指标由 Team 服务返回。 |
+
+**出参**　返回 `list[SandboxMetrics]`。每项含 `timestamp`、`cpu_count`、`cpu_used_pct`、`mem_used`、`mem_total`、`mem_cache`、`disk_used`、`disk_total`。内存和磁盘数值以字节计。服务可能返回空列表，分钟采样的磁盘和页缓存字段以地域服务提供的值为准。
+
+```python
+from datetime import datetime, timedelta, timezone
+now = datetime.now(timezone.utc)
+samples = sb.get_metrics(start=now - timedelta(minutes=20), end=now)
+print(any(point.cpu_count > 0 and point.mem_total > 0 for point in samples))
+```
+
+杭州已有采样的实例实际输出为 `True`。查询已终止实例可用 `client.Sandbox.get_metrics(sandbox_id, start=..., end=...)`，异步入口为 `client.AsyncSandbox.get_metrics`。此操作使用实例所在地域的 Team API Key。可以显式传 `api_key` 或为该地域设置 `E2B_API_KEY`。实例入口要求已确认 envd 0.1.5 或更高版本。
+
+### 文件详情与就绪命令
+
+`EntryInfo.from_dict(payload)` 从已有文件详情创建类型化对象。字典包括 `name`、`path`、`type`、`size`、`mode`、`permissions`、`owner`、`group`、`modified_time` 和可选的 `metadata`、`symlink_target`。时间可用带时区的 datetime 或 RFC 3339 字符串，JSON 也可使用 `modifiedTime`、`symlinkTarget`。上传回执用 `WriteInfo.from_dict`。传入字符串构造 `ReadyCmd`，用 `get_cmd()` 取得模板就绪命令。
+
+```python
+from agent_sandbox_sdk import EntryInfo, ReadyCmd
+entry = EntryInfo.from_dict(dict(name="a", path="/a", type="file", size=3, mode=420,
+    permissions="rw-r--r--", owner="user", group="user", modified_time="2026-12-11T12:00:00Z"))
+print(entry.size, ReadyCmd("test -f /a").get_cmd())
+```
+
+输出为 `3 test -f /a`。

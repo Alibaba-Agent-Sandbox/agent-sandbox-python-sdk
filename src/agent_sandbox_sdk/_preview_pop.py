@@ -10,7 +10,7 @@ from types import MappingProxyType
 
 from . import _models as models
 from ._common import UNSET
-from ._control import CloudResponseContractError, _expanded, native_payload, preview_model
+from ._control import _typed, CloudResponseContractError, _expanded, native_payload, preview_model
 from ._native_schema import OPERATIONS as NATIVE
 from ._schema_data import OPERATIONS
 from ._transport import PreviewUnsupportedError
@@ -81,6 +81,8 @@ def _numbered_page(action, options, values, endpoint):
 
 
 def _request_options(action, options, endpoint):
+    if OPERATIONS[action].get("api_version"):
+        return action, options, None
     native = _ACTIONS.get(action, action)
     supplied_body = options["body"]
     team = options["path"].get("teamId")
@@ -240,8 +242,10 @@ def _guard_scope(action, options, payload, metadata):
 
 def _finish(action, options, native, request, page_prefix, response):
     metadata, payload = native_payload(native, response)
-    _guard_scope(action, options, payload, metadata)
     response_type, shape = next(iter(OPERATIONS[action]["responses"].values()))
+    if OPERATIONS[action].get("api_version"):
+        return _typed(getattr(models, response_type), payload, metadata, top_level=True)
+    _guard_scope(action, options, payload, metadata)
     data = _response_fields(payload, shape, metadata)
     if "apiKey" in data:
         # Some older gateways put the verified key's network rules on its envelope.

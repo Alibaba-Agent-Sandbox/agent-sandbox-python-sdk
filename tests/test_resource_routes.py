@@ -237,7 +237,8 @@ def test_contract_cases_cover_the_public_cloud_methods_and_instance_bindings(gat
     expected = {case["resource_method"] for case in CASES}
     assert len(expected) == len(CASES) == len(CASES_BY_ACTION)
     expected_bound = {CASES_BY_ACTION[action]["resource_method"].split(".")[1] for action in INSTANCE_OPERATIONS}
-    helpers = {"Sandbox": {"is_running", "get_host", "download_url", "upload_url"}, "Template": {"from_image"}}
+    helpers = {"Sandbox": {"is_running", "get_host", "download_url", "upload_url",
+                         "get_mcp_url", "get_mcp_token", "get_metrics"}, "Template": {"from_image"}}
     for prefix in ("", "Async"):
         actual = set()
         for name, cls in vars(client).items():
@@ -266,12 +267,11 @@ def test_contract_cases_cover_the_public_cloud_methods_and_instance_bindings(gat
         assert actual == expected
 
 
-def test_pop_only_resources_are_absent_from_public_sdk(gateway):
+def test_regional_resources_are_bound_on_the_public_client(gateway):
     client, _, _ = gateway
     annotations = inspect.get_annotations(AgentSandbox)
-    for resource in ("CustomDomain", "ResourceGroup", "ResourceTag", "Metrics", "ResourceUsage"):
+    for resource in ("CustomDomain", "ResourceGroup", "Metrics", "ResourceUsage"):
         for prefix in ("", "Async"):
-            assert not hasattr(client, prefix + resource)
-            assert prefix + resource not in annotations
-    for name in ("CustomDomainCertConfig", "CustomDomainInfo", "MetricDataQueryResult", "ResourceUsageInfo"):
-        assert not hasattr(models, name)
+            assert hasattr(client, prefix + resource)
+            assert prefix + resource in annotations
+    assert not hasattr(client, "ResourceTag")

@@ -367,7 +367,8 @@ def _typed(typ, value, metadata, *, top_level=False):
 
 def native_payload(action, response):
     status, headers, payload = response
-    op = _native_schema.OPERATIONS[action]
+    regional = bool(OPERATIONS.get(action, {}).get("api_version"))
+    op = (OPERATIONS if regional else _native_schema.OPERATIONS)[action]
     metadata = _metadata(status, headers, payload)
     obj = payload if isinstance(payload, Mapping) else {}
     code = obj.get("code", obj.get("Code", UNSET))
@@ -378,9 +379,11 @@ def native_payload(action, response):
     envelope_fields = (success_shape or {}).get("properties", {})
     embedded_status = obj.get("httpStatusCode")
     refused = obj.get("success") is False or (type(embedded_status) is int and 400 <= embedded_status <= 599)
-    if not 200 <= status < 300 or refused or (
-        success_code and code is not UNSET and code != success_code
-    ):
+    bad_code = bool(success_code and code is not UNSET and code != success_code)
+    if regional:
+        refused = "success" in envelope_fields and refused
+        bad_code = bad_code and isinstance(code, str) and bool(code)
+    if not 200 <= status < 300 or refused or bad_code:
         raise CloudApiError(status_code=status, code=code, message=obj.get("message", obj.get("Message", "")),
                             request_id=metadata.request_id, headers=headers, details=obj.get("details", obj.get("Details", UNSET)),
                             access_denied_detail=obj.get("accessDeniedDetail", obj.get("AccessDeniedDetail", UNSET)))
@@ -391,7 +394,7 @@ def native_payload(action, response):
         validation = {**payload, "requestId": metadata.request_id}
         if "requestId" in payload:
             payload = validation
-    failure = _violation(action, schema_status, validation, native=True)
+    failure = _violation(action, schema_status, validation, native=not regional)
     if failure:
         raise CloudResponseContractError(failure[0], metadata)
     return metadata, payload

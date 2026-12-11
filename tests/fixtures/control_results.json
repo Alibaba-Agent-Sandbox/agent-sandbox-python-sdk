@@ -410,5 +410,282 @@
     },
     "items": "sandboxes"
   },
-  "AppendedMounts": {"payload": null, "fields": {"api_metadata.request_id": "header-request"}}
+  "AppendedMounts": {"payload": null, "fields": {"api_metadata.request_id": "header-request"}},
+  "ListCustomDomains": {
+    "payload": {
+      "code": "200",
+      "message": "ok",
+      "requestId": "body-request",
+      "customDomains": [
+        {
+          "domainName": "sample.example.com",
+          "description": "sample",
+          "createdAt": 5,
+          "updatedAt": 6,
+          "tlsConfig": {
+            "maxVersion": "TLSv1.3",
+            "minVersion": "TLSv1.2",
+            "cipherSuites": [
+              "cipher"
+            ]
+          },
+          "certConfig": {
+            "certName": "local",
+            "certificate": "public-test-data"
+          }
+        }
+      ],
+      "total": 2,
+      "hasMore": false,
+      "nextOffset": 0,
+      "maxResults": 8,
+      "pageNumber": 2,
+      "pageSize": 1,
+      "success": true,
+      "httpStatusCode": 200
+    },
+    "fields": {
+      "code": "200",
+      "message": "ok",
+      "request_id": "body-request",
+      "custom_domains.0.domain_name": "sample.example.com",
+      "custom_domains.0.description": "sample",
+      "custom_domains.0.created_at": 5,
+      "custom_domains.0.updated_at": 6,
+      "custom_domains.0.tls_config.max_version": "TLSv1.3",
+      "custom_domains.0.tls_config.min_version": "TLSv1.2",
+      "custom_domains.0.tls_config.cipher_suites.0": "cipher",
+      "custom_domains.0.cert_config.cert_name": "local",
+      "custom_domains.0.cert_config.certificate": "public-test-data",
+      "total": 2,
+      "has_more": false,
+      "next_offset": 0,
+      "max_results": 8,
+      "page_number": 2,
+      "page_size": 1,
+      "success": true,
+      "http_status_code": 200
+    },
+    "items": "custom_domains"
+  },
+  "CreateCustomDomain": {
+    "payload": {
+      "domainName": "sample.example.com",
+      "description": "sample",
+      "createdAt": 5,
+      "updatedAt": 6,
+      "tlsConfig": {
+        "maxVersion": "TLSv1.3",
+        "minVersion": "TLSv1.2",
+        "cipherSuites": [
+          "cipher"
+        ]
+      },
+      "certConfig": {
+        "certName": "local",
+        "certificate": "public-test-data"
+      }
+    },
+    "fields": {
+      "domain_name": "sample.example.com",
+      "description": "sample",
+      "created_at": 5,
+      "updated_at": 6,
+      "tls_config.max_version": "TLSv1.3",
+      "tls_config.min_version": "TLSv1.2",
+      "tls_config.cipher_suites.0": "cipher",
+      "cert_config.cert_name": "local",
+      "cert_config.certificate": "public-test-data"
+    }
+  },
+  "GetCustomDomain": {
+    "payload": {
+      "domainName": "sample.example.com",
+      "description": "sample",
+      "createdAt": 5,
+      "updatedAt": 6,
+      "tlsConfig": {
+        "maxVersion": "TLSv1.3",
+        "minVersion": "TLSv1.2",
+        "cipherSuites": [
+          "cipher"
+        ]
+      },
+      "certConfig": {
+        "certName": "local",
+        "certificate": "public-test-data"
+      }
+    },
+    "fields": {
+      "domain_name": "sample.example.com",
+      "description": "sample",
+      "created_at": 5,
+      "updated_at": 6,
+      "tls_config.max_version": "TLSv1.3",
+      "tls_config.min_version": "TLSv1.2",
+      "tls_config.cipher_suites.0": "cipher",
+      "cert_config.cert_name": "local",
+      "cert_config.certificate": "public-test-data"
+    }
+  },
+  "UpdateCustomDomain": {
+    "payload": {
+      "domainName": "sample.example.com",
+      "description": "sample",
+      "createdAt": 5,
+      "updatedAt": 6,
+      "tlsConfig": {
+        "maxVersion": "TLSv1.3",
+        "minVersion": "TLSv1.2",
+        "cipherSuites": [
+          "cipher"
+        ]
+      },
+      "certConfig": {
+        "certName": "local",
+        "certificate": "public-test-data"
+      }
+    },
+    "fields": {
+      "domain_name": "sample.example.com",
+      "description": "sample",
+      "created_at": 5,
+      "updated_at": 6,
+      "tls_config.max_version": "TLSv1.3",
+      "tls_config.min_version": "TLSv1.2",
+      "tls_config.cipher_suites.0": "cipher",
+      "cert_config.cert_name": "local",
+      "cert_config.certificate": "public-test-data"
+    }
+  },
+  "DeleteCustomDomain": {
+    "payload": {
+      "code": "200",
+      "message": "ok",
+      "requestId": "body-request"
+    },
+    "fields": {
+      "code": "200",
+      "message": "ok",
+      "request_id": "body-request"
+    }
+  },
+  "ChangeResourceGroup": {
+    "payload": {
+      "requestId": "body-request"
+    },
+    "fields": {
+      "request_id": "body-request"
+    }
+  },
+  "GetMetricData": {
+    "payload": {
+      "code": "200",
+      "message": "ok",
+      "requestId": "body-request",
+      "success": true,
+      "httpStatusCode": 200,
+      "metricData": {
+        "period": 60,
+        "time": "2026-12-01T00:00:00Z",
+        "groupBy": [
+          "teamID"
+        ],
+        "startTime": "2026-12-01T00:00:00Z",
+        "endTime": "2026-12-01T00:02:00Z",
+        "results": [
+          {
+            "metricName": "cpuUsedCores",
+            "unit": "Core",
+            "series": [
+              {
+                "dimensions": {
+                  "teamID": "t"
+                },
+                "points": [
+                  {
+                    "timestamp": "2026-12-01T00:00:00Z",
+                    "value": 0.25
+                  }
+                ]
+              }
+            ]
+          }
+        ]
+      }
+    },
+    "fields": {
+      "code": "200",
+      "message": "ok",
+      "request_id": "body-request",
+      "success": true,
+      "http_status_code": 200,
+      "metric_data.period": 60,
+      "metric_data.time": "2026-12-01T00:00:00Z",
+      "metric_data.group_by.0": "teamID",
+      "metric_data.start_time": "2026-12-01T00:00:00Z",
+      "metric_data.end_time": "2026-12-01T00:02:00Z",
+      "metric_data.results.0.metric_name": "cpuUsedCores",
+      "metric_data.results.0.unit": "Core",
+      "metric_data.results.0.series.0.dimensions.teamID": "t",
+      "metric_data.results.0.series.0.points.0.timestamp": "2026-12-01T00:00:00Z",
+      "metric_data.results.0.series.0.points.0.value": 0.25
+    }
+  },
+  "GetResourceUsage": {
+    "payload": {
+      "code": "200",
+      "message": "ok",
+      "requestId": "body-request",
+      "success": true,
+      "httpStatusCode": 200,
+      "resourceUsage": {
+        "startTime": "2026-12-01T00:00:00Z",
+        "endTime": "2026-12-01T01:00:00Z",
+        "granularity": "Hour",
+        "groupBy": [
+          "teamID"
+        ],
+        "groups": [
+          {
+            "dimensions": {
+              "teamID": "t"
+            },
+            "items": [
+              {
+                "usageName": "vCpuSeconds",
+                "unit": "seconds",
+                "total": 2.125,
+                "buckets": [
+                  {
+                    "startTime": "2026-12-01T00:00:00Z",
+                    "endTime": "2026-12-01T01:00:00Z",
+                    "quantity": 2.125
+                  }
+                ]
+              }
+            ]
+          }
+        ]
+      }
+    },
+    "fields": {
+      "code": "200",
+      "message": "ok",
+      "request_id": "body-request",
+      "success": true,
+      "http_status_code": 200,
+      "resource_usage.start_time": "2026-12-01T00:00:00Z",
+      "resource_usage.end_time": "2026-12-01T01:00:00Z",
+      "resource_usage.granularity": "Hour",
+      "resource_usage.group_by.0": "teamID",
+      "resource_usage.groups.0.dimensions.teamID": "t",
+      "resource_usage.groups.0.items.0.usage_name": "vCpuSeconds",
+      "resource_usage.groups.0.items.0.unit": "seconds",
+      "resource_usage.groups.0.items.0.total": 2.125,
+      "resource_usage.groups.0.items.0.buckets.0.start_time": "2026-12-01T00:00:00Z",
+      "resource_usage.groups.0.items.0.buckets.0.end_time": "2026-12-01T01:00:00Z",
+      "resource_usage.groups.0.items.0.buckets.0.quantity": 2.125
+    }
+  }
 }

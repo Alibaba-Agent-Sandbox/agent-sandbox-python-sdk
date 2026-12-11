@@ -4,6 +4,7 @@ from typing import Any, Coroutine, Dict, Generic, List, Literal, Optional, Proto
 from typing_extensions import Self
 from alibabacloud_credentials.client import Client as CredentialClient  # type: ignore[import-untyped]
 from . import _resources as resources
+from .api_client import ApiClient
 from ._common import UnsetType
 from ._data import AsyncSandboxData, SandboxData
 from ._models import (
@@ -112,6 +113,14 @@ class AgentSandbox:
     AsyncSandbox: type[AsyncSandbox]
     Template: type[_Template]
     AsyncTemplate: type[_AsyncTemplate]
+    CustomDomain: type[resources.CustomDomain]
+    AsyncCustomDomain: type[resources.AsyncCustomDomain]
+    ResourceGroup: type[resources.ResourceGroup]
+    AsyncResourceGroup: type[resources.AsyncResourceGroup]
+    Metrics: type[resources.Metrics]
+    AsyncMetrics: type[resources.AsyncMetrics]
+    ResourceUsage: type[resources.ResourceUsage]
+    AsyncResourceUsage: type[resources.AsyncResourceUsage]
     Team: type[resources.Team]
     AsyncTeam: type[resources.AsyncTeam]
     ApiKey: type[resources.ApiKey]
@@ -122,4 +131,4 @@ class AgentSandbox:
     AsyncVolume: type[resources.AsyncVolume]
     Snapshot: type[resources.Snapshot]
     AsyncSnapshot: type[resources.AsyncSnapshot]
-    def __init__(self, *, endpoint: str, credential: Optional[CredentialClient]=..., request_timeout: Optional[float]=..., api_headers: Optional[dict[str, str]]=..., proxy: Optional[str]=..., logger: Optional[Logger]=..., retries: int=..., api_key: Optional[str]=..., api_key_team_id: Optional[str]=..., sandbox_endpoint: Optional[str]=..., create_api_key_if_missing: bool=...) -> None: ...
+    def __init__(self, *, endpoint: str, credential: Optional[CredentialClient]=..., request_timeout: Optional[float]=..., api_headers: Optional[dict[str, str]]=..., api_client: Optional[ApiClient]=..., proxy: Optional[str]=..., logger: Optional[Logger]=..., retries: int=..., api_key: Optional[str]=..., api_key_team_id: Optional[str]=..., sandbox_endpoint: Optional[str]=..., create_api_key_if_missing: bool=...) -> None: ...

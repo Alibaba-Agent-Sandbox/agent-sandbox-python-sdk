@@ -277,6 +277,7 @@ class CurrentSandboxApi:
         if endpoint is None and match and cloud.scheme == "https" and cloud.port is None:
             endpoint = f"https://api.{match[1]}.e2b.fc.aliyuncs.com"
         self._connection_defaults = owner._connection_defaults
+        self._transport = owner._transport
         self.endpoint = _endpoint_url(endpoint) if endpoint is not None else None
         self._region = None
         if self.endpoint is not None and self.endpoint.scheme == "https" and self.endpoint.port is None:
@@ -320,9 +321,13 @@ class CurrentSandboxApi:
 
     def send_prepared(self, cls, action, options, request, timeout):
         def send(limit):
+            prepared = httpx.Request(**request)
+            client = self._transport._configured_client(prepared, limit)
+            if client is not None:
+                return _result(client.send(prepared, auth=None, follow_redirects=False))
             with httpx.Client(timeout=_client_timeout(limit), follow_redirects=False,
                     **http_options(self._connection_defaults)) as client:
-                return _result(client.send(httpx.Request(**request)))
+                return _result(client.send(prepared))
 
         response = send_control(action, options["request_timeout"], send)
         return self._finish(cls, action, options, response)
@@ -334,9 +339,13 @@ class CurrentSandboxApi:
 
     async def send_prepared_async(self, cls, action, options, request, timeout):
         async def send(limit):
+            prepared = httpx.Request(**request)
+            client = self._transport._configured_client(prepared, limit, asynchronous=True)
+            if client is not None:
+                return _result(await client.send(prepared, auth=None, follow_redirects=False))
             async with httpx.AsyncClient(timeout=_client_timeout(limit), follow_redirects=False,
                     **http_options(self._connection_defaults, asynchronous=True)) as client:
-                return _result(await client.send(httpx.Request(**request)))
+                return _result(await client.send(prepared))
 
         response = await send_control_async(action, options["request_timeout"], send)
         return self._finish(cls, action, options, response)
