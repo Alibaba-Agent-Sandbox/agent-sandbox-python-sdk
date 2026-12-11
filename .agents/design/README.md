@@ -7,4 +7,4 @@
 
 查当前 preview 的可用参数和返回值，请看[方法手册](../../docs/preview-methods.md)。设计稿的编写与归档参见[维护约定](AGENTS.md)。
 
-作者的设计工作区保留 `Python-SDK统一E2B风格设计.md` 原稿，以及历史备选 `Python-SDK融合规范.md`、`Python-SDK目标OpenAPI直连设计.md` 和 `SDK能力选择对照表.md`。preview 当前公开的 37 个控制方法见[接口范围](../../specs/README.md)。
+作者的设计工作区保留 `Python-SDK统一E2B风格设计.md` 原稿，以及历史备选 `Python-SDK融合规范.md`、`Python-SDK目标OpenAPI直连设计.md` 和 `SDK能力选择对照表.md`。preview 的控制方法见[接口范围](../../specs/README.md)。
