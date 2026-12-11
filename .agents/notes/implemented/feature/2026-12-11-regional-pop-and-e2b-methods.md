@@ -22,7 +22,7 @@ A direct E2B fork invokes a regional route that returned 404. Creating and retai
 
 ## Dependencies
 
-The SDK builds usable derived HTTP client views and a working file-detail constructor. These differ from the pinned Python upstream's TypeError for the same calls. Go uses a concurrent HTTP client for both Python getter/setter pairs. Direct E2B fork still requires its upstream service operation. Snapshot creation has a separate cloud resource and receipt.
+The SDK builds usable derived HTTP client views and a working file-detail constructor. On forwarded HTTP requests an explicitly supplied origin header takes precedence over a proxy header with the same name. The pinned E2B metrics transport can expose the proxy value to the origin. Proxy-only headers are marked for consumption by a conforming intermediary. These differ from the pinned Python upstream's TypeError for the same calls. Go uses a concurrent HTTP client for both Python getter/setter pairs. Direct E2B fork still requires its upstream service operation. Snapshot creation has a separate cloud resource and receipt.
 
 ## Test Strategy
 
