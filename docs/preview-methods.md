@@ -130,7 +130,7 @@ except CloudApiError as exc:
 
 ### 错误类型
 
-服务错误使用 `CloudApiError` 读取 `status_code`、`code` 和 `request_id`。响应缺少必须字段时，可从 `CloudResponseContractError.field_path` 获取字段位置。请求发送前发生的参数错误没有服务请求 ID。[读取公共响应信息](#读取请求-id-和公共响应信息)
+服务错误的 `exc.code` 保留响应正文中的业务码类型。数字按数值读取，字符串按字符串读取，省略时为 `UNSET`。HTTP 状态码单独从 `exc.status_code` 读取。用 `exc.request_id` 读取本次失败请求的 ID。响应缺少必须字段时，可从 `CloudResponseContractError.field_path` 获取字段位置。请求发送前发生的参数错误没有服务请求 ID。[读取公共响应信息](#读取请求-id-和公共响应信息)
 
 ## Sandbox
 
@@ -521,6 +521,7 @@ print({"response_type": type(info).__name__,
 | `info.disk_size` | `int` | 始终为 `UNSET` | 磁盘容量，单位 MB。 |
 | `info.metadata` | `dict[str, str]` | 始终为 `UNSET` | 自定义元数据，键和值均为字符串。 |
 | `info.network` | `SandboxNetworkInfo` | 始终为 `UNSET` | 实例网络设置。 |
+| `info.volume_mounts` | `list[SandboxVolumeMountInfo]` | HTTP 204 时为 `UNSET` | 实例挂载的卷与目录。 |
 | `info.resource_tags` | `list[ResourceTagInfo]` | 始终为 `UNSET` | 云资源标签。 |
 | `info.on_timeout` | `str` | 始终为 `UNSET` | 达到超时限制时执行的操作，如 `kill`（终止）或 `pause`（暂停）。 |
 | `info.auto_resume` | `bool` | 始终为 `UNSET` | 是否允许访问流量自动恢复已完整暂停的实例。 |
@@ -568,21 +569,30 @@ print({"response_type": type(result).__name__,
 
 **出参**　`OperationSuccessResult`。成功的空正文响应可用 `dict(result)` 读取。用 `result.api_metadata.status_code`、`result.request_id` 读取本次追加的 HTTP 状态和请求 ID。服务错误使用 `exc.request_id`、`exc.details`。
 
+
+| 出参字段 | Python 类型 | 返回情况 | 含义 |
+| --- | --- | --- | --- |
+| `result.code` | `str / None` | 可缺 | 正文提供的业务结果码 |
+| `result.message` | `str / None` | 可缺 | 正文提供的结果说明 |
+| `result.request_id` | `str / None` | 可缺 | 本次服务请求 ID，可来自正文或响应头 |
+| `result.api_metadata` | `ApiMetadata` | 必返 | 本次响应的状态码、请求 ID 和响应头 |
+| `result.extra_fields` | `dict[str, Any]` | 可为空 | 正文中的额外服务字段 |
+
 **调用**
 
 ```python
 try:
     result = sb.append_mounts(named_volume_mounts=[{"name": volume_name, "path": mount_path}])
 except CloudApiError as exc:
-    print(exc.status_code, bool(exc.request_id))
+    print(exc.status_code, exc.code, bool(exc.request_id))
 else:
     print(result.api_metadata.status_code, result.api_metadata.request_id)
 ```
 
-当实例缺少所请求 OSS 存储所需的执行角色时，这次调用返回了下面的状态和请求 ID 可用性。请给实例配置可访问相应存储的执行角色后再追加。
+当实例缺少所请求 OSS 存储所需的执行角色时，这次调用返回了下面的 HTTP 状态、业务码和请求 ID 可用性。请给实例配置可访问相应存储的执行角色后再追加。
 
 ```text
-409 True
+409 409 True
 ```
 
 ### `Sandbox.pause`
@@ -846,6 +856,7 @@ CloudApiError 503 503
 | `build_config["envd_inject"]["enabled"]` | `bool` | 必填 | 仅在填写 `envd_inject` 时必填。是否向普通模板注入 envd，可显式传 `False` |
 | `resource_tags` | `list[CreateTemplateResourceTagsItem]` | 非必填 | 多规格模板最多 18 个自定义标签，`abx-profile-set`、`abx-profile-sizes` 为保留键 |
 | `template_type` | `'default' / 'layer'` | 非必填 | 默认 `"default"`，创建普通模板。传 `"layer"` 创建 Layer 模板，账号未开通 Layer 时返回 403 |
+| `qos` | `None` | 非必填 | 普通模板省略此参数。创建 Layer 时可显式传 `None`，请求不设置套餐。 |
 | `request_timeout` | `float / None` | 非必填 | 本次请求的超时秒数 |
 | `api_headers` | `dict[str, str] / None` | 非必填 | 附加请求头 |
 
@@ -3135,6 +3146,12 @@ root = "/tmp/sdk-acceptance-" + secrets.token_hex(8)
 sb.files.make_dir(root)
 ```
 
+### 参数和返回对象
+
+需要指定实例内用户时传 `user="guest"`。在 envd 0.4.0 之前，省略用户时客户端使用默认用户名，显式传 `user=""` 会省略用户名。从 0.4.0 起，未指定用户由实例决定。
+
+命令返回 `CommandResult` 或后台句柄。读文件可选择文本、字节或需要关闭的流，单项写入取得 `WriteInfo`。目录列表和单个文件详情使用 `EntryInfo`。各方法的表格列出可传参数、对应类型和返回字段。
+
 <a id="sb-is_running"></a>
 
 ### `sb.is_running`
@@ -3379,7 +3396,7 @@ None
 | `background` | `bool / None` | 非必填 | `True` 表示后台运行。默认 `None` |
 | `envs` | `dict[str, str] / None` | 非必填 | 环境变量名与值。默认 `None` |
 | `user` | `str / None` | 非必填 | 实例中的用户名。默认 `None` |
-| `cwd` | `str / None` | 非必填 | 进程在实例中的工作目录。默认 `None` |
+| `cwd` | `str / None` | 非必填 | 实例内的工作目录。传 `None` 或省略时不发送，`""` 按空字符串发送，`"/tmp"` 指定目录 |
 | `on_stdout` | `Callable[[str], None / Awaitable[None]] / None` | 非必填 | 每次收到标准输出文本时调用。异步调用还接受返回 `Awaitable[None]` 的回调。默认 `None` |
 | `on_stderr` | `Callable[[str], None / Awaitable[None]] / None` | 非必填 | 每次收到标准错误文本时调用。异步调用还接受返回 `Awaitable[None]` 的回调。默认 `None` |
 | `stdin` | `bool / None` | 非必填 | 以 `True` 启用标准输入。默认 `None` |
@@ -3525,7 +3542,7 @@ None
 | --- | --- | --- | --- |
 | `size` | `PtySize` | 必填 | 终端尺寸，`PtySize(rows=行数, cols=列数)` |
 | `user` | `str / None` | 非必填 | 实例中的用户名。默认 `None` |
-| `cwd` | `str / None` | 非必填 | 进程在实例中的工作目录。默认 `None` |
+| `cwd` | `str / None` | 非必填 | 实例内的工作目录。传 `None` 或省略时不发送，`""` 按空字符串发送，`"/tmp"` 指定目录 |
 | `envs` | `dict[str, str] / None` | 非必填 | 环境变量名与值。默认 `None` |
 | `timeout` | `float / None` | 非必填 | 最长运行时间，单位为秒。默认 `60` |
 | `request_timeout` | `float / None` | 非必填 | 异步等待首个事件的超时秒数。同步命令或终端流使用 `timeout`。默认 `None` |
@@ -4033,9 +4050,15 @@ from e2b import WriteInfo
 
 进程、终端、目录监听和下载流的对象，由相应的方法返回。模板配方和 `FileContent` 在本机运行。
 
+### 已有实例的连接信息
+
+在标准地域使用创建或连接返回的实例。已有实例回执和自定义网关时，可用 `client.Sandbox(connection=sb.result, envd_version=version, envd_url=url)` 或异步的 `client.AsyncSandbox(...)` 绑定本机句柄。[设置实例地址](data.md#手动指定实例地址)
+
+### 命令句柄
+
 <a id="commandhandle-disconnect"></a>
 
-### `CommandHandle.disconnect`
+#### `CommandHandle.disconnect`
 
 **入参**　无。
 
@@ -4059,7 +4082,7 @@ None
 
 <a id="commandhandle-wait"></a>
 
-### `CommandHandle.wait`
+#### `CommandHandle.wait`
 
 **入参**
 
@@ -4094,7 +4117,7 @@ CommandResult(stderr='', stdout='waiter', exit_code=0, error=None)
 
 <a id="commandhandle-kill"></a>
 
-### `CommandHandle.kill`
+#### `CommandHandle.kill`
 
 **入参**　无。
 
@@ -4115,7 +4138,7 @@ True
 
 <a id="commandhandle-send_stdin"></a>
 
-### `CommandHandle.send_stdin`
+#### `CommandHandle.send_stdin`
 
 **入参**
 
@@ -4143,7 +4166,7 @@ None
 
 <a id="commandhandle-close_stdin"></a>
 
-### `CommandHandle.close_stdin`
+#### `CommandHandle.close_stdin`
 
 **入参**
 
@@ -4168,9 +4191,11 @@ h.wait()
 None
 ```
 
+### 目录监听句柄
+
 <a id="watchhandle-stop"></a>
 
-### `WatchHandle.stop`
+#### `WatchHandle.stop`
 
 **入参**
 
@@ -4197,7 +4222,7 @@ None
 
 <a id="watchhandle-get_new_events"></a>
 
-### `WatchHandle.get_new_events`
+#### `WatchHandle.get_new_events`
 
 **入参**
 
@@ -4251,9 +4276,11 @@ finally:
 [('event.txt', 'create'), ('event.txt', 'chmod'), ('event.txt', 'write')]
 ```
 
+### 文件读取流
+
 <a id="filestreamreader-close"></a>
 
-### `FileStreamReader.close`
+#### `FileStreamReader.close`
 
 **入参**　无。
 
@@ -4276,7 +4303,7 @@ None
 
 <a id="asyncfilestreamreader-aclose"></a>
 
-### `AsyncFileStreamReader.aclose`
+#### `AsyncFileStreamReader.aclose`
 
 **入参**　无。
 
@@ -4297,9 +4324,11 @@ print(repr(await stream.aclose()))
 None
 ```
 
+### 上传回执
+
 <a id="writeinfo-from_dict"></a>
 
-### `WriteInfo.from_dict`
+#### `WriteInfo.from_dict`
 
 **入参**
 
@@ -4329,9 +4358,11 @@ print(repr(info))
 WriteInfo(name='payload', type=<FileType.FILE: 'file'>, path='/work/payload', metadata=None)
 ```
 
+### 分页续读
+
 <a id="cloudpaginator-next_items"></a>
 
-### `CloudPaginator.next_items`
+#### `CloudPaginator.next_items`
 
 **入参**
 
@@ -4627,9 +4658,11 @@ print([(type(t).__name__, bool(t.team_id), bool(t.name)) for t in items])
 [('TeamInfo', True, True)]
 ```
 
+### 模板构建配方
+
 <a id="template-from_image"></a>
 
-### `Template.from_image`
+#### `Template.from_image`
 
 **入参**
 
@@ -4656,7 +4689,7 @@ TemplateRecipe
 
 <a id="templaterecipe-run_cmd"></a>
 
-### `TemplateRecipe.run_cmd`
+#### `TemplateRecipe.run_cmd`
 
 **入参**
 
@@ -4685,7 +4718,7 @@ True
 
 <a id="templaterecipe-set_user"></a>
 
-### `TemplateRecipe.set_user`
+#### `TemplateRecipe.set_user`
 
 **入参**
 
@@ -4713,7 +4746,7 @@ True
 
 <a id="templaterecipe-set_workdir"></a>
 
-### `TemplateRecipe.set_workdir`
+#### `TemplateRecipe.set_workdir`
 
 **入参**
 
@@ -4741,7 +4774,7 @@ True
 
 <a id="templaterecipe-set_envs"></a>
 
-### `TemplateRecipe.set_envs`
+#### `TemplateRecipe.set_envs`
 
 **入参**
 
@@ -4769,7 +4802,7 @@ True
 
 <a id="templaterecipe-set_start_cmd"></a>
 
-### `TemplateRecipe.set_start_cmd`
+#### `TemplateRecipe.set_start_cmd`
 
 **入参**
 
@@ -4798,7 +4831,7 @@ False
 
 <a id="templaterecipe-set_ready_cmd"></a>
 
-### `TemplateRecipe.set_ready_cmd`
+#### `TemplateRecipe.set_ready_cmd`
 
 **入参**
 
@@ -4824,9 +4857,11 @@ FinalTemplateRecipe
 False
 ```
 
+### 从本地路径或 Base64 取得内容
+
 <a id="filecontent-from_path"></a>
 
-### `FileContent.from_path`
+#### `FileContent.from_path`
 
 **入参**
 
@@ -4859,7 +4894,7 @@ b'A\r\n'
 
 <a id="filecontent-from_base64"></a>
 
-### `FileContent.from_base64`
+#### `FileContent.from_base64`
 
 **入参**
 
@@ -4888,7 +4923,7 @@ b'A\x00'
 
 <a id="filecontent-open"></a>
 
-### `FileContent.open`
+#### `FileContent.open`
 
 **入参**
 

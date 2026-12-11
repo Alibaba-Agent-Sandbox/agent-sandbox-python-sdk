@@ -112,10 +112,21 @@ def audit(python, go):
     if py_docs.keys() != go_docs.keys():
         errors.append(f"different guides: {sorted(py_docs.keys() ^ go_docs.keys())}")
     for title in sorted(py_docs.keys() & go_docs.keys()):
-        py_topics, go_topics = ([normalize(name) for level, name, _ in headings(files[title].read_text())
-                                if level == 2] for files in (py_docs, go_docs))
+        # The control appendices index the concrete model names of each language.
+        # For the remaining guides compare both task headings and subtask headings.
+        max_depth = 2 if title == "control.md" else 3
+        py_topics, go_topics = ([(level, normalize(name.removeprefix("sb.")))
+                                for level, name, _ in headings(files[title].read_text())
+                                if 2 <= level <= max_depth] for files in (py_docs, go_docs))
         if py_topics != go_topics:
             errors.append(f"{title}: task headings differ: {py_topics} vs {go_topics}")
+        if title == "versions.md":
+            def migration_rows(path):
+                identifiers = re.findall(r'<a id="(sdk-[^"]+)"', path.read_text())
+                return [key.removeprefix("sdk-").replace("new-client", "client")
+                        .replace("agentsandbox", "client") for key in identifiers]
+            if migration_rows(py_docs[title]) != migration_rows(go_docs[title]):
+                errors.append("versions.md: the migration rows are missing or out of order")
     for title in ("README.md", "README.en.md"):
         first, second = ([name for level, name, _ in headings((repo / title).read_text()) if level == 2]
                          for repo in (python, go))
@@ -123,6 +134,7 @@ def audit(python, go):
             errors.append(f"{title}: first-page task headings differ: {first} vs {second}")
     controls = resources(python, go)
     data, helpers = data_methods(go)
+    data_tocs = []
     for docs, language in ((py_docs, "python"), (go_docs, "go")):
         if "control.md" not in docs:
             errors.append(f"{language}: missing control reference")
@@ -141,6 +153,9 @@ def audit(python, go):
             errors.append(f"{control}: missing or outdated resource methods: {sorted(documented ^ controls)}")
         errors.extend(check_methods(control, controls, set(), language))
         reference = docs.get("data-examples.md", control)
+        data_tocs.append([(depth, normalize(title.removeprefix("sb.")))
+                          for depth, title, _ in headings(reference.read_text())
+                          if normalize(title.removeprefix("sb.")) in data])
         errors.extend(check_methods(reference, set(), data, language))
         # Some local helpers share a receiver section and some have individual entries.
         # A paginator lives in the control reference in the target edition.
@@ -156,6 +171,8 @@ def audit(python, go):
             error_type, id_accessors = "APIError", ("apiErr.RequestID", "apiError.RequestID")
         if error_type not in public or not any(field in public for field in id_accessors):
             errors.append(f"{control}: missing service error and its request ID")
+    if len(data_tocs) == 2 and data_tocs[0] != data_tocs[1]:
+        errors.append("the data method index differs in order or heading level")
     return errors
 
 
