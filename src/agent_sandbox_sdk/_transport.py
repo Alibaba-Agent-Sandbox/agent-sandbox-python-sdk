@@ -21,6 +21,7 @@ from darabonba.request import DaraRequest
 
 from ._common import UNSET
 from ._connection_options import http_options, send_control, send_control_async
+from ._schema_data import OPERATIONS as PUBLIC_OPERATIONS
 from ._native_schema import OPERATIONS
 
 
@@ -31,7 +32,7 @@ _HEADER_NAME = re.compile(r"[!#$%&'*+.^_`|~0-9A-Za-z-]+")
 _RESERVED_HEADERS = {
     "authorization", "proxy-authorization", "host", "cookie", "content-type",
     "content-length", "transfer-encoding", "connection", "x-api-key",
-    "x-access-token", "e2b-traffic-access-token", "x-acs-action", "x-acs-version",
+    "x-access-token", "e2b-traffic-access-token", "e2b-sandbox-id", "e2b-sandbox-port", "x-acs-action", "x-acs-version",
     "x-acs-date", "x-acs-security-token", "x-acs-accesskey-id", "x-acs-bearer-token",
     "x-acs-credentials-provider", "x-acs-zero-trust-idtoken", "x-acs-ram-auth-context",
 }
@@ -214,14 +215,16 @@ def _result(response: httpx.Response) -> tuple[int, dict[str, str], Any]:
 class Transport:
     def __init__(self, endpoint: str, credential: CredentialClient | None = None):
         self.connection_options = None
+        self.api_client = None
         self._endpoint = _endpoint_url(endpoint)
         self._credential = CredentialClient() if credential is None else credential
 
     def _prepare(self, operation_id, path, query, body, headers):
-        operation = OPERATIONS[operation_id]
-        from ._control import validate_native_request
-
-        validate_native_request(operation_id, path, query, body)
+        operation = PUBLIC_OPERATIONS.get(operation_id, {})
+        if not operation.get("api_version"):
+            from ._control import validate_native_request
+            operation = OPERATIONS[operation_id]
+            validate_native_request(operation_id, path, query, body)
         pathname = operation["path"].format_map({k: _path_segment(v) for k, v in path.items()})
         query_params = _query_params(query)
         encoded_query = urlencode(query_params, quote_via=quote, safe="~").encode("ascii")
@@ -234,14 +237,22 @@ class Transport:
             outgoing["content-type"] = "application/json; charset=utf-8"
         return httpx.Request(operation["method"], url, headers=outgoing, content=content), query_params
 
+    def _configured_client(self, request, limit, *, asynchronous=False):
+        if self.api_client is not None:
+            return self.api_client._prepare(request, limit, asynchronous=asynchronous)
+        return None
+
     def request(self, operation_id, *, path, query, body, headers, request_timeout):
         def send(limit):
             request, query_params = self._prepare(operation_id, path, query, body, headers)
             timeout = _client_timeout(limit)
+            client = self._configured_client(request, limit)
             with _before_pop_send(operation_id):
                 with _credential_lookup():
                     credential = self._credential.get_credential()
                 _authorize(request, query_params, credential)
+            if client is not None:
+                return _result(client.send(request, auth=None, follow_redirects=False))
             with httpx.Client(timeout=timeout, follow_redirects=False, **http_options(self.connection_options)) as client:
                 return _result(client.send(request))
 
@@ -251,12 +262,15 @@ class Transport:
         async def send(limit):
             request, query_params = self._prepare(operation_id, path, query, body, headers)
             timeout = _client_timeout(limit)
+            client = self._configured_client(request, limit, asynchronous=True)
+            send_options = {} if client is None else {"auth": None, "follow_redirects": False}
             async with AsyncExitStack() as stack:
                 with _before_pop_send(operation_id):
                     with _credential_lookup():
                         credential = await self._credential.get_credential_async()
                     _authorize(request, query_params, credential)
-                    client = await stack.enter_async_context(httpx.AsyncClient(timeout=timeout, follow_redirects=False, **http_options(self.connection_options, asynchronous=True)))
-                return _result(await client.send(request))
+                    if client is None:
+                        client = await stack.enter_async_context(httpx.AsyncClient(timeout=timeout, follow_redirects=False, **http_options(self.connection_options, asynchronous=True)))
+                return _result(await client.send(request, **send_options))
 
         return await send_control_async(operation_id, request_timeout, send)

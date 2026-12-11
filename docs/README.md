@@ -101,7 +101,7 @@ Team 和 API Key 最多可查询 10000 页。如果最后一页仍有未读记�
 
 ## 控制参数与错误
 
-`Team`、`Quota` 和 `ApiKey` 用于管理团队、配额和凭据。要创建卷或快照，用 `Volume` 或 `Snapshot`。异步入口使用 `Async` 前缀，如 `client.AsyncSandbox`。自定义域名、资源组、资源标签、指标和资源用量通过相应的阿里云 POP API 管理或查询。[原生 POP 操作](configuration.md#原生-pop-操作)
+`Team`、`Quota` 和 `ApiKey` 用于管理团队、配额和凭据。要创建卷或快照，用 `Volume` 或 `Snapshot`。异步入口使用 `Async` 前缀，如 `client.AsyncSandbox`。可用 CustomDomain 管理自定义域名，ResourceGroup 变更 Team 的资源组，Metrics 和 ResourceUsage 查询监控与用量。资源标签操作使用阿里云原生 POP。[原生 POP 操作](configuration.md#原生-pop-操作)
 
 Python 参数和配置字典使用小写加下划线。创建 Team 使用 `name`，按模板 ID 创建 Sandbox 使用 `template_id`，每页条数使用 `max_results`。用户自定义的环境变量、请求头和元数据键保留原样。每个方法当前可用的参数见[方法手册](preview-methods.md)。
 
@@ -127,3 +127,5 @@ def upload_file(sb, local_path, remote_path):
 ```
 
 `sb.files.write(remote_path, "report.pdf")` 会写入文本 `report.pdf`。需要在内存中读取一个小文件时，可用 `FileContent.from_path(local_path)` 取得字节。已有标准 Base64 内容时，可用 `FileContent.from_base64(encoded)` 解码。
+
+沙箱内的版本控制见 [Git 方法](git.md)。要配置连接、请求头、Cookie 或借用 HTTP 客户端，请看[客户端选项](client-options.md)。

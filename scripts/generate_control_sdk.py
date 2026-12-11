@@ -24,6 +24,7 @@ NATIVE_POP_RESOURCES = {
     "CustomDomain", "ResourceGroup", "ResourceTag", "Metric", "ResourceUsage",
 }
 SPECIAL_METHODS = {
+    "ChangeResourceGroup": "change",
     "AppendSandboxMounts": "append_mounts", "AllocateSandboxL4Endpoint": "allocate_l4_endpoint", "ConnectSandbox": "connect",
     "PauseSandbox": "pause", "DeleteSandbox": "kill", "ResetApiKey": "reset",
 }
@@ -33,9 +34,9 @@ VERBS = {"Create": "create", "Update": "update", "List": "list", "Get": "get_inf
 # team_id when it scopes a child resource.
 POSITIONAL = {
     "CreateSandbox": "template_id", "CreateTemplate": "name", "CreateSnapshot": "sandbox_id",
-    "CreateVolume": "name",
+    "CreateVolume": "name", "CreateCustomDomain": "domain_name",
 }
-RESOURCE_ID = {"Team": "team_id", "Sandbox": "sandbox_id", "ApiKey": "api_key_id",
+RESOURCE_ID = {"CustomDomain": "domain_name", "Team": "team_id", "Sandbox": "sandbox_id", "ApiKey": "api_key_id",
                "Template": "template_id", "Volume": "volume_id",
                "Snapshot": "snapshot_id"}
 PROJECTIONS = {"GetSandbox": ("sandbox", "SandboxInfo"), "UpdateSandbox": ("sandbox", "SandboxInfo"),
@@ -327,6 +328,7 @@ def callable_ast(method, params, positional, returns, asynchronous, paginated):
 
 
 def compile_sdk(contract):
+    regional = json.loads((ROOT / "specs/regional-operations-2026-08-20.json").read_text())
     extensions = json.loads((ROOT / "specs/preview-control-extensions.json").read_text())
     original = deepcopy(contract["components"]["schemas"])
     for name, schema in extensions["schemas"].items():
@@ -339,6 +341,7 @@ def compile_sdk(contract):
     # Native volume responses can include the actual JuiceFS credential.
     # Its presence in a response is optional, independent of its input requirement.
     original["JuiceFSVolumeConfig"]["properties"]["token"].pop("writeOnly", None)
+    original.update(regional["schemas"])
     input_schemas = deepcopy(original)
     original["JuiceFSVolumeConfig"]["required"].remove("token")
     for name, fields in NULLABLE_INPUTS.items():
@@ -346,13 +349,13 @@ def compile_sdk(contract):
             input_schemas[name]["properties"][wire]["nullable"] = True
     writer = ModelWriter(input_schemas, original)
     operations, classes = {}, defaultdict(list)
-    for path, methods in {**contract["paths"], **extensions.get("paths", {})}.items():
+    for path, methods in {**contract["paths"], **extensions.get("paths", {}), **regional["paths"]}.items():
         for verb, op in methods.items():
             if verb == "parameters" or op.get("x-sandbox-sdk-expose") is False:
                 continue
             action = op["operationId"]
             (resource,) = op["tags"]
-            if resource in NATIVE_POP_RESOURCES:
+            if resource in NATIVE_POP_RESOURCES and path not in regional["paths"]:
                 continue
             method = method_name(action)
             args, params, encodings = {}, {}, {}
@@ -442,6 +445,10 @@ def compile_sdk(contract):
                 raise ValueError(f"No success response for {action}")
             info = {"namespace": "Target", "method": verb.upper(), "path": path, "parameters": params,
                     "body": norm(body) if body else None, "required_body": required_body, "responses": successes}
+            if path in regional["paths"]:
+                info["api_version"] = regional["version"]
+                if "x-sdk-success-code" in op:
+                    info["success_code"] = op["x-sdk-success-code"]
             if encodings:
                 info["query_encoding"] = encodings
             if items:

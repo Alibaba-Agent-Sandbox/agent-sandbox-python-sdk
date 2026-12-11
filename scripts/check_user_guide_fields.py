@@ -22,7 +22,7 @@ CURRENT_UNAVAILABLE = {
 BINDING = {'envd_url', 'envd_direct_url', 'envd_version', 'logger', 'proxy'}
 TRANSPORT = {'request_timeout', 'api_headers'}
 PLURALS = {'apikey':'apikeys','quota':'quotas','sandbox':'sandboxes','snapshot':'snapshots',
-           'team':'teams','template':'templates','volume':'volumes'}
+           'team':'teams','template':'templates','volume':'volumes','customdomain':'customdomains'}
 
 
 def model_fields(python):

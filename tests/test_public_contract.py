@@ -19,9 +19,11 @@ from agent_sandbox_sdk._schema_data import OPERATIONS
 
 ROOT = Path(__file__).resolve().parents[1]
 SPEC_PATH = Path(os.environ.get("SDK_TEST_OPENAPI", ROOT / "specs/control-2026-12-15.json"))
+REGIONAL = json.loads((ROOT / "specs/regional-operations-2026-08-20.json").read_bytes())
+REGIONAL_ACTIONS = {op["operationId"] for methods in REGIONAL["paths"].values() for op in methods.values()}
 SPEC = json.loads(SPEC_PATH.read_text(encoding="utf-8"))
 GATEWAY = json.loads((ROOT / "specs/team-gateway-extensions.json").read_bytes())
-COMPONENTS = {**SPEC["components"], "schemas": {**GATEWAY["schemas"], **SPEC["components"]["schemas"]}}
+COMPONENTS = {**SPEC["components"], "schemas": {**GATEWAY["schemas"], **SPEC["components"]["schemas"], **REGIONAL["schemas"]}}
 OMITTED_RESOURCES = {"TemplateCache", "WarmPool"}
 PREVIEW_EXCLUDED_RESOURCES = {"CustomDomain"} | OMITTED_RESOURCES
 
@@ -41,6 +43,9 @@ def public_calls():
 
 
 def controls():
+    for path, item in REGIONAL["paths"].items():
+        for method, operation in item.items():
+            yield path, method, operation, []
     for path, item in {**SPEC["paths"], **GATEWAY["paths"]}.items():
         for method, op in item.items():
             if (method != "parameters" and op.get("x-sandbox-sdk-expose", True)
@@ -122,7 +127,7 @@ def test_release_projection_omits_out_of_scope_resource_definitions():
     assert not any(family in name for name in contract["components"]["schemas"] for family in OMITTED_RESOURCES)
 
 
-def test_native_pop_operations_have_no_sdk_route_resource_or_public_model():
+def test_regional_operations_use_their_own_contract_and_bindings():
     hidden = {op["operationId"] for item in SPEC["paths"].values() for op in item.values()
               if isinstance(op, dict) and op.get("x-sandbox-sdk-expose") is False}
     excluded_actions = {op["operationId"] for item in SPEC["paths"].values() for op in item.values()
@@ -131,7 +136,7 @@ def test_native_pop_operations_have_no_sdk_route_resource_or_public_model():
         "CreateCustomDomain", "ListCustomDomains", "GetCustomDomain", "UpdateCustomDomain", "DeleteCustomDomain",
     })
     assert set(NATIVE_OPERATIONS).isdisjoint(excluded_actions)
-    assert set(OPERATIONS).isdisjoint(hidden | excluded_actions)
+    assert (set(OPERATIONS) - REGIONAL_ACTIONS).isdisjoint(hidden | excluded_actions)
     assert set(public_calls()) == set(OPERATIONS) == {op["operationId"] for _, _, op, _ in controls()} | {"AppendSandboxMounts"}
 
     client = AgentSandbox(endpoint="https://sandbox.example.test")
@@ -139,8 +144,8 @@ def test_native_pop_operations_have_no_sdk_route_resource_or_public_model():
     stub = files("agent_sandbox_sdk").joinpath("client.pyi").read_text(encoding="utf-8")
     typed_resources = set(re.findall(r"^    (\w+): type\[", stub, re.MULTILINE))
     assert typed_resources == {name for name, value in vars(client).items() if isinstance(value, type)}
-    for name in PREVIEW_EXCLUDED_RESOURCES | {"Metric", "Metrics", "ResourceUsage", "ResourceGroup", "ResourceTag"}:
+    for name in OMITTED_RESOURCES | {"Metric", "ResourceTag"}:
         for prefix in ("", "Async"):
             assert not hasattr(client, prefix + name)
             assert prefix + name not in annotations
-    assert not any(family in name for name in dir(models) for family in PREVIEW_EXCLUDED_RESOURCES)
+    assert not any(family in name for name in dir(models) for family in OMITTED_RESOURCES)
