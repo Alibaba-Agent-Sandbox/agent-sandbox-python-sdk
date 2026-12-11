@@ -126,6 +126,8 @@ except CloudApiError as exc:
 
 ### 读取多页结果
 
+在 `list(..., api_headers=headers)` 设置的请求头适用于每一页。用 `pages.next_items(api_headers=overrides)` 覆盖本页的同名请求头，其他请求头继续发送。下一页沿用列表的设置。
+
 `list(...)` 返回分页器。每次 `next_items()` 读取一页后，使用 `pages.last_metadata.request_id` 取得这页的请求 ID。遇到空页时继续检查 `pages.has_next`，异步代码使用 `await pages.next_items()`。[模板列表示例](#templatelist)
 
 ### 错误类型
@@ -567,7 +569,9 @@ print({"response_type": type(result).__name__,
 | `request_timeout` | `float / None` | 非必填 | 此次追加请求的超时秒数 |
 | `api_headers` | `dict[str, str] / None` | 非必填 | 此次追加的控制请求头 |
 
-每次只传本次新增的挂载。重复提交同一处挂载时可收到服务错误。OSS 的 `mount_points` 项含 `bucket_name`、`bucket_path`、`endpoint`、`mount_dir`、`read_only`。AgenticFS 可含 `user_id`、`group_id`，挂载点含 `server_addr`、`mount_dir`。AgenticBucket 的挂载点除桶和目录字段外还可填 `agentic_bucket`。JuiceFS 的 `envs` 保留 `BASE_URL` 等环境变量的原始拼写，挂载点包括 `volume_name`、`mount_dir`、`remote_dir`、`token`、`args`。字段是否适用取决于所选后端和实例权限。[阿里云追加挂载说明](https://help.aliyun.com/zh/agent-sandbox/append-mount-volume)
+创建模板时用 `build_config={"install_storage_clients": True}` 安装存储客户端。给实例配置可访问目标 Bucket 的执行角色，启动实例后即可追加已注册的 OSS 卷。
+
+用 `sb.append_mounts(...)` 时省略实例和 Team ID，两者均由该句柄提供。每次只传本次新增的挂载。重复提交同一处挂载时可收到服务错误。OSS 的 `mount_points` 项含 `bucket_name`、`bucket_path`、`endpoint`、`mount_dir`、`read_only`。AgenticFS 可含 `user_id`、`group_id`，挂载点含 `server_addr`、`mount_dir`。AgenticBucket 的挂载点除桶和目录字段外还可填 `agentic_bucket`。JuiceFS 的 `envs` 保留 `BASE_URL` 等环境变量的原始拼写，挂载点包括 `volume_name`、`mount_dir`、`remote_dir`、`token`、`args`。字段是否适用取决于所选后端和实例权限。[阿里云追加挂载说明](https://help.aliyun.com/zh/agent-sandbox/append-mount-volume)
 
 **出参**　`OperationSuccessResult`。成功的空正文响应可用 `dict(result)` 读取。用 `result.api_metadata.status_code`、`result.request_id` 读取本次追加的 HTTP 状态和请求 ID。服务错误使用 `exc.request_id`、`exc.details`。
 
@@ -591,11 +595,13 @@ else:
     print(result.api_metadata.status_code, result.api_metadata.request_id)
 ```
 
-当实例缺少所请求 OSS 存储所需的执行角色时，这次调用返回了下面的 HTTP 状态、业务码和请求 ID 可用性。请给实例配置可访问相应存储的执行角色后再追加。
+**实际输出**
 
 ```text
-409 409 True
+204 <请求 ID>
 ```
+
+挂载成功后，可用实例的文件接口读取挂载目录中的对象。缺少 OSS 执行角色时，服务曾返回 HTTP 409。模板缺少存储客户端时，服务曾返回 HTTP 400。
 
 ### `Sandbox.pause`
 
@@ -795,6 +801,8 @@ print((result.code, result.message, bool(result.request_id)))
 
 **入参**
 
+团队需已开通入站 VPC，并在创建实例时配置入站网络。尚未开通的团队创建这类实例时，服务可返回 HTTP 400。
+
 | 入参 | Python 类型 | 填写条件 | 含义和取值 |
 | --- | --- | --- | --- |
 | `sandbox_id` | `str` | 必填 | 已配置入站 VPC 的运行中实例 ID |
@@ -825,15 +833,17 @@ print((result.code, result.message, bool(result.request_id)))
 
 ```python
 try:
-    client.Sandbox.allocate_l4_endpoint(sandbox_id, team_id=team_id, internal_port=8080)
+    endpoint = client.Sandbox.allocate_l4_endpoint(sandbox_id, team_id=team_id, internal_port=8080)
 except CloudApiError as error:
-    print(type(error).__name__, error.status_code, error.code)
+    print(type(error).__name__, error.status_code, error.code, bool(error.request_id))
+else:
+    print(endpoint.host, endpoint.port, endpoint.api_metadata.request_id)
 ```
 
 **实际错误（实例未配置入站 VPC）**
 
 ```text
-CloudApiError 503 503
+CloudApiError 503 503 True
 ```
 
 ## Template
@@ -1018,7 +1028,7 @@ template_id = result.template.template_id
 | `page.message` | `str` 或 `None` | 未返回时为 `None` | 业务结果说明。 |
 | `page.templates` | `list[TemplateInfo]` | 必返 | 本页条目列表，可以为空。 |
 | `page.next_token` | `str` | 可缺 | 下一页的游标。 |
-| `page.max_results` | `int` | 必返 | 服务返回的本页上限。服务省略时，使用发起查询时的每页上限；合并后的实际条数由模板列表长度给出。 |
+| `page.max_results` | `int` | 可缺 | 服务返回的物理模板页上限，服务省略时为 `UNSET`。合并后的实际条数用 `len(page.templates)` 读取。 |
 | `page.api_metadata` | `ApiMetadata` | 必返 | 本次请求的响应信息。 |
 | `page.api_metadata.status_code` | `int` | 必返 | HTTP 响应状态码。 |
 | `page.api_metadata.headers` | `dict[str, str]` | 必返 | 响应头，可为空。认证和令牌相关的头已过滤。 |
@@ -1504,7 +1514,7 @@ print({"team_id": result.team.team_id, "name": result.team.name, "status": resul
 | `page.code` | `str` 或 `None` | 未返回时为 `None` | 业务结果码。 |
 | `page.message` | `str` 或 `None` | 未返回时为 `None` | 业务结果说明。 |
 | `page.teams` | `list[TeamInfo]` | 必返 | 本页条目列表，可以为空。 |
-| `page.max_results` | `int` | 必返 | 本次请求的每页条数。 |
+| `page.max_results` | `int` | 必返 | 服务返回的每页条数。 |
 | `page.next_token` | `str` | 可缺 | 下一页的游标。 |
 | `page.total` | `int` | 必返 | 匹配查询的团队总数。 |
 | `page.api_metadata` | `ApiMetadata` | 必返 | 本次请求的响应信息。 |
@@ -1770,7 +1780,7 @@ OperationSuccessResult {'code': '200'}
 | `result.api_key.created_time` | `str` | 可缺 | 创建时间。 |
 | `result.api_key.expire_time` | `str` | 可缺 | 到期时间。 |
 | `result.api_key.last_used_time` | `str` | 可缺 | 最近使用时间。 |
-| `result.api_key.team_id` | `str` | 必返 | 所属 Team ID。 |
+| `result.api_key.team_id` | `str` | 可缺 | 服务返回的 Key 所属 Team ID。 |
 | `result.api_key.team_name` | `str` | 可缺 | 所属 Team 名称。 |
 | `result.api_key.resource_group_id` | `str` | 可缺 | 所属资源组 ID。 |
 | `result.api_key.status` | `str` | 可缺 | `active` 为启用，`inactive` 为停用。 |
@@ -1790,14 +1800,16 @@ OperationSuccessResult {'code': '200'}
 **调用**
 
 ```python
-result = client.ApiKey.create(team_id=team_id, name="guide-key")
-print(type(result).__name__, {"name": result.api_key.name, "status": result.api_key.status})
+result = client.ApiKey.create(team_id=team_id, name=key_name)
+key = result.api_key
+has_value = isinstance(key.api_key_value, str) and bool(key.api_key_value)
+print(result.api_metadata.status_code, result.request_id, key.status, has_value)
 ```
 
 **实际输出**
 
 ```text
-ApiKeyCreateResult {'name': 'guide-key', 'status': 'active'}
+200 <请求 ID> active True
 ```
 
 ### `ApiKey.list`
@@ -1840,7 +1852,7 @@ ApiKeyCreateResult {'name': 'guide-key', 'status': 'active'}
 | `page.code` | `str` 或 `None` | 未返回时为 `None` | 业务结果码。 |
 | `page.message` | `str` 或 `None` | 未返回时为 `None` | 业务结果说明。 |
 | `page.api_keys` | `list[ApiKeyInfo]` | 必返 | 本页条目列表，可以为空。 |
-| `page.max_results` | `int` | 必返 | 本次请求的每页条数。 |
+| `page.max_results` | `int` | 必返 | 服务返回的每页条数。 |
 | `page.next_token` | `str` | 可缺 | 下一页的游标。 |
 | `page.api_metadata` | `ApiMetadata` | 必返 | 本次请求的响应信息。 |
 | `page.api_metadata.status_code` | `int` | 必返 | HTTP 响应状态码。 |
@@ -1863,7 +1875,7 @@ ApiKeyCreateResult {'name': 'guide-key', 'status': 'active'}
 | `item.created_time` | `str` | 可缺 | 创建时间。 |
 | `item.expire_time` | `str` | 可缺 | 到期时间。 |
 | `item.last_used_time` | `str` | 可缺 | 最近使用时间。 |
-| `item.team_id` | `str` | 必返 | 所属 Team ID。 |
+| `item.team_id` | `str` | 可缺 | 服务返回的所属 Team ID。 |
 | `item.team_name` | `str` | 可缺 | 所属 Team 名称。 |
 | `item.resource_group_id` | `str` | 可缺 | 所属资源组 ID。 |
 | `item.status` | `str` | 可缺 | `active` 为启用，`inactive` 为停用。 |
@@ -1934,7 +1946,7 @@ print([{"name": r.name, "status": r.status} for r in items])
 | `result.api_key.created_time` | `str` | 可缺 | 创建时间。 |
 | `result.api_key.expire_time` | `str` | 可缺 | 到期时间。 |
 | `result.api_key.last_used_time` | `str` | 可缺 | 最近使用时间。 |
-| `result.api_key.team_id` | `str` | 必返 | 所属 Team ID。 |
+| `result.api_key.team_id` | `str` | 可缺 | 服务返回的 Key 所属 Team ID。 |
 | `result.api_key.team_name` | `str` | 可缺 | 所属 Team 名称。 |
 | `result.api_key.resource_group_id` | `str` | 可缺 | 所属资源组 ID。 |
 | `result.api_key.status` | `str` | 可缺 | `active` 为启用，`inactive` 为停用。 |
@@ -2015,7 +2027,7 @@ ApiKeyGetResult {'name': 'guide-key', 'status': 'active'}
 | `result.api_key.created_time` | `str` | 可缺 | 创建时间。 |
 | `result.api_key.expire_time` | `str` | 可缺 | 到期时间。 |
 | `result.api_key.last_used_time` | `str` | 可缺 | 最近使用时间。 |
-| `result.api_key.team_id` | `str` | 必返 | 所属 Team ID。 |
+| `result.api_key.team_id` | `str` | 可缺 | 服务返回的 Key 所属 Team ID。 |
 | `result.api_key.team_name` | `str` | 可缺 | 所属 Team 名称。 |
 | `result.api_key.resource_group_id` | `str` | 可缺 | 所属资源组 ID。 |
 | `result.api_key.status` | `str` | 可缺 | `active` 为启用，`inactive` 为停用。 |
@@ -2035,14 +2047,14 @@ ApiKeyGetResult {'name': 'guide-key', 'status': 'active'}
 **调用**
 
 ```python
-result = client.ApiKey.update(team_id=team_id, api_key_id=api_key_id, name="guide-rotated")
-print(type(result).__name__, {"name": result.api_key.name, "status": result.api_key.status})
+result = client.ApiKey.update(team_id=team_id, api_key_id=api_key_id, status="inactive")
+print(result.api_metadata.status_code, result.request_id, result.api_key.status)
 ```
 
 **实际输出**
 
 ```text
-ApiKeyUpdateResult {'name': 'guide-rotated', 'status': 'active'}
+200 <请求 ID> inactive
 ```
 
 ### `ApiKey.reset`
@@ -2083,7 +2095,7 @@ ApiKeyUpdateResult {'name': 'guide-rotated', 'status': 'active'}
 | `result.api_key.created_time` | `str` | 可缺 | 创建时间。 |
 | `result.api_key.expire_time` | `str` | 可缺 | 到期时间。 |
 | `result.api_key.last_used_time` | `str` | 可缺 | 最近使用时间。 |
-| `result.api_key.team_id` | `str` | 必返 | 所属 Team ID。 |
+| `result.api_key.team_id` | `str` | 可缺 | 服务返回的 Key 所属 Team ID。 |
 | `result.api_key.team_name` | `str` | 可缺 | 所属 Team 名称。 |
 | `result.api_key.resource_group_id` | `str` | 可缺 | 所属资源组 ID。 |
 | `result.api_key.status` | `str` | 可缺 | `active` 为启用，`inactive` 为停用。 |
@@ -2104,13 +2116,15 @@ ApiKeyUpdateResult {'name': 'guide-rotated', 'status': 'active'}
 
 ```python
 result = client.ApiKey.reset(team_id=team_id, api_key_id=api_key_id)
-print(type(result).__name__, {"name": result.api_key.name, "status": result.api_key.status})
+key = result.api_key
+has_value = isinstance(key.api_key_value, str) and bool(key.api_key_value)
+print(result.api_metadata.status_code, result.request_id, key.api_key_id == api_key_id, has_value)
 ```
 
 **实际输出**
 
 ```text
-ApiKeyResetResult {'name': 'guide-rotated', 'status': 'active'}
+200 <请求 ID> True True
 ```
 
 ### `ApiKey.delete`
@@ -2142,13 +2156,13 @@ ApiKeyResetResult {'name': 'guide-rotated', 'status': 'active'}
 
 ```python
 result = client.ApiKey.delete(team_id=team_id, api_key_id=api_key_id)
-print(type(result).__name__, {"code": result.code})
+print(result.api_metadata.status_code, result.request_id, result.message)
 ```
 
 **实际输出**
 
 ```text
-OperationSuccessResult {'code': '200'}
+200 <请求 ID> success
 ```
 
 ## Quota
@@ -2568,7 +2582,7 @@ print({'type': type(result).__name__,
 | `item.volume_id` | `str` | 可缺 | 存储卷 ID。 |
 | `item.user_id` | `str` | 可缺 | 卷所属用户的 ID。 |
 | `item.name` | `str` | 可缺 | 卷名称。 |
-| `item.team_id` | `str` | 必返 | 卷所属的 Team ID。 |
+| `item.team_id` | `str` | 可缺 | 服务返回的卷所属 Team ID。 |
 | `item.resource_group_id` | `str` | 可缺 | 资源组 ID。 |
 | `item.storage_class` | `str` | 可缺 | 存储类型。 |
 | `item.status` | `str` | 可缺 | 卷状态。 |
@@ -2986,7 +3000,7 @@ SnapshotCreateResult {'snapshot_id': '<snapshot-id>', 'status': 'Available'}
 | `item.snapshot_id` | `str` | 必返 | 快照 ID。 |
 | `item.name` | `str` | 可缺 | 快照名称。 |
 | `item.tag` | `str` | 可缺 | 快照的版本标签。 |
-| `item.team_id` | `str` | 必返 | 所属 Team ID。 |
+| `item.team_id` | `str` | 可缺 | 服务返回的所属 Team ID。 |
 | `item.team_name` | `str` | 可缺 | 所属 Team 名称。 |
 | `item.user_id` | `str` | 可缺 | 快照所属用户 ID。 |
 | `item.resource_group_id` | `str` | 可缺 | 资源组 ID。 |
@@ -4528,7 +4542,7 @@ WriteInfo(name='payload', type=<FileType.FILE: 'file'>, path='/work/payload', me
 | `item.created_time` | `str` | 可缺 | 创建时间。 |
 | `item.expire_time` | `str` | 可缺 | 到期时间。 |
 | `item.last_used_time` | `str` | 可缺 | 最近使用时间。 |
-| `item.team_id` | `str` | 必返 | 所属 Team ID。 |
+| `item.team_id` | `str` | 可缺 | 服务返回的所属 Team ID。 |
 | `item.team_name` | `str` | 可缺 | 所属 Team 名称。 |
 | `item.resource_group_id` | `str` | 可缺 | 所属资源组 ID。 |
 | `item.status` | `str` | 可缺 | `active` 为启用，`inactive` 为停用。 |
@@ -4580,7 +4594,7 @@ WriteInfo(name='payload', type=<FileType.FILE: 'file'>, path='/work/payload', me
 | `item.volume_id` | `str` | 可缺 | 存储卷 ID。 |
 | `item.user_id` | `str` | 可缺 | 卷所属用户的 ID。 |
 | `item.name` | `str` | 可缺 | 卷名称。 |
-| `item.team_id` | `str` | 必返 | 卷所属的 Team ID。 |
+| `item.team_id` | `str` | 可缺 | 服务返回的卷所属 Team ID。 |
 | `item.resource_group_id` | `str` | 可缺 | 资源组 ID。 |
 | `item.storage_class` | `str` | 可缺 | 存储类型。 |
 | `item.status` | `str` | 可缺 | 卷状态。 |
@@ -4631,7 +4645,7 @@ WriteInfo(name='payload', type=<FileType.FILE: 'file'>, path='/work/payload', me
 | `item.snapshot_id` | `str` | 必返 | 快照 ID。 |
 | `item.name` | `str` | 可缺 | 快照名称。 |
 | `item.tag` | `str` | 可缺 | 快照的版本标签。 |
-| `item.team_id` | `str` | 必返 | 所属 Team ID。 |
+| `item.team_id` | `str` | 可缺 | 服务返回的所属 Team ID。 |
 | `item.team_name` | `str` | 可缺 | 所属 Team 名称。 |
 | `item.user_id` | `str` | 可缺 | 快照所属用户 ID。 |
 | `item.resource_group_id` | `str` | 可缺 | 资源组 ID。 |

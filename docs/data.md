@@ -126,7 +126,7 @@ with sb.files.read(info.path, format="stream") as chunks:
             output.write(chunk)
 ```
 
-`FileContent.from_path(path)` 和 `from_base64(content)` 默认返回 `bytes`。指定 `encoding="ascii"` 或 `"utf-8"` 可取得文本，并保留换行。大文件可用 `FileContent.open` 打开本地二进制流，异步上传时让该流保持打开直至 `await` 结束。
+`FileContent.from_path(path)` 和 `from_base64(content)` 省略 `encoding` 或传 `None` 时返回 `bytes`。指定文本编码（如 `"utf-8"` 或 `"cp1252"`）时返回 `str`，保留换行。大文件可用 `FileContent.open` 打开本地二进制流，异步上传时让该流保持打开直至 `await` 结束。
 
 ### 将本地二进制文件上传并读回
 

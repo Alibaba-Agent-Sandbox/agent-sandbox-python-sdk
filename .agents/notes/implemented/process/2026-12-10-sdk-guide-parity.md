@@ -14,7 +14,7 @@ The shared multi-size design also describes case-sensitive prefix filtering, con
 
 ## API design
 
-The Python reference lists the options supported by each preview operation. The configuration guide describes constructor arguments, RAM actions and their resource scope. Preserve existing method links.
+The Python reference lists the options supported by each preview operation. The configuration guide describes constructor arguments, RAM actions and their resource scope. For Key mutations, distinguish the write action from the lookup required when a caller supplies a Team. The Team Key section covers running-instance mounts. Preserve existing method links.
 
 ## Alternatives considered
 
