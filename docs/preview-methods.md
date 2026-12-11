@@ -4893,7 +4893,7 @@ False
 | 入参 | Python 类型 | 填写条件 | 含义和取值 |
 | --- | --- | --- | --- |
 | `file_path` | `str / Path` | 必填 | 本地文件路径 |
-| `encoding` | `str / None` | 非必填 | 用关键字传入。用于解码文本的字符编码，例如 `utf-8`。默认 `None` |
+| `encoding` | `str / None` | 非必填 | 用关键字传入文本编码。UTF-8 可用 `"utf-8"` 或 `"cp65001"`。默认 `None` |
 
 **出参**　省略 `encoding` 或传 `None` 返回文件的全部字节（`bytes`）。指定编码时按该编码解码，返回 `str`。
 
@@ -4901,20 +4901,21 @@ False
 
 ```python
 from tempfile import TemporaryDirectory
+
 with TemporaryDirectory() as directory:
     path = Path(directory) / "note.txt"
-    path.write_bytes(b"A\r\n")
+    path.write_bytes("你好".encode("utf-8"))
     raw = FileContent.from_path(path)
-    text = FileContent.from_path(path, encoding="ascii")
-print(repr(raw))
-print(repr(text))
+    text = FileContent.from_path(path, encoding="cp65001")
+print(raw.hex(" "))
+print(text)
 ```
 
 **实际输出**
 
 ```text
-b'A\r\n'
-'A\r\n'
+e4 bd a0 e5 a5 bd
+你好
 ```
 
 <a id="filecontent-from_base64"></a>
@@ -4926,24 +4927,24 @@ b'A\r\n'
 | 入参 | Python 类型 | 填写条件 | 含义和取值 |
 | --- | --- | --- | --- |
 | `base64_data` | `str / bytes` | 必填 | Base64 编码的内容 |
-| `encoding` | `str / None` | 非必填 | 用关键字传入。用于解码文本的字符编码，例如 `utf-8`。默认 `None` |
+| `encoding` | `str / None` | 非必填 | 用关键字传入 Base64 解码后使用的文本编码。UTF-8 可用 `"utf-8"` 或 `"cp65001"`。默认 `None` |
 
 **出参**　省略 `encoding` 或传 `None` 返回 Base64 解码后的 `bytes`。指定编码时再解码为 `str`。
 
 **调用**
 
 ```python
-raw = FileContent.from_base64("QQA=")
-text = FileContent.from_base64(b"SGk=", encoding="ascii")
-print(repr(raw))
-print(repr(text))
+raw = FileContent.from_base64("5L2g5aW9")
+text = FileContent.from_base64(b"5L2g5aW9", encoding="cp65001")
+print(raw.hex(" "))
+print(text)
 ```
 
 **实际输出**
 
 ```text
-b'A\x00'
-'Hi'
+e4 bd a0 e5 a5 bd
+你好
 ```
 
 <a id="filecontent-open"></a>

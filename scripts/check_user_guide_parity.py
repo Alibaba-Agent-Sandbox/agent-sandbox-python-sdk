@@ -145,6 +145,13 @@ def audit(python, go):
     data, helpers = data_methods(go)
     data_tocs = []
     for docs, language in ((py_docs, "python"), (go_docs, "go")):
+        if "template-profiles.md" in docs:
+            profile = docs["template-profiles.md"]
+            selection = sections(profile.read_text(), {"选择规格"}).get("选择规格", "")
+            selectors = ("snapshot_id", "snapshot_name") if language == "python" else ("SnapshotID", "SnapshotName")
+            for selector in selectors:
+                if f"`{selector}`" not in selection:
+                    errors.append(f"{profile}: 选择规格 missing {selector}")
         if "control.md" not in docs:
             errors.append(f"{language}: missing control reference")
             continue

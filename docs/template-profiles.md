@@ -68,13 +68,15 @@ finally:
 | 省略 `cpu` 和 `memory_size` | 传物理模板 ID 时直接启动该档。按受管公开名称启动时使用经云端核实的默认档 |
 | 两项都传 | 按 CPU 和内存查找同一档，使用该档的真实模板 ID。没有这个组合时抛出 `ValueError` |
 | 只传一项 | 立即抛出 `ValueError`，不会查询模板或创建实例 |
-| 按 `snapshot_name` 恢复 | 沿用快照原规格。指定 CPU 或内存会抛出 `ValueError` |
+| 按快照 ID 恢复传 `snapshot_id`，按快照名恢复传 `snapshot_name` | 两种方式均沿用快照原规格。指定 CPU 或内存会抛出 `ValueError` |
 
 SDK 核对传入 ID 对应的档、默认档和所选档。默认档或所选档暂时不可见时抛出 `TemplateOperationError`。其他档暂时缺失、构建失败或规格发生变化时，仍可启动已核实的目标档。若同一真实 ID 出现在不同规格且涉及目标档，SDK 会在创建实例前报错。
 
-如果 `template_id` 是实例服务支持的模板别名，POP 查询可能返回 `TemplateNotFound`。省略规格时，SDK 将传入的标识提交给实例服务一次，返回创建结果或服务错误。指定规格时，SDK 需要查到模板，查询失败会直接返回该错误。
+按 `template_id` 启动且省略规格时，SDK 直接使用传入的 ID，无须模板读取权限。如果传的是实例服务支持的别名，也会使用原值创建。指定规格时需要查到云模板，POP 查询返回的 `TemplateNotFound` 等错误会直接返回。
 
-可以传 Team 内唯一的公开名称 `template_name`，或用真实模板 ID 指定规格。这两种用法均需要模板读取权限。省略规格时，传真实 ID 会直接启动该档。此时实例返回的模板标识取自服务。`sb.sandbox_id` 是新实例 ID，已核实多规格模板时，`sb.result.sandbox.template_id` 是默认档的 ID。调用方自行提供的实例 `metadata` 原样保留。
+按 `template_name` 启动且省略规格时，带标签的名称直接交给实例服务。不带标签的名称会尝试在 Team 内查询模板。查到唯一受管模板时使用默认档，仅匹配普通模板、没有匹配、无法取得 RAM 凭据或查询返回 401/403 时使用原名请求实例服务。多个匹配或其他查询错误会直接返回。按名称指定规格时需要模板读取权限。
+
+`sb.sandbox_id` 是新实例 ID。核实受管模板并选档后，`sb.result.sandbox.template_id` 返回默认档的 ID。省略规格按物理 ID 直接启动时，这个字段取自实例服务，可能是云模板名，也可能缺省（`UNSET`）。按实例 ID 重连使用 `Sandbox.connect`。调用方自行提供的实例 `metadata` 原样保留。
 
 ## 查询、更新和删除模板
 
@@ -149,10 +151,10 @@ for p in info.profiles:
 | 创建多规格模板 | `sandbox:ListTemplates`、`sandbox:CreateTemplate` |
 | 创建部分失败后清理已确认创建的档 | `sandbox:DeleteTemplate` |
 | 列出模板、按共同标签筛选 | `sandbox:ListTemplates` |
-| 按模板名启动实例 | `sandbox:ListTemplates`。指定规格且列表缺少 CPU 或内存时，还需 `sandbox:GetTemplate` |
+| 按公开名称识别受管模板或选择规格 | `sandbox:ListTemplates`。指定规格且列表缺少 CPU 或内存时，还需 `sandbox:GetTemplate` |
 | 按 ID 查询、选规格或筛选实例，模板只有一档（含用 `[]` 创建的默认档） | `sandbox:GetTemplate` |
 | 用默认档 ID 并指定默认规格启动 | `sandbox:GetTemplate` |
-| 只用已配置的 Team API Key，直接传真实模板 ID 并省略规格 | 无须模板 RAM 权限，使用该 ID 对应的规格 |
+| 直接传真实模板 ID 并省略规格 | 无须模板读取权限，使用该 ID 对应的规格 |
 | 两档及以上，按 ID 查询所有档、从非默认档 ID 选档、从默认档 ID 启动另一档或筛选实例 | `sandbox:GetTemplate`、`sandbox:ListTemplates` |
 | 指定 `physical_only=True` 更新或删除单个云模板 ID | `sandbox:UpdateTemplate` 或 `sandbox:DeleteTemplate` |
 | 按 ID 更新或删除整个模板 | `sandbox:GetTemplate`，以及 `sandbox:UpdateTemplate` 或 `sandbox:DeleteTemplate`。两档及以上还需 `sandbox:ListTemplates` |
