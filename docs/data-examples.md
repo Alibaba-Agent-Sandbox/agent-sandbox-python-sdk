@@ -10,6 +10,8 @@
 
 ### 参数和返回对象
 
+需要指定实例内用户时传 `user="guest"`。在 envd 0.4.0 之前，省略用户时客户端使用默认用户名，显式传 `user=""` 会省略用户名。从 0.4.0 起，未指定用户由实例决定。
+
 | 参数 | Python 类型与约定 |
 | --- | --- |
 | `path`、`old_path`、`new_path`、`cwd`、`cmd`、`user` | 路径、命令及用户名为字符串。文件方法的路径属于实例。未指定 `user` 时按当前 envd 的用户规则执行。 |
@@ -195,7 +197,7 @@ CommandResult(stderr='', stdout='done', exit_code=0, error=None)
 
 ### `sb.commands.run`
 
-**入参**　`(cmd, background=None, envs=None, user=None, cwd=None, on_stdout=None, on_stderr=None, stdin=None, timeout=60, request_timeout=None)`。`cmd` 是命令字符串。`cwd` 是实例内的工作目录，`envs` 是传给进程的环境变量。
+**入参**　`(cmd, background=None, envs=None, user=None, cwd=None, on_stdout=None, on_stderr=None, stdin=None, timeout=60, request_timeout=None)`。`cmd` 是命令字符串。`cwd` 是实例内的工作目录。传 `None` 或省略时不发送，`""` 按空字符串发送，`"/tmp"` 指定目录。`envs` 是传给进程的环境变量。
 
 **出参**　前台为 `CommandResult`，可读 `stdout`、`stderr` 和 `exit_code`。退出码非零时抛出 `CommandExitException`。传 `background=True` 时，同步返回 `CommandHandle`，异步返回 `AsyncCommandHandle`。
 
@@ -298,6 +300,8 @@ None
 | --- | --- |
 | 同步 | `(size, user=None, cwd=None, envs=None, timeout=60, request_timeout=None)` |
 | 异步 | `(size, on_data, user=None, cwd=None, envs=None, timeout=60, request_timeout=None)` |
+
+`cwd` 是实例内的工作目录。传 `None` 或省略时不发送，`""` 按空字符串发送，`"/tmp"` 指定目录。
 
 `size` 用 `PtySize(rows=行数, cols=列数)`。异步的 `on_data` 接收终端输出的字节。
 
@@ -608,9 +612,11 @@ from agent_sandbox_sdk import FileContent
 from e2b import WriteInfo
 ```
 
+### 命令句柄
+
 <a id="commandhandle-disconnect"></a>
 
-### `CommandHandle.disconnect`
+#### `CommandHandle.disconnect`
 
 **入参**　无。
 
@@ -631,7 +637,7 @@ None
 
 <a id="commandhandle-wait"></a>
 
-### `CommandHandle.wait`
+#### `CommandHandle.wait`
 
 **入参**
 
@@ -659,7 +665,7 @@ CommandResult(stderr='', stdout='waiter', exit_code=0, error=None)
 
 <a id="commandhandle-kill"></a>
 
-### `CommandHandle.kill`
+#### `CommandHandle.kill`
 
 **入参**　无。
 
@@ -680,7 +686,7 @@ True
 
 <a id="commandhandle-send_stdin"></a>
 
-### `CommandHandle.send_stdin`
+#### `CommandHandle.send_stdin`
 
 **入参**　`(data, request_timeout=None)`。`data` 可传 `str` 或 `bytes`。仅用于已开启标准输入的命令进程。
 
@@ -703,7 +709,7 @@ CommandResult(stderr='', stdout='received:hello', exit_code=0, error=None)
 
 <a id="commandhandle-close_stdin"></a>
 
-### `CommandHandle.close_stdin`
+#### `CommandHandle.close_stdin`
 
 **入参**　`(request_timeout=None)`。仅用于已开启标准输入的命令进程，要求 envd 至少为 0.5.2。
 
@@ -724,9 +730,11 @@ None
 CommandResult(stderr='', stdout='done', exit_code=0, error=None)
 ```
 
+### 目录监听句柄
+
 <a id="watchhandle-stop"></a>
 
-### `WatchHandle.stop`
+#### `WatchHandle.stop`
 
 **入参**
 
@@ -752,7 +760,7 @@ None
 
 <a id="watchhandle-get_new_events"></a>
 
-### `WatchHandle.get_new_events`
+#### `WatchHandle.get_new_events`
 
 **入参**　`(request_timeout=None)`。仅用于同步监听。
 
@@ -779,9 +787,11 @@ print(repr([e for e in events if e.name == "event.txt"]))
 [FilesystemEvent(name='event.txt', type=<FilesystemEventType.CHMOD: 'chmod'>, entry=None), FilesystemEvent(name='event.txt', type=<FilesystemEventType.WRITE: 'write'>, entry=None), FilesystemEvent(name='event.txt', type=<FilesystemEventType.WRITE: 'write'>, entry=None)]
 ```
 
+### 文件读取流
+
 <a id="filestreamreader-close"></a>
 
-### `FileStreamReader.close`
+#### `FileStreamReader.close`
 
 **入参**　无。
 
@@ -804,7 +814,7 @@ None
 
 <a id="asyncfilestreamreader-aclose"></a>
 
-### `AsyncFileStreamReader.aclose`
+#### `AsyncFileStreamReader.aclose`
 
 **入参**　无。异步调用使用 `await`。
 
@@ -825,9 +835,11 @@ print(repr(await stream.aclose()))
 None
 ```
 
+### 上传回执
+
 <a id="writeinfo-from_dict"></a>
 
-### `WriteInfo.from_dict`
+#### `WriteInfo.from_dict`
 
 **入参**　`(payload)`。`payload` 是字典，须含 `name` 和 `path`。
 
@@ -846,9 +858,11 @@ print(result)
 WriteInfo(name='plan.txt', type=<FileType.FILE: 'file'>, path='/work/plan.txt', metadata=None)
 ```
 
+### 模板构建配方
+
 <a id="template-from_image"></a>
 
-### `Template.from_image`
+#### `Template.from_image`
 
 **入参**　`(image, username=None, password=None)`。`image` 是镜像地址。私有镜像需要认证时，一起提供 `username` 和 `password`。
 
@@ -869,7 +883,7 @@ print(recipe)
 
 <a id="templaterecipe-run_cmd"></a>
 
-### `TemplateRecipe.run_cmd`
+#### `TemplateRecipe.run_cmd`
 
 **入参**　`(command, user=None)`。`command` 可传命令字符串或字符串列表，`user` 是执行命令的用户名。
 
@@ -893,7 +907,7 @@ True
 
 <a id="templaterecipe-set_user"></a>
 
-### `TemplateRecipe.set_user`
+#### `TemplateRecipe.set_user`
 
 **入参**　`(user)`。`user` 是用户名或 UID 字符串。
 
@@ -917,7 +931,7 @@ True
 
 <a id="templaterecipe-set_workdir"></a>
 
-### `TemplateRecipe.set_workdir`
+#### `TemplateRecipe.set_workdir`
 
 **入参**　`(workdir)`。`workdir` 可传 `str` 或 `pathlib.Path`。
 
@@ -941,7 +955,7 @@ True
 
 <a id="templaterecipe-set_envs"></a>
 
-### `TemplateRecipe.set_envs`
+#### `TemplateRecipe.set_envs`
 
 **入参**　`(envs)`。`envs` 是环境变量字典，键和值都是字符串。
 
@@ -965,7 +979,7 @@ True
 
 <a id="templaterecipe-set_start_cmd"></a>
 
-### `TemplateRecipe.set_start_cmd`
+#### `TemplateRecipe.set_start_cmd`
 
 **入参**　`(start_cmd, ready_cmd)`。`start_cmd` 是启动命令，`ready_cmd` 是就绪检查，可传命令字符串或 E2B 的 `ReadyCmd`。
 
@@ -989,7 +1003,7 @@ False
 
 <a id="templaterecipe-set_ready_cmd"></a>
 
-### `TemplateRecipe.set_ready_cmd`
+#### `TemplateRecipe.set_ready_cmd`
 
 **入参**　`(ready_cmd)`。`ready_cmd` 是就绪检查，可传命令字符串或 E2B 的 `ReadyCmd`。
 
@@ -1011,9 +1025,11 @@ FinalTemplateRecipe
 False
 ```
 
+### 从本地路径或 Base64 取得内容
+
 <a id="filecontent-from_path"></a>
 
-### `FileContent.from_path`
+#### `FileContent.from_path`
 
 **入参**　`(file_path, *, encoding=None)`。`file_path` 是本机文件路径，可传 `str` 或 `pathlib.Path`。
 
@@ -1041,7 +1057,7 @@ b'A\r\n'
 
 <a id="filecontent-from_base64"></a>
 
-### `FileContent.from_base64`
+#### `FileContent.from_base64`
 
 **入参**　`(base64_data, *, encoding=None)`。`base64_data` 是标准 Base64 文本或字节。
 
@@ -1065,7 +1081,7 @@ b'A\x00'
 
 <a id="filecontent-open"></a>
 
-### `FileContent.open`
+#### `FileContent.open`
 
 **入参**　`(file_path)`。`file_path` 是本机文件路径，可传 `str` 或 `pathlib.Path`。
 

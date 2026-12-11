@@ -48,6 +48,8 @@ except CloudApiError as error:
     print(error.status_code, error.code, error.request_id)
 ```
 
+服务错误的 `error.code` 保留响应正文中的业务码类型。数字按数值读取，字符串按字符串读取，省略时为 `UNSET`。HTTP 状态码单独从 `error.status_code` 读取。
+
 参数绑定时产生的本地异常没有云端请求 ID。服务已响应但必需字段缺失时，可从 `CloudResponseContractError` 读取 `field_path` 和当次请求 ID。实例内命令、文件和终端的错误使用相应的数据接口。[实例方法](data-examples.md)
 
 出参表使用 Python 属性名。`可缺` 表示缺少该字段时读取为 `UNSET`，标明“缺值时为 None”的字段直接返回 `None`。嵌套字段的返回情况以父对象有值为前提，`[]` 表示列表中的一项。资源和列表项也可通过 `api_metadata`、`extra_fields` 读取响应信息和其他字段。

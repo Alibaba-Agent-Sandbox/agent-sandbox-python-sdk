@@ -39,25 +39,60 @@ bytearray(b'A\x00\xff\n')
 
 ## 命令与终端
 
+需要指定实例内用户时传 `user="guest"`。在 envd 0.4.0 之前，省略用户时客户端使用默认用户名，显式传 `user=""` 会省略用户名。从 0.4.0 起，未指定用户由实例决定。
+
+`commands.run` 和 `pty.create` 均接受 `cwd`，用于指定实例内的工作目录。传 `None` 或省略时不发送，`""` 按空字符串发送，`"/tmp"` 指定目录。
+
+```python
+from e2b import PtySize
+
+result = sb.commands.run("pwd", cwd="/tmp")
+print(result.stdout, end="")
+term = sb.pty.create(PtySize(rows=24, cols=80), cwd="/tmp")
+try:
+    sb.pty.send_stdin(term.pid, b"exit\r")
+    term.wait()
+finally:
+    term.disconnect()
+```
+
 在异步实例中用 `await` 运行命令、读写文件和操作终端。`get_host`、`upload_url` 和 `download_url` 直接返回字符串。
+
+### 命令
 
 | Python 调用 | 用途和结果 |
 | --- | --- |
-| `sb.is_running()` | 检查实例内的命令和文件服务（envd）是否可达。收到 502 时返回 `False`，认证失败或超时会抛出异常。 |
-| `sb.get_host(port)` | 返回指定端口的主机名。访问受保护的应用端口还需该实例的流量令牌。 |
 | `sb.commands.run(cmd, ...)` | 前台返回 `CommandResult`，可读取 `stdout`、`stderr`、`exit_code`。非零退出抛 `CommandExitException`。`background=True` 返回进程句柄，`stdin=True` 开启输入。支持 `envs`、`cwd`、`user` 和输出回调。 |
 | `sb.commands.list()` | 返回 `ProcessInfo` 列表，包含进程 ID、命令、参数和可用的工作目录等。 |
 | `sb.commands.connect(pid)` | 连接已有进程的输出并返回命令句柄。异步形式可在连接时传 `on_stdout` 和 `on_stderr`。 |
 | `sb.commands.send_stdin(pid, data)`、`sb.commands.close_stdin(pid)` | 写入文本或字节，随后可关闭标准输入发送 EOF。关闭标准输入要求 envd 至少为 0.5.2。 |
 | `sb.commands.kill(pid)` | 终止指定进程。找不到该进程时返回 `False`。 |
-| `sb.pty.create(size)`、`sb.pty.connect(pid)` | 创建或连接交互终端并返回句柄。尺寸使用 `e2b.PtySize(rows=24, cols=80)`。同步句柄用 `handle.wait(on_pty=callback)` 接收终端字节，异步创建或连接时须传 `on_data=callback`。 |
-| `sb.pty.resize(pid, size)`、`sb.pty.send_stdin(pid, data)`、`sb.pty.kill(pid)` | 调整终端尺寸、向终端发送字节或关闭进程。 |
+
+### 命令句柄
 
 命令句柄提供 `wait()`、`disconnect()` 和 `kill()`。运行中断开输出后进程可以继续执行。普通命令句柄另可使用 `send_stdin()`、`close_stdin()`，终端输入通过 `sb.pty.send_stdin()`。同步后台命令将输出回调传给 `wait(on_stdout=..., on_stderr=...)`，异步后台命令将回调传给 `run` 或 `connect` 后再 `await handle.wait()`。
 
 连接命令或终端输出时，用 `timeout` 限制连接的持续时间（秒，默认 60）。在异步调用中，`request_timeout` 还会限制等待第一个事件的时间。
 
+### 交互终端
+
+| Python 调用 | 用途和结果 |
+| --- | --- |
+| `sb.pty.create(size)`、`sb.pty.connect(pid)` | 创建或连接交互终端并返回句柄。尺寸使用 `e2b.PtySize(rows=24, cols=80)`。同步句柄用 `handle.wait(on_pty=callback)` 接收终端字节，异步创建或连接时须传 `on_data=callback`。 |
+| `sb.pty.resize(pid, size)`、`sb.pty.send_stdin(pid, data)`、`sb.pty.kill(pid)` | 调整终端尺寸、向终端发送字节或关闭进程。 |
+
 ## 文件与目录
+
+文件的 HTTP 上传、下载或健康查询失败时，从 `str(exc)` 读取服务说明。文件返回 404 会抛出 `FileNotFoundException`，健康查询收到 502 时 `is_running()` 返回 `False`。数据接口的这些异常没有控制接口的 `request_id`，也不能依靠 `exc.status_code` 取得 HTTP 状态。
+
+```python
+from e2b import FileNotFoundException
+
+try:
+    content = sb.files.read("/tmp/report.txt")
+except FileNotFoundException as exc:
+    print(str(exc))
+```
 
 | Python 调用 | 用途和结果 |
 | --- | --- |
@@ -68,11 +103,20 @@ bytearray(b'A\x00\xff\n')
 | `sb.files.exists(path)`、`sb.files.make_dir(path)` | `exists` 查询路径是否存在。`make_dir` 递归创建目录。杭州二代 envd 0.6.1 首次创建返回 `True`，重复创建同一目录返回 `False`。 |
 | `sb.files.rename(old_path, new_path)`、`sb.files.remove(path)` | 移动／重命名返回目的条目，删除成功返回 `None`。 |
 | `sb.files.watch_dir(path, ...)` | 同步句柄用 `get_new_events()` 拉取事件并可 `stop()`。异步调用需提供 `on_event` 回调，以 `await handle.stop()` 停止监听。 |
-| `sb.upload_url(path, ...)`、`sb.download_url(path, ...)` | 生成给外部程序使用的文件链接。可设置 `user` 和有效秒数 `use_signature_expiration`。访问受保护的实例时，外部程序还需在 `X-Access-Token` 请求头中提供同一实例的 envd 令牌。`sb.files` 会自动携带这个令牌。 |
 
 可逐个或批量上传文件。请求压缩下载时，实例也可能返回未压缩的内容。
 
 在极速版上传文件时请省略自定义 `metadata`。监听子目录（`recursive=True`）需要 envd 0.1.4 或更高版本。要在事件中包含条目信息（`include_entry=True`）或监听网络挂载点（`allow_network_mounts=True`），分别需要至少 0.6.3 和 0.6.4。在 0.6.1 上启用这两个选项会抛出 `TemplateException`，也请确认地域服务对这些选项的支持。[阿里云极速版兼容说明](https://help.aliyun.com/zh/agent-sandbox/e2b-compatibility-explanation)
+
+### 健康检查、端口和文件链接
+
+| Python 调用 | 用途和结果 |
+| --- | --- |
+| `sb.is_running()` | 检查实例内的命令和文件服务（envd）是否可达。收到 502 时返回 `False`，认证失败或超时会抛出异常。 |
+| `sb.get_host(port)` | 返回指定端口的主机名。访问受保护的应用端口还需该实例的流量令牌。 |
+| `sb.upload_url(path, ...)`、`sb.download_url(path, ...)` | 生成给外部程序使用的文件链接。可设置 `user` 和有效秒数 `use_signature_expiration`。访问受保护的实例时，外部程序还需在 `X-Access-Token` 请求头中提供同一实例的 envd 令牌。`sb.files` 会自动携带这个令牌。 |
+
+### 从本地路径或 Base64 取得内容
 
 下面的示例从本机读取 `report.pdf`，在自己实例的可写 `/tmp` 目录中创建或覆盖两个文件，再将 PDF 下载到本机的 `downloaded.pdf`。
 
