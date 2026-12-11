@@ -1,5 +1,7 @@
 # Engineering records
 
+[SDK design](design/README.md)
+
 | Task | Current entry |
 | --- | --- |
 | Public parameters, responses and cross-language parity | [Decision](notes/implemented/feature/2026-12-10-public-parameter-parity.md) |
