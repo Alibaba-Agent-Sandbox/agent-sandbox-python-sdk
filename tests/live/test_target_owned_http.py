@@ -29,11 +29,12 @@ class Service:
         self.wrong_create_id = False
         self.uncertain_create = None
         self.foreign_on_cleanup = None
+        self.quota_failure = None
 
     def respond(self, action, path, body):
         self.events.append((action, path, body))
-        group = next((name for name in ("ApiKey", "Volume", "Snapshot") if name in action), "Sandbox")
-        field = {"ApiKey": "apiKey", "Volume": "volume", "Sandbox": "sandbox", "Snapshot": "snapshot"}[group]
+        group = next(name for name in ("Quota", "ApiKey", "Volume", "Snapshot", "Sandbox", "Team", "Template") if name in action)
+        field = group[:1].lower() + group[1:]
         row = self.rows.get(group)
         if self.invalid_version:
             return 400, {"code": "InvalidVersion", "message": "version unavailable"}
@@ -45,8 +46,16 @@ class Service:
         if action.startswith("List"):
             rows = [row] if row is not None else []
             name = parse_qs(urlsplit(path).query).get("name", [None])[0]
-            collection = {"Sandbox": "sandboxes", "ApiKey": "apiKeys", "Volume": "volumes", "Snapshot": "snapshots"}[group]
+            collection = "sandboxes" if group == "Sandbox" else field + "s"
             return 200, {collection: [item for item in rows if not name or name == item["name"]], "maxResults": 100}
+        if action == "UpdateTeamQuota":
+            if self.quota_failure:
+                status, code, keep = self.quota_failure
+                if keep:
+                    self.rows[group] = {"tagValue": "owned", **body}
+                return status, {"code": code, "message": "quota write not confirmed"}
+            self.rows[group] = {"tagValue": "owned", **body}
+            return 200, {"quota": self.rows[group], "usage": {}}
         if action.startswith("Create"):
             if group == "Sandbox":
                 row = {"teamId": "t", "sandboxId": "s", "metadata": body["metadata"], "state": "running",
@@ -57,6 +66,11 @@ class Service:
             elif group == "Snapshot":
                 row = {"teamId": "t", "snapshotId": "owned", "name": body["name"],
                        "sourceSandboxId": body["sandboxId"], "status": "Creating"}
+            elif group == "Team":
+                row = {"teamId": "owned", "name": body["name"], "description": body["description"]}
+            elif group == "Template":
+                row = {"teamId": "t", "templateId": "owned", "name": body["name"], "templateType": body["templateType"], "qos": "economy",
+                       "runtimeConfig": body["runtimeConfig"], "resourceTags": body["resourceTags"], "status": {"state": "ready"}}
             else:
                 row = {"teamId": "t", "volumeId": "owned", "name": body["name"], "storageClass": "OSS",
                        "ossVolumeConfig": body["ossVolumeConfig"]}
@@ -72,6 +86,8 @@ class Service:
         if action.startswith(("Get", "Describe")):
             if group == "Snapshot" and sum(a == "GetSnapshot" for a, _, _ in self.events) >= 2:
                 row["status"] = "Available"
+            if group == "Quota":
+                return 200, {"quota": row, "usage": {}}
             return 200, {field: row}
         if action.startswith("Update"):
             row.update(body)
@@ -117,13 +133,14 @@ def fixture(monkeypatch):
             self.send_header("content-length", str(len(data)))
             self.end_headers()
             self.wfile.write(data)
-        do_GET = do_POST = do_PATCH = do_DELETE = dispatch
+        do_GET = do_POST = do_PUT = do_PATCH = do_DELETE = dispatch
         def log_message(self, *args):
             pass
 
     monkeypatch.setenv("NO_PROXY", "127.0.0.1")
     monkeypatch.setenv("no_proxy", "127.0.0.1")
     monkeypatch.setenv("SDK_ACCEPTANCE_OWNED_TEAM_ID", "t")
+    monkeypatch.setenv("SDK_ACCEPTANCE_TEMPLATE_IMAGE", "example.test/fixture:v1")
     monkeypatch.setenv("SDK_ACCEPTANCE_OSS_BUCKET", "fixture-bucket")
     monkeypatch.setenv("SDK_ACCEPTANCE_OSS_ENDPOINT", "https://oss-fixture.test")
     monkeypatch.setenv("SDK_ACCEPTANCE_L4_INGRESS_VPC", json.dumps({
@@ -213,6 +230,72 @@ def test_definitive_create_rejection_leaves_concurrent_same_name_untouched(fixtu
         asyncio.run(control["owned_volume"](control["Calls"](sdk, "sync", io.StringIO())))
     assert set(service.rows) == {"Volume"}
     assert [action for action, _, _ in service.events] == ["ListVolumes", "CreateVolume"]
+
+
+@pytest.mark.parametrize("direction", ["sync", "async"])
+@pytest.mark.parametrize("group", ["Team", "Template", "Snapshot"])
+def test_other_control_lifecycles_over_signed_http(fixture, monkeypatch, group, direction):
+    service, sdk, _ = fixture
+    monkeypatch.setenv("SDK_ACCEPTANCE_OWNED_SANDBOX_ID", "s")
+    monkeypatch.setenv("SDK_ACCEPTANCE_SNAPSHOT_NAME", "new-snapshot")
+    async def no_wait(_):
+        pass
+    control = driver("control")
+    monkeypatch.setattr(control["asyncio"], "sleep", no_wait)
+    output = io.StringIO()
+    calls = control["Calls"](sdk, direction, output)
+    asyncio.run(control["owned_" + group.lower()](calls))
+    records = [json.loads(line) for line in output.getvalue().splitlines()]
+    assert not calls.failed and not service.rows and all(r["request_id_present"] for r in records)
+    actions = [action for action, _, _ in service.events]
+    assert actions.count("Create" + group) == actions.count("Delete" + group) == 1
+    if group == "Team":
+        assert actions.count("UpdateTeam") == actions.count("UpdateTeamQuota") == actions.count("DeleteTeamQuota") == 1
+        assert "ListQuota" in actions and actions.index("DeleteTeamQuota") < actions.index("DeleteTeam")
+    elif group == "Template":
+        assert actions.count("UpdateTemplate") == 1
+    else:
+        assert any(r["stage"] == "available" for r in records)
+
+
+@pytest.mark.parametrize("group", ["Team", "Template"])
+def test_old_scenarios_do_not_adopt_after_definite_create_conflict(fixture, group):
+    service, sdk, _ = fixture
+    service.uncertain_create = (409, "AlreadyExists")
+    control = driver("control")
+    calls = control["Calls"](sdk, "sync", io.StringIO())
+    with pytest.raises(RuntimeError, match="service rejected"):
+        asyncio.run(control["owned_" + group.lower()](calls))
+    assert set(service.rows) == {group}
+    assert [action for action, _, _ in service.events] == ["List" + group + "s", "Create" + group]
+
+
+@pytest.mark.parametrize("status,code", [(409, "AlreadyExists"), (422, "IdempotencyOutcomeUnknown")])
+@pytest.mark.parametrize("existing", [False, True])
+def test_unconfirmed_quota_preserves_existing_quota_and_its_team(fixture, status, code, existing):
+    service, sdk, _ = fixture
+    service.quota_failure = (status, code, existing)
+    control = driver("control")
+    calls = control["Calls"](sdk, "sync", io.StringIO())
+    with pytest.raises(RuntimeError, match="quota update was not confirmed"):
+        asyncio.run(control["owned_team"](calls))
+    actions = [action for action, _, _ in service.events]
+    assert calls.failed and actions.count("UpdateTeamQuota") == 1 and "DeleteTeamQuota" not in actions
+    assert actions.count("DeleteTeam") == (0 if existing else 1)
+    assert set(service.rows) == ({"Team", "Quota"} if existing else set())
+    if existing:
+        records = [json.loads(line) for line in calls.report.getvalue().splitlines()]
+        assert records[-1]["test_team_name"] == service.rows["Team"]["name"]
+
+
+def test_foreign_team_receipt_leads_only_to_cleanup_of_the_owned_team(fixture):
+    service, sdk, _ = fixture
+    service.wrong_create_id = True
+    control = driver("control")
+    with pytest.raises(AssertionError):
+        asyncio.run(control["owned_team"](control["Calls"](sdk, "sync", io.StringIO())))
+    deleted = [urlsplit(path).path.split("/")[-1] for action, path, _ in service.events if action == "DeleteTeam"]
+    assert not service.rows and deleted == ["owned"]
 
 
 def test_list_request_id_is_optional_on_six_pages_and_required_on_sandbox(fixture):

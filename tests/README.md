@@ -23,6 +23,8 @@ Repeat with `--direction async` and a new report path.
 
 The Sandbox list requires a request ID. For the other six list methods the report records whether the service supplied one. To check an owned snapshot, pass `--owned-snapshot` and set `SDK_ACCEPTANCE_OWNED_TEAM_ID`, `SDK_ACCEPTANCE_OWNED_SANDBOX_ID` and `SDK_ACCEPTANCE_SNAPSHOT_NAME` to an owned source and an unused name. The driver confirms the source, Team and snapshot ID, waits for `Available` and verifies deletion through a new detail request and the filtered list.
 
+`--owned-team` creates a temporary Team and exercises its quota. If the quota write has no confirmed receipt and the follow-up read finds a quota or fails, the driver retains both and reports the generated Team name for independent cleanup.
+
 Two further `control.py` scenarios require a dedicated existing test Team in `SDK_ACCEPTANCE_OWNED_TEAM_ID`. Run each in both directions and give each run a fresh `--report` path. Both scenarios check the target POP version and resource access with a list request before creating anything.
 
 | Scenario | Required fixture and assertions |

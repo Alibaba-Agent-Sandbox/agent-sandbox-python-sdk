@@ -236,63 +236,92 @@ async def find_owned_quota(client, direction, team_id):
             for item in await resolve(page.next_items()):
                 if item.tag_value == team_id:
                     require(item.cpu == 0 and item.memory_size == 0 and item.instance_count == 0)
-                    return page.last_metadata.status_code
+                    return page.last_metadata
     raise AssertionError("the owned Team's quota was not listed")
 
 
 async def owned_team(calls):
     marker = "sdktest-" + uuid.uuid4().hex[:14]
     changed = marker + "-updated"
-    before = await calls.call("Team.list", name=marker, max_results=10, stage="before-create",
+    before = await calls.call("Team.list", name=marker, max_results=10, stage="before-create", all_pages=True,
                               check=lambda rows: require(all(item.name == marker for item in rows)))
     if before != []:
         raise RuntimeError("could not confirm the new Team name was unused")
     team_id = None
     quota_written = False
+    preserve_team = False
+
+    def ours(team, identity):
+        return team.team_id == identity and team.name == marker and team.description == marker
+
+    def expected_quota(quota):
+        return quota.tag_value == team_id and quota.cpu == quota.memory_size == quota.instance_count == 0
+
     try:
         created = await calls.call("Team.create", name=marker, description=marker, stage="create-owned",
                                    check=lambda r: require(r.team.name == marker and present(r.team.team_id)))
-        if created is not None:
-            team_id = created.team.team_id
-        else:
-            # An uncertain transport or malformed response may follow a successful create.
-            matches = await calls.call("Team.list", name=marker, max_results=10, stage="reconcile-create")
-            owned = [item for item in matches or [] if item.name == marker and item.description == marker]
-            if len(owned) != 1 or not present(owned[0].team_id):
-                raise RuntimeError("could not confirm creation of the named test Team")
-            team_id = owned[0].team_id
-        detail = await calls.call("Team.get_info", team_id=team_id, stage="read-created")
-        require(detail is not None and detail.team.team_id == team_id and detail.team.name == marker
-                and detail.team.description == marker)
-        await calls.call("Team.update", team_id=team_id, description=changed, stage="update-owned",
-                         check=lambda r: require(r.team.team_id == team_id and r.team.description == changed))
-        await calls.call("Team.get_info", team_id=team_id, stage="read-updated",
-                         check=lambda r: require(r.team.team_id == team_id and r.team.description == changed))
+        if created is None and calls.definitive_rejection:
+            raise RuntimeError("the service rejected creation of the test Team")
+        receipt_id = created.team.team_id if created is not None else None
+        if present(receipt_id):
+            current = await calls.call("Team.get_info", team_id=receipt_id, stage="read-created", allow_propagation=True)
+            if current is not None and ours(current.team, receipt_id):
+                team_id = receipt_id
+        if team_id is None:
+            for delay in (0, 1, 2, 4, 8):
+                if delay:
+                    await asyncio.sleep(delay)
+                matches = await calls.call("Team.list", name=marker, max_results=10, all_pages=True, stage="reconcile-create")
+                require(matches is not None)
+                owned = [item.team_id for item in matches if present(item.team_id) and ours(item, item.team_id)]
+                if owned:
+                    require(len(owned) == 1)
+                    current = await calls.call("Team.get_info", team_id=owned[0], stage="confirm-identity", allow_propagation=True)
+                    if current is not None and ours(current.team, owned[0]):
+                        team_id = owned[0]
+                        break
+            require(team_id is not None and receipt_id in (None, team_id))
+        updated = await calls.call("Team.update", team_id=team_id, description=changed, stage="update-owned",
+                                   check=lambda r: require(r.team.team_id == team_id and r.team.description == changed))
+        require(updated is not None)
+        verified = await calls.call("Team.get_info", team_id=team_id, stage="read-updated",
+                                    check=lambda r: require(r.team.team_id == team_id and r.team.description == changed))
+        require(verified is not None)
         await calls.call("Quota.get_info", team_id=team_id, stage="preflight-owned-quota", want_missing=True)
         if not calls.absent:
+            preserve_team = True
             raise RuntimeError("could not confirm an empty quota on the new Team; quota writes were not exercised")
         # Zero reserves no instance capacity from the other teams of the account.
+        updated = await calls.call("Quota.update", team_id=team_id, cpu=0, memory_size=0, instance_count=0,
+                                   stage="update-owned", check=lambda r: require(expected_quota(r.quota)))
+        if updated is None:
+            await calls.call("Quota.get_info", team_id=team_id, stage="reconcile-quota", want_missing=True)
+            preserve_team = not calls.absent
+            raise RuntimeError("the quota update was not confirmed")
         quota_written = True
-        await calls.call("Quota.update", team_id=team_id, cpu=0, memory_size=0, instance_count=0,
-                         stage="update-owned", check=lambda r: require(
-                             r.quota.tag_value == team_id and r.quota.instance_count == 0))
-        await calls.call("Quota.get_info", team_id=team_id, stage="read-updated", check=lambda r: require(
-            r.quota.tag_value == team_id and r.quota.cpu == r.quota.memory_size == r.quota.instance_count == 0))
-        status = await find_owned_quota(calls.client, calls.direction, team_id)
-        calls.record("Quota.list", "PASS", "owned-zero-quota-listed", http=status)
+        verified = await calls.call("Quota.get_info", team_id=team_id, stage="read-updated")
+        require(verified is not None and expected_quota(verified.quota))
+        meta = await find_owned_quota(calls.client, calls.direction, team_id)
+        calls.record("Quota.list", "PASS", "owned-zero-quota-listed", http=meta.status_code,
+                     request_id_present=present(meta.request_id))
     finally:
-        if team_id is not None:
+        if preserve_team:
+            calls.record("Quota.get_info", "CLEANUP_REQUIRES_REVIEW", "preserve-team-and-quota", test_team_name=marker)
+        if team_id is not None and not preserve_team:
             detail = await calls.call("Team.get_info", team_id=team_id, stage="identify-before-delete")
             require(detail is not None and detail.team.team_id == team_id and detail.team.name == marker
                     and detail.team.description in (marker, changed))
-            try:
-                if quota_written:
-                    await calls.call("Quota.delete", team_id=team_id, stage="delete-owned")
-                    if not await verify_absent(calls, "Quota.get_info", team_id=team_id):
-                        raise RuntimeError("independent test quota deletion check failed")
-            finally:
-                await calls.call("Team.delete", team_id=team_id, stage="delete-owned")
-                await confirm_team_deleted(calls, team_id, marker)
+            if quota_written:
+                confirmed = await calls.call("Quota.get_info", team_id=team_id, stage="identify-before-delete")
+                require(confirmed is not None and expected_quota(confirmed.quota))
+                await calls.call("Quota.delete", team_id=team_id, stage="delete-owned")
+                if not await verify_absent(calls, "Quota.get_info", team_id=team_id):
+                    raise RuntimeError("independent test quota deletion check failed")
+            else:
+                await calls.call("Quota.get_info", team_id=team_id, stage="confirm-empty-before-team-delete", want_missing=True)
+                require(calls.absent)
+            await calls.call("Team.delete", team_id=team_id, stage="delete-owned")
+            await confirm_team_deleted(calls, team_id, marker)
 
 
 async def owned_template(calls):
@@ -310,18 +339,22 @@ async def owned_template(calls):
                 and isinstance(row.resource_tags, list)
                 and any(tag.tag_key == "sdk-reviewed" and tag.tag_value == name for tag in row.resource_tags))
 
-    if await calls.call("Template.list", stage="preflight", **filtered) != []:
+    if await calls.call("Template.list", stage="preflight", all_pages=True, **filtered) != []:
         raise RuntimeError("could not verify the new template tag was unused")
     template_id = receipt_id = None
+    reconcile = True
     try:
         result = await calls.call("Template.create", stage="create-owned", team_id=team, name=name, template_type="default",
                                   resource_tags=tags, build_config={"image": image, "os_type": "linux-amd64"},
                                   runtime_config={"cpu": 2, "memory_size": 2048})
+        if result is None and calls.definitive_rejection:
+            reconcile = False
+            raise RuntimeError("the service rejected creation of the test template")
         if result is not None:
             receipt_id = result.template.template_id
         for delay in (0, 2, 4, 8, 15, 30, 60):
             await asyncio.sleep(delay)
-            rows = await calls.call("Template.list", stage="find-created", **filtered)
+            rows = await calls.call("Template.list", stage="find-created", all_pages=True, **filtered)
             if rows and len(rows) == 1 and matches(rows[0]):
                 row = rows[0]
                 template_id = row.template_id
@@ -346,8 +379,8 @@ async def owned_template(calls):
         else:
             raise RuntimeError("updated test template did not become ready with the requested memory")
     finally:
-        if template_id is None:
-            remaining = await calls.call("Template.list", stage="reconcile-create", **filtered)
+        if template_id is None and reconcile:
+            remaining = await calls.call("Template.list", stage="reconcile-create", all_pages=True, **filtered)
             if remaining and len(remaining) == 1 and matches(remaining[0]):
                 template_id = remaining[0].template_id
             elif (remaining is None or remaining == []) and present(receipt_id):
