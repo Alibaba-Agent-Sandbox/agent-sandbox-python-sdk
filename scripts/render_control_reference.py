@@ -18,6 +18,14 @@ OUTPUT = ROOT / "docs/control.md"
 
 # Keyword expressions in these examples refer to the user's actual resource IDs and configuration.
 EXAMPLES = {
+    "CreateCustomDomain": 'domain_name=domain_name, cert_config={"certificate": certificate_pem, "private_key": private_key_pem}, tls_config={"min_version": "TLSv1.2"}',
+    "ListCustomDomains": 'page_number=1, page_size=1',
+    "GetCustomDomain": 'domain_name=domain_name',
+    "UpdateCustomDomain": 'domain_name=domain_name, description="业务入口"',
+    "DeleteCustomDomain": 'domain_name=domain_name',
+    "ChangeResourceGroup": 'resource_type="Team", resource_id=team_id, new_resource_group_id=group_id',
+    "GetMetricData": 'team_id=team_id, metric_names=["cpuUsedCores"], period=60',
+    "GetResourceUsage": 'team_id=team_id, usage_names=["activeVCPU"], start_time=start_time, end_time=end_time, granularity="Hour"',
     "CreateTeam": 'name="reports", description="Report jobs"',
     "ListTeams": "max_results=20",
     "GetTeam": "team_id=team_id",
@@ -57,7 +65,47 @@ EXAMPLES = {
     "DeleteVolume": "team_id=team_id, volume_id=volume_id",
 }
 # Select useful public fields rather than printing secrets or interpreter-dependent object addresses.
+REGIONAL_OBSERVATIONS = {
+    "ListCustomDomains": "在杭州读取第 1 页、每页 1 条时，同步和异步调用均返回 HTTP 200。本页有 0 个域名，请求 ID 有值。",
+    "GetCustomDomain": "在杭州查询一个未注册的域名时，同步和异步调用均返回 HTTP 404，异常类型为 `CloudApiError`，服务错误码为 `NotFound`，请求 ID 有值。",
+    "GetMetricData": "在杭州按一个 Team 查询 `cpuUsedCores`、设置 60 秒周期时，同步和异步调用均返回 HTTP 200，包含 1 个指标结果，请求 ID 有值。",
+    "GetResourceUsage": "在杭州按一个 Team 查询最近两个已结束的 UTC 整点小时，指定 `activeVCPU` 和 `Hour` 时，同步和异步调用均返回 HTTP 200。该时段有 0 个用量分组，请求 ID 有值。",
+}
+
+DOMAIN_OUTPUT = {
+    "cert_config": "域名使用的 HTTPS 证书配置",
+    "description": "自定义域名的描述",
+    "created_at": "域名的创建时间，Unix 时间戳，单位为毫秒",
+    "updated_at": "域名的最后更新时间，Unix 时间戳，单位为毫秒",
+}
+REGIONAL_OUTPUT = {
+    "RegionalResourceUsageInfo": {
+        "start_time": "请求区间的起点，包含该时刻",
+        "end_time": "请求区间的终点，不包含该时刻",
+    },
+    "RegionalResourceUsageInfoGroupsItem": {
+        "dimensions": "本组用量对应的 Team、模板、快照或沙箱版本",
+    },
+    "RegionalResourceUsageInfoGroupsItemItemsItem": {
+        "unit": "用量单位。CPU 为 CoreSecond（核秒），内存和磁盘为 GiBSecond（GiB 秒）",
+        "total": "整个查询区间的累计用量，可省略。零表示累计用量为零",
+    },
+    "RegionalResourceUsageInfoGroupsItemItemsItemBucketsItem": {
+        "start_time": "这段用量统计的开始时间，包含此时刻",
+        "end_time": "这段用量统计的结束时间，区间不含此时刻",
+    },
+    "RegionalMetricDataInfo": {
+        "start_time": "时序查询的开始时间，包含此时刻",
+        "end_time": "时序查询的结束时间，区间不含此时刻",
+    },
+    "CustomDomainPage": {
+        "total": "匹配查询的域名总数",
+    },
+}
+
 READ = {
+    "CustomDomain": "result.domain_name", "ResourceGroup": "result.request_id",
+    "Metrics": "len(result.metric_data.results)", "ResourceUsage": "len(result.resource_usage.groups)",
     "ApiKey": "result.api_key.api_key_id",
     "Sandbox": "result.sandbox_id, result.state",
     "Snapshot": "result.snapshot.snapshot_id", "Team": "result.team.team_id, result.team.name",
@@ -66,6 +114,7 @@ READ = {
     "Quota": "result.quota.cpu",
 }
 ROW = {
+    "CustomDomain": "domain_name",
     "ApiKey": "api_key_id", "Snapshot": "snapshot_id",
     "Team": "name", "Template": "template_id",
     "Volume": "volume_id", "Quota": "tag_value", "Sandbox": "sandbox_id",
@@ -74,6 +123,43 @@ ROW = {
 # The shipped specification retains types and constraints. Explanations below use
 # the names a Python caller sees. Context-specific meanings are resolved separately.
 OUTPUT_MEANING = {
+    "custom_domains": '自定义域名。',
+    "domain_name": '自定义域名。',
+    "cert_config": '域名使用的 HTTPS 证书配置。',
+    "cert_name": '证书名称，用于在控制台标识该证书。',
+    "certificate": 'PEM 格式的证书公钥内容，包含完整的证书链。',
+    "private_key": '服务端加密保存的证书私钥，查询时不返回明文。',
+    "tls_config": '域名使用的 TLS 协议配置。',
+    "max_version": '允许的最高 TLS 协议版本。取值示例：TLSv1.2、TLSv1.3。不配置时使用服务端默认值，不要传入空字符串。',
+    "min_version": '允许的最低 TLS 协议版本。取值示例：TLSv1.2、TLSv1.3。不配置时使用服务端默认值，不要传入空字符串。',
+    "cipher_suites": '允许使用的 TLS 加密套件列表。不配置时使用服务端默认套件。',
+    "has_more": '是否有下一页',
+    "next_offset": '下一页偏移量',
+    "metric_data": '各指标的查询结果。以 QuotaRatio 结尾的指标返回 0～100 的百分数（Percent），例如 25 表示 25%。',
+    "period": '本次查询使用的数据点间隔，单位为秒。',
+    "time": '查询的时刻。仅单点查询返回。',
+    "start_time": '时序查询的开始时间，包含此时刻。',
+    "end_time": '时序查询的结束时间，区间不含此时刻。',
+    "group_by": '本次查询使用的分组键。不分组时为空数组。',
+    "results": '每个请求指标对应一条结果。',
+    "metric_name": '对应请求中的指标名称。',
+    "unit": '指标值的单位，例如 Core 表示 CPU 核。',
+    "series": '该指标的各条时间序列。没有数据点时返回空数组。',
+    "dimensions": '这条序列对应的 Team、模板或其他分组值。',
+    "points": '按时间先后排列的数据点，只列出有指标值的时刻。',
+    "timestamp": '指标值对应的时间，使用 UTC 整秒时间。',
+    "value": '该时刻的指标值，单位见 unit。',
+    "resource_usage": '查询区间及各组的用量结果。',
+    "granularity": '本次查询使用的汇总粒度，取值为 All、Hour 或 Day。',
+    "groups": '各分组的用量。不分组时汇总整个查询范围。没有匹配分组时返回空数组。',
+    "items": '每个请求用量项在本组中的查询结果。',
+    "usage_name": '请求中指定的用量项名称。',
+    "buckets": '按时间顺序返回有用量数据的小时或日分段。无可用分段时返回空数组。granularity 为 All 时省略。',
+    "quantity": '这段时间内的累计用量，单位见 unit。',
+    "page_number": '本次返回的数字页号。',
+    "page_size": '本次返回的数字页长。',
+    "success": '服务返回的操作结果。',
+    "http_status_code": '服务正文记录的 HTTP 状态码。',
     "path": "挂载在实例内的目录",
     "account_id": "云账号 ID",
     "alias": "模板别名",
@@ -139,6 +225,7 @@ OUTPUT_MEANING = {
 
 # Additional Python input rules that cannot be read from an individual schema field.
 INPUT_GROUPS = {
+    "CreateCustomDomain": "杭州服务要求使用已配置 DNS CNAME 的通配符域名（如 `*.sandbox.example.com`），并提供该域名的 PEM 证书和私钥。请先从平台取得当前账号和地域对应的 CNAME 目标，在自己的 DNS 服务完成配置。",
     "CreateSandbox": "从 `template_id`、`template_name`、`snapshot_id`、`snapshot_name` 中选择一项。",
     "UpdateSandbox": "`timeout`、`idle_timeout`、`network`、`volume_mounts` 至少传一项。",
     "UpdateTeamQuota": "至少传一项配额。",
@@ -146,6 +233,42 @@ INPUT_GROUPS = {
 }
 
 INPUT_FIELDS = {
+    ("ListCustomDomains", "max_results"): '每页最多返回的记录数。',
+    ("ListCustomDomains", "next_token"): '下一页分页标记，供后续查询使用。',
+    ("ListCustomDomains", "page_number"): '数字分页的页号，从 1 开始。',
+    ("ListCustomDomains", "page_size"): '数字分页的每页条数。',
+    ("CreateCustomDomain", "domain_name"): '自定义域名。',
+    ("CreateCustomDomain", "description"): '自定义域名的描述信息。',
+    ("CreateCustomDomain", "cert_config"): '域名使用的 HTTPS 证书配置。',
+    ("CreateCustomDomain", "tls_config"): '域名使用的 TLS 协议配置。',
+    ("GetCustomDomain", "domain_name"): '自定义域名',
+    ("UpdateCustomDomain", "domain_name"): '域名。',
+    ("UpdateCustomDomain", "description"): '自定义域名的新描述信息。',
+    ("UpdateCustomDomain", "cert_config"): '域名使用的新 HTTPS 证书配置。传入后整体覆盖原有配置。',
+    ("UpdateCustomDomain", "tls_config"): '域名使用的新 TLS 协议配置。传入后整体覆盖原有配置。',
+    ("DeleteCustomDomain", "domain_name"): '要删除的域名。',
+    ("ChangeResourceGroup", "resource_type"): '资源类型',
+    ("ChangeResourceGroup", "resource_id"): '资源 ID',
+    ("ChangeResourceGroup", "new_resource_group_id"): '新资源组Id',
+    ("GetMetricData", "team_id"): '按 Team 查询时填写。省略时查询当前账号。账号配额和 Team 配额须分别查询。',
+    ("GetMetricData", "template_id"): '要查询的模板 ID。请同时填写模板所属的 teamID。',
+    ("GetMetricData", "sandbox_plan"): '按沙箱版本查询沙箱数量。仅适用于 sandboxCount，可选 eco、std、pro、ent。',
+    ("GetMetricData", "group_by"): '例如，按 teamID 分组可分别查看各 Team 的指标。可组合最多 4 个不同的分组键，可用键因指标而异。不填时返回查询范围的整体结果。',
+    ("GetMetricData", "metric_names"): '每次请求指定 1～16 个不同的指标名称。可选指标及适用范围见监控指标目录。',
+    ("GetMetricData", "sandbox_id"): '要查询的沙箱 ID。请同时填写所属的 teamID 和 templateID，并选择支持按沙箱查询的指标。',
+    ("GetMetricData", "period"): '单点和时序查询均须填写。时序查询中表示相邻数据点的间隔，单位为秒。可选值为 60、300、900、1800、3600、86400。',
+    ("GetMetricData", "time"): '单点查询的时刻，填写当前或过去的 UTC 时间，精确到秒。省略 time、startTime 和 endTime 时，查询当前时刻。',
+    ("GetMetricData", "start_time"): '时序查询的开始时间，包含此时刻。请按示例填写 UTC 时间，精确到秒，并同时填写 endTime。',
+    ("GetMetricData", "end_time"): '时序查询的结束时间，区间不含此时刻。使用 UTC 整秒时间，须晚于 startTime。一次最多查询 7 天。区间须包含至少一个按 period 对齐的时间点，且这些时间点不能晚于当前时间。',
+    ("GetResourceUsage", "team_id"): '按 Team 查询时填写。省略时查询当前账号。',
+    ("GetResourceUsage", "template_id"): '要查询的模板 ID。请同时填写模板所属的 teamID。',
+    ("GetResourceUsage", "snapshot_id"): '指定要查询历史用量的快照 ID。',
+    ("GetResourceUsage", "sandbox_plan"): '要查询的沙箱版本，可选 eco、std、pro、ent。',
+    ("GetResourceUsage", "group_by"): '可按 teamID、templateID、snapshotID、sandboxPlan 的任意组合分组，各键只填一次。不填时按整个查询范围汇总。按 snapshotID 分组时，仅返回关联到快照的用量。',
+    ("GetResourceUsage", "usage_names"): '每次请求指定 1～8 个不同的用量项名称。可选用量项见资源用量指标目录。',
+    ("GetResourceUsage", "start_time"): '查询的开始时间，包含此时刻。请填写 UTC 整点，例如 00:00 UTC。',
+    ("GetResourceUsage", "end_time"): '查询的结束时间，区间不含此时刻。请填写 UTC 整点，最晚可填当前小时的起点。一次可查询最多 7 天，结束时间须晚于开始时间。',
+    ("GetResourceUsage", "granularity"): '选 All 可查看整个查询区间的累计用量。选 Hour 按小时查看。选 Day 从 startTime 起每 24 小时汇总，最后一段可不足 24 小时。',
     ("CreateApiKey", "allowed_vpcs"): "省略、传 None 或 [] 均允许从任意 VPC 使用",
     ("UpdateApiKey", "ip_whitelist"): "与黑名单不能同时非空。传列表时，未填或为 None 的黑名单会清空",
     ("UpdateApiKey", "ip_blacklist"): "传列表时，未填或为 None 的白名单会清空。两份名单都未传列表时保留原值",
@@ -231,6 +354,8 @@ def accepts_null(schema, definitions):
 def shape_type(schema, definitions):
     if "$ref" in schema:
         kind = ref_name(schema)
+        if kind in {"RegionalCertConfig", "RegionalTLSConfig"}:
+            kind += "Options"
     elif schema.get("enum"):
         kind = " / ".join(repr(v) for v in schema["enum"])
     elif "allOf" in schema:
@@ -401,7 +526,9 @@ def result_fields(shape, model, prefix, writer, *, page=False):
         kind = output_type(field, hint, writer)
         required = wire in obj.get("required", ())
         presence = "必返" if required else "可缺"
-        meaning = OUTPUT_MEANING[key]
+        meaning = REGIONAL_OUTPUT.get(model, {}).get(key, OUTPUT_MEANING[key])
+        if model.startswith("CustomDomain") or model == "RegionalCustomDomainRespInfo":
+            meaning = DOMAIN_OUTPUT.get(key, meaning)
         if page and child.get("type") == "array":
             presence = "成功读页时必返"
         if page and not required and key in {"code", "message", "request_id"}:
@@ -501,6 +628,9 @@ def return_table(action, returns, schema, writer):
 
 def render():
     spec = json.loads(SPEC.read_text())
+    regional = json.loads((ROOT / "specs/regional-operations-2026-08-20.json").read_text())
+    spec["components"]["schemas"].update(regional["schemas"])
+    spec["paths"].update(regional["paths"])
     components, methods = spec["components"], method_map()
     definitions = components["schemas"]
     outputs, _ = response_definitions(definitions)
@@ -514,7 +644,7 @@ def render():
         raise ValueError("Every SDK method needs a documented example and an exposed POP operation")
     lines = ["""# 控制方法、参数与返回值
 
-这些方法适用于 Python SDK 0.0.1 候选版。请使用已开放 `2026-12-15` API 的地域。若遇到 `InvalidVersion`，可先用团队列表检查地域支持情况。[检查地域](README.md#判断地域是否提供此版本)
+本版的域名、资源组变更、指标和资源用量使用所在地域的 Sandbox/2026-08-20 接口。其他控制方法请使用已开放 `2026-12-15` API 的地域。若遇到 `InvalidVersion`，可先用团队列表检查地域支持情况。[检查地域](README.md#判断地域是否提供此版本)
 
 ## 按任务查找方法
 
@@ -525,6 +655,7 @@ def render():
 | 管理团队和团队凭据 | [Team](#team) · [ApiKey](#apikey) |
 | 查询或调整团队配额 | [Quota](#quota) |
 | 管理卷和实例快照 | [Volume](#volume) · [Snapshot](#snapshot) |
+| 管理自定义域名、移动团队资源组、查询指标和用量 | [CustomDomain](#customdomain) · [ResourceGroup](#resourcegroup) · [Metrics](#metrics) · [ResourceUsage](#resourceusage) |
 | 执行命令、操作文件和终端 | [实例方法](data-examples.md) |
 
 ## 如何调用资源方法
@@ -570,7 +701,7 @@ except CloudApiError as error:
 
 出参表使用 Python 属性名。`可缺` 表示缺少该字段时读取为 `UNSET`，标明“缺值时为 None”的字段直接返回 `None`。嵌套字段的返回情况以父对象有值为前提，`[]` 表示列表中的一项。资源和列表项也可通过 `api_metadata`、`extra_fields` 读取响应信息和其他字段。"""]
     used = set()
-    groups = ["Sandbox", "Template", "Team", "ApiKey", "Quota", "Volume", "Snapshot"]
+    groups = ["Sandbox", "Template", "Team", "ApiKey", "Quota", "Volume", "Snapshot", "CustomDomain", "ResourceGroup", "Metrics", "ResourceUsage"]
     for resource in groups:
         lines.extend(["", f"## {resource}"])
         for action, args in EXAMPLES.items():
@@ -613,7 +744,9 @@ except CloudApiError as error:
             elif action in {"CreateSandbox", "ConnectSandbox"}:
                 sample = f"sb = {example}\nprint(sb.sandbox_id, sb.result.sandbox.state)"
             else:
-                if returns == "OperationSuccessResult":
+                if action == "DeleteCustomDomain":
+                    read = "result.request_id"
+                elif returns == "OperationSuccessResult":
                     read = 'dict(result)'
                 else:
                     read = "result.host, result.port" if action == "AllocateSandboxL4Endpoint" else READ[group]
@@ -623,6 +756,10 @@ except CloudApiError as error:
             lines.extend(return_table(action, returns, schema, writer))
             metadata = "pages.last_metadata" if method == "list" else "sb.result.api_metadata" if action in {"CreateSandbox", "ConnectSandbox"} else "result.api_metadata"
             lines.extend(["", "**调用**", "", "```python", sample, f"print({metadata}.status_code, {metadata}.request_id)", "```"])
+            if action in {"ListCustomDomains", "GetMetricData", "GetResourceUsage", "DeleteCustomDomain"}:
+                lines.extend(["", "本操作的业务成功码为字符串 `\"200\"`。服务在 HTTP 200 正文中返回其他非空字符串业务码时，会抛出 `CloudApiError`，可读取 `error.status_code`、`error.code` 和 `error.request_id`。", ""])
+            if action in REGIONAL_OBSERVATIONS:
+                lines.extend(["", "**实际输出**", "", REGIONAL_OBSERVATIONS[action]])
     lines.extend(["", "## 嵌套输入字段", "", "表中“必填”表示使用这项配置时需要提供该字段。"])
     pending = sorted(used)
     while pending:

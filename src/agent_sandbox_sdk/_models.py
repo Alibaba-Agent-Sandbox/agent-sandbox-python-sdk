@@ -160,6 +160,60 @@ class CreateVolumeVpcConfig(TypedDict, total=False):
     v_switch_ids: Required['List[str]']
 
 
+@dataclass(frozen=True, kw_only=True, repr=False)
+class CustomDomainCreateResult(CloudInfo):
+    domain_name: 'Union[str, UnsetType]' = UNSET
+    description: 'Union[str, UnsetType]' = UNSET
+    created_at: 'Union[int, UnsetType]' = UNSET
+    updated_at: 'Union[int, UnsetType]' = UNSET
+    cert_config: 'Union[RegionalCertConfigInfo, UnsetType]' = UNSET
+    tls_config: 'Union[RegionalTLSConfigInfo, UnsetType]' = UNSET
+
+
+@dataclass(frozen=True, kw_only=True, repr=False)
+class CustomDomainDeleteResult(CloudInfo):
+    message: 'Union[str, None]' = None
+    code: 'Union[str, None]' = None
+    request_id: 'Union[str, None]' = None
+
+
+@dataclass(frozen=True, kw_only=True, repr=False)
+class CustomDomainGetResult(CloudInfo):
+    domain_name: 'Union[str, UnsetType]' = UNSET
+    description: 'Union[str, UnsetType]' = UNSET
+    created_at: 'Union[int, UnsetType]' = UNSET
+    updated_at: 'Union[int, UnsetType]' = UNSET
+    cert_config: 'Union[RegionalCertConfigInfo, UnsetType]' = UNSET
+    tls_config: 'Union[RegionalTLSConfigInfo, UnsetType]' = UNSET
+
+
+@dataclass(frozen=True, kw_only=True, repr=False)
+class CustomDomainPage(CloudInfo):
+    custom_domains: 'Union[List[RegionalCustomDomainRespInfo], UnsetType]' = UNSET
+    total: 'Union[int, UnsetType]' = UNSET
+    has_more: 'Union[bool, UnsetType]' = UNSET
+    next_offset: 'Union[int, UnsetType]' = UNSET
+    request_id: 'Union[str, None]' = None
+    code: 'Union[str, None]' = None
+    message: 'Union[str, None]' = None
+    max_results: 'Union[int, UnsetType]' = UNSET
+    next_token: 'Union[str, UnsetType]' = UNSET
+    page_number: 'Union[int, UnsetType]' = UNSET
+    page_size: 'Union[int, UnsetType]' = UNSET
+    success: 'Union[bool, UnsetType]' = UNSET
+    http_status_code: 'Union[int, UnsetType]' = UNSET
+
+
+@dataclass(frozen=True, kw_only=True, repr=False)
+class CustomDomainUpdateResult(CloudInfo):
+    domain_name: 'Union[str, UnsetType]' = UNSET
+    description: 'Union[str, UnsetType]' = UNSET
+    created_at: 'Union[int, UnsetType]' = UNSET
+    updated_at: 'Union[int, UnsetType]' = UNSET
+    cert_config: 'Union[RegionalCertConfigInfo, UnsetType]' = UNSET
+    tls_config: 'Union[RegionalTLSConfigInfo, UnsetType]' = UNSET
+
+
 class HeaderValueReplacementOptions(TypedDict, total=False):
     placeholder: Required['str']
     value: Required['str']
@@ -259,6 +313,16 @@ class ManagedIdentityConfig(TypedDict, total=False):
     role_domains: 'List[str]'
     fail_strategy: "Literal['block', 'allow']"
     oauth: 'OAuthConfig'
+
+
+@dataclass(frozen=True, kw_only=True, repr=False)
+class MetricsGetResult(CloudInfo):
+    request_id: 'Union[str, None]' = None
+    code: 'Union[str, None]' = None
+    message: 'Union[str, None]' = None
+    metric_data: 'Union[RegionalMetricDataInfo, UnsetType]' = UNSET
+    success: 'Union[bool, UnsetType]' = UNSET
+    http_status_code: 'Union[int, UnsetType]' = UNSET
 
 
 class OAuthConfig(TypedDict, total=False):
@@ -462,6 +526,106 @@ class QuotaUsageInfo(CloudInfo):
 
 
 @dataclass(frozen=True, kw_only=True, repr=False)
+class RegionalCertConfigInfo(CloudInfo):
+    cert_name: 'Union[str, UnsetType]' = UNSET
+    certificate: 'Union[str, UnsetType]' = UNSET
+    private_key: 'Union[str, UnsetType]' = UNSET
+
+
+class RegionalCertConfigOptions(TypedDict, total=False):
+    cert_name: 'str'
+    certificate: 'str'
+    private_key: 'str'
+
+
+@dataclass(frozen=True, kw_only=True, repr=False)
+class RegionalCustomDomainRespInfo(CloudInfo):
+    domain_name: 'Union[str, UnsetType]' = UNSET
+    description: 'Union[str, UnsetType]' = UNSET
+    created_at: 'Union[int, UnsetType]' = UNSET
+    updated_at: 'Union[int, UnsetType]' = UNSET
+    cert_config: 'Union[RegionalCertConfigInfo, UnsetType]' = UNSET
+    tls_config: 'Union[RegionalTLSConfigInfo, UnsetType]' = UNSET
+
+
+@dataclass(frozen=True, kw_only=True, repr=False)
+class RegionalMetricDataInfo(CloudInfo):
+    period: 'int'
+    time: 'Union[str, UnsetType]' = UNSET
+    start_time: 'Union[str, UnsetType]' = UNSET
+    end_time: 'Union[str, UnsetType]' = UNSET
+    group_by: 'List[str]'
+    results: 'List[RegionalMetricDataInfoResultsItem]'
+
+
+@dataclass(frozen=True, kw_only=True, repr=False)
+class RegionalMetricDataInfoResultsItem(CloudInfo):
+    metric_name: 'str'
+    unit: 'str'
+    series: 'List[RegionalMetricDataInfoResultsItemSeriesItem]'
+
+
+@dataclass(frozen=True, kw_only=True, repr=False)
+class RegionalMetricDataInfoResultsItemSeriesItem(CloudInfo):
+    dimensions: 'Dict[str, str]'
+    points: 'List[RegionalMetricDataInfoResultsItemSeriesItemPointsItem]'
+
+
+@dataclass(frozen=True, kw_only=True, repr=False)
+class RegionalMetricDataInfoResultsItemSeriesItemPointsItem(CloudInfo):
+    timestamp: 'str'
+    value: 'float'
+
+
+@dataclass(frozen=True, kw_only=True, repr=False)
+class RegionalResourceUsageInfo(CloudInfo):
+    start_time: 'str'
+    end_time: 'str'
+    granularity: 'str'
+    group_by: 'List[str]'
+    groups: 'List[RegionalResourceUsageInfoGroupsItem]'
+
+
+@dataclass(frozen=True, kw_only=True, repr=False)
+class RegionalResourceUsageInfoGroupsItem(CloudInfo):
+    dimensions: 'Dict[str, str]'
+    items: 'List[RegionalResourceUsageInfoGroupsItemItemsItem]'
+
+
+@dataclass(frozen=True, kw_only=True, repr=False)
+class RegionalResourceUsageInfoGroupsItemItemsItem(CloudInfo):
+    usage_name: 'str'
+    unit: 'str'
+    total: 'Union[float, UnsetType]' = UNSET
+    buckets: 'Union[List[RegionalResourceUsageInfoGroupsItemItemsItemBucketsItem], UnsetType]' = UNSET
+
+
+@dataclass(frozen=True, kw_only=True, repr=False)
+class RegionalResourceUsageInfoGroupsItemItemsItemBucketsItem(CloudInfo):
+    start_time: 'str'
+    end_time: 'str'
+    quantity: 'float'
+
+
+@dataclass(frozen=True, kw_only=True, repr=False)
+class RegionalTLSConfigInfo(CloudInfo):
+    max_version: 'Union[str, UnsetType]' = UNSET
+    min_version: 'Union[str, UnsetType]' = UNSET
+    cipher_suites: 'Union[List[str], UnsetType]' = UNSET
+
+
+class RegionalTLSConfigOptions(TypedDict, total=False):
+    max_version: 'str'
+    min_version: 'str'
+    cipher_suites: 'List[str]'
+
+
+@dataclass(frozen=True, kw_only=True, repr=False)
+class ResourceGroupChangeResult(CloudInfo):
+    request_id: 'Union[str, None]' = None
+
+
+@dataclass(frozen=True, kw_only=True, repr=False)
 class ResourceTagInfo(CloudInfo):
     tag_key: 'str'
     tag_value: 'str'
@@ -470,6 +634,16 @@ class ResourceTagInfo(CloudInfo):
 class ResourceTagOptions(TypedDict, total=False):
     tag_key: Required['str']
     tag_value: Required['str']
+
+
+@dataclass(frozen=True, kw_only=True, repr=False)
+class ResourceUsageGetResult(CloudInfo):
+    request_id: 'Union[str, None]' = None
+    code: 'Union[str, None]' = None
+    message: 'Union[str, None]' = None
+    resource_usage: 'Union[RegionalResourceUsageInfo, UnsetType]' = UNSET
+    success: 'Union[bool, UnsetType]' = UNSET
+    http_status_code: 'Union[int, UnsetType]' = UNSET
 
 
 @dataclass(frozen=True, kw_only=True, repr=False)
@@ -1219,7 +1393,86 @@ _WIRE_FIELDS = {'QuotaInfo': {'tagValue': 'tag_value',
                 'maxResults': 'max_results',
                 'nextToken': 'next_token'},
  'VolumeGetResult': {'code': 'code', 'message': 'message', 'requestId': 'request_id', 'volume': 'volume'},
- 'VolumeUpdateResult': {'code': 'code', 'message': 'message', 'requestId': 'request_id', 'volume': 'volume'}}
+ 'VolumeUpdateResult': {'code': 'code', 'message': 'message', 'requestId': 'request_id', 'volume': 'volume'},
+ 'RegionalCertConfigInfo': {'certName': 'cert_name',
+                            'certificate': 'certificate',
+                            'privateKey': 'private_key'},
+ 'RegionalTLSConfigInfo': {'maxVersion': 'max_version',
+                           'minVersion': 'min_version',
+                           'cipherSuites': 'cipher_suites'},
+ 'RegionalCustomDomainRespInfo': {'domainName': 'domain_name',
+                                  'description': 'description',
+                                  'createdAt': 'created_at',
+                                  'updatedAt': 'updated_at',
+                                  'certConfig': 'cert_config',
+                                  'tlsConfig': 'tls_config'},
+ 'CustomDomainPage': {'customDomains': 'custom_domains',
+                      'total': 'total',
+                      'hasMore': 'has_more',
+                      'nextOffset': 'next_offset',
+                      'requestId': 'request_id',
+                      'code': 'code',
+                      'message': 'message',
+                      'maxResults': 'max_results',
+                      'nextToken': 'next_token',
+                      'pageNumber': 'page_number',
+                      'pageSize': 'page_size',
+                      'success': 'success',
+                      'httpStatusCode': 'http_status_code'},
+ 'CustomDomainCreateResult': {'domainName': 'domain_name',
+                              'description': 'description',
+                              'createdAt': 'created_at',
+                              'updatedAt': 'updated_at',
+                              'certConfig': 'cert_config',
+                              'tlsConfig': 'tls_config'},
+ 'CustomDomainGetResult': {'domainName': 'domain_name',
+                           'description': 'description',
+                           'createdAt': 'created_at',
+                           'updatedAt': 'updated_at',
+                           'certConfig': 'cert_config',
+                           'tlsConfig': 'tls_config'},
+ 'CustomDomainUpdateResult': {'domainName': 'domain_name',
+                              'description': 'description',
+                              'createdAt': 'created_at',
+                              'updatedAt': 'updated_at',
+                              'certConfig': 'cert_config',
+                              'tlsConfig': 'tls_config'},
+ 'CustomDomainDeleteResult': {'message': 'message', 'code': 'code', 'requestId': 'request_id'},
+ 'ResourceGroupChangeResult': {'requestId': 'request_id'},
+ 'RegionalMetricDataInfoResultsItemSeriesItemPointsItem': {'timestamp': 'timestamp', 'value': 'value'},
+ 'RegionalMetricDataInfoResultsItemSeriesItem': {'dimensions': 'dimensions', 'points': 'points'},
+ 'RegionalMetricDataInfoResultsItem': {'metricName': 'metric_name', 'unit': 'unit', 'series': 'series'},
+ 'RegionalMetricDataInfo': {'period': 'period',
+                            'time': 'time',
+                            'startTime': 'start_time',
+                            'endTime': 'end_time',
+                            'groupBy': 'group_by',
+                            'results': 'results'},
+ 'MetricsGetResult': {'requestId': 'request_id',
+                      'code': 'code',
+                      'message': 'message',
+                      'metricData': 'metric_data',
+                      'success': 'success',
+                      'httpStatusCode': 'http_status_code'},
+ 'RegionalResourceUsageInfoGroupsItemItemsItemBucketsItem': {'startTime': 'start_time',
+                                                             'endTime': 'end_time',
+                                                             'quantity': 'quantity'},
+ 'RegionalResourceUsageInfoGroupsItemItemsItem': {'usageName': 'usage_name',
+                                                  'unit': 'unit',
+                                                  'total': 'total',
+                                                  'buckets': 'buckets'},
+ 'RegionalResourceUsageInfoGroupsItem': {'dimensions': 'dimensions', 'items': 'items'},
+ 'RegionalResourceUsageInfo': {'startTime': 'start_time',
+                               'endTime': 'end_time',
+                               'granularity': 'granularity',
+                               'groupBy': 'group_by',
+                               'groups': 'groups'},
+ 'ResourceUsageGetResult': {'requestId': 'request_id',
+                            'code': 'code',
+                            'message': 'message',
+                            'resourceUsage': 'resource_usage',
+                            'success': 'success',
+                            'httpStatusCode': 'http_status_code'}}
 
 __all__ = ['AgenticBucketVolumeConfig',
  'AgenticBucketVolumeConfigInfo',
@@ -1243,6 +1496,11 @@ __all__ = ['AgenticBucketVolumeConfig',
  'CreateTemplateVPCConfigOptions',
  'CreateVolumeAgenticFsVolumeConfig',
  'CreateVolumeVpcConfig',
+ 'CustomDomainCreateResult',
+ 'CustomDomainDeleteResult',
+ 'CustomDomainGetResult',
+ 'CustomDomainPage',
+ 'CustomDomainUpdateResult',
  'EmptyOperationResult',
  'HeaderValueReplacementOptions',
  'HttpHeaderRuleOptions',
@@ -1261,6 +1519,7 @@ __all__ = ['AgenticBucketVolumeConfig',
  'ListSnapshotsResourceTagsItem',
  'ListTemplatesResourceTagsItem',
  'ManagedIdentityConfig',
+ 'MetricsGetResult',
  'OAuthConfig',
  'OAuthProviderOptions',
  'OSSVolumeConfig',
@@ -1288,8 +1547,23 @@ __all__ = ['AgenticBucketVolumeConfig',
  'QuotaPage',
  'QuotaUpdateResult',
  'QuotaUsageInfo',
+ 'RegionalCertConfigInfo',
+ 'RegionalCertConfigOptions',
+ 'RegionalCustomDomainRespInfo',
+ 'RegionalMetricDataInfo',
+ 'RegionalMetricDataInfoResultsItem',
+ 'RegionalMetricDataInfoResultsItemSeriesItem',
+ 'RegionalMetricDataInfoResultsItemSeriesItemPointsItem',
+ 'RegionalResourceUsageInfo',
+ 'RegionalResourceUsageInfoGroupsItem',
+ 'RegionalResourceUsageInfoGroupsItemItemsItem',
+ 'RegionalResourceUsageInfoGroupsItemItemsItemBucketsItem',
+ 'RegionalTLSConfigInfo',
+ 'RegionalTLSConfigOptions',
+ 'ResourceGroupChangeResult',
  'ResourceTagInfo',
  'ResourceTagOptions',
+ 'ResourceUsageGetResult',
  'SandboxConnectionInfo',
  'SandboxConnectionResult',
  'SandboxIdentityConfig',

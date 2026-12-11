@@ -40,6 +40,14 @@ client = AgentSandbox(endpoint=os.environ["SANDBOX_POP_ENDPOINT"])
 
 | Python 方法 | RAM Action | 资源范围 |
 | --- | --- | --- |
+| `CustomDomain.list` | `sandbox:ListCustomDomains` | `*` |
+| `CustomDomain.create` | `sandbox:CreateCustomDomain` | `*` |
+| `CustomDomain.get_info` | `sandbox:GetCustomDomain` | `*` |
+| `CustomDomain.update` | `sandbox:UpdateCustomDomain` | `*` |
+| `CustomDomain.delete` | `sandbox:DeleteCustomDomain` | `*` |
+| `ResourceGroup.change` | `sandbox:ChangeResourceGroup` | `acs:sandbox:{regionId}:{accountId}:teams/{TeamID}` |
+| `Metrics.get_info` | `sandbox:GetMetricData` | `*` |
+| `ResourceUsage.get_info` | `sandbox:GetResourceUsage` | `*` |
 | `ApiKey.create` | `sandbox:CreateApiKey` | `teams/{teamId}/apikeys/*` |
 | `ApiKey.delete` | `sandbox:DeleteApiKey` | `teams/{teamId}/apikeys/*` |
 | `ApiKey.get_info` | `sandbox:DescribeApiKey` | `teams/{teamId}/apikeys/*` |

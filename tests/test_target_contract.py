@@ -24,8 +24,10 @@ from agent_sandbox_sdk._schema_data import OPERATIONS, SCHEMAS
 
 ROOT = Path(__file__).resolve().parents[1]
 SPEC_PATH = Path(os.environ.get("SDK_TEST_OPENAPI", ROOT / "specs/control-2026-12-15.json"))
+REGIONAL = json.loads((ROOT / "specs/regional-operations-2026-08-20.json").read_bytes())
+REGIONAL_ACTIONS = {op["operationId"] for methods in REGIONAL["paths"].values() for op in methods.values()}
 SPEC = json.loads(SPEC_PATH.read_text(encoding="utf-8"))
-COMPONENTS = SPEC["components"]
+COMPONENTS = {**SPEC["components"], "schemas": {**SPEC["components"]["schemas"], **REGIONAL["schemas"]}}
 
 
 def resolve(node):
@@ -43,6 +45,9 @@ def public_calls():
 
 
 def controls():
+    for path, item in REGIONAL["paths"].items():
+        for method, operation in item.items():
+            yield path, method, operation, []
     for path, item in SPEC["paths"].items():
         for method, op in item.items():
             if (method != "parameters" and op.get("x-sandbox-sdk-expose", True)
@@ -96,14 +101,14 @@ def test_public_signature_wire_bindings_and_requiredness(path, verb, operation, 
             assert parameters[name].default is (inspect.Parameter.empty if required else UNSET)
 
 
-def test_native_pop_operations_have_no_sdk_route_resource_or_public_model():
+def test_regional_operations_use_their_own_contract_and_bindings():
     hidden = {op["operationId"] for item in SPEC["paths"].values() for op in item.values()
               if isinstance(op, dict) and op.get("x-sandbox-sdk-expose") is False}
     domain_actions = {op["operationId"] for item in SPEC["paths"].values() for op in item.values()
                       if isinstance(op, dict) and op.get("tags") == ["CustomDomain"]}
     assert domain_actions == {"CreateCustomDomain", "ListCustomDomains", "GetCustomDomain",
                               "UpdateCustomDomain", "DeleteCustomDomain"}
-    assert set(OPERATIONS).isdisjoint(hidden | domain_actions)
+    assert (set(OPERATIONS) - REGIONAL_ACTIONS).isdisjoint(hidden | domain_actions)
     assert set(public_calls()) == set(OPERATIONS) == {op["operationId"] for _, _, op, _ in controls()}
 
     client = AgentSandbox(endpoint="https://sandbox.example.test")
@@ -111,12 +116,11 @@ def test_native_pop_operations_have_no_sdk_route_resource_or_public_model():
     stub = files("agent_sandbox_sdk").joinpath("client.pyi").read_text(encoding="utf-8")
     typed_resources = set(re.findall(r"^    (\w+): type\[", stub, re.MULTILINE))
     assert typed_resources == {name for name, value in vars(client).items() if isinstance(value, type)}
-    for name in ("CustomDomain", "Metric", "Metrics", "ResourceUsage", "ResourceGroup", "ResourceTag",
-                 "TemplateCache", "WarmPool"):
+    for name in ("Metric", "ResourceTag", "TemplateCache", "WarmPool"):
         for prefix in ("", "Async"):
             assert not hasattr(client, prefix + name)
             assert prefix + name not in annotations
-    assert not any(name.startswith(("CustomDomain", "WarmPool", "TemplateCache")) for name in dir(models))
+    assert not any(name.startswith(("WarmPool", "TemplateCache")) for name in dir(models))
     assert not any("WarmPool" in name or "TemplateCache" in name for name in SCHEMAS["Target"])
 
 

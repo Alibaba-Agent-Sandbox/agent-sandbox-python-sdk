@@ -181,6 +181,21 @@ def envd():
         thread.join()
 
 
+@pytest.mark.parametrize("cls", [Sandbox, AsyncSandbox], ids=["sync", "async"])
+def test_git_uses_bound_envd_command_and_parses_status(envd, cls):
+    sb = _handle(cls, envd.url)
+    config = {"cmd": "/bin/bash", "args": ["-l", "-c", "'git' '-C' '/repo' 'status' '--porcelain=1' '-b'"],
+              "cwd": "/work", "envs": {"GIT_TERMINAL_PROMPT": "0", "DEMO": "yes"}}
+    output = base64.b64encode(b"## main...origin/main [ahead 2, behind 1]\nR  before -> after\nUU both\n?? new\n").decode()
+    _rpc(envd, "process.Process/Start", {"process": config, "stdin": False}, _process_stream(42,
+         {"data": {"stdout": output}}, {"end": {"exitCode": 0}}))
+    result = asyncio.run(_call(sb.git.status, "/repo", envs={"DEMO": "yes"}, user="guest", cwd="/work",
+                               timeout=0, request_timeout=5))
+    assert (result.current_branch, result.upstream, result.ahead, result.behind) == ("main", "origin/main", 2, 1)
+    assert (result.staged_count, result.untracked_count, result.conflict_count) == (2, 1, 1)
+    assert result.file_status[0].renamed_from == "before"
+
+
 def test_native_process_stream_pty_and_credentials(envd, monkeypatch):
     monkeypatch.setenv("E2B_DEBUG", "true")
     monkeypatch.setenv("E2B_API_KEY", "unrelated-control-key")

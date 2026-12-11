@@ -23,7 +23,7 @@ CURRENT_UNAVAILABLE = {
 BINDING = {'envd_url', 'envd_direct_url', 'envd_version', 'logger', 'proxy'}
 TRANSPORT = {'request_timeout', 'api_headers'}
 PLURALS = {'apikey':'apikeys','quota':'quotas','sandbox':'sandboxes','snapshot':'snapshots',
-           'team':'teams','template':'templates','volume':'volumes'}
+           'team':'teams','template':'templates','volume':'volumes','customdomain':'customdomains'}
 
 
 def model_fields(python):
@@ -128,7 +128,9 @@ def missing_model_fields(models, name, observed, unavailable, prefix='', chain=(
 def target_required(python):
     """Obtain mandatory response members from the input OpenAPI, independently of generated models."""
     spec = json.loads((python / 'specs/control-2026-12-15.json').read_text())
-    definitions = spec['components']['schemas']
+    regional = json.loads((python / 'specs/regional-operations-2026-08-20.json').read_text())
+    spec['paths'].update(regional['paths'])
+    definitions = {**spec['components']['schemas'], **regional['schemas']}
     operations = {op['operationId']: op for route in spec['paths'].values()
                   for op in route.values() if isinstance(op, dict) and 'operationId' in op}
     projections = {'GetSandbox': 'sandbox', 'UpdateSandbox': 'sandbox', 'AllocateSandboxL4Endpoint': 'endpoint'}

@@ -349,9 +349,18 @@ def _result(action, response):
     status, headers, payload = response
     op = OPERATIONS[action]
     metadata = _metadata(status, headers, payload)
-    if not 200 <= status < 300:
-        obj = payload if isinstance(payload, Mapping) else {}
-        raise CloudApiError(status_code=status, code=obj.get("code", obj.get("Code", UNSET)),
+    obj = payload if isinstance(payload, Mapping) else {}
+    embedded_status = obj.get("httpStatusCode")
+    code = obj.get("code", obj.get("Code", UNSET))
+    success_code = op.get("success_code")
+    regional_failure = False
+    if success_code:
+        regional_failure = isinstance(code, str) and bool(code) and code != success_code
+        success_fields = op["responses"][200][1].get("properties", {})
+        if "success" in success_fields:
+            regional_failure |= obj.get("success") is False or (type(embedded_status) is int and 400 <= embedded_status <= 599)
+    if not 200 <= status < 300 or regional_failure:
+        raise CloudApiError(status_code=status, code=code,
                             message=obj.get("message", obj.get("Message", "")),
                             request_id=metadata.request_id, headers=headers, details=obj.get("details", obj.get("Details", UNSET)),
                             access_denied_detail=obj.get("accessDeniedDetail", obj.get("AccessDeniedDetail", UNSET)))

@@ -27,6 +27,9 @@ FAMILIES = {
 EXPECTED = {
     "sandbox.download_url": "path,user,use_signature_expiration",
     "sandbox.get_host": "port",
+    "sandbox.get_mcp_url": "",
+    "sandbox.get_mcp_token": "",
+    "sandbox.get_metrics": "start,end,opts",
     "sandbox.is_running": "request_timeout",
     "sandbox.upload_url": "path,user,use_signature_expiration",
     "commands.close_stdin": "pid,request_timeout",

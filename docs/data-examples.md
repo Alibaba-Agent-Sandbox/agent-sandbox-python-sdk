@@ -1106,3 +1106,73 @@ print(stream.closed)
 BufferedReader b'A\x00' False
 True
 ```
+
+## MCP 网关、实例指标和本地辅助方法
+
+### `sb.get_mcp_url`
+
+**入参**
+
+从已连接的实例直接调用，无需参数。
+
+**出参**　返回字符串，包含实例的 HTTPS 业务域名、50005 端口路由和 `/mcp`。模板须在该端口运行兼容网关。受保护的业务端口还需实例的流量凭据。
+
+```python
+url = sb.get_mcp_url()
+print(url == f"https://{sb.get_host(50005)}/mcp")
+```
+
+实际输出为 `True`。异步实例也可直接读取 URL。
+
+### `sb.get_mcp_token`
+
+**入参**
+
+从已连接的实例直接调用，无需参数。异步调用使用 `await sb.get_mcp_token()`。
+
+**出参**　通过 envd 以 root 读取网关的 `/etc/mcp-gateway/.token`，保留文件内容。实例会缓存非空值。缺少该文件时会抛出 `FileNotFoundException`。模型凭据和 Team API Key 各有自己的认证用途。
+
+```python
+token = sb.get_mcp_token()
+print(bool(token))
+```
+
+在带令牌文件的实例上，实际输出为 `True`。杭州受保护实例上的测试网关使用此令牌完成了初始化、列出工具和调用工具。网关拒绝错误的 Bearer 令牌时返回 401，平台拒绝缺少流量令牌的请求时返回 403。
+
+### `sb.get_metrics`
+
+**入参**
+
+| 入参 | Python 类型 | 填写条件 | 含义和取值 |
+| --- | --- | --- | --- |
+| `sandbox_id` | `str` | 必填 | 按 ID 调用时填写。 `client.Sandbox.get_metrics(sandbox_id, ...)` 指定目标。实例方法使用已连接实例的 ID。 |
+| `start`、`end` | `datetime` | 非必填 | 查询起止时间，发送 Unix 整秒。可以只指定一个时间。 |
+| `api_key`、`domain`、`api_url` | `str` | 非必填 | Team API Key、地域域名、指标 API 地址。显式 URL 优先，更换地址需使用该端点的凭据。 |
+| `headers`、`api_headers` | `dict[str, str]` | 非必填 | 额外请求头，同名时 `api_headers` 优先。 |
+| `request_timeout`、`retries` | `float`、`int` | 非必填 | 请求时限以秒计，0 取消该时限。限流响应有有效 Retry-After 时按重试上限等待，传 0 禁用重试。 |
+| `debug`、`validate_api_key` | `bool` | 非必填 | debug 模式返回空列表。上游已停用 API Key 格式校验，保留该选项。 |
+| `proxy`、`sandbox_url` | HTTPX 代理配置、`str` | 非必填 | 代理用于指标请求，`sandbox_url` 是实例数据地址选项。指标由 Team 服务返回。 |
+
+**出参**　返回 `list[SandboxMetrics]`。每项含 `timestamp`、`cpu_count`、`cpu_used_pct`、`mem_used`、`mem_total`、`mem_cache`、`disk_used`、`disk_total`。内存和磁盘数值以字节计。服务可能返回空列表，分钟采样的磁盘和页缓存字段以地域服务提供的值为准。
+
+```python
+from datetime import datetime, timedelta, timezone
+now = datetime.now(timezone.utc)
+samples = sb.get_metrics(start=now - timedelta(minutes=20), end=now)
+print(any(point.cpu_count > 0 and point.mem_total > 0 for point in samples))
+```
+
+杭州已有采样的实例实际输出为 `True`。查询已终止实例可用 `client.Sandbox.get_metrics(sandbox_id, start=..., end=...)`，异步入口为 `client.AsyncSandbox.get_metrics`。此操作使用实例所在地域的 Team API Key。可以显式传 `api_key` 或为该地域设置 `E2B_API_KEY`。实例入口要求已确认 envd 0.1.5 或更高版本。
+
+### 文件详情与就绪命令
+
+`EntryInfo.from_dict(payload)` 从已有文件详情创建类型化对象。字典包括 `name`、`path`、`type`、`size`、`mode`、`permissions`、`owner`、`group`、`modified_time` 和可选的 `metadata`、`symlink_target`。时间可用带时区的 datetime 或 RFC 3339 字符串，JSON 也可使用 `modifiedTime`、`symlinkTarget`。上传回执用 `WriteInfo.from_dict`。传入字符串构造 `ReadyCmd`，用 `get_cmd()` 取得模板就绪命令。
+
+```python
+from agent_sandbox_sdk import EntryInfo, ReadyCmd
+entry = EntryInfo.from_dict(dict(name="a", path="/a", type="file", size=3, mode=420,
+    permissions="rw-r--r--", owner="user", group="user", modified_time="2026-12-11T12:00:00Z"))
+print(entry.size, ReadyCmd("test -f /a").get_cmd())
+```
+
+输出为 `3 test -f /a`。

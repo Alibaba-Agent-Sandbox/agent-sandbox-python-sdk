@@ -11,9 +11,11 @@ from typing import Optional
 from alibabacloud_credentials.client import Client as CredentialClient
 
 from . import _resources as resources
+from .api_client import ApiClient
 from ._connection_options import ConnectionOptions, active, reconnect
 from ._control import CloudResponseContractError
 from ._data import AsyncSandboxData, SandboxData, regional_envd_origin
+from ._metrics import _routing
 from ._models import SandboxConnectionResult
 from ._recipe import TemplateBuilder
 from ._transport import Transport
@@ -117,6 +119,14 @@ class AgentSandbox:
     AsyncSandbox: type[AsyncSandbox]
     Template: type[_Template]
     AsyncTemplate: type[_AsyncTemplate]
+    CustomDomain: type[resources.CustomDomain]
+    AsyncCustomDomain: type[resources.AsyncCustomDomain]
+    ResourceGroup: type[resources.ResourceGroup]
+    AsyncResourceGroup: type[resources.AsyncResourceGroup]
+    Metrics: type[resources.Metrics]
+    AsyncMetrics: type[resources.AsyncMetrics]
+    ResourceUsage: type[resources.ResourceUsage]
+    AsyncResourceUsage: type[resources.AsyncResourceUsage]
     Team: type[resources.Team]
     AsyncTeam: type[resources.AsyncTeam]
     ApiKey: type[resources.ApiKey]
@@ -131,14 +141,17 @@ class AgentSandbox:
     def __init__(
         self, *, endpoint: str, credential: Optional[CredentialClient] = None,
         request_timeout: Optional[float] = None,
-        api_headers: Optional[dict[str, str]] = None,
+        api_headers: Optional[dict[str, str]] = None, api_client: Optional[ApiClient] = None,
         proxy: Optional[str] = None, logger: Optional[Logger] = None, retries: int = 0,
     ) -> None:
         self._connection_defaults = ConnectionOptions().override(locals())
         self._transport = Transport(endpoint, credential)
         self._transport.connection_options = self._connection_defaults
+        self._transport.api_client = api_client
         self._request_timeout = request_timeout
         self._api_headers = dict(api_headers or {})
+        if api_client is not None and not any(api_client._matches(url) for url in (self._transport._endpoint, _routing(self)[0]) if url is not None):
+            raise ValueError("api_client must use one of this SDK client's control origins")
         resource_classes = {**resources.RESOURCE_CLASSES, "Sandbox": Sandbox, "AsyncSandbox": AsyncSandbox,
                             "Template": _Template, "AsyncTemplate": _AsyncTemplate}
         for name, base in resource_classes.items():

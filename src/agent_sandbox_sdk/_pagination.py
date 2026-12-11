@@ -71,6 +71,18 @@ class _PageState(Generic[ItemT, PageT]):
             self.last_result = replace(result, templates=items)
         token = result.next_token
         if token is UNSET or token is None or token == "":
+            if self._items == "custom_domains":
+                number, size, total = result.page_number, result.page_size, result.total
+                numeric = all(type(x) is int for x in (number, size, total))
+                if numeric and number > 0 and size > 0 and number * size < total:
+                    expected = self._arguments.get("page_number", UNSET)
+                    if number != (1 if expected is UNSET else expected):
+                        self._fail("The service returned an unexpected domain page number")
+                    self._arguments.update(page_number=number + 1, page_size=size, next_token=UNSET)
+                    self.next_token = None
+                    return items
+                if result.has_more is True:
+                    self._fail("The service reported more domains without a usable next page")
             self.has_next = False
             self.next_token = None
         else:
