@@ -11,3 +11,5 @@ Snapshot list results apply the response-only field projection when resolving th
 The version comparison records that an attempted Layer update returns the service disposition and its request ID through the ordinary Template update call.
 
 The Python 3.12 wheel job runs the matching Go revision’s control and data checks against this checkout and the installed wheel. The installed-wheel tests enumerate all public resource callables, distinguish template and sandbox helpers, and check each control’s request timeout and headers. When changing a shared contract, pin the reviewed counterpart commit in each workflow.
+
+A per-page request inherits headers supplied when creating the paginator. A page override replaces only matching header names for that request and leaves the paginator defaults available to later requests.
