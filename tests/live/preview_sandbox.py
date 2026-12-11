@@ -12,6 +12,7 @@ with vpc_id, v_switch_ids and security_group_id. No API keys are created or chan
 import argparse
 import asyncio
 import base64
+from hashlib import sha256
 from hmac import compare_digest
 import inspect
 import json
@@ -30,7 +31,7 @@ from urllib.parse import quote
 import httpx
 from packaging.version import Version
 
-from agent_sandbox_sdk import AgentSandbox, CloudApiError, FileContent, PreviewUnsupportedError, __version__, models
+from agent_sandbox_sdk import UNSET, AgentSandbox, CloudApiError, FileContent, __version__, models
 
 
 def require(value, condition):
@@ -71,7 +72,7 @@ def safe_error(error):
 ASSERTIONS = {"Team key match", "current bound handle", "owned identity and metadata", "running detail",
               "list state and ownership", "list search exhausted", "envd ready", "command output",
               "current empty mutation result", "egress policy effect", "egress baseline", "timeout reflected",
-              "expected 404", "paused detail", "reconnected handle", "own resource cleanup",
+              "expected 404", "paused detail", "reconnected handle", "own resource cleanup", "mount receipt", "mounted file contents",
               "owned ready template", "assigned TCP endpoint", "private TCP response", "file contents after reconnect",
               "file write result", "stopped instance"}
 
@@ -281,6 +282,29 @@ async def verify_l4(sb, steps):
         await steps.run("l4_private_tcp", read_marker, lambda value: value)
 
 
+async def check_named_volume(sb, volume_name, relative_file, expected_sha256):
+    """Use a read-only fixture volume containing a known file on this test instance."""
+    if not relative_file or relative_file.startswith("/") or any(
+        component in {"", ".", ".."} for component in relative_file.split("/")
+    ):
+        raise ValueError("expected a relative file within the volume")
+    if not re.fullmatch(r"[0-9a-f]{64}", expected_sha256):
+        raise ValueError("expected a SHA-256 digest")
+    mount_path = "/mnt/sdk-volume-" + secrets.token_hex(8)
+    receipt = await resolve(sb.append_mounts(named_volume_mounts=[{"name": volume_name, "path": mount_path}]))
+    require(200 <= receipt.api_metadata.status_code < 300, "mount receipt")
+    path = mount_path + "/" + relative_file
+    for delay in (0, 1, 2, 4, 8, 12):
+        if delay:
+            await asyncio.sleep(delay)
+        if await resolve(sb.files.exists(path, request_timeout=10)):
+            break
+    data = await resolve(sb.files.read(path, format="bytes", request_timeout=15))
+    require(sha256(bytes(data)).hexdigest() == expected_sha256, "mounted file contents")
+    return {"http": receipt.api_metadata.status_code, "request_id_present": bool(receipt.request_id),
+            "mounted_bytes_match": True}
+
+
 async def scenario(mode, pop, team, template, ingress_vpc, ref_key, raw, steps, current_info):
     family = "explicit" if mode == "explicit-sync" else "auto"
     client = AgentSandbox(endpoint=pop, request_timeout=25, **(
@@ -436,19 +460,26 @@ async def scenario(mode, pop, team, template, ingress_vpc, ref_key, raw, steps, 
             await steps.run("commands_after_connect", lambda: sb.commands.run("printf preview-sdk-ok", timeout=12), output_ok)
             if written is not None:
                 await steps.run("file_inputs_after_connect", lambda: read_files(connected_sb), lambda facts: facts)
-        # Ask for file-system-only pause independently, once, after reconnect.
-        # A known current-service refusal is a negative-path observation.
+        # Check what the service acknowledges and which state it reports. The
+        # pause response alone cannot identify what was preserved in memory.
         if connected_sb is not None:
             try:
                 alternate = await resolve(sb.pause(memory=False, request_timeout=40))
                 facts = accepted(alternate)
-                steps.record("pause_filesystem_only", "FAIL", unexpected="remote_acceptance", **facts)
-                await steps.run("connect_after_filesystem_pause", lambda: sb.connect(timeout=180), connected)
-            except PreviewUnsupportedError as exc:
-                verdict = "LOCAL_REFUSAL" if exc.operation_id == "PauseSandbox" else "FAIL"
-                steps.record("pause_filesystem_only", verdict, **safe_error(exc))
-            except Exception as exc:
-                steps.record("pause_filesystem_only", "FAIL", **safe_error(exc))
+            except CloudApiError as exc:
+                verdict = "SERVICE_REJECTED" if exc.status_code in (400, 409, 422) else "FAIL"
+                steps.record("pause_memory_false", verdict, **safe_error(exc))
+            else:
+                steps.record("pause_memory_false", "PASS", requested_memory=False, **facts)
+                await steps.run("get_after_pause_memory_false", lambda: await_detail("paused", 45), lambda facts: facts)
+                await steps.run("connect_after_pause_memory_false", lambda: sb.connect(timeout=180), connected)
+        volume = os.environ.get("SDK_ACCEPTANCE_MOUNT_VOLUME")
+        if volume:
+            await steps.run("append_mounts", lambda: check_named_volume(
+                sb, volume, os.environ["SDK_ACCEPTANCE_MOUNT_FILE"], os.environ["SDK_ACCEPTANCE_MOUNT_SHA256"]),
+                lambda facts: facts)
+        else:
+            steps.record("append_mounts", "NOT_RUN", reason="no named read-only fixture volume supplied")
         await steps.run("network_effect", lambda: verify_egress(sb, steps))
         await steps.run("kill", sb.kill, accepted)
         await steps.run("get_after_kill", ended, lambda facts: facts)
@@ -512,7 +543,7 @@ def main():
         validate_team(cloud, team, ref_key)
         record = cloud.Template.get_info(template, team_id=team).template
         require(record.team_id == team and record.template_id == template and
-                record.template_type == "default" and getattr(record.status, "state", None) == "ready", "owned ready template")
+                record.template_type in (UNSET, "default") and getattr(record.status, "state", None) == "ready", "owned ready template")
         ingress = os.environ.get("SDK_ACCEPTANCE_L4_INGRESS_VPC")
         ingress_vpc = json.loads(ingress) if ingress else None
         report["preflight"] = {"status": "PASS", "configured_team_and_key_matched_via_pop": True}
@@ -530,7 +561,7 @@ def main():
     statuses = {step["status"] for mode in report["modes"].values() for step in mode.values()}
     if "FAIL" in statuses or "ERROR" in statuses:
         return 1
-    return 2 if statuses & {"NOT_RUN", "NOT_OBSERVED"} else 0
+    return 2 if statuses & {"NOT_RUN", "NOT_OBSERVED", "SERVICE_REJECTED"} else 0
 
 
 if __name__ == "__main__":

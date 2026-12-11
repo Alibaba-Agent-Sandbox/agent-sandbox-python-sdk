@@ -115,7 +115,7 @@ def test_gen2_key_workload_uses_tagged_physical_template_and_checks_cleanup(conf
 
     def create(name, *, team_id, resource_tags, build_config, **_):
         assert team_id == agent.team_id and build_config["image"] == "test-image"
-        row = SimpleNamespace(name=name, team_id=team_id, template_id="physical", template_type="default",
+        row = SimpleNamespace(name=name, team_id=team_id, template_id="physical", template_type=probe.UNSET,
                               status=SimpleNamespace(state="ready"),
                               resource_tags=[SimpleNamespace(**tag) for tag in resource_tags])
         owned.append(row)

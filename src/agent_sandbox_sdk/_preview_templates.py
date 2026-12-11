@@ -138,9 +138,15 @@ def _detail(request, response):
 
 def _write_result(action, request, response):
     metadata, payload = native_payload(action, response)
-    data = _receipt(payload)
     if action == "DeleteTemplate":
-        return preview_model(models.OperationSuccessResult, data, metadata)
+        # The native template service can include its business status in addition
+        # to the code, message and request ID of a public acknowledgement.
+        return models.OperationSuccessResult(
+            api_metadata=metadata, code=payload.get("code", UNSET), message=payload.get("message", UNSET),
+            request_id=payload.get("requestId", UNSET),
+            extra_fields={name: payload[name] for name in ("success", "httpStatusCode") if name in payload},
+        )
+    data = _receipt(payload)
     template_id = payload.get("templateID")
     if not isinstance(template_id, str) or not template_id.strip() or (
             action == "UpdateTemplate" and template_id != request["path"]["templateID"]):

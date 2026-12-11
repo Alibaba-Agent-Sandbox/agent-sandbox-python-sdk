@@ -83,7 +83,7 @@ def test_cleanup_requires_ownership_even_if_the_template_list_lags(monkeypatch, 
     async def call(method, *, stage="read", **args):
         events.append(method)
         if method == "Template.create":
-            owned.append(SimpleNamespace(name=args["name"], team_id="team", template_type="default",
+            owned.append(SimpleNamespace(name=args["name"], team_id="team", template_type=probe.UNSET,
                 template_id="ours", resource_tags=[SimpleNamespace(**tag) for tag in args["resource_tags"]]))
             template_id = "ours" if case == "delayed_list" else "foreign"
             return SimpleNamespace(template=SimpleNamespace(template_id=template_id))
@@ -106,10 +106,12 @@ def test_cleanup_requires_ownership_even_if_the_template_list_lags(monkeypatch, 
     assert deleted == removed and "Template.update" not in events
 
 
+@pytest.mark.parametrize("selector", [{"snapshot_id": "4f83a406-d483-47bc-b664-a93852ee7c46"},
+                                      {"snapshot_name": "my-team/test-snap"}], ids=["by-id", "by-name"])
 @pytest.mark.parametrize("case", ["matched-bytes", "different-bytes", "lost-receipt"])
-def test_snapshot_restore_requires_preserved_bytes_and_releases_only_its_copy(case):
+def test_snapshot_restore_requires_preserved_bytes_and_releases_only_its_copy(case, selector):
     active, deleted = {}, []
-    meta = SimpleNamespace(status_code=201)
+    meta = SimpleNamespace(status_code=201, request_id="restore-request")
 
     def detail(sandbox_id, *, team_id):
         if sandbox_id not in active:
@@ -117,7 +119,7 @@ def test_snapshot_restore_requires_preserved_bytes_and_releases_only_its_copy(ca
         return SimpleNamespace(sandbox_id=sandbox_id, metadata=active[sandbox_id])
 
     def create(**kwargs):
-        assert kwargs["snapshot_name"] == "my-team/test-snap"
+        assert {name: value for name, value in kwargs.items() if name.startswith("snapshot_")} == selector
         active["copy"] = kwargs["metadata"]
         if case == "lost-receipt":
             raise TimeoutError("test lost response")
@@ -144,10 +146,12 @@ def test_snapshot_restore_requires_preserved_bytes_and_releases_only_its_copy(ca
     teams = SimpleNamespace(get_info=lambda team: SimpleNamespace(team=SimpleNamespace(name="my-team")))
     report = io.StringIO()
     calls = probe.Calls(SimpleNamespace(Team=teams, Sandbox=sandbox), "sync", report)
-    workflow = probe.verify_restored_file(calls, "team", "source", "test-snap", "/tmp/file", b"file\x00")
+    workflow = probe.verify_restored_file(calls, "team", "source", selector, "/tmp/file", b"file\x00")
     if case == "matched-bytes":
-        asyncio.run(workflow)
-        assert '"separate_instance": true' in report.getvalue()
+        assert asyncio.run(workflow) == "copy"
+        accepted, removed = map(json.loads, report.getvalue().splitlines())
+        assert accepted["separate_instance"] and accepted["request_id_returned"]
+        assert accepted["selector"] == removed["selector"] == next(iter(selector))
     else:
         with pytest.raises(TimeoutError if case == "lost-receipt" else AssertionError):
             asyncio.run(workflow)

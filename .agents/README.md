@@ -5,6 +5,7 @@
 | Public parameters, responses and cross-language parity | [Decision](notes/implemented/feature/2026-12-10-public-parameter-parity.md) |
 | Control resources in this release | [Scope and verification criteria](notes/implemented/feature/2026-12-10-sdk-control-scope.md) |
 | Multi-size error handling and example | [Decision](notes/implemented/feature/2026-12-10-profile-errors-and-example.md) |
+| Template deletion receipts and method acceptance | [Decision](notes/implemented/feature/2026-12-11-template-deletion-and-method-coverage.md) |
 | Regional control fields and client error handling | [Decision](notes/implemented/feature/2026-12-10-regional-contract-and-client-errors.md) |
 | Matching the Python and Go user guides | [Documentation decision](notes/implemented/process/2026-12-10-sdk-guide-parity.md) |
 | Template name prefix and SDK result examples | [Decision](notes/implemented/feature/2026-12-10-template-prefix-and-method-examples.md) |

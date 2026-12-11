@@ -49,3 +49,38 @@ def test_marker_search_compares_only_the_unique_tag_across_pages_and_states():
 def test_report_keeps_only_whitelisted_service_reason_categories():
     exc = CloudApiError(status_code=400, code=400, message="restricted instance with secret-value not supported")
     assert probe.safe_error(exc) == {"error": "CloudApiError", "http": 400, "code": 400, "reason_category": "unsupported"}
+
+
+def test_append_mounts_checks_the_file_at_the_returned_instance():
+    import asyncio
+    from hashlib import sha256
+    from types import SimpleNamespace
+
+    import pytest
+
+    mount = {}
+    payload = b"known\0\xff"
+
+    def append(*, named_volume_mounts):
+        (entry,) = named_volume_mounts
+        assert entry["name"] == "test-volume"
+        mount["path"] = entry["path"]
+        return SimpleNamespace(api_metadata=SimpleNamespace(status_code=204), request_id="mount-request")
+
+    def read(path, *, format, request_timeout):
+        assert path == mount["path"] + "/subdir/probe" and format == "bytes"
+        return payload
+
+    files = SimpleNamespace(exists=lambda path, **kwargs: True, read=read)
+    sb = SimpleNamespace(append_mounts=append, files=files)
+
+    async def check(digest):
+        return await probe.check_named_volume(sb, "test-volume", "subdir/probe", digest)
+
+    result = asyncio.run(check(sha256(payload).hexdigest()))
+    assert result == {"http": 204, "request_id_present": True, "mounted_bytes_match": True}
+    with pytest.raises(AssertionError, match="mounted file contents"):
+        asyncio.run(check(sha256(b"different").hexdigest()))
+    for path in ("/absolute", "../escape", "double//separator"):
+        with pytest.raises(ValueError, match="relative file"):
+            asyncio.run(probe.check_named_volume(sb, "test-volume", path, "1" * 64))

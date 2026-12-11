@@ -122,102 +122,74 @@
       "request_id": "body-request"
     }
   },
-  "Empty": {"payload": null, "fields": {"api_metadata.request_id": "header-request"}},
-  "SandboxSuccess": {
+  "TemplateDeletion": {
     "payload": {
-      "success": true,
-      "httpStatusCode": 200,
-      "code": "200",
-      "message": "success",
-      "requestId": "body-request"
+      "success": true, "code": "200", "message": "success", "httpStatusCode": 200, "requestId": "body-request"
     },
     "fields": {
-      "api_metadata.request_id": "body-request",
-      "success": true,
-      "code": "200",
-      "message": "success",
-      "http_status_code": 200
+      "code": "200", "request_id": "body-request", "api_metadata.request_id": "body-request",
+      "extra_fields.success": true, "extra_fields.httpStatusCode": 200
     }
   },
+  "Empty": {"payload": null, "fields": {"api_metadata.request_id": "header-request"}},
   "SandboxInfo": {
     "payload": {
-      "success": true,
-      "httpStatusCode": 200,
-      "code": "200",
-      "message": "success",
-      "requestId": "body-request",
-      "sandbox": {
-        "sandboxID": "s",
-        "teamID": "t",
-        "state": "running",
-        "onTimeout": "kill",
-        "autoResume": false,
-        "cpu": 0.5,
-        "metadata": {"Case_Keep": "Value"}
-      }
+      "sandboxID": "s",
+      "teamID": "t",
+      "state": "running",
+      "metadata": {
+        "Case_Keep": "Value"
+      },
+      "cpuCount": 2,
+      "accountID": "caller-account"
     },
     "fields": {
-      "api_metadata.request_id": "body-request",
+      "api_metadata.request_id": "header-request",
       "sandbox_id": "s",
       "team_id": "t",
       "state": "running",
-      "on_timeout": "kill",
-      "auto_resume": false,
-      "cpu": 0.5,
-      "metadata": {"Case_Keep": "Value"},
-      "api_metadata.envelope_fields.success": true
+      "metadata": {
+        "Case_Keep": "Value"
+      },
+      "cpu": 2,
+      "extra_fields.accountID": "caller-account"
     }
   },
   "Connection": {
     "payload": {
-      "success": true,
-      "httpStatusCode": 200,
-      "code": "200",
-      "message": "success",
-      "requestId": "body-request",
-      "sandbox": {
-        "sandboxID": "s",
-        "teamID": "t",
-        "state": "running",
-        "onTimeout": "kill",
-        "autoResume": false,
-        "cpu": 0.5,
-        "metadata": {"Case_Keep": "Value"},
-        "domain": "example.test",
-        "accessToken": "synthetic",
-        "trafficAccessToken": "synthetic-traffic"
-      }
+      "sandboxID": "s",
+      "teamID": "t",
+      "state": "running",
+      "domain": "example.test",
+      "envdVersion": "0.6.1",
+      "envdAccessToken": "synthetic",
+      "trafficAccessToken": "synthetic-traffic",
+      "requestId": "body-request"
     },
     "fields": {
       "api_metadata.request_id": "body-request",
       "sandbox.sandbox_id": "s",
       "sandbox.team_id": "t",
       "sandbox.state": "running",
-      "sandbox.on_timeout": "kill",
-      "sandbox.auto_resume": false,
-      "sandbox.cpu": 0.5,
-      "sandbox.metadata": {"Case_Keep": "Value"},
       "sandbox.domain": "example.test",
       "sandbox.access_token": "synthetic",
-      "sandbox.traffic_access_token": "synthetic-traffic"
+      "sandbox.traffic_access_token": "synthetic-traffic",
+      "sandbox.extra_fields.envdVersion": "0.6.1"
     }
   },
   "L4Endpoint": {
     "payload": {
-      "success": true,
-      "httpStatusCode": 200,
-      "code": "200",
-      "message": "success",
-      "requestId": "body-request",
-      "endpoint": {"host": "demo.example.test", "port": 12345, "internalPort": 8080, "protocol": "tcp"}
+      "host": "demo.example.test",
+      "port": 12345,
+      "internalPort": 8080,
+      "protocol": "tcp"
     },
     "fields": {
-      "api_metadata.request_id": "body-request",
+      "api_metadata.request_id": "header-request",
       "host": "demo.example.test",
       "port": 12345,
       "internal_port": 8080,
-      "protocol": "tcp",
-      "api_metadata.envelope_fields.requestId": "body-request"
+      "protocol": "tcp"
     }
   },
   "Template": {
@@ -413,33 +385,28 @@
     "items": "templates"
   },
   "listSandboxesV2": {
-    "payload": {
-      "success": true,
-      "httpStatusCode": 200,
-      "code": "200",
-      "message": "success",
-      "requestId": "body-request",
-      "sandboxes": [
-        {
-          "sandboxID": "s",
-          "teamID": "t",
-          "state": "running",
-          "onTimeout": "kill",
-          "autoResume": false,
-          "cpu": 0.5,
-          "metadata": {"Case_Keep": "Value"}
-        }
-      ]
-    },
+    "payload": [
+      {
+        "sandboxID": "s",
+        "teamID": "t",
+        "state": "running",
+        "metadata": {
+          "Case_Keep": "Value"
+        },
+        "cpuCount": 2,
+        "accountID": "caller-account"
+      }
+    ],
     "fields": {
-      "api_metadata.request_id": "body-request",
+      "api_metadata.request_id": "header-request",
       "sandboxes.0.sandbox_id": "s",
       "sandboxes.0.team_id": "t",
       "sandboxes.0.state": "running",
-      "sandboxes.0.on_timeout": "kill",
-      "sandboxes.0.auto_resume": false,
-      "sandboxes.0.cpu": 0.5,
-      "sandboxes.0.metadata": {"Case_Keep": "Value"}
+      "sandboxes.0.metadata": {
+        "Case_Keep": "Value"
+      },
+      "sandboxes.0.cpu": 2,
+      "sandboxes.0.extra_fields.accountID": "caller-account"
     },
     "items": "sandboxes"
   },

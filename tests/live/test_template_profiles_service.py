@@ -19,6 +19,33 @@ def _profile_ready(actual_id, expected_id, state):
     return actual_id == expected_id and state == "ready"
 
 
+def _waiting_for_accepted_members(error, received, default_size):
+    missing = set(error.missing_sizes)
+    if not missing or not missing < received.keys() or len(missing) != len(error.missing_sizes):
+        return False
+    observed_ids = {template_id for size, template_id in received.items() if size not in missing}
+    expected_default = None if default_size in missing else received[default_size]
+    return (error.template_id == expected_default and not error.causes and not error.template_writes
+            and error.failed_template_id is None and error.creation_marker is None
+            and len(error.remaining_template_ids) == len(observed_ids)
+            and set(error.remaining_template_ids) == observed_ids)
+
+
+def test_profile_readiness_only_retries_missing_sizes_from_the_same_create():
+    default, second = (1, 2048), (4, 12288)
+    ids = {default: "default", second: "second"}
+    def waiting(default_id, missing, visible, **details):
+        error = TemplateOperationError(default_id, remaining_template_ids=visible, missing_sizes=missing, **details)
+        return _waiting_for_accepted_members(error, ids, default)
+    assert waiting("default", [second], ["default"])
+    assert waiting(None, [default], ["second"])
+    assert not waiting("foreign", [second], ["foreign"])
+    assert not waiting("default", [second], ["replacement"])
+    assert not waiting("default", [(8, 16384)], ["default"])
+    assert not waiting("default", [], ["default", "second"])
+    assert not waiting("default", [second], ["default"], causes=[RuntimeError("build failed")])
+
+
 def test_profile_readiness_checks_creation_receipt():
     assert not _profile_ready(UNSET, "accepted", "ready")
     assert not _profile_ready("accepted", "accepted", "building")
@@ -198,6 +225,9 @@ def test_hosted_template_profiles(profile_mode, monkeypatch, request):
         while time.monotonic() < deadline:
             try:
                 reply = call(read_template.get_info(lookup_id, team_id=team, request_timeout=max(0.1, deadline - time.monotonic())))
+            except TemplateOperationError as exc:
+                if not _waiting_for_accepted_members(exc, received, default_size):
+                    raise
             except CloudApiError as exc:
                 if exc.status_code != 404 or exc.code != "TemplateNotFound":
                     raise

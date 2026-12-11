@@ -16,6 +16,23 @@ print(result.stdout, end="")
 
 ## 命令与终端
 
+需要指定实例内用户时传 `user="guest"`。在 envd 0.4.0 之前，省略用户时客户端使用默认用户名，显式传 `user=""` 会省略用户名。从 0.4.0 起，未指定用户由实例决定。
+
+`commands.run` 和 `pty.create` 均接受 `cwd`，用于指定实例内的工作目录。传 `None` 或省略时不发送，`""` 按空字符串发送，`"/tmp"` 指定目录。
+
+```python
+from e2b import PtySize
+
+result = sb.commands.run("pwd", cwd="/tmp")
+print(result.stdout, end="")
+term = sb.pty.create(PtySize(rows=24, cols=80), cwd="/tmp")
+try:
+    sb.pty.send_stdin(term.pid, b"exit\r")
+    term.wait()
+finally:
+    term.disconnect()
+```
+
 异步实例的命令、文件读写和终端操作使用 `await`。`get_host`、`upload_url` 和 `download_url` 在同步、异步实例上都直接返回字符串。
 
 | Python 调用 | 用途和结果 |
@@ -43,6 +60,17 @@ print(result.stdout, end="")
 后台命令仍在运行时，可以用同一个 `sb` 调用 `sb.commands.list()`，按 `handle.pid` 找到该进程，也可以继续读写实例里的文件。
 
 ## 文件与目录
+
+文件的 HTTP 上传、下载或健康查询失败时，从 `str(exc)` 读取服务说明。文件返回 404 会抛出 `FileNotFoundException`，健康查询收到 502 时 `is_running()` 返回 `False`。数据接口的这些异常没有控制接口的 `request_id`，也不能依靠 `exc.status_code` 取得 HTTP 状态。
+
+```python
+from e2b import FileNotFoundException
+
+try:
+    content = sb.files.read("/tmp/report.txt")
+except FileNotFoundException as exc:
+    print(str(exc))
+```
 
 极速版支持上传文件内容，目前不支持为文件设置自定义元数据。[阿里云 E2B 兼容说明](https://help.aliyun.com/zh/agent-sandbox/e2b-compatibility-explanation)
 

@@ -407,7 +407,7 @@ class KeyProbe:
                 return None
             require(len(rows) == 1, "ambiguous template tag in test Team")
             row = rows[0]
-            require(row.name == name and row.team_id == self.team_id and row.template_type == "default"
+            require(row.name == name and row.team_id == self.team_id and row.template_type in (UNSET, "default")
                     and isinstance(row.template_id, str) and row.template_id, "invalid template identity")
             return row
 
@@ -448,7 +448,7 @@ class KeyProbe:
                 candidate = row.template_id if row is not None else receipt_id
                 detail = (await resolve(api.get_info(candidate, team_id=self.team_id))).template
                 require(detail.team_id == self.team_id and detail.template_id == candidate
-                        and detail.name == name and detail.template_type == "default"
+                        and detail.name == name and detail.template_type in (UNSET, "default")
                         and isinstance(detail.resource_tags, list)
                         and any(t.tag_key == "sdk-key-test" and t.tag_value == self.name for t in detail.resource_tags),
                         "template ownership unconfirmed before delete")

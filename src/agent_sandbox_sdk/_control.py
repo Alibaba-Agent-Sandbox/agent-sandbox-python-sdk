@@ -377,9 +377,7 @@ def native_payload(action, response):
     _, success_shape = op["responses"].get(schema_status, (None, None))
     envelope_fields = (success_shape or {}).get("properties", {})
     embedded_status = obj.get("httpStatusCode")
-    refused = ("success" in envelope_fields and obj.get("success") is False) or (
-        "httpStatusCode" in envelope_fields and type(embedded_status) is int and 400 <= embedded_status <= 599
-    )
+    refused = obj.get("success") is False or (type(embedded_status) is int and 400 <= embedded_status <= 599)
     if not 200 <= status < 300 or refused or (
         success_code and code is not UNSET and code != success_code
     ):
