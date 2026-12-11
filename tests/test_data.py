@@ -428,6 +428,10 @@ def test_rpc_streams_use_separate_pool_only_on_regional_instance_route(envd, mon
 def test_native_health_host_and_signed_urls(envd, cls):
     direct = "https://49983-test-instance.sandbox.example"
     sb = _handle(cls, envd.url, direct=direct)
+    assert sb.sandbox_domain == "sandbox.example"
+    assert sb.envd_api_url == envd.url
+    assert sb.envd_direct_url == direct
+    assert sb.traffic_access_token == "business-port-only"
     assert asyncio.run(_call(sb.is_running, request_timeout=3)) is True
     assert envd.calls[0][0] == "/health"
     assert sb.get_host(7070) == "7070-test-instance.sandbox.example"
