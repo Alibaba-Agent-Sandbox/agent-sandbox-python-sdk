@@ -56,6 +56,8 @@ def test_report_keeps_only_whitelisted_service_reason_categories():
                                      "request_id_present": False, "reason_category": "unsupported"}
     conflict = CloudApiError(status_code=409, code=409, request_id="local-request", message="private fixture-value")
     assert probe.safe_error(conflict) == {"error": "CloudApiError", "http": 409, "code": 409, "request_id_present": True}
+    resumed = CloudApiError(status_code=409, code=409, message="sandbox must be running")
+    assert probe.safe_error(resumed)["reason_category"] == "sandbox_not_running"
     missing_client = CloudApiError(status_code=400, code=400, message="storage mount client is missing in the sandbox")
     assert probe.safe_error(missing_client)["reason_category"] == "missing_storage_client"
 

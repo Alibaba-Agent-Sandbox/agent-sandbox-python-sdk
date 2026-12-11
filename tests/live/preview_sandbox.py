@@ -58,6 +58,7 @@ def safe_error(error):
     message = getattr(error, "message", "")
     if isinstance(message, str):
         for phrase, category in (("storage mount client is missing", "missing_storage_client"),
+                                 ("sandbox must be running", "sandbox_not_running"),
                                  ("sandbox is not running", "sandbox_not_running"),
                                  ("sandbox is not in running state", "sandbox_not_running"),
                                  ("whitelist", "allowlist"), ("allowlist", "allowlist"),
