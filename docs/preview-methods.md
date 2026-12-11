@@ -603,6 +603,8 @@ else:
 
 挂载成功后，可用实例的文件接口读取挂载目录中的对象。缺少 OSS 执行角色时，服务曾返回 HTTP 409。模板缺少存储客户端时，服务曾返回 HTTP 400。
 
+实例暂停并重连后，即使详情已显示 `running` 且 envd 健康，追加挂载仍可能返回 HTTP 409 `sandbox must be running`。捕获异常后，从 `exc.request_id` 读取这次挂载请求的 ID。
+
 ### `Sandbox.pause`
 
 **入参**
