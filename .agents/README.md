@@ -2,6 +2,7 @@
 
 | Task | Current entry |
 | --- | --- |
+| Singapore custom domain examples | [Guide decision](notes/implemented/process/2026-12-11-singapore-custom-domain-guide.md) |
 | Production POP operations and supported E2B methods | [Decision](notes/implemented/feature/2026-12-11-regional-pop-and-e2b-methods.md) |
 | Public parameters, responses and cross-language parity | [Decision](notes/implemented/feature/2026-12-10-public-parameter-parity.md) |
 | Preview template selection, snapshot sources and Go pagination | [Guide decision](notes/implemented/process/2026-12-11-preview-template-source-guide.md) |

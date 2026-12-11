@@ -3156,11 +3156,11 @@ OperationSuccessResult {'code': '200'}
 
 ## CustomDomain
 
-这些操作使用配置地域的 Sandbox/2026-08-20 接口。服务以 PEM 文本接收域名证书及私钥，权限取决于客户端配置的 RAM 身份。
+这五个方法通过所选地域的 Sandbox/2026-08-20 接口管理域名，使用客户端配置的 RAM 身份。以下 Python 示例使用新加坡（`ap-southeast-1`），域名、描述、证书名称和请求 ID 均已脱敏。异步调用使用 `client.AsyncCustomDomain` 并等待各方法的结果。异步列表先调用 `list()` 取得分页器，再用 `await pages.next_items()` 取页。
 
 ### `CustomDomain.create`
 
-**入参**　杭州服务要求使用已配置 DNS CNAME 的通配符域名（如 `*.sandbox.example.com`），并提供该域名的 PEM 证书和私钥。请先从平台取得当前账号和地域对应的 CNAME 目标，在自己的 DNS 服务完成配置。
+**入参**　在 DNS 服务中为控制域名（如 `api.sandbox.example.com`）和通配域名（如 `*.sandbox.example.com`）分别设置平台为本账号和地域提供的 CNAME。证书须覆盖通配域名。创建时传入通配域名、非空证书名称、PEM 完整证书链，以及匹配的未加密 RSA 私钥。省略 `tls_config` 可使用平台的 TLS 设置。[自定义域名配置](https://help.aliyun.com/zh/agent-sandbox/custom-domain-name)
 
 | 入参 | Python 类型 | 填写条件 | 含义和取值 |
 | --- | --- | --- | --- |
@@ -3184,7 +3184,7 @@ OperationSuccessResult {'code': '200'}
 | `result.tls_config` | `RegionalTLSConfigInfo` | 可缺 | 域名使用的 TLS 协议配置。 |
 | `result.tls_config.max_version` | `str` | 可缺 | 允许的最高 TLS 协议版本。取值示例：TLSv1.2、TLSv1.3。不配置时使用服务端默认值，不要传入空字符串。 |
 | `result.tls_config.min_version` | `str` | 可缺 | 允许的最低 TLS 协议版本。取值示例：TLSv1.2、TLSv1.3。不配置时使用服务端默认值，不要传入空字符串。 |
-| `result.tls_config.cipher_suites` | `list[str]` | 可缺 | 允许使用的 TLS 加密套件列表。不配置时使用服务端默认套件。 |
+| `result.tls_config.cipher_suites` | `list[str]` | 可缺 | 允许使用的 TLS 加密套件列表。省略整个 TLS 配置时使用平台默认设置。 |
 | `result.api_metadata` | `ApiMetadata` | 必返 | 本次调用的响应信息 |
 | `result.api_metadata.status_code` | `int` | 必返 | HTTP 状态码 |
 | `result.api_metadata.headers` | `dict[str, str]` | 必返 | 已过滤敏感头的响应头字典 |
@@ -3195,10 +3195,31 @@ OperationSuccessResult {'code': '200'}
 **调用**
 
 ```python
-result = client.CustomDomain.create(domain_name=domain_name, cert_config={"certificate": certificate_pem, "private_key": private_key_pem}, tls_config={"min_version": "TLSv1.2"})
-print(result.domain_name)
+from pathlib import Path
+
+domain_name = "*.sandbox.example.com"
+description = "sandbox-entry"
+result = client.CustomDomain.create(
+    domain_name=domain_name,
+    description=description,
+    cert_config={
+        "cert_name": description,
+        "certificate": Path("fullchain.pem").read_text(encoding="ascii"),
+        "private_key": Path("private-key.pem").read_text(encoding="ascii"),
+    },
+)
+print(result.domain_name, result.description)
 print(result.api_metadata.status_code, result.api_metadata.request_id)
 ```
+
+**实际输出**
+
+```text
+api.sandbox.example.com sandbox-entry
+200 <请求 ID>
+```
+
+创建回执中的域名是控制域名。在新加坡，省略证书名称的一次创建请求返回了 HTTP 400。自定义 TLS 时，已验证可用的一组配置为 `{"min_version": "TLSv1.2", "max_version": "TLSv1.2", "cipher_suites": ["TLS_ECDHE_RSA_WITH_AES_128_GCM_SHA256"]}`。另一次只设置 TLS 1.2 下限和 TLS 1.3 上限时，服务返回 HTTP 400，提示需要受支持的加密套件。
 
 ### `CustomDomain.list`
 
@@ -3232,7 +3253,7 @@ print(result.api_metadata.status_code, result.api_metadata.request_id)
 | `item.tls_config` | `RegionalTLSConfigInfo` | 可缺 | 域名使用的 TLS 协议配置。 |
 | `item.tls_config.max_version` | `str` | 可缺 | 允许的最高 TLS 协议版本。取值示例：TLSv1.2、TLSv1.3。不配置时使用服务端默认值，不要传入空字符串。 |
 | `item.tls_config.min_version` | `str` | 可缺 | 允许的最低 TLS 协议版本。取值示例：TLSv1.2、TLSv1.3。不配置时使用服务端默认值，不要传入空字符串。 |
-| `item.tls_config.cipher_suites` | `list[str]` | 可缺 | 允许使用的 TLS 加密套件列表。不配置时使用服务端默认套件。 |
+| `item.tls_config.cipher_suites` | `list[str]` | 可缺 | 允许使用的 TLS 加密套件列表。省略整个 TLS 配置时使用平台默认设置。 |
 | `page.total` | `int` | 可缺 | 匹配查询的域名总数 |
 | `page.has_more` | `bool` | 可缺 | 是否有下一页 |
 | `page.next_offset` | `int` | 可缺 | 下一页偏移量 |
@@ -3255,7 +3276,7 @@ print(result.api_metadata.status_code, result.api_metadata.request_id)
 **调用**
 
 ```python
-pages = client.CustomDomain.list(page_number=1, page_size=1)
+pages = client.CustomDomain.list(page_number=1, page_size=20)
 items = pages.next_items()
 print([item.domain_name for item in items])
 print(pages.last_metadata.status_code, pages.last_metadata.request_id)
@@ -3263,10 +3284,14 @@ print(pages.last_metadata.status_code, pages.last_metadata.request_id)
 
 本操作的业务成功码为字符串 `"200"`。服务在 HTTP 200 正文中返回其他非空字符串业务码时，会抛出 `CloudApiError`，可读取 `error.status_code`、`error.code` 和 `error.request_id`。
 
-
 **实际输出**
 
-在杭州读取第 1 页、每页 1 条时，同步和异步调用均返回 HTTP 200。本页有 0 个域名，请求 ID 有值。
+```text
+['api.sandbox.example.com']
+200 <请求 ID>
+```
+
+在杭州读取空列表时，同步和异步调用的第一页均返回 HTTP 200、0 个域名和非空请求 ID。
 
 ### `CustomDomain.get_info`
 
@@ -3291,7 +3316,7 @@ print(pages.last_metadata.status_code, pages.last_metadata.request_id)
 | `result.tls_config` | `RegionalTLSConfigInfo` | 可缺 | 域名使用的 TLS 协议配置。 |
 | `result.tls_config.max_version` | `str` | 可缺 | 允许的最高 TLS 协议版本。取值示例：TLSv1.2、TLSv1.3。不配置时使用服务端默认值，不要传入空字符串。 |
 | `result.tls_config.min_version` | `str` | 可缺 | 允许的最低 TLS 协议版本。取值示例：TLSv1.2、TLSv1.3。不配置时使用服务端默认值，不要传入空字符串。 |
-| `result.tls_config.cipher_suites` | `list[str]` | 可缺 | 允许使用的 TLS 加密套件列表。不配置时使用服务端默认套件。 |
+| `result.tls_config.cipher_suites` | `list[str]` | 可缺 | 允许使用的 TLS 加密套件列表。省略整个 TLS 配置时使用平台默认设置。 |
 | `result.api_metadata` | `ApiMetadata` | 必返 | 本次调用的响应信息 |
 | `result.api_metadata.status_code` | `int` | 必返 | HTTP 状态码 |
 | `result.api_metadata.headers` | `dict[str, str]` | 必返 | 已过滤敏感头的响应头字典 |
@@ -3303,13 +3328,18 @@ print(pages.last_metadata.status_code, pages.last_metadata.request_id)
 
 ```python
 result = client.CustomDomain.get_info(domain_name=domain_name)
-print(result.domain_name)
+print(result.domain_name, result.description)
 print(result.api_metadata.status_code, result.api_metadata.request_id)
 ```
 
 **实际输出**
 
-在杭州查询一个未注册的域名时，同步和异步调用均返回 HTTP 404，异常类型为 `CloudApiError`，服务错误码为 `NotFound`，请求 ID 有值。
+```text
+api.sandbox.example.com sandbox-entry
+200 <请求 ID>
+```
+
+新加坡可用 `*.sandbox.example.com` 或创建回执中的 `api.sandbox.example.com` 查询同一条绑定。对裸域名 `sandbox.example.com` 的查询返回 HTTP 404（`NotFound`）。在杭州查询未注册的域名，同步和异步调用也都收到 `CloudApiError`，可读取 `error.status_code`、`error.code` 和 `error.request_id`。
 
 ### `CustomDomain.update`
 
@@ -3337,7 +3367,7 @@ print(result.api_metadata.status_code, result.api_metadata.request_id)
 | `result.tls_config` | `RegionalTLSConfigInfo` | 可缺 | 域名使用的 TLS 协议配置。 |
 | `result.tls_config.max_version` | `str` | 可缺 | 允许的最高 TLS 协议版本。取值示例：TLSv1.2、TLSv1.3。不配置时使用服务端默认值，不要传入空字符串。 |
 | `result.tls_config.min_version` | `str` | 可缺 | 允许的最低 TLS 协议版本。取值示例：TLSv1.2、TLSv1.3。不配置时使用服务端默认值，不要传入空字符串。 |
-| `result.tls_config.cipher_suites` | `list[str]` | 可缺 | 允许使用的 TLS 加密套件列表。不配置时使用服务端默认套件。 |
+| `result.tls_config.cipher_suites` | `list[str]` | 可缺 | 允许使用的 TLS 加密套件列表。省略整个 TLS 配置时使用平台默认设置。 |
 | `result.api_metadata` | `ApiMetadata` | 必返 | 本次调用的响应信息 |
 | `result.api_metadata.status_code` | `int` | 必返 | HTTP 状态码 |
 | `result.api_metadata.headers` | `dict[str, str]` | 必返 | 已过滤敏感头的响应头字典 |
@@ -3348,14 +3378,22 @@ print(result.api_metadata.status_code, result.api_metadata.request_id)
 **调用**
 
 ```python
-result = client.CustomDomain.update(domain_name=domain_name, description="业务入口")
-print(result.domain_name)
+result = client.CustomDomain.update(
+    domain_name=domain_name,
+    description="sandbox-entry-updated",
+)
+print(result.domain_name, result.description)
 print(result.api_metadata.status_code, result.api_metadata.request_id)
 ```
 
 **实际输出**
 
-在杭州对一次已查询为 404 的通配符域名更新描述，服务返回 HTTP 404，错误码为 `NotFound`，请求 ID 有值。随后再次查询该域名仍为 404。
+```text
+api.sandbox.example.com sandbox-entry-updated
+200 <请求 ID>
+```
+
+再次调用 `get_info` 可读到新描述。在杭州对一次已查询为 404 的通配符域名更新描述，服务返回 HTTP 404，错误码为 `NotFound`，请求 ID 有值。随后再次查询该域名仍为 404。
 
 ### `CustomDomain.delete`
 
@@ -3383,16 +3421,18 @@ print(result.api_metadata.status_code, result.api_metadata.request_id)
 
 ```python
 result = client.CustomDomain.delete(domain_name=domain_name)
-print(result.request_id)
 print(result.api_metadata.status_code, result.api_metadata.request_id)
 ```
 
 本操作的业务成功码为字符串 `"200"`。服务在 HTTP 200 正文中返回其他非空字符串业务码时，会抛出 `CloudApiError`，可读取 `error.status_code`、`error.code` 和 `error.request_id`。
 
-
 **实际输出**
 
-在杭州删除一次已查询为 404 的通配符域名，服务返回 HTTP 200，请求 ID 有值。删除后查询仍为 HTTP 404（`NotFound`）。
+```text
+200 <请求 ID>
+```
+
+删除后再次调用 `get_info` 返回 HTTP 404（`NotFound`），列表中也查不到原绑定。杭州对已查询为 404 的域名执行删除也返回了 HTTP 200。
 
 ## ResourceGroup
 
