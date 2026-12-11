@@ -7,10 +7,11 @@ from threading import Lock
 
 import httpx
 from e2b import ConnectionConfig, VolumeConnectionConfig
-from e2b.api import default_headers
+from e2b.api import default_headers, proxy_to_config
 from typing_extensions import Self
 
 from ._common import UNSET, UnsetType
+from ._proxy import mark_forward_proxy_headers
 from ._transport import _RESERVED_HEADERS, _endpoint_url, _headers
 
 __all__ = ["ApiClient", "ConnectionConfig", "VolumeConnectionConfig"]
@@ -65,10 +66,12 @@ class ApiClient:
         settings = dict(base_url=config.api_url, headers=httpx.Headers(initial_headers),
                         cookies=httpx.Cookies(cookies), verify=verify_ssl, follow_redirects=follow_redirects,
                         timeout=httpx.Timeout(config.request_timeout) if timeout is UNSET else timeout)
+        proxy = config.proxy
+        proxy_to_config(proxy)
         if transport is not None:
             settings["transport"] = _TransportRef(transport)
-        elif config.proxy is not None:
-            settings["proxy"] = config.proxy
+        elif proxy is not None:
+            settings["proxy"] = proxy
         self.raise_on_unexpected_status = raise_on_unexpected_status
         self._logger = config.logger
         self._settings = {False: dict(settings), True: dict(settings)}
@@ -135,7 +138,16 @@ class ApiClient:
         with self._lock:
             if asynchronous not in self._clients:
                 factory = httpx.AsyncClient if asynchronous else httpx.Client
-                client = factory(**self._settings[asynchronous])
+                settings = self._settings[asynchronous]
+                client = factory(**settings)
+                if (proxy := settings.get("proxy")) is not None:
+                    def mark(request):
+                        mark_forward_proxy_headers(proxy, request.url, request.headers)
+
+                    async def mark_async(request):
+                        mark(request)
+
+                    client.event_hooks["request"].append(mark_async if asynchronous else mark)
                 self._owned.append(client)
                 self._clients[asynchronous] = client
             return self._clients[asynchronous]

@@ -34,6 +34,23 @@ finally:
 
 同源的 `Sandbox.get_metrics` 和 `AsyncSandbox.get_metrics` 使用此 HTTP 客户端的请求头、Cookie 和超时。按次设置 `request_timeout` 覆盖其超时；显式 `proxy` 使用指定代理。查询另一个端点时请传入该端点的 Team API Key，原端点的 HTTP 客户端和 Cookie 仅用于原端点。
 
+### 配置代理
+
+`ConnectionConfig`、`VolumeConnectionConfig` 和指标查询的 `proxy` 可传 URL 字符串、`httpx.URL` 或 `httpx.Proxy`。需要独立的代理认证或请求头时可按下例配置。将 `proxy` 传给一次 `get_metrics` 可以为该次查询选用另一代理。
+
+```python
+import os
+import httpx
+from agent_sandbox_sdk import ConnectionConfig
+
+proxy = httpx.Proxy("http://proxy.example:8080",
+                    auth=(os.environ["PROXY_USER"], os.environ["PROXY_PASSWORD"]),
+                    headers={"X-Proxy-Route": "metrics"})
+config = ConnectionConfig(proxy=proxy)
+```
+
+对于 HTTPS 目标，HTTP 代理在 CONNECT 握手收到代理认证和请求头，业务端在隧道内收到自己的请求头。对于明文 HTTP，本跳认证和请求头由转发代理消费，宜使用独立的代理头名称。SOCKS5/SOCKS5H 使用协议自身的用户名密码认证，握手没有 HTTP 请求头。E2B 的代理选项不支持为 `httpx.Proxy` 单独提供 `ssl_context`。显式注入自定义 HTTP 传输时，该传输自行管理代理和请求头。
+
 ## E2B 配置方法
 
 | 方法 | 输入和结果 |
