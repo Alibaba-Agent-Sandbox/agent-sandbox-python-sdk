@@ -1164,6 +1164,8 @@ print(any(point.cpu_count > 0 and point.mem_total > 0 for point in samples))
 
 杭州已有采样的实例实际输出为 `True`。查询已终止实例可用 `client.Sandbox.get_metrics(sandbox_id, start=..., end=...)`，异步入口为 `client.AsyncSandbox.get_metrics`。此操作使用实例所在地域的 Team API Key。可以显式传 `api_key` 或为该地域设置 `E2B_API_KEY`。实例入口要求已确认 envd 0.1.5 或更高版本。
 
+指标请求失败时，可以继续捕获 E2B 的 `SandboxException`，404 对应 `SandboxNotFoundException`。从异常的 `status_code`、`request_id`、`message` 和 `headers` 可读取 HTTP 状态、请求 ID、服务消息和公开响应头。`code` 是业务码的文本，`raw_code` 保留服务返回的原类型，`details` 和 `access_denied_detail` 保留服务提供的错误详情。未提供的业务码和详情为 `UNSET`。
+
 ### 文件详情与就绪命令
 
 `EntryInfo.from_dict(payload)` 从已有文件详情创建类型化对象。字典包括 `name`、`path`、`type`、`size`、`mode`、`permissions`、`owner`、`group`、`modified_time` 和可选的 `metadata`、`symlink_target`。时间可用带时区的 datetime 或 RFC 3339 字符串，JSON 也可使用 `modifiedTime`、`symlinkTarget`。上传回执用 `WriteInfo.from_dict`。传入字符串构造 `ReadyCmd`，用 `get_cmd()` 取得模板就绪命令。

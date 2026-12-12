@@ -524,6 +524,7 @@ class Sandbox:
         max_results: Union[int, UnsetType] = UNSET,
         state: Union[List[Literal['running', 'pausing', 'paused', 'resuming', 'snapshotting', 'pause_fail', 'resume_fail', 'snapshot_failed', 'terminated']], UnsetType] = UNSET,
         resource_tags: Union[List[ResourceTagOptions], UnsetType] = UNSET,
+        template_name: Union[str, UnsetType] = UNSET,
         request_timeout: Optional[float] = None,
         api_headers: Optional[Dict[str, str]] = None,
     ) -> CloudPaginator[SandboxInfo, SandboxPage]:
@@ -657,6 +658,7 @@ class AsyncSandbox:
         max_results: Union[int, UnsetType] = UNSET,
         state: Union[List[Literal['running', 'pausing', 'paused', 'resuming', 'snapshotting', 'pause_fail', 'resume_fail', 'snapshot_failed', 'terminated']], UnsetType] = UNSET,
         resource_tags: Union[List[ResourceTagOptions], UnsetType] = UNSET,
+        template_name: Union[str, UnsetType] = UNSET,
         request_timeout: Optional[float] = None,
         api_headers: Optional[Dict[str, str]] = None,
     ) -> AsyncCloudPaginator[SandboxInfo, SandboxPage]:
