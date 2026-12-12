@@ -889,15 +889,15 @@ CloudApiError 503 503 True
 | --- | --- | --- | --- |
 | `name` | `str` | 必填 | Team 内唯一的模板名。多规格模板的名称以字母或数字开头，可含字母、数字、连字符和下划线。拼入规格后的云模板名最长 36 字符 |
 | `team_id` | `str` | 非必填 | 单次创建普通模板可省略 Team。多规格和 Layer 需要 Team ID。创建需要 `sandbox:CreateTemplate`，多规格还需 `sandbox:ListTemplates`，清理已建档需 `sandbox:DeleteTemplate` |
-| `runtime_config` | `TemplateRuntimeConfig / None` | 非必填 | 普通模板同时传 CPU 和内存时，该规格为默认档。两项都省略或只填一项时，SDK 只提交一次创建请求，只发送已填的规格字段。Layer 只接受省略或 `None` |
+| `runtime_config` | `TemplateRuntimeConfig / None` | 非必填 | 普通模板同时传 CPU 和内存时，该规格为默认档。两项都省略或只填一项时，SDK 只提交一次创建请求，只发送已填的规格字段。Layer 可省略运行配置，也可显式提交代际、VPC 绑定等已填的字段 |
 | `runtime_config["cpu"]` | `int` 或 `float` | 非必填 | 模板默认 vCPU 核数，至少 1 核，支持 `4` 或 `4.0` 等整核值 |
 | `runtime_config["memory_size"]` | `int` | 非必填 | 内存容量（MB），例如 `8192`。SDK 接受 1 至 2,147,483,647，实际可用规格取决于地域和模板 |
-| `runtime_config["sandbox_config"]["generation"]` | `int` | 非必填 | 普通模板的实例代际，1 表示一代，2 表示二代。省略时 SDK 使用第二代。 |
-| `build_config` | `TemplateBuildConfig / LayerTemplateBuildConfig / FinalTemplateRecipe` | 必填 | 填写含 `image` 的字典，镜像需本地域可拉取。普通模板也接受本地配方。设置非空 `steps` 或启用 `install_storage_clients` 时，指定的架构须为 `linux-amd64` |
-| `build_config["registry_type"]` | `str` | 非必填 | 普通模板的源镜像仓库类型，可取 `oci`、`acr`、`acree`。 |
-| `build_config["acr_instance_id"]` | `str` | 非必填 | 普通模板的源 ACR 企业版实例 ID。创建时源类型为 `acree` 必填。 |
-| `build_config["copy"]` | `TemplateImageCopyConfig` | 非必填 | 普通模板的镜像复制目标。目标镜像、仓库凭据、TLS 和网络均独立于源仓库。 |
-| `build_config["envd_inject"]["enabled"]` | `bool` | 必填 | 仅在填写 `envd_inject` 时必填。是否向普通模板注入 envd，可显式传 `False` |
+| `runtime_config["sandbox_config"]["generation"]` | `int` | 非必填 | 实例代际，1 表示一代，2 表示二代。普通模板省略时 SDK 使用第二代。Layer 省略时不发送代际。 |
+| `build_config` | `TemplateBuildConfig / LayerTemplateBuildConfig / FinalTemplateRecipe` | 非必填 | 普通模板与 Layer 均可提交构建字典。可单独传源镜像设置、构建动作，或显式传空字典。普通模板也接受本地配方。 |
+| `build_config["registry_type"]` | `str` | 非必填 | 源镜像仓库类型，可取 `oci`、`acr`、`acree`。 |
+| `build_config["acr_instance_id"]` | `str` | 非必填 | 源 ACR 企业版实例 ID。创建时源类型为 `acree` 必填。 |
+| `build_config["copy"]` | `TemplateImageCopyConfig` | 非必填 | 镜像复制目标。目标镜像、仓库凭据、TLS 和网络均独立于源仓库。 |
+| `build_config["envd_inject"]["enabled"]` | `bool` | 必填 | 仅在填写 `envd_inject` 时必填。是否请求注入 envd，可显式传 `False` |
 | `resource_tags` | `list[CreateTemplateResourceTagsItem]` | 非必填 | 多规格模板最多 18 个自定义标签，`abx-profile-set`、`abx-profile-sizes` 为保留键 |
 | `template_type` | `'default' / 'layer'` | 非必填 | 默认 `"default"`，创建普通模板。传 `"layer"` 创建 Layer 模板，账号未开通 Layer 时返回 403 |
 | `qos` | `None` | 非必填 | 普通模板省略此参数。创建 Layer 时可显式传 `None`，请求不设置套餐。 |
@@ -913,20 +913,22 @@ CloudApiError 503 503 True
 | `TemplateEnvdInjectCreateConfigOptions` | `enabled*: bool` |
 | `CreateTemplateVPCConfigOptions` | `vpc_id: str`、`security_group_id: str`、`v_switch_ids: list[str]`、`role: str` |
 | `CreateTemplateLogConfigOptions` | `project: str`、`logstore: str` |
-| `TemplateBuildConfig` | `image*: str`、`vpc_config: CreateTemplateBuildNetworkConfigOptions`、`registry_config: CreateTemplateRegistryConfigOptions`、`os_type: str`、`start_command: str`、`ready_command: str`、`steps: list[TemplateBuildStepOptions]`、`install_storage_clients: bool`、`registry_type: str`、`acr_instance_id: str`、`envd_inject: TemplateEnvdInjectCreateConfigOptions`、`copy: TemplateImageCopyConfig` |
+| `TemplateBuildConfig` | `image: str`、`vpc_config: CreateTemplateBuildNetworkConfigOptions`、`registry_config: CreateTemplateRegistryConfigOptions`、`os_type: str`、`start_command: str`、`ready_command: str`、`steps: list[TemplateBuildStepOptions]`、`install_storage_clients: bool`、`registry_type: str`、`acr_instance_id: str`、`envd_inject: TemplateEnvdInjectCreateConfigOptions`、`copy: TemplateImageCopyConfig` |
 | `CreateTemplateBuildNetworkConfigOptions` | `vpc_id: str`、`v_switch_id: str`、`security_group_id: str` |
 | `CreateTemplateRegistryConfigOptions` | `auth_config: CreateTemplateRegistryAuthConfigOptions`、`cert_config: CreateTemplateRegistryCertConfigOptions` |
 | `CreateTemplateRegistryAuthConfigOptions` | `user_name: str`、`password: str` |
 | `CreateTemplateRegistryCertConfigOptions` | `insecure: bool` |
-| `TemplateBuildStepOptions` | `type*: 'USER' / 'WORKDIR' / 'ENV' / 'RUN'`、`args*: list[str]` |
+| `TemplateBuildStepOptions` | `type: 'USER' / 'WORKDIR' / 'ENV' / 'RUN'`、`args: list[str]` |
 | `TemplateImageCopyConfig` | `enabled*: bool`（关闭复制传 `False`）、`image: str`（目标地址，省略时由服务派生标签）、`registry_type: str`（`oci`、`acr`、`acree`）、`acr_instance_id: str`（目标 ACR 企业版实例 ID）、`registry_config: TemplateCopyRegistryConfig` |
 | `TemplateCopyRegistryConfig` | `auth_config: CreateTemplateRegistryAuthConfigOptions`（目标仓库用户名和密码）、`cert_config: CreateTemplateRegistryCertConfigOptions`（TLS）、`network_config: CreateTemplateBuildNetworkConfigOptions`（目标 VPC、交换机和安全组） |
-| `LayerTemplateBuildConfig` | `image*: str`、`registry_config: LayerTemplateBuildConfigRegistryConfig`、`vpc_config: LayerTemplateBuildConfigVpcConfig` |
-| `LayerTemplateBuildConfigRegistryConfig` | `auth_config: LayerTemplateBuildConfigRegistryConfigAuthConfig` |
+| `LayerTemplateBuildConfig` | `image: str`、`vpc_config: LayerTemplateBuildConfigVpcConfig`、`registry_config: LayerTemplateBuildConfigRegistryConfig`、`os_type: str`、`start_command: str`、`ready_command: str`、`steps: list[TemplateBuildStepOptions]`、`install_storage_clients: bool`、`registry_type: str`、`acr_instance_id: str`、`envd_inject: TemplateEnvdInjectCreateConfigOptions`、`copy: TemplateImageCopyConfig` |
+| `LayerTemplateBuildConfigRegistryConfig` | `auth_config: LayerTemplateBuildConfigRegistryConfigAuthConfig`、`cert_config: CreateTemplateRegistryCertConfigOptions` |
 | `LayerTemplateBuildConfigRegistryConfigAuthConfig` | `user_name: str`、`password: str` |
-| `LayerTemplateBuildConfigVpcConfig` | `vpc_id*: str`、`v_switch_id*: str`、`security_group_id*: str` |
+| `LayerTemplateBuildConfigVpcConfig` | `vpc_id: str`、`v_switch_id: str`、`security_group_id: str` |
 | `CreateTemplateResourceTagsItem` | `tag_key: str`、`tag_value: str` |
 
+
+省略构建配置或仅提供源镜像时，服务根据源镜像决定构建流程。传入 `build_config={}` 会向服务提交一个空的构建动作对象。`copy`、`envd_inject` 和 `install_storage_clients` 可单独或一起提交，显式的 `False` 会保留。步骤会按原顺序发送；SDK 保留省略的字段和空参数数组。架构、运行时代际、镜像、命令及步骤是否能成功构建由服务判定。提交后可用 `Template.get_info` 查构建状态和错误原因。
 
 本版在提交请求前拒绝 `client_token`。
 
@@ -1286,12 +1288,12 @@ TemplateGetResult {'template_id': '<template-id>', 'state': 'ready', 'memory_siz
 | `runtime_config["cpu"]` | `int` 或 `float` | 非必填 | 仅未使用规格清单创建的普通模板可修改。新的 vCPU 核数，至少 1 核，只支持整核，例如 `4` 或 `4.0` |
 | `runtime_config["memory_size"]` | `int` | 非必填 | 仅未使用规格清单创建的普通模板可修改。新的内存容量（MB），例如 `8192`。SDK 接受 1 至 2,147,483,647，实际可用规格取决于地域和模板 |
 | `runtime_config["sandbox_config"]["generation"]` | `int` | 非必填 | 普通模板的实例代际，1 表示一代，2 表示二代。省略时保持原有代际。 |
-| `build_config` | `TemplateBuildUpdateConfig` | 非必填 | 只传要修改的字段，整项和内部字段都不能传 `None` |
-| `build_config["registry_type"]` | `str` | 非必填 | 普通模板的源镜像仓库类型，可取 `oci`、`acr`、`acree`。 |
-| `build_config["acr_instance_id"]` | `str` | 非必填 | 普通模板的源 ACR 企业版实例 ID。创建时源类型为 `acree` 必填。 |
+| `build_config` | `TemplateBuildUpdateConfig` | 非必填 | 可单独或组合提交源镜像设置和各构建动作。显式 `{}`、`copy={}`、`envd_inject={}` 和布尔 `False` 均按原值提交。整项和内部字段均不接受 `None` |
+| `build_config["registry_type"]` | `str` | 非必填 | 源镜像仓库类型，可取 `oci`、`acr`、`acree`。 |
+| `build_config["acr_instance_id"]` | `str` | 非必填 | 源 ACR 企业版实例 ID。创建时源类型为 `acree` 必填。 |
 | `build_config["os_type"]` | `str` | 非必填 | 要更新的操作系统类型，例如 `linux-amd64`。 |
-| `build_config["copy"]` | `TemplateImageCopyUpdateConfig` | 非必填 | 普通模板的镜像复制目标。目标镜像、仓库凭据、TLS 和网络均独立于源仓库。 |
-| `build_config["envd_inject"]["enabled"]` | `bool` | 非必填 | 是否向普通模板注入 envd，可显式传 `False` |
+| `build_config["copy"]` | `TemplateImageCopyUpdateConfig` | 非必填 | 镜像复制目标。目标镜像、仓库凭据、TLS 和网络均独立于源仓库。 |
+| `build_config["envd_inject"]["enabled"]` | `bool` | 非必填 | 是否请求注入 envd，可显式传 `False` |
 | `plan` | `str` | 非必填 | 模板订阅计划，可填 `eco`、`std`、`pro`。 |
 | `request_timeout` | `float / None` | 非必填 | 本次请求的超时秒数 |
 | `api_headers` | `dict[str, str] / None` | 非必填 | 附加请求头 |
@@ -1310,7 +1312,7 @@ TemplateGetResult {'template_id': '<template-id>', 'state': 'ready', 'memory_siz
 | `PublicUpdateTemplateRegistryConfigOptions` | `auth_config: PublicUpdateTemplateRegistryAuthConfigOptions`、`cert_config: PublicUpdateTemplateRegistryCertConfigOptions` |
 | `PublicUpdateTemplateRegistryAuthConfigOptions` | `user_name: str`、`password: str` |
 | `PublicUpdateTemplateRegistryCertConfigOptions` | `insecure: bool` |
-| `TemplateBuildStepOptions` | `type*: 'USER' / 'WORKDIR' / 'ENV' / 'RUN'`、`args*: list[str]` |
+| `TemplateBuildStepOptions` | `type: 'USER' / 'WORKDIR' / 'ENV' / 'RUN'`、`args: list[str]` |
 | `TemplateImageCopyUpdateConfig` | `enabled: bool`（关闭复制传 `False`）、`image: str`（要更新的目标地址）、`registry_type: str`（`oci`、`acr`、`acree`）、`acr_instance_id: str`（目标 ACR 企业版实例 ID）、`registry_config: TemplateCopyRegistryConfig` |
 | `TemplateCopyRegistryConfig` | `auth_config: CreateTemplateRegistryAuthConfigOptions`（目标仓库用户名和密码）、`cert_config: CreateTemplateRegistryCertConfigOptions`（TLS）、`network_config: CreateTemplateBuildNetworkConfigOptions`（目标 VPC、交换机和安全组） |
 | `CreateTemplateRegistryAuthConfigOptions` | `user_name: str`、`password: str` |

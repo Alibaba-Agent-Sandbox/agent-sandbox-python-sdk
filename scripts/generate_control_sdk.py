@@ -338,6 +338,25 @@ def compile_sdk(contract):
             original[name] = schema
     for name, optional in extensions["optionalProperties"].items():
         original[name]["required"] = [key for key in original[name]["required"] if key not in optional]
+    # Both native template kinds accept the same source and build action fields.
+    # Keep the published Python names for Layer registry and VPC dictionaries.
+    build = original["CreateTemplateBuildConfig"]
+    build["properties"]["image"] = {"type": "string"}
+    layer_build = deepcopy(build)
+    layer_registry = deepcopy(original["CreateTemplateRegistryConfig"])
+    layer_registry["properties"]["authConfig"] = deepcopy(original["CreateTemplateRegistryAuthConfig"])
+    layer_build["properties"]["registryConfig"] = layer_registry
+    layer_build["properties"]["vpcConfig"] = deepcopy(original["CreateTemplateBuildNetworkConfig"])
+    original["CreateLayerTemplateBuildConfig"] = layer_build
+    layer = original["CreateLayerTemplateInput"]["properties"]
+    layer["runtimeConfig"] = {"anyOf": [
+        deepcopy(original["CreateDefaultTemplateInput"]["properties"]["runtimeConfig"]), {"type": "null"}]}
+
+    # The regional catalog names the four instructions and gives each a string
+    # argument array. Evaluation of its contents belongs to the build service.
+    step = original["TemplateBuildStep"]
+    step.pop("oneOf")
+    step["properties"]["args"] = {"type": "array", "items": {"type": "string"}}
     # Native volume responses can include the actual JuiceFS credential.
     # Its presence in a response is optional, independent of its input requirement.
     original["JuiceFSVolumeConfig"]["properties"]["token"].pop("writeOnly", None)

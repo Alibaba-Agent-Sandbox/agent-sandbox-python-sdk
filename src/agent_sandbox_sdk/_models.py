@@ -325,13 +325,23 @@ class L4EndpointInfo(CloudInfo):
 
 
 class LayerTemplateBuildConfig(TypedDict, total=False):
-    image: Required['str']
-    registry_config: 'LayerTemplateBuildConfigRegistryConfig'
+    image: 'str'
     vpc_config: 'LayerTemplateBuildConfigVpcConfig'
+    registry_config: 'LayerTemplateBuildConfigRegistryConfig'
+    os_type: 'str'
+    start_command: 'str'
+    ready_command: 'str'
+    steps: 'List[TemplateBuildStepOptions]'
+    install_storage_clients: 'bool'
+    acr_instance_id: 'str'
+    registry_type: 'str'
+    copy: 'TemplateImageCopyConfig'
+    envd_inject: 'TemplateEnvdInjectCreateConfigOptions'
 
 
 class LayerTemplateBuildConfigRegistryConfig(TypedDict, total=False):
     auth_config: 'LayerTemplateBuildConfigRegistryConfigAuthConfig'
+    cert_config: 'CreateTemplateRegistryCertConfigOptions'
 
 
 class LayerTemplateBuildConfigRegistryConfigAuthConfig(TypedDict, total=False):
@@ -340,9 +350,9 @@ class LayerTemplateBuildConfigRegistryConfigAuthConfig(TypedDict, total=False):
 
 
 class LayerTemplateBuildConfigVpcConfig(TypedDict, total=False):
-    vpc_id: Required['str']
-    v_switch_id: Required['str']
-    security_group_id: Required['str']
+    vpc_id: 'str'
+    v_switch_id: 'str'
+    security_group_id: 'str'
 
 
 class LayerTemplateMountOptions(TypedDict, total=False):
@@ -922,7 +932,7 @@ class TeamUpdateResult(CloudInfo):
 
 
 class TemplateBuildConfig(TypedDict, total=False):
-    image: Required['str']
+    image: 'str'
     vpc_config: 'CreateTemplateBuildNetworkConfigOptions'
     registry_config: 'CreateTemplateRegistryConfigOptions'
     os_type: 'str'
@@ -937,8 +947,8 @@ class TemplateBuildConfig(TypedDict, total=False):
 
 
 class TemplateBuildStepOptions(TypedDict, total=False):
-    type: Required["Literal['USER', 'WORKDIR', 'ENV', 'RUN']"]
-    args: Required['List[str]']
+    type: "Literal['USER', 'WORKDIR', 'ENV', 'RUN']"
+    args: 'List[str]'
 
 
 class TemplateBuildUpdateConfig(TypedDict, total=False):
