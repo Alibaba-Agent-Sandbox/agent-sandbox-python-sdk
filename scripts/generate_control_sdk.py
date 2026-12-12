@@ -348,6 +348,9 @@ def compile_sdk(contract):
     layer_build["properties"]["registryConfig"] = layer_registry
     layer_build["properties"]["vpcConfig"] = deepcopy(original["CreateTemplateBuildNetworkConfig"])
     original["CreateLayerTemplateBuildConfig"] = layer_build
+    layer = original["CreateLayerTemplateInput"]["properties"]
+    layer["runtimeConfig"] = {"anyOf": [
+        deepcopy(original["CreateDefaultTemplateInput"]["properties"]["runtimeConfig"]), {"type": "null"}]}
 
     # The regional catalog names the four instructions and gives each a string
     # argument array. Evaluation of its contents belongs to the build service.

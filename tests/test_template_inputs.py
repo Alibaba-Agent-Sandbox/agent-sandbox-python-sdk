@@ -103,6 +103,16 @@ def test_raw_source_commands_and_steps_reach_the_regional_service(template_wire,
     assert body["runtimeConfig"]["sandboxConfig"] == source
 
 
+def test_layer_source_runtime_fields_share_the_regional_shape(template_wire):
+    _, captured, _ = template_wire
+    for runtime, expected in (
+        ({"sandbox_config": {"generation": 2}}, {"sandboxConfig": {"generation": 2, "image": "r/layer"}}),
+        ({"allowed_vpcs": []}, {"vpcBindings": [], "sandboxConfig": {"image": "r/layer"}}),
+    ):
+        body = captured("create", template_type="layer", runtime_config=runtime, build_config={"image": "r/layer"})
+        assert body["runtimeConfig"] == expected and "buildConfig" not in body
+
+
 @pytest.mark.parametrize("method", ("create", "update"))
 def test_build_shape_and_creation_requirements_remain_local(template_wire, method):
     submit, _, writes = template_wire
