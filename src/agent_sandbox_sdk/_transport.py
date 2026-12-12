@@ -221,7 +221,10 @@ class Transport:
 
     def _prepare(self, operation_id, path, query, body, headers):
         operation = PUBLIC_OPERATIONS.get(operation_id, {})
-        if not operation.get("api_version"):
+        if operation_id == "ListSandboxes":
+            # Observed regional POP route for template names and resource tags.
+            operation = {"method": "GET", "path": "/pop/2026-08-20/sandboxes"}
+        elif not operation.get("api_version"):
             from ._control import validate_native_request
             operation = OPERATIONS[operation_id]
             validate_native_request(operation_id, path, query, body)

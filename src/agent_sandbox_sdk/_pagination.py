@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from asyncio import Lock as AsyncLock
+from copy import deepcopy
 from threading import Lock
 from typing import Dict, Generic, List, Optional, TypeVar
 
@@ -30,6 +31,9 @@ class _PageState(Generic[ItemT, PageT]):
         self._items = items
         self._read = read
         self._arguments = arguments
+        # The cursor advances, but the original query remains available before and after fetch.
+        self._query = {key: value for key, value in arguments.items()
+                       if key not in ("api_headers", "request_timeout") and value is not UNSET}
         self._seen = set()
         self.has_next = True
         token = arguments.get("next_token", UNSET)
@@ -39,6 +43,26 @@ class _PageState(Generic[ItemT, PageT]):
         self.last_result = UNSET
         self.last_metadata = UNSET
         self.pagination_error = None
+
+    @property
+    def query(self):
+        """A copy of this paginator's original business arguments, including its initial cursor."""
+        return deepcopy(self._query)
+
+    @property
+    def limit(self):
+        """The requested page size, or UNSET when the service chooses its default."""
+        return self._query.get("max_results", UNSET)
+
+    @property
+    def name(self):
+        """The requested name filter, when supplied."""
+        return self._query.get("name", UNSET)
+
+    @property
+    def sandbox_id(self):
+        """The requested source sandbox ID for a snapshot listing, when supplied."""
+        return self._query.get("sandbox_id", UNSET)
 
     def _request(self, timeout, headers):
         if not self.has_next:

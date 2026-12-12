@@ -145,7 +145,7 @@ def test_preview_invalid_or_unsupported_inputs_cannot_resolve_a_key_or_send(wire
         ("create", ("base",), {"network": {"rules": {"example.org": [{"transform": {"tls_skip_verify": False}}]}}}),
         ("update", ("owned",), {"idle_timeout": None}),
         ("update", ("owned",), {"timeout": 200, "network": {"deny_out": []}}),
-        ("list", (), {"resource_tags":[{"tag_key":"env","tag_value":"qa"}]}),
+        ("list", (), {"metadata": {"region": "test"}, "resource_tags": [{"tag_key":"env","tag_value":"qa"}]}),
         ("allocate_l4_endpoint", ("owned",), {"internal_port": 49983}),
     ):
         with pytest.raises((PreviewUnsupportedError, ValueError)):
@@ -613,3 +613,38 @@ def test_append_mounts_preserves_named_inline_and_own_response(wire, use_async):
                                                "token": "test-token", "remoteDir": "/remote", "args": ["rw"]}]}}})
     assert dict(result) == {} and result.api_metadata.status_code == 204
     assert result.request_id == result.api_metadata.request_id == "append-only"
+
+
+@pytest.mark.parametrize("asynchronous", [False, True], ids=["sync", "async"])
+def test_sandbox_details_preserve_received_network_and_domain(wire, asynchronous):
+    sandbox = client()
+    resource = sandbox.AsyncSandbox if asynchronous else sandbox.Sandbox
+
+    async def exercise():
+        for domain, network in [
+            (UNSET, {}),
+            (None, {"httpsPorts": None, "egressProxy": None}),
+            ("", {"httpsPorts": [], "egressProxy": {}}),
+            ("sandbox.example", {"httpsPorts": [443, 8443],
+                                 "egressProxy": {"address": "proxy:1080", "username": None, "password": "discard"}}),
+        ]:
+            payload = {"state": "running", "sandboxID": "mine", "network": network}
+            if domain is not UNSET:
+                payload["domain"] = domain
+            wire.add(200, payload, **{"x-request-id": "instance-details"})
+            result = resource.get_info("mine", team_id=TEAM)
+            info = await result if asynchronous else result
+            assert info.sandbox_domain == domain and info.api_metadata.request_id == "instance-details"
+            if not network:
+                assert info.network is UNSET
+                continue
+            assert info.network.https_ports == network["httpsPorts"]
+            proxy = info.network.egress_proxy
+            if network["egressProxy"] is None:
+                assert proxy is None
+            else:
+                assert proxy.address == network["egressProxy"].get("address", UNSET)
+                assert proxy.username == network["egressProxy"].get("username", UNSET)
+                assert "password" not in proxy.extra_fields and not hasattr(proxy, "password")
+
+    asyncio.run(exercise())

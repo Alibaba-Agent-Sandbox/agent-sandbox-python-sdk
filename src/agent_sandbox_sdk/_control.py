@@ -468,6 +468,9 @@ def preview_model(model, payload, metadata):
 def _arguments(client, action, arguments):
     timeout, headers = client._options(arguments["request_timeout"], arguments["api_headers"])
     options = {**_prepare(action, arguments), "request_timeout": timeout, "headers": headers}
+    if action == "ListSandboxes" and options["query"].get("resourceTags") == []:
+        # An empty tag list leaves the existing Team-key list route unfiltered.
+        del options["query"]["resourceTags"]
     if action in ("UpdateTemplate", "DeleteTemplate"):
         if not isinstance(arguments["physical_only"], bool):
             raise TypeError("physical_only must be bool")
@@ -536,4 +539,10 @@ def paginator(cls, action, arguments, *, asynchronous):
                for key, value in arguments.items() if key != "cls"}
     _prepare(action, filters)
     page_type, call = (AsyncCloudPaginator, invoke_async) if asynchronous else (CloudPaginator, invoke)
-    return page_type(OPERATIONS[action]["items"], lambda values: call(cls, action, values), filters)
+    reader = lambda values: call(cls, action, values)
+    name = filters.get("template_name", UNSET)
+    tags = filters.get("resource_tags", UNSET)
+    if action == "ListSandboxes" and (name is not UNSET or (tags is not UNSET and tags)):
+        from ._sandbox_list import PreviewSandboxList
+        reader = PreviewSandboxList(cls, filters, asynchronous).read
+    return page_type(OPERATIONS[action]["items"], reader, filters)

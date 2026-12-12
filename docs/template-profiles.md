@@ -152,6 +152,7 @@ for p in info.profiles:
 | 创建部分失败后清理已确认创建的档 | `sandbox:DeleteTemplate` |
 | 列出模板、按共同标签筛选 | `sandbox:ListTemplates` |
 | 按公开名称识别受管模板或选择规格 | `sandbox:ListTemplates`。指定规格且列表缺少 CPU 或内存时，还需 `sandbox:GetTemplate` |
+| 按多规格模板公开名筛选实例 | 使用区域 POP 查询，并用 `sandbox:ListTemplates`、`sandbox:GetTemplate` 确认各档 ID。与实例 metadata 同传时还需 Team Key |
 | 按 ID 查询、选规格或筛选实例，模板只有一档（含用 `[]` 创建的默认档） | `sandbox:GetTemplate` |
 | 用默认档 ID 并指定默认规格启动 | `sandbox:GetTemplate` |
 | 直接传真实模板 ID 并省略规格 | 无须模板读取权限，使用该 ID 对应的规格 |

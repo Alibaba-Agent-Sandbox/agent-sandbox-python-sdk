@@ -247,6 +247,10 @@ except CloudApiError as exc:
 | `s.network.allow_out` | `list[str]` | 可缺 | 允许出站访问的目标列表。 |
 | `s.network.deny_out` | `list[str]` | 可缺 | 禁止出站访问的目标列表。 |
 | `s.network.rules` | `dict[str, list[dict[str, Any]]] / None` | 可缺 | 服务返回的目标主机及相应请求头规则。省略为 `UNSET`，显式空值为 `None`。 |
+| `s.network.https_ports` | `list[int] / None` | 可缺 | 回包中的 HTTPS 端口列表。 |
+| `s.network.egress_proxy` | `SandboxNetworkInfoEgressProxy / None` | 可缺 | 回包中的出站代理信息。 |
+| `s.network.egress_proxy.address` | `str / None` | 可缺 | 回包中的代理地址。 |
+| `s.network.egress_proxy.username` | `str / None` | 可缺 | 回包中的代理用户名。 |
 | `s.resource_tags` | `list[ResourceTagInfo]` | 始终为 `UNSET` | 云资源标签。 |
 | `s.on_timeout` | `str` | 可缺 | 达到超时限制时执行的操作，如 `kill`（终止）或 `pause`（暂停）。 |
 | `s.auto_resume` | `bool` | 可缺 | 是否允许访问流量自动恢复已完整暂停的实例。 |
@@ -282,15 +286,17 @@ print({"sandbox_id": sb.sandbox_id, "template_id": sb.result.sandbox.template_id
 | --- | --- | --- | --- |
 | `team_id` | `str` | 必填 | Team ID |
 | `template_id` | `str` | 非必填 | 固定规格模板 ID 或多规格模板任一档 ID，返回从该模板直接启动的可见实例。本页为空时仍可有下一页。多规格模板缺少成员 ID 时，取页抛出 `TemplateOperationError`。无法确认某台候选实例的来源时，取页抛出 `PreviewUnsupportedError` |
+| `template_name` | `str` | 非必填 | 精确模板名，区分大小写。与 `template_id` 只选一项。普通云模板名通过 RAM 查询实例记录，模板已删除时仍可能查到历史实例。受管多规格模板也支持公开名。 |
+| `resource_tags` | `list[ResourceTagOptions]` | 非必填 | 按云资源标签筛选。每项传 `tag_key` 和 `tag_value`（均为字符串）。可与状态、模板名或模板 ID 同传。本版无法同时按实例元数据和资源标签筛选。 |
 | `next_token` | `str / None` | 非必填 | 上一页的续页标记，查第一页时省略 |
 | `max_results` | `int` | 非必填 | 服务默认 `20`，范围 1 至 100 |
 | `metadata` | `dict[str, str]` | 非必填 | 按实例元数据键值筛选。续页沿用相同条件 |
-| `state` | `list[str]` | 非必填 | 省略时不添加状态筛选，由服务决定可见范围。可显式指定需要的状态，包括 `terminated` |
+| `state` | `list[str]` | 非必填 | 实例网关使用服务缺省范围。按云模板名或资源标签查询时默认选择 running、paused。查历史终态请显式传 ["terminated"] |
 | `request_timeout` | `float / None` | 非必填 | 本次请求的超时秒数 |
 | `api_headers` | `dict[str, str] / None` | 非必填 | 附加请求头 |
 
 
-本版在提交请求前拒绝 `resource_tags`。
+按普通云模板名或资源标签查询使用 RAM 签名的区域 POP。云端精确名称优先。如果历史物理模板名与后来受管模板的公开名重名，命中的物理模板页只包含该云名称的实例。首个 POP 页为空且可读取模板时，SDK 会查找同名的受管多规格模板，按已确认的物理 ID 汇总成员。若同时指定非空的实例元数据，SDK 会先用 RAM 确认当前 Team 的唯一模板 ID，再用 Team Key 分页。找不到或重名会报错。游标用于同一组筛选条件。
 
 **出参**　同步返回 `CloudPaginator[SandboxInfo, SandboxPage]`，异步返回 `AsyncCloudPaginator[SandboxInfo, SandboxPage]`。
 
@@ -301,6 +307,8 @@ print({"sandbox_id": sb.sandbox_id, "template_id": sb.result.sandbox.template_id
 | 出参字段 | Python 类型 | 返回情况 | 含义 |
 | --- | --- | --- | --- |
 | `pages.has_next` | `bool` | 初始为 `True` | 能继续取页时为 `True`。读完最后一页或发现分页格式错误时为 `False`。 |
+| `pages.query` | `dict` | 必返 | 原始查询的副本，保存 Team、已传的业务筛选、页大小和初始游标。修改副本不会改变下一页查询。 |
+| `pages.limit` | `int` | 可缺 | 调用时指定的 max_results，省略时为 UNSET。 |
 | `pages.next_token` | `str` 或 `None` | 可能为 `None` | 初始为传入的游标，省略时为 `None`。成功取页后是下一页的游标，读完为 `None`。 |
 | `pages.last_result` | `SandboxPage` 或 `UNSET` | 取得首个响应前为 `UNSET` | 最近收到的整页结果。 |
 | `pages.last_metadata` | `ApiMetadata` 或 `UNSET` | 取得首个响应前为 `UNSET` | 最近一页的响应信息，即 `last_result.api_metadata`。 |
@@ -313,17 +321,17 @@ print({"sandbox_id": sb.sandbox_id, "template_id": sb.result.sandbox.template_id
 
 | 出参字段 | Python 类型 | 返回情况 | 含义 |
 | --- | --- | --- | --- |
-| `page.code` | `str` 或 `None` | 值为 `None` | 业务结果码。 |
-| `page.message` | `str` 或 `None` | 值为 `None` | 业务结果说明。 |
+| `page.code` | `str` 或 `None` | POP 可返回 | 原生 POP 的业务结果码。实例网关页为 `None`。 |
+| `page.message` | `str` 或 `None` | POP 可返回 | 原生 POP 的业务结果说明。实例网关页为 `None`。 |
 | `page.request_id` | `str` 或 `None` | 未返回时为 `None` | 请求 ID。正文省略时取响应头。 |
 | `page.sandboxes` | `list[SandboxInfo]` | 必返 | 本页条目列表，可以为空。 |
-| `page.max_results` | `int` | 传入 `template_id` 筛选时返回 | 请求的每页条数。 |
-| `page.next_token` | `str` | 可缺 | 下一页的游标。 |
-| `page.api_metadata` | `ApiMetadata` | 必返 | 本次请求的响应信息。 |
+| `page.max_results` | `int` | 按模板 ID 或使用 POP 查询时可返回 | 本页大小。初始传参可读 `pages.limit`。 |
+| `page.next_token` | `str / None` | 可缺 | 非空游标可用于续页。空字符串、null 和省略都表示本次查询结束。 |
+| `page.api_metadata` | `ApiMetadata` | 必返 | 本次实例列表请求的响应信息。 |
 | `page.api_metadata.status_code` | `int` | 必返 | HTTP 响应状态码。 |
 | `page.api_metadata.headers` | `dict[str, str]` | 必返 | 响应头，可为空。认证和令牌相关的头已过滤。 |
 | `page.api_metadata.request_id` | `str` | 可缺 | 请求 ID。 |
-| `page.api_metadata.envelope_fields` | `Mapping[str, Any]` | 必返 | 空映射。 |
+| `page.api_metadata.envelope_fields` | `Mapping[str, Any]` | 必返 | 原生 POP 返回时可含 success、httpStatusCode 等响应信封字段。 |
 | `page.extra_fields` | `dict[str, Any]` | 必返 | 服务返回的其他字段，可为空字典。 |
 
 `item` 为本页列表中的一个 `SandboxInfo`。
@@ -331,18 +339,19 @@ print({"sandbox_id": sb.sandbox_id, "template_id": sb.result.sandbox.template_id
 | 出参字段 | Python 类型 | 返回情况 | 含义 |
 | --- | --- | --- | --- |
 | `item.sandbox_id` | `str` | 必返 | 实例 ID。 |
-| `item.state` | `str` | 必返 | 实例状态。可返回 `running`、`paused`、`snapshotting`、`snapshot_failed`。省略状态筛选或筛选终态时，还可返回 `terminated`。 |
+| `item.state` | `str` | 可缺 | 实例网关返回实例状态。原生 POP 省略该字段时为 `UNSET`。显式查询终态时可返回 `terminated`。 |
 | `item.team_id` | `str` | 可缺 | 实例所属的 Team ID。 |
-| `item.template_id` | `str` | 可缺 | 实例服务返回的模板标识，可能是模板名称。 指定模板 ID 筛选并确认匹配后，返回所查模板的 ID（多规格时为默认档 ID）。 |
+| `item.template_id` | `str` | 可缺 | 实例服务返回的模板标识。普通 POP 查询返回物理模板 ID，实例网关有时只返回模板名称。指定模板 ID 筛选并确认匹配后，返回所查模板的 ID（多规格时为默认档 ID）。 |
 | `item.template_name` | `str` | 可缺 | 模板名称。 |
 | `item.snapshot_id` | `str` | 可缺 | 服务返回的源快照 ID。 |
+| `item.sandbox_domain` | `str / None` | 可缺 | 服务在该次实例回包中提供的域名。 |
 | `item.started_at` | `str` | 可缺 | 启动时间。 |
 | `item.end_at` | `str` | 可缺 | 预计到期时间。 |
-| `item.created_at` | `str` | 始终为 `UNSET` | 创建时间。 |
-| `item.updated_at` | `str` | 始终为 `UNSET` | 最后更新时间。 |
+| `item.created_at` | `str` | POP 返回时可读 | 创建时间。 |
+| `item.updated_at` | `str` | POP 返回时可读 | 最后更新时间。 |
 | `item.cpu` | `int`（类型注解为 `float`） | 可缺 | 分配的 vCPU 核数。 |
-| `item.memory_size` | `int` | 原值可精确换算为 32 位整数 MB 时返回 | 内存容量，单位 MB。 |
-| `item.disk_size` | `int` | 原值可精确换算为 32 位整数 MB 时返回 | 磁盘容量，单位 MB。 |
+| `item.memory_size` | `int` | 可缺 | POP 的内存容量以 MB 为单位。实例网关的 MiB 值可精确换算为 32 位整数 MB 时才返回。 |
+| `item.disk_size` | `int` | 可缺 | POP 的磁盘容量以 MB 为单位。实例网关的 MiB 值可精确换算为 32 位整数 MB 时才返回。 |
 | `item.metadata` | `dict[str, str]` | 可缺 | 自定义元数据，键和值均为字符串。 |
 | `item.volume_mounts` | `list[SandboxVolumeMountInfo]` | 可缺 | 实例当前挂载的卷。服务省略时为 `UNSET`，返回空数组时为 `[]`。 |
 | `item.volume_mounts[i].name` | `str` | 每项必返 | 卷名称。 |
@@ -354,14 +363,20 @@ print({"sandbox_id": sb.sandbox_id, "template_id": sb.result.sandbox.template_id
 | `item.network.allow_out` | `list[str]` | 可缺 | 允许出站访问的目标列表。 |
 | `item.network.deny_out` | `list[str]` | 可缺 | 禁止出站访问的目标列表。 |
 | `item.network.rules` | `dict[str, list[dict[str, Any]]] / None` | 可缺 | 服务返回的目标主机及相应请求头规则。省略为 `UNSET`，显式空值为 `None`。 |
-| `item.resource_tags` | `list[ResourceTagInfo]` | 始终为 `UNSET` | 云资源标签。 |
+| `item.network.https_ports` | `list[int] / None` | 可缺 | 回包中的 HTTPS 端口列表。 |
+| `item.network.egress_proxy` | `SandboxNetworkInfoEgressProxy / None` | 可缺 | 回包中的出站代理信息。 |
+| `item.network.egress_proxy.address` | `str / None` | 可缺 | 回包中的代理地址。 |
+| `item.network.egress_proxy.username` | `str / None` | 可缺 | 回包中的代理用户名。 |
+| `item.resource_tags` | `list[ResourceTagInfo]` | POP 返回时可读 | 实例的云资源标签。 |
+| `item.resource_tags[i].tag_key` | `str` | 含条目时必返 | 标签键。 |
+| `item.resource_tags[i].tag_value` | `str` | 含条目时必返 | 标签值。 |
 | `item.on_timeout` | `str` | 可缺 | 达到超时限制时执行的操作，如 `kill`（终止）或 `pause`（暂停）。 |
 | `item.auto_resume` | `bool` | 可缺 | 是否允许访问流量自动恢复已完整暂停的实例。 |
-| `item.pause_mode` | `str` | 始终为 `UNSET` | 最近一次暂停保存的内容。 |
-| `item.timeout` | `int` | 始终为 `UNSET` | 实例总超时时长，单位秒。 |
-| `item.idle_timeout` | `int` | 始终为 `UNSET` | 空闲超时，单位秒。 |
-| `item.paused_retention` | `int` | 始终为 `UNSET` | 暂停后的保留时长，单位秒。 |
-| `item.extra_fields` | `dict[str, Any]` | 必返 | 按服务回包保留 `accountID`、`userID`、`sandboxIdleTimeoutInSeconds`、`secure`、`clientID`、`alias`、`envdVersion`、`memoryMB`、`diskSizeMB`。容量原值单位为 MiB。 |
+| `item.pause_mode` | `str` | POP 返回时可读 | 最近一次暂停保存的内容。 |
+| `item.timeout` | `int` | POP 返回时可读 | 实例总超时时长，单位秒。 |
+| `item.idle_timeout` | `int` | POP 返回时可读 | 空闲超时，单位秒。 |
+| `item.paused_retention` | `int` | POP 返回时可读 | 暂停后的保留时长，单位秒。 |
+| `item.extra_fields` | `dict[str, Any]` | 必返 | 按服务回包保留 `accountID`、`userID`、`sandboxIdleTimeoutInSeconds`、`secure`、`clientID`、`alias`、`envdVersion`、`memoryMB`、`diskSizeMB`。实例网关的容量原值单位为 MiB。POP 还可能返回 `teamName`、`resourceGroupID` 和 `autoPause`。 |
 
 本页的条目和嵌套对象也可读取 `api_metadata`（同一页的响应信息）和 `extra_fields`（附加字段）。
 
@@ -404,6 +419,7 @@ print([{"sandbox_id": s.sandbox_id, "state": s.state} for s in items])
 | `info.template_id` | `str` | 可缺 | 实例服务返回的模板标识，可能是模板名称。 |
 | `info.template_name` | `str` | 可缺 | 模板名称。 |
 | `info.snapshot_id` | `str` | 可缺 | 服务返回的源快照 ID。 |
+| `info.sandbox_domain` | `str / None` | 可缺 | 服务在该次实例回包中提供的域名。 |
 | `info.started_at` | `str` | 可缺 | 启动时间。 |
 | `info.end_at` | `str` | 可缺 | 预计到期时间。 |
 | `info.created_at` | `str` | 始终为 `UNSET` | 创建时间。 |
@@ -434,6 +450,10 @@ print([{"sandbox_id": s.sandbox_id, "state": s.state} for s in items])
 | `info.api_metadata.request_id` | `str` | 可缺 | 请求 ID。 |
 | `info.api_metadata.envelope_fields` | `Mapping[str, Any]` | 必返 | 空映射。 |
 | `info.network.rules` | `dict` 或 `None` | 可缺 | 返回的目标主机、请求头转换和规则内容 |
+| `info.network.https_ports` | `list[int] / None` | 可缺 | 回包中的 HTTPS 端口列表。 |
+| `info.network.egress_proxy` | `SandboxNetworkInfoEgressProxy / None` | 可缺 | 回包中的出站代理信息。 |
+| `info.network.egress_proxy.address` | `str / None` | 可缺 | 回包中的代理地址。 |
+| `info.network.egress_proxy.username` | `str / None` | 可缺 | 回包中的代理用户名。 |
 | `info.extra_fields["envdAccessToken"]` | `str` | 可缺 | 服务实际返回的该实例 envd 令牌 |
 | `info.extra_fields` | `dict[str, Any]` | 必返 | 按服务回包保留 `accountID`、`userID`、`sandboxIdleTimeoutInSeconds`、`secure`、`clientID`、`alias`、`envdVersion`、`memoryMB`、`diskSizeMB`。容量原值单位为 MiB。 |
 
@@ -516,6 +536,7 @@ print({"response_type": type(info).__name__,
 | `info.template_id` | `str` | 始终为 `UNSET` | 创建实例的模板标识，可能是模板别名，如 `base`。 |
 | `info.template_name` | `str` | 始终为 `UNSET` | 模板名称。 |
 | `info.snapshot_id` | `str` | 始终为 `UNSET` | 创建实例所用的源快照 ID。 |
+| `info.sandbox_domain` | `str / None` | HTTP 204 时为 `UNSET` | 服务在该次实例回包中提供的域名。 |
 | `info.started_at` | `str` | 始终为 `UNSET` | 启动时间。 |
 | `info.end_at` | `str` | 始终为 `UNSET` | 预计到期时间。 |
 | `info.created_at` | `str` | 始终为 `UNSET` | 创建时间。 |
@@ -525,6 +546,10 @@ print({"response_type": type(info).__name__,
 | `info.disk_size` | `int` | 始终为 `UNSET` | 磁盘容量，单位 MB。 |
 | `info.metadata` | `dict[str, str]` | 始终为 `UNSET` | 自定义元数据，键和值均为字符串。 |
 | `info.network` | `SandboxNetworkInfo` | 始终为 `UNSET` | 实例网络设置。 |
+| `info.network.https_ports` | `list[int] / None` | HTTP 204 时为 `UNSET` | 此响应未提供网络设置。 |
+| `info.network.egress_proxy` | `SandboxNetworkInfoEgressProxy / None` | HTTP 204 时为 `UNSET` | 此响应未提供网络设置。 |
+| `info.network.egress_proxy.address` | `str / None` | HTTP 204 时为 `UNSET` | 此响应未提供网络设置。 |
+| `info.network.egress_proxy.username` | `str / None` | HTTP 204 时为 `UNSET` | 此响应未提供网络设置。 |
 | `info.volume_mounts` | `list[SandboxVolumeMountInfo]` | HTTP 204 时为 `UNSET` | 实例挂载的卷与目录。此响应没有卷条目，需查询 `Sandbox.get_info` 读取卷名和实例内的路径。 |
 | `info.resource_tags` | `list[ResourceTagInfo]` | 始终为 `UNSET` | 云资源标签。 |
 | `info.on_timeout` | `str` | 始终为 `UNSET` | 达到超时限制时执行的操作，如 `kill`（终止）或 `pause`（暂停）。 |
@@ -715,6 +740,10 @@ print(result)
 | `s.network.allow_out` | `list[str]` | 可缺 | 允许出站访问的目标列表。 |
 | `s.network.deny_out` | `list[str]` | 可缺 | 禁止出站访问的目标列表。 |
 | `s.network.rules` | `dict[str, list[dict[str, Any]]] / None` | 可缺 | 服务返回的目标主机及相应请求头规则。省略为 `UNSET`，显式空值为 `None`。 |
+| `s.network.https_ports` | `list[int] / None` | 可缺 | 回包中的 HTTPS 端口列表。 |
+| `s.network.egress_proxy` | `SandboxNetworkInfoEgressProxy / None` | 可缺 | 回包中的出站代理信息。 |
+| `s.network.egress_proxy.address` | `str / None` | 可缺 | 回包中的代理地址。 |
+| `s.network.egress_proxy.username` | `str / None` | 可缺 | 回包中的代理用户名。 |
 | `s.resource_tags` | `list[ResourceTagInfo]` | 始终为 `UNSET` | 云资源标签。 |
 | `s.on_timeout` | `str` | 可缺 | 达到超时限制时执行的操作，如 `kill`（终止）或 `pause`（暂停）。 |
 | `s.auto_resume` | `bool` | 可缺 | 是否允许访问流量自动恢复已完整暂停的实例。 |
@@ -2473,6 +2502,8 @@ OperationSuccessResult {'code': '200'}
 | `result.volume.volume_id` | `str` | 必返 | 存储卷 ID。 |
 | `result.volume.user_id` | `str` | 可缺 | 卷所属用户的 ID。 |
 | `result.volume.name` | `str` | 可缺 | 卷名称。 |
+| `result.volume.token` | `str / None` | 可缺 | 本次卷回包的顶层内容服务令牌。 |
+| `result.volume.domain` | `str / None` | 可缺 | 本次卷回包的内容服务域名。 |
 | `result.volume.team_id` | `str` | 可缺 | 卷所属的 Team ID。 |
 | `result.volume.resource_group_id` | `str` | 可缺 | 资源组 ID。 |
 | `result.volume.storage_class` | `str` | 可缺 | 存储类型。 |
@@ -2584,6 +2615,8 @@ print({'type': type(result).__name__,
 | `item.volume_id` | `str` | 可缺 | 存储卷 ID。 |
 | `item.user_id` | `str` | 可缺 | 卷所属用户的 ID。 |
 | `item.name` | `str` | 可缺 | 卷名称。 |
+| `item.token` | `str / None` | 可缺 | 本次卷回包的顶层内容服务令牌。 |
+| `item.domain` | `str / None` | 可缺 | 本次卷回包的内容服务域名。 |
 | `item.team_id` | `str` | 可缺 | 服务返回的卷所属 Team ID。 |
 | `item.resource_group_id` | `str` | 可缺 | 资源组 ID。 |
 | `item.storage_class` | `str` | 可缺 | 存储类型。 |
@@ -2669,6 +2702,8 @@ print([{"name": item.name, "storage_class": item.storage_class} for item in item
 | `result.volume.volume_id` | `str` | 必返 | 存储卷 ID。 |
 | `result.volume.user_id` | `str` | 可缺 | 卷所属用户的 ID。 |
 | `result.volume.name` | `str` | 可缺 | 卷名称。 |
+| `result.volume.token` | `str / None` | 可缺 | 本次卷回包的顶层内容服务令牌。 |
+| `result.volume.domain` | `str / None` | 可缺 | 本次卷回包的内容服务域名。 |
 | `result.volume.team_id` | `str` | 可缺 | 卷所属的 Team ID。 |
 | `result.volume.resource_group_id` | `str` | 可缺 | 资源组 ID。 |
 | `result.volume.storage_class` | `str` | 可缺 | 存储类型。 |
@@ -2771,6 +2806,8 @@ print({'type': type(result).__name__,
 | `result.volume.volume_id` | `str` | 必返 | 存储卷 ID。 |
 | `result.volume.user_id` | `str` | 可缺 | 卷所属用户的 ID。 |
 | `result.volume.name` | `str` | 可缺 | 卷名称。 |
+| `result.volume.token` | `str / None` | 可缺 | 本次卷回包的顶层内容服务令牌。 |
+| `result.volume.domain` | `str / None` | 可缺 | 本次卷回包的内容服务域名。 |
 | `result.volume.team_id` | `str` | 可缺 | 卷所属的 Team ID。 |
 | `result.volume.resource_group_id` | `str` | 可缺 | 资源组 ID。 |
 | `result.volume.storage_class` | `str` | 可缺 | 存储类型。 |
@@ -2908,6 +2945,7 @@ print({"code": result.code, "message": result.message})
 | --- | --- | --- | --- |
 | `result.snapshot.snapshot_id` | `str` | 必返 | 快照 ID。 |
 | `result.snapshot.name` | `str` | 可缺 | 快照名称。 |
+| `result.snapshot.names` | `list[str] / None` | 可缺 | 服务返回的完整快照名数组，空数组和显式 null 均保留。 |
 | `result.snapshot.tag` | `str` | 可缺 | 快照的版本标签。 |
 | `result.snapshot.team_id` | `str` | 可缺 | 所属 Team ID。 |
 | `result.snapshot.team_name` | `str` | 可缺 | 所属 Team 名称。 |
@@ -2969,6 +3007,10 @@ SnapshotCreateResult {'snapshot_id': '<snapshot-id>', 'status': 'Available'}
 | 出参字段 | Python 类型 | 返回情况 | 含义 |
 | --- | --- | --- | --- |
 | `pages.has_next` | `bool` | 初始为 `True` | 能继续取页时为 `True`。读完最后一页或发现分页格式错误时为 `False`。 |
+| `pages.query` | `dict` | 必返 | 原始查询的副本，保存 Team、已传的业务筛选、页大小和初始游标。修改副本不会改变下一页查询。 |
+| `pages.limit` | `int` | 可缺 | 调用时指定的 max_results，省略时为 UNSET。 |
+| `pages.name` | `str` | 可缺 | 调用时指定的快照名称，省略时为 UNSET。 |
+| `pages.sandbox_id` | `str` | 可缺 | 调用时指定的源实例 ID，省略时为 UNSET。 |
 | `pages.next_token` | `str` 或 `None` | 可能为 `None` | 初始为传入的游标，省略时为 `None`。成功取页后是下一页的游标，读完为 `None`。 |
 | `pages.last_result` | `SnapshotPage` 或 `UNSET` | 取得首个响应前为 `UNSET` | 最近收到的整页结果。 |
 | `pages.last_metadata` | `ApiMetadata` 或 `UNSET` | 取得首个响应前为 `UNSET` | 最近一页的响应信息，即 `last_result.api_metadata`。 |
@@ -3001,6 +3043,7 @@ SnapshotCreateResult {'snapshot_id': '<snapshot-id>', 'status': 'Available'}
 | --- | --- | --- | --- |
 | `item.snapshot_id` | `str` | 必返 | 快照 ID。 |
 | `item.name` | `str` | 可缺 | 快照名称。 |
+| `item.names` | `list[str] / None` | 可缺 | 服务返回的完整快照名数组，空数组和显式 null 均保留。 |
 | `item.tag` | `str` | 可缺 | 快照的版本标签。 |
 | `item.team_id` | `str` | 可缺 | 服务返回的所属 Team ID。 |
 | `item.team_name` | `str` | 可缺 | 所属 Team 名称。 |
@@ -3085,6 +3128,7 @@ print(pages.last_metadata.status_code, len(items),
 | --- | --- | --- | --- |
 | `result.snapshot.snapshot_id` | `str` | 必返 | 快照 ID。 |
 | `result.snapshot.name` | `str` | 可缺 | 快照名称。 |
+| `result.snapshot.names` | `list[str] / None` | 可缺 | 服务返回的完整快照名数组，空数组和显式 null 均保留。 |
 | `result.snapshot.tag` | `str` | 可缺 | 快照的版本标签。 |
 | `result.snapshot.team_id` | `str` | 可缺 | 所属 Team ID。 |
 | `result.snapshot.team_name` | `str` | 可缺 | 所属 Team 名称。 |
@@ -4856,19 +4900,23 @@ WriteInfo(name='payload', type=<FileType.FILE: 'file'>, path='/work/payload', me
 | 出参字段 | Python 类型 | 返回情况 | 含义 |
 | --- | --- | --- | --- |
 | `item.sandbox_id` | `str` | 必返 | 实例 ID。 |
-| `item.state` | `str` | 必返 | 实例状态。可返回 `running`、`paused`、`snapshotting`、`snapshot_failed`。省略状态筛选或筛选终态时，还可返回 `terminated`。 |
+| `item.state` | `str` | 可缺 | 实例网关返回实例状态。原生 POP 省略该字段时为 `UNSET`。显式查询终态时可返回 `terminated`。 |
 | `item.team_id` | `str` | 可缺 | 实例所属的 Team ID。 |
-| `item.template_id` | `str` | 可缺 | 创建实例的模板标识，可能是模板别名，如 `base`。 |
-| `item.template_name` | `str` | 始终为 `UNSET` | 模板名称。 |
+| `item.template_id` | `str` | 可缺 | 实例服务返回的模板标识。普通 POP 查询返回物理模板 ID，实例网关有时只返回模板名称。指定模板 ID 筛选并确认匹配后，返回所查模板的 ID（多规格时为默认档 ID）。 |
+| `item.template_name` | `str` | 可缺 | 模板名称。 |
 | `item.snapshot_id` | `str` | 可缺 | 服务返回的源快照 ID。 |
+| `item.sandbox_domain` | `str / None` | 可缺 | 服务在该次实例回包中提供的域名。 |
 | `item.started_at` | `str` | 可缺 | 启动时间。 |
 | `item.end_at` | `str` | 可缺 | 预计到期时间。 |
-| `item.created_at` | `str` | 始终为 `UNSET` | 创建时间。 |
-| `item.updated_at` | `str` | 始终为 `UNSET` | 最后更新时间。 |
+| `item.created_at` | `str` | POP 返回时可读 | 创建时间。 |
+| `item.updated_at` | `str` | POP 返回时可读 | 最后更新时间。 |
 | `item.cpu` | `int`（类型注解为 `float`） | 可缺 | 分配的 vCPU 核数。 |
-| `item.memory_size` | `int` | 原值可精确换算为 32 位整数 MB 时返回 | 内存容量，单位 MB。 |
-| `item.disk_size` | `int` | 原值可精确换算为 32 位整数 MB 时返回 | 磁盘容量，单位 MB。 |
+| `item.memory_size` | `int` | 可缺 | POP 的内存容量以 MB 为单位。实例网关的 MiB 值可精确换算为 32 位整数 MB 时才返回。 |
+| `item.disk_size` | `int` | 可缺 | POP 的磁盘容量以 MB 为单位。实例网关的 MiB 值可精确换算为 32 位整数 MB 时才返回。 |
 | `item.metadata` | `dict[str, str]` | 可缺 | 自定义元数据，键和值均为字符串。 |
+| `item.volume_mounts` | `list[SandboxVolumeMountInfo]` | 可缺 | 实例当前挂载的卷。服务省略时为 `UNSET`，返回空数组时为 `[]`。 |
+| `item.volume_mounts[i].name` | `str` | 每项必返 | 卷名称。 |
+| `item.volume_mounts[i].path` | `str` | 每项必返 | 实例内的挂载目录。 |
 | `item.network` | `SandboxNetworkInfo` | 可缺 | 实例网络设置。 |
 | `item.network.allow_public_traffic` | `bool` | 可缺 | 是否允许匿名访问实例的公网业务端口。 |
 | `item.network.mask_request_host` | `str` | 可缺 | 转发到实例时使用的 Host 模板。 |
@@ -4876,19 +4924,25 @@ WriteInfo(name='payload', type=<FileType.FILE: 'file'>, path='/work/payload', me
 | `item.network.allow_out` | `list[str]` | 可缺 | 允许出站访问的目标列表。 |
 | `item.network.deny_out` | `list[str]` | 可缺 | 禁止出站访问的目标列表。 |
 | `item.network.rules` | `dict[str, list[dict[str, Any]]] / None` | 可缺 | 服务返回的目标主机及相应请求头规则。省略为 `UNSET`，显式空值为 `None`。 |
-| `item.resource_tags` | `list[ResourceTagInfo]` | 始终为 `UNSET` | 云资源标签。 |
+| `item.network.https_ports` | `list[int] / None` | 可缺 | 回包中的 HTTPS 端口列表。 |
+| `item.network.egress_proxy` | `SandboxNetworkInfoEgressProxy / None` | 可缺 | 回包中的出站代理信息。 |
+| `item.network.egress_proxy.address` | `str / None` | 可缺 | 回包中的代理地址。 |
+| `item.network.egress_proxy.username` | `str / None` | 可缺 | 回包中的代理用户名。 |
+| `item.resource_tags` | `list[ResourceTagInfo]` | POP 返回时可读 | 实例的云资源标签。 |
+| `item.resource_tags[i].tag_key` | `str` | 含条目时必返 | 标签键。 |
+| `item.resource_tags[i].tag_value` | `str` | 含条目时必返 | 标签值。 |
 | `item.on_timeout` | `str` | 可缺 | 达到超时限制时执行的操作，如 `kill`（终止）或 `pause`（暂停）。 |
 | `item.auto_resume` | `bool` | 可缺 | 是否允许访问流量自动恢复已完整暂停的实例。 |
-| `item.pause_mode` | `str` | 始终为 `UNSET` | 最近一次暂停保存的内容。 |
-| `item.timeout` | `int` | 始终为 `UNSET` | 实例总超时时长，单位秒。 |
-| `item.idle_timeout` | `int` | 始终为 `UNSET` | 空闲超时，单位秒。 |
-| `item.paused_retention` | `int` | 始终为 `UNSET` | 暂停后的保留时长，单位秒。 |
+| `item.pause_mode` | `str` | POP 返回时可读 | 最近一次暂停保存的内容。 |
+| `item.timeout` | `int` | POP 返回时可读 | 实例总超时时长，单位秒。 |
+| `item.idle_timeout` | `int` | POP 返回时可读 | 空闲超时，单位秒。 |
+| `item.paused_retention` | `int` | POP 返回时可读 | 暂停后的保留时长，单位秒。 |
+| `item.extra_fields` | `dict[str, Any]` | 必返 | 按服务回包保留 `accountID`、`userID`、`sandboxIdleTimeoutInSeconds`、`secure`、`clientID`、`alias`、`envdVersion`、`memoryMB`、`diskSizeMB`。实例网关的容量原值单位为 MiB。POP 还可能返回 `teamName`、`resourceGroupID` 和 `autoPause`。 |
 | `item.api_metadata` | `ApiMetadata` | 必返 | 本次请求的响应信息。 |
 | `item.api_metadata.status_code` | `int` | 必返 | HTTP 响应状态码。 |
 | `item.api_metadata.headers` | `dict[str, str]` | 必返 | 响应头，可为空。认证和令牌相关的头已过滤。 |
 | `item.api_metadata.request_id` | `str` | 可缺 | 请求 ID。 |
 | `item.api_metadata.envelope_fields` | `Mapping[str, Any]` | 必返 | 空映射。 |
-| `item.extra_fields` | `dict[str, Any]` | 必返 | 按服务回包保留 `accountID`、`userID`、`sandboxIdleTimeoutInSeconds`、`secure`、`clientID`、`alias`、`envdVersion`、`memoryMB`、`diskSizeMB`。容量原值单位为 MiB。 |
 
 </details>
 
@@ -5040,6 +5094,8 @@ WriteInfo(name='payload', type=<FileType.FILE: 'file'>, path='/work/payload', me
 | `item.volume_id` | `str` | 可缺 | 存储卷 ID。 |
 | `item.user_id` | `str` | 可缺 | 卷所属用户的 ID。 |
 | `item.name` | `str` | 可缺 | 卷名称。 |
+| `item.token` | `str / None` | 可缺 | 本次卷回包的顶层内容服务令牌。 |
+| `item.domain` | `str / None` | 可缺 | 本次卷回包的内容服务域名。 |
 | `item.team_id` | `str` | 可缺 | 服务返回的卷所属 Team ID。 |
 | `item.resource_group_id` | `str` | 可缺 | 资源组 ID。 |
 | `item.storage_class` | `str` | 可缺 | 存储类型。 |
@@ -5070,6 +5126,7 @@ WriteInfo(name='payload', type=<FileType.FILE: 'file'>, path='/work/payload', me
 | `item.agentic_bucket_volume_config.read_only` | `bool` | 可缺 | 是否以只读方式挂载。 |
 | `item.juice_fs_volume_config.name` | `str` | 可缺 | JuiceFS 中的卷名。 |
 | `item.juice_fs_volume_config.base_url` | `str` | 可缺 | JuiceFS 服务地址。 |
+| `item.juice_fs_volume_config.token` | `str` | 可缺 | 仅在服务回包提供时可读。 |
 | `item.juice_fs_volume_config.remote_dir` | `str` | 可缺 | 卷对应的远端目录。 |
 | `item.juice_fs_volume_config.args` | `list[str]` | 可缺 | JuiceFS 挂载程序的附加参数。 |
 | `item.vpc_config.vpc_id` | `str` | 可缺 | VPC ID。 |
@@ -5090,6 +5147,7 @@ WriteInfo(name='payload', type=<FileType.FILE: 'file'>, path='/work/payload', me
 | --- | --- | --- | --- |
 | `item.snapshot_id` | `str` | 必返 | 快照 ID。 |
 | `item.name` | `str` | 可缺 | 快照名称。 |
+| `item.names` | `list[str] / None` | 可缺 | 服务返回的完整快照名数组，空数组和显式 null 均保留。 |
 | `item.tag` | `str` | 可缺 | 快照的版本标签。 |
 | `item.team_id` | `str` | 可缺 | 服务返回的所属 Team ID。 |
 | `item.team_name` | `str` | 可缺 | 所属 Team 名称。 |
@@ -5495,6 +5553,8 @@ print(any(point.cpu_count > 0 and point.mem_total > 0 for point in samples))
 ```
 
 杭州已有采样的实例实际输出为 `True`。查询已终止实例可用 `client.Sandbox.get_metrics(sandbox_id, start=..., end=...)`，异步入口为 `client.AsyncSandbox.get_metrics`。此操作使用实例所在地域的 Team API Key。可以显式传 `api_key` 或为该地域设置 `E2B_API_KEY`。实例入口要求已确认 envd 0.1.5 或更高版本。
+
+指标请求失败时，可以继续捕获 E2B 的 `SandboxException`，404 对应 `SandboxNotFoundException`。从异常的 `status_code`、`request_id`、`message` 和 `headers` 可读取 HTTP 状态、请求 ID、服务消息和公开响应头。`code` 是业务码的文本，`raw_code` 保留服务返回的原类型，`details` 和 `access_denied_detail` 保留服务提供的错误详情。未提供的业务码和详情为 `UNSET`。
 
 ### 文件详情与就绪命令
 

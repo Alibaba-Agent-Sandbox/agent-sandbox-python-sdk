@@ -343,6 +343,18 @@ def compile_sdk(contract):
     original["JuiceFSVolumeConfig"]["properties"]["token"].pop("writeOnly", None)
     original.update(regional["schemas"])
     input_schemas = deepcopy(original)
+    # These optional response fields are readable if the hosted service supplies them.
+    # In particular, none of them configures a proxy, TLS routing or a content service.
+    text_or_null = {"type": "string", "nullable": True}
+    original["SandboxList"]["properties"]["nextToken"] = text_or_null
+    original["Sandbox"]["properties"]["sandboxDomain"] = text_or_null
+    original["SandboxNetwork"]["properties"].update(
+        httpsPorts={"type": "array", "items": {"type": "integer"}, "nullable": True},
+        egressProxy={"type": "object", "nullable": True, "properties": {
+            "address": text_or_null, "username": text_or_null}, "additionalProperties": False},
+    )
+    original["E2BSnapshot"]["properties"]["names"] = {"type": "array", "items": {"type": "string"}, "nullable": True}
+    original["E2BVolume"]["properties"].update(token=text_or_null, domain=text_or_null)
     original["JuiceFSVolumeConfig"]["required"].remove("token")
     for name, fields in NULLABLE_INPUTS.items():
         for wire in fields:
@@ -408,6 +420,8 @@ def compile_sdk(contract):
                 )
                 if action == "ConnectSandbox":
                     args["retries"] = "Optional[int] = None"
+            if action == "ListSandboxes":
+                args["template_name"] = "Union[str, UnsetType] = UNSET"
             if action == "UpdateApiKey":
                 args["empty_body"] = "bool = False"
 

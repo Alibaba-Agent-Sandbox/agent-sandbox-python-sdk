@@ -620,3 +620,32 @@ def test_key_mutation_honors_requested_team_when_preread_omits_scope(session, op
         run(getattr(keys, operation)("key", team_id="team", **({"name": "next"} if operation == "update" else {})))
     assert failure.value.field_path == "$.apiKey.teamID" and failure.value.request_id == "lookup-only"
     assert [action for action, *_ in wire.calls] == ["DescribeApiKey", "DescribeApiKey"]
+
+
+def test_snapshot_names_and_paginator_arguments(session):
+    row = {"snapshotID": "snap", "teamID": "ours", "names": ["team/one:v2", "team/two:v2"]}
+    snapshots, _ = session(
+        "Snapshot", response({"snapshot": row}, 201),
+        response({"snapshots": [row], "nextToken": "page-2"}),
+        response({"snapshots": [{"snapshotID": "x"}, {"snapshotID": "y", "names": None},
+                                {"snapshotID": "z", "names": []}]}))
+    created = run(snapshots.create(team_id="ours", sandbox_id="source", name="short"))
+    assert created.snapshot.names == row["names"]
+    pages = snapshots.list(team_id="ours", sandbox_id="source", name="short", max_results=3)
+    assert (pages.sandbox_id, pages.name, pages.limit) == ("source", "short", 3)
+    assert run(pages.next_items())[0].names == row["names"]
+    assert [item.names for item in run(pages.next_items())] == [UNSET, None, []]
+    assert "next_token" not in pages.query and not pages.has_next
+
+
+def test_volume_response_content_fields_are_separate_from_storage_credentials(session):
+    rows = [{"volumeID": "v", "token": "content-value"},
+            {"volumeID": "v", "token": None, "domain": ""},
+            {"volumeID": "v", "token": "", "domain": None}, {"volumeID": "v"}]
+    volume, _ = session("Volume", *(response({"volume": row}) for row in rows))
+    created = run(volume.create("test", team_id="ours", oss_volume_config={"bucket_name": "bucket"}))
+    assert created.volume.token == "content-value" and created.volume.domain is UNSET
+    assert "content-value" not in repr(created.volume)
+    for row in rows[1:]:
+        result = run(volume.get_info("v", team_id="ours"))
+        assert result.volume.token == row.get("token", UNSET) and result.volume.domain == row.get("domain", UNSET)

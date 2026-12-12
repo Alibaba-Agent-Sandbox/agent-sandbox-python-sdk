@@ -280,3 +280,60 @@ def test_uri_credential_failure_protects_diagnostics(listener, caplog, capfd, mo
     assert requests == [("/credentials", {"label": marker})] and not captures
     logging.getLogger("credentials").warning("other credential caller")
     assert "other credential caller" in caplog.text
+
+
+@pytest.mark.parametrize("use_async", [False, True], ids=["sync", "async"])
+def test_native_sandbox_name_and_tag_requests_are_signed_and_scoped(listener, use_async):
+    endpoint, replies, captured = listener
+    cloud = AgentSandbox(endpoint=endpoint, credential=credential())
+    sandbox = cloud.AsyncSandbox if use_async else cloud.Sandbox
+
+    def reply(status, request_id, body):
+        replies.append((status, {"x-acs-request-id": request_id}, json.dumps(body).encode()))
+
+    def take(pager):
+        fetched = pager.next_items()
+        return asyncio.run(fetched) if use_async else fetched
+
+    tags = [{"tag_key": "purpose", "tag_value": "qa"}]
+    item = {"sandboxID": "i", "teamID": "t", "templateID": "old", "templateName": "demo",
+            "state": "terminated", "memorySize": 256, "teamName": "test",
+            "resourceTags": [{"tagKey": "purpose", "tagValue": "qa"}]}
+    reply(200, "s-1", {"code": 200, "sandboxes": [item], "maxResults": 2, "nextToken": "s-next"})
+    reply(200, "s-2", {"sandboxes": [], "maxResults": 2, "nextToken": ""})
+    named = sandbox.list(team_id="t", template_name="demo", state=["running", "terminated"], resource_tags=tags, max_results=2)
+    assert not captured and named.query["template_name"] == "demo" and named.limit == 2
+    row, = take(named)
+    assert named.last_result.code == "200" and named.last_metadata.envelope_fields["code"] == 200
+    assert (row.memory_size, row.template_id, row.template_name, row.resource_tags[0].tag_key) == (256, "old", "demo", "purpose")
+    assert row.extra_fields["teamName"] == "test"
+    assert named.next_token == "s-next" and take(named) == [] and named.last_metadata.request_id == "s-2"
+    for verb, path, headers, body in captured:
+        url = urlsplit(path)
+        query = parse_qs(url.query)
+        assert verb == "GET" and url.path == "/pop/2026-08-20/sandboxes" and not body
+        assert headers["x-acs-action"] == "ListSandboxes" and headers["x-acs-version"] == "2026-08-20"
+        assert headers["Authorization"].startswith("ACS3-HMAC-SHA256") and headers.get("x-api-key") is None
+        assert query["teamID"] == ["t"] and query["templateName"] == ["demo"] and query["state"] == ["running,terminated"]
+        assert json.loads(query["resourceTags"][0]) == [{"key": "purpose", "value": "qa"}]
+    assert named.last_result.next_token == ""
+    assert len(captured) == 2 and parse_qs(urlsplit(captured[-1][1]).query)["nextToken"] == ["s-next"]
+    reply(200, "tags", {"sandboxes": []})
+    tagged = sandbox.list(team_id="t", resource_tags=tags, metadata={})
+    assert take(tagged) == [] and tagged.last_metadata.request_id == "tags"
+    assert parse_qs(urlsplit(captured[-1][1]).query)["state"] == ["running,paused"]
+    # A RAM-only operation keeps the requested Team even when the client also has a Team key.
+    independent = AgentSandbox(endpoint=endpoint, sandbox_endpoint=endpoint, credential=credential(),
+                               api_key="other-team-value", api_key_team_id="other-team")
+    reply(200, "ram-only", {"sandboxes": [item]})
+    other = independent.AsyncSandbox if use_async else independent.Sandbox
+    assert take(other.list(team_id="t", template_name="demo", state=["terminated"]))[0].team_id == "t"
+    reply(200, "name-result", {"sandboxes": [], "nextToken": None})
+    reply(403, "optional-read", {"code":"Forbidden", "message":"no template read"})
+    missing = sandbox.list(team_id="t", template_name="missing")
+    assert take(missing) == [] and missing.last_metadata.request_id == "name-result"
+    assert missing.last_result.next_token is None and tagged.last_result.next_token is UNSET
+    reply(200, "wrong-team", {"sandboxes": [{**item, "teamID": "foreign"}]})
+    with pytest.raises(CloudResponseContractError, match="teamID") as cross_team:
+        take(sandbox.list(team_id="t", template_name="demo", state=["terminated"]))
+    assert cross_team.value.request_id == "wrong-team" and not replies
