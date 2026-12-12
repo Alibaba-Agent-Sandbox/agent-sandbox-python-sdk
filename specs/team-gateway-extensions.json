@@ -16,6 +16,16 @@
         "additionalProperties": {
           "type": "string"
         }
+      },
+      "order": {
+        "type": "string",
+        "enum": [
+          "asc",
+          "desc"
+        ]
+      },
+      "startedAfter": {
+        "type": "string"
       }
     }
   },
@@ -23,6 +33,13 @@
     "CreateSandboxRequest": {
       "properties": {
         "secure": {
+          "type": "boolean"
+        },
+        "mcp": {
+          "type": "object",
+          "additionalProperties": true
+        },
+        "autoPauseMemory": {
           "type": "boolean"
         }
       }
@@ -36,6 +53,12 @@
             }
           ],
           "nullable": true
+        },
+        "httpsPorts": {
+          "type": "array",
+          "items": {
+            "type": "integer"
+          }
         }
       }
     },
@@ -245,6 +268,42 @@
           }
         }
       },
+      "additionalProperties": false
+    },
+    "CreateNetwork": {
+      "properties": {
+        "httpsPorts": {
+          "type": "array",
+          "items": {
+            "type": "integer"
+          }
+        }
+      }
+    },
+    "CreateIAM": {
+      "properties": {
+        "tokens": {
+          "type": "object",
+          "additionalProperties": {
+            "$ref": "#/components/schemas/SandboxIamToken"
+          }
+        }
+      }
+    },
+    "SandboxIamToken": {
+      "type": "object",
+      "properties": {
+        "audience": {
+          "type": "string"
+        },
+        "tokenType": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "audience",
+        "tokenType"
+      ],
       "additionalProperties": false
     }
   },

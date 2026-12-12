@@ -11,10 +11,9 @@ from check_user_guide_parity import guide_files, normalize, resources, sections
 # These declared controls have no corresponding operation/parameter on the current service.
 # Preview guide tables list inputs a user can actually send. The target edition accepts these fields.
 CURRENT_UNAVAILABLE = {
-    'team.create': {'qos'}, 'team.list': {'qos'}, 'team.update': {'qos'},
     'sandbox.create': {'client_token', 'idle_timeout', 'paused_retention', 'resource_tags'},
     'sandbox.update': {'idle_timeout', 'volume_mounts'},
-    'template.create': {'client_token'}, 'template.update': {'qos'},
+    'template.create': {'client_token'},
     'snapshot.create': {'client_token', 'snapshot_retention'},
 }
 # In Go the context supplies a call deadline, WithAPIHeaders configures a client view,

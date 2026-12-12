@@ -301,7 +301,9 @@ def test_native_sandbox_name_and_tag_requests_are_signed_and_scoped(listener, us
             "resourceTags": [{"tagKey": "purpose", "tagValue": "qa"}]}
     reply(200, "s-1", {"code": 200, "sandboxes": [item], "maxResults": 2, "nextToken": "s-next"})
     reply(200, "s-2", {"sandboxes": [], "maxResults": 2, "nextToken": ""})
-    named = sandbox.list(team_id="t", template_name="demo", state=["running", "terminated"], resource_tags=tags, max_results=2)
+    start = "2026-12-10T00:00:00.123+08:00"
+    named = sandbox.list(team_id="t", template_name="demo", state=["running", "terminated"],
+                         resource_tags=tags, max_results=2, order="desc", started_after=start)
     assert not captured and named.query["template_name"] == "demo" and named.limit == 2
     row, = take(named)
     assert named.last_result.code == "200" and named.last_metadata.envelope_fields["code"] == 200
@@ -315,6 +317,7 @@ def test_native_sandbox_name_and_tag_requests_are_signed_and_scoped(listener, us
         assert headers["x-acs-action"] == "ListSandboxes" and headers["x-acs-version"] == "2026-08-20"
         assert headers["Authorization"].startswith("ACS3-HMAC-SHA256") and headers.get("x-api-key") is None
         assert query["teamID"] == ["t"] and query["templateName"] == ["demo"] and query["state"] == ["running,terminated"]
+        assert query["order"] == ["desc"] and query["startedAfter"] == [start]
         assert json.loads(query["resourceTags"][0]) == [{"key": "purpose", "value": "qa"}]
     assert named.last_result.next_token == ""
     assert len(captured) == 2 and parse_qs(urlsplit(captured[-1][1]).query)["nextToken"] == ["s-next"]

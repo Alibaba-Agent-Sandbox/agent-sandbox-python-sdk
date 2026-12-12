@@ -2,8 +2,9 @@
 """Resource methods bound to an AgentSandbox client by its constructor."""
 from __future__ import annotations
 
+from datetime import datetime
 from logging import Logger
-from typing import Dict, List, Literal, Optional, Union
+from typing import Any, Dict, List, Literal, Optional, Union
 from typing_extensions import Self
 
 from ._common import UNSET, UnsetType
@@ -363,8 +364,7 @@ class Team:
         name: Union[str, UnsetType] = UNSET,
         description: Union[str, UnsetType] = UNSET,
         resource_group_id: Union[str, UnsetType] = UNSET,
-        qos: Union[Literal['economy', 'default', 'performance'], UnsetType] = UNSET,
-        plan: Union[str, UnsetType] = UNSET,
+        qos: Union[Literal['eco', 'std', 'pro', 'ent'], UnsetType] = UNSET,
         request_timeout: Optional[float] = None,
         api_headers: Optional[Dict[str, str]] = None,
     ) -> TeamCreateResult:
@@ -378,8 +378,7 @@ class Team:
         resource_group_id: Union[str, UnsetType] = UNSET,
         max_results: Union[int, UnsetType] = UNSET,
         next_token: Union[str, None, UnsetType] = UNSET,
-        qos: Union[Literal['economy', 'default', 'performance'], UnsetType] = UNSET,
-        plan: Union[str, UnsetType] = UNSET,
+        qos: Union[Literal['eco', 'std', 'pro', 'ent'], UnsetType] = UNSET,
         page_number: Union[int, UnsetType] = UNSET,
         request_timeout: Optional[float] = None,
         api_headers: Optional[Dict[str, str]] = None,
@@ -414,8 +413,7 @@ class Team:
         description: Union[str, UnsetType] = UNSET,
         name: Union[str, UnsetType] = UNSET,
         resource_group_id: Union[str, UnsetType] = UNSET,
-        qos: Union[Literal['economy', 'default', 'performance'], UnsetType] = UNSET,
-        plan: Union[str, UnsetType] = UNSET,
+        qos: Union[Literal['eco', 'std', 'pro', 'ent'], UnsetType] = UNSET,
         request_timeout: Optional[float] = None,
         api_headers: Optional[Dict[str, str]] = None,
     ) -> TeamUpdateResult:
@@ -430,8 +428,7 @@ class AsyncTeam:
         name: Union[str, UnsetType] = UNSET,
         description: Union[str, UnsetType] = UNSET,
         resource_group_id: Union[str, UnsetType] = UNSET,
-        qos: Union[Literal['economy', 'default', 'performance'], UnsetType] = UNSET,
-        plan: Union[str, UnsetType] = UNSET,
+        qos: Union[Literal['eco', 'std', 'pro', 'ent'], UnsetType] = UNSET,
         request_timeout: Optional[float] = None,
         api_headers: Optional[Dict[str, str]] = None,
     ) -> TeamCreateResult:
@@ -445,8 +442,7 @@ class AsyncTeam:
         resource_group_id: Union[str, UnsetType] = UNSET,
         max_results: Union[int, UnsetType] = UNSET,
         next_token: Union[str, None, UnsetType] = UNSET,
-        qos: Union[Literal['economy', 'default', 'performance'], UnsetType] = UNSET,
-        plan: Union[str, UnsetType] = UNSET,
+        qos: Union[Literal['eco', 'std', 'pro', 'ent'], UnsetType] = UNSET,
         page_number: Union[int, UnsetType] = UNSET,
         request_timeout: Optional[float] = None,
         api_headers: Optional[Dict[str, str]] = None,
@@ -481,8 +477,7 @@ class AsyncTeam:
         description: Union[str, UnsetType] = UNSET,
         name: Union[str, UnsetType] = UNSET,
         resource_group_id: Union[str, UnsetType] = UNSET,
-        qos: Union[Literal['economy', 'default', 'performance'], UnsetType] = UNSET,
-        plan: Union[str, UnsetType] = UNSET,
+        qos: Union[Literal['eco', 'std', 'pro', 'ent'], UnsetType] = UNSET,
         request_timeout: Optional[float] = None,
         api_headers: Optional[Dict[str, str]] = None,
     ) -> TeamUpdateResult:
@@ -516,6 +511,8 @@ class Sandbox:
         sandbox_id: Union[str, UnsetType] = UNSET,
         layer_template_mounts: Union[List[LayerTemplateMountOptions], UnsetType] = UNSET,
         secure: Union[bool, UnsetType] = UNSET,
+        mcp: Union[Dict[str, Any], UnsetType] = UNSET,
+        auto_pause_memory: Union[bool, UnsetType] = UNSET,
         cpu: Union[float, UnsetType] = UNSET,
         memory_size: Union[int, UnsetType] = UNSET,
         envd_url: Optional[str] = None,
@@ -539,6 +536,8 @@ class Sandbox:
         state: Union[List[Literal['running', 'pausing', 'paused', 'resuming', 'snapshotting', 'pause_fail', 'resume_fail', 'snapshot_failed', 'terminated']], UnsetType] = UNSET,
         resource_tags: Union[List[ResourceTagOptions], UnsetType] = UNSET,
         metadata: Union[Dict[str, str], UnsetType] = UNSET,
+        order: Union[Literal['asc', 'desc'], UnsetType] = UNSET,
+        started_after: Union[datetime, str, UnsetType] = UNSET,
         template_name: Union[str, UnsetType] = UNSET,
         request_timeout: Optional[float] = None,
         api_headers: Optional[Dict[str, str]] = None,
@@ -667,6 +666,8 @@ class AsyncSandbox:
         sandbox_id: Union[str, UnsetType] = UNSET,
         layer_template_mounts: Union[List[LayerTemplateMountOptions], UnsetType] = UNSET,
         secure: Union[bool, UnsetType] = UNSET,
+        mcp: Union[Dict[str, Any], UnsetType] = UNSET,
+        auto_pause_memory: Union[bool, UnsetType] = UNSET,
         cpu: Union[float, UnsetType] = UNSET,
         memory_size: Union[int, UnsetType] = UNSET,
         envd_url: Optional[str] = None,
@@ -690,6 +691,8 @@ class AsyncSandbox:
         state: Union[List[Literal['running', 'pausing', 'paused', 'resuming', 'snapshotting', 'pause_fail', 'resume_fail', 'snapshot_failed', 'terminated']], UnsetType] = UNSET,
         resource_tags: Union[List[ResourceTagOptions], UnsetType] = UNSET,
         metadata: Union[Dict[str, str], UnsetType] = UNSET,
+        order: Union[Literal['asc', 'desc'], UnsetType] = UNSET,
+        started_after: Union[datetime, str, UnsetType] = UNSET,
         template_name: Union[str, UnsetType] = UNSET,
         request_timeout: Optional[float] = None,
         api_headers: Optional[Dict[str, str]] = None,
@@ -803,7 +806,6 @@ class Template:
         build_config: Union[TemplateBuildConfig, LayerTemplateBuildConfig, FinalTemplateRecipe, UnsetType] = UNSET,
         resource_tags: Union[List[CreateTemplateResourceTagsItem], UnsetType] = UNSET,
         template_type: Union[Literal['default'], Literal['layer'], UnsetType] = UNSET,
-        qos: Union[None, UnsetType] = UNSET,
         request_timeout: Optional[float] = None,
         api_headers: Optional[Dict[str, str]] = None,
     ) -> TemplateCreateResult:
@@ -854,8 +856,7 @@ class Template:
         team_id: str,
         runtime_config: Union[TemplateRuntimeUpdateConfig, None, UnsetType] = UNSET,
         build_config: Union[TemplateBuildUpdateConfig, None, UnsetType] = UNSET,
-        qos: Union[Literal['economy', 'default', 'performance'], None, UnsetType] = UNSET,
-        plan: Union[str, UnsetType] = UNSET,
+        qos: Union[Literal['eco', 'std', 'pro'], UnsetType] = UNSET,
         physical_only: bool = False,
         request_timeout: Optional[float] = None,
         api_headers: Optional[Dict[str, str]] = None,
@@ -875,7 +876,6 @@ class AsyncTemplate:
         build_config: Union[TemplateBuildConfig, LayerTemplateBuildConfig, FinalTemplateRecipe, UnsetType] = UNSET,
         resource_tags: Union[List[CreateTemplateResourceTagsItem], UnsetType] = UNSET,
         template_type: Union[Literal['default'], Literal['layer'], UnsetType] = UNSET,
-        qos: Union[None, UnsetType] = UNSET,
         request_timeout: Optional[float] = None,
         api_headers: Optional[Dict[str, str]] = None,
     ) -> TemplateCreateResult:
@@ -926,8 +926,7 @@ class AsyncTemplate:
         team_id: str,
         runtime_config: Union[TemplateRuntimeUpdateConfig, None, UnsetType] = UNSET,
         build_config: Union[TemplateBuildUpdateConfig, None, UnsetType] = UNSET,
-        qos: Union[Literal['economy', 'default', 'performance'], None, UnsetType] = UNSET,
-        plan: Union[str, UnsetType] = UNSET,
+        qos: Union[Literal['eco', 'std', 'pro'], UnsetType] = UNSET,
         physical_only: bool = False,
         request_timeout: Optional[float] = None,
         api_headers: Optional[Dict[str, str]] = None,

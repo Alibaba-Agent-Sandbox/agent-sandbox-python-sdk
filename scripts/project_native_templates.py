@@ -124,9 +124,15 @@ def preview_extensions(document):
     registry["networkConfig"] = ref("CreateTemplateBuildNetworkConfig")
     additions["TemplateCopyRegistryConfig"] = {"type": "object", "properties": registry,
                                                "additionalProperties": False}
+    # The regional catalog lists these values in the field descriptions. Expose
+    # the SDK's qos spelling and leave returned strings open to future values.
+    team_levels = ["eco", "std", "pro", "ent"]
     for name in ("CreateTeamInput", "UpdateTeamInput", "PublicUpdateTemplateInput", "E2BTeam"):
-        additions[name] = {"properties": fields(name, "plan")}
-    additions["ApiKey"] = {"properties": fields("ApiKey", "teamPlan")}
+        qos = fields(name, "plan")["plan"]
+        if name != "E2BTeam":
+            qos["enum"] = team_levels[:3] if name == "PublicUpdateTemplateInput" else team_levels
+        additions[name] = {"properties": {"qos": qos}}
+    additions["ApiKey"] = {"properties": {"teamQos": fields("ApiKey", "teamPlan")["teamPlan"]}}
     additions["E2BVolume"] = {"properties": {"userId": fields("E2BVolume", "userID")["userID"]}}
     additions["PublicTemplateBuildConfig"] = {"properties": fields("PublicTemplateSandboxConfig", "acrInstanceId")}
     # The Team-key detail and list can report existing named mounts. The current
@@ -154,7 +160,10 @@ def preview_extensions(document):
     for action, key in (("ListTemplates", "prefix"), ("ListTeams", "plan")):
         params = document["apis"][action]["parameters"]
         field = next(p for p in params if p["in"] == "query" and p["name"] == key)
-        queries[action] = {key: shape(field["schema"])}
+        if key == "plan":
+            queries[action] = {"qos": {**shape(field["schema"]), "enum": team_levels}}
+        else:
+            queries[action] = {key: shape(field["schema"])}
     # The production query descriptions specify the inclusive numeric bounds.
     for action in ("ListTeams", "ListApiKeys"):
         parameter = next(p for p in document["apis"][action]["parameters"] if p["name"] == "pageNumber")
@@ -184,7 +193,8 @@ def preview_extensions(document):
     return {"sourceSha256": SOURCE_SHA256,
             "sandboxMountSource": "https://help.aliyun.com/zh/agent-sandbox/append-mount-volume",
             "queries": queries, "schemas": additions, "paths": gateway["paths"],
-            "optionalProperties": {"OSSVolumeConfig": ["endpoint"], "AgenticBucketVolumeConfig": ["endpoint"],
+            "optionalProperties": {"JuiceFSVolumeConfig": ["name", "baseUrl", "token"],
+                                   "OSSVolumeConfig": ["endpoint"], "AgenticBucketVolumeConfig": ["endpoint"],
                                    "CreateDefaultTemplateInput": ["buildConfig"], "CreateLayerTemplateInput": ["buildConfig"],
                                    "CreateTemplateBuildConfig": ["image"], "TemplateBuildStep": ["type", "args"]},
             "optionalTeamActions": ["CreateTemplate", "CreateApiKey", "ListApiKeys", "DescribeApiKey", "UpdateApiKey",

@@ -2,6 +2,7 @@
 
 | Task | Current entry |
 | --- | --- |
+| Regional QoS, page numbers, storage and instance inputs | [Decision](notes/implemented/feature/2026-12-12-regional-qos-and-instance-inputs.md) |
 | Hosted template build inputs | [Decision](notes/implemented/feature/2026-12-12-regional-template-build-inputs.md) |
 | Sandbox list selectors and observable response fields | [Decision](notes/implemented/feature/2026-12-12-sandbox-list-and-response-fields.md) |
 | Singapore custom domain examples | [Guide decision](notes/implemented/process/2026-12-11-singapore-custom-domain-guide.md) |

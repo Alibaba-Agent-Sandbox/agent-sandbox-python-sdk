@@ -160,6 +160,7 @@ class PreviewSandboxList:
     async def _pop(self, ctx, query, name):
         params = {"teamID": ctx.team, "maxResults": query.get("maxResults", 20),
                   "state": ",".join(query.get("state") or ("running", "paused"))}
+        params.update({key: query[key] for key in ("order", "startedAfter") if key in query})
         if name is not UNSET:
             params["templateName"] = name
         if query.get("nextToken"):

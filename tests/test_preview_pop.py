@@ -50,14 +50,16 @@ def test_team_cursor_retains_filters_and_supports_explicit_resume(session):
     team, wire = session("Team", team_page(1, 2, "shared-name"), team_page(2, 2, "shared-name"))
     first = team.list(name="shared-name", max_results=1)
     row, = run(first.next_items())
-    assert (row.name, row.team_id, row.qos) == ("shared-name", "t", UNSET)
+    assert (row.name, row.team_id, row.qos) == ("shared-name", "t", "pro")
     assert not hasattr(row, "team_name")
     assert first.last_result.max_results == 1
     assert first.last_result.next_token == first.next_token
-    token = first.next_token
+    assert first.next_token == "2"
+    # A cursor issued by the previous release binds the original name and page size.
+    legacy = "preview-page.b973fa3a8c1b65f728ce15f6e429893e3b03c5aefdae7ab13f55eec66ff001ee.2"
     with pytest.raises(PreviewUnsupportedError):
-        run(team.list(name="changed", max_results=1, next_token=token).next_items())
-    second = team.list(name="shared-name", max_results=1, next_token=token)
+        run(team.list(name="changed", max_results=1, next_token=legacy).next_items())
+    second = team.list(name="shared-name", max_results=1, next_token=legacy)
     assert run(second.next_items())[0].name == "shared-name"
     assert not second.has_next
     assert [c[2] for c in wire.calls] == [
@@ -66,9 +68,9 @@ def test_team_cursor_retains_filters_and_supports_explicit_resume(session):
     ]
 
 
-def test_explicit_qos_is_never_sent_as_a_private_plan(session):
+def test_team_rejects_out_of_catalog_input_qos(session):
     team, wire = session("Team")
-    with pytest.raises(PreviewUnsupportedError, match="qos"):
+    with pytest.raises(ValueError, match="qos"):
         run(team.create(name="new", qos="performance"))
     assert wire.calls == []
 
@@ -199,10 +201,10 @@ def test_page_number_limit_keeps_last_results_and_never_returns_an_unusable_curs
     first = service.list(**args)
     assert len(run(first.next_items())) == 1
     # Start at the boundary without fetching 9,998 unrelated fixture pages.
-    prefix = first.next_token.rsplit(".", 1)[0]
-    pages = service.list(**args, next_token=f"{prefix}.9999")
+    assert first.next_token == "2"
+    pages = service.list(**args, next_token="9999")
     assert len(run(pages.next_items())) == 1
-    assert pages.next_token == f"{prefix}.10000"
+    assert pages.next_token == "10000"
     if total == 10_000:
         assert len(run(pages.next_items())) == 1
     else:
@@ -246,9 +248,9 @@ def test_delete_keeps_a_header_only_acknowledgement_empty(session):
     assert (deleted.code, deleted.message, deleted.request_id) == (None, None, "request")
 
 
-def test_qos_uses_only_a_literal_the_service_reported(session):
-    teams, _ = session("Team", response({"team": {"teamID": "t", "plan": "performance"}}))
-    assert run(teams.get_info("t")).team.qos == "performance"
+def test_unknown_returned_team_qos_remains_readable(session):
+    teams, _ = session("Team", response({"team": {"teamID": "t", "plan": "next-tier"}}))
+    assert run(teams.get_info("t")).team.qos == "next-tier"
 
 
 @pytest.mark.parametrize("team", ["", " "])
@@ -289,7 +291,8 @@ def test_template_create_and_read_preserve_independent_runtime_and_build_setting
     assert item.runtime_config.egress_vpc_config.vpc_id == "egress-vpc"
     assert item.build_config.network_config.vpc_id == "image-vpc"
     assert item.build_config.extra_fields == {} and item.build_config.network_config.extra_fields == {}
-    assert (item.qos, item.resource_tags) == (UNSET, UNSET)
+    assert not hasattr(item, "qos")
+    assert item.resource_tags is UNSET
     assert len(wire.calls) == 2
 
 
@@ -381,8 +384,10 @@ def test_template_update_accepts_empty_binding_list_and_preserves_server_rejecti
 
 def test_template_limits_reject_unrepresentable_options_before_io(session):
     templates, wire = session("Template")
-    for options in ({"build_config": {"steps": None}},
-                    {"runtime_config": None}, {"qos": "default"}, {"qos": None}):
+    for qos in ("ent", "default", None):
+        with pytest.raises(ValueError, match="qos"):
+            run(templates.update("tpl", team_id="team", qos=qos))
+    for options in ({"build_config": {"steps": None}}, {"runtime_config": None}):
         with pytest.raises(PreviewUnsupportedError):
             run(templates.update("tpl", team_id="team", **options))
     with pytest.raises(PreviewUnsupportedError):
@@ -392,7 +397,7 @@ def test_template_limits_reject_unrepresentable_options_before_io(session):
 
 def test_layer_create_uses_image_registry_and_build_network_without_ordinary_generation(session):
     templates, wire = session("Template", response({"templateID": "layer1"}))
-    item = run(templates.create("lib", team_id="team", template_type="layer", qos=None,
+    item = run(templates.create("lib", team_id="team", template_type="layer",
                                runtime_config=None, build_config={"image": "r/lib"})).template
     assert item.template_id == "layer1"
     assert wire.calls[0][3] == {"name": "lib", "teamID": "team", "templateType": "layer",
@@ -407,16 +412,18 @@ def test_template_write_requires_returned_identity(session, response_body):
     assert [name for name, *_ in wire.calls] == ["GetTemplate", "UpdateTemplate"]
 
 
-def test_native_team_plan_is_typed_and_preserved_on_page_changes(session):
+def test_native_team_qos_is_typed_and_preserved_on_page_changes(session):
     reply = response({"team": {"teamID": "t", "plan": "ent"}})
     team, wire = session("Team", reply, reply, team_page(1, 2, "one"), team_page(2, 2, "two"))
-    assert run(team.create(name="name", plan="ent")).team.plan == "ent"
-    assert run(team.update("t", plan="ent")).team.plan == "ent"
-    pages = team.list(plan="pro", max_results=1)
-    assert run(pages.next_items())[0].plan == "pro"
+    assert run(team.create(name="name", qos="ent")).team.qos == "ent"
+    assert run(team.update("t", qos="ent")).team.qos == "ent"
+    pages = team.list(qos="pro", max_results=1)
+    assert run(pages.next_items())[0].qos == "pro"
+    assert pages.next_token == "2"
+    legacy = "preview-page.641f434ca752ba6e088059a65d747586e82313c8df07f40d96ad1f059aac1d37.2"
     with pytest.raises(PreviewUnsupportedError):
-        run(team.list(plan="std", max_results=1, next_token=pages.next_token).next_items())
-    assert run(pages.next_items())[0].name == "two"
+        run(team.list(qos="std", max_results=1, next_token=legacy).next_items())
+    assert run(team.list(qos="pro", max_results=1, next_token=legacy).next_items())[0].name == "two"
     assert wire.calls[0][3] == {"teamName": "name", "plan": "ent"}
     assert wire.calls[1][3] == {"plan": "ent"}
     assert [c[2] for c in wire.calls[2:]] == [
@@ -440,7 +447,7 @@ def test_copy_destination_and_source_are_separate_in_template_writes(session):
     run(templates.create("demo", team_id="team", build_config={
         **build, "vpc_config": {"vpc_id": "source-vpc"},
         "registry_config": {"auth_config": {"password": "source-secret"}}}))
-    run(templates.update("tpl", team_id="team", plan="std", build_config={**build, "os_type": "linux-amd64"}))
+    run(templates.update("tpl", team_id="team", qos="std", build_config={**build, "os_type": "linux-amd64"}))
     source_wire = {"image": "source/image", "acrInstanceId": "source-acr", "registryType": "acree"}
     target_wire = {"enabled": False, "image": "target/image", "acrInstanceId": "target-acr", "registryType": "acree",
                    "registryConfig": {"authConfig": {"userName": "writer", "password": "target-secret"},
@@ -469,7 +476,7 @@ def test_empty_copy_and_source_registry_preconditions(session):
 
 def test_current_native_model_fields_survive_projection(session):
     keys, _ = session("ApiKey", response({"apiKey": {"apiKeyID": "k", "teamID": "t", "teamPlan": "pro"}}))
-    assert run(keys.get_info("k", team_id="t")).api_key.team_plan == "pro"
+    assert run(keys.get_info("k", team_id="t")).api_key.team_qos == "pro"
     volumes, _ = session("Volume", response({"volume": {"volumeID": "v", "teamID": "t", "userID": "owner"}}))
     assert run(volumes.get_info("v", team_id="t")).volume.user_id == "owner"
 
@@ -541,7 +548,7 @@ def test_physical_template_requests_and_sparse_first_generation_receipts(session
         "resourceTags": [{"key": "abx-profile-set", "value": "customer"}],
         "runtimeConfig": {"sandboxConfig": {"generation": 1, "image": "r/image"}},
         "buildConfig": {"envdInject": {"enabled": False}}})
-    run(tpl.update("id", team_id="team", physical_only=True, plan="pro",
+    run(tpl.update("id", team_id="team", physical_only=True, qos="pro",
                    runtime_config={"allowed_vpcs": None, "sandbox_config": {"generation": 2}}))
     run(tpl.delete("id", team_id="team", physical_only=True))
     assert [action for action, *_ in wire.calls] == ["CreateTemplate", "UpdateTemplate", "DeleteTemplate"]
@@ -647,3 +654,35 @@ def test_volume_response_content_fields_are_separate_from_storage_credentials(se
     for row in rows[1:]:
         result = run(volume.get_info("v", team_id="ours"))
         assert result.volume.token == row.get("token", UNSET) and result.volume.domain == row.get("domain", UNSET)
+
+
+@pytest.mark.parametrize("family, rows", [("Team", "teams"), ("ApiKey", "apiKeys")])
+def test_numbered_lists_read_numeric_cursors_and_keep_pager_filters(session, family, rows):
+    def page(number):
+        return response({rows: [], "pageNumber": number, "pageSize": 1, "total": 3})
+    service, wire = session(family, page(2), page(3), page(1))
+    pager = service.list(page_number=2, name="first", max_results=1)
+    assert run(pager.next_items()) == [] and pager.next_token == "3"
+    assert run(pager.next_items()) == [] and pager.next_token is None
+    assert pager.query["page_number"] == 2 and pager.query["name"] == "first"
+    assert run(service.list(next_token="1", name="other", max_results=1).next_items()) == []
+    assert [req[2]["pageNumber"] for req in wire.calls] == [2, 3, 1]
+    for token in ("0", "01", "+1", "２", "10001", "1.5", "foreign"):
+        with pytest.raises(PreviewUnsupportedError):
+            run(service.list(next_token=token).next_items())
+    with pytest.raises(ValueError, match="page_number and next_token"):
+        run(service.list(next_token="2", page_number=2).next_items())
+    assert len(wire.calls) == 3
+
+
+def test_juicefs_accepts_sparse_requests_preserves_absence_and_masks_tokens(session):
+    fields = [({}, {}), ({"token": ""}, {"token": ""}), ({"args": []}, {"args": []}),
+              ({"name": "vol"}, {"volumeName": "vol"}), ({"remote_dir": ""}, {"remoteDir": ""}),
+              ({"base_url": "https://juicefs.example"}, {"baseURL": "https://juicefs.example"})]
+    reply = response({"volume": {"volumeID": "v", "teamID": "t"}})
+    service, wire = session("Volume", *[reply for _ in range(2 * len(fields))])
+    for config, expected in fields:
+        created = run(service.create(name="v", team_id="t", juice_fs_volume_config=config))
+        changed = run(service.update("v", team_id="t", juice_fs_volume_config=config))
+        assert [call[3]["juiceFSVolumeConfig"] for call in wire.calls[-2:]] == [expected, expected]
+        assert created.volume.juice_fs_volume_config is changed.volume.juice_fs_volume_config is UNSET

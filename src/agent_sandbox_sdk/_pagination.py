@@ -111,6 +111,8 @@ class _PageState(Generic[ItemT, PageT]):
             self._seen.add(token)
             self.next_token = token
             self._arguments["next_token"] = token
+            if self._items in ("teams", "api_keys"):
+                self._arguments["page_number"] = UNSET
         return items
 
 

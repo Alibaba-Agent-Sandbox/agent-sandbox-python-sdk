@@ -25,7 +25,7 @@ _KEY_WRITES_BY_ID = {"UpdateApiKey", "ResetApiKey", "DeleteApiKey"}
 # These are wire spellings. Only use them for declared properties of the corresponding object.
 _NATIVE_NAMES = {
     "teamId": "teamID", "apiKeyId": "apiKeyID", "userId": "userID", "groupId": "groupID",
-    "resourceGroupId": "resourceGroupID", "sandboxId": "sandboxID",
+    "resourceGroupId": "resourceGroupID", "sandboxId": "sandboxID", "qos": "plan", "teamQos": "teamPlan",
     "snapshotId": "snapshotID", "volumeId": "volumeID", "sourceSandboxId": "sourceSandboxID",
     "accessPointId": "accessPointID", "agenticSpaceId": "agenticSpaceID", "fileSystemId": "fileSystemID",
     "agenticFsVolumeConfig": "agenticFSVolumeConfig", "juiceFsVolumeConfig": "juiceFSVolumeConfig",
@@ -51,8 +51,11 @@ def _storage_input(values, key, aliases):
 
 
 def _page_scope(action, options, size, endpoint):
-    # This tags a page number with its query; authorization still happens on each signed request.
+    # Reconstruct the original query signature only when reading a previously issued cursor.
     filters = {key: value for key, value in options["query"].items() if key not in ("nextToken", "maxResults", "pageNumber")}
+    if "qos" in filters:
+        # Preserve scoped cursors issued with the regional spelling of this filter.
+        filters["plan"] = filters.pop("qos")
     query = json.dumps([str(endpoint), action, options["path"], filters, size],
                        ensure_ascii=True, sort_keys=True, separators=(",", ":"))
     return "preview-page." + hashlib.sha256(query.encode("ascii")).hexdigest() + "."
@@ -62,27 +65,28 @@ def _numbered_page(action, options, values, endpoint):
     size = values.pop("maxResults", None)
     if size is not None and not 1 <= size <= 100:
         raise PreviewUnsupportedError(action, "the current service accepts max_results from 1 through 100")
-    prefix = _page_scope(action, options, size, endpoint)
     token = values.pop("nextToken", None)
+    if token is not None and "pageNumber" in values:
+        raise ValueError("supply only one of page_number and next_token")
     number = values.pop("pageNumber", 1)
     if token is not None:
-        suffix = token.removeprefix(prefix)
-        if (not token.startswith(prefix) or not suffix.isascii() or not suffix.isdigit()
-                or len(suffix) > 5 or suffix.startswith("0")):
-            raise PreviewUnsupportedError(action, "next_token must come from the same preview query")
+        scoped = token.startswith("preview-page.")
+        suffix = token.removeprefix(_page_scope(action, options, size, endpoint)) if scoped else token
+        if not (1 <= len(suffix) <= 5 and suffix.isascii() and suffix.isdecimal() and suffix[0] != "0"):
+            raise PreviewUnsupportedError(action, "next_token must be a page number or a cursor from the same preview query")
         number = int(suffix)
-        if not 2 <= number <= _MAX_PAGE_NUMBER:
+        minimum = 2 if scoped else 1
+        if not minimum <= number <= _MAX_PAGE_NUMBER:
             raise PreviewUnsupportedError(action, "the page number is outside the current service range")
     if number is not None:
         values["pageNumber"] = number
     if size is not None:
         values["pageSize"] = size
-    return prefix
 
 
 def _request_options(action, options, endpoint):
     if OPERATIONS[action].get("api_version"):
-        return action, options, None
+        return action, options
     native = _ACTIONS.get(action, action)
     supplied_body = options["body"]
     team = options["path"].get("teamId")
@@ -92,8 +96,6 @@ def _request_options(action, options, endpoint):
     values = {**options["path"], **options["query"]}
     if supplied_body is not UNSET:
         values.update(supplied_body)
-    if "qos" in values:
-        raise PreviewUnsupportedError(action, "the current Team plans have no confirmed qos mapping")
     if action == "CreateSnapshot" and values.keys() & {"clientToken", "snapshotRetention"}:
         raise PreviewUnsupportedError(action, "the current snapshot API has no client_token or snapshot_retention")
     if "name" in values:
@@ -121,9 +123,8 @@ def _request_options(action, options, endpoint):
         values["resourceTags"] = [_private_fields(tag, {"tagKey": "key", "tagValue": "value"})
                                   for tag in values["resourceTags"]]
 
-    page_prefix = None
     if action in _NUMBERED:
-        page_prefix = _numbered_page(action, options, values, endpoint)
+        _numbered_page(action, options, values, endpoint)
     elif "items" in OPERATIONS[action]:
         if values.get("nextToken", UNSET) is None:
             del values["nextToken"]
@@ -140,7 +141,7 @@ def _request_options(action, options, endpoint):
         locations[layout[wire]][wire] = value
     if not locations["body"] and supplied_body is UNSET:
         locations["body"] = UNSET
-    return native, {**locations, "headers": options["headers"], "request_timeout": options["request_timeout"]}, page_prefix
+    return native, {**locations, "headers": options["headers"], "request_timeout": options["request_timeout"]}
 
 
 def _check_key(record, expected_team, expected_id, metadata):
@@ -192,12 +193,6 @@ def _response_fields(value, shape, metadata):
         if child.get("writeOnly"):
             continue
         alias = _NAME_FIELDS.get(entity, key) if key == "name" else _NATIVE_NAMES.get(key, key)
-        if key in ("qos", "teamQos") and key not in value:
-            # The API names plan/teamPlan as their backing fields. Its two catalogs
-            # do not define conversions for eco/std/pro/ent. Retain only shared literals.
-            alias = "plan" if key == "qos" else "teamPlan"
-            if value.get(alias) not in child["enum"]:
-                continue
         source = value
         if entity == "E2BVolume" and key in ("role", "vpcConfig"):
             source = value.get("mountConfig", {})
@@ -240,7 +235,7 @@ def _guard_scope(action, options, payload, metadata):
                 raise CloudResponseContractError(f"$.{name}[].teamID", metadata)
 
 
-def _finish(action, options, native, request, page_prefix, response):
+def _finish(action, options, native, request, response):
     metadata, payload = native_payload(native, response)
     response_type, shape = next(iter(OPERATIONS[action]["responses"].values()))
     if OPERATIONS[action].get("api_version"):
@@ -255,7 +250,7 @@ def _finish(action, options, native, request, page_prefix, response):
     receipt = {key: payload[key] for key in ("success", "httpStatusCode", "ipWhitelist", "ipBlacklist") if key in payload}
     if receipt:
         metadata = replace(metadata, envelope_fields=MappingProxyType(receipt))
-    if page_prefix is not None:
+    if action in _NUMBERED:
         counters = {key: payload.get(key) for key in ("pageNumber", "pageSize", "total")}
         number, size, total = counters.values()
         items = data.get(_NUMBERED[action])
@@ -269,23 +264,23 @@ def _finish(action, options, native, request, page_prefix, response):
         data["maxResults"] = size
         data.pop("nextToken", None)
         if number * size < total and number < _MAX_PAGE_NUMBER:
-            data["nextToken"] = f"{page_prefix}{number + 1}"
+            data["nextToken"] = str(number + 1)
     return preview_model(getattr(models, response_type), data, metadata)
 
 
 def call(cls, action, options):
     transport = cls._client._transport
-    native, request, page_prefix = _request_options(action, options, getattr(transport, "_endpoint", ""))
+    native, request = _request_options(action, options, getattr(transport, "_endpoint", ""))
     if action in _KEY_WRITES_BY_ID and "teamId" in options["path"]:
         _check_key_read(options, transport.request("DescribeApiKey", **_key_read_options(options)))
     response = transport.request(native, **request)
-    return _finish(action, options, native, request, page_prefix, response)
+    return _finish(action, options, native, request, response)
 
 
 async def call_async(cls, action, options):
     transport = cls._client._transport
-    native, request, page_prefix = _request_options(action, options, getattr(transport, "_endpoint", ""))
+    native, request = _request_options(action, options, getattr(transport, "_endpoint", ""))
     if action in _KEY_WRITES_BY_ID and "teamId" in options["path"]:
         _check_key_read(options, await transport.request_async("DescribeApiKey", **_key_read_options(options)))
     response = await transport.request_async(native, **request)
-    return _finish(action, options, native, request, page_prefix, response)
+    return _finish(action, options, native, request, response)

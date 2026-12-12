@@ -5,7 +5,9 @@ from __future__ import annotations
 from collections.abc import Mapping
 from copy import deepcopy
 from dataclasses import MISSING, fields
+from datetime import datetime
 from functools import lru_cache
+import json
 import posixpath
 import re
 from types import UnionType
@@ -239,6 +241,8 @@ def _violation(action, position, data, native=False):
 
 
 def _validate_sandbox_inputs(body):
+    if body.get("onTimeout") == "pause_filesystem" and body.get("autoPauseMemory") is True:
+        raise ValueError("auto_pause_memory=True conflicts with on_timeout='pause_filesystem'")
     timeout = body.get("timeout", 0)
     idle_timeout = body.get("idleTimeout")
     if timeout > 0 and idle_timeout is not None and idle_timeout >= max(60, timeout):
@@ -290,6 +294,13 @@ def _prepare(action, arguments):
         value = arguments[python]
         if value is UNSET:
             continue
+        if action == "ListSandboxes" and python == "started_after" and isinstance(value, datetime):
+            value = (value.astimezone() if value.utcoffset() is None else value).isoformat()
+        if action == "CreateSandbox" and python == "mcp":
+            # Preserve opaque MCP keys and values; reject non-JSON data before any identity lookup.
+            if not isinstance(value, dict):
+                raise TypeError("mcp must be a JSON object")
+            json.dumps(value, allow_nan=False)
         if action == "CreateTemplate" and python == "build_config" and isinstance(value, FinalTemplateRecipe):
             if arguments.get("template_type") == "layer":
                 raise InvalidArgumentException("A template recipe is supported only for a regular template")
@@ -446,11 +457,7 @@ def _preview_validator(model):
 
 @lru_cache(maxsize=1)
 def _preview_definitions():
-    definitions = {key: _present_properties(shape) for key, shape in _definitions("Target", True).items()}
-    # The current mutation receipts only carry the ID. Ordinary template details
-    # may omit qos, which the release schema uses to discriminate complete objects.
-    definitions["PublicTemplate"].pop("oneOf", None)
-    return definitions
+    return {key: _present_properties(shape) for key, shape in _definitions("Target", True).items()}
 
 
 def preview_model(model, payload, metadata):

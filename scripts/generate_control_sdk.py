@@ -338,6 +338,14 @@ def compile_sdk(contract):
             original[name] = schema
     for name, optional in extensions["optionalProperties"].items():
         original[name]["required"] = [key for key in original[name]["required"] if key not in optional]
+    # The hosted gateway receives independent lifecycle flags.
+    original["CreateSandboxRequest"].pop("not")
+    # The regional update accepts QoS in the same patch as runtime or build fields.
+    original["PublicUpdateTemplateInput"].pop("anyOf")
+    # Template creation and reads have no regional subscription field.
+    del original["CreateLayerTemplateInput"]["properties"]["qos"]
+    del original["PublicTemplate"]["properties"]["qos"]
+    original["PublicTemplate"].pop("oneOf")
     # Both native template kinds accept the same source and build action fields.
     # Keep the published Python names for Layer registry and VPC dictionaries.
     build = original["CreateTemplateBuildConfig"]
@@ -357,8 +365,7 @@ def compile_sdk(contract):
     step = original["TemplateBuildStep"]
     step.pop("oneOf")
     step["properties"]["args"] = {"type": "array", "items": {"type": "string"}}
-    # Native volume responses can include the actual JuiceFS credential.
-    # Its presence in a response is optional, independent of its input requirement.
+    # Native volume responses can include the actual optional JuiceFS credential.
     original["JuiceFSVolumeConfig"]["properties"]["token"].pop("writeOnly", None)
     original.update(regional["schemas"])
     input_schemas = deepcopy(original)
@@ -374,7 +381,6 @@ def compile_sdk(contract):
     )
     original["E2BSnapshot"]["properties"]["names"] = {"type": "array", "items": {"type": "string"}, "nullable": True}
     original["E2BVolume"]["properties"].update(token=text_or_null, domain=text_or_null)
-    original["JuiceFSVolumeConfig"]["required"].remove("token")
     for name, fields in NULLABLE_INPUTS.items():
         for wire in fields:
             input_schemas[name]["properties"][wire]["nullable"] = True
@@ -440,6 +446,7 @@ def compile_sdk(contract):
                 if action == "ConnectSandbox":
                     args["retries"] = "Optional[int] = None"
             if action == "ListSandboxes":
+                args["started_after"] = "Union[datetime, str, UnsetType] = UNSET"
                 args["template_name"] = "Union[str, UnsetType] = UNSET"
             if action == "UpdateApiKey":
                 args["empty_body"] = "bool = False"
@@ -551,11 +558,11 @@ def resource_module(classes, operations):
                 invoke = "await invoke_async" if isinstance(fn, ast.AsyncFunctionDef) else "invoke"
                 lines.append(f'        return {invoke}(cls, "{action}", locals())')
     typing_types = {"Any", "Dict", "List", "Literal", "Optional", "Union"}
-    base_types = {"Logger"} | typing_types | {"Self", "UnsetType", "FinalTemplateRecipe", "CloudPaginator", "AsyncCloudPaginator",
+    base_types = {"Logger", "datetime"} | typing_types | {"Self", "UnsetType", "FinalTemplateRecipe", "CloudPaginator", "AsyncCloudPaginator",
                                  "bool", "float", "int", "str"}
     header = (
         '"""Resource methods bound to an AgentSandbox client by its constructor."""\n'
-        "from __future__ import annotations\n\nfrom logging import Logger\n"
+        "from __future__ import annotations\n\nfrom datetime import datetime\nfrom logging import Logger\n"
         f"from typing import {', '.join(sorted(type_names & typing_types))}\n"
         "from typing_extensions import Self\n\nfrom ._common import UNSET, UnsetType\n"
         "from ._control import invoke, invoke_async, paginator\n"
