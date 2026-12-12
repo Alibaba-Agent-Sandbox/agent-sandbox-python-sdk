@@ -72,8 +72,6 @@ def test_public_signature_wire_bindings_and_requiredness(path, verb, operation, 
     if action == "ListTemplates":
         # The preview also exposes the current native ListTemplates prefix query.
         expected["prefix"] = ("query", "prefix", False)
-    if action in ("CreateTeam", "UpdateTeam", "UpdateTemplate", "ListTeams"):
-        expected["plan"] = ("query" if action == "ListTeams" else "body", "plan", False)
     body = operation.get("requestBody", {}).get("content", {}).get("application/json", {}).get("schema", {})
     root = resolve(body)
     branches = [root] if root.get("properties") else [resolve(b) for b in root.get("oneOf", [])]
@@ -85,10 +83,15 @@ def test_public_signature_wire_bindings_and_requiredness(path, verb, operation, 
         expected["page_number"] = ("query", "pageNumber", False)
     if action == "ListSandboxes":
         expected["metadata"] = ("query", "metadata", False)
+        expected["order"] = ("query", "order", False)
+        expected["started_after"] = ("query", "startedAfter", False)
     if action == "CreateSandbox":
         expected["secure"] = ("body", "secure", False)
+        expected["mcp"] = ("body", "mcp", False)
+        expected["auto_pause_memory"] = ("body", "autoPauseMemory", False)
     if action == "CreateTemplate":
         expected["build_config"] = ("body", "buildConfig", False)
+        expected.pop("qos")
     if action in {"CreateTemplate", "CreateApiKey", "ListApiKeys", "DescribeApiKey", "UpdateApiKey", "ResetApiKey",
                   "DeleteApiKey", "ListVolumes", "ListSnapshots"}:
         expected["team_id"] = ("path", "teamId", False)

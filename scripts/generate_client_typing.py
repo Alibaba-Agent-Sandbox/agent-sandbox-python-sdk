@@ -31,13 +31,14 @@ def client_stub(classes, runtime_source):
         method.name: method for action, method in classes["Sandbox"]
         if action not in {"CreateSandbox", "ListSandboxes"}
     }
-    basic = {"Logger", "Any", "bool", "Dict", "float", "int", "List", "Literal", "Optional", "Self", "str",
+    basic = {"datetime", "Logger", "Any", "bool", "Dict", "float", "int", "List", "Literal", "Optional", "Self", "str",
              "UnsetType", "Union", "CloudPaginator", "AsyncCloudPaginator"}
     models = {"SandboxConnectionResult"}
     for _, fn in classes["Sandbox"]:
         for annotation in (fn.returns, *(a.annotation for a in [*fn.args.args, *fn.args.kwonlyargs] if a.annotation)):
             models.update(n.id for n in ast.walk(annotation) if isinstance(n, ast.Name) and n.id not in basic)
     lines = [
+        "from datetime import datetime",
         "from logging import Logger",
         "from typing import Any, Coroutine, Dict, Generic, List, Literal, Optional, Protocol, TypeVar, Union, overload",
         "from typing_extensions import Self",

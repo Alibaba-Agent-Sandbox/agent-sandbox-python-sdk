@@ -66,12 +66,11 @@ class ApiKeyInfo(CloudInfo):
     team_name: 'Union[str, UnsetType]' = UNSET
     resource_group_id: 'Union[str, UnsetType]' = UNSET
     status: 'Union[str, UnsetType]' = UNSET
-    team_qos: "Union[Literal['economy', 'default', 'performance'], UnsetType]" = UNSET
+    team_qos: 'Union[str, UnsetType]' = UNSET
     source: 'Union[str, UnsetType]' = UNSET
     ip_whitelist: 'Union[List[IPConfigInfo], UnsetType]' = UNSET
     ip_blacklist: 'Union[List[IPConfigInfo], UnsetType]' = UNSET
     allowed_vpcs: 'Union[List[str], UnsetType]' = UNSET
-    team_plan: 'Union[str, UnsetType]' = UNSET
     last_modified_time: 'Union[str, UnsetType]' = UNSET
 
 
@@ -292,10 +291,10 @@ class InlineVolumeMountsOptions(TypedDict, total=False):
 
 
 class JuiceFSVolumeConfig(TypedDict, total=False):
-    name: Required['str']
-    base_url: Required['str']
+    name: 'str'
+    base_url: 'str'
     remote_dir: 'str'
-    token: Required['str']
+    token: 'str'
     args: 'List[str]'
 
 
@@ -733,8 +732,14 @@ class SandboxConnectionResult(CloudInfo):
     sandbox: 'SandboxConnectionInfo'
 
 
+class SandboxIamTokenOptions(TypedDict, total=False):
+    audience: Required['str']
+    token_type: Required['str']
+
+
 class SandboxIdentityConfig(TypedDict, total=False):
     managed_identity: 'ManagedIdentityConfig'
+    tokens: 'Dict[str, SandboxIamTokenOptions]'
 
 
 @dataclass(frozen=True, kw_only=True, repr=False)
@@ -772,6 +777,7 @@ class SandboxNetworkCreateConfig(TypedDict, total=False):
     deny_out: 'List[str]'
     mask_request_host: 'str'
     rules: 'Dict[str, List[HttpHeaderRuleOptions]]'
+    https_ports: 'List[int]'
 
 
 @dataclass(frozen=True, kw_only=True, repr=False)
@@ -797,6 +803,7 @@ class SandboxNetworkUpdateOptions(TypedDict, total=False):
     deny_out: 'List[str]'
     allow_internet_access: 'bool'
     rules: 'Union[Dict[str, List[HttpHeaderRuleOptions]], None]'
+    https_ports: 'List[int]'
 
 
 @dataclass(frozen=True, kw_only=True, repr=False)
@@ -906,9 +913,8 @@ class TeamInfo(CloudInfo):
     resource_group_id: 'Union[str, UnsetType]' = UNSET
     allow_update_team_name: 'Union[bool, UnsetType]' = UNSET
     status: 'Union[str, UnsetType]' = UNSET
-    qos: "Union[Literal['economy', 'default', 'performance'], UnsetType]" = UNSET
+    qos: 'Union[str, UnsetType]' = UNSET
     read_only: 'Union[bool, UnsetType]' = UNSET
-    plan: 'Union[str, UnsetType]' = UNSET
     last_modified_time: 'Union[str, UnsetType]' = UNSET
 
 
@@ -1036,7 +1042,6 @@ class TemplateImageCopyUpdateConfig(TypedDict, total=False):
 
 @dataclass(frozen=True, kw_only=True, repr=False)
 class TemplateInfo(CloudInfo):
-    qos: "Union[Literal['economy', 'default', 'performance'], UnsetType]" = UNSET
     template_id: 'str'
     name: 'Union[str, UnsetType]' = UNSET
     team_id: 'Union[str, UnsetType]' = UNSET
@@ -1240,7 +1245,6 @@ _WIRE_FIELDS = {'QuotaInfo': {'tagValue': 'tag_value',
                 'ipWhitelist': 'ip_whitelist',
                 'ipBlacklist': 'ip_blacklist',
                 'allowedVpcs': 'allowed_vpcs',
-                'teamPlan': 'team_plan',
                 'lastModifiedTime': 'last_modified_time'},
  'ApiKeyCreateResult': {'code': 'code', 'message': 'message', 'requestId': 'request_id', 'apiKey': 'api_key'},
  'ApiKeyPage': {'requestId': 'request_id',
@@ -1259,7 +1263,6 @@ _WIRE_FIELDS = {'QuotaInfo': {'tagValue': 'tag_value',
               'status': 'status',
               'qos': 'qos',
               'readOnly': 'read_only',
-              'plan': 'plan',
               'lastModifiedTime': 'last_modified_time'},
  'TeamCreateResult': {'code': 'code', 'message': 'message', 'requestId': 'request_id', 'team': 'team'},
  'TeamPage': {'requestId': 'request_id',
@@ -1386,8 +1389,7 @@ _WIRE_FIELDS = {'QuotaInfo': {'tagValue': 'tag_value',
  'PublicTemplateStatusReasonInfo': {'message': 'message', 'step': 'step'},
  'PublicTemplateStatusInfo': {'state': 'state', 'reason': 'reason', 'finishedAt': 'finished_at'},
  'TemplateInfoResourceTagsItem': {'tagKey': 'tag_key', 'tagValue': 'tag_value'},
- 'TemplateInfo': {'qos': 'qos',
-                  'templateId': 'template_id',
+ 'TemplateInfo': {'templateId': 'template_id',
                   'name': 'name',
                   'teamId': 'team_id',
                   'teamName': 'team_name',
@@ -1675,6 +1677,7 @@ __all__ = ['AgenticBucketVolumeConfig',
  'ResourceUsageGetResult',
  'SandboxConnectionInfo',
  'SandboxConnectionResult',
+ 'SandboxIamTokenOptions',
  'SandboxIdentityConfig',
  'SandboxInfo',
  'SandboxNetworkCreateConfig',

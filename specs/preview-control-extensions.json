@@ -8,8 +8,14 @@
       }
     },
     "ListTeams": {
-      "plan": {
-        "type": "string"
+      "qos": {
+        "type": "string",
+        "enum": [
+          "eco",
+          "std",
+          "pro",
+          "ent"
+        ]
       },
       "pageNumber": {
         "type": "integer",
@@ -32,6 +38,16 @@
         "additionalProperties": {
           "type": "string"
         }
+      },
+      "order": {
+        "type": "string",
+        "enum": [
+          "asc",
+          "desc"
+        ]
+      },
+      "startedAfter": {
+        "type": "string"
       }
     }
   },
@@ -133,28 +149,45 @@
     },
     "CreateTeamInput": {
       "properties": {
-        "plan": {
-          "type": "string"
+        "qos": {
+          "type": "string",
+          "enum": [
+            "eco",
+            "std",
+            "pro",
+            "ent"
+          ]
         }
       }
     },
     "UpdateTeamInput": {
       "properties": {
-        "plan": {
-          "type": "string"
+        "qos": {
+          "type": "string",
+          "enum": [
+            "eco",
+            "std",
+            "pro",
+            "ent"
+          ]
         }
       }
     },
     "PublicUpdateTemplateInput": {
       "properties": {
-        "plan": {
-          "type": "string"
+        "qos": {
+          "type": "string",
+          "enum": [
+            "eco",
+            "std",
+            "pro"
+          ]
         }
       }
     },
     "E2BTeam": {
       "properties": {
-        "plan": {
+        "qos": {
           "type": "string"
         },
         "lastModifiedTime": {
@@ -164,7 +197,7 @@
     },
     "ApiKey": {
       "properties": {
-        "teamPlan": {
+        "teamQos": {
           "type": "string"
         },
         "lastModifiedTime": {
@@ -339,6 +372,13 @@
       "properties": {
         "secure": {
           "type": "boolean"
+        },
+        "mcp": {
+          "type": "object",
+          "additionalProperties": true
+        },
+        "autoPauseMemory": {
+          "type": "boolean"
         }
       }
     },
@@ -351,6 +391,12 @@
             }
           ],
           "nullable": true
+        },
+        "httpsPorts": {
+          "type": "array",
+          "items": {
+            "type": "integer"
+          }
         }
       }
     },
@@ -561,6 +607,42 @@
         }
       },
       "additionalProperties": false
+    },
+    "CreateNetwork": {
+      "properties": {
+        "httpsPorts": {
+          "type": "array",
+          "items": {
+            "type": "integer"
+          }
+        }
+      }
+    },
+    "CreateIAM": {
+      "properties": {
+        "tokens": {
+          "type": "object",
+          "additionalProperties": {
+            "$ref": "#/components/schemas/SandboxIamToken"
+          }
+        }
+      }
+    },
+    "SandboxIamToken": {
+      "type": "object",
+      "properties": {
+        "audience": {
+          "type": "string"
+        },
+        "tokenType": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "audience",
+        "tokenType"
+      ],
+      "additionalProperties": false
     }
   },
   "paths": {
@@ -617,6 +699,11 @@
     }
   },
   "optionalProperties": {
+    "JuiceFSVolumeConfig": [
+      "name",
+      "baseUrl",
+      "token"
+    ],
     "OSSVolumeConfig": [
       "endpoint"
     ],

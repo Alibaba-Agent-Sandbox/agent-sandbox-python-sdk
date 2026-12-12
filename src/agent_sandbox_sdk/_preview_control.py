@@ -168,16 +168,16 @@ def _create_body(body):
     body = deepcopy(body)
     action = "CreateSandbox"
     _only(action, body, {"templateId", "templateName", "snapshotName", "snapshotId", "timeout", "onTimeout",
-                         "autoResume", "metadata", "envVars", "network", "volumeMounts", "iam",
+                         "autoResume", "autoPauseMemory", "metadata", "envVars", "network", "volumeMounts", "iam", "mcp",
                          "sandboxId", "ingressVpcConfig", "egressVpcConfig", "layerTemplateMounts", "secure"})
     source = next(key for key in ("templateId", "templateName", "snapshotId", "snapshotName") if key in body)
     body["templateID"] = body.pop(source)
     body.setdefault("secure", True)
     if "onTimeout" in body:
         on_timeout = body.pop("onTimeout")
+        body["autoPause"] = on_timeout in ("pause", "pause_filesystem")
         if on_timeout == "pause_filesystem":
-            raise PreviewUnsupportedError(action, "the current service supports full-memory pause only")
-        body["autoPause"] = on_timeout == "pause"
+            body["autoPauseMemory"] = False
     if "autoResume" in body:
         if body["autoResume"] and not body.get("autoPause"):
             raise PreviewUnsupportedError(action, "auto_resume=True requires on_timeout='pause' on this service")
@@ -193,8 +193,10 @@ def _create_body(body):
             metadata["fc.sandbox.network." + key] = json.dumps(body.pop(field), separators=(",", ":"))
     if "sandboxId" in body:
         metadata["fc.sandbox.id"] = body.pop("sandboxId")
-    if "iam" in body:
-        identity = body.pop("iam").get("managedIdentity", {})
+    if "managedIdentity" in body.get("iam", {}):
+        identity = body["iam"].pop("managedIdentity")
+        if not body["iam"]:
+            del body["iam"]
         _only(action, identity, {"name", "sessionPolicy", "roleDomains", "failStrategy", "oauth"})
         if "oauth" in identity:
             _oauth_rules(identity["oauth"], body.setdefault("network", {}))
@@ -216,7 +218,7 @@ def _create_body(body):
 
 def _network(action, values, *, creation):
     network = deepcopy(values)
-    allowed = {"allowInternetAccess", "allowOut", "denyOut", "rules"}
+    allowed = {"allowInternetAccess", "allowOut", "denyOut", "rules", "httpsPorts"}
     if creation:
         allowed.update(("allowPublicTraffic", "maskRequestHost"))
     _only(action, network, allowed)
@@ -249,8 +251,9 @@ def _request(action, path, query, body):
             raise ValueError("invalid sandbox_id")
         suffix += "/" + _path_segment(sid)
     if action == "ListSandboxes":
-        _only(action, query, {"nextToken", "state", "maxResults", "metadata"})
-        params = {"limit": query.get("maxResults", 20)}
+        _only(action, query, {"nextToken", "state", "maxResults", "metadata", "order", "startedAfter"})
+        params = {key: query[key] for key in ("order", "startedAfter") if key in query}
+        params["limit"] = query.get("maxResults", 20)
         if "state" in query:
             params["state"] = ",".join(query["state"])
         if "metadata" in query:

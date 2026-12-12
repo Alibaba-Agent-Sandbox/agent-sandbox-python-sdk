@@ -139,7 +139,6 @@ def test_preview_invalid_or_unsupported_inputs_cannot_resolve_a_key_or_send(wire
     resource = cloud.AsyncSandbox if asynchronous else cloud.Sandbox
     for name, positional, kwargs in (
         ("create", ("base",), {"client_token": "once"}),
-        ("create", ("base",), {"on_timeout": "pause_filesystem"}),
         ("create", ("base",), {"auto_resume": True, "on_timeout": "kill"}),
         ("create", ("base",), {"network": {"rules": {"example.org": [{"transform": {"tls_skip_verify": True}}]}}}),
         ("create", ("base",), {"network": {"rules": {"example.org": [{"transform": {"tls_skip_verify": False}}]}}}),
@@ -648,3 +647,91 @@ def test_sandbox_details_preserve_received_network_and_domain(wire, asynchronous
                 assert "password" not in proxy.extra_fields and not hasattr(proxy, "password")
 
     asyncio.run(exercise())
+
+
+@pytest.mark.parametrize("asynchronous", [False, True], ids=["sync", "async"])
+def test_gateway_forwards_mcp_tokens_ports_and_filesystem_pause(wire, asynchronous):
+    import inspect
+
+    cloud = client()
+    resource = cloud.AsyncSandbox if asynchronous else cloud.Sandbox
+
+    def run(result):
+        return asyncio.run(result) if inspect.isawaitable(result) else result
+
+    mcp = {"github/Owner/demo": {"installCmd": "", "Mixed_Case": [1, False, None, {"值": "雪"}]}}
+    tokens = {"work.Name-1": {"audience": "signed.example", "token_type": "JWT-SVID"}}
+    wire.add(201, CONNECTED, **{"x-request-id": "create-gateway"})
+    sb = run(resource.create("base", team_id=TEAM, mcp=mcp, network={"https_ports": [32131, 443]},
+                             iam={"tokens": tokens, "managed_identity": {"name": "role"}},
+                             on_timeout="pause_filesystem", auto_resume=False, timeout=300))
+    req = json.loads(wire.sent[-1].content)
+    assert req["templateID"] == "base" and req["mcp"] == mcp
+    assert req["network"] == {"httpsPorts": [32131, 443]}
+    assert req["iam"] == {"tokens": {"work.Name-1": {"audience": "signed.example", "tokenType": "JWT-SVID"}}}
+    assert req["metadata"]["fc.sandbox.identity.name"] == "role"
+    assert req["autoPause"] is True and req["autoPauseMemory"] is False and req["autoResume"] == {"enabled": False}
+    assert sb.result.api_metadata.request_id == "create-gateway" and len(wire.sent) == 1
+    wire.add(204)
+    run(resource.update("owned", team_id=TEAM, network={"https_ports": [32131]}))
+    args_sent(wire.sent[-1], method="PUT", path="/sandboxes/owned/network", json_value={"httpsPorts": [32131]})
+    wire.add(204)
+    run(sb.update(network={"https_ports": []}))
+    args_sent(wire.sent[-1], method="PUT", path="/sandboxes/owned/network", json_value={"httpsPorts": []})
+    wire.add(204, **{"x-request-id": "pause-gateway"})
+    assert run(sb.pause(memory=False)).api_metadata.request_id == "pause-gateway"
+    args_sent(wire.sent[-1], method="POST", path="/sandboxes/owned/pause", json_value={"memory": False})
+    wire.add(201, CONNECTED)
+    run(resource.create("base", team_id=TEAM, mcp={}, iam={"tokens": {}}, network={"https_ports": []}))
+    args_sent(wire.sent[-1], method="POST", path="/sandboxes", json_value={
+        "templateID": "base", "secure": True, "mcp": {}, "iam": {"tokens": {}}, "network": {"httpsPorts": []}})
+    wire.add(201, CONNECTED)
+    run(resource.create("base", team_id=TEAM, iam={}))
+    args_sent(wire.sent[-1], method="POST", path="/sandboxes", json_value={"templateID": "base", "secure": True, "iam": {}})
+    for invalid in (None, [], {"non_json": object()}, {"non_finite": float("nan")}, {"bad": UNSET}):
+        with pytest.raises((TypeError, ValueError)):
+            run(resource.create("base", team_id=TEAM, mcp=invalid))
+    assert len(wire.sent) == 6
+
+
+@pytest.mark.parametrize("asynchronous", [False, True], ids=["sync", "async"])
+def test_gateway_list_passes_order_and_start_time_through_each_page(wire, asynchronous):
+    from datetime import datetime, timedelta, timezone
+
+    cloud = client()
+    service = cloud.AsyncSandbox if asynchronous else cloud.Sandbox
+    when = datetime(2026, 12, 10, 11, 1, 2, 123456, tzinfo=timezone(timedelta(hours=8)))
+    page = service.list(team_id=TEAM, order="asc", started_after=when, max_results=3)
+    assert page.query["started_after"] == when and page.query["order"] == "asc"
+    for headers in ({"x-next-token": "cursor"}, {}):
+        wire.add(200, [], **headers)
+        result = page.next_items()
+        assert (asyncio.run(result) if asynchronous else result) == []
+        params = dict(wire.sent[-1].url.params)
+        assert (params["startedAfter"], params["order"]) == (when.isoformat(), "asc")
+    assert params["nextToken"] == "cursor" and not page.has_next
+
+
+@pytest.mark.parametrize("asynchronous", [False, True], ids=["sync", "async"])
+def test_gateway_preserves_explicit_pause_memory_and_rejects_conflicting_actions(wire, asynchronous):
+    cloud = client()
+    service = cloud.AsyncSandbox if asynchronous else cloud.Sandbox
+
+    def create(**kwargs):
+        result = service.create("base", team_id=TEAM, **kwargs)
+        return asyncio.run(result) if asynchronous else result
+
+    for options, expected in (
+            ({"on_timeout": "pause"}, {"autoPause": True}),
+            ({"on_timeout": "pause", "auto_pause_memory": True}, {"autoPause": True, "autoPauseMemory": True}),
+            ({"on_timeout": "pause", "auto_pause_memory": False}, {"autoPause": True, "autoPauseMemory": False}),
+            ({"on_timeout": "pause_filesystem", "auto_pause_memory": False},
+             {"autoPause": True, "autoPauseMemory": False}),
+            ({"auto_pause_memory": False}, {"autoPauseMemory": False})):
+        wire.add(201, CONNECTED)
+        create(**options)
+        args_sent(wire.sent[-1], method="POST", path="/sandboxes",
+                  json_value={"templateID": "base", "secure": True, **expected})
+    with pytest.raises(ValueError, match="auto_pause_memory=True conflicts"):
+        create(on_timeout="pause_filesystem", auto_pause_memory=True)
+    assert len(wire.sent) == 5
