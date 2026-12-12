@@ -2815,6 +2815,8 @@ OperationSuccessResult {'code': '200'}
 
 ## Volume
 
+在杭州按真实卷 ID 查询，Team 网关返回卷名和 ID，没有返回 E2B 独立文件服务所需的卷令牌。需要读写卷内文件时，可把命名卷挂到实例，再通过实例的文件方法访问挂载目录。
+
 ### `Volume.list_available`
 
 读取当前 Team 在该地域的卷清单。卷类型、挂载配置和资源标签可用 RAM 卷列表查询。
@@ -5618,6 +5620,8 @@ print([(type(t).__name__, bool(t.team_id), bool(t.name)) for t in items])
 | `recipe.copy_items(items)` | 按顺序追加复制。每项含 `src`、`dest`，可含 `forceUpload`、`user`、`mode`、`resolveSymlinks`、`gzip`。 |
 | `recipe.add_mcp_server(servers)` | 在 `from_template("mcp-gateway")` 的配方中添加一个或多个服务器名。 |
 | `recipe.beta_dev_container_prebuild(devcontainer_directory)`、`recipe.beta_set_dev_container_start(devcontainer_directory)` | 在 `from_template("devcontainer")` 的配方中预构建目录，或设置启动和就绪命令。 |
+
+复制符号链接时，`resolve_symlinks=True` 会读取目标内容，包括当前用户有权限读取的上下文外文件。省略或传 `False` 会保留链接本身。选中指向目录的链接时，两种设置都会将目录子项加入归档。悬空链接可保留，要求读取其目标时会在准备上传归档时报文件不存在。
 
 `to_json` 会为 COPY 读取本机文件并计算哈希。提交构建时 SDK 查询缓存，需要上传时使用地域服务提供的目标地址。杭州一次 COPY 查询返回缓存已存在，随后服务拒绝了构建步骤并返回 400。已启用的构建步骤和可用基础模板由地域服务决定。
 

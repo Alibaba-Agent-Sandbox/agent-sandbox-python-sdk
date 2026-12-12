@@ -785,6 +785,74 @@ def test_template_build_copy_streams_archive_without_team_credentials(listener, 
 
 
 @pytest.mark.parametrize("async_mode", [False, True])
+@pytest.mark.parametrize("follow", [None, False, True])
+def test_template_copy_symlink_targets_and_archive(listener, tmp_path, async_mode, follow):
+    import io
+    import os
+    import tarfile
+    from e2b import Template
+
+    origin, replies, calls = listener
+    cloud = AgentSandbox(endpoint=origin, sandbox_endpoint=origin, api_key="team-key", api_key_team_id="t")
+    resource = cloud.AsyncTemplate if async_mode else cloud.Template
+    context = tmp_path / "context"
+    for path, content in {"context/inside": "same-workspace", "assets/logo": "asset", "assets/sub/config": "conf"}.items():
+        file = tmp_path / path
+        file.parent.mkdir(parents=True, exist_ok=True)
+        file.write_text(content)
+    links = {"in-link": "inside", "asset-link": "../assets/logo", "sub-link": "../assets/sub", "dangling": "missing"}
+    opts = {} if follow is None else {"resolve_symlinks": follow}
+    for name, target in links.items():
+        (context / name).symlink_to(target)
+        def recipe(builder):
+            return builder(file_context_path=context).from_image("base").copy(name, "/app", gzip=False, **opts)
+
+        ours = recipe(resource)
+        assert resource.to_json(ours) == Template.to_json(recipe(Template))
+        entries = [
+            (202, {"templateID": "t", "buildID": "b", "tags": []}),
+            (200, {"present": False, "url": origin + "/storage"}),
+        ]
+        if name != "dangling" or not follow:
+            entries.extend([(200, {}), (202, {})])
+        replies.extend((status, {}, json.dumps(body).encode()) for status, body in entries)
+        before = len(calls)
+        def submit():
+            result = resource.build_in_background(ours, "copy", team_id="t")
+            return asyncio.run(result) if async_mode else result
+
+        if name == "dangling" and follow:
+            with pytest.raises(CloudApiError) as caught:
+                submit()
+            assert isinstance(caught.value.cause, FileNotFoundError)
+            assert [call[0] for call in calls[before:]] == ["POST", "GET"]
+            continue
+        submit()
+        assert [call[0] for call in calls[before:]] == ["POST", "GET", "PUT", "POST"]
+        with tarfile.open(fileobj=io.BytesIO(calls[before + 2][3])) as archive:
+            actual = {}
+            for entry in archive:
+                if entry.issym():
+                    actual[entry.name] = "link=" + entry.linkname
+                elif entry.isdir():
+                    actual[entry.name] = "directory"
+                else:
+                    actual[entry.name] = archive.extractfile(entry).read().decode()
+        want = {name: "link=" + target}
+        if follow:
+            want[name] = {"in-link": "same-workspace", "asset-link": "asset", "sub-link": "directory"}[name]
+        if name == "sub-link":
+            want["sub-link/config"] = "conf"
+        assert actual == want
+    if follow:
+        file = tmp_path / "assets/logo"
+        file.chmod(0)
+        if not os.access(file, os.R_OK):
+            with pytest.raises(PermissionError):
+                resource.to_json(resource(file_context_path=context).from_image("base").copy("asset-link", "/app", **opts))
+
+
+@pytest.mark.parametrize("async_mode", [False, True])
 def test_template_build_cached_file_reaches_real_trigger_error(listener, tmp_path, async_mode):
     import e2b
     origin, replies, calls = listener
