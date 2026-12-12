@@ -63,7 +63,7 @@ client = AgentSandbox(endpoint=os.environ["SANDBOX_POP_ENDPOINT"])
 | `Sandbox.create` | 本版接口未公布 Action 名 | 当前 Team |
 | `Sandbox.get_info` | 本版接口未公布 Action 名 | 当前 Team 的指定实例 |
 | `Sandbox.kill` | 本版接口未公布 Action 名 | 当前 Team 的指定实例 |
-| `Sandbox.list` | 本版接口未公布 Action 名 | 当前 Team |
+| `Sandbox.list` | 本版实例列表未公布具体 RAM Action。按模板名查询还需要读取当前 Team 的模板列表；使用独立分页器续接已解析的名称还要读取该模板详情 | 当前 Team |
 | `Sandbox.pause` | 本版接口未公布 Action 名 | 当前 Team 的指定实例 |
 | `Sandbox.update` | 本版接口未公布 Action 名 | 当前 Team 的指定实例 |
 | `Snapshot.create` | `sandbox:CreateSnapshot` | `teams/{teamId}/snapshots/*` |

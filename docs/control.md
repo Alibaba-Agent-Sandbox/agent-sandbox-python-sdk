@@ -182,6 +182,7 @@ print(sb.result.api_metadata.status_code, sb.result.api_metadata.request_id)
 | `max_results` | `int` | 非必填 | 服务默认 `20`，≥ `1`，≤ `100` |
 | `state` | `list[SandboxState]` | 非必填 | 按状态筛选，例如 `["terminated"]` |
 | `resource_tags` | `list[Tag]` | 非必填 | — |
+| `template_name` | `str` | 非必填 | 按当前 Team 中可见的普通模板公开名精确筛选，区分大小写。和 `template_id` 只选一项。首次取页需读取模板列表；找不到或有多个不同 ID 时分别报错，匹配后续页使用同一模板 ID |
 
 **出参**　`CloudPaginator[SandboxInfo, SandboxPage]`，异步返回 `AsyncCloudPaginator[SandboxInfo, SandboxPage]`。`pages.next_items()` 返回 `list[SandboxInfo]`。`page` 指 `pages.last_result`，`item` 指本页的一项。
 
@@ -192,6 +193,8 @@ print(sb.result.api_metadata.status_code, sb.result.api_metadata.request_id)
 | `pages.last_result` | `SandboxPage` | 首次读页前为 UNSET | 最近读取的页 |
 | `pages.last_metadata` | `ApiMetadata` | 首次读页前为 UNSET | 最近读取的页的响应信息 |
 | `pages.pagination_error` | `PaginationContractError` 或 `None` | 必返 | 记录列表缺失或游标重复时的异常 |
+| `pages.query` | `dict` | 必返 | 原始查询的副本，保存 Team、已传的业务筛选、页大小和初始游标。修改副本不会改变下一页查询 |
+| `pages.limit` | `int` | 可缺 | 调用时指定的 max_results，省略时为 UNSET |
 | `page.code` | `str` | 必返 | 结果码 |
 | `page.message` | `str` | 必返 | 结果说明 |
 | `page.request_id` | `str` | 必返 | 请求 ID |
@@ -2169,6 +2172,10 @@ print(result.api_metadata.status_code, result.api_metadata.request_id)
 | `pages.last_result` | `SnapshotPage` | 首次读页前为 UNSET | 最近读取的页 |
 | `pages.last_metadata` | `ApiMetadata` | 首次读页前为 UNSET | 最近读取的页的响应信息 |
 | `pages.pagination_error` | `PaginationContractError` 或 `None` | 必返 | 记录列表缺失或游标重复时的异常 |
+| `pages.query` | `dict` | 必返 | 原始查询的副本，保存 Team、已传的业务筛选、页大小和初始游标。修改副本不会改变下一页查询 |
+| `pages.limit` | `int` | 可缺 | 调用时指定的 max_results，省略时为 UNSET |
+| `pages.name` | `str` | 可缺 | 调用时指定的快照名称，省略时为 UNSET |
+| `pages.sandbox_id` | `str` | 可缺 | 调用时指定的源实例 ID，省略时为 UNSET |
 | `page.snapshots` | `list[SnapshotInfo]` | 成功读页时必返 | 本页快照 |
 | `item.snapshot_id` | `str` | 必返 | 快照 ID |
 | `item.name` | `str` | 可缺 | 名称 |

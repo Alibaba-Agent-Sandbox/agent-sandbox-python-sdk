@@ -4,6 +4,7 @@
 
 | Task | Current entry |
 | --- | --- |
+| Sandbox list selectors and observable response fields | [Decision](notes/implemented/feature/2026-12-12-sandbox-list-and-response-fields.md) |
 | Singapore custom domain examples | [Guide decision](notes/implemented/process/2026-12-11-singapore-custom-domain-guide.md) |
 | Production POP operations and supported E2B methods | [Decision](notes/implemented/feature/2026-12-11-regional-pop-and-e2b-methods.md) |
 | Public parameters, responses and cross-language parity | [Decision](notes/implemented/feature/2026-12-10-public-parameter-parity.md) |

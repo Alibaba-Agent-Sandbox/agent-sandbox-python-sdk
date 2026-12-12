@@ -359,6 +359,8 @@ def compile_sdk(contract):
                     args["retries"] = "Optional[int] = None"
             if action == "ListTemplates":
                 args["prefix"] = "Union[str, UnsetType] = UNSET"
+            if action == "ListSandboxes":
+                args["template_name"] = "Union[str, UnsetType] = UNSET"
             if action == "UpdateApiKey":
                 args["empty_body"] = "bool = False"
 

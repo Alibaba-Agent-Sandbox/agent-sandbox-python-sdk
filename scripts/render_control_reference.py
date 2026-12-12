@@ -631,6 +631,16 @@ def return_table(action, returns, schema, writer):
             ("pages.last_metadata", "ApiMetadata", "首次读页前为 UNSET", "最近读取的页的响应信息"),
             ("pages.pagination_error", "PaginationContractError 或 None", "必返", "记录列表缺失或游标重复时的异常"),
         ])
+        if action in {"ListSandboxes", "ListSnapshots"}:
+            rows.extend([
+                ("pages.query", "dict", "必返", "原始查询的副本，保存 Team、已传的业务筛选、页大小和初始游标。修改副本不会改变下一页查询"),
+                ("pages.limit", "int", "可缺", "调用时指定的 max_results，省略时为 UNSET"),
+            ])
+        if action == "ListSnapshots":
+            rows.extend([
+                ("pages.name", "str", "可缺", "调用时指定的快照名称，省略时为 UNSET"),
+                ("pages.sandbox_id", "str", "可缺", "调用时指定的源实例 ID，省略时为 UNSET"),
+            ])
     elif action in {"CreateSandbox", "ConnectSandbox"}:
         prefix, model = "sb.result", "SandboxConnectionResult"
         label = "`Sandbox`，异步返回 `AsyncSandbox`。"
@@ -775,6 +785,8 @@ except CloudApiError as error:
                 ])
             if action == "ConnectSandbox":
                 lines.append("| `retries` | `int` | 非必填 | 同一实例连接收到 HTTP 429 时允许的重试次数。服务须提供有效的 Retry-After 秒数且等待不超出期限。默认 0 |")
+            if action == "ListSandboxes":
+                lines.append("| `template_name` | `str` | 非必填 | 按当前 Team 中可见的普通模板公开名精确筛选，区分大小写。和 `template_id` 只选一项。首次取页需读取模板列表；找不到或有多个不同 ID 时分别报错，匹配后续页使用同一模板 ID |")
             if action == "ListTemplates":
                 lines.append("| `prefix` | `str` | 非必填 | 按服务返回的模板名区分大小写筛选。省略或空字符串保留全部匹配项，空页仍可有下一页 |")
             if action == "UpdateApiKey":

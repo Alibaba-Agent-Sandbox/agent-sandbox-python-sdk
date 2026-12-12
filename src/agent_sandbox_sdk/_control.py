@@ -474,4 +474,93 @@ def paginator(cls, action, arguments, *, asynchronous):
                for key, value in arguments.items() if key != "cls"}
     _prepare(action, filters)
     page_type, call = (AsyncCloudPaginator, invoke_async) if asynchronous else (CloudPaginator, invoke)
-    return page_type(OPERATIONS[action]["items"], lambda values: call(cls, action, values), filters)
+    def read(values):
+        return call(cls, action, values)
+
+    name = filters.get("template_name", UNSET)
+    if action == "ListSandboxes" and name is not UNSET:
+        if not isinstance(name, str) or not name:
+            raise ValueError("template_name must be a nonempty string")
+        if filters["template_id"] is not UNSET:
+            raise ValueError("supply only one of template_name and template_id")
+        read = _template_name_reader(cls, name, read, asynchronous)
+    return page_type(OPERATIONS[action]["items"], read, filters)
+
+
+def _template_name_reader(cls, name, read, asynchronous):
+    from ._template_cursor import _TOKEN_PREFIX, _cursor, _read_cursor
+
+    # Each paginator binds to the original identity, including after a failed instance request.
+    resolved = None
+    resource = cls._client.AsyncTemplate if asynchronous else cls._client.Template
+
+    def lookup(values):
+        return resource.list(team_id=values["team_id"], prefix=name,
+                             request_timeout=values["request_timeout"], api_headers=values["api_headers"])
+
+    def collect(rows, matches, team_id):
+        for row in rows:
+            if row.team_id is not UNSET and row.team_id != team_id:
+                raise CloudResponseContractError("$.templates[].teamId", row.api_metadata)
+            if row.name == name and row.template_type != "layer":
+                if not isinstance(row.template_id, str) or not row.template_id:
+                    raise CloudResponseContractError("$.templates[].templateId", row.api_metadata)
+                matches.add(row.template_id)
+                if len(matches) > 1:
+                    raise ValueError("template_name matches multiple templates in the specified Team")
+
+    def unique(matches):
+        if not matches:
+            raise ValueError("template_name did not match a visible template in the specified Team")
+        return next(iter(matches))
+
+    def resume(values):
+        token = values["next_token"]
+        if isinstance(token, str) and token.startswith(_TOKEN_PREFIX):
+            anchor, token = _read_cursor(token, values["team_id"], name, "pop")
+            return anchor, {**values, "next_token": token}
+        return None, values
+
+    def validate(item, values, anchor):
+        if item.team_id != values["team_id"] or item.template_id != anchor or item.name != name or item.template_type == "layer":
+            raise ValueError("next_token no longer identifies the requested template")
+        return anchor
+
+    def finish(page, team):
+        if isinstance(page.next_token, str) and page.next_token:
+            return replace(page, next_token=_cursor(team, name, resolved, "pop", page.next_token))
+        return page
+
+    def sync_page(values):
+        nonlocal resolved
+        anchor, values = resume(values)
+        if resolved is None:
+            if anchor is not None:
+                receipt = resource.get_info(anchor, team_id=values["team_id"], request_timeout=values["request_timeout"],
+                                            api_headers=values["api_headers"])
+                resolved = validate(receipt.template, values, anchor)
+            else:
+                pages = lookup(values)
+                matches = set()
+                while pages.has_next:
+                    collect(pages.next_items(), matches, values["team_id"])
+                resolved = unique(matches)
+        return finish(read({**values, "template_id": resolved}), values["team_id"])
+
+    async def async_page(values):
+        nonlocal resolved
+        anchor, values = resume(values)
+        if resolved is None:
+            if anchor is not None:
+                receipt = await resource.get_info(anchor, team_id=values["team_id"], request_timeout=values["request_timeout"],
+                                                  api_headers=values["api_headers"])
+                resolved = validate(receipt.template, values, anchor)
+            else:
+                pages = lookup(values)
+                matches = set()
+                while pages.has_next:
+                    collect(await pages.next_items(), matches, values["team_id"])
+                resolved = unique(matches)
+        return finish(await read({**values, "template_id": resolved}), values["team_id"])
+
+    return async_page if asynchronous else sync_page

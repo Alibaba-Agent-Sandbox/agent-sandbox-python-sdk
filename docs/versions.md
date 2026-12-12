@@ -186,22 +186,16 @@
 
 - 删除
   - **`metadata`（原选填，`dict[str, str]`）**。0.0.1 的列表合同按模板、状态和资源标签筛选。
-- 新增
-  - `resource_tags`（选填，`list[dict]`）按资源标签筛选。
-    - `tag_key`（每项必填，`str`）标签键，至少 1 个字符。
-    - `tag_value`（每项必填，`str`）标签值，可为空字符串。
 - 调整
+  - **`template_name`（选填，非空 `str`）preview 可直接按云模板名查历史实例。0.0.1 从当前 Team 的普通模板中解析唯一名称，按真实模板 ID 查询。模板已删除或有多个同名模板时无法继续按名取页。**
   - `template_id`（选填，非空 `str`）两版都可按模板 ID 筛选。preview 用 Team API Key 读取一页实例，并用 RAM 的 `sandbox:GetTemplate` 核对来源。传多规格模板成员 ID 时还需 `sandbox:ListTemplates`，可匹配同一模板其他档创建的实例。0.0.1 使用 RAM 凭据调用 `ListSandboxes`，按传入的模板 ID 过滤。
-  - `state`（选填，`list[str]`）两版都允许省略。preview 使用网关的默认范围，查询终态请显式传 `terminated`。目标 POP 合同包含可见的终态。
+  - `state`（选填，`list[str]`）两版都允许省略。preview 原生具名或标签查询默认取 running、paused，实例网关路径使用服务默认范围，查询终态请显式传 `terminated`。目标 POP 合同包含可见的终态。
   - **`next_token`（选填，非空 `str` 或 `None`）0.0.1 不保证能续用 preview 的分页游标。**
 
 出参
 
 - 新增
   - `item.pause_mode`（暂停完成后可返回，`str`）`full` 表示同时保存内存和文件系统，`filesystem` 表示仅保存文件系统。
-  - `item.resource_tags`（可缺，`list[ResourceTagInfo]`）实例的资源标签。
-    - `tag_key`（每项必返，`str`）标签键。
-    - `tag_value`（每项必返，`str`）标签值。
   - `item.created_at`（可缺，`str`）创建时间，RFC 3339 格式。
   - `item.updated_at`（可缺，`str`）更新时间，RFC 3339 格式。
   - `item.timeout`（可缺，`int`）生效的总时长，单位为秒，返回按规则调整后的值。
@@ -210,11 +204,11 @@
 - 调整
   - `item.volume_mounts`（可缺，`list[SandboxVolumeMountInfo]`）读取本次返回的挂载，每项有卷名 `name` 和目录 `path`。
   - **实际回包的扩展字段从 `item.extra_fields` 中的网关键名改为类型化属性。** 同一对象上可读 `alias`、`client_id`、`envd_version`、`account_id`、`user_id`、`memory_mb`、`disk_size_mb`、`sandbox_idle_timeout_in_seconds`、`secure`。缺失为 `UNSET`，显式空值为 `None`，原始容量单位为 MiB。
-  - `item.template_name`（可缺，`str`）preview 按 `template_id` 筛选并核实来源后，可返回模板的公开名称。0.0.1 在未指定模板 ID 时也可返回服务提供的名称。
-  - `page.max_results`（必返，`int`）preview 按 `template_id` 筛选时返回本次请求的页上限。0.0.1 每页均返回，1–100，默认 20。
+  - `item.template_name`（可缺，`str`）preview 的原生查询可返回实际云模板名，按成员 ID 确认多规格来源后可返回公开名。0.0.1 在未指定模板 ID 时也可返回服务提供的名称。
+  - `page.max_results`（必返，`int`）preview 的原生名称、标签查询可返回云端页上限，按模板 ID 的实例网关查询返回本次请求的页上限。0.0.1 每页均返回，1–100，默认 20。
   - `item.sandbox_id`（必返，`str`）两版成功时均返回实例 ID。0.0.1 的类型标注从 `str | UnsetType` 收紧为 `str`。
-  - `page.code`　`None` → `str`（必返）。
-  - `page.message`　`None` → `str`（必返）。
+  - `page.code`（业务结果码）preview 的实例网关页为 `None`，原生 POP 页可返回 `str`。0.0.1 必返 `str`。
+  - `page.message`（业务结果说明）preview 的实例网关页为 `None`，原生 POP 页可返回 `str`。0.0.1 必返 `str`。
   - `page.request_id`　`str | None` → 非空 `str`（必返）。
   - **`item.state`（必返，`str`）原先返回 `running` 或 `paused` 的过渡和失败状态，现在可返回 `pausing`、`resuming`、`pause_fail`、`resume_fail`。** SDK 也可返回后续新增的状态字符串。
   - `item.team_id`（必返，`str`）所属 Team ID。preview 可能缺失。
@@ -222,8 +216,8 @@
   - `item.auto_resume`（必返，`bool`）是否允许流量自动恢复完整暂停的实例。preview 可能缺失。
   - **`item.template_id`（可缺，`str`）preview 按多规格模板 ID 筛选并核实来源后返回默认档真实 ID。其余查询可能返回模板名。0.0.1 返回服务提供的模板 ID。**
   - `item.cpu`（可缺，`int | float`）vCPU 核数。**preview 只返回整数，0.0.1 也可返回小数。**
-  - `item.memory_size`（可缺，`int`）内存容量，单位为 MB。preview 仅在原始容量能精确换算为 32 位整数 MB 时返回。
-  - `item.disk_size`（可缺，`int`）磁盘容量，单位为 MB。preview 仅在原始容量能精确换算为 32 位整数 MB 时返回。
+  - `item.memory_size`（可缺，`int`）内存容量，单位为 MB。preview 原生 POP 直接提供 MB。其余路径仅在原始容量能精确换算为 32 位整数 MB 时返回。
+  - `item.disk_size`（可缺，`int`）磁盘容量，单位为 MB。preview 原生 POP 直接提供 MB。其余路径仅在原始容量能精确换算为 32 位整数 MB 时返回。
 
 </td>
 </tr>
