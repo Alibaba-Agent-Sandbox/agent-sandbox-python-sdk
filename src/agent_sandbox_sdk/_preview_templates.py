@@ -65,7 +65,7 @@ def _write_body(action, public, team):
     if runtime or isinstance(public.get("runtimeConfig"), dict):
         body["runtimeConfig"] = runtime
     actions = {key: build[key] for key in ("copy", "envdInject", "installStorageClients") if key in build}
-    if actions:
+    if actions or ("buildConfig" in public and not build):
         body["buildConfig"] = actions
     return body
 

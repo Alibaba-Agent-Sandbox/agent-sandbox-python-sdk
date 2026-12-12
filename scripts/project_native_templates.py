@@ -116,9 +116,6 @@ def preview_extensions(document):
         if prefix == "Create":
             # The native field description makes enabled mandatory on creation.
             copy_config["required"] = ["enabled"]
-        else:
-            # An empty patch has no specified effect on the service.
-            copy_config["minProperties"] = 1
         additions[copy_name] = copy_config
 
     # Source and destination have the same native auth, TLS and network fields.
@@ -187,7 +184,9 @@ def preview_extensions(document):
     return {"sourceSha256": SOURCE_SHA256,
             "sandboxMountSource": "https://help.aliyun.com/zh/agent-sandbox/append-mount-volume",
             "queries": queries, "schemas": additions, "paths": gateway["paths"],
-            "optionalProperties": {"OSSVolumeConfig": ["endpoint"], "AgenticBucketVolumeConfig": ["endpoint"]},
+            "optionalProperties": {"OSSVolumeConfig": ["endpoint"], "AgenticBucketVolumeConfig": ["endpoint"],
+                                   "CreateDefaultTemplateInput": ["buildConfig"], "CreateLayerTemplateInput": ["buildConfig"],
+                                   "CreateTemplateBuildConfig": ["image"]},
             "optionalTeamActions": ["CreateTemplate", "CreateApiKey", "ListApiKeys", "DescribeApiKey", "UpdateApiKey",
                                     "ResetApiKey", "DeleteApiKey", "ListVolumes", "ListSnapshots"]}
 

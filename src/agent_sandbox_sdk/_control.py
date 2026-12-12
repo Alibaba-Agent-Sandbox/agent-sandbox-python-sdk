@@ -22,7 +22,7 @@ from . import _native_schema
 from ._common import UNSET
 from ._model_base import ApiMetadata, CloudInfo
 from ._pagination import AsyncCloudPaginator, CloudPaginator
-from ._recipe import FinalTemplateRecipe, validate_template_build
+from ._recipe import FinalTemplateRecipe
 from ._schema_data import OPERATIONS, SCHEMAS, TARGET_INPUT_OVERRIDES, TARGET_OUTPUT_OVERRIDES
 from ._template_sizes import Size, cpu_count, memory_mb
 
@@ -266,8 +266,6 @@ def _validate_body_rules(action, body):
     # Requirements in the descriptions that can be decided from this request alone.
     if action in ("CreateSandbox", "UpdateSandbox"):
         _validate_sandbox_inputs(body)
-    elif action in ("CreateTemplate", "UpdateTemplate"):
-        validate_template_build(action, body)
     elif action == "AllocateSandboxL4Endpoint":
         if body["internalPort"] == 49983:
             raise ValueError("internal_port 49983 is reserved for sandbox management")

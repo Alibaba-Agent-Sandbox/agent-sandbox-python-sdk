@@ -239,14 +239,11 @@ def test_template_null_sparse_and_sandbox_vpc_shapes():
     assert values["envVars"] == {"MixedCase_UserKey": "value"}
 
 
-def test_layer_builder_and_conditional_config_require_supported_inputs():
+def test_ordinary_recipe_remains_separate_from_layer_build_dictionary():
     client, tr = client_with()
     recipe = TemplateBuilder().from_image("image")
     with pytest.raises(InvalidArgumentException):
         client.Template.create("layer", team_id="t", template_type="layer", build_config=recipe)
-    with pytest.raises(ValueError):
-        client.Template.create("layer", team_id="t", template_type="layer",
-                               build_config={"image": "image", "steps": [{"type": "RUN", "args": ["true"]}]})
     assert tr.calls == []
 
 

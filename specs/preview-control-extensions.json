@@ -114,8 +114,7 @@
           "$ref": "#/components/schemas/TemplateCopyRegistryConfig"
         }
       },
-      "additionalProperties": false,
-      "minProperties": 1
+      "additionalProperties": false
     },
     "TemplateCopyRegistryConfig": {
       "type": "object",
@@ -623,6 +622,15 @@
     ],
     "AgenticBucketVolumeConfig": [
       "endpoint"
+    ],
+    "CreateDefaultTemplateInput": [
+      "buildConfig"
+    ],
+    "CreateLayerTemplateInput": [
+      "buildConfig"
+    ],
+    "CreateTemplateBuildConfig": [
+      "image"
     ]
   },
   "optionalTeamActions": [

@@ -87,6 +87,8 @@ def test_public_signature_wire_bindings_and_requiredness(path, verb, operation, 
         expected["metadata"] = ("query", "metadata", False)
     if action == "CreateSandbox":
         expected["secure"] = ("body", "secure", False)
+    if action == "CreateTemplate":
+        expected["build_config"] = ("body", "buildConfig", False)
     if action in {"CreateTemplate", "CreateApiKey", "ListApiKeys", "DescribeApiKey", "UpdateApiKey", "ResetApiKey",
                   "DeleteApiKey", "ListVolumes", "ListSnapshots"}:
         expected["team_id"] = ("path", "teamId", False)

@@ -462,8 +462,6 @@ def test_empty_copy_and_source_registry_preconditions(session):
     templates, wire = session("Template")
     with pytest.raises(ValueError):
         run(templates.create("demo", team_id="team", build_config={"image": "img", "copy": {}}))
-    with pytest.raises(ValueError):
-        run(templates.update("tpl", team_id="team", build_config={"copy": {}}))
     with pytest.raises(ValueError, match="acr_instance_id"):
         run(templates.create("demo", team_id="team", build_config={"image": "img", "registry_type": "acree"}))
     assert wire.calls == []
