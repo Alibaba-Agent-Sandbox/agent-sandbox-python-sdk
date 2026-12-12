@@ -32,6 +32,10 @@
 入参
 
 - 删除
+  - **`mcp`（原选填，`dict[str, Any]`）原样提交 MCP 服务配置，包含显式空对象。0.0.1 创建请求未定义该参数。**
+  - **`iam.tokens`（原选填，按名称索引的 `SandboxIamTokenOptions`）的每项包含字符串 `audience` 和 `token_type`。0.0.1 仅保留托管身份配置。**
+  - **`network.https_ports`（原选填，`list[int]`）在 preview 可提交端口列表。0.0.1 创建请求未定义该字段。**
+  - **`auto_pause_memory`（原选填，`bool`）可在 preview 区分省略、显式 true 和 false。0.0.1 使用 `on_timeout` 选择到期动作。**
   - **`secure`（原选填，`bool`）和 `iam.managed_identity.oauth.jwt`（原选填，`str`）。** 目标创建合同要求返回实例访问令牌，用户断言改用 `user_assertion_ref` 引用。
   - **preview 专用的存储和角色 metadata** 使用对应的卷、网络或身份结构迁移。两版创建时均可使用 `layer_template_mounts` 挂载 Layer。
 - 新增
@@ -45,8 +49,8 @@
 - 调整
   - `template_id`、`template_name`、`snapshot_id`、`snapshot_name` 仍是四个独立的非空 `str` 参数。目标 POP 按所选参数定位来源。preview 在省略规格时直接提交原 ID，也可使用普通或带构建标签的模板名称。
   - `template_name`（选填，非空 `str`）在 preview 选择受管模板档位时需云模板读取权限。目标 POP 直接处理同一 Team 的模板名称。
-  - `on_timeout`（选填，`str`）`kill`、`pause` 以外新增 `pause_filesystem`，到期只保存文件系统。
-  - `auto_resume`（选填，`bool`）默认 `False`。传 `True` 时，preview 的 `on_timeout` 须为 `pause`。0.0.1 还可为 `kill`。搭配 `pause_filesystem` 时须省略或传 `False`。
+  - `on_timeout`（选填，`str`）两版均接受 `kill`、`pause`、`pause_filesystem`。preview 对 `pause_filesystem` 发送 `autoPause=true` 和 `autoPauseMemory=false`，与显式要求保存内存冲突。
+  - **`auto_resume`（选填，`bool`）设置为 true 时，preview 要求显式选用暂停类到期动作。0.0.1 允许 `kill` 或 `pause`，对 `pause_filesystem` 要求省略或传 false。**
   - `request_timeout`（选填，`float | None`，秒）0.0.1 还将此超时用于读取 envd 版本，读取超时最多设为 5 秒。未配置超时或设为 0 时，该步骤使用 5 秒。
 
 出参
@@ -148,6 +152,9 @@
 
 出参
 
+- 删除
+  - **`info.sandbox_domain`（可缺或空，`str | None`）、`info.network.https_ports`（可缺或空，`list[int] | None`）和 `info.network.egress_proxy` 中的 `address`、`username` 是 preview 的详情字段。0.0.1 的实例详情模型未声明这些字段。**
+
 - 新增
   - `info.template_name`（可缺，`str`）模板名称。
   - `info.pause_mode`（暂停完成后可返回，`str`）`full` 表示同时保存内存和文件系统，`filesystem` 表示仅保存文件系统。
@@ -185,23 +192,27 @@
 入参
 
 - 删除
+  - **`order`（原选填，`str`，取 `asc` 或 `desc`）与 `started_after`（原选填，`datetime | str`，ISO 8601）在 preview 随每页提交。杭州网关接受两项，实测未改变排序或排除早于给定时间的实例。0.0.1 列表未定义这两项。**
   - **`metadata`（原选填，`dict[str, str]`）**。0.0.1 的列表合同按模板、状态和资源标签筛选。
 - 调整
-  - **`template_name`（选填，非空 `str`）preview 可直接按云模板名查历史实例。0.0.1 从当前 Team 的普通模板中解析唯一名称，按真实模板 ID 查询。模板已删除或有多个同名模板时无法继续按名取页。**
-  - `template_id`（选填，非空 `str`）两版都可按模板 ID 筛选。preview 用 Team API Key 读取一页实例，并用 RAM 的 `sandbox:GetTemplate` 核对来源。传多规格模板成员 ID 时还需 `sandbox:ListTemplates`，可匹配同一模板其他档创建的实例。0.0.1 使用 RAM 凭据调用 `ListSandboxes`，按传入的模板 ID 过滤。
+  - **`template_name`（选填，非空 `str`）在 preview 按云模板名精确查询，可查历史实例。原生首个空页可在有模板读取权限时按受管模板公开名解析成员。0.0.1 按当前 Team 的唯一普通模板名称解析真实 ID，无匹配或重名会报错。两版都与 `template_id` 互斥。**
+  - `resource_tags`（选填，`list[dict]`）两版都可按标签键值筛选，也可与模板名称同传。preview 的非空标签使用 RAM 签名的区域 POP，不能与非空的实例元数据筛选同时使用。0.0.1 将标签直接传给目标 POP。
+  - `template_id`（选填，非空 `str`）preview 核实物理模板的来源，其中多规格模板按成员 ID 匹配。仅按 ID 查询时从实例网关取页，需要 Team 权限与 RAM 模板读取权限，加上资源标签后使用 RAM 签名的区域 POP。0.0.1 直接通过 RAM 按传入的模板 ID 查询。
   - `state`（选填，`list[str]`）两版都允许省略。preview 原生具名或标签查询默认取 running、paused，实例网关路径使用服务默认范围，查询终态请显式传 `terminated`。目标 POP 合同包含可见的终态。
   - **`next_token`（选填，非空 `str` 或 `None`）0.0.1 不保证能续用 preview 的分页游标。**
 
 出参
 
+- 删除
+  - **`item.sandbox_domain`（可缺或空，`str | None`）、`item.network.https_ports`（可缺或空，`list[int] | None`）及 `item.network.egress_proxy` 中的 `address` 和 `username` 在 preview 按实际响应提供。0.0.1 实例列表项未声明这些字段。**
+
 - 新增
   - `item.pause_mode`（暂停完成后可返回，`str`）`full` 表示同时保存内存和文件系统，`filesystem` 表示仅保存文件系统。
-  - `item.created_at`（可缺，`str`）创建时间，RFC 3339 格式。
-  - `item.updated_at`（可缺，`str`）更新时间，RFC 3339 格式。
   - `item.timeout`（可缺，`int`）生效的总时长，单位为秒，返回按规则调整后的值。
   - `item.idle_timeout`（可缺，`int`）显式设置的空闲时限，单位为秒。清除该设置后省略。
   - `item.paused_retention`（可缺，`int`）暂停后的保留时长，单位为秒。
 - 调整
+  - `item.resource_tags`（可缺，`list[ResourceTagInfo]`）以及 `item.created_at`、`item.updated_at`（可缺，`str`）在 preview 的区域 POP 返回这些字段时可读，0.0.1 直接读取目标 POP 的响应。
   - `item.volume_mounts`（可缺，`list[SandboxVolumeMountInfo]`）读取本次返回的挂载，每项有卷名 `name` 和目录 `path`。
   - **实际回包的扩展字段从 `item.extra_fields` 中的网关键名改为类型化属性。** 同一对象上可读 `alias`、`client_id`、`envd_version`、`account_id`、`user_id`、`memory_mb`、`disk_size_mb`、`sandbox_idle_timeout_in_seconds`、`secure`。缺失为 `UNSET`，显式空值为 `None`，原始容量单位为 MiB。
   - `item.template_name`（可缺，`str`）preview 的原生查询可返回实际云模板名，按成员 ID 确认多规格来源后可返回公开名。0.0.1 在未指定模板 ID 时也可返回服务提供的名称。
@@ -227,14 +238,16 @@
 
 入参
 
-- 调整
-  - 目标以完整有序的挂载列表更新；preview 的独立追加方法仅提交本次新增的命名卷或内联挂载。
+- 删除
+  - **`network.https_ports`（原选填，`list[int]`）在 preview 可递交到运行中实例的网络更新接口。0.0.1 的网络更新对象未定义此项。**
+
 - 新增
   - `idle_timeout`（选填，`int | None`）空闲时限，单位为秒。至少为 1，须小于有效总时长。`None` 清除显式设置，省略保留当前值。
   - `volume_mounts`（选填，`list[dict]`）完整挂载列表，1–50 项。原有项和顺序须保留，新项加在末尾，挂载路径不能重复。
     - `name`（每项必填，`str`）当前 Team 的卷名，至少 1 个字符。
     - `path`（每项必填，`str`）实例内的绝对路径。目录须唯一，不能是根目录、受保护的系统目录（如 `/bin`、`/opt`、`/var`、`/dev`）或隐藏目录。
 - 调整
+  - 0.0.1 以完整有序的挂载列表更新。preview 的独立追加方法只提交本次新增的命名卷或内联挂载。
   - **`sandbox_id`（必填，非空 `str`）0.0.1 只允许更新该 Team 中通过新版控制接口创建的运行中实例。仍可见且未终止的 preview 实例按接口约定返回 403。对于符合来源要求的暂停实例，更新 `timeout` 在 0.0.1 返回 409，preview 原可返回 404。**
   - `timeout`（选填，`int`）两版均提交原秒数。目标与 `idle_timeout` 同传时，按 POP 合同计算的有效总时长须更大。
   - `network`（选填，`dict`）preview 每次只能更新 `network` 或 `timeout` 之一。0.0.1 可与本方法的其他更新项同传。传入的网络配置整体替换现有出站配置。
@@ -294,7 +307,7 @@
 入参
 
 - 调整
-  - `memory`（选填，`bool`）两版均提交显式值。preview 网关可带请求 ID 拒绝仅保存文件系统；目标 POP 对支持的实例允许 `False`。
+  - `memory`（选填，`bool`）两版均提交显式值。杭州 preview 对二代实例的 `memory=False` 请求返回过 204，0.0.1 合同也允许此值。具体保存和恢复结果取决于实例与服务。
 
 出参
 
@@ -358,6 +371,8 @@
   - **`build_config["copy"]["acr_instance_id"]`（原选填，`str`）随复制配置移除。目标 ACR 企业版实例 ID。**
   - **`build_config["copy"]["registry_config"]`（原选填，`TemplateCopyRegistryConfig`）随复制配置移除。目标认证、TLS 和 VPC 配置。**
 - 调整
+  - **普通模板 `build_config.steps` 的步骤在 preview 可独立省略 `type`、`args`，也可传空步骤。0.0.1 每个步骤须提供类型和字符串参数数组，并按 USER、WORKDIR、ENV、RUN 的各自格式填写。非空步骤适用于 linux-amd64，归一化步骤总长度最多 16 KiB。**
+  - **`build_config` 及其中的 `image` 在 preview 可省略，动作与源镜像字段可单独提交。0.0.1 创建普通或 Layer 模板时两项均必填。Layer 的构建仅接受源镜像、仓库和 VPC 配置，运行配置 `runtime_config` 只能省略或显式置空。**
   - **`team_id`（`str`）从普通模板的选填项改为必填。preview 单次创建只需 `sandbox:CreateTemplate`，多规格创建还需 `sandbox:ListTemplates`。0.0.1 按指定 Team 创建一个模板，需 `sandbox:CreateTemplate`。**
 
 出参
@@ -481,8 +496,6 @@
 
 入参
 
-- 新增
-  - `qos`（选填，`str | None`）仅普通模板可传，须单独更新。取 `economy`、`default` 或 `performance`。`None` 恢复使用 Team 的套餐。
 - 删除
   - **`physical_only`（preview 选填，`bool`）在 0.0.1 移除。0.0.1 直接向传入的物理模板 ID 发出写请求。**
   - **`runtime_config["sandbox_config"]["generation"]`（原选填，`int`）是 preview 的运行代际写入参数。0.0.1 的创建和更新合同均省略此输入。**
@@ -496,8 +509,9 @@
   - **`build_config["copy"]["acr_instance_id"]`（原选填，`str`）随复制配置移除。目标 ACR 企业版实例 ID。**
   - **`build_config["copy"]["registry_config"]`（原选填，`TemplateCopyRegistryConfig`）随复制配置移除。目标认证、TLS 和 VPC 配置。**
   - **`build_config["os_type"]`（原选填，`str`）0.0.1 只在创建时接受操作系统类型。**
-  - **`plan`（原选填，`str`）0.0.1 移除此订阅计划字段。使用 QoS 时按目标接口选择取值。**
 - 调整
+  - **普通模板 `build_config.steps` 的步骤在 preview 可独立省略 `type`、`args`，也可传空步骤。0.0.1 每个步骤须提供类型和字符串参数数组，并按 USER、WORKDIR、ENV、RUN 的各自格式填写。非空步骤适用于 linux-amd64，归一化步骤总长度最多 16 KiB。**
+  - **`qos`（选填，`str` → `str | None`）preview 可传 `eco`、`std`、`pro`，可与运行或构建配置同时更新。0.0.1 普通模板单独更新该字段，取 `economy`、`default` 或 `performance`，传 `None` 恢复继承 Team 套餐。**
   - `template_id`（必填，`str`）preview 默认需要 `sandbox:GetTemplate` 和 `sandbox:UpdateTemplate`，操作多规格模板还需 `sandbox:ListTemplates`。指定 `physical_only=True` 对单个云模板 ID 写入时只需 `sandbox:UpdateTemplate`。0.0.1 只需 `sandbox:UpdateTemplate`，按传入的 ID 操作单个模板。 两版均提交 Layer 更新，并从服务回执读取结果。
   - `runtime_config`（选填，`dict | None`）可传 `None` 恢复整组默认配置，也可单独清除下列字段。
     - `cpu`（选填，`int | float | None`）vCPU 核数，有值时须为正整数，如 `2` 或 `2.0`。
@@ -616,16 +630,15 @@
 
 入参
 
-- 新增
-  - `qos`（选填，`str`）团队套餐，取 `economy`、`default` 或 `performance`。
-- 删除
-  - **`plan`（原选填，`str`）0.0.1 移除 eco、std、pro、ent 的订阅计划参数。迁移时按目标合同选择 QoS 值。**
+- 调整
+  - **`qos`（选填，`str`）preview 接受 `eco`、`std`、`pro`、`ent`。0.0.1 使用 `economy`、`default`、`performance`，升级时按目标套餐选值。**
+
 
 
 出参
 
 - 调整
-  - `result.team.qos`（可缺，`str`）团队套餐。preview 遇到 `eco`、`std`、`pro`、`ent` 时返回 `UNSET`。0.0.1 有值时取 `economy`、`default` 或 `performance`。
+  - `result.team.qos`（可缺，`str`）团队套餐。preview 原样返回服务给出的 `eco`、`std`、`pro` 或 `ent`。0.0.1 有值时取 `economy`、`default` 或 `performance`。
   - `result.code`　`str | None` → `str`（必返）。preview 有值时只接受 `"200"`。**0.0.1 不限定成功业务码的具体字符串。**
   - `result.message`　`str | None` → `str`（必返）。
   - `result.request_id`　`str | None` → `str`（必返）。
@@ -643,7 +656,7 @@
   - `result.team.extra_fields`（`dict[str, Any]`）可读取团队对象内额外返回的字段。preview 在此处返回 `{}`。
 
 - 调整
-  - `result.team.qos`（可缺，`str`）团队套餐。preview 遇到 `eco`、`std`、`pro`、`ent` 时返回 `UNSET`。0.0.1 有值时取 `economy`、`default` 或 `performance`。
+  - `result.team.qos`（可缺，`str`）团队套餐。preview 原样返回服务给出的 `eco`、`std`、`pro` 或 `ent`。0.0.1 有值时取 `economy`、`default` 或 `performance`。
   - `result.code`　`str | None` → `str`（必返）。preview 有值时只接受 `"200"`。**0.0.1 不限定成功业务码的具体字符串。**
   - `result.message`　`str | None` → `str`（必返）。
   - `result.request_id`　`str | None` → `str`（必返）。
@@ -656,13 +669,12 @@
 
 入参
 
-- 新增
-  - **页码 `page_number`（int，原选填）仅用于 preview 数字分页。0.0.1 使用返回的游标续页。**
-  - `qos`（选填，`str`）按团队套餐筛选，取 `economy`、`default` 或 `performance`。
 - 删除
-  - **`plan`（原选填，`str`）0.0.1 移除 eco、std、pro、ent 的订阅计划参数。迁移时按目标合同选择 QoS 值。**
+  - **`page_number`（原选填，`int`）是 preview 的独立页码参数，与 `next_token` 互斥。**
+
 - 调整
-  - `next_token`（选填，`str | None`）**升级后须使用本版返回的游标。** preview 最多支持 10,000 页。
+  - **`next_token`（选填，`str | None`）在 preview 可省略，也可直接传页号字符串 `"1"` 至 `"10000"`。0.0.1 续页时使用该版上一页返回的服务游标。**
+  - **`qos`（选填，`str`）preview 接受 `eco`、`std`、`pro`、`ent`。0.0.1 使用 `economy`、`default`、`performance`，升级时按目标套餐选值。**
 
 出参
 
@@ -671,8 +683,9 @@
   - **`pages.last_metadata.envelope_fields["pageSize"]`（`int`）每页数量。**
   - **`pages.last_metadata.envelope_fields["total"]`（`int`）总数。**
 - 调整
+  - `pages.next_token`（可缺，字符串）preview 有下一页时返回下一页号，如 `"2"`。0.0.1 返回服务游标。终页没有续页标记。
   - `page.code`（`str | None`，缺省为 `None`）preview 有值时只接受 `"200"`。**0.0.1 不限定成功业务码的具体字符串。**
-  - `item.qos`（可缺，`str`）团队套餐。preview 遇到 `eco`、`std`、`pro`、`ent` 时返回 `UNSET`。0.0.1 有值时取 `economy`、`default` 或 `performance`。
+  - `item.qos`（可缺，`str`）团队套餐。preview 原样返回服务给出的 `eco`、`std`、`pro` 或 `ent`。0.0.1 有值时取 `economy`、`default` 或 `performance`。
   - **`page.teams`（`list[TeamInfo]`）缺省时，`next_items()` 的异常由 `CloudResponseContractError` 改为 `PaginationContractError`。**
   - **`page.total`（`int`）团队总数，必返 → 可缺。**
   - `page.max_results`（`int`）每页数量上限。 **必返 → SDK 允许缺失。** 服务约定在游标分页时返回。
@@ -685,16 +698,15 @@
 
 入参
 
-- 新增
-  - `qos`（选填，`str`）团队套餐，取 `economy`、`default` 或 `performance`。
-- 删除
-  - **`plan`（原选填，`str`）0.0.1 移除 eco、std、pro、ent 的订阅计划参数。迁移时按目标合同选择 QoS 值。**
+- 调整
+  - **`qos`（选填，`str`）preview 接受 `eco`、`std`、`pro`、`ent`。0.0.1 使用 `economy`、`default`、`performance`，升级时按目标套餐选值。**
+
 
 
 出参
 
 - 调整
-  - `result.team.qos`（可缺，`str`）团队套餐。preview 遇到 `eco`、`std`、`pro`、`ent` 时返回 `UNSET`。0.0.1 有值时取 `economy`、`default` 或 `performance`。
+  - `result.team.qos`（可缺，`str`）团队套餐。preview 原样返回服务给出的 `eco`、`std`、`pro` 或 `ent`。0.0.1 有值时取 `economy`、`default` 或 `performance`。
   - `result.code`　`str | None` → `str`（必返）。preview 有值时只接受 `"200"`。**0.0.1 不限定成功业务码的具体字符串。**
   - `result.message`　`str | None` → `str`（必返）。
   - `result.request_id`　`str | None` → `str`（必返）。
@@ -727,7 +739,7 @@
 出参
 
 - 调整
-  - `result.api_key.team_qos`（可缺，`str`）所属团队的套餐。preview 遇到 `eco`、`std`、`pro`、`ent` 时返回 `UNSET`。0.0.1 有值时取 `economy`、`default` 或 `performance`。
+  - `result.api_key.team_qos`（可缺，`str`）所属团队的套餐。preview 原样返回服务给出的 `eco`、`std`、`pro` 或 `ent`。0.0.1 有值时取 `economy`、`default` 或 `performance`。
   - `result.code`　`str | None` → `str`（必返）。preview 有值时只接受 `"200"`。**0.0.1 不限定成功业务码的具体字符串。**
   - `result.message`　`str | None` → `str`（必返）。
   - `result.request_id`　`str | None` → `str`（必返）。
@@ -746,7 +758,7 @@
 出参
 
 - 调整
-  - `result.api_key.team_qos`（可缺，`str`）所属团队的套餐。preview 遇到 `eco`、`std`、`pro`、`ent` 时返回 `UNSET`。0.0.1 有值时取 `economy`、`default` 或 `performance`。
+  - `result.api_key.team_qos`（可缺，`str`）所属团队的套餐。preview 原样返回服务给出的 `eco`、`std`、`pro` 或 `ent`。0.0.1 有值时取 `economy`、`default` 或 `performance`。
   - `result.code`　`str | None` → `str`（必返）。preview 有值时只接受 `"200"`。**0.0.1 不限定成功业务码的具体字符串。**
   - `result.message`　`str | None` → `str`（必返）。
   - `result.request_id`　`str | None` → `str`（必返）。
@@ -759,11 +771,13 @@
 
 入参
 
+- 删除
+  - **`page_number`（原选填，`int`）是 preview 的独立页码参数，与 `next_token` 互斥。**
+
 - 调整
+  - **`next_token`（选填，`str | None`）在 preview 可省略，也可直接传页号字符串 `"1"` 至 `"10000"`。0.0.1 续页时使用该版上一页返回的服务游标。**
   - **`team_id`（str）从可省略改为必填，用于目标 POP 路径。**
-  - **页码 `page_number`（int，原选填）仅用于 preview 数字分页。0.0.1 使用返回的游标续页。**
   - `max_results`（选填，`int`）preview 限 1–100。0.0.1 可传有符号 32 位整数。实际返回数量由服务决定。
-  - `next_token`（选填，`str | None`）**升级后须使用本版返回的游标。** preview 最多支持 10,000 页。
 
 出参
 
@@ -772,8 +786,9 @@
   - **`pages.last_metadata.envelope_fields["pageSize"]`（`int`）每页数量。**
   - **`pages.last_metadata.envelope_fields["total"]`（`int`）总数。**
 - 调整
+  - `pages.next_token`（可缺，字符串）preview 有下一页时返回下一页号，如 `"2"`。0.0.1 返回服务游标。终页没有续页标记。
   - `page.code`（`str | None`，缺省为 `None`）preview 有值时只接受 `"200"`。**0.0.1 不限定成功业务码的具体字符串。**
-  - `item.team_qos`（可缺，`str`）所属团队的套餐。preview 遇到 `eco`、`std`、`pro`、`ent` 时返回 `UNSET`。0.0.1 有值时取 `economy`、`default` 或 `performance`。
+  - `item.team_qos`（可缺，`str`）所属团队的套餐。preview 原样返回服务给出的 `eco`、`std`、`pro` 或 `ent`。0.0.1 有值时取 `economy`、`default` 或 `performance`。
   - **`page.api_keys`（`list[ApiKeyInfo]`）缺省时，`next_items()` 的异常由 `CloudResponseContractError` 改为 `PaginationContractError`。**
   - **`page.max_results`（`int`）每页数量上限，必返 → 可缺。**
 
@@ -792,7 +807,7 @@
 出参
 
 - 调整
-  - `result.api_key.team_qos`（可缺，`str`）所属团队的套餐。preview 遇到 `eco`、`std`、`pro`、`ent` 时返回 `UNSET`。0.0.1 有值时取 `economy`、`default` 或 `performance`。
+  - `result.api_key.team_qos`（可缺，`str`）所属团队的套餐。preview 原样返回服务给出的 `eco`、`std`、`pro` 或 `ent`。0.0.1 有值时取 `economy`、`default` 或 `performance`。
   - `result.code`　`str | None` → `str`（必返）。preview 有值时只接受 `"200"`。**0.0.1 不限定成功业务码的具体字符串。**
   - `result.message`　`str | None` → `str`（必返）。
   - `result.request_id`　`str | None` → `str`（必返）。
@@ -812,7 +827,7 @@
 出参
 
 - 调整
-  - `result.api_key.team_qos`（可缺，`str`）所属团队的套餐。preview 遇到 `eco`、`std`、`pro`、`ent` 时返回 `UNSET`。0.0.1 有值时取 `economy`、`default` 或 `performance`。
+  - `result.api_key.team_qos`（可缺，`str`）所属团队的套餐。preview 原样返回服务给出的 `eco`、`std`、`pro` 或 `ent`。0.0.1 有值时取 `economy`、`default` 或 `performance`。
   - `result.code`　`str | None` → `str`（必返）。preview 有值时只接受 `"200"`。**0.0.1 不限定成功业务码的具体字符串。**
   - `result.message`　`str | None` → `str`（必返）。
   - `result.request_id`　`str | None` → `str`（必返）。
@@ -906,12 +921,14 @@
 入参
 
 - 调整
+  - **`juice_fs_volume_config`（选填）在 preview 可传空对象，或只传五个字段中的任意几项。0.0.1 选用 JuiceFS 后，`name`、`base_url`、`token`（`str`）均为必填。`remote_dir`（`str`）和 `args`（`list[str]`）仍为选填。**
   - **`oss_volume_config.endpoint` 与 `agentic_bucket_volume_config.endpoint`（str） 在对应存储配置中从可省略改为必填。**
 
 出参
 
 - 删除
-  - **JuiceFS 存储配置中的 `token`（原可缺，str）在目标合同中为只写。**
+  - **`result.volume.token`、`result.volume.domain`（原可缺或空，`str | None`）是 preview 在服务实际返回时提供的卷内容服务令牌和域名，独立于 JuiceFS 挂载配置。0.0.1 卷响应未声明这两个顶层字段。**
+  - **`result.volume.juice_fs_volume_config.token`（原可缺，`str`）在 preview 可读取服务返回的 JuiceFS 挂载令牌。0.0.1 将此字段声明为只写，未提供响应读取入口。**
 
 - 调整
   - `result.volume.oss_volume_config` 返回该配置时
@@ -936,7 +953,8 @@
 出参
 
 - 删除
-  - **JuiceFS 存储配置中的 `token`（原可缺，str）在目标合同中为只写。**
+  - **`result.volume.token`、`result.volume.domain`（原可缺或空，`str | None`）是 preview 在服务实际返回时提供的卷内容服务令牌和域名，独立于 JuiceFS 挂载配置。0.0.1 卷响应未声明这两个顶层字段。**
+  - **`result.volume.juice_fs_volume_config.token`（原可缺，`str`）在 preview 可读取服务返回的 JuiceFS 挂载令牌。0.0.1 将此字段声明为只写，未提供响应读取入口。**
 
 - 调整
   - `result.volume.oss_volume_config` 返回该配置时
@@ -966,7 +984,8 @@
 出参
 
 - 删除
-  - **JuiceFS 存储配置中的 `token`（原可缺，str）在目标合同中为只写。**
+  - **`item.token`、`item.domain`（原可缺或空，`str | None`）是 preview 在服务实际返回时提供的卷内容服务令牌和域名，独立于 JuiceFS 挂载配置。0.0.1 卷响应未声明这两个顶层字段。**
+  - **`item.juice_fs_volume_config.token`（原可缺，`str`）在 preview 可读取服务返回的 JuiceFS 挂载令牌。0.0.1 将此字段声明为只写，未提供响应读取入口。**
 
 - 调整
   - `page.code`（`str | None`，缺省为 `None`）preview 有值时只接受 `"200"`。**0.0.1 不限定成功业务码的具体字符串。**
@@ -990,6 +1009,7 @@
 入参
 
 - 调整
+  - **`juice_fs_volume_config`（选填）在 preview 可传空对象，或只传五个字段中的任意几项。0.0.1 选用 JuiceFS 后，`name`、`base_url`、`token`（`str`）均为必填。`remote_dir`（`str`）和 `args`（`list[str]`）仍为选填。**
   - **`oss_volume_config.endpoint` 与 `agentic_bucket_volume_config.endpoint`（str） 在对应存储配置中从可省略改为必填。**
   - `role`（选填，`str | None`）preview 要求与 `vpc_config` 同传具体值。0.0.1 可单独修改角色，传 `None` 清除角色。
   - `vpc_config`（选填，`dict | None`）preview 要求与 `role` 同传具体值。0.0.1 可单独修改 VPC 配置，传 `None` 清除配置。传字典时整体替换，须含以下字段。
@@ -1000,7 +1020,8 @@
 出参
 
 - 删除
-  - **JuiceFS 存储配置中的 `token`（原可缺，str）在目标合同中为只写。**
+  - **`result.volume.token`、`result.volume.domain`（原可缺或空，`str | None`）是 preview 在服务实际返回时提供的卷内容服务令牌和域名，独立于 JuiceFS 挂载配置。0.0.1 卷响应未声明这两个顶层字段。**
+  - **`result.volume.juice_fs_volume_config.token`（原可缺，`str`）在 preview 可读取服务返回的 JuiceFS 挂载令牌。0.0.1 将此字段声明为只写，未提供响应读取入口。**
 
 - 调整
   - `result.volume.oss_volume_config` 返回该配置时
@@ -1046,6 +1067,9 @@
 
 出参
 
+- 删除
+  - **`result.snapshot.names`（原可缺或空，`list[str] | None`）在 preview 可读取服务返回的完整名称数组。0.0.1 的快照模型只声明单个名称 `name`。**
+
 - 调整
   - `result.code`　`str | None` → `str`（必返）。preview 有值时只接受 `"200"`。**0.0.1 不限定成功业务码的具体字符串。**
   - `result.message`　`str | None` → `str`（必返）。
@@ -1058,6 +1082,9 @@
 <td>
 
 出参
+
+- 删除
+  - **`result.snapshot.names`（原可缺或空，`list[str] | None`）在 preview 可读取服务返回的完整名称数组。0.0.1 的快照模型只声明单个名称 `name`。**
 
 - 调整
   - `result.code`　`str | None` → `str`（必返）。preview 有值时只接受 `"200"`。**0.0.1 不限定成功业务码的具体字符串。**
@@ -1078,6 +1105,9 @@
   - `max_results`（选填，`int`）默认 20。两版 SDK 都接受 32 位整数，实际每页数量由服务决定。
 
 出参
+
+- 删除
+  - **`item.names`（原可缺或空，`list[str] | None`）在 preview 可读取服务返回的完整名称数组。0.0.1 的快照模型只声明单个名称 `name`。**
 
 - 调整
   - **`item.team_id`（`str`）必返 → 可缺。**
