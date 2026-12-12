@@ -51,8 +51,11 @@ def _pop_page(response, team, exact_name):
     if status != 200 or not isinstance(rows, list):
         raise CloudResponseContractError("$.sandboxes", meta)
     extras = {k: v for k, v in obj.items() if k not in ("code", "message", "requestId", "sandboxes", "nextToken", "maxResults")}
-    meta = replace(meta, envelope_fields=MappingProxyType(extras))
     data = {k: obj[k] for k in ("code", "message", "requestId", "nextToken", "maxResults") if k in obj}
+    if type(code) is int:
+        extras["code"] = code
+        data["code"] = str(code)
+    meta = replace(meta, envelope_fields=MappingProxyType(extras))
     common = {"sandboxID": "sandboxId", "templateID": "templateId", "teamID": "teamId",
               "snapshotID": "snapshotId", "domain": "sandboxDomain"}
     fields = models._WIRE_FIELDS["SandboxInfo"]

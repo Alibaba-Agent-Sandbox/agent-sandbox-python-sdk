@@ -299,11 +299,12 @@ def test_native_sandbox_name_and_tag_requests_are_signed_and_scoped(listener, us
     item = {"sandboxID": "i", "teamID": "t", "templateID": "old", "templateName": "demo",
             "state": "terminated", "memorySize": 256, "teamName": "test",
             "resourceTags": [{"tagKey": "purpose", "tagValue": "qa"}]}
-    reply(200, "s-1", {"sandboxes": [item], "maxResults": 2, "nextToken": "s-next"})
+    reply(200, "s-1", {"code": 200, "sandboxes": [item], "maxResults": 2, "nextToken": "s-next"})
     reply(200, "s-2", {"sandboxes": [], "maxResults": 2, "nextToken": ""})
     named = sandbox.list(team_id="t", template_name="demo", state=["running", "terminated"], resource_tags=tags, max_results=2)
     assert not captured and named.query["template_name"] == "demo" and named.limit == 2
     row, = take(named)
+    assert named.last_result.code == "200" and named.last_metadata.envelope_fields["code"] == 200
     assert (row.memory_size, row.template_id, row.template_name, row.resource_tags[0].tag_key) == (256, "old", "demo", "purpose")
     assert row.extra_fields["teamName"] == "test"
     assert named.next_token == "s-next" and take(named) == [] and named.last_metadata.request_id == "s-2"
