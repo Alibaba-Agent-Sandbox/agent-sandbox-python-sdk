@@ -84,7 +84,7 @@ def test_raw_source_commands_and_steps_reach_the_regional_service(template_wire,
     steps = [{"type": "USER", "args": ["1000:staff", "custom"]},
              {"type": "ENV", "args": ["NAME", "one\ntwo", "last"]},
              {"type": "RUN", "args": ["", "app:staff"]},
-             {"type": "WORKDIR", "args": []}]
+             {"type": "WORKDIR", "args": []}, {"type": "RUN"}, {"args": []}, {}]
     build = {"image": "source:v1", "registry_type": "acree", "acr_instance_id": "source-acr",
              "os_type": "windows-osworld", "start_command": command, "ready_command": command,
              "steps": steps, "registry_config": {"auth_config": {"user_name": "source-reader"}},

@@ -186,7 +186,7 @@ def preview_extensions(document):
             "queries": queries, "schemas": additions, "paths": gateway["paths"],
             "optionalProperties": {"OSSVolumeConfig": ["endpoint"], "AgenticBucketVolumeConfig": ["endpoint"],
                                    "CreateDefaultTemplateInput": ["buildConfig"], "CreateLayerTemplateInput": ["buildConfig"],
-                                   "CreateTemplateBuildConfig": ["image"]},
+                                   "CreateTemplateBuildConfig": ["image"], "TemplateBuildStep": ["type", "args"]},
             "optionalTeamActions": ["CreateTemplate", "CreateApiKey", "ListApiKeys", "DescribeApiKey", "UpdateApiKey",
                                     "ResetApiKey", "DeleteApiKey", "ListVolumes", "ListSnapshots"]}
 

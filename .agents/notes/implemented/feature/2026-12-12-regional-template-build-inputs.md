@@ -12,7 +12,7 @@ Apply the hosted CreateTemplate and UpdateTemplate field shapes to build diction
 
 ## API Design
 
-Both template kinds can submit the source fields and the three actions. Ordinary templates keep the SDK's second-generation default. The caller can omit the build configuration, provide source fields only, explicitly send an empty build object, or enable and disable individual actions. Creation action objects require the documented enabled flag. A source enterprise registry requires its instance ID on creation. Steps retain the named instruction types and string argument arrays. Update forwards empty action objects and rejects null for August fields with no null semantics.
+Both template kinds can submit the source fields and the three actions. Ordinary templates keep the SDK's second-generation default. The caller can omit the build configuration, provide source fields only, explicitly send an empty build object, or enable and disable individual actions. Creation action objects require the documented enabled flag. A source enterprise registry requires its instance ID on creation. When supplied, step types use the four documented instruction names and arguments are string arrays. Each step preserves omitted fields, empty arrays and input order. Update forwards empty action objects and rejects null for August fields with no null semantics.
 
 ## Alternatives considered
 

@@ -631,6 +631,10 @@
     ],
     "CreateTemplateBuildConfig": [
       "image"
+    ],
+    "TemplateBuildStep": [
+      "type",
+      "args"
     ]
   },
   "optionalTeamActions": [

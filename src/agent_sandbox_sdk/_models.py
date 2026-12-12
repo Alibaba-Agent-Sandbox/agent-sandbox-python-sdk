@@ -947,8 +947,8 @@ class TemplateBuildConfig(TypedDict, total=False):
 
 
 class TemplateBuildStepOptions(TypedDict, total=False):
-    type: Required["Literal['USER', 'WORKDIR', 'ENV', 'RUN']"]
-    args: Required['List[str]']
+    type: "Literal['USER', 'WORKDIR', 'ENV', 'RUN']"
+    args: 'List[str]'
 
 
 class TemplateBuildUpdateConfig(TypedDict, total=False):
