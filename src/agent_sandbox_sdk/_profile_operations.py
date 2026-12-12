@@ -14,6 +14,7 @@ import httpx
 from . import _models as models
 from . import _preview_templates as native_template
 from ._common import UNSET
+from ._connection_options import active
 from ._control import CloudApiError, CloudResponseContractError
 from ._transport import _CredentialLookupFailed, _MissingSigningCredential, _client_timeout
 
@@ -112,7 +113,8 @@ class _Context:
 
     async def native(self, action, options):
         backend = native_template if action in native_template.ACTIONS else self.client._current_sandboxes
-        attempts = 3 if action in ("GetTemplate", "ListTemplates", "ListSandboxes") else 1
+        read = action in ("GetTemplate", "ListTemplates", "ListSandboxes")
+        attempts = 3 if read and not active(self.client._connection_defaults).retries_explicit else 1
         deadline = self.deadline
         if deadline is None and self.read_timeout is not None:
             deadline = time.monotonic() + self.read_timeout

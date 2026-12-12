@@ -66,7 +66,7 @@ def test_current_sandbox_lifecycle_uses_only_team_key_and_actual_responses(wire,
             return await call if asynchronous else call
         wire.add(201, CONNECTED)
         sb = await result(resource.create("base", team_id=TEAM, timeout=120, metadata={"tag": "sample"},
-                         env_vars={"CASE": "value"}, network={"allow_public_traffic": False, "allow_internet_access": False}))
+                         api_headers={"X-Sandbox-Scope": "selected"}, env_vars={"CASE": "value"}, network={"allow_public_traffic": False, "allow_internet_access": False}))
         args_sent(wire.sent[-1], method="POST", path="/sandboxes", json_value={
             "templateID": "base", "timeout": 120, "metadata": {"tag": "sample"}, "envVars": {"CASE": "value"},
             "secure": True, "network": {"allowPublicTraffic": False}, "allow_internet_access": False})
@@ -79,6 +79,7 @@ def test_current_sandbox_lifecycle_uses_only_team_key_and_actual_responses(wire,
                        "clientID": "original", "newField": 7, "templateID": "base"})
         info = await result(sb.get_info(api_headers={"x-request-id": "trace"}))
         args_sent(wire.sent[-1], method="GET", path="/sandboxes/owned")
+        assert wire.sent[-1].headers["x-sandbox-scope"] == "selected"
         assert wire.sent[-1].headers["x-request-id"] == "trace"
         assert type(info) is models.SandboxInfo and info.state == "snapshot_failed" and info.team_id is UNSET
         assert (info.extra_fields, info.template_id) == ({"clientID":"original"}, "base")
@@ -660,7 +661,9 @@ def test_gateway_forwards_mcp_tokens_ports_and_filesystem_pause(wire, asynchrono
         return asyncio.run(result) if inspect.isawaitable(result) else result
 
     mcp = {"github/Owner/demo": {"installCmd": "", "Mixed_Case": [1, False, None, {"值": "雪"}]}}
-    tokens = {"work.Name-1": {"audience": "signed.example", "token_type": "JWT-SVID"}}
+    from agent_sandbox_sdk import Secret
+
+    tokens = {"work.Name-1": Secret.iam_token(audience="signed.example", token_type="JWT-SVID")}
     wire.add(201, CONNECTED, **{"x-request-id": "create-gateway"})
     sb = run(resource.create("base", team_id=TEAM, mcp=mcp, network={"https_ports": [32131, 443]},
                              iam={"tokens": tokens, "managed_identity": {"name": "role"}},
@@ -735,3 +738,19 @@ def test_gateway_preserves_explicit_pause_memory_and_rejects_conflicting_actions
     with pytest.raises(ValueError, match="auto_pause_memory=True conflicts"):
         create(on_timeout="pause_filesystem", auto_pause_memory=True)
     assert len(wire.sent) == 5
+
+@pytest.mark.parametrize("asynchronous", [False, True])
+def test_explicit_envd_version_checked_before_create_and_against_receipt(wire, asynchronous):
+    async def run():
+        cloud = client()
+        sandbox = cloud.AsyncSandbox if asynchronous else cloud.Sandbox
+        async def take(value):
+            return await value if asynchronous else value
+        with pytest.raises(ValueError, match="envd_version"):
+            await take(sandbox.create("base", team_id=TEAM, envd_version="bad input"))
+        assert not wire.sent
+        wire.add(201, {**CONNECTED, "templateID":"physical"})
+        with pytest.raises(CloudResponseContractError) as failure:
+            await take(sandbox.create("base", team_id=TEAM, envd_version="0.6.1"))
+        assert failure.value.sandbox_id=="owned" and failure.value.template_id=="physical"
+    asyncio.run(run())

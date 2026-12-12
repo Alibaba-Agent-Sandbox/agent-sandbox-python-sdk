@@ -245,3 +245,50 @@ def test_custom_pop_origin_needs_a_sandbox_endpoint(service, async_mode):
             client.Sandbox.create(template_id="template", team_id="team")
     assert error.value.operation_id == ("ConnectSandbox" if async_mode else "CreateSandbox")
     assert server.calls == []
+
+
+@pytest.mark.parametrize("async_resource", [False, True], ids=["sync", "async"])
+def test_image_and_run_helpers_match_upstream_and_reach_template_create(service, async_resource):
+    from e2b import Template as FixedTemplate
+
+    server, _, client = service
+    template = client.AsyncTemplate if async_resource else client.Template
+    native = FixedTemplate(file_context_path=".")
+    local = template()
+    images = ("debian", "ubuntu", "fedora", "alpine", "arch", "python", "node", "bun", "base")
+    for name in images:
+        for variant in ([()] if name == "base" else [(), ("chosen-tag",)]):
+            method = "from_" + name + "_image"
+            actual = getattr(local, method)(*variant)
+            fixed = getattr(native, method)(*variant)
+            assert template.to_json(actual) == FixedTemplate.to_json(fixed)
+            assert template.to_dockerfile(actual) == FixedTemplate.to_dockerfile(fixed)
+
+    def build(builder):
+        recipe = builder.from_image("registry.example/image", username="test", password="fixture")
+        recipe.remove(["/with space", "/second"], force=True, recursive=True, user="app")
+        recipe.rename("/a'b", "/new file", force=True, user="app")
+        recipe.make_dir(Path("/opt/app"), mode=0o750, user="root")
+        recipe.make_symlink("/opt/app", "/app", user="root", force=True)
+        recipe.set_user("app").set_workdir("/app").set_envs({"LANG": "C", "VALUE": "has spaces"})
+        recipe.pip_install(g=False).pip_install(["pandas", "click"])
+        recipe.npm_install(["a", "b"], g=True, dev=True).npm_install()
+        recipe.bun_install("c", dev=True).bun_install(g=True)
+        recipe.apt_install("git", no_install_recommends=True, fix_missing=True)
+        recipe.git_clone("https://repo.example/path", Path("/app/src"), branch="release branch", depth=2, user="app")
+        return recipe.set_start_cmd("serve", "test -f /ready")
+
+    ours = build(local)
+    reference = build(FixedTemplate(file_context_path="."))
+    rendered = template.to_json(ours)
+    assert rendered == FixedTemplate.to_json(reference)
+    assert template.to_dockerfile(ours) == FixedTemplate.to_dockerfile(reference)
+    assert server.calls == []
+    result = template.create("helpers", team_id="team", build_config=ours)
+    result = asyncio.run(result) if async_resource else result
+    assert result.template.template_id == "tpl"
+    signed = server.calls[0][2]["runtimeConfig"]["sandboxConfig"]
+    expected = json.loads(rendered)
+    assert signed["steps"] == [{"type": item["type"], "args": item["args"]} for item in expected["steps"]]
+    assert signed["image"] == expected["fromImage"]
+    assert (signed["startCommand"], signed["readyCommand"]) == (expected["startCmd"], expected["readyCmd"])

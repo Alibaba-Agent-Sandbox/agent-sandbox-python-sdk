@@ -140,7 +140,7 @@ for p in info.profiles:
 
 按创建回执或错误中的原 ID，在同一地域和 Team 的控制台或原生 POP `GetTemplate` 查询每个云模板。缺档时，SDK 的 `Template.get_info` 会返回整体失败。若缺少创建 ID 但取得了 `creation_marker`，用原生 `ListTemplates` 按标签 `abx-profile-set` 找到本次创建的候选，再核对云名和规格。列表暂未查到时稍后再查。只有能确认归属的资源才可单独清理。[控制台管理云模板](https://help.aliyun.com/zh/agent-sandbox/console-management-custom-templates)
 
-每个写请求只发一次。读取模板详情、模板列表或按模板筛选实例时，遇到 HTTP 429、502、503、504 或临时网络错误，各读请求最多发送三次。第二、三次分别等待 1 秒、2 秒，服务要求更长的 `Retry-After` 时按其等待。超过本次期限即停止。
+每个写请求只发一次。省略 `retries` 时，读取模板详情、模板列表或按模板筛选实例时，遇到 HTTP 429、502、503、504 或临时网络错误，各读请求最多发送三次。第二、三次分别等待 1 秒、2 秒，服务要求更长的 `Retry-After` 时按其等待。超过本次期限即停止。显式设置 `retries` 时，每个读取请求按该次数处理带有效 `Retry-After` 的 429，传 0 取消这些重试。[设置客户端默认值和单次覆盖](client-options.md#设置客户端默认值和单次覆盖)
 
 ## RAM 权限
 

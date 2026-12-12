@@ -14,7 +14,8 @@ from e2b.retry import AsyncRetryableTransport, RetryableTransport
 
 from ._common import UNSET as SDK_UNSET
 from ._control import _metadata
-from ._proxy import ForwardProxyTransport, is_forward_proxy
+from ._connection_options import ConnectionOptions, log_response
+from ._proxy import DIRECT_CONNECTION, ForwardProxyTransport, is_forward_proxy
 
 
 class _MetricsTransport(httpx.BaseTransport, httpx.AsyncBaseTransport):
@@ -48,6 +49,7 @@ def _raise_metrics_error(sandbox_id, response):
     error.message = message
     error.request_id = meta.request_id
     error.headers = meta.headers
+    error.header_values = meta.header_values
     error.raw_code = body.get("code", body.get("Code", SDK_UNSET))
     error.code = str(error.raw_code) if type(error.raw_code) in (int, float) else error.raw_code
     error.details = body.get("details", body.get("Details", SDK_UNSET))
@@ -59,11 +61,20 @@ def _scoped_client(scope, params, sandbox_id, *, asynchronous):
     raw = None
     if scope is not None:
         raw = scope.get_async_httpx_client() if asynchronous else scope.get_httpx_client()
+    params = params.copy()
+    debug = params.pop("_sdk_debug", False)
+    diagnostics = ConnectionOptions(debug=debug, logger=params.get("logger"))
+    if debug:
+        # The upstream logger includes the instance ID and query string.
+        params["logger"] = None
     config = ConnectionConfig(**params)
     timeout = params.get("request_timeout")
     # Set the effective limits before E2B calculates its 429 retry deadline.
     limit = raw.timeout if raw is not None and timeout is None else httpx.Timeout(config.request_timeout)
-    if is_forward_proxy(config.proxy, config.api_url):
+    if config.proxy == "":
+        from e2b.api import client_async, client_sync
+        transport = (client_async if asynchronous else client_sync).get_httpx_transport(DIRECT_CONNECTION)
+    elif is_forward_proxy(config.proxy, config.api_url):
         transport = ForwardProxyTransport(config)
     elif raw is None or config.proxy is not None:
         transport = get_async_transport(config) if asynchronous else get_transport(config)
@@ -87,6 +98,8 @@ def _scoped_client(scope, params, sandbox_id, *, asynchronous):
             client.event_hooks["response"].append(receive)
 
         async def check_status(response):
+            if debug:
+                log_response(diagnostics, response)
             if not response.is_success:
                 await response.aread()
                 _raise_metrics_error(sandbox_id, response)
@@ -102,6 +115,8 @@ def _scoped_client(scope, params, sandbox_id, *, asynchronous):
         client.event_hooks["response"].append(raw.cookies.extract_cookies)
 
     def check_status(response):
+        if debug:
+            log_response(diagnostics, response)
         if not response.is_success:
             response.read()
             _raise_metrics_error(sandbox_id, response)

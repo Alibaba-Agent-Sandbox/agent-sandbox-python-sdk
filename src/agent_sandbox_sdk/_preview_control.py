@@ -10,8 +10,9 @@ from urllib.parse import urlencode
 import httpx
 
 from . import _models as models
+from . import _team_key_resources as resources
 from ._common import UNSET
-from ._control import CloudApiError, CloudResponseContractError, _metadata, _snake, preview_model
+from ._control import CloudResponseContractError, _metadata, _service_error, _snake, preview_model
 from ._data import _REGIONAL_DOMAIN, _header_text
 from ._preview_keys import PreviewTeamKeys
 from ._connection_options import active, http_options, send_control, send_control_async
@@ -287,10 +288,9 @@ class CurrentSandboxApi:
     def __init__(self, owner, pop_endpoint, endpoint, api_key, team_id, create_if_missing):
         cloud = _endpoint_url(pop_endpoint)
         match = re.fullmatch(r"sandbox\.([a-z0-9-]+)\.aliyuncs\.com", cloud.host)
-        if endpoint is None and match and cloud.scheme == "https" and cloud.port is None:
-            endpoint = f"https://api.{match[1]}.e2b.fc.aliyuncs.com"
         self._connection_defaults = owner._connection_defaults
         self._transport = owner._transport
+        self._owner = owner
         self.endpoint = _endpoint_url(endpoint) if endpoint is not None else None
         self._region = None
         if self.endpoint is not None and self.endpoint.scheme == "https" and self.endpoint.port is None:
@@ -312,15 +312,16 @@ class CurrentSandboxApi:
         self._keys = PreviewTeamKeys(owner, create_if_missing=create_if_missing)
 
     def handles(self, action):
-        return action in _ACTIONS
+        return action in _ACTIONS or (self._owner._use_team_key_resources and action in resources.SNAPSHOTS)
 
     def _prepare(self, action, options):
         if self.endpoint is None:
             raise PreviewUnsupportedError(action, "set sandbox_endpoint for the current Team-key service with a custom POP origin")
-        team = options["path"]["teamId"]
+        team = options["path"].get("teamId", self._team_id)
         if self._key is not None and team != self._team_id:
             raise ValueError("team_id differs from the configured api_key_team_id")
-        method, path, query, body = _request(action, options["path"], options["query"], options["body"])
+        builder = resources.request if action in resources.SNAPSHOTS or action in resources.CATALOGS else _request
+        method, path, query, body = builder(action, options["path"], options["query"], options["body"])
         headers = _headers(options["headers"])
         if any(k.startswith(("x-acs-", "e2b-")) for k in headers):
             raise ValueError("POP and E2B credential or routing headers cannot be set on current Sandbox calls")
@@ -337,12 +338,15 @@ class CurrentSandboxApi:
             prepared = httpx.Request(**request)
             client = self._transport._configured_client(prepared, limit)
             if client is not None:
-                return _result(client.send(prepared, auth=None, follow_redirects=False))
+                return self._transport._configured_result(client.send(prepared, auth=None, follow_redirects=False))
             with httpx.Client(timeout=_client_timeout(limit), follow_redirects=False,
                     **http_options(self._connection_defaults)) as client:
-                return _result(client.send(prepared))
+                return self._transport._direct_result(client.send(prepared))
 
-        response = send_control(action, options["request_timeout"], send)
+        response = send_control(
+            action, options["request_timeout"], send, method=request["method"], settings=self._connection_defaults,
+            retry_window=self._transport._retry_window(self.endpoint, options["request_timeout"]),
+        )
         return self._finish(cls, action, options, response)
 
     async def call_async(self, cls, action, options):
@@ -355,12 +359,15 @@ class CurrentSandboxApi:
             prepared = httpx.Request(**request)
             client = self._transport._configured_client(prepared, limit, asynchronous=True)
             if client is not None:
-                return _result(await client.send(prepared, auth=None, follow_redirects=False))
+                return self._transport._configured_result(await client.send(prepared, auth=None, follow_redirects=False))
             async with httpx.AsyncClient(timeout=_client_timeout(limit), follow_redirects=False,
                     **http_options(self._connection_defaults, asynchronous=True)) as client:
-                return _result(await client.send(prepared))
+                return self._transport._direct_result(await client.send(prepared), asynchronous=True)
 
-        response = await send_control_async(action, options["request_timeout"], send)
+        response = await send_control_async(
+            action, options["request_timeout"], send, method=request["method"], settings=self._connection_defaults,
+            retry_window=self._transport._retry_window(self.endpoint, options["request_timeout"], asynchronous=True),
+        )
         return self._finish(cls, action, options, response)
 
     def _finish(self, cls, action, options, response):
@@ -369,9 +376,9 @@ class CurrentSandboxApi:
         meta = _metadata(status, headers, payload)
         if not 200 <= status < 300:
             error = payload if isinstance(payload, dict) else {}
-            raise CloudApiError(status_code=status, code=error.get("code", UNSET),
-                                message=error.get("message", ""), request_id=meta.request_id, headers=headers,
-                                details=error.get("details", UNSET), access_denied_detail=error.get("accessDeniedDetail", UNSET))
+            raise _service_error(status, headers, error, meta)
+        if action in resources.SNAPSHOTS or action in resources.CATALOGS:
+            return resources.result(action, status, headers, payload, meta)
         if action in ("CreateSandbox", "ConnectSandbox"):
             if status not in (200, 201):
                 raise CloudResponseContractError("$.status", meta)
@@ -385,7 +392,8 @@ class CurrentSandboxApi:
                 fields = _sandbox_fields(payload, meta, expected_id=requested_id,
                                          team=path["teamId"], connection=True, require_envd_auth=require_envd_auth)
                 version = payload.get("envdVersion")
-                if not _header_text(version):
+                expected_version = options.get("expected_envd_version")
+                if not _header_text(version) or (expected_version and expected_version != version):
                     raise CloudResponseContractError("$.envdVersion", meta)
                 receipt = {"sandbox": fields}
                 for name in ("code", "message"):

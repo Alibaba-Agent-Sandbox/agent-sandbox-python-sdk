@@ -6,10 +6,12 @@ from contextlib import contextmanager
 from contextvars import ContextVar
 from dataclasses import dataclass, field, replace
 from logging import Logger
+import logging
 import time
 
 import httpx
 from e2b.retry import parse_retry_after, resolve_max_retries
+from packaging.version import InvalidVersion, Version
 
 
 @dataclass(frozen=True, repr=False)
@@ -18,7 +20,9 @@ class ConnectionOptions:
     api_headers: dict[str, str] = field(default_factory=dict)
     proxy: str | None = None
     logger: Logger | None = None
+    debug: bool = False
     retries: int = 0
+    retries_explicit: bool = False
     envd_url: str | None = None
     envd_direct_url: str | None = None
     envd_version: str | None = None
@@ -29,10 +33,18 @@ class ConnectionOptions:
         from ._transport import _client_timeout, _headers
 
         changes = {key: values[key] for key in (
-            "request_timeout", "proxy", "logger", "retries", "envd_url", "envd_direct_url", "envd_version"
+            "request_timeout", "proxy", "logger", "debug", "retries", "envd_url", "envd_direct_url", "envd_version"
         ) if values.get(key) is not None}
+        if "debug" in changes and not isinstance(changes["debug"], bool):
+            raise ValueError("debug must be a bool")
         if "retries" in changes:
             resolve_max_retries(changes["retries"])
+            changes["retries_explicit"] = True
+        if changes.get("envd_version"):
+            try:
+                Version(changes["envd_version"])
+            except (InvalidVersion, TypeError):
+                raise ValueError("envd_version must be a valid version") from None
         if "request_timeout" in changes:
             _client_timeout(changes["request_timeout"])
         for key in ("envd_url", "envd_direct_url"):
@@ -54,6 +66,16 @@ def active(default=None):
     if scope is not None and (default is None or default is scope[0]):
         return scope[1]
     return default or ConnectionOptions()
+
+
+@contextmanager
+def bound_control(client, options):
+    """Keep per-instance defaults active for the duration of a control call."""
+    token = _active.set((client._connection_defaults, options))
+    try:
+        yield
+    finally:
+        _active.reset(token)
 
 
 @contextmanager
@@ -85,12 +107,14 @@ def call_options(client, arguments):
 def http_options(default=None, *, asynchronous=False):
     settings = active(default)
     kwargs = {}
-    if settings.proxy is not None:
+    if settings.proxy == "":
+        kwargs["trust_env"] = False
+        kwargs["verify"] = httpx.create_ssl_context(trust_env=True)
+    elif settings.proxy is not None:
         kwargs["proxy"] = settings.proxy
-    if settings.logger is not None:
+    if settings.logger is not None or settings.debug:
         def received(response):
-            settings.logger.debug("%s %s returned HTTP %s", response.request.method,
-                                  response.request.url.host, response.status_code)
+            log_response(settings, response)
 
         async def received_async(response):
             received(response)
@@ -99,10 +123,25 @@ def http_options(default=None, *, asynchronous=False):
     return kwargs
 
 
-class _ConnectRetry:
-    def __init__(self, action, timeout):
-        self.remaining = active().retries if action == "ConnectSandbox" else 0
-        self.deadline = time.monotonic() + (10 if timeout is None else timeout or 60)
+def log_response(settings, response):
+    log_http(settings, response.request.method, response.request.url.host, response.status_code)
+
+
+def log_http(settings, method, host, status):
+    logger = settings.logger
+    if settings.debug:
+        # Explicit diagnostics should work before the application configures logging.
+        (logger or logging.getLogger("agent_sandbox_sdk.http")).warning(
+            "%s %s returned HTTP %s", method, host, status)
+    elif logger is not None:
+        logger.debug("%s %s returned HTTP %s", method, host, status)
+
+
+class _ControlRetry:
+    def __init__(self, eligible, timeout, settings, retry_window):
+        self.remaining = active(settings).retries if eligible else 0
+        window = retry_window if retry_window is not None else (10 if timeout is None else timeout or 60)
+        self.deadline = time.monotonic() + window
 
     def delay(self, response):
         status, headers, _ = response
@@ -115,19 +154,25 @@ class _ConnectRetry:
         return delay
 
 
-def send_control(action, timeout, send):
-    retry = _ConnectRetry(action, timeout)
+def send_control(action, timeout, send, *, method=None, settings=None, retry_window=None):
+    retry = _ControlRetry(method == "GET" or action == "ConnectSandbox", timeout, settings, retry_window)
     response = send(timeout)
     while (delay := retry.delay(response)) is not None:
         time.sleep(delay)
-        response = send(max(0.000001, retry.deadline - time.monotonic()))
+        remaining = retry.deadline - time.monotonic()
+        if remaining <= 0:
+            break
+        response = send(remaining)
     return response
 
 
-async def send_control_async(action, timeout, send):
-    retry = _ConnectRetry(action, timeout)
+async def send_control_async(action, timeout, send, *, method=None, settings=None, retry_window=None):
+    retry = _ControlRetry(method == "GET" or action == "ConnectSandbox", timeout, settings, retry_window)
     response = await send(timeout)
     while (delay := retry.delay(response)) is not None:
         await asyncio.sleep(delay)
-        response = await send(max(0.000001, retry.deadline - time.monotonic()))
+        remaining = retry.deadline - time.monotonic()
+        if remaining <= 0:
+            break
+        response = await send(remaining)
     return response

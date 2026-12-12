@@ -6,7 +6,7 @@ import ast
 import re
 from pathlib import Path
 
-from check_user_guide_parity import guide_files, normalize, resources, sections
+from check_user_guide_parity import guide_files, normalize, python_control_methods, resources, sections
 
 # These declared controls have no corresponding operation/parameter on the current service.
 # Preview guide tables list inputs a user can actually send. The target edition accepts these fields.
@@ -25,9 +25,13 @@ PLURALS = {'apikey':'apikeys','quota':'quotas','sandbox':'sandboxes','snapshot':
 
 
 def model_fields(python):
-    model = ast.parse((python / 'src/agent_sandbox_sdk/_models.py').read_text())
+    src = python / 'src/agent_sandbox_sdk'
+    nodes = ast.parse((src / '_models.py').read_text()).body
+    catalog = src / '_team_key_resources.py'
+    if catalog.exists():
+        nodes.extend(ast.parse(catalog.read_text()).body)
     classes = {}
-    for cls in model.body:
+    for cls in nodes:
         if not isinstance(cls, ast.ClassDef):
             continue
         if not any(isinstance(base, ast.Name) and base.id == 'CloudInfo' for base in cls.bases):
@@ -36,7 +40,7 @@ def model_fields(python):
                 continue
         fields = {}
         for node in cls.body:
-            if not isinstance(node, ast.AnnAssign) or not isinstance(node.target, ast.Name):
+            if not isinstance(node, ast.AnnAssign) or not isinstance(node.target, ast.Name) or node.target.id == 'api_metadata':
                 continue
             annotation = node.annotation
             hint = str(annotation.value) if isinstance(annotation, ast.Constant) else ast.unparse(annotation)
@@ -46,20 +50,14 @@ def model_fields(python):
 
 
 def declared(python):
-    module = ast.parse((python / 'src/agent_sandbox_sdk/_resources.py').read_text())
     owners = {}
-    for cls in module.body:
-        if not isinstance(cls, ast.ClassDef) or cls.name.startswith('Async'):
-            continue
-        for fn in cls.body:
-            if not isinstance(fn, ast.FunctionDef) or fn.name.startswith('_'):
-                continue
-            args = {a.arg for a in (*fn.args.posonlyargs, *fn.args.args, *fn.args.kwonlyargs)} - {'cls', 'self'}
-            result = fn.returns
-            if isinstance(result, ast.Subscript) and isinstance(result.slice, ast.Tuple):
-                result = result.slice.elts[-1]  # CloudPaginator[Item, Page]
-            name = ast.unparse(result)
-            owners[normalize(f'{cls.name}.{fn.name}')] = (args, 'SandboxConnectionResult' if name == 'Self' else name)
+    for method, fn in python_control_methods(python):
+        args = {a.arg for a in (*fn.args.posonlyargs, *fn.args.args, *fn.args.kwonlyargs)} - {'cls', 'self'}
+        result = fn.returns
+        if isinstance(result, ast.Subscript) and isinstance(result.slice, ast.Tuple):
+            result = result.slice.elts[-1]  # CloudPaginator[Item, Page]
+        name = ast.unparse(result)
+        owners[method] = (args, 'SandboxConnectionResult' if name == 'Self' else name)
     return owners
 
 
@@ -100,6 +98,8 @@ def response_path(value, method, language):
             segments[0] = 'sandbox'
         elif segments[:1] == ['item']:
             segments[0] = PLURALS[method.split('.')[0]]
+    elif segments[:1] == ['page']:
+        segments = segments[1:]
     if not segments or segments[0] in {'apimetadata','responsemetadata'}:
         return None  # The paired guide check also verifies each operation's actual RequestID path.
     return '.'.join(segments)
@@ -147,7 +147,8 @@ def compare(python, go):
             documented = set(conditions[language])
             expected = {normalize(v) for v in expected}
             missing = expected - documented
-            extra = documented - expected - {normalize(v) for v in TRANSPORT}
+            client_options = TRANSPORT | ({'ctx'} if language == 'go' else set())
+            extra = documented - expected - {normalize(v) for v in client_options}
             if missing or extra:
                 errors.append(f'{language} {method} input rows missing {sorted(missing)}, extra {sorted(extra)}')
             response_conditions[language] = {

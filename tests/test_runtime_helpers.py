@@ -12,6 +12,39 @@ from agent_sandbox_sdk import AgentSandbox, EntryInfo, ReadyCmd, WriteInfo
 from agent_sandbox_sdk.models import ApiMetadata, SandboxConnectionInfo, SandboxConnectionResult
 
 
+def test_secret_placeholders_and_token_declarations():
+    from agent_sandbox_sdk import Secret
+    from e2b.exceptions import InvalidArgumentException
+
+    assert Secret.fill("development.reader") == "${e2b.secrets.development.reader}"
+    assert Secret.iam_token(audience="app/a", token_type="custom") == {
+        "audience":"app/a", "token_type":"custom",
+    }
+    for name in ("", "{key}", "bad\n", "bad\u009f"):
+        with pytest.raises(InvalidArgumentException):
+            Secret.fill(name)
+
+
+def test_ready_commands_and_signature_through_package():
+    from agent_sandbox_sdk import (
+        get_signature, wait_for_file, wait_for_port, wait_for_process, wait_for_timeout, wait_for_url,
+    )
+    base = AgentSandbox(endpoint="https://sandbox.example.test").Template().from_image("image")
+    for command, expected in (
+        (wait_for_file("/data/ready"), "[ -f /data/ready ]"),
+        (wait_for_port(8080), '[ -n "$(ss -Htuln sport = :8080)" ]'),
+        (wait_for_process("worker server"), "pgrep 'worker server' > /dev/null"),
+        (wait_for_timeout(2500), "sleep 2"),
+        (wait_for_url("http://localhost:8080/ready", 204), 'curl -s -o /dev/null -w "%{http_code}" http://localhost:8080/ready | grep -q "204"'),
+    ):
+        assert command.get_cmd() == base.set_ready_cmd(command)._to_config()["ready_command"] == expected
+    assert get_signature("/reports/a b", "read", None, "unit-token") == {
+        "signature": "v1_275Y9lFLPvtwGmbOMXjcai/X8FBDa7pNodp6+qgeiNU", "expiration": None,
+    }
+    with pytest.raises(ValueError):
+        get_signature("/reports/a b", "read", None, None)
+
+
 @pytest.fixture
 def http_endpoint():
     calls = []

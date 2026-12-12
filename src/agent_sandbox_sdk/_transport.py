@@ -20,12 +20,13 @@ from alibabacloud_tea_openapi.utils import Utils
 from darabonba.request import DaraRequest
 
 from ._common import UNSET
-from ._connection_options import http_options, send_control, send_control_async
+from ._connection_options import active, http_options, log_response, send_control, send_control_async
 from ._schema_data import OPERATIONS as PUBLIC_OPERATIONS
 from ._native_schema import OPERATIONS
 
 
 _API_VERSION = "2026-08-20"
+_TEAM_KEY_ONLY = object()
 _ALGORITHM = "ACS3-HMAC-SHA256"
 _DEFAULT_TIMEOUT = httpx.Timeout(10.0, connect=5.0)
 _HEADER_NAME = re.compile(r"[!#$%&'*+.^_`|~0-9A-Za-z-]+")
@@ -209,7 +210,7 @@ def _result(response: httpx.Response) -> tuple[int, dict[str, str], Any]:
             # Preserve status and headers for non-JSON gateway errors. The public
             # decoder rejects non-JSON successful envelopes as a contract error.
             payload = response.content
-    return response.status_code, dict(response.headers), payload
+    return response.status_code, response.headers, payload
 
 
 class Transport:
@@ -219,14 +220,20 @@ class Transport:
         self._endpoint = _endpoint_url(endpoint)
         self._credential = CredentialClient() if credential is None else credential
 
-    def _prepare(self, operation_id, path, query, body, headers):
-        operation = PUBLIC_OPERATIONS.get(operation_id, {})
+    def _operation(self, operation_id):
         if operation_id == "ListSandboxes":
-            # Observed regional POP route for template names and resource tags.
-            operation = {"method": "GET", "path": "/pop/2026-08-20/sandboxes"}
-        elif not operation.get("api_version"):
+            return {"method": "GET", "path": "/pop/2026-08-20/sandboxes"}
+        operation = PUBLIC_OPERATIONS.get(operation_id, {})
+        if operation.get("api_version"):
+            return operation
+        return OPERATIONS[operation_id]
+
+    def _prepare(self, operation_id, path, query, body, headers):
+        if self._credential is _TEAM_KEY_ONLY:
+            raise _MissingSigningCredential(f"{operation_id} requires RAM credentials; pass credential to with_options")
+        operation = self._operation(operation_id)
+        if operation_id != "ListSandboxes" and not operation.get("api_version"):
             from ._control import validate_native_request
-            operation = OPERATIONS[operation_id]
             validate_native_request(operation_id, path, query, body)
         pathname = operation["path"].format_map({k: _path_segment(v) for k, v in path.items()})
         query_params = _query_params(query)
@@ -242,8 +249,28 @@ class Transport:
 
     def _configured_client(self, request, limit, *, asynchronous=False):
         if self.api_client is not None:
-            return self.api_client._prepare(request, limit, asynchronous=asynchronous)
+            client = self.api_client._prepare(request, limit, asynchronous=asynchronous)
+            if active(self.connection_options).proxy is None:
+                return client
         return None
+
+    def _retry_window(self, origin, timeout, *, asynchronous=False):
+        if (timeout is not None or not active(self.connection_options).retries
+                or self.api_client is None or not self.api_client._matches(origin)):
+            return None
+        limits = self.api_client._get(asynchronous).timeout.as_dict().values()
+        return min((limit for limit in limits if limit is not None), default=60.0)
+
+    def _direct_result(self, response, *, asynchronous=False):
+        if self.api_client is not None and self.api_client._matches(response.request.url):
+            # The proxy override owns the connection. The originating API client's
+            # session still receives same-origin Set-Cookie updates.
+            self.api_client._get(asynchronous).cookies.extract_cookies(response)
+        return _result(response)
+
+    def _configured_result(self, response):
+        log_response(active(self.connection_options), response)
+        return _result(response)
 
     def request(self, operation_id, *, path, query, body, headers, request_timeout):
         def send(limit):
@@ -255,11 +282,14 @@ class Transport:
                     credential = self._credential.get_credential()
                 _authorize(request, query_params, credential)
             if client is not None:
-                return _result(client.send(request, auth=None, follow_redirects=False))
+                return self._configured_result(client.send(request, auth=None, follow_redirects=False))
             with httpx.Client(timeout=timeout, follow_redirects=False, **http_options(self.connection_options)) as client:
-                return _result(client.send(request))
+                return self._direct_result(client.send(request))
 
-        return send_control(operation_id, request_timeout, send)
+        return send_control(
+            operation_id, request_timeout, send, method=self._operation(operation_id)["method"],
+            settings=self.connection_options, retry_window=self._retry_window(self._endpoint, request_timeout),
+        )
 
     async def request_async(self, operation_id, *, path, query, body, headers, request_timeout):
         async def send(limit):
@@ -274,6 +304,10 @@ class Transport:
                     _authorize(request, query_params, credential)
                     if client is None:
                         client = await stack.enter_async_context(httpx.AsyncClient(timeout=timeout, follow_redirects=False, **http_options(self.connection_options, asynchronous=True)))
-                return _result(await client.send(request, **send_options))
+                response = await client.send(request, **send_options)
+                return self._configured_result(response) if send_options else self._direct_result(response, asynchronous=True)
 
-        return await send_control_async(operation_id, request_timeout, send)
+        return await send_control_async(
+            operation_id, request_timeout, send, method=self._operation(operation_id)["method"],
+            settings=self.connection_options, retry_window=self._retry_window(self._endpoint, request_timeout, asynchronous=True),
+        )

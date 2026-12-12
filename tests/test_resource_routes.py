@@ -238,7 +238,10 @@ def test_contract_cases_cover_the_public_cloud_methods_and_instance_bindings(gat
     assert len(expected) == len(CASES) == len(CASES_BY_ACTION)
     expected_bound = {CASES_BY_ACTION[action]["resource_method"].split(".")[1] for action in INSTANCE_OPERATIONS}
     helpers = {"Sandbox": {"is_running", "get_host", "download_url", "upload_url",
-                         "get_mcp_url", "get_mcp_token", "get_metrics"}, "Template": {"from_image"}}
+                         "get_mcp_url", "get_mcp_token", "get_metrics", "with_options"}, "Template": {
+                     "list_available", "from_image", "from_debian_image", "from_ubuntu_image", "from_fedora_image",
+                     "from_alpine_image", "from_arch_image", "from_python_image", "from_node_image", "from_bun_image",
+                     "from_base_image", "to_json", "to_dockerfile"}, "Volume": {"list_available"}}
     for prefix in ("", "Async"):
         actual = set()
         for name, cls in vars(client).items():

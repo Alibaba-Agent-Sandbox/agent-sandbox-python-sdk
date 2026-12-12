@@ -338,6 +338,11 @@ def compile_sdk(contract):
             original[name] = schema
     for name, optional in extensions["optionalProperties"].items():
         original[name]["required"] = [key for key in original[name]["required"] if key not in optional]
+    # The production volume operations receive the supplied backend configuration
+    # and report unusable combinations in their own error response.
+    for volume_operation in ("CreateVolumeInput", "UpdateVolumeInput"):
+        original[volume_operation].pop("oneOf", None)
+        original[volume_operation].pop("minProperties", None)
     # The hosted gateway receives independent lifecycle flags.
     original["CreateSandboxRequest"].pop("not")
     # The regional update accepts QoS in the same patch as runtime or build fields.
@@ -534,7 +539,10 @@ def resource_module(classes, operations):
     type_names = set()
     lines = []
     for name, calls in classes.items():
-        lines.extend(["", "", f"class {name}:"])
+        catalog = {"Template": "AvailableTemplates", "Volume": "AvailableVolumes",
+                   "AsyncTemplate": "AsyncAvailableTemplates", "AsyncVolume": "AsyncAvailableVolumes"}.get(name)
+        bases = f"({catalog})" if catalog else ""
+        lines.extend(["", "", f"class {name}{bases}:"])
         for index, (action, fn) in enumerate(calls):
             if index:
                 lines.append("")
@@ -567,7 +575,7 @@ def resource_module(classes, operations):
         "from typing_extensions import Self\n\nfrom ._common import UNSET, UnsetType\n"
         "from ._control import invoke, invoke_async, paginator\n"
         "from ._pagination import AsyncCloudPaginator, CloudPaginator\n"
-        "from ._recipe import FinalTemplateRecipe\nfrom ._models import (\n"
+        "from ._recipe import FinalTemplateRecipe\nfrom ._team_key_resources import AvailableTemplates, AsyncAvailableTemplates, AvailableVolumes, AsyncAvailableVolumes\nfrom ._models import (\n"
     )
     imports = "".join(f"    {name},\n" for name in sorted(type_names - base_types))
     mapping = "\n".join(f'    "{name}": {name},' for name in classes)

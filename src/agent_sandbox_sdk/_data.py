@@ -11,7 +11,8 @@ from urllib.parse import urlsplit
 from e2b import AsyncSandbox as NativeAsyncSandbox
 from e2b import Sandbox as NativeSandbox
 from e2b.api import envd_pool_shard, proxy_to_config
-from e2b.connection_config import ConnectionConfig
+from e2b.api import client_async, client_sync
+from e2b.connection_config import READ_TIMEOUT, ConnectionConfig
 from e2b.envd import client_async as async_rpc
 from e2b.envd import client_sync as sync_rpc
 from e2b.sandbox_async.commands.command import Commands as AsyncCommands
@@ -23,9 +24,10 @@ from e2b.sandbox_sync.filesystem.filesystem import Filesystem
 from packaging.version import InvalidVersion, Version
 from pyqwest import Client as AsyncHTTPClient, SyncClient as SyncHTTPClient
 
-from ._connection_options import ConnectionOptions, active
+from ._connection_options import ConnectionOptions, active, log_http, log_response
 from ._metrics import AsyncSandboxMetricsMethods, SandboxMetricsMethods
 from ._git import AsyncGit, Git
+from ._proxy import DIRECT_CONNECTION
 from ._models import SandboxConnectionInfo, SandboxConnectionResult
 
 
@@ -125,7 +127,7 @@ class _DataConfig(ConnectionConfig):
             sandbox_url=origin,
             extra_sandbox_headers=headers,
             api_headers={"User-Agent": options.api_headers["user-agent"]} if "user-agent" in options.api_headers else None,
-            request_timeout=options.request_timeout, logger=options.logger, proxy=options.proxy,
+            request_timeout=options.request_timeout, logger=None if options.debug else options.logger, proxy=options.proxy or None,
             retries=options.retries,
         )
         self.api_key = None
@@ -139,29 +141,71 @@ class _DataConfig(ConnectionConfig):
 _Native = TypeVar("_Native", NativeSandbox, NativeAsyncSandbox)
 
 
-def _configure_regional_streams(native: _Native, origin: str) -> None:
+class _DiagnosticsTransport:
+    def __init__(self, pool, settings):
+        self.pool = pool
+        self.settings = settings
+
+    def execute_sync(self, request):
+        response = self.pool.execute_sync(request)
+        log_http(self.settings, request.method, urlsplit(request.url).hostname, response.status)
+        return response
+
+    async def execute(self, request):
+        response = await self.pool.execute(request)
+        log_http(self.settings, request.method, urlsplit(request.url).hostname, response.status)
+        return response
+
+
+def _configure_envd_transports(native: _Native, origin: str, settings: ConnectionOptions) -> None:
+    direct_connection = settings.proxy == ""
     route = urlsplit(origin)
     label, _, domain = route.hostname.rstrip(".").partition(".")
-    if not (
+    regional_stream = (
         route.scheme == "https" and route.port in (None, 443)
         and label == f"{ConnectionConfig.envd_port}-{native.sandbox_id.lower()}"
         and _REGIONAL_DOMAIN.fullmatch(domain)
-    ):
+    )
+    if not (direct_connection or regional_stream or settings.debug):
         return
 
-    # An open output stream on the regional route can stall other requests
-    # in the same pool. E2B's HTTP/1.1 pool keeps these streams separate.
-    config = native.connection_config
     if isinstance(native, NativeAsyncSandbox):
-        rpc, http_client = async_rpc, AsyncHTTPClient
+        api, rpc, client_type = client_async, async_rpc, AsyncHTTPClient
     else:
-        rpc, http_client = sync_rpc, SyncHTTPClient
-    pool = rpc.get_pyqwest_transport(proxy_to_config(config.proxy), http2=False, pool_shard=envd_pool_shard(config))
-    streaming = http_client(rpc.PlainHTTPErrorTransport(pool))
+        api, rpc, client_type = client_sync, sync_rpc, SyncHTTPClient
+    config = native.connection_config
+    shard = envd_pool_shard(config)
+    proxy = DIRECT_CONNECTION if direct_connection else proxy_to_config(config.proxy)
+    if direct_connection:
+        # These clients are newly constructed for this handle; the upstream pools
+        # are immutable and shared. Keep the streamed download's idle-read limit.
+        native._envd_api._transport = api.get_httpx_transport(proxy, pool_shard=shard)
+        native.files._envd_api_streaming._transport = api.get_httpx_transport(proxy, READ_TIMEOUT, pool_shard=shard)
+    if settings.debug:
+        def received(response):
+            log_response(settings, response)
+
+        async def received_async(response):
+            received(response)
+        hook = received_async if isinstance(native, NativeAsyncSandbox) else received
+        for http in (native._envd_api, native.files._envd_api_streaming):
+            http.event_hooks["response"].append(hook)
+
+    def rpc_client(http2):
+        pool = rpc.get_pyqwest_transport(proxy, http2=http2, pool_shard=shard)
+        if settings.debug:
+            pool = _DiagnosticsTransport(pool, settings)
+        return client_type(rpc.PlainHTTPErrorTransport(pool))
+
+    direct_rpc = rpc_client(True) if direct_connection or settings.debug else None
+    # An open regional output stream can stall concurrent requests on the same
+    # HTTP/2 connection. Keep E2B's ordinary RPC and stream pools independent.
+    stream_rpc = rpc_client(False) if regional_stream else None
     for component in (native.commands, native.pty, native.files):
         client = component._rpc
-        normal = client._http_client
-        client._http_client = SimpleNamespace(get=normal.get, post=normal.post, stream=streaming.stream)
+        normal = direct_rpc or client._http_client
+        client._http_client = (SimpleNamespace(get=normal.get, post=normal.post, stream=stream_rpc.stream)
+                               if stream_rpc is not None else normal)
 
 
 @dataclass(frozen=True, repr=False)
@@ -250,7 +294,7 @@ class _DataMethods(Generic[_Native]):
                 connection_config=config,
             )
             native._git = AsyncGit(native.commands) if isinstance(native, NativeAsyncSandbox) else Git(native.commands)
-            _configure_regional_streams(native, origin)
+            _configure_envd_transports(native, origin, settings)
 
         self._binding = _Binding(
             connection, sandbox, control_team_id, native, origin, direct, port_route_confirmed, missing, settings
@@ -299,6 +343,8 @@ class _DataMethods(Generic[_Native]):
         """Return a local snapshot of the active instance's envd connection."""
         config = copy(self._native.connection_config)
         config.headers = config.headers.copy()
+        config.proxy = self._binding.options.proxy
+        config.logger = self._binding.options.logger
         return config
 
     @property

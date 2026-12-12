@@ -21,6 +21,7 @@ class ApiMetadata:
     headers: Dict[str, str]
     request_id: Union[str, UnsetType] = UNSET
     template_writes: tuple[TemplateWriteReceipt, ...] = ()
+    header_values: Dict[str, list[str]] = field(default_factory=dict)
     envelope_fields: Mapping[str, Any] = field(default_factory=lambda: MappingProxyType({}))
 
 

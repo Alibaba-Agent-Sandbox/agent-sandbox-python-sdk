@@ -39,6 +39,7 @@ class CloudApiError(Exception):
         self.message = message
         self.request_id = request_id
         self.headers = _public_headers(headers or {})
+        self.header_values = _header_values(headers or {})
         self.details = details
         self.access_denied_detail = access_denied_detail
         self.cause = cause
@@ -50,6 +51,7 @@ class CloudResponseContractError(CloudApiError):
     def __init__(self, field_path, metadata):
         self.field_path = field_path
         super().__init__(status_code=metadata.status_code, headers=metadata.headers, request_id=metadata.request_id)
+        self.header_values = metadata.header_values
         self.message = f"The response does not match the API contract at {field_path}"
         self.args = (self.message,)
 
@@ -59,12 +61,30 @@ def _public_headers(headers):
     return {k: v for k, v in headers.items() if not any(word in k.lower() for word in sensitive)}
 
 
+def _header_values(headers):
+    public = _public_headers(headers)
+    if isinstance(headers, httpx.Headers):
+        return {key.lower(): headers.get_list(key) for key in public}
+    return {key.lower(): [value] for key, value in public.items()}
+
+
+def _service_error(status, headers, body, metadata):
+    return CloudApiError(
+        status_code=status,
+        code=body.get("code", body.get("Code", UNSET)),
+        message=body.get("message") or body.get("Message") or httpx.codes.get_reason_phrase(status),
+        request_id=metadata.request_id, headers=headers,
+        details=body.get("details", body.get("Details", UNSET)),
+        access_denied_detail=body.get("accessDeniedDetail", body.get("AccessDeniedDetail", UNSET)),
+    )
+
+
 def _metadata(status, headers, payload):
     lower = {key.lower(): value for key, value in headers.items()}
     body = payload if isinstance(payload, Mapping) else {}
     ids = (body.get("requestId"), body.get("RequestId"), lower.get("x-acs-request-id"), lower.get("x-request-id"))
     request_id = next((value for value in ids if isinstance(value, str) and value.strip()), UNSET)
-    return ApiMetadata(status_code=status, headers=_public_headers(headers), request_id=request_id)
+    return ApiMetadata(status_code=status, headers=_public_headers(headers), header_values=_header_values(headers), request_id=request_id)
 
 
 @lru_cache(maxsize=1024)
@@ -294,6 +314,8 @@ def _prepare(action, arguments):
         value = arguments[python]
         if value is UNSET:
             continue
+        if action == "UpdateTeamQuota" and python == "cpu" and type(value) is float and value.is_integer():
+            value = int(value)
         if action == "ListSandboxes" and python == "started_after" and isinstance(value, datetime):
             value = (value.astimezone() if value.utcoffset() is None else value).isoformat()
         if action == "CreateSandbox" and python == "mcp":
@@ -393,9 +415,7 @@ def native_payload(action, response):
         refused = "success" in envelope_fields and refused
         bad_code = bad_code and isinstance(code, str) and bool(code)
     if not 200 <= status < 300 or refused or bad_code:
-        raise CloudApiError(status_code=status, code=code, message=obj.get("message", obj.get("Message", "")),
-                            request_id=metadata.request_id, headers=headers, details=obj.get("details", obj.get("Details", UNSET)),
-                            access_denied_detail=obj.get("accessDeniedDetail", obj.get("AccessDeniedDetail", UNSET)))
+        raise _service_error(status, headers, obj, metadata)
     if schema_status not in op["responses"]:
         raise CloudResponseContractError("$.status", metadata)
     validation = payload
@@ -473,6 +493,8 @@ def preview_model(model, payload, metadata):
 def _arguments(client, action, arguments):
     timeout, headers = client._options(arguments["request_timeout"], arguments["api_headers"])
     options = {**_prepare(action, arguments), "request_timeout": timeout, "headers": headers}
+    if action in ("CreateSandbox", "ConnectSandbox"):
+        options["expected_envd_version"] = arguments.get("envd_version")
     if action == "ListSandboxes" and options["query"].get("resourceTags") == []:
         # An empty tag list leaves the existing Team-key list route unfiltered.
         del options["query"]["resourceTags"]

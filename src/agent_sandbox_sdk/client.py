@@ -2,18 +2,20 @@
 
 from __future__ import annotations
 
-from contextlib import nullcontext
+from dataclasses import replace
 from logging import Logger
 from functools import wraps
 from inspect import iscoroutinefunction, signature
 from typing import Optional
+from typing_extensions import Self
 
 from alibabacloud_credentials.client import Client as CredentialClient
 
 from . import _resources as resources
 from .api_client import ApiClient
+from ._client_options import gateway_endpoint, pop_endpoint, scoped_client
 from ._common import UNSET
-from ._connection_options import ConnectionOptions, active, reconnect
+from ._connection_options import ConnectionOptions, bound_control, active, reconnect
 from ._control import CloudResponseContractError
 from ._data import AsyncSandboxData, SandboxData
 from ._models import SandboxConnectionResult
@@ -50,14 +52,14 @@ class _InstanceOperation:
             @wraps(call)
             async def invoke(*args, **kwargs):
                 bound_signature.bind(*args, **kwargs)
-                with reconnect(owner._client, instance._binding.options) if refresh else nullcontext():
+                with (reconnect if refresh else bound_control)(owner._client, instance._binding.options):
                     result = await call(instance.sandbox_id, *args, team_id=instance.team_id, **kwargs)
                 return completed(result)
         else:
             @wraps(call)
             def invoke(*args, **kwargs):
                 bound_signature.bind(*args, **kwargs)
-                with reconnect(owner._client, instance._binding.options) if refresh else nullcontext():
+                with (reconnect if refresh else bound_control)(owner._client, instance._binding.options):
                     result = call(instance.sandbox_id, *args, team_id=instance.team_id, **kwargs)
                 return completed(result)
 
@@ -76,6 +78,38 @@ class _SandboxHandle:
         settings = defaults.override(locals())
         self._bind_data(connection, options=settings, envd_version=envd_version,
                         envd_url=envd_url, envd_direct_url=envd_direct_url)
+
+    def with_options(
+        self, *, api_url: Optional[str] = None, sandbox_endpoint: Optional[str] = None,
+        domain: Optional[str] = None, credential: Optional[CredentialClient] = None,
+        api_key: Optional[str] = None, api_key_team_id: Optional[str] = None,
+        request_timeout: Optional[float] = None, api_headers: Optional[dict[str, str]] = None,
+        proxy: Optional[str] = None, retries: Optional[int] = None,
+        logger: Optional[Logger] = None, debug: Optional[bool] = None,
+    ) -> Self:
+        """Apply call settings to this instance without another connect or a cloud lookup."""
+        from ._client_options import _origin
+
+        previous = self._binding
+        view = scoped_client(self._client, locals(), previous.options)
+        gateway = view._current_sandboxes.endpoint
+        team = view._current_sandboxes._team_id
+        if (_origin(view._transport._endpoint) != _origin(self._client._transport._endpoint)
+                or _origin(gateway) != _origin(self._client._current_sandboxes.endpoint)
+                or team is not None and team != self.team_id):
+            raise ValueError("use the destination client and sandbox ID to change the instance origin or Team")
+        handle_type = view.AsyncSandbox if isinstance(self, AsyncSandboxData) else view.Sandbox
+        result = handle_type.__new__(handle_type)
+        version = previous.sandbox.extra_fields.get("envdVersion") or previous.options.envd_version
+        if version is None and previous.native is not None:
+            version = str(previous.native._envd_version)
+        result._bind_data(previous.result, control_team_id=previous.control_team_id, envd_version=version,
+                          envd_url=previous.api_url, envd_direct_url=previous.direct_url,
+                          options=replace(view._connection_defaults, envd_url=previous.options.envd_url,
+                                          envd_direct_url=previous.options.envd_direct_url,
+                                          envd_version=previous.options.envd_version,
+                                          require_envd_auth=previous.options.require_envd_auth))
+        return result
 
     @classmethod
     def _from_control_result(cls, result, *, team_id, sandbox_id=None, connection_data=None):
@@ -136,20 +170,25 @@ class AgentSandbox:
     AsyncSnapshot: type[resources.AsyncSnapshot]
 
     def __init__(
-        self, *, endpoint: str, credential: Optional[CredentialClient] = None,
+        self, *, endpoint: Optional[str] = None, api_url: Optional[str] = None,
+        credential: Optional[CredentialClient] = None,
         request_timeout: Optional[float] = None,
         api_headers: Optional[dict[str, str]] = None, api_client: Optional[ApiClient] = None,
-        proxy: Optional[str] = None, logger: Optional[Logger] = None, retries: int = 0,
+        proxy: Optional[str] = None, logger: Optional[Logger] = None, retries: Optional[int] = None,
+        debug: bool = False, domain: Optional[str] = None,
         api_key: Optional[str] = None, api_key_team_id: Optional[str] = None,
         sandbox_endpoint: Optional[str] = None, create_api_key_if_missing: bool = False,
     ) -> None:
+        endpoint = pop_endpoint(endpoint, api_url)
         self._connection_defaults = ConnectionOptions().override(locals())
         self._transport = Transport(endpoint, credential)
         self._transport.connection_options = self._connection_defaults
         self._transport.api_client = api_client
         self._request_timeout = request_timeout
         self._api_headers = dict(api_headers or {})
-        self._current_sandboxes = CurrentSandboxApi(self, endpoint, sandbox_endpoint, api_key,
+        gateway = gateway_endpoint(self._transport._endpoint, sandbox_endpoint, domain)
+        self._use_team_key_resources = api_key is not None and credential is None
+        self._current_sandboxes = CurrentSandboxApi(self, endpoint, str(gateway) if gateway is not None else None, api_key,
                                                   api_key_team_id, create_api_key_if_missing)
         if api_client is not None and not any(api_client._matches(url) for url in (self._transport._endpoint, self._current_sandboxes.endpoint) if url is not None):
             raise ValueError("api_client must use one of this SDK client's control origins")
@@ -158,6 +197,17 @@ class AgentSandbox:
         for name, base in resource_classes.items():
             bound = type(name, (base,), {"_client": self, "__module__": __name__})
             setattr(self, name, bound)
+
+    def with_options(
+        self, *, api_url: Optional[str] = None, sandbox_endpoint: Optional[str] = None,
+        domain: Optional[str] = None, credential: Optional[CredentialClient] = None,
+        api_key: Optional[str] = None, api_key_team_id: Optional[str] = None,
+        request_timeout: Optional[float] = None, api_headers: Optional[dict[str, str]] = None,
+        proxy: Optional[str] = None, retries: Optional[int] = None,
+        logger: Optional[Logger] = None, debug: Optional[bool] = None,
+    ) -> AgentSandbox:
+        """Use these settings on this view only. Omitted options inherit the client defaults."""
+        return scoped_client(self, locals())
 
     def _options(self, request_timeout, api_headers):
         settings = active(self._connection_defaults)

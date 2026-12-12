@@ -1,5 +1,36 @@
 # 配置连接和 HTTP 客户端
 
+## 设置客户端默认值和单次覆盖
+
+在 `AgentSandbox(...)` 上设置程序的默认值。用 `client.with_options(...)` 为一次调用或一组调用选用其他值。原客户端以及同时运行的其他调用继续使用各自的配置。方法已有的 `request_timeout`、`api_headers` 和其他显式选项优先于该次调用使用的客户端。下例将超时设为 5 秒并为本次列表查询关闭限流重试。
+
+```python
+import os
+from agent_sandbox_sdk import AgentSandbox
+
+client = AgentSandbox(api_url="sandbox.cn-hangzhou.aliyuncs.com", request_timeout=15, retries=2)
+pages = client.with_options(request_timeout=5, retries=0).Template.list(
+    team_id=os.environ["SANDBOX_TEAM_ID"], max_results=20,
+)
+while pages.has_next:
+    for template in pages.next_items():
+        print(template.template_id, template.name)
+```
+
+每一页都沿用发起查询时的地址、身份和选项。要从指定游标以新配置继续，请用新客户端重新调用 `list(next_token=...)`。异步调用使用同样的配置，例如 `pages = client.with_options(debug=True).AsyncTeam.list()`，再执行 `await pages.next_items()`。
+
+单次可设置 `api_url`、`sandbox_endpoint`、`domain`、`credential`、`api_key`、`api_key_team_id`、`request_timeout`、`api_headers`、`proxy`、`retries`、`logger` 和 `debug`。同地址、同身份下附加请求头按名称合并，方法上的值优先。创建、修改和删除的写入结果无法确定时，先按资源 ID 查询状态，再决定是否重新提交。未指定重试策略时，多规格模板读取沿用默认的瞬态故障重试，最多三次尝试。
+
+同一主机的协议或端口变化也会形成新地址。切换地域时，可在 `with_options` 中传入新地域的标准 `api_url`，同时提供该地域的 RAM `credential`，或提供目标 Team 的 `api_key` 和 `api_key_team_id`。SDK 会据此选择同地域的 Team Key 服务。使用自定义 POP 地址和 Team Key 时，还应提供 `sandbox_endpoint` 或 `domain`。显式更换 Team Key 服务地址时，需要对应的 Key 和 Team ID。
+
+首次构造 `AgentSandbox(api_key=..., api_key_team_id=...)` 时，原生 POP 方法仍可通过阿里云默认凭据链签名。通过 `with_options` 显式只选一把 Team Key 时，临时配置仅使用这把 Key。要在该配置上调用 POP 方法，请显式提供 `credential`。只显式换 RAM 凭据时，使用该 RAM 身份寻找已有 Team Key。原身份的应用请求头、Cookie 和自定义 HTTP 客户端仅用于原配置。
+
+已经通过 `create` 或 `connect` 得到 `sb` 时，可用 `sb.with_options(request_timeout=3).get_info()` 查询本实例，或用 `sb.with_options(proxy="").files.list("/")` 临时直连。两种用法都复用已有实例。切换地址或 Team 时，请用新客户端和实际实例 ID 查询或重新连接。
+
+`AgentSandbox(debug=True)` 和 `with_options(debug=True)` 在发送请求时输出诊断。`get_metrics(debug=True)` 是指标方法自己的选项，直接返回空列表。需要观察已连接实例的真实指标请求时用 `sb.with_options(debug=True).get_metrics()`。
+
+## 自定义 HTTP 客户端
+
 用 `ConnectionConfig` 计算 E2B 连接参数，用 `ApiClient` 给一个控制端点设置 HTTP 客户端。将它传给 `AgentSandbox` 后，同源 POP 请求使用 SDK 配置的 RAM 凭据签名。实例内的命令、文件、终端继续使用该实例自己的连接与令牌。
 
 ```python
@@ -32,6 +63,8 @@ finally:
 
 将需要不同配置的 `ApiClient` 分别传给 `AgentSandbox`。应用负责关闭自己注入的 HTTPX 客户端和底层传输。`api.close()` 关闭该对象创建的同步客户端，`await api.aclose()` 关闭它创建的异步及同步客户端。使用异步客户端时在所属事件循环中关闭。
 
+已有实例可用 `sb.get_metrics()` 查询指标。若未配置 Team Key，同一服务地址下 SDK 会使用句柄已确认的 Team ID，通过 RAM 查询唯一可读取的既有 Key。这项查询需要 `sandbox:ListApiKeys` 和 `sandbox:DescribeApiKey`，不会创建 Key。按 ID 使用 `client.Sandbox.get_metrics(sandbox_id)` 时，请提供该服务对应的 Team Key。
+
 同源的 `Sandbox.get_metrics` 和 `AsyncSandbox.get_metrics` 使用此 HTTP 客户端的请求头、Cookie 和超时。按次设置 `request_timeout` 覆盖其超时；显式 `proxy` 使用指定代理。查询另一个端点时请传入该端点的 Team API Key，原端点的 HTTP 客户端和 Cookie 仅用于原端点。
 
 ### 配置代理
@@ -49,7 +82,7 @@ proxy = httpx.Proxy("http://proxy.example:8080",
 config = ConnectionConfig(proxy=proxy)
 ```
 
-对于 HTTPS 目标，HTTP 代理在 CONNECT 握手收到代理认证和请求头，业务端在隧道内收到自己的请求头。对于明文 HTTP，合规的转发代理会移除代理专属头。源请求与代理配置有同名普通头时，源请求的值会送达业务端。这也适用于指标查询，修正了 E2B 2.51.0 指标传输可能用代理值覆盖源值的行为。SOCKS5/SOCKS5H 使用协议自身的用户名密码认证，握手没有 HTTP 请求头。E2B 的代理选项不支持为 `httpx.Proxy` 单独提供 `ssl_context`。显式注入自定义 HTTP 传输时，该传输自行管理代理和请求头。
+对于 HTTPS 目标，HTTP 代理在 CONNECT 握手收到代理认证和请求头，业务端在隧道内收到自己的请求头。对于明文 HTTP，合规的转发代理会移除代理专属头。源请求与代理配置有同名普通头时，源请求的值会送达业务端。指标查询同样保留业务请求头的值。SOCKS5/SOCKS5H 使用协议自身的用户名密码认证，握手没有 HTTP 请求头。E2B 的代理选项不支持为 `httpx.Proxy` 单独提供 `ssl_context`。显式注入自定义 HTTP 传输时，该传输自行管理代理和请求头。
 
 ## 读取实例的连接配置
 

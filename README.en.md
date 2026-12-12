@@ -25,6 +25,8 @@ Set `SANDBOX_TEAM_ID` to your Hangzhou team ID. The example uses `base` by defau
 
 Set `SANDBOX_API_KEY` if you already have a team API key. You can also use a RAM identity with permission to find and retrieve the team's single active, unexpired key. Save the code as `hello_sandbox.py` and run `python hello_sandbox.py`. [Credentials and permissions (Chinese)](https://github.com/Alibaba-Agent-Sandbox/agent-sandbox-python-sdk/blob/main/docs/configuration.md)
 
+Set client defaults and override timeouts, proxies, retries, logging, or credentials for one call. [Per-call options (Chinese)](https://github.com/Alibaba-Agent-Sandbox/agent-sandbox-python-sdk/blob/main/docs/client-options.md#设置客户端默认值和单次覆盖)
+
 ```python
 import os
 

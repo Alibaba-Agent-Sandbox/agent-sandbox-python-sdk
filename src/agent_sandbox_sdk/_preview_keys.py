@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import re
+from copy import copy
 from contextlib import contextmanager
 from datetime import datetime, timezone
 from threading import Lock
@@ -92,9 +93,18 @@ class PreviewTeamKeys:
             raise TypeError("create_if_missing must be bool")
         self._client = client
         self._create_if_missing = create_if_missing
+        self._read_only = False
         self._creation_attempts = set()
         self._created_keys = {}
         self._lock = Lock()
+
+    def for_client(self, client, *, read_only=False):
+        scoped = copy(self)
+        scoped._client = client
+        if read_only:
+            scoped._create_if_missing = False
+            scoped._read_only = True
+        return scoped
 
     def _created_id(self, team_id):
         with self._lock:
@@ -129,6 +139,8 @@ class PreviewTeamKeys:
 
     @contextmanager
     def _claim_creation(self, team_id):
+        if self._read_only:
+            raise PreviewTeamKeyError("No active Team API key is available for metrics; supply an existing api_key")
         if not self._create_if_missing:
             raise PreviewTeamKeyError("No active Team API key is available; pass api_key or explicitly enable key creation")
         # No I/O under the lock. An uncertain response must not cause a second

@@ -9,8 +9,8 @@ from ._model_base import ApiMetadata, CloudInfo, EmptyOperationResult, Operation
 
 
 class AgenticBucketVolumeConfig(TypedDict, total=False):
-    agentic_bucket: Required['str']
-    bucket_name: Required['str']
+    agentic_bucket: 'str'
+    bucket_name: 'str'
     bucket_path: 'str'
     endpoint: 'str'
     read_only: 'bool'
@@ -148,15 +148,15 @@ class CreateTemplateVPCConfigOptions(TypedDict, total=False):
 
 
 class CreateVolumeAgenticFsVolumeConfig(TypedDict, total=False):
-    server_addr: Required['str']
-    user_id: 'int'
     group_id: 'int'
+    server_addr: 'str'
+    user_id: 'int'
 
 
 class CreateVolumeVpcConfig(TypedDict, total=False):
-    vpc_id: Required['str']
-    security_group_id: Required['str']
-    v_switch_ids: Required['List[str]']
+    security_group_id: 'str'
+    v_switch_ids: 'List[str]'
+    vpc_id: 'str'
 
 
 @dataclass(frozen=True, kw_only=True, repr=False)
@@ -409,7 +409,7 @@ class OAuthProviderOptions(TypedDict, total=False):
 
 
 class OSSVolumeConfig(TypedDict, total=False):
-    bucket_name: Required['str']
+    bucket_name: 'str'
     bucket_path: 'str'
     endpoint: 'str'
     read_only: 'bool'
@@ -417,7 +417,7 @@ class OSSVolumeConfig(TypedDict, total=False):
 
 @dataclass(frozen=True, kw_only=True, repr=False)
 class OSSVolumeConfigInfo(CloudInfo):
-    bucket_name: 'str'
+    bucket_name: 'Union[str, UnsetType]' = UNSET
     bucket_path: 'Union[str, UnsetType]' = UNSET
     endpoint: 'Union[str, UnsetType]' = UNSET
     read_only: 'Union[bool, UnsetType]' = UNSET
@@ -533,7 +533,7 @@ class QuotaGetResult(CloudInfo):
 @dataclass(frozen=True, kw_only=True, repr=False)
 class QuotaInfo(CloudInfo):
     tag_value: 'Union[str, UnsetType]' = UNSET
-    cpu: 'Union[float, UnsetType]' = UNSET
+    cpu: 'Union[int, UnsetType]' = UNSET
     memory_size: 'Union[int, UnsetType]' = UNSET
     instance_count: 'Union[int, UnsetType]' = UNSET
     scaling_cpu_per_minute: 'Union[int, UnsetType]' = UNSET
@@ -1103,15 +1103,15 @@ class TemplateUpdateResult(CloudInfo):
 
 
 class UpdateVolumeAgenticFsVolumeConfig(TypedDict, total=False):
-    server_addr: Required['str']
-    user_id: 'int'
     group_id: 'int'
+    server_addr: 'str'
+    user_id: 'int'
 
 
 class UpdateVolumeVpcConfig(TypedDict, total=False):
-    vpc_id: Required['str']
-    security_group_id: Required['str']
-    v_switch_ids: Required['List[str]']
+    security_group_id: 'str'
+    v_switch_ids: 'List[str]'
+    vpc_id: 'str'
 
 
 @dataclass(frozen=True, kw_only=True, repr=False)

@@ -159,6 +159,8 @@ bytearray(b'A\x00\xff\r\npreview\n')
 
 <a id="绑定已有连接"></a>
 
+也可从 `agent_sandbox_sdk` 导入 `get_signature(path, operation, user, envd_access_token, expiration_in_seconds=None)` 为实例内的路径生成文件签名。`operation` 使用 `"read"` 或 `"write"`，`user=None` 表示空用户。返回字典中的 `signature` 是签名，`expiration` 是到期 Unix 秒数或 `None`。传入该实例自己的非空 envd 令牌，保护实例访问文件时仍须使用所需请求头。
+
 ## 手动指定实例地址
 
 如果使用自定义网关，请向服务提供方获取该实例的 envd 地址和版本。回执含实例 ID 和访问令牌时，即使省略 `domain`，也可以用 `envd_url` 检查健康状态、运行命令、操作终端和读写文件。`get_host(port)` 需要已确认的实例端口域名。生成签名文件链接时，还要提供外部程序能访问的实例专属地址 `envd_direct_url`。

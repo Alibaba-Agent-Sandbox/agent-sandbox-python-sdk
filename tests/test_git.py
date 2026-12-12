@@ -67,6 +67,8 @@ def test_repository_workflow(tmp_path, monkeypatch, async_mode):
 
     assert call(helper.init, repo, initial_branch="main").exit_code == 0
     assert call(helper.init, bare, bare=True, initial_branch="main").exit_code == 0
+    assert call(helper.init, "-reports", bare=True, initial_branch="reports").exit_code == 0
+    assert (tmp_path / "-reports" / "HEAD").read_text().strip() == "ref: refs/heads/reports"
     call(helper.configure_user, "Sample", "dev@example.invalid", scope="local", path=repo)
     call(helper.set_config, "demo.value", "two words", scope="local", path=repo)
     assert call(helper.get_config, "demo.value", scope="local", path=repo) == "two words"
