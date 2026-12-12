@@ -45,12 +45,26 @@ def sections(text, wanted):
     return found
 
 
-def resources(python, go):
+def python_control_methods(python):
     module = ast.parse((python / "src/agent_sandbox_sdk/_resources.py").read_text())
-    py = {normalize(f"{cls.name}.{fn.name}") for cls in module.body
-          if isinstance(cls, ast.ClassDef) and not cls.name.startswith("Async")
-          for fn in cls.body if isinstance(fn, ast.FunctionDef) and not fn.name.startswith("_")}
+    ext = python / "src/agent_sandbox_sdk/_team_key_resources.py"
+    mixins = {cls.name: cls for cls in ast.parse(ext.read_text()).body if isinstance(cls, ast.ClassDef)} if ext.exists() else {}
+    for cls in module.body:
+        if not isinstance(cls, ast.ClassDef) or cls.name.startswith("Async"):
+            continue
+        owners = [cls, *(mixins[base.id] for base in cls.bases if isinstance(base, ast.Name) and base.id in mixins)]
+        for owner in owners:
+            for fn in owner.body:
+                if isinstance(fn, ast.FunctionDef) and not fn.name.startswith("_"):
+                    yield normalize(f"{cls.name}.{fn.name}"), fn
+
+
+def resources(python, go):
+    py = {name for name, _ in python_control_methods(python)}
     source = (go / "control_gen.go").read_text()
+    catalogs = go / "team_key_resources.go"
+    if catalogs.exists():
+        source += "\n" + catalogs.read_text()
     actual = {normalize(f"{resource}.{name}") for resource, name in re.findall(
         r"^func \(s (\w+)Service\) (\w+)\(ctx context.Context, req ", source, re.MULTILINE)}
     if py != actual:

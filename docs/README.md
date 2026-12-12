@@ -6,6 +6,7 @@
 | --- | --- |
 | 查一个方法的入参、出参和调用示例 | [逐方法手册](preview-methods.md) · [读取请求 ID 和响应信息](preview-methods.md#读取请求-id-和公共响应信息) |
 | 配置 RAM 凭据或已有的 Team API Key | [凭据与权限](configuration.md) |
+| 给客户端设置默认值，临时切换超时、代理、凭据或日志 | [设置客户端默认值和单次覆盖](client-options.md#设置客户端默认值和单次覆盖) |
 | 用一个模板创建不同 CPU 和内存的实例 | [多规格模板](template-profiles.md) |
 | 运行命令、读写文件或打开终端 | [命令、文件与终端](data.md) |
 | 查询暂停、恢复或终止状态 | [Sandbox 状态](sandbox-states.md) |
@@ -44,7 +45,7 @@ finally:
 
 ## 从快照恢复文件
 
-此例需要仍在运行且支持快照的 MicroSandbox 实例 `sb`。`marker` 填新的快照名，`team_name` 填实例所属团队的名称。创建和读取快照需要有 `sandbox:CreateSnapshot` 和 `sandbox:GetSnapshot` 权限的 RAM 身份。
+此例需要仍在运行且支持快照的 MicroSandbox 实例 `sb`。`marker` 填新的快照名，`team_name` 填实例所属团队的名称。本例随后读取快照详情，使用具备 `sandbox:CreateSnapshot` 和 `sandbox:GetSnapshot` 权限的 RAM 身份。仅使用 Team Key 时也可以创建快照、在清单中查找并按 ID 恢复。
 
 ```python
 sb.files.write("/tmp/sdk-gen2-roundtrip", b"hello from the snapshot\n")

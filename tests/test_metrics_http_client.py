@@ -118,8 +118,10 @@ def test_metrics_service_errors_retain_original_diagnostics(asynchronous, with_s
         def do_GET(self):
             status, body = self.server.outcomes.pop(0)
             self.send_response(status)
-            self.send_header("x-acs-request-id", "header-id")
+            self.send_header("x-acs-request-id" if status == 403 else "x-request-id", f"header-{len(self.server.outcomes)}")
             self.send_header("X-Public-Trace", "readable")
+            self.send_header("X-Sample-Tag", "one,two")
+            self.send_header("X-Sample-Tag", "three")
             self.send_header("Set-Cookie", "test=value")
             self.end_headers()
             self.wfile.write(b"" if body is None else json.dumps(body).encode())
@@ -148,9 +150,10 @@ def test_metrics_service_errors_retain_original_diagnostics(asynchronous, with_s
                             await result
                     error = failure.value
                     assert error.status_code == status
-                    assert error.request_id == ("body-403" if status == 403 else "header-id")
+                    assert error.request_id == ("body-403" if status == 403 else f"header-{len(payloads) - index - 1}")
                     assert error.headers["x-public-trace"] == "readable"
-                    assert "set-cookie" not in error.headers
+                    assert error.header_values["x-sample-tag"] == ["one,two", "three"]
+                    assert "set-cookie" not in error.headers and "set-cookie" not in error.header_values
                     if status == 403:
                         assert (error.code, error.raw_code) == ("31", 31)
                         assert error.message == "sample access denied"

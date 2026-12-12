@@ -25,6 +25,8 @@ python -c "import agent_sandbox_sdk; print(agent_sandbox_sdk.__version__)"
 
 已有 Team API Key 时，将其设为 `SANDBOX_API_KEY`。也可以配置有权查询并读取该 Team 唯一有效 Key 的 RAM 身份。将代码保存为 `hello_sandbox.py`，运行 `python hello_sandbox.py`。[凭据与权限](https://github.com/Alibaba-Agent-Sandbox/agent-sandbox-python-sdk/blob/main/docs/configuration.md)
 
+配置超时、代理、重试、日志以及单次调用的凭据。 [单次覆盖示例](https://github.com/Alibaba-Agent-Sandbox/agent-sandbox-python-sdk/blob/main/docs/client-options.md#设置客户端默认值和单次覆盖)
+
 ```python
 import os
 

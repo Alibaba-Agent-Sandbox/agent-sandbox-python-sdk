@@ -146,7 +146,11 @@ def preview_extensions(document):
 
     additions["TemplateGenerationConfig"] = obj(fields("CreateTemplateSandboxConfig", "generation"))
     for name in ("CreateTemplateRuntimeConfig", "PublicUpdateTemplateRuntimeConfig", "PublicTemplateRuntimeConfig"):
-        additions[name] = {"properties": {"sandboxConfig": ref("TemplateGenerationConfig")}}
+        sizes = fields(name, "cpu", "memorySize", "diskSize")
+        if name == "PublicUpdateTemplateRuntimeConfig":
+            # Explicit null remains subject to the update adapter's reset semantics.
+            sizes = {key: {**value, "nullable": True} for key, value in sizes.items()}
+        additions[name] = {"properties": {**sizes, "sandboxConfig": ref("TemplateGenerationConfig")}}
     additions["TemplateEnvdInjectConfig"] = obj(fields("PublicUpdateTemplateEnvdInjectAction", "enabled"))
     additions["TemplateEnvdInjectCreateConfig"] = {**obj(fields("CreateTemplateEnvdInjectAction", "enabled")),
                                                    "required": ["enabled"]}
@@ -176,10 +180,24 @@ def preview_extensions(document):
     memory = {"type": "integer", "format": "int64", "minimum": -1}
     additions["Quota"] = {"properties": {"memorySize": memory}}
     additions["QuotaUsage"] = {"properties": {"memorySize": {"type": "number", "minimum": 0}}}
+    allocation = {**shape(document["components"]["schemas"]["Quota"]["properties"]["cpuCores"]), "minimum": -1}
+    usage = {**shape(document["components"]["schemas"]["QuotaUsage"]["properties"]["cpuCores"]), "minimum": 0}
+    additions["Quota"]["properties"]["cpu"] = allocation
+    additions["QuotaUsage"]["properties"]["cpu"] = usage
     limits = {"memorySize": memory}
     for key in ("createSnapshotConcurrency", "pauseConcurrency", "createSandboxConcurrency", "resumeConcurrency"):
         limits[key] = {"type": "integer", "format": "int32", "nullable": True}
+    limits["cpu"] = allocation
     additions["TeamQuotaInput"] = {"properties": limits}
+    for operation in ("CreateVolumeInput", "UpdateVolumeInput"):
+        props = document["components"]["schemas"][operation]["properties"]
+        region = additions.setdefault(operation, {"properties": {}})["properties"]
+        region["vpcConfig"] = shape(props["mountConfig"]["properties"]["vpcConfig"])
+        agentic = shape(props["agenticFSVolumeConfig"])
+        agentic["properties"] = {key.replace("ID", "Id"): value for key, value in agentic["properties"].items()}
+        region["agenticFsVolumeConfig"] = agentic
+        if "volumeName" in props:
+            region["name"] = shape(props["volumeName"])
     # The current Team-key Sandbox gateway publishes a separate control interface
     # from the RAM-signed POP catalog. Keep its request shapes tied to that service.
     gateway = json.loads((OUTPUT.parents[2] / "specs/team-gateway-extensions.json").read_text())
@@ -194,7 +212,8 @@ def preview_extensions(document):
             "sandboxMountSource": "https://help.aliyun.com/zh/agent-sandbox/append-mount-volume",
             "queries": queries, "schemas": additions, "paths": gateway["paths"],
             "optionalProperties": {"JuiceFSVolumeConfig": ["name", "baseUrl", "token"],
-                                   "OSSVolumeConfig": ["endpoint"], "AgenticBucketVolumeConfig": ["endpoint"],
+                                   "OSSVolumeConfig": ["bucketName", "endpoint"],
+                                   "AgenticBucketVolumeConfig": ["agenticBucket", "bucketName", "endpoint"],
                                    "CreateDefaultTemplateInput": ["buildConfig"], "CreateLayerTemplateInput": ["buildConfig"],
                                    "CreateTemplateBuildConfig": ["image"], "TemplateBuildStep": ["type", "args"]},
             "optionalTeamActions": ["CreateTemplate", "CreateApiKey", "ListApiKeys", "DescribeApiKey", "UpdateApiKey",

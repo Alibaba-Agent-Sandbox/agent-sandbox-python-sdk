@@ -60,7 +60,8 @@ def _options(client, instance, opts):
         candidate = os.getenv("E2B_API_KEY")
         if candidate != wrong_team_key:
             chosen = candidate
-    if not chosen:
+    lookup_team = instance._binding.control_team_id if instance is not None else None
+    if not chosen and (not same or not isinstance(lookup_team, str) or not lookup_team or wrong_team_key):
         raise ValueError("get_metrics requires a Team API key for the selected endpoint")
     defaults = instance._binding.options if instance is not None else client._connection_defaults
     headers = dict(defaults.api_headers) if same else {}
@@ -69,12 +70,31 @@ def _options(client, instance, opts):
     params = {**opts, "api_url": str(url).rstrip("/"), "api_key": chosen, "api_headers": headers}
     params.pop("headers", None)
     if same:
-        if opts.get("retries") is None and defaults.retries:
+        params["_sdk_debug"] = defaults.debug
+        if opts.get("retries") is None and defaults.retries_explicit:
             params["retries"] = defaults.retries
         for field in ("proxy", "request_timeout", "logger"):
             if params.get(field) is None and (value := getattr(defaults, field)) is not None:
                 params[field] = value
     return params
+
+
+def _bound_read(instance, start, end, opts):
+    client = instance._client
+    params = _options(client, instance, opts)
+    if not params["api_key"]:
+        keys = client._current_sandboxes._keys.for_client(client, read_only=True)
+        params["api_key"] = keys.get(instance._binding.control_team_id, request_timeout=params.get("request_timeout"))
+    return read_metrics(client, instance.sandbox_id, start, end, params)
+
+
+async def _bound_read_async(instance, start, end, opts):
+    client = instance._client
+    params = _options(client, instance, opts)
+    if not params["api_key"]:
+        keys = client._current_sandboxes._keys.for_client(client, read_only=True)
+        params["api_key"] = await keys.get_async(instance._binding.control_team_id, request_timeout=params.get("request_timeout"))
+    return await read_metrics_async(client, instance.sandbox_id, start, end, params)
 
 
 def _debug(opts):
@@ -112,7 +132,7 @@ class SandboxMetricsMethods:
         _check_instance(self)
         if _debug(opts):
             return []
-        return read_metrics(self._client, self.sandbox_id, start, end, _options(self._client, self, opts))
+        return _bound_read(self, start, end, opts)
 
     @classmethod
     def _metrics_by_id(cls, sandbox_id: str, start=None, end=None, **opts):
@@ -136,7 +156,7 @@ class AsyncSandboxMetricsMethods:
         _check_instance(self)
         if _debug(opts):
             return []
-        return await read_metrics_async(self._client, self.sandbox_id, start, end, _options(self._client, self, opts))
+        return await _bound_read_async(self, start, end, opts)
 
     @classmethod
     async def _metrics_by_id(cls, sandbox_id: str, start=None, end=None, **opts):

@@ -58,7 +58,8 @@ def client_stub(classes, runtime_source):
         "_ResourceCall = TypeVar('_ResourceCall', covariant=True)",
         "_HandleCall = TypeVar('_HandleCall', covariant=True)", "",
         "class _Handle:",
-        "    def __init__(" + _constructor_arguments(next(n for n in nodes["_SandboxHandle"].body if getattr(n, "name", None) == "__init__")) + ") -> None: ...",
+        *(f"    def {n.name}({_constructor_arguments(n)}) -> {ast.unparse(n.returns)}: ..."
+          for n in nodes["_SandboxHandle"].body if isinstance(n, ast.FunctionDef) and n.name in {"__init__", "with_options"}),
     ]
     lines += [
         "", "class _BoundOperation(Generic[_ResourceCall, _HandleCall]):",
@@ -101,8 +102,8 @@ def client_stub(classes, runtime_source):
     for node in nodes["AgentSandbox"].body:
         if isinstance(node, ast.AnnAssign) and not node.target.id.startswith("_"):
             lines.append("    " + ast.unparse(node))
-        if isinstance(node, ast.FunctionDef) and node.name == "__init__":
-            lines.append(f"    def __init__({_constructor_arguments(node)}) -> None: ...")
+        if isinstance(node, ast.FunctionDef) and node.name in {"__init__", "with_options"}:
+            lines.append(f"    def {node.name}({_constructor_arguments(node)}) -> {ast.unparse(node.returns)}: ...")
     return "\n".join(lines) + "\n"
 
 

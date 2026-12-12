@@ -11,6 +11,7 @@ from ._common import UNSET, UnsetType
 from ._control import invoke, invoke_async, paginator
 from ._pagination import AsyncCloudPaginator, CloudPaginator
 from ._recipe import FinalTemplateRecipe
+from ._team_key_resources import AvailableTemplates, AsyncAvailableTemplates, AvailableVolumes, AsyncAvailableVolumes
 from ._models import (
     AgenticBucketVolumeConfig,
     ApiKeyCreateResult,
@@ -121,7 +122,7 @@ class Quota:
         cls,
         *,
         team_id: str,
-        cpu: Union[float, UnsetType] = UNSET,
+        cpu: Union[int, UnsetType] = UNSET,
         memory_size: Union[int, UnsetType] = UNSET,
         instance_count: Union[int, UnsetType] = UNSET,
         scaling_cpu_per_minute: Union[int, None, UnsetType] = UNSET,
@@ -172,7 +173,7 @@ class AsyncQuota:
         cls,
         *,
         team_id: str,
-        cpu: Union[float, UnsetType] = UNSET,
+        cpu: Union[int, UnsetType] = UNSET,
         memory_size: Union[int, UnsetType] = UNSET,
         instance_count: Union[int, UnsetType] = UNSET,
         scaling_cpu_per_minute: Union[int, None, UnsetType] = UNSET,
@@ -794,7 +795,7 @@ class AsyncSandbox:
         return await invoke_async(cls, "AppendSandboxMounts", locals())
 
 
-class Template:
+class Template(AvailableTemplates):
     @classmethod
     def create(
         cls,
@@ -864,7 +865,7 @@ class Template:
         return invoke(cls, "UpdateTemplate", locals())
 
 
-class AsyncTemplate:
+class AsyncTemplate(AsyncAvailableTemplates):
     @classmethod
     async def create(
         cls,
@@ -1044,7 +1045,7 @@ class AsyncSnapshot:
         return await invoke_async(cls, "GetSnapshot", locals())
 
 
-class Volume:
+class Volume(AvailableVolumes):
     @classmethod
     def create(
         cls,
@@ -1109,7 +1110,7 @@ class Volume:
         team_id: str,
         oss_volume_config: Union[OSSVolumeConfig, UnsetType] = UNSET,
         role: Union[str, None, UnsetType] = UNSET,
-        vpc_config: Union[UpdateVolumeVpcConfig, None, UnsetType] = UNSET,
+        vpc_config: Union[UpdateVolumeVpcConfig, UnsetType] = UNSET,
         agentic_bucket_volume_config: Union[AgenticBucketVolumeConfig, UnsetType] = UNSET,
         juice_fs_volume_config: Union[JuiceFSVolumeConfig, UnsetType] = UNSET,
         agentic_fs_volume_config: Union[UpdateVolumeAgenticFsVolumeConfig, UnsetType] = UNSET,
@@ -1119,7 +1120,7 @@ class Volume:
         return invoke(cls, "UpdateVolume", locals())
 
 
-class AsyncVolume:
+class AsyncVolume(AsyncAvailableVolumes):
     @classmethod
     async def create(
         cls,
@@ -1184,7 +1185,7 @@ class AsyncVolume:
         team_id: str,
         oss_volume_config: Union[OSSVolumeConfig, UnsetType] = UNSET,
         role: Union[str, None, UnsetType] = UNSET,
-        vpc_config: Union[UpdateVolumeVpcConfig, None, UnsetType] = UNSET,
+        vpc_config: Union[UpdateVolumeVpcConfig, UnsetType] = UNSET,
         agentic_bucket_volume_config: Union[AgenticBucketVolumeConfig, UnsetType] = UNSET,
         juice_fs_volume_config: Union[JuiceFSVolumeConfig, UnsetType] = UNSET,
         agentic_fs_volume_config: Union[UpdateVolumeAgenticFsVolumeConfig, UnsetType] = UNSET,

@@ -44,7 +44,13 @@ def local_tls(tmp_path):
         return (x509.CertificateBuilder().subject_name(subject).issuer_name(ca_name).public_key(public_key)
                 .serial_number(x509.random_serial_number()).not_valid_before(now-timedelta(days=1))
                 .not_valid_after(now+timedelta(days=1))
-                .add_extension(x509.BasicConstraints(ca=is_ca, path_length=None), critical=True))
+                .add_extension(x509.BasicConstraints(ca=is_ca, path_length=None), critical=True)
+                .add_extension(x509.SubjectKeyIdentifier.from_public_key(public_key), critical=False)
+                .add_extension(x509.AuthorityKeyIdentifier.from_issuer_public_key(ca_key.public_key()), critical=False)
+                .add_extension(x509.KeyUsage(digital_signature=True, content_commitment=False,
+                                             key_encipherment=not is_ca, data_encipherment=False,
+                                             key_agreement=False, key_cert_sign=is_ca, crl_sign=is_ca,
+                                             encipher_only=False, decipher_only=False), critical=True))
     ca = certificate(ca_name, ca_key.public_key(), True).sign(ca_key, hashes.SHA256())
     cert = (certificate(name, key.public_key(), False)
             .add_extension(x509.SubjectAlternativeName([x509.IPAddress(ipaddress.ip_address("127.0.0.1"))]), critical=False)

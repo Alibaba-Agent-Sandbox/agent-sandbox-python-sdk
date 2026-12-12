@@ -16,6 +16,8 @@
 | 管理存储卷 | `client.Volume` | [create](#volumecreate)、[list](#volumelist)、[get_info](#volumeget_info)、[update](#volumeupdate)、[delete](#volumedelete) |
 | 保存和查询实例快照 | `client.Snapshot` | [create](#snapshotcreate)、[list](#snapshotlist)、[get_info](#snapshotget_info)、[delete](#snapshotdelete) |
 | 创建、查询、更新和删除模板 | `client.Template` | [create](#templatecreate)、[list](#templatelist)、[get_info](#templateget_info)、[update](#templateupdate)、[delete](#templatedelete) |
+| 用 Team Key 查看物理模板清单 | `client.Template` | [Template.list_available](#templatelist_available) |
+| 用 Team Key 查看卷清单 | `client.Volume` | [Volume.list_available](#volumelist_available) |
 | 从 VPC 访问沙箱内的 TCP 服务 | `client.Sandbox` | [allocate_l4_endpoint](#sandboxallocate_l4_endpoint) |
 
 ### 在实例中执行任务
@@ -48,6 +50,8 @@
 每个控制方法的入参表列出可填写的参数和配置字典。[按配置查找方法](#嵌套输入字段)
 
 ## 如何调用资源方法
+
+同一方法可在 `client` 或 `client.with_options(...)` 上调用。例如 `client.with_options(request_timeout=5, retries=0).Template.list(team_id=team_id)` 返回沿用这些设置的分页器。已连接实例也支持 `sb.with_options(...)`。[设置客户端默认值和单次覆盖](client-options.md#设置客户端默认值和单次覆盖)
 
 ```python
 from agent_sandbox_sdk import AgentSandbox, CloudApiError, PreviewUnsupportedError, UNSET
@@ -85,6 +89,8 @@ asyncio.run(main())
 下文含 `await` 的片段可以放进这样的 `async def` 函数，也可以在 `python -m asyncio` 交互环境中运行。
 
 ### 读取请求 ID 和公共响应信息
+
+多值响应头可用 `result.api_metadata.header_values.get("x-trace", [])` 逐条读取。服务异常同样提供 `error.header_values`。
 
 每次成功的云控制调用都能从结果的 `api_metadata` 读取 HTTP 状态码、服务提供的请求 ID 和经过筛选的响应头。同步与异步调用使用相同的字段。
 
@@ -154,13 +160,13 @@ except CloudApiError as exc:
 | `timeout` | `int` | 非必填 | 实例运行时限，0 至 604800 秒。显式的 0 和小于 60 的秒数均按原值提交 |
 | `on_timeout` | `'kill' / 'pause' / 'pause_filesystem'` | 非必填 | 到期动作。`"kill"` 终止实例，`"pause"` 请求完整暂停，`"pause_filesystem"` 请求只保存文件系统。实际暂停和恢复方式取决于服务和模板。 |
 | `auto_pause_memory` | `bool` | 非必填 | 显式指定到期暂停时是否保存内存。传 `on_timeout="pause"` 并省略此项时使用服务默认行为。`on_timeout="pause_filesystem"` 会请求 `False`，与显式的 `True` 冲突。 |
-| `auto_resume` | `bool` | 非必填 | 默认 `False`。可结合暂停类到期动作提交。访问已完整暂停的实例可触发恢复，文件系统暂停与自动恢复的组合由服务判断 |
+| `auto_resume` | `bool` | 非必填 | 省略时不发送此项。设为 `True` 允许访问已暂停的实例时自动恢复。杭州服务在单独传 `True` 或同时传 `on_timeout="kill"` 时返回 HTTP 400，异常中可读请求 ID。使用自动恢复时请配置暂停类到期动作。 |
 | `metadata` | `dict[str, str]` | 非必填 | 字符串键值对。可传现网的 `fc.sandbox.storage.*` 挂载配置、`fc.sandbox.auth.role`、`layerTemplateMounts` 及调用方的 `abx:profile-*` 值 |
 | `mcp` | `dict[str, Any]` | 非必填 | 传入 MCP 服务配置的 JSON 对象，保留键名、嵌套值和显式空对象。MCP 网关进程与访问令牌由所选模板或应用准备。 |
 | `secure` | `bool` | 非必填 | 是否要求 envd 实例令牌，默认 `True`。业务端口访问由网络策略控制 |
 | `layer_template_mounts` | `list[LayerTemplateMountOptions]` | 非必填 | 每项填写实例内的 `mount_dir` 和 `layer_templates=[{"layer_template_id": layer_id}]` |
 | `env_vars` | `dict[str, str]` | 非必填 | 实例环境变量 |
-| `network` | `SandboxNetworkCreateConfig` | 非必填 | 传 `{"allow_public_traffic": False}` 可禁止匿名访问业务端口。可用 `{"https_ports": [32131]}` 指定端口，实际转发协议取决于部署 |
+| `network` | `SandboxNetworkCreateConfig` | 非必填 | `allow_public_traffic=False` 可禁止匿名访问业务端口。杭州实测，只传 `https_ports` 时创建返回 400，同时明确填写 `allow_internet_access` 和 `allow_public_traffic` 后创建返回 201。SDK 按原值提交，实际转发协议取决于部署 |
 | `iam` | `SandboxIdentityConfig` | 非必填 | 工作负载身份。可提交具名 `tokens`，也可通过 `managed_identity` 配置托管身份 |
 | `ingress_vpc_config` | `VpcConfig` | 非必填 | 入站 VPC、交换机和安全组，须先开通入站 VPC |
 | `egress_vpc_config` | `VpcConfig` | 非必填 | 同地域的出口 VPC、交换机和安全组 |
@@ -511,7 +517,7 @@ print({"response_type": type(info).__name__,
 | `sandbox_id` | `str` | 必填 | 实例 ID |
 | `team_id` | `str` | 必填 | Team ID |
 | `timeout` | `int` | 非必填 | 实例运行时限，1 至 604740 秒，按原值提交 |
-| `network` | `SandboxNetworkUpdateOptions` | 非必填 | 完整的网络策略，包含本次要保留的所有规则。可通过 `{"https_ports": [32131]}` 提交端口列表 |
+| `network` | `SandboxNetworkUpdateOptions` | 非必填 | 完整的网络策略，包含本次要保留的所有规则。可通过 `{"https_ports": [32131]}` 提交端口列表，杭州的运行中实例更新返回 204 |
 | `request_timeout` | `float / None` | 非必填 | 本次请求的超时秒数 |
 | `api_headers` | `dict[str, str] / None` | 非必填 | 附加请求头 |
 
@@ -884,6 +890,43 @@ CloudApiError 503 503 True
 
 ## Template
 
+### `Template.list_available`
+
+按页读取当前 Team 在该地域可见的物理模板。使用 RAM 模板列表可按公开名称前缀和资源标签筛选，或查看多规格模板。
+
+**入参**
+
+| 入参 | Python 类型 | 填写条件 | 含义和取值 |
+| --- | --- | --- | --- |
+| `team_id` | `str` | 必填 | 当前 Key 绑定的 Team ID。使用 RAM 查找已有 Key 时用于限定 Team |
+| `limit` | `int / None` | 非必填 | 省略时由服务决定。传入整数时按原值发送，包括 0 和负数 |
+| `next_token` | `str / None` | 非必填 | 使用上一页返回的游标 |
+| `request_timeout` | `float / None` | 非必填 | 本次请求超时秒数 |
+| `api_headers` | `dict[str, str] / None` | 非必填 | 附加业务请求头 |
+
+**出参**　`AvailableResourcePage`。
+
+| 出参字段 | 类型 | 含义 |
+| --- | --- | --- |
+| `page.items` | `list[dict[str, Any]]` | 网关返回的每条记录，保留原字段名及值 |
+| `page.next_token` | `str / None` | 响应中的续页游标。缺省或空串表示已结束 |
+| `page.api_metadata` | `ApiMetadata` | 本次 HTTP 状态、请求 ID 和公共响应头 |
+
+从 `page.api_metadata.request_id` 取得本次请求 ID。每项的 `templateID` 可用于启动实例。杭州回包还提供了 `aliases`、`names`、`public`、`cpuCount`、`memoryMB`、`diskSizeMB`、`buildID`、`buildStatus`、`buildCount`、`spawnCount`、`envdVersion`、`createdAt`、`updatedAt`、`lastSpawnedAt`、`createdBy`、`accountID`、`userID`。请按字段是否存在读取。
+
+**调用及输出**
+
+```python
+page = client.Template.list_available(team_id=team_id, limit=1)
+print(len(page.items), bool(page.next_token), page.api_metadata.status_code)
+```
+
+在杭州运行该示例得到以下输出。
+
+```text
+1 True 200
+```
+
 创建多档后，可从同一次返回取出每档的真实 ID。创建时可用 `AGENT_SANDBOX_TEMPLATE_PROFILES` 替换内置三档，`runtime_config` 中填写的默认档始终保留。[自定义规格](template-profiles.md#自定义规格) · [调用和实际返回](template-profiles.md#调用和实际返回)
 
 ### `Template.create`
@@ -893,14 +936,14 @@ CloudApiError 503 503 True
 | 入参 | Python 类型 | 填写条件 | 含义和取值 |
 | --- | --- | --- | --- |
 | `name` | `str` | 必填 | Team 内唯一的模板名。多规格模板的名称以字母或数字开头，可含字母、数字、连字符和下划线。拼入规格后的云模板名最长 36 字符 |
-| `team_id` | `str` | 非必填 | 单次创建普通模板可省略 Team。多规格和 Layer 需要 Team ID。创建需要 `sandbox:CreateTemplate`，多规格还需 `sandbox:ListTemplates`，清理已建档需 `sandbox:DeleteTemplate` |
+| `team_id` | `str` | 非必填 | 单次创建普通模板或 Layer 时可省略，由服务选择账号的默认 Team。创建多规格模板需指定 Team。创建需要 `sandbox:CreateTemplate`，多规格还需 `sandbox:ListTemplates`，清理已建档需 `sandbox:DeleteTemplate` |
 | `runtime_config` | `TemplateRuntimeConfig / None` | 非必填 | 普通模板同时传 CPU 和内存时，该规格为默认档。两项都省略或只填一项时，SDK 只提交一次创建请求，只发送已填的规格字段。Layer 可省略运行配置，也可显式提交代际、VPC 绑定等已填的字段 |
-| `runtime_config["cpu"]` | `int` 或 `float` | 非必填 | 模板默认 vCPU 核数，至少 1 核，支持 `4` 或 `4.0` 等整核值 |
-| `runtime_config["memory_size"]` | `int` | 非必填 | 内存容量（MB），例如 `8192`。SDK 接受 1 至 2,147,483,647，实际可用规格取决于地域和模板 |
+| `runtime_config["cpu"]` | `int` 或 `float` | 非必填 | vCPU 核数。单次创建可指定 `0.1` 或 `2.5` 等数值，由服务决定可用规格。创建普通多规格模板时须填写正整核 |
+| `runtime_config["memory_size"]` | `int` | 非必填 | 内存容量（MB），例如 `8192`。单次创建按 32 位整数提交，多规格模板的内存须为正整数 |
 | `runtime_config["sandbox_config"]["generation"]` | `int` | 非必填 | 实例代际，1 表示一代，2 表示二代。普通模板省略时 SDK 使用第二代。Layer 省略时不发送代际。 |
 | `build_config` | `TemplateBuildConfig / LayerTemplateBuildConfig / FinalTemplateRecipe` | 非必填 | 普通模板与 Layer 均可提交构建字典。可单独传源镜像设置、构建动作，或显式传空字典。普通模板也接受本地配方。 |
 | `build_config["registry_type"]` | `str` | 非必填 | 源镜像仓库类型，可取 `oci`、`acr`、`acree`。 |
-| `build_config["acr_instance_id"]` | `str` | 非必填 | 源 ACR 企业版实例 ID。创建时源类型为 `acree` 必填。 |
+| `build_config["acr_instance_id"]` | `str` | 非必填 | 源 ACR 企业版实例 ID。创建时源类型为 `acree` 必填。SDK 原样提交显式传入的字符串，由服务校验实例 ID。 |
 | `build_config["copy"]` | `TemplateImageCopyConfig` | 非必填 | 镜像复制目标。目标镜像、仓库凭据、TLS 和网络均独立于源仓库。 |
 | `build_config["envd_inject"]["enabled"]` | `bool` | 必填 | 仅在填写 `envd_inject` 时必填。是否请求注入 envd，可显式传 `False` |
 | `resource_tags` | `list[CreateTemplateResourceTagsItem]` | 非必填 | 多规格模板最多 18 个自定义标签，`abx-profile-set`、`abx-profile-sizes` 为保留键 |
@@ -912,7 +955,7 @@ CloudApiError 503 503 True
 
 | 配置类型 | 字段与类型 |
 | --- | --- |
-| `TemplateRuntimeConfig` | `cpu: int / float`（至少 1 核，只支持整核）、`memory_size: int`（MB）、`disk_size: int`、`allow_internet_access: bool`、`egress_vpc_config: CreateTemplateVPCConfigOptions`、`allowed_vpcs: list[str] / None`、`sandbox_config: TemplateGenerationConfigOptions`、`log_config: CreateTemplateLogConfigOptions` |
+| `TemplateRuntimeConfig` | `cpu: int / float`、`memory_size: int`（MB）、`disk_size: int`（MB，32 位整数）、`allow_internet_access: bool`、`egress_vpc_config: CreateTemplateVPCConfigOptions`、`allowed_vpcs: list[str] / None`、`sandbox_config: TemplateGenerationConfigOptions`、`log_config: CreateTemplateLogConfigOptions` |
 | `TemplateGenerationConfigOptions` | `generation: int` |
 | `TemplateEnvdInjectCreateConfigOptions` | `enabled*: bool` |
 | `CreateTemplateVPCConfigOptions` | `vpc_id: str`、`security_group_id: str`、`v_switch_ids: list[str]`、`role: str` |
@@ -1286,12 +1329,12 @@ TemplateGetResult {'template_id': '<template-id>', 'state': 'ready', 'memory_siz
 | `team_id` | `str` | 必填 | Team ID |
 | `physical_only` | `bool` | 非必填 | 默认 `False`，按多规格模板处理。传 `True` 直接对指定云模板 ID 执行一次 `sandbox:UpdateTemplate`，只需该写权限 |
 | `runtime_config` | `TemplateRuntimeUpdateConfig` | 非必填 | 只传要修改的字段，其余保留原值。`allowed_vpcs=None` 或省略时保留原有绑定，空列表清除绑定，也可传 VPC ID 列表 |
-| `runtime_config["cpu"]` | `int` 或 `float` | 非必填 | 仅未使用规格清单创建的普通模板可修改。新的 vCPU 核数，至少 1 核，只支持整核，例如 `4` 或 `4.0` |
-| `runtime_config["memory_size"]` | `int` | 非必填 | 仅未使用规格清单创建的普通模板可修改。新的内存容量（MB），例如 `8192`。SDK 接受 1 至 2,147,483,647，实际可用规格取决于地域和模板 |
+| `runtime_config["cpu"]` | `int` 或 `float` | 非必填 | 新的 vCPU 核数。对未使用规格清单创建的模板，`0.1` 或 `2.5` 等数值按原值提交，由服务决定可用规格 |
+| `runtime_config["memory_size"]` | `int` | 非必填 | 新的内存容量（MB），例如 `8192`。对未使用规格清单创建的模板，按 32 位整数提交 |
 | `runtime_config["sandbox_config"]["generation"]` | `int` | 非必填 | 普通模板的实例代际，1 表示一代，2 表示二代。省略时保持原有代际。 |
 | `build_config` | `TemplateBuildUpdateConfig` | 非必填 | 可单独或组合提交源镜像设置和各构建动作。显式 `{}`、`copy={}`、`envd_inject={}` 和布尔 `False` 均按原值提交。整项和内部字段均不接受 `None` |
 | `build_config["registry_type"]` | `str` | 非必填 | 源镜像仓库类型，可取 `oci`、`acr`、`acree`。 |
-| `build_config["acr_instance_id"]` | `str` | 非必填 | 源 ACR 企业版实例 ID。创建时源类型为 `acree` 必填。 |
+| `build_config["acr_instance_id"]` | `str` | 非必填 | 要更新的源 ACR 企业版实例 ID。可以单独更新仓库类型或实例 ID。 |
 | `build_config["os_type"]` | `str` | 非必填 | 要更新的操作系统类型，例如 `linux-amd64`。 |
 | `build_config["copy"]` | `TemplateImageCopyUpdateConfig` | 非必填 | 镜像复制目标。目标镜像、仓库凭据、TLS 和网络均独立于源仓库。 |
 | `build_config["envd_inject"]["enabled"]` | `bool` | 非必填 | 是否请求注入 envd，可显式传 `False` |
@@ -1303,7 +1346,7 @@ TemplateGetResult {'template_id': '<template-id>', 'state': 'ready', 'memory_siz
 
 | 配置类型 | 字段与类型 |
 | --- | --- |
-| `TemplateRuntimeUpdateConfig` | `cpu: int / float`（至少 1 核，只支持整核）、`memory_size: int`（MB）、`disk_size: int`、`allow_internet_access: bool`、`egress_vpc_config: PublicUpdateTemplateVPCConfigOptions`、`allowed_vpcs: list[str] / None`、`sandbox_config: TemplateGenerationConfigOptions`、`log_config: PublicUpdateTemplateLogConfigOptions` |
+| `TemplateRuntimeUpdateConfig` | `cpu: int / float`、`memory_size: int`（MB）、`disk_size: int`（MB，32 位整数）、`allow_internet_access: bool`、`egress_vpc_config: PublicUpdateTemplateVPCConfigOptions`、`allowed_vpcs: list[str] / None`、`sandbox_config: TemplateGenerationConfigOptions`、`log_config: PublicUpdateTemplateLogConfigOptions` |
 | `TemplateGenerationConfigOptions` | `generation: int` |
 | `TemplateEnvdInjectConfigOptions` | `enabled: bool` |
 | `PublicUpdateTemplateVPCConfigOptions` | `vpc_id: str`、`security_group_id: str`、`v_switch_ids: list[str]`、`role: str` |
@@ -2291,7 +2334,7 @@ print([{"cpu": r.cpu, "memory_size": r.memory_size, "instance_count": r.instance
 | 出参字段 | Python 类型 | 返回情况 | 含义 |
 | --- | --- | --- | --- |
 | `result.quota.tag_value` | `str` | 可缺 | 计量该配额的 Team ID。 |
-| `result.quota.cpu` | `float` | 可缺 | vCPU 配额，单位核。 |
+| `result.quota.cpu` | `int` | 可缺 | vCPU 配额，单位核。 |
 | `result.quota.memory_size` | `int` | 可缺 | 内存配额，单位 MB。 |
 | `result.quota.instance_count` | `int` | 可缺 | 实例数配额。 |
 | `result.quota.scaling_cpu_per_minute` | `int` | 可缺 | 每分钟可分配的 vCPU 核数。 |
@@ -2332,7 +2375,7 @@ QuotaGetResult {'cpu': 0, 'memory_size': 0, 'instance_count': 0, 'usage_present'
 | 入参 | Python 类型 | 填写条件 | 含义和取值 |
 | --- | --- | --- | --- |
 | `team_id` | `str` | 必填 | Team ID |
-| `cpu` | `float` | 非必填 | vCPU 核数，整数。取消限额时与 `memory_size` 一起传 `-1` |
+| `cpu` | `int` | 非必填 | vCPU 核数，整数。取消限额时与 `memory_size` 一起传 `-1` |
 | `memory_size` | `int` | 非必填 | MB，正数必须为 1024 的整数倍。取消限额时与 `cpu` 一起传 `-1` |
 | `instance_count` | `int` | 非必填 | 实例数量配额，取值须在 32 位整数范围内 |
 | `scaling_cpu_per_minute` | `int / None` | 非必填 | 每分钟允许扩充的 vCPU 核数，最小值为 `-1` |
@@ -2362,7 +2405,7 @@ QuotaGetResult {'cpu': 0, 'memory_size': 0, 'instance_count': 0, 'usage_present'
 | 出参字段 | Python 类型 | 返回情况 | 含义 |
 | --- | --- | --- | --- |
 | `result.quota.tag_value` | `str` | 可缺 | 计量该配额的 Team ID。 |
-| `result.quota.cpu` | `float` | 可缺 | vCPU 配额，单位核。 |
+| `result.quota.cpu` | `int` | 可缺 | vCPU 配额，单位核。 |
 | `result.quota.memory_size` | `int` | 可缺 | 内存配额，单位 MB。 |
 | `result.quota.instance_count` | `int` | 可缺 | 实例数配额。 |
 | `result.quota.scaling_cpu_per_minute` | `int` | 可缺 | 每分钟可分配的 vCPU 核数。 |
@@ -2434,19 +2477,54 @@ OperationSuccessResult {'code': '200'}
 
 ## Volume
 
+### `Volume.list_available`
+
+读取当前 Team 在该地域的卷清单。卷类型、挂载配置和资源标签可用 RAM 卷列表查询。
+
+**入参**
+
+| 入参 | Python 类型 | 填写条件 | 含义和取值 |
+| --- | --- | --- | --- |
+| `team_id` | `str` | 必填 | 当前 Key 绑定的 Team ID。使用 RAM 查找已有 Key 时用于限定 Team |
+| `request_timeout` | `float / None` | 非必填 | 本次请求超时秒数 |
+| `api_headers` | `dict[str, str] / None` | 非必填 | 附加业务请求头 |
+
+**出参**　`AvailableResourcePage`。
+
+| 出参字段 | 类型 | 含义 |
+| --- | --- | --- |
+| `page.items` | `list[dict[str, Any]]` | 网关返回的每条记录，保留原字段名及值 |
+| `page.next_token` | `str / None` | 响应中的续页游标。缺省或空串表示已结束 |
+| `page.api_metadata` | `ApiMetadata` | 本次 HTTP 状态、请求 ID 和公共响应头 |
+
+从 `page.api_metadata.request_id` 取得本次请求 ID。卷条目包含 `volumeID`、`name`。空的 `items` 表示这次查询没有返回卷。
+
+**调用及输出**
+
+```python
+page = client.Volume.list_available(team_id=team_id)
+print(len(page.items), page.api_metadata.status_code)
+```
+
+在杭州运行该示例得到以下输出。
+
+```text
+0 200
+```
+
 下面的 OSS 卷示例中，`bucket_name` 是杭州已有的 OSS Bucket 名称，`volume_name` 是卷名。
 
 ### `Volume.create`
 
 **入参**
 
-四种存储配置必须选一项，分别为 `oss_volume_config`、`agentic_bucket_volume_config`、`juice_fs_volume_config`、`agentic_fs_volume_config`。
+创建卷时按所需存储类型填写后端配置。可选字段为 `oss_volume_config`、`agentic_bucket_volume_config`、`juice_fs_volume_config`、`agentic_fs_volume_config`。
 
 | 入参 | Python 类型 | 填写条件 | 含义和取值 |
 | --- | --- | --- | --- |
 | `name` | `str` | 必填 | 最多字符 `128`，正则 `^[a-zA-Z0-9_-]+$` |
 | `team_id` | `str` | 必填 | Team ID |
-| `oss_volume_config` | `OSSVolumeConfig` | 非必填 | OSS 卷配置。各存储类型只选一种 |
+| `oss_volume_config` | `OSSVolumeConfig` | 非必填 | OSS 卷配置。网关检查存储配置 |
 | `role` | `str` | 非必填 | 挂载卷使用的角色 |
 | `vpc_config` | `CreateVolumeVpcConfig` | 非必填 | 挂载卷使用的网络 |
 | `agentic_bucket_volume_config` | `AgenticBucketVolumeConfig` | 非必填 | Agentic Bucket 卷配置 |
@@ -2459,11 +2537,11 @@ OperationSuccessResult {'code': '200'}
 
 | 配置类型 | 字段与类型 |
 | --- | --- |
-| `OSSVolumeConfig` | `bucket_name*: str`、`bucket_path: str`、`endpoint: str`、`read_only: bool` |
-| `CreateVolumeVpcConfig` | `vpc_id*: str`、`security_group_id*: str`、`v_switch_ids*: list[str]` |
-| `AgenticBucketVolumeConfig` | `agentic_bucket*: str`、`bucket_name*: str`、`bucket_path: str`、`endpoint: str`、`read_only: bool` |
+| `OSSVolumeConfig` | `bucket_name: str`、`bucket_path: str`、`endpoint: str`、`read_only: bool` |
+| `CreateVolumeVpcConfig` | `vpc_id: str`、`security_group_id: str`、`v_switch_ids: list[str]` |
+| `AgenticBucketVolumeConfig` | `agentic_bucket: str`、`bucket_name: str`、`bucket_path: str`、`endpoint: str`、`read_only: bool` |
 | `JuiceFSVolumeConfig` | `name: str`、`base_url: str`、`remote_dir: str`、`token: str`、`args: list[str]` |
-| `CreateVolumeAgenticFsVolumeConfig` | `server_addr*: str`、`user_id: int`、`group_id: int` |
+| `CreateVolumeAgenticFsVolumeConfig` | `server_addr: str`、`user_id: int`、`group_id: int` |
 
 **出参**　`VolumeCreateResult`。
 
@@ -2502,7 +2580,7 @@ OperationSuccessResult {'code': '200'}
 | `result.volume.juice_fs_volume_config` | `JuiceFSVolumeConfigInfo` | 可缺 | JuiceFS 存储配置。 |
 | `result.volume.role` | `str` | 可缺 | 挂载使用的 RAM 角色 ARN。 |
 | `result.volume.vpc_config` | `VolumeInfoVpcConfig` | 可缺 | 挂载卷时连接存储服务的 VPC 配置。 |
-| `result.volume.oss_volume_config.bucket_name` | `str` | 必返 | 存放数据的 OSS Bucket 名称。 |
+| `result.volume.oss_volume_config.bucket_name` | `str` | 可缺 | 存放数据的 OSS Bucket 名称。 |
 | `result.volume.oss_volume_config.bucket_path` | `str` | 可缺 | 卷对应的 Bucket 内路径。 |
 | `result.volume.oss_volume_config.endpoint` | `str` | 可缺 | Bucket 的访问地址。 |
 | `result.volume.oss_volume_config.read_only` | `bool` | 可缺 | 是否以只读方式挂载。 |
@@ -2615,7 +2693,7 @@ print({'type': type(result).__name__,
 | `item.juice_fs_volume_config` | `JuiceFSVolumeConfigInfo` | 可缺 | JuiceFS 存储配置。 |
 | `item.role` | `str` | 可缺 | 挂载使用的 RAM 角色 ARN。 |
 | `item.vpc_config` | `VolumeInfoVpcConfig` | 可缺 | 挂载卷时连接存储服务的 VPC 配置。 |
-| `item.oss_volume_config.bucket_name` | `str` | 必返 | 存放数据的 OSS Bucket 名称。 |
+| `item.oss_volume_config.bucket_name` | `str` | 可缺 | 存放数据的 OSS Bucket 名称。 |
 | `item.oss_volume_config.bucket_path` | `str` | 可缺 | 卷对应的 Bucket 内路径。 |
 | `item.oss_volume_config.endpoint` | `str` | 可缺 | Bucket 的访问地址。 |
 | `item.oss_volume_config.read_only` | `bool` | 可缺 | 是否以只读方式挂载。 |
@@ -2702,7 +2780,7 @@ print([{"name": item.name, "storage_class": item.storage_class} for item in item
 | `result.volume.juice_fs_volume_config` | `JuiceFSVolumeConfigInfo` | 可缺 | JuiceFS 存储配置。 |
 | `result.volume.role` | `str` | 可缺 | 挂载使用的 RAM 角色 ARN。 |
 | `result.volume.vpc_config` | `VolumeInfoVpcConfig` | 可缺 | 挂载卷时连接存储服务的 VPC 配置。 |
-| `result.volume.oss_volume_config.bucket_name` | `str` | 必返 | 存放数据的 OSS Bucket 名称。 |
+| `result.volume.oss_volume_config.bucket_name` | `str` | 可缺 | 存放数据的 OSS Bucket 名称。 |
 | `result.volume.oss_volume_config.bucket_path` | `str` | 可缺 | 卷对应的 Bucket 内路径。 |
 | `result.volume.oss_volume_config.endpoint` | `str` | 可缺 | Bucket 的访问地址。 |
 | `result.volume.oss_volume_config.read_only` | `bool` | 可缺 | 是否以只读方式挂载。 |
@@ -2765,11 +2843,11 @@ print({'type': type(result).__name__,
 
 | 配置类型 | 字段与类型 |
 | --- | --- |
-| `OSSVolumeConfig` | `bucket_name*: str`、`bucket_path: str`、`endpoint: str`、`read_only: bool` |
-| `UpdateVolumeVpcConfig` | `vpc_id*: str`、`security_group_id*: str`、`v_switch_ids*: list[str]` |
-| `AgenticBucketVolumeConfig` | `agentic_bucket*: str`、`bucket_name*: str`、`bucket_path: str`、`endpoint: str`、`read_only: bool` |
+| `OSSVolumeConfig` | `bucket_name: str`、`bucket_path: str`、`endpoint: str`、`read_only: bool` |
+| `UpdateVolumeVpcConfig` | `vpc_id: str`、`security_group_id: str`、`v_switch_ids: list[str]` |
+| `AgenticBucketVolumeConfig` | `agentic_bucket: str`、`bucket_name: str`、`bucket_path: str`、`endpoint: str`、`read_only: bool` |
 | `JuiceFSVolumeConfig` | `name: str`、`base_url: str`、`remote_dir: str`、`token: str`、`args: list[str]` |
-| `UpdateVolumeAgenticFsVolumeConfig` | `server_addr*: str`、`user_id: int`、`group_id: int` |
+| `UpdateVolumeAgenticFsVolumeConfig` | `server_addr: str`、`user_id: int`、`group_id: int` |
 
 **出参**　`VolumeUpdateResult`。
 
@@ -2806,7 +2884,7 @@ print({'type': type(result).__name__,
 | `result.volume.juice_fs_volume_config` | `JuiceFSVolumeConfigInfo` | 可缺 | JuiceFS 存储配置。 |
 | `result.volume.role` | `str` | 可缺 | 挂载使用的 RAM 角色 ARN。 |
 | `result.volume.vpc_config` | `VolumeInfoVpcConfig` | 可缺 | 挂载卷时连接存储服务的 VPC 配置。 |
-| `result.volume.oss_volume_config.bucket_name` | `str` | 必返 | 存放数据的 OSS Bucket 名称。 |
+| `result.volume.oss_volume_config.bucket_name` | `str` | 可缺 | 存放数据的 OSS Bucket 名称。 |
 | `result.volume.oss_volume_config.bucket_path` | `str` | 可缺 | 卷对应的 Bucket 内路径。 |
 | `result.volume.oss_volume_config.endpoint` | `str` | 可缺 | Bucket 的访问地址。 |
 | `result.volume.oss_volume_config.read_only` | `bool` | 可缺 | 是否以只读方式挂载。 |
@@ -2890,6 +2968,8 @@ print({"code": result.code, "message": result.message})
 
 ### `Snapshot.create`
 
+使用已有 Team API Key 时，填写 `sandbox_id`、`team_id`，可附 `name`。从 `result.snapshot.snapshot_id` 和 `result.snapshot.names` 读取网关回执。要在创建时加资源标签，请用 RAM 身份。
+
 **入参**
 
 | 入参 | Python 类型 | 填写条件 | 含义和取值 |
@@ -2964,6 +3044,8 @@ SnapshotCreateResult {'snapshot_id': '<snapshot-id>', 'status': 'Available'}
 ```
 
 ### `Snapshot.list`
+
+使用已有 Team API Key 时，可传 `sandbox_id`、`name`、`max_results`、`next_token`。Team 默认为该 Key 绑定的 Team。返回每项的 `snapshot_id` 和 `names`。资源组或标签筛选需要 RAM 身份。
 
 **入参**
 
@@ -3146,6 +3228,8 @@ print({"response_type": type(result).__name__,
 ```
 
 ### `Snapshot.delete`
+
+使用已有 Team API Key 时，请传创建或列表返回的快照 ID。SDK 将这个 ID 直接提交给网关。该地址也能删除普通模板，传入普通模板 ID 会删除对应模板。
 
 **入参**
 
@@ -5091,7 +5175,7 @@ WriteInfo(name='payload', type=<FileType.FILE: 'file'>, path='/work/payload', me
 | `item.juice_fs_volume_config` | `JuiceFSVolumeConfigInfo` | 可缺 | JuiceFS 存储配置。 |
 | `item.role` | `str` | 可缺 | 挂载使用的 RAM 角色 ARN。 |
 | `item.vpc_config` | `VolumeInfoVpcConfig` | 可缺 | 挂载卷时连接存储服务的 VPC 配置。 |
-| `item.oss_volume_config.bucket_name` | `str` | 必返 | 存放数据的 OSS Bucket 名称。 |
+| `item.oss_volume_config.bucket_name` | `str` | 可缺 | 存放数据的 OSS Bucket 名称。 |
 | `item.oss_volume_config.bucket_path` | `str` | 可缺 | 卷对应的 Bucket 内路径。 |
 | `item.oss_volume_config.endpoint` | `str` | 可缺 | Bucket 的访问地址。 |
 | `item.oss_volume_config.read_only` | `bool` | 可缺 | 是否以只读方式挂载。 |
@@ -5168,6 +5252,85 @@ print([(type(t).__name__, bool(t.team_id), bool(t.name)) for t in items])
 ```
 
 ### 模板构建配方
+
+就绪检查在模板的实例中运行。可以把下面任意一个 `ReadyCmd` 直接传给 `recipe.set_ready_cmd(...)` 或 `recipe.set_start_cmd(start, ...)`。从 `agent_sandbox_sdk` 导入所需函数。
+
+| 就绪条件 | 调用 |
+| --- | --- |
+| 文件存在 | `wait_for_file("/srv/ready")` |
+| 监听指定端口 | `wait_for_port(8080)` |
+| 进程匹配名称 | `wait_for_process("worker")` |
+| 等待一段时间 | `wait_for_timeout(2500)`，毫秒向下取整到秒，最短一秒 |
+| URL 返回指定 HTTP 状态 | `wait_for_url("http://localhost:8080/health", status_code=204)`，省略状态码时为 200 |
+
+可用 `cmd.get_cmd()` 查看命令。端口、进程、URL 检查分别需要镜像中提供 `ss`、`pgrep`、`curl` 和 `grep`。
+
+#### 镜像、构建步骤与配方导出
+
+用 `builder = client.Template()` 或 `builder = client.AsyncTemplate()` 开始。下表中每个镜像方法都返回可继续添加步骤的 `TemplateRecipe`。这些方法在本地执行。
+
+| 方法 | 入参 | 默认结果 |
+| --- | --- | --- |
+| `builder.from_debian_image(variant="stable")` | 可选字符串标签 | `debian:stable` |
+| `builder.from_ubuntu_image(variant="latest")` | 可选字符串标签 | `ubuntu:latest` |
+| `builder.from_fedora_image(variant="44")` | 可选字符串标签 | `fedora:44` |
+| `builder.from_alpine_image(variant="3.24")` | 可选字符串标签 | `alpine:3.24` |
+| `builder.from_arch_image(variant="latest")` | 可选字符串标签 | `archlinux:latest` |
+| `builder.from_python_image(version="3")` | 可选字符串版本标签 | `python:3` |
+| `builder.from_node_image(variant="lts")` | 可选字符串标签 | `node:lts` |
+| `builder.from_bun_image(variant="latest")` | 可选字符串标签 | `oven/bun:latest` |
+| `builder.from_base_image()` | 无 | `e2bdev/base` 容器镜像 |
+
+以下方法按调用顺序在配方中追加 `RUN` 步骤，均返回当前配方。`path`、`src` 和 `dest` 接受容器内路径的字符串或 `pathlib.Path`。`packages` 接受单个字符串或字符串列表。`user` 是可选的构建用户。镜像应提供对应命令及访问软件源或仓库所需的网络。
+
+| 方法 | 入参与默认值 | 构建时执行的操作 |
+| --- | --- | --- |
+| `recipe.remove` | 必填 `path`，可传路径列表。可选 `force=False`、`recursive=False`、`user=None` | `rm`，分别可启用强制和递归删除。 |
+| `recipe.rename` | 必填 `src`、`dest`。可选 `force=False`、`user=None` | `mv`，可覆盖目标。 |
+| `recipe.make_dir` | 必填 `path`，可传路径列表。可选整数 `mode=None`、`user=None` | `mkdir -p`，例如 `mode=0o750`。 |
+| `recipe.make_symlink` | 必填 `src`、`dest`。可选 `user=None`、`force=False` | `ln -s`，可替换原链接。 |
+| `recipe.pip_install` | 可选 `packages=None`、`g=True` | `pip install`。省略包时安装当前目录，`g=False` 使用 `--user`。 |
+| `recipe.npm_install` | 可选 `packages=None`、`g=False`、`dev=False` | `npm install`，可启用 `-g` 和 `--save-dev`。 |
+| `recipe.bun_install` | 可选 `packages=None`、`g=False`、`dev=False` | `bun install`，可启用 `-g` 和 `--dev`。 |
+| `recipe.apt_install` | 必填 `packages`。可选 `no_install_recommends=False`、`fix_missing=False` | 以 root 更新 apt 索引并安装所列软件包。 |
+| `recipe.git_clone` | 必填字符串 `url`。可选 `path=None`、`branch=None`、整数 `depth=None`、`user=None` | `git clone`，可指定目录、分支、深度和用户。 |
+
+可在构建前用 `json.loads(client.Template.to_json(recipe))["steps"][-1]["args"]` 检查最后一个步骤。下表是分别从新配方执行左列调用时取得的结果。数组的第二项若存在，表示该构建步骤的执行用户。
+
+| Python 调用 | 生成的 `RUN.args` |
+| --- | --- |
+| `recipe.remove("/tmp/old", force=True)` | `["rm -f /tmp/old"]` |
+| `recipe.rename("/old dir", "/app")` | `["mv '/old dir' /app"]` |
+| `recipe.make_dir("/app", mode=0o750)` | `["mkdir -p -m 0750 /app"]` |
+| `recipe.make_symlink("/opt/bin", "/app/bin")` | `["ln -s /opt/bin /app/bin"]` |
+| `recipe.pip_install("click")` | `["pip install click", "root"]` |
+| `recipe.npm_install("eslint", dev=True)` | `["npm install --save-dev eslint"]` |
+| `recipe.bun_install("typescript", g=True)` | `["bun install -g typescript", "root"]` |
+| `recipe.apt_install("git", no_install_recommends=True)` | `["apt-get update && DEBIAN_FRONTEND=noninteractive DEBCONF_NOWARNINGS=yes apt-get install -y --no-install-recommends git", "root"]` |
+| `recipe.git_clone("https://example.org/project", depth=1)` | `["git clone https://example.org/project --depth 1"]` |
+
+`client.Template.to_json(template)` 和 `client.Template.to_dockerfile(template)` 分别将本 SDK 的镜像配方或最终配方导出为 E2B 配方 JSON 字符串和 Dockerfile 字符串。JSON 包含配置过的镜像仓库用户名与密码，只在可信位置保存。Dockerfile 包含镜像、普通构建指令和启动命令。就绪检查、私有仓库认证以及单条 RUN 的执行用户在 JSON 中可见。用配方提交模板时将配方对象直接交给 `build_config`。
+
+```python
+from agent_sandbox_sdk import AgentSandbox
+
+client = AgentSandbox(endpoint="sandbox.cn-hangzhou.aliyuncs.com")
+recipe = client.Template().from_python_image("3.12-slim").make_dir("/app").set_workdir("/app")
+import json
+
+print(json.loads(client.Template.to_json(recipe))["fromImage"])
+print(client.Template.to_dockerfile(recipe), end="")
+# 提交模板时使用 client.Template.create("py-service", team_id=team_id, build_config=recipe)
+```
+
+运行这段本地示例输出
+
+```text
+python:3.12-slim
+FROM python:3.12-slim
+RUN mkdir -p /app
+WORKDIR /app
+```
 
 <a id="template-from_image"></a>
 
@@ -5534,9 +5697,9 @@ samples = sb.get_metrics(start=now - timedelta(minutes=20), end=now)
 print(any(point.cpu_count > 0 and point.mem_total > 0 for point in samples))
 ```
 
-杭州已有采样的实例实际输出为 `True`。查询已终止实例可用 `client.Sandbox.get_metrics(sandbox_id, start=..., end=...)`，异步入口为 `client.AsyncSandbox.get_metrics`。此操作使用实例所在地域的 Team API Key。可以显式传 `api_key` 或为该地域设置 `E2B_API_KEY`。实例入口要求已确认 envd 0.1.5 或更高版本。
+杭州已有采样的实例实际输出为 `True`。查询已终止实例可用 `client.Sandbox.get_metrics(sandbox_id, start=..., end=...)`，异步入口为 `client.AsyncSandbox.get_metrics`。此操作使用实例所在地域的 Team API Key。可以显式传 `api_key` 或为该地域设置 `E2B_API_KEY`。已有实例句柄可用经确认的 Team ID，通过 RAM 查询唯一可读取的已有 Key，需 `sandbox:ListApiKeys` 和 `sandbox:DescribeApiKey`。单凭实例 ID 查询时需已有 Key。实例入口要求已确认 envd 0.1.5 或更高版本。
 
-指标请求失败时，可以继续捕获 E2B 的 `SandboxException`，404 对应 `SandboxNotFoundException`。从异常的 `status_code`、`request_id`、`message` 和 `headers` 可读取 HTTP 状态、请求 ID、服务消息和公开响应头。`code` 是业务码的文本，`raw_code` 保留服务返回的原类型，`details` 和 `access_denied_detail` 保留服务提供的错误详情。未提供的业务码和详情为 `UNSET`。
+指标请求失败时，可以继续捕获 E2B 的 `SandboxException`，404 对应 `SandboxNotFoundException`。从异常的 `status_code`、`request_id`、`message` 和 `headers` 可读取 HTTP 状态、这次请求的 ID、服务消息和公开响应头。按 `header_values["响应头小写名"]` 可读取同名响应头的所有原始值。`code` 是业务码的文本，`raw_code` 保留服务返回的原类型，`details` 和 `access_denied_detail` 保留服务提供的错误详情。未提供的业务码和详情为 `UNSET`。
 
 ### 文件详情与就绪命令
 
@@ -5550,3 +5713,17 @@ print(entry.size, ReadyCmd("test -f /a").get_cmd())
 ```
 
 输出为 `3 test -f /a`。
+
+#### Secret.fill / Secret.iam_token
+
+```python
+from agent_sandbox_sdk import Secret
+
+token = Secret.iam_token(audience="app/a", token_type="JWT-SVID")
+iam = {"tokens": {"database": token}}
+placeholder = Secret.fill("development.reader")
+```
+
+将示例的 `iam` 交给 Sandbox 创建请求，即可递交受众和令牌类型。实例网关决定是否签发令牌。
+
+示例里的 `placeholder` 为 `${e2b.secrets.development.reader}`。仅在应用运行时能够解析 E2B Secret 占位符时使用。本方法只生成字符串，极速版尚无原生 Secret 管理和运行时替换的验证。名称须非空，并且不能包含花括号或控制字符。

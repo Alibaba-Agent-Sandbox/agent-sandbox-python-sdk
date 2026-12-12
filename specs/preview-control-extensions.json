@@ -264,6 +264,18 @@
     },
     "CreateTemplateRuntimeConfig": {
       "properties": {
+        "cpu": {
+          "type": "number",
+          "format": "float"
+        },
+        "memorySize": {
+          "type": "integer",
+          "format": "int32"
+        },
+        "diskSize": {
+          "type": "integer",
+          "format": "int32"
+        },
         "sandboxConfig": {
           "$ref": "#/components/schemas/TemplateGenerationConfig"
         }
@@ -271,6 +283,21 @@
     },
     "PublicUpdateTemplateRuntimeConfig": {
       "properties": {
+        "cpu": {
+          "type": "number",
+          "format": "float",
+          "nullable": true
+        },
+        "memorySize": {
+          "type": "integer",
+          "format": "int32",
+          "nullable": true
+        },
+        "diskSize": {
+          "type": "integer",
+          "format": "int32",
+          "nullable": true
+        },
         "sandboxConfig": {
           "$ref": "#/components/schemas/TemplateGenerationConfig"
         }
@@ -278,6 +305,18 @@
     },
     "PublicTemplateRuntimeConfig": {
       "properties": {
+        "cpu": {
+          "type": "number",
+          "format": "float"
+        },
+        "memorySize": {
+          "type": "integer",
+          "format": "int32"
+        },
+        "diskSize": {
+          "type": "integer",
+          "format": "int32"
+        },
         "sandboxConfig": {
           "$ref": "#/components/schemas/TemplateGenerationConfig"
         }
@@ -328,6 +367,11 @@
           "type": "integer",
           "format": "int64",
           "minimum": -1
+        },
+        "cpu": {
+          "type": "integer",
+          "format": "int32",
+          "minimum": -1
         }
       }
     },
@@ -335,6 +379,11 @@
       "properties": {
         "memorySize": {
           "type": "number",
+          "minimum": 0
+        },
+        "cpu": {
+          "type": "number",
+          "format": "double",
           "minimum": 0
         }
       }
@@ -365,6 +414,88 @@
           "type": "integer",
           "format": "int32",
           "nullable": true
+        },
+        "cpu": {
+          "type": "integer",
+          "format": "int32",
+          "minimum": -1
+        }
+      }
+    },
+    "CreateVolumeInput": {
+      "properties": {
+        "vpcConfig": {
+          "type": "object",
+          "properties": {
+            "securityGroupId": {
+              "type": "string"
+            },
+            "vSwitchIds": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            },
+            "vpcId": {
+              "type": "string"
+            }
+          }
+        },
+        "agenticFsVolumeConfig": {
+          "type": "object",
+          "properties": {
+            "groupId": {
+              "type": "integer",
+              "format": "int32"
+            },
+            "serverAddr": {
+              "type": "string"
+            },
+            "userId": {
+              "type": "integer",
+              "format": "int32"
+            }
+          }
+        },
+        "name": {
+          "type": "string"
+        }
+      }
+    },
+    "UpdateVolumeInput": {
+      "properties": {
+        "vpcConfig": {
+          "type": "object",
+          "properties": {
+            "securityGroupId": {
+              "type": "string"
+            },
+            "vSwitchIds": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            },
+            "vpcId": {
+              "type": "string"
+            }
+          }
+        },
+        "agenticFsVolumeConfig": {
+          "type": "object",
+          "properties": {
+            "groupId": {
+              "type": "integer",
+              "format": "int32"
+            },
+            "serverAddr": {
+              "type": "string"
+            },
+            "userId": {
+              "type": "integer",
+              "format": "int32"
+            }
+          }
         }
       }
     },
@@ -705,9 +836,12 @@
       "token"
     ],
     "OSSVolumeConfig": [
+      "bucketName",
       "endpoint"
     ],
     "AgenticBucketVolumeConfig": [
+      "agenticBucket",
+      "bucketName",
       "endpoint"
     ],
     "CreateDefaultTemplateInput": [

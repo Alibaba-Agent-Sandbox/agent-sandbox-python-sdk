@@ -2,6 +2,7 @@
 
 | Task | Current entry |
 | --- | --- |
+| Preview client defaults and per-call settings | [Decision](notes/implemented/feature/2026-12-12-scoped-client-options.md) |
 | Regional QoS, page numbers, storage and instance inputs | [Decision](notes/implemented/feature/2026-12-12-regional-qos-and-instance-inputs.md) |
 | Hosted template build inputs | [Decision](notes/implemented/feature/2026-12-12-regional-template-build-inputs.md) |
 | Sandbox list selectors and observable response fields | [Decision](notes/implemented/feature/2026-12-12-sandbox-list-and-response-fields.md) |

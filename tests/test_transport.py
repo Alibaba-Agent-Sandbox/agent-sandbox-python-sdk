@@ -31,7 +31,7 @@ def listener():
             captures.append((self.command, self.path, self.headers, body))
             status, headers, payload = replies.pop(0)
             self.send_response(status)
-            for key, value in headers.items():
+            for key, value in (headers.items() if isinstance(headers, dict) else headers):
                 self.send_header(key, value)
             self.end_headers()
             self.wfile.write(payload)
@@ -163,6 +163,107 @@ def test_unfiltered_template_list_keeps_native_pagination(listener, use_async, f
     assert query == {"teamID": ["t"], "nextToken": ["raw-token"],
                      **{key: [value] for key, value in filters.items()}}
     check_signature(captures[0])
+
+
+@pytest.mark.parametrize("use_async", [False, True], ids=["sync", "async"])
+def test_template_enterprise_registry_preserves_explicit_id(listener, use_async):
+    endpoint, replies, calls = listener
+    client = AgentSandbox(endpoint=endpoint, credential=credential())
+    templates = client.AsyncTemplate if use_async else client.Template
+    for owner in ("", "  "):
+        replies.append((400, {"X-Acs-Request-Id": "registry-failure"}, b'{"Code":"InvalidParameter"}'))
+        with pytest.raises(CloudApiError) as rejected:
+            call = templates.create("example", build_config={"registry_type": "acree", "acr_instance_id": owner})
+            if use_async:
+                asyncio.run(call)
+        assert rejected.value.request_id == "registry-failure" and rejected.value.status_code == 400
+        assert json.loads(calls[-1][3])["runtimeConfig"]["sandboxConfig"] == {
+            "registryType": "acree", "acrInstanceId": owner, "generation": 2,
+        }
+        check_signature(calls[-1])
+
+
+@pytest.mark.parametrize("use_async", [False, True], ids=["sync", "async"])
+def test_layer_creation_lets_the_service_select_the_default_team(listener, use_async):
+    endpoint, replies, calls = listener
+    client = AgentSandbox(endpoint=endpoint, credential=credential())
+    templates = client.AsyncTemplate if use_async else client.Template
+    replies.extend([
+        (403, {"X-Acs-Request-Id": "layer-denied"}, b'{"Code":"Forbidden"}'),
+        (200, {"X-Acs-Request-Id": "layer-created"}, b'{"templateID":"actual-template"}'),
+    ])
+
+    def create():
+        call = templates.create("library", template_type="layer", build_config={"image": "registry/library"})
+        return asyncio.run(call) if use_async else call
+
+    with pytest.raises(CloudApiError) as rejected:
+        create()
+    assert (rejected.value.status_code, rejected.value.request_id) == (403, "layer-denied")
+    result = create()
+    assert result.template.template_id == "actual-template" and result.template.team_id is UNSET
+    assert result.api_metadata.request_id == "layer-created" and len(calls) == 2
+    for captured in calls:
+        assert captured[0] == "POST" and not urlsplit(captured[1]).query
+        assert json.loads(captured[3]) == {
+            "name": "library", "templateType": "layer", "runtimeConfig": {"sandboxConfig": {"image": "registry/library"}},
+        }
+        check_signature(captured)
+
+
+@pytest.mark.parametrize("use_async", [False, True], ids=["sync", "async"])
+@pytest.mark.parametrize("action", ["create", "update"])
+def test_single_template_runtime_sizes_use_production_numeric_types(listener, use_async, action):
+    endpoint, replies, calls = listener
+    client = AgentSandbox(endpoint=endpoint, credential=credential())
+    templates = client.AsyncTemplate if use_async else client.Template
+
+    def submit(runtime):
+        call = getattr(templates, action)("tpl", team_id="team", runtime_config=runtime)
+        return asyncio.run(call) if use_async else call
+
+    for field, wire, value in (("cpu", "cpu", 0.1), ("cpu", "cpu", 2.5), ("cpu", "cpu", 16777217),
+                               ("memory_size", "memorySize", 0), ("disk_size", "diskSize", -1)):
+        if action == "update":
+            replies.append((200, {}, b'{"templateID":"tpl","teamID":"team","name":"ordinary"}'))
+        replies.append((400, {"X-Acs-Request-Id": "runtime-write"}, b'{"Code":"InvalidParameter"}'))
+        with pytest.raises(CloudApiError) as rejected:
+            submit({field: value})
+        assert rejected.value.status_code == 400 and rejected.value.request_id == "runtime-write"
+        body = json.loads(calls[-1][3])["runtimeConfig"]
+        assert body == {wire: value, **({"sandboxConfig": {"generation": 2}} if action == "create" else {})}
+        check_signature(calls[-1])
+
+    count = len(calls)
+    for invalid in ({"cpu": 2**128}, {"memory_size": -(2**31) - 1}, {"disk_size": 2**31}):
+        with pytest.raises(ValueError):
+            submit(invalid)
+    if action == "create":
+        for sizes in ({"cpu": 0.1, "memory_size": 2048}, {"cpu": 2, "memory_size": 0}):
+            with pytest.raises(ValueError):
+                submit(sizes)
+    assert len(calls) == count
+
+
+@pytest.mark.parametrize("use_async", [False, True], ids=["sync", "async"])
+def test_gateway_receives_auto_resume_and_returns_its_own_error(listener, use_async):
+    endpoint, replies, calls = listener
+    client = AgentSandbox(endpoint=endpoint, sandbox_endpoint=endpoint, api_key="fixture", api_key_team_id="team")
+    sandboxes = client.AsyncSandbox if use_async else client.Sandbox
+
+    for mode, options, expected in (("omitted", {}, {}), ("kill", {"on_timeout": "kill"}, {"autoPause": False})):
+        request_id = f"resume-{mode}"
+        replies.append((400, {"X-Request-Id": request_id}, b'{"message":"Auto-resume requires auto-pause"}'))
+        with pytest.raises(CloudApiError) as rejected:
+            call = sandboxes.create("base", team_id="team", auto_resume=True, **options)
+            if use_async:
+                asyncio.run(call)
+        assert (rejected.value.status_code, rejected.value.request_id) == (400, request_id)
+        method, path, headers, body = calls[-1]
+        assert (method, path, headers["x-api-key"]) == ("POST", "/sandboxes", "fixture")
+        assert "Authorization" not in headers
+        assert json.loads(body) == {"templateID": "base", "secure": True, "autoResume": {"enabled": True}, **expected}
+    assert len(calls) == 2
 
 
 @pytest.mark.parametrize("use_async", [False, True])
@@ -340,3 +441,109 @@ def test_native_sandbox_name_and_tag_requests_are_signed_and_scoped(listener, us
     with pytest.raises(CloudResponseContractError, match="teamID") as cross_team:
         take(sandbox.list(team_id="t", template_name="demo", state=["terminated"]))
     assert cross_team.value.request_id == "wrong-team" and not replies
+
+
+@pytest.mark.parametrize("async_mode", [False, True])
+def test_team_key_catalog_and_snapshot_routes(listener, async_mode):
+    origin, replies, calls = listener
+    client = AgentSandbox(endpoint=origin, sandbox_endpoint=origin, api_key="test-key", api_key_team_id="team")
+    client = client.with_options(api_headers={"X-Scope": "scoped"})
+    template, volume, snapshot = ((client.AsyncTemplate, client.AsyncVolume, client.AsyncSnapshot)
+                                  if async_mode else (client.Template, client.Volume, client.Snapshot))
+    def take(value):
+        return asyncio.run(value) if async_mode else value
+
+    def reply(code, data, **headers):
+        replies.append((code, {"X-Request-Id": "observed", **headers},
+                        b"" if data is None else json.dumps(data).encode()))
+
+    reply(200, [{"templateID": "tpl", "userDefined": [0, False]}], **{"X-Next-Token": "opaque/+"})
+    page = take(template.list_available(team_id="team", limit=1, next_token="before/&"))
+    assert page.items == [{"templateID": "tpl", "userDefined": [0, False]}]
+    assert page.next_token == "opaque/+" and page.api_metadata.request_id == "observed"
+    assert parse_qs(urlsplit(calls[-1][1]).query) == {"teamID": ["team"], "limit": ["1"], "nextToken": ["before/&"]}
+    for options, query in (({}, {}), ({"limit": 0}, {"limit": ["0"]}), ({"limit": -1}, {"limit": ["-1"]})):
+        reply(200, [])
+        assert take(template.list_available(team_id="team", **options)).api_metadata.request_id == "observed"
+        assert parse_qs(urlsplit(calls[-1][1]).query) == {"teamID": ["team"], **query}
+    reply(200, [{"volumeID": "vol", "name": "src"}])
+    assert take(volume.list_available(team_id="team")).items[0]["name"] == "src"
+
+    sid = "56c52038-095e-4b0a-965b-cbddb99bf060"
+    item = {"snapshotID": sid, "names": ["sandbox/snap"]}
+    reply(201, item)
+    result = take(snapshot.create("s1", team_id="team", name="snap"))
+    assert calls[-1][1] == "/sandboxes/s1/snapshots" and json.loads(calls[-1][3]) == {"name": "snap"}
+    assert result.snapshot.snapshot_id == sid and result.snapshot.names == item["names"]
+    assert result.request_id == "observed" and result.snapshot.team_id is UNSET
+    reply(200, [item], **{"X-Next-Token": "cursor"})
+    pages = snapshot.list(sandbox_id="s1", name="snap", max_results=1)
+    assert take(pages.next_items())[0].snapshot_id == sid and pages.next_token == "cursor"
+    assert parse_qs(urlsplit(calls[-1][1]).query) == {"sandboxID": ["s1"], "name": ["snap"], "limit": ["1"]}
+    before = len(calls)
+    reply(404, {"code": "NotFound", "message": "unknown snapshot"})
+    with pytest.raises(CloudApiError) as missing:
+        take(snapshot.delete("missing-id", team_id="team"))
+    assert missing.value.status_code == 404 and missing.value.request_id == "observed"
+    reply(204, None)
+    assert take(snapshot.delete(sid, team_id="team")).api_metadata.status_code == 204
+    assert [(call[0], call[1]) for call in calls[before:]] == [
+        ("DELETE", "/templates/missing-id"), ("DELETE", "/templates/" + sid)]
+    before = len(calls)
+    with pytest.raises(PreviewUnsupportedError):
+        take(snapshot.create("s1", team_id="team", snapshot_retention=1))
+    with pytest.raises(PreviewUnsupportedError):
+        take(snapshot.list(resource_group_id="one").next_items())
+    with pytest.raises(ValueError, match="team_id"):
+        take(volume.list_available(team_id="another-team"))
+    assert len(calls) == before
+    assert all(h["X-API-Key"] == "test-key" and not h["Authorization"] and h["X-Scope"] == "scoped" for _, _, h, _ in calls)
+
+    reply(403, {"message": "denied"})
+    with pytest.raises(CloudApiError) as error:
+        take(snapshot.delete(sid, team_id="team"))
+    assert error.value.request_id == "observed" and calls[-1][0] == "DELETE"
+
+
+@pytest.mark.parametrize("asynchronous", [False, True])
+def test_sparse_volume_uses_service_error_and_repeated_public_headers(listener, asynchronous):
+    origin, responses, calls = listener
+    client = AgentSandbox(endpoint=origin, credential=credential())
+    volume = client.AsyncVolume if asynchronous else client.Volume
+    objects = (
+        ({"oss_volume_config": {"read_only": False}}, {"ossVolumeConfig": {"readOnly": False}}),
+        ({"oss_volume_config": {"bucket_name": ""}}, {"ossVolumeConfig": {"bucketName": ""}}),
+        ({"agentic_fs_volume_config": {"user_id": 0}}, {"agenticFSVolumeConfig": {"userID": 0}}),
+        ({"agentic_bucket_volume_config": {}}, {"agenticBucketVolumeConfig": {}}),
+        ({"vpc_config": {"v_switch_ids": []}}, {"mountConfig": {"vpcConfig": {"vSwitchIds": []}}}),
+    )
+    headers = [("X-Acs-Request-Id", "req-id"), ("X-Trace", "first, part"), ("X-Trace", "second"),
+               ("Set-Cookie", "private=fixture")]
+    for arguments, expected in objects:
+        for op in ("create", "update"):
+            responses.append((400, headers, b'{"Code":"InvalidParameter","Message":"missing field"}'))
+            with pytest.raises(CloudApiError) as failure:
+                call = getattr(volume, op)("name-or-id", team_id="team", **arguments)
+                if asynchronous:
+                    asyncio.run(call)
+            error = failure.value
+            assert (error.code, error.message, error.request_id) == ("InvalidParameter", "missing field", "req-id")
+            assert error.header_values["x-trace"] == ["first, part", "second"] and "set-cookie" not in error.header_values
+            body = json.loads(calls[-1][3])
+            assert all(body[k] == v for k, v in expected.items())
+
+
+@pytest.mark.parametrize("asynchronous", [False, True])
+def test_team_key_error_fields_and_fallback(listener, asynchronous):
+    origin, replies, calls = listener
+    client = AgentSandbox(endpoint=origin, sandbox_endpoint=origin, api_key="fixture", api_key_team_id="team")
+    sandbox = client.AsyncSandbox if asynchronous else client.Sandbox
+    for body in ({"Code": 9, "Message": "denied", "Details": {"a": 1}, "AccessDeniedDetail": "policy"}, {}):
+        replies.append((403, {"X-Request-Id": "expected"}, json.dumps(body).encode()))
+        with pytest.raises(CloudApiError) as failure:
+            value = sandbox.get_info("sample", team_id="team")
+            if asynchronous:
+                asyncio.run(value)
+        assert failure.value.request_id == "expected" and failure.value.message == body.get("Message", "Forbidden")
+        if body:
+            assert (failure.value.code, failure.value.details, failure.value.access_denied_detail) == (9, {"a": 1}, "policy")
