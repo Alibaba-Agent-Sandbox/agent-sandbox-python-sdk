@@ -160,13 +160,13 @@ except CloudApiError as exc:
 | `timeout` | `int` | 非必填 | 实例运行时限，0 至 604800 秒。显式的 0 和小于 60 的秒数均按原值提交 |
 | `on_timeout` | `'kill' / 'pause' / 'pause_filesystem'` | 非必填 | 到期动作。`"kill"` 终止实例，`"pause"` 请求完整暂停，`"pause_filesystem"` 请求只保存文件系统。实际暂停和恢复方式取决于服务和模板。 |
 | `auto_pause_memory` | `bool` | 非必填 | 显式指定到期暂停时是否保存内存。传 `on_timeout="pause"` 并省略此项时使用服务默认行为。`on_timeout="pause_filesystem"` 会请求 `False`，与显式的 `True` 冲突。 |
-| `auto_resume` | `bool` | 非必填 | 默认 `False`。可结合暂停类到期动作提交。访问已完整暂停的实例可触发恢复，文件系统暂停与自动恢复的组合由服务判断 |
+| `auto_resume` | `bool` | 非必填 | 允许访问已暂停的实例时自动恢复。杭州服务在单独传 `True` 或同时传 `on_timeout="kill"` 时返回 HTTP 400，异常中可读请求 ID。使用自动恢复时请配置暂停类到期动作。 |
 | `metadata` | `dict[str, str]` | 非必填 | 字符串键值对。可传现网的 `fc.sandbox.storage.*` 挂载配置、`fc.sandbox.auth.role`、`layerTemplateMounts` 及调用方的 `abx:profile-*` 值 |
 | `mcp` | `dict[str, Any]` | 非必填 | 传入 MCP 服务配置的 JSON 对象，保留键名、嵌套值和显式空对象。MCP 网关进程与访问令牌由所选模板或应用准备。 |
 | `secure` | `bool` | 非必填 | 是否要求 envd 实例令牌，默认 `True`。业务端口访问由网络策略控制 |
 | `layer_template_mounts` | `list[LayerTemplateMountOptions]` | 非必填 | 每项填写实例内的 `mount_dir` 和 `layer_templates=[{"layer_template_id": layer_id}]` |
 | `env_vars` | `dict[str, str]` | 非必填 | 实例环境变量 |
-| `network` | `SandboxNetworkCreateConfig` | 非必填 | 传 `{"allow_public_traffic": False}` 可禁止匿名访问业务端口。可用 `{"https_ports": [32131]}` 指定端口，实际转发协议取决于部署 |
+| `network` | `SandboxNetworkCreateConfig` | 非必填 | `allow_public_traffic=False` 可禁止匿名访问业务端口。杭州实测，只传 `https_ports` 时创建返回 400，同时明确填写 `allow_internet_access` 和 `allow_public_traffic` 后创建返回 201。SDK 按原值提交，实际转发协议取决于部署 |
 | `iam` | `SandboxIdentityConfig` | 非必填 | 工作负载身份。可提交具名 `tokens`，也可通过 `managed_identity` 配置托管身份 |
 | `ingress_vpc_config` | `VpcConfig` | 非必填 | 入站 VPC、交换机和安全组，须先开通入站 VPC |
 | `egress_vpc_config` | `VpcConfig` | 非必填 | 同地域的出口 VPC、交换机和安全组 |
@@ -517,7 +517,7 @@ print({"response_type": type(info).__name__,
 | `sandbox_id` | `str` | 必填 | 实例 ID |
 | `team_id` | `str` | 必填 | Team ID |
 | `timeout` | `int` | 非必填 | 实例运行时限，1 至 604740 秒，按原值提交 |
-| `network` | `SandboxNetworkUpdateOptions` | 非必填 | 完整的网络策略，包含本次要保留的所有规则。可通过 `{"https_ports": [32131]}` 提交端口列表 |
+| `network` | `SandboxNetworkUpdateOptions` | 非必填 | 完整的网络策略，包含本次要保留的所有规则。可通过 `{"https_ports": [32131]}` 提交端口列表，杭州的运行中实例更新返回 204 |
 | `request_timeout` | `float / None` | 非必填 | 本次请求的超时秒数 |
 | `api_headers` | `dict[str, str] / None` | 非必填 | 附加请求头 |
 
@@ -938,8 +938,8 @@ print(len(page.items), bool(page.next_token), page.api_metadata.status_code)
 | `name` | `str` | 必填 | Team 内唯一的模板名。多规格模板的名称以字母或数字开头，可含字母、数字、连字符和下划线。拼入规格后的云模板名最长 36 字符 |
 | `team_id` | `str` | 非必填 | 单次创建普通模板或 Layer 时可省略，由服务选择账号的默认 Team。创建多规格模板需指定 Team。创建需要 `sandbox:CreateTemplate`，多规格还需 `sandbox:ListTemplates`，清理已建档需 `sandbox:DeleteTemplate` |
 | `runtime_config` | `TemplateRuntimeConfig / None` | 非必填 | 普通模板同时传 CPU 和内存时，该规格为默认档。两项都省略或只填一项时，SDK 只提交一次创建请求，只发送已填的规格字段。Layer 可省略运行配置，也可显式提交代际、VPC 绑定等已填的字段 |
-| `runtime_config["cpu"]` | `int` 或 `float` | 非必填 | 模板默认 vCPU 核数，至少 1 核，支持 `4` 或 `4.0` 等整核值 |
-| `runtime_config["memory_size"]` | `int` | 非必填 | 内存容量（MB），例如 `8192`。SDK 接受 1 至 2,147,483,647，实际可用规格取决于地域和模板 |
+| `runtime_config["cpu"]` | `int` 或 `float` | 非必填 | vCPU 核数。单次创建可指定 `0.1` 或 `2.5` 等数值，由服务决定可用规格。创建普通多规格模板时须填写正整核 |
+| `runtime_config["memory_size"]` | `int` | 非必填 | 内存容量（MB），例如 `8192`。单次创建按 32 位整数提交，多规格模板的内存须为正整数 |
 | `runtime_config["sandbox_config"]["generation"]` | `int` | 非必填 | 实例代际，1 表示一代，2 表示二代。普通模板省略时 SDK 使用第二代。Layer 省略时不发送代际。 |
 | `build_config` | `TemplateBuildConfig / LayerTemplateBuildConfig / FinalTemplateRecipe` | 非必填 | 普通模板与 Layer 均可提交构建字典。可单独传源镜像设置、构建动作，或显式传空字典。普通模板也接受本地配方。 |
 | `build_config["registry_type"]` | `str` | 非必填 | 源镜像仓库类型，可取 `oci`、`acr`、`acree`。 |
@@ -955,7 +955,7 @@ print(len(page.items), bool(page.next_token), page.api_metadata.status_code)
 
 | 配置类型 | 字段与类型 |
 | --- | --- |
-| `TemplateRuntimeConfig` | `cpu: int / float`（至少 1 核，只支持整核）、`memory_size: int`（MB）、`disk_size: int`、`allow_internet_access: bool`、`egress_vpc_config: CreateTemplateVPCConfigOptions`、`allowed_vpcs: list[str] / None`、`sandbox_config: TemplateGenerationConfigOptions`、`log_config: CreateTemplateLogConfigOptions` |
+| `TemplateRuntimeConfig` | `cpu: int / float`、`memory_size: int`（MB）、`disk_size: int`（MB，32 位整数）、`allow_internet_access: bool`、`egress_vpc_config: CreateTemplateVPCConfigOptions`、`allowed_vpcs: list[str] / None`、`sandbox_config: TemplateGenerationConfigOptions`、`log_config: CreateTemplateLogConfigOptions` |
 | `TemplateGenerationConfigOptions` | `generation: int` |
 | `TemplateEnvdInjectCreateConfigOptions` | `enabled*: bool` |
 | `CreateTemplateVPCConfigOptions` | `vpc_id: str`、`security_group_id: str`、`v_switch_ids: list[str]`、`role: str` |
@@ -1329,8 +1329,8 @@ TemplateGetResult {'template_id': '<template-id>', 'state': 'ready', 'memory_siz
 | `team_id` | `str` | 必填 | Team ID |
 | `physical_only` | `bool` | 非必填 | 默认 `False`，按多规格模板处理。传 `True` 直接对指定云模板 ID 执行一次 `sandbox:UpdateTemplate`，只需该写权限 |
 | `runtime_config` | `TemplateRuntimeUpdateConfig` | 非必填 | 只传要修改的字段，其余保留原值。`allowed_vpcs=None` 或省略时保留原有绑定，空列表清除绑定，也可传 VPC ID 列表 |
-| `runtime_config["cpu"]` | `int` 或 `float` | 非必填 | 仅未使用规格清单创建的普通模板可修改。新的 vCPU 核数，至少 1 核，只支持整核，例如 `4` 或 `4.0` |
-| `runtime_config["memory_size"]` | `int` | 非必填 | 仅未使用规格清单创建的普通模板可修改。新的内存容量（MB），例如 `8192`。SDK 接受 1 至 2,147,483,647，实际可用规格取决于地域和模板 |
+| `runtime_config["cpu"]` | `int` 或 `float` | 非必填 | 新的 vCPU 核数。对未使用规格清单创建的模板，`0.1` 或 `2.5` 等数值按原值提交，由服务决定可用规格 |
+| `runtime_config["memory_size"]` | `int` | 非必填 | 新的内存容量（MB），例如 `8192`。对未使用规格清单创建的模板，按 32 位整数提交 |
 | `runtime_config["sandbox_config"]["generation"]` | `int` | 非必填 | 普通模板的实例代际，1 表示一代，2 表示二代。省略时保持原有代际。 |
 | `build_config` | `TemplateBuildUpdateConfig` | 非必填 | 可单独或组合提交源镜像设置和各构建动作。显式 `{}`、`copy={}`、`envd_inject={}` 和布尔 `False` 均按原值提交。整项和内部字段均不接受 `None` |
 | `build_config["registry_type"]` | `str` | 非必填 | 源镜像仓库类型，可取 `oci`、`acr`、`acree`。 |
@@ -1346,7 +1346,7 @@ TemplateGetResult {'template_id': '<template-id>', 'state': 'ready', 'memory_siz
 
 | 配置类型 | 字段与类型 |
 | --- | --- |
-| `TemplateRuntimeUpdateConfig` | `cpu: int / float`（至少 1 核，只支持整核）、`memory_size: int`（MB）、`disk_size: int`、`allow_internet_access: bool`、`egress_vpc_config: PublicUpdateTemplateVPCConfigOptions`、`allowed_vpcs: list[str] / None`、`sandbox_config: TemplateGenerationConfigOptions`、`log_config: PublicUpdateTemplateLogConfigOptions` |
+| `TemplateRuntimeUpdateConfig` | `cpu: int / float`、`memory_size: int`（MB）、`disk_size: int`（MB，32 位整数）、`allow_internet_access: bool`、`egress_vpc_config: PublicUpdateTemplateVPCConfigOptions`、`allowed_vpcs: list[str] / None`、`sandbox_config: TemplateGenerationConfigOptions`、`log_config: PublicUpdateTemplateLogConfigOptions` |
 | `TemplateGenerationConfigOptions` | `generation: int` |
 | `TemplateEnvdInjectConfigOptions` | `enabled: bool` |
 | `PublicUpdateTemplateVPCConfigOptions` | `vpc_id: str`、`security_group_id: str`、`v_switch_ids: list[str]`、`role: str` |

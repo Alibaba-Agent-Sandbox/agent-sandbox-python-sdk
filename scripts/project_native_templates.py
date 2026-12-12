@@ -146,7 +146,11 @@ def preview_extensions(document):
 
     additions["TemplateGenerationConfig"] = obj(fields("CreateTemplateSandboxConfig", "generation"))
     for name in ("CreateTemplateRuntimeConfig", "PublicUpdateTemplateRuntimeConfig", "PublicTemplateRuntimeConfig"):
-        additions[name] = {"properties": {"sandboxConfig": ref("TemplateGenerationConfig")}}
+        sizes = fields(name, "cpu", "memorySize", "diskSize")
+        if name == "PublicUpdateTemplateRuntimeConfig":
+            # Explicit null remains subject to the update adapter's reset semantics.
+            sizes = {key: {**value, "nullable": True} for key, value in sizes.items()}
+        additions[name] = {"properties": {**sizes, "sandboxConfig": ref("TemplateGenerationConfig")}}
     additions["TemplateEnvdInjectConfig"] = obj(fields("PublicUpdateTemplateEnvdInjectAction", "enabled"))
     additions["TemplateEnvdInjectCreateConfig"] = {**obj(fields("CreateTemplateEnvdInjectAction", "enabled")),
                                                    "required": ["enabled"]}

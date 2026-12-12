@@ -140,7 +140,6 @@ def test_preview_invalid_or_unsupported_inputs_cannot_resolve_a_key_or_send(wire
     resource = cloud.AsyncSandbox if asynchronous else cloud.Sandbox
     for name, positional, kwargs in (
         ("create", ("base",), {"client_token": "once"}),
-        ("create", ("base",), {"auto_resume": True, "on_timeout": "kill"}),
         ("create", ("base",), {"network": {"rules": {"example.org": [{"transform": {"tls_skip_verify": True}}]}}}),
         ("create", ("base",), {"network": {"rules": {"example.org": [{"transform": {"tls_skip_verify": False}}]}}}),
         ("update", ("owned",), {"idle_timeout": None}),

@@ -211,6 +211,61 @@ def test_layer_creation_lets_the_service_select_the_default_team(listener, use_a
         check_signature(captured)
 
 
+@pytest.mark.parametrize("use_async", [False, True], ids=["sync", "async"])
+@pytest.mark.parametrize("action", ["create", "update"])
+def test_single_template_runtime_sizes_use_production_numeric_types(listener, use_async, action):
+    endpoint, replies, calls = listener
+    client = AgentSandbox(endpoint=endpoint, credential=credential())
+    templates = client.AsyncTemplate if use_async else client.Template
+
+    def submit(runtime):
+        call = getattr(templates, action)("tpl", team_id="team", runtime_config=runtime)
+        return asyncio.run(call) if use_async else call
+
+    for field, wire, value in (("cpu", "cpu", 0.1), ("cpu", "cpu", 2.5), ("cpu", "cpu", 16777217),
+                               ("memory_size", "memorySize", 0), ("disk_size", "diskSize", -1)):
+        if action == "update":
+            replies.append((200, {}, b'{"templateID":"tpl","teamID":"team","name":"ordinary"}'))
+        replies.append((400, {"X-Acs-Request-Id": "runtime-write"}, b'{"Code":"InvalidParameter"}'))
+        with pytest.raises(CloudApiError) as rejected:
+            submit({field: value})
+        assert rejected.value.status_code == 400 and rejected.value.request_id == "runtime-write"
+        body = json.loads(calls[-1][3])["runtimeConfig"]
+        assert body == {wire: value, **({"sandboxConfig": {"generation": 2}} if action == "create" else {})}
+        check_signature(calls[-1])
+
+    count = len(calls)
+    for invalid in ({"cpu": 2**128}, {"memory_size": -(2**31) - 1}, {"disk_size": 2**31}):
+        with pytest.raises(ValueError):
+            submit(invalid)
+    if action == "create":
+        for sizes in ({"cpu": 0.1, "memory_size": 2048}, {"cpu": 2, "memory_size": 0}):
+            with pytest.raises(ValueError):
+                submit(sizes)
+    assert len(calls) == count
+
+
+@pytest.mark.parametrize("use_async", [False, True], ids=["sync", "async"])
+def test_gateway_receives_auto_resume_and_returns_its_own_error(listener, use_async):
+    endpoint, replies, calls = listener
+    client = AgentSandbox(endpoint=endpoint, sandbox_endpoint=endpoint, api_key="fixture", api_key_team_id="team")
+    sandboxes = client.AsyncSandbox if use_async else client.Sandbox
+
+    for mode, options, expected in (("omitted", {}, {}), ("kill", {"on_timeout": "kill"}, {"autoPause": False})):
+        request_id = f"resume-{mode}"
+        replies.append((400, {"X-Request-Id": request_id}, b'{"message":"Auto-resume requires auto-pause"}'))
+        with pytest.raises(CloudApiError) as rejected:
+            call = sandboxes.create("base", team_id="team", auto_resume=True, **options)
+            if use_async:
+                asyncio.run(call)
+        assert (rejected.value.status_code, rejected.value.request_id) == (400, request_id)
+        method, path, headers, body = calls[-1]
+        assert (method, path, headers["x-api-key"]) == ("POST", "/sandboxes", "fixture")
+        assert "Authorization" not in headers
+        assert json.loads(body) == {"templateID": "base", "secure": True, "autoResume": {"enabled": True}, **expected}
+    assert len(calls) == 2
+
+
 @pytest.mark.parametrize("use_async", [False, True])
 def test_signed_native_request_preserves_path_body_and_service_error(listener, use_async):
     endpoint, replies, captures = listener

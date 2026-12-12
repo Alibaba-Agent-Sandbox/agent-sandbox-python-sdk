@@ -180,8 +180,6 @@ def _create_body(body):
         if on_timeout == "pause_filesystem":
             body["autoPauseMemory"] = False
     if "autoResume" in body:
-        if body["autoResume"] and not body.get("autoPause"):
-            raise PreviewUnsupportedError(action, "auto_resume=True requires on_timeout='pause' on this service")
         body["autoResume"] = {"enabled": body["autoResume"]}
 
     metadata = dict(body.get("metadata", {}))
