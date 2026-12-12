@@ -416,26 +416,25 @@ async def _list_templates(ctx, options):
     return replace(page, templates=accepted, next_token=token)
 
 
-async def _list_sandboxes(ctx, options):
-    query = dict(options["query"])
-    match_id = query.pop("templateId", None)
-    request = {**options, "query": query}
-    ctx.client._current_sandboxes._prepare("ListSandboxes", request)
+async def _sandbox_sources(ctx, match_id):
     anchor = await ctx.native("GetTemplate", ctx.options(template_id=match_id))
     template = anchor.template
     family = _marked(template)
     if family is None:
-        default, public_name = template.template_id, template.name
-        names = {default: public_name}
-        candidate_names = {public_name}
-    else:
-        _, members = await _details(ctx, family, anchor, action="ListSandboxes")
-        if any(not m["template_id"] for m in members):
-            raise _operation_error(members)
-        default, public_name = members[0]["template_id"], family.name
-        names = {m["template_id"]: m["cloud_name"] for m in members if m["template_id"]}
-        candidate_names = set(family.names) | {public_name}
+        return template.template_id, template.name, {template.template_id: template.name}
+    _, members = await _details(ctx, family, anchor, action="ListSandboxes")
+    if any(not m["template_id"] for m in members):
+        raise _operation_error(members)
+    return members[0]["template_id"], family.name, {m["template_id"]: m["cloud_name"] for m in members}
 
+
+async def _list_sandboxes(ctx, options, *, source=None):
+    query = dict(options["query"])
+    match_id = query.pop("templateId", None)
+    request = {**options, "query": query}
+    ctx.client._current_sandboxes._prepare("ListSandboxes", request)
+    default, public_name, names = source or await _sandbox_sources(ctx, match_id)
+    candidate_names = set(names.values()) | {public_name}
     page = await ctx.native("ListSandboxes", request)
     items = []
     for item in page.sandboxes:

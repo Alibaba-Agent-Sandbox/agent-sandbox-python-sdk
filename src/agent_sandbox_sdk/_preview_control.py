@@ -85,6 +85,16 @@ def _sandbox_fields(data, meta, *, expected_id, team, connection=False, require_
         raise CloudResponseContractError("$.network", meta)
     values = {key: value for key, value in (network or {}).items()
               if key in {"allowPublicTraffic", "maskRequestHost", "allowOut", "denyOut"} and value is not None}
+    if not connection and "domain" in data:
+        result["sandboxDomain"] = data["domain"]
+    if network is not None:
+        if "httpsPorts" in network:
+            values["httpsPorts"] = network["httpsPorts"]
+        if "egressProxy" in network:
+            proxy = network["egressProxy"]
+            if isinstance(proxy, dict):
+                proxy = {key: proxy[key] for key in ("address", "username") if key in proxy}
+            values["egressProxy"] = proxy
     if network is not None and "rules" in network:
         values["rules"] = network["rules"]
     if data.get("allowInternetAccess") is not None:

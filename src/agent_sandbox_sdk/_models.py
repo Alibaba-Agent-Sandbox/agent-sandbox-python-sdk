@@ -752,6 +752,7 @@ class SandboxInfo(CloudInfo):
     idle_timeout: 'Union[int, UnsetType]' = UNSET
     paused_retention: 'Union[int, UnsetType]' = UNSET
     volume_mounts: 'Union[List[SandboxVolumeMountInfo], UnsetType]' = UNSET
+    sandbox_domain: 'Union[str, None, UnsetType]' = UNSET
 
 
 class SandboxNetworkCreateConfig(TypedDict, total=False):
@@ -771,6 +772,14 @@ class SandboxNetworkInfo(CloudInfo):
     allow_out: 'Union[List[str], UnsetType]' = UNSET
     deny_out: 'Union[List[str], UnsetType]' = UNSET
     rules: 'Union[Dict[str, List[Dict[str, Any]]], None, UnsetType]' = UNSET
+    https_ports: 'Union[List[int], None, UnsetType]' = UNSET
+    egress_proxy: 'Union[SandboxNetworkInfoEgressProxy, None, UnsetType]' = UNSET
+
+
+@dataclass(frozen=True, kw_only=True, repr=False)
+class SandboxNetworkInfoEgressProxy(CloudInfo):
+    address: 'Union[str, None, UnsetType]' = UNSET
+    username: 'Union[str, None, UnsetType]' = UNSET
 
 
 class SandboxNetworkUpdateOptions(TypedDict, total=False):
@@ -787,7 +796,7 @@ class SandboxPage(CloudInfo):
     request_id: 'Union[str, None]' = None
     sandboxes: 'List[SandboxInfo]'
     max_results: 'Union[int, UnsetType]' = UNSET
-    next_token: 'Union[str, UnsetType]' = UNSET
+    next_token: 'Union[str, None, UnsetType]' = UNSET
 
 
 @dataclass(frozen=True, kw_only=True, repr=False)
@@ -841,6 +850,7 @@ class SnapshotInfo(CloudInfo):
     created_time: 'Union[str, UnsetType]' = UNSET
     expired_time: 'Union[str, UnsetType]' = UNSET
     resource_tags: 'Union[List[SnapshotInfoResourceTagsItem], UnsetType]' = UNSET
+    names: 'Union[List[str], None, UnsetType]' = UNSET
 
 
 @dataclass(frozen=True, kw_only=True, repr=False)
@@ -1123,6 +1133,8 @@ class VolumeInfo(CloudInfo):
     agentic_bucket_volume_config: 'Union[AgenticBucketVolumeConfigInfo, UnsetType]' = UNSET
     juice_fs_volume_config: 'Union[JuiceFSVolumeConfigInfo, UnsetType]' = UNSET
     user_id: 'Union[str, UnsetType]' = UNSET
+    token: 'Union[str, None, UnsetType]' = UNSET
+    domain: 'Union[str, None, UnsetType]' = UNSET
 
 
 @dataclass(frozen=True, kw_only=True, repr=False)
@@ -1252,12 +1264,15 @@ _WIRE_FIELDS = {'QuotaInfo': {'tagValue': 'tag_value',
  'TeamGetResult': {'code': 'code', 'message': 'message', 'requestId': 'request_id', 'team': 'team'},
  'TeamUpdateResult': {'code': 'code', 'message': 'message', 'requestId': 'request_id', 'team': 'team'},
  'ApiKeyResetResult': {'code': 'code', 'message': 'message', 'requestId': 'request_id', 'apiKey': 'api_key'},
+ 'SandboxNetworkInfoEgressProxy': {'address': 'address', 'username': 'username'},
  'SandboxNetworkInfo': {'allowPublicTraffic': 'allow_public_traffic',
                         'maskRequestHost': 'mask_request_host',
                         'allowInternetAccess': 'allow_internet_access',
                         'allowOut': 'allow_out',
                         'denyOut': 'deny_out',
-                        'rules': 'rules'},
+                        'rules': 'rules',
+                        'httpsPorts': 'https_ports',
+                        'egressProxy': 'egress_proxy'},
  'ResourceTagInfo': {'tagKey': 'tag_key', 'tagValue': 'tag_value'},
  'SandboxConnectionInfo': {'sandboxId': 'sandbox_id',
                            'teamId': 'team_id',
@@ -1311,7 +1326,8 @@ _WIRE_FIELDS = {'QuotaInfo': {'tagValue': 'tag_value',
                  'autoResume': 'auto_resume',
                  'idleTimeout': 'idle_timeout',
                  'pausedRetention': 'paused_retention',
-                 'volumeMounts': 'volume_mounts'},
+                 'volumeMounts': 'volume_mounts',
+                 'sandboxDomain': 'sandbox_domain'},
  'SandboxPage': {'code': 'code',
                  'message': 'message',
                  'requestId': 'request_id',
@@ -1404,7 +1420,8 @@ _WIRE_FIELDS = {'QuotaInfo': {'tagValue': 'tag_value',
                   'sourceSandboxId': 'source_sandbox_id',
                   'createdTime': 'created_time',
                   'expiredTime': 'expired_time',
-                  'resourceTags': 'resource_tags'},
+                  'resourceTags': 'resource_tags',
+                  'names': 'names'},
  'SnapshotCreateResult': {'code': 'code',
                           'message': 'message',
                           'requestId': 'request_id',
@@ -1458,7 +1475,9 @@ _WIRE_FIELDS = {'QuotaInfo': {'tagValue': 'tag_value',
                 'vpcConfig': 'vpc_config',
                 'agenticBucketVolumeConfig': 'agentic_bucket_volume_config',
                 'juiceFsVolumeConfig': 'juice_fs_volume_config',
-                'userId': 'user_id'},
+                'userId': 'user_id',
+                'token': 'token',
+                'domain': 'domain'},
  'VolumeCreateResult': {'code': 'code', 'message': 'message', 'requestId': 'request_id', 'volume': 'volume'},
  'VolumePage': {'requestId': 'request_id',
                 'code': 'code',
@@ -1650,6 +1669,7 @@ __all__ = ['AgenticBucketVolumeConfig',
  'SandboxInfo',
  'SandboxNetworkCreateConfig',
  'SandboxNetworkInfo',
+ 'SandboxNetworkInfoEgressProxy',
  'SandboxNetworkUpdateOptions',
  'SandboxPage',
  'SandboxResult',

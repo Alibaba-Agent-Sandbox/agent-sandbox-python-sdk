@@ -13,7 +13,7 @@ from check_user_guide_parity import guide_files, normalize, resources, sections
 CURRENT_UNAVAILABLE = {
     'team.create': {'qos'}, 'team.list': {'qos'}, 'team.update': {'qos'},
     'sandbox.create': {'client_token', 'idle_timeout', 'paused_retention', 'resource_tags'},
-    'sandbox.list': {'resource_tags'}, 'sandbox.update': {'idle_timeout', 'volume_mounts'},
+    'sandbox.update': {'idle_timeout', 'volume_mounts'},
     'template.create': {'client_token'}, 'template.update': {'qos'},
     'snapshot.create': {'client_token', 'snapshot_retention'},
 }

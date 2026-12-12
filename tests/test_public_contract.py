@@ -103,6 +103,8 @@ def test_public_signature_wire_bindings_and_requiredness(path, verb, operation, 
         if action == "CreateSandbox":
             assert parameters.pop("cpu").default is UNSET
             assert parameters.pop("memory_size").default is UNSET
+        if action == "ListSandboxes":
+            assert parameters.pop("template_name").default is UNSET
         if action == "UpdateApiKey":
             assert parameters.pop("empty_body").default is False
         if action in ("CreateSandbox", "ConnectSandbox"):

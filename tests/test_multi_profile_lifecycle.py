@@ -62,6 +62,18 @@ class Services:
         return getattr(api, prefix + "Template"), getattr(api, prefix + "Sandbox")
 
     def pop(self, action, *, path, query, body, **unused):
+        if action == "ListSandboxes":
+            self.reads.append((action, deepcopy(query)))
+            rows = [dict(teamID=TEAM, templateName=self.templates.get(v.get("templateID"), {}).get("name", ""),
+                         **deepcopy(v)) for v in self.instances.values()]
+            if query.get("templateName"):
+                rows = [v for v in rows if v["templateName"] == query["templateName"]]
+            if query.get("resourceTags"):
+                rows = [v for v in rows if all({"tagKey": tag["key"], "tagValue": tag["value"]}
+                                                in v.get("resourceTags", ()) for tag in query["resourceTags"])]
+            page, token = self.page(rows, query.get("nextToken"), query["maxResults"])
+            return 200, {"x-acs-request-id": "sandbox-pop"}, {
+                "sandboxes": page, "maxResults": query["maxResults"], **({"nextToken": token} if token else {})}
         validate_native_request(action, path, query, body)
         key = path.get("templateID") or (body["name"] if action == "CreateTemplate" else "")
         if action in ("CreateTemplate", "UpdateTemplate", "DeleteTemplate"):
@@ -955,3 +967,53 @@ def test_single_template_preserves_user_tags_with_profile_key_names(cloud, kind,
     item = run(tpl.get_info(created.template.template_id, **AUTH)).template
     assert item.name == "single" and item.profiles is UNSET
     assert [(t.tag_key, t.tag_value) for t in item.resource_tags] == [(key, "x")]
+
+
+def test_template_name_listing_binds_current_family_across_empty_pages(cloud):
+    tpl, sb = cloud.make_client()
+    family = run(tpl.create("family", **CREATE)).template
+    other = run(tpl.create("family-extra", build_config={"image": "base"}, **AUTH)).template.template_id
+    cloud.instances.update({
+        "other": {"sandboxID": "other", "state": "running", "templateID": other},
+        "selected": {"sandboxID": "selected", "state": "running", "templateID": family.profiles[-1].template_id},
+    })
+    state = ["running"]
+    pages = sb.list(template_name="family", state=state, max_results=1, **AUTH)
+    state.clear()
+    query = pages.query
+    query["state"].append("paused")
+    assert pages.query["state"] == ["running"] and pages.limit == 1
+    assert run(pages.next_items()) == [] and pages.has_next
+    resumed = sb.list(template_name="family", state=["running"], max_results=1, next_token=pages.next_token, **AUTH)
+    # A second template with this name appears between the two requests.
+    cloud.templates["duplicate"] = {"templateID": "duplicate", "teamID": TEAM, "name": "family", "status": {"state": "ready"}}
+    assert [s.sandbox_id for s in run(pages.next_items())] == ["selected"]
+    assert [s.sandbox_id for s in run(resumed.next_items())] == ["selected"]
+    with pytest.raises(ValueError, match="multiple"):
+        run(sb.list(template_name="family", metadata={"client": "a"}, **AUTH).next_items())
+    missing = sb.list(template_name="Family", **AUTH)
+    assert run(missing.next_items()) == [] and missing.last_metadata.request_id == "sandbox-pop"
+    with pytest.raises(ValueError, match="only one"):
+        sb.list(template_id="some-id", template_name="family", **AUTH)
+    with pytest.raises(ValueError, match="nonempty"):
+        sb.list(template_name="", **AUTH)
+    cloud.reads.clear()
+    with pytest.raises(ValueError, match="api_key_team_id"):
+        run(sb.list(template_name="family", team_id="different", metadata={"app": "x"}).next_items())
+    assert cloud.reads == []
+
+
+def test_tagged_template_id_includes_other_sizes_and_preserves_pop_receipt(cloud):
+    templates, sb = cloud.make_client()
+    family = run(templates.create("sized", **CREATE)).template
+    tag = {"tagKey": "app", "tagValue": "test"}
+    cloud.instances["hit"] = {"sandboxID": "hit", "state": "running", "templateID": family.profiles[-1].template_id,
+                              "resourceTags": [tag]}
+    cloud.instances["miss"] = {"sandboxID": "miss", "state": "running", "templateID": family.template_id,
+                               "resourceTags": []}
+    pages = sb.list(team_id=TEAM, template_id=family.template_id, resource_tags=[{"tag_key": "app", "tag_value": "test"}])
+    row, = run(pages.next_items())
+    assert (row.sandbox_id, row.template_id, row.template_name) == ("hit", family.template_id, "sized")
+    assert pages.last_metadata.request_id == "sandbox-pop"
+    named = sb.list(team_id=TEAM, template_name="sized", resource_tags=[{"tag_key": "app", "tag_value": "test"}])
+    assert [item.sandbox_id for item in run(named.next_items())] == ["hit"]
