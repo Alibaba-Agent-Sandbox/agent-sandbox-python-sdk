@@ -1,6 +1,7 @@
 """Bind E2B's data clients locally to a single verified Sandbox connection."""
 
 import re
+from copy import copy
 from dataclasses import dataclass, replace
 from ipaddress import ip_address
 from types import SimpleNamespace
@@ -118,14 +119,15 @@ class _DataConfig(ConnectionConfig):
         super().__init__(
             domain=domain,
             debug=False,
+            # Supplying an explicit value bypasses E2B's ambient Team-key lookup.
+            api_key="unused-for-envd",
             api_url=origin,
             sandbox_url=origin,
             extra_sandbox_headers=headers,
             api_headers={"User-Agent": options.api_headers["user-agent"]} if "user-agent" in options.api_headers else None,
             request_timeout=options.request_timeout, logger=options.logger, proxy=options.proxy,
+            retries=options.retries,
         )
-        # E2B's constructor reads E2B_API_KEY when omitted. This private config
-        # never makes control calls or retains that unrelated credential.
         self.api_key = None
         self._file_origin = direct
 
@@ -291,6 +293,13 @@ class _DataMethods(Generic[_Native]):
         if binding.direct_url is None:
             raise DataConnectionUnavailable(binding.sandbox.sandbox_id, ("envd_direct_url",))
         return binding.direct_url
+
+    @property
+    def connection_config(self) -> ConnectionConfig:
+        """Return a local snapshot of the active instance's envd connection."""
+        config = copy(self._native.connection_config)
+        config.headers = config.headers.copy()
+        return config
 
     @property
     def _native(self) -> _Native:

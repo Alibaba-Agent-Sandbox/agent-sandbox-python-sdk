@@ -51,6 +51,10 @@ config = ConnectionConfig(proxy=proxy)
 
 对于 HTTPS 目标，HTTP 代理在 CONNECT 握手收到代理认证和请求头，业务端在隧道内收到自己的请求头。对于明文 HTTP，合规的转发代理会移除代理专属头。源请求与代理配置有同名普通头时，源请求的值会送达业务端。这也适用于指标查询，修正了 E2B 2.51.0 指标传输可能用代理值覆盖源值的行为。SOCKS5/SOCKS5H 使用协议自身的用户名密码认证，握手没有 HTTP 请求头。E2B 的代理选项不支持为 `httpx.Proxy` 单独提供 `ssl_context`。显式注入自定义 HTTP 传输时，该传输自行管理代理和请求头。
 
+## 读取实例的连接配置
+
+同步和异步实例都可以用 `cfg = sb.connection_config` 读取当前 envd 连接。用 `cfg.get_sandbox_url(sb.sandbox_id, sb.sandbox_domain)` 取命令和文件请求地址，用 `cfg.get_sandbox_direct_url(sb.sandbox_id, sb.sandbox_domain)` 取文件直连地址。直连地址缺失时返回空字符串。用 `cfg.get_request_timeout()` 取超时秒数。保护实例的 `cfg.sandbox_headers` 含该实例的 envd 令牌，仅用于该实例的 envd 地址。每次读取得到独立快照，重新连接后再次读取即可看到新配置。实例尚缺少数据连接时，读取属性会抛出 `DataConnectionUnavailable`。
+
 ## E2B 配置方法
 
 | 方法 | 输入和结果 |
