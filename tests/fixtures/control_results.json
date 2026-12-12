@@ -687,5 +687,67 @@
       "resource_usage.groups.0.items.0.buckets.0.end_time": "2026-12-01T01:00:00Z",
       "resource_usage.groups.0.items.0.buckets.0.quantity": 2.125
     }
+  },
+  "TemplateAlias": {
+    "payload": {
+      "templateID": "tpl"
+    },
+    "fields": {}
+  },
+  "TemplateTags": {
+    "payload": [
+      {
+        "tag": "stable",
+        "buildID": "build",
+        "createdAt": "2026-12-12T00:00:00Z"
+      }
+    ],
+    "fields": {
+      "items.0.tag": "stable",
+      "items.0.buildID": "build",
+      "items.0.createdAt": "2026-12-12T00:00:00Z"
+    }
+  },
+  "TemplateBuild": {
+    "payload": {
+      "templateID": "tpl",
+      "buildID": "build",
+      "status": "ready",
+      "logs": [
+        "done"
+      ],
+      "logEntries": [
+        {
+          "message": "done"
+        }
+      ]
+    },
+    "fields": {
+      "template_id": "tpl",
+      "build_id": "build",
+      "status": "ready",
+      "logs.0": "done",
+      "log_entries.0.message": "done"
+    }
+  },
+  "AssignedTags": {
+    "payload": {
+      "buildID": "build",
+      "tags": [
+        "stable"
+      ]
+    },
+    "fields": {
+      "build_id": "build",
+      "tags": [
+        "stable"
+      ]
+    }
+  },
+  "RemovedTags": {
+    "payload": null,
+    "fields": {
+      "api_metadata.request_id": "header-request"
+    }
   }
 }

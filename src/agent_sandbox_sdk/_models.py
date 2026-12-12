@@ -219,7 +219,7 @@ class HeaderValueReplacementOptions(TypedDict, total=False):
 
 
 class HttpHeaderRuleOptions(TypedDict, total=False):
-    transform: Required['HttpHeaderTransformConfig']
+    transform: 'HttpHeaderTransformConfig'
 
 
 class HttpHeaderTransformConfig(TypedDict, total=False):
@@ -732,6 +732,12 @@ class SandboxConnectionResult(CloudInfo):
     sandbox: 'SandboxConnectionInfo'
 
 
+class SandboxEgressProxyOptions(TypedDict, total=False):
+    address: 'str'
+    username: 'str'
+    password: 'str'
+
+
 class SandboxIamTokenOptions(TypedDict, total=False):
     audience: Required['str']
     token_type: Required['str']
@@ -778,13 +784,14 @@ class SandboxNetworkCreateConfig(TypedDict, total=False):
     mask_request_host: 'str'
     rules: 'Dict[str, List[HttpHeaderRuleOptions]]'
     https_ports: 'List[int]'
+    egress_proxy: 'Union[SandboxEgressProxyOptions, None]'
 
 
 @dataclass(frozen=True, kw_only=True, repr=False)
 class SandboxNetworkInfo(CloudInfo):
     allow_public_traffic: 'Union[bool, UnsetType]' = UNSET
     mask_request_host: 'Union[str, UnsetType]' = UNSET
-    allow_internet_access: 'Union[bool, UnsetType]' = UNSET
+    allow_internet_access: 'Union[bool, None, UnsetType]' = UNSET
     allow_out: 'Union[List[str], UnsetType]' = UNSET
     deny_out: 'Union[List[str], UnsetType]' = UNSET
     rules: 'Union[Dict[str, List[Dict[str, Any]]], None, UnsetType]' = UNSET
@@ -804,6 +811,7 @@ class SandboxNetworkUpdateOptions(TypedDict, total=False):
     allow_internet_access: 'bool'
     rules: 'Union[Dict[str, List[HttpHeaderRuleOptions]], None]'
     https_ports: 'List[int]'
+    egress_proxy: 'Union[SandboxEgressProxyOptions, None]'
 
 
 @dataclass(frozen=True, kw_only=True, repr=False)
@@ -1677,6 +1685,7 @@ __all__ = ['AgenticBucketVolumeConfig',
  'ResourceUsageGetResult',
  'SandboxConnectionInfo',
  'SandboxConnectionResult',
+ 'SandboxEgressProxyOptions',
  'SandboxIamTokenOptions',
  'SandboxIdentityConfig',
  'SandboxInfo',

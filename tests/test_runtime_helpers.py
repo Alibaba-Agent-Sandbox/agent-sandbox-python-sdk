@@ -12,6 +12,58 @@ from agent_sandbox_sdk import AgentSandbox, EntryInfo, ReadyCmd, WriteInfo
 from agent_sandbox_sdk.models import ApiMetadata, SandboxConnectionInfo, SandboxConnectionResult
 
 
+def test_default_build_logger_displays_entries_at_the_minimum_level(capsys):
+    from agent_sandbox_sdk import LogEntry, default_build_logger
+    from e2b import default_build_logger as upstream_logger
+
+    assert default_build_logger is upstream_logger
+    timestamp = datetime(2026, 12, 12, 9, 15, 7, tzinfo=timezone.utc)
+    log = default_build_logger()
+    log(LogEntry(timestamp, "debug", "skipped step"))
+    log(LogEntry(timestamp, "info", "ready to run"))
+    log = default_build_logger(min_level="warn")
+    log(LogEntry(timestamp, "info", "below threshold"))
+    log(LogEntry(timestamp, "error", "unavailable image"))
+    output = capsys.readouterr().out
+    assert "09:15:07" in output and "INFO" in output and "ready to run" in output
+    assert "ERROR" in output and "unavailable image" in output
+    assert "skipped step" not in output and "below threshold" not in output
+
+
+@pytest.mark.parametrize("async_mode", [False, True])
+def test_template_build_recipe_matches_fixed_upstream(tmp_path, async_mode):
+    from e2b import AsyncTemplate, InvalidArgumentException, Template
+
+    client = AgentSandbox(endpoint="https://sandbox.example.test")
+    public = client.AsyncTemplate if async_mode else client.Template
+    upstream = AsyncTemplate if async_mode else Template
+    (tmp_path / "app.bin").write_bytes(b"A\0B")
+    (tmp_path / "app.bin").chmod(0o644)
+    (tmp_path / "account.json").write_text('{"project_id":"fixture"}\n')
+    for recipe in (
+        lambda b: b.skip_cache().from_aws_registry("image", "id", "fixture", "region"),
+        lambda b: b.from_gcp_registry("image", "account.json"),
+        lambda b: b.from_gcp_registry("image", {"project_id": "fixture"}),
+        lambda b: b.from_template("mcp-gateway").add_mcp_server(["one", "two"]),
+        lambda b: b.from_template("devcontainer").beta_dev_container_prebuild("/app x").beta_set_dev_container_start("/app x"),
+        lambda b: b.from_dockerfile("FROM alpine:3\nARG BIN=app\nENV Z=2 A=1\nRUN echo ok\nCMD [\"sleep\",\"5\"]"),
+        lambda b: b.from_image("app").copy("app.bin", "/app", gzip=False, mode=0o750).skip_cache().copy_items([
+            {"src": ["app.bin"], "dest": "/work", "user": "app", "forceUpload": True,
+             "mode": 0o644, "resolveSymlinks": True, "gzip": False},
+        ]),
+    ):
+        ours = recipe(public(file_context_path=tmp_path, file_ignore_patterns=["*.skip"]))
+        theirs = recipe(upstream(file_context_path=tmp_path, file_ignore_patterns=["*.skip"]))
+        assert public.to_json(ours) == upstream.to_json(theirs)
+        if ours._template._base_template is not None:
+            with pytest.raises(ValueError):
+                public.to_dockerfile(ours)
+        else:
+            assert public.to_dockerfile(ours) == upstream.to_dockerfile(theirs)
+    with pytest.raises(InvalidArgumentException, match="Template.build"):
+        ours._to_config()
+
+
 def test_secret_placeholders_and_token_declarations():
     from agent_sandbox_sdk import Secret
     from e2b.exceptions import InvalidArgumentException
@@ -168,3 +220,65 @@ def test_metric_endpoint_options_preserve_matching_defaults(monkeypatch):
                          api_key_team_id="other-team")
     with pytest.raises(ValueError, match="Team API key"):
         _options(other, bind(other.Sandbox, origin), {})
+
+
+@pytest.mark.parametrize("asynchronous", [False, True])
+def test_concurrent_mcp_read_uses_one_instance_request(asynchronous):
+    from concurrent.futures import ThreadPoolExecutor
+    from threading import Event
+
+    started, release = Event(), Event()
+    requests = []
+
+    class Handler(BaseHTTPRequestHandler):
+        def do_GET(self):
+            requests.append(urlsplit(self.path))
+            started.set()
+            if not release.wait(5):
+                self.send_error(500)
+                return
+            self.send_response(200)
+            self.end_headers()
+            self.wfile.write(b"test-mcp-token")
+
+        def log_message(self, *args):
+            pass
+
+    with ThreadingHTTPServer(("127.0.0.1", 0), Handler) as server:
+        listener = Thread(target=server.serve_forever, kwargs={"poll_interval": 0.01})
+        listener.start()
+        endpoint = f"http://127.0.0.1:{server.server_port}"
+        client = AgentSandbox(endpoint=endpoint)
+        try:
+            if asynchronous:
+                async def run():
+                    handle = bind(client.AsyncSandbox, endpoint)
+                    first = asyncio.create_task(handle.get_mcp_token())
+                    assert await asyncio.to_thread(started.wait, 5)
+                    second = asyncio.create_task(handle.get_mcp_token())
+                    await asyncio.sleep(0)
+                    release.set()
+                    return await asyncio.gather(first, second)
+                tokens = asyncio.run(run())
+            else:
+                handle = bind(client.Sandbox, endpoint)
+                second_started = Event()
+
+                def second_read():
+                    second_started.set()
+                    return handle.get_mcp_token()
+
+                with ThreadPoolExecutor(max_workers=2) as pool:
+                    first = pool.submit(handle.get_mcp_token)
+                    assert started.wait(5)
+                    second = pool.submit(second_read)
+                    assert second_started.wait(5)
+                    release.set()
+                    tokens = [first.result(5), second.result(5)]
+            assert tokens == ["test-mcp-token", "test-mcp-token"]
+            assert len(requests) == 1
+            assert parse_qs(requests[0].query) == {"path": ["/etc/mcp-gateway/.token"], "username": ["root"]}
+        finally:
+            release.set()
+            server.shutdown()
+            listener.join()

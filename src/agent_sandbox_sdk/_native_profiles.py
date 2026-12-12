@@ -416,8 +416,13 @@ async def _list_templates(ctx, options):
     return replace(page, templates=accepted, next_token=token)
 
 
-async def _sandbox_sources(ctx, match_id):
-    anchor = await ctx.native("GetTemplate", ctx.options(template_id=match_id))
+async def _sandbox_sources(ctx, match_id, *, allow_missing=False):
+    try:
+        anchor = await ctx.native("GetTemplate", ctx.options(template_id=match_id))
+    except CloudApiError as exc:
+        if allow_missing and exc.status_code == 404 and exc.code == "TemplateNotFound":
+            return None
+        raise
     template = anchor.template
     family = _marked(template)
     if family is None:
@@ -432,8 +437,12 @@ async def _list_sandboxes(ctx, options, *, source=None):
     query = dict(options["query"])
     match_id = query.pop("templateId", None)
     request = {**options, "query": query}
+    source = source or await _sandbox_sources(ctx, match_id, allow_missing=not query.get("metadata"))
+    if source is None:
+        from ._sandbox_list import _pop
+        return await _pop(ctx, query, template_id=match_id)
     ctx.client._current_sandboxes._prepare("ListSandboxes", request)
-    default, public_name, names = source or await _sandbox_sources(ctx, match_id)
+    default, public_name, names = source
     candidate_names = set(names.values()) | {public_name}
     page = await ctx.native("ListSandboxes", request)
     items = []

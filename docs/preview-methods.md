@@ -16,7 +16,9 @@
 | 管理存储卷 | `client.Volume` | [create](#volumecreate)、[list](#volumelist)、[get_info](#volumeget_info)、[update](#volumeupdate)、[delete](#volumedelete) |
 | 保存和查询实例快照 | `client.Snapshot` | [create](#snapshotcreate)、[list](#snapshotlist)、[get_info](#snapshotget_info)、[delete](#snapshotdelete) |
 | 创建、查询、更新和删除模板 | `client.Template` | [create](#templatecreate)、[list](#templatelist)、[get_info](#templateget_info)、[update](#templateupdate)、[delete](#templatedelete) |
-| 用 Team Key 查看物理模板清单 | `client.Template` | [Template.list_available](#templatelist_available) |
+| 查看物理模板、别名与构建状态 | `client.Template` | [list_available](#templatelist_available)、[exists](#templateexists)、[alias_exists](#templatealias_exists)、[get_build_status](#templateget_build_status) |
+| 提交镜像配方、等待或后台跟踪构建 | `client.Template` | [build](#templatebuild)、[build_in_background](#templatebuild_in_background) |
+| 查询、添加和移除构建标签 | `client.Template` | [get_tags](#templateget_tags)、[assign_tags](#templateassign_tags)、[remove_tags](#templateremove_tags) |
 | 用 Team Key 查看卷清单 | `client.Volume` | [Volume.list_available](#volumelist_available) |
 | 从 VPC 访问沙箱内的 TCP 服务 | `client.Sandbox` | [allocate_l4_endpoint](#sandboxallocate_l4_endpoint) |
 
@@ -184,15 +186,16 @@ except CloudApiError as exc:
 
 | 配置类型 | 字段与类型 |
 | --- | --- |
-| `SandboxNetworkCreateConfig` | `https_ports: list[int]`、`allow_internet_access: bool`、`allow_public_traffic: bool`、`allow_out: list[str]`、`deny_out: list[str]`、`mask_request_host: str`、`rules: dict[str, list[HttpHeaderRuleOptions]]` |
-| `HttpHeaderRuleOptions` | `transform*: HttpHeaderTransformConfig` |
-| `HttpHeaderTransformConfig` | `tls_skip_verify: bool`、`headers: dict[str, str]`、`header_value_replacements: list[HeaderValueReplacementOptions]` |
+| `SandboxNetworkCreateConfig` | `https_ports: list[int]`、`allow_internet_access: bool`、`allow_public_traffic: bool`、`allow_out: list[str]`、`deny_out: list[str]`、`mask_request_host: str`、`rules: dict[str, list[HttpHeaderRuleOptions]]`、`egress_proxy: SandboxEgressProxyOptions / None` |
+| `SandboxEgressProxyOptions` | `address: str`、`username: str`、`password: str`。发给实例网关的 SOCKS5 代理配置。杭州拒绝非空配置，返回 HTTP 400。 |
+| `HttpHeaderRuleOptions` | `transform: HttpHeaderTransformConfig`（非必填）。可省略 transform，也可传入空规则 `{}` 或空转换 `{"transform": {}}`。同一主机的多条规则按输入顺序发送，服务决定是否接受。 |
+| `HttpHeaderTransformConfig` | `tls_skip_verify: bool`、`headers: dict[str, str]`、`header_value_replacements: list[HeaderValueReplacementOptions]`（均非必填），可以传入空对象。 |
 | `HeaderValueReplacementOptions` | `placeholder*: str`、`value*: str` |
 | `SandboxIdentityConfig` | `managed_identity: ManagedIdentityConfig`、`tokens: dict[str, SandboxIamTokenOptions]` |
 | `SandboxIamTokenOptions` | `audience*: str`、`token_type*: str`。按所需令牌名称填写，例如 `{"work": {"audience": "service.example", "token_type": "JWT-SVID"}}`。 |
 | `ManagedIdentityConfig` | `name*: str`、`session_policy: dict[str, Any]`、`role_domains: list[str]`、`fail_strategy: 'block' / 'allow'`、`oauth: OAuthConfig` |
 | `OAuthConfig` | `m2m: list[OAuthProviderOptions]`、`user_federation: list[OAuthProviderOptions]`、`jwt: str`、`user_id: str`、`authorization_state: str`、`callback_url: str` |
-| `OAuthProviderOptions` | `provider*: str`、`scopes: list[str]`、`custom_parameters: dict[str, Any]` |
+| `OAuthProviderOptions` | `provider*: str`。仅 `m2m` 可另外填写 `scopes: list[str]`、`custom_parameters: dict[str, Any]`。在 `user_federation` 中只填 `provider`。 |
 | `VpcConfig` | `vpc_id: str`、`security_group_id: str`、`v_switch_ids: list[str]` |
 | `SandboxVolumeMountOptions` | `name*: str`、`path*: str` |
 
@@ -252,7 +255,7 @@ except CloudApiError as exc:
 | `s.network` | `SandboxNetworkInfo` | 可缺 | 实例网络设置。 |
 | `s.network.allow_public_traffic` | `bool` | 可缺 | 是否允许匿名访问实例的公网业务端口。 |
 | `s.network.mask_request_host` | `str` | 可缺 | 转发到实例时使用的 Host 模板。 |
-| `s.network.allow_internet_access` | `bool` | 可缺 | 默认是否允许实例访问互联网。 |
+| `s.network.allow_internet_access` | `bool / None` | 可缺 | 服务返回的出网开关。显式 null 读作 `None`，字段省略读作 `UNSET`。 |
 | `s.network.allow_out` | `list[str]` | 可缺 | 允许出站访问的目标列表。 |
 | `s.network.deny_out` | `list[str]` | 可缺 | 禁止出站访问的目标列表。 |
 | `s.network.rules` | `dict[str, list[dict[str, Any]]] / None` | 可缺 | 服务返回的目标主机及相应请求头规则。省略为 `UNSET`，显式空值为 `None`。 |
@@ -308,6 +311,8 @@ print({"sandbox_id": sb.sandbox_id, "template_id": sb.result.sandbox.template_id
 
 
 按普通云模板名或资源标签查询使用 RAM 签名的区域 POP。云端精确名称优先。如果历史物理模板名与后来受管模板的公开名重名，命中的物理模板页只包含该云名称的实例。首个 POP 页为空且可读取模板时，SDK 会查找同名的受管多规格模板，按已确认的物理 ID 汇总成员。若同时指定非空的实例元数据，SDK 会先用 RAM 确认当前 Team 的唯一模板 ID，再用 Team Key 分页。找不到或重名会报错。游标用于同一组筛选条件。
+
+按 `template_id` 查询已删除模板的历史实例时，填写原物理 ID 和 `state=["terminated"]`。模板详情返回 `TemplateNotFound` 且未设置非空 `metadata` 时，SDK 用 RAM 签名按该 ID 查询实例。可用 `pages.last_metadata.request_id` 读取实例列表的请求 ID。仍可读取的多规格模板继续按已确认的成员匹配。
 
 **出参**　同步返回 `CloudPaginator[SandboxInfo, SandboxPage]`，异步返回 `AsyncCloudPaginator[SandboxInfo, SandboxPage]`。
 
@@ -370,7 +375,7 @@ print({"sandbox_id": sb.sandbox_id, "template_id": sb.result.sandbox.template_id
 | `item.network` | `SandboxNetworkInfo` | 可缺 | 实例网络设置。 |
 | `item.network.allow_public_traffic` | `bool` | 可缺 | 是否允许匿名访问实例的公网业务端口。 |
 | `item.network.mask_request_host` | `str` | 可缺 | 转发到实例时使用的 Host 模板。 |
-| `item.network.allow_internet_access` | `bool` | 可缺 | 默认是否允许实例访问互联网。 |
+| `item.network.allow_internet_access` | `bool / None` | 可缺 | 服务返回的出网开关。显式 null 读作 `None`，字段省略读作 `UNSET`。 |
 | `item.network.allow_out` | `list[str]` | 可缺 | 允许出站访问的目标列表。 |
 | `item.network.deny_out` | `list[str]` | 可缺 | 禁止出站访问的目标列表。 |
 | `item.network.rules` | `dict[str, list[dict[str, Any]]] / None` | 可缺 | 服务返回的目标主机及相应请求头规则。省略为 `UNSET`，显式空值为 `None`。 |
@@ -445,7 +450,7 @@ print([{"sandbox_id": s.sandbox_id, "state": s.state} for s in items])
 | `info.network` | `SandboxNetworkInfo` | 可缺 | 实例网络设置。 |
 | `info.network.allow_public_traffic` | `bool` | 可缺 | 是否允许匿名访问实例的公网业务端口。 |
 | `info.network.mask_request_host` | `str` | 可缺 | 转发到实例时使用的 Host 模板。 |
-| `info.network.allow_internet_access` | `bool` | 可缺 | 默认是否允许实例访问互联网。 |
+| `info.network.allow_internet_access` | `bool / None` | 可缺 | 服务返回的出网开关。显式 null 读作 `None`，字段省略读作 `UNSET`。 |
 | `info.network.allow_out` | `list[str]` | 可缺 | 允许出站访问的目标列表。 |
 | `info.network.deny_out` | `list[str]` | 可缺 | 禁止出站访问的目标列表。 |
 | `info.resource_tags` | `list[ResourceTagInfo]` | 始终为 `UNSET` | 云资源标签。 |
@@ -525,9 +530,10 @@ print({"response_type": type(info).__name__,
 
 | 配置类型 | 字段与类型 |
 | --- | --- |
-| `SandboxNetworkUpdateOptions` | `https_ports: list[int]`、`allow_out: list[str]`、`deny_out: list[str]`、`allow_internet_access: bool`、`rules: dict[str, list[HttpHeaderRuleOptions]]` |
-| `HttpHeaderRuleOptions` | `transform*: HttpHeaderTransformConfig` |
-| `HttpHeaderTransformConfig` | `tls_skip_verify: bool`、`headers: dict[str, str]`、`header_value_replacements: list[HeaderValueReplacementOptions]` |
+| `SandboxNetworkUpdateOptions` | `https_ports: list[int]`、`allow_out: list[str]`、`deny_out: list[str]`、`allow_internet_access: bool`、`rules: dict[str, list[HttpHeaderRuleOptions]]`、`egress_proxy: SandboxEgressProxyOptions / None` |
+| `SandboxEgressProxyOptions` | `address: str`、`username: str`、`password: str`。发给实例网关的 SOCKS5 代理配置。杭州拒绝非空配置，返回 HTTP 400。 |
+| `HttpHeaderRuleOptions` | `transform: HttpHeaderTransformConfig`（非必填）。可省略 transform，也可传入空规则 `{}` 或空转换 `{"transform": {}}`。同一主机的多条规则按输入顺序发送，服务决定是否接受。 |
+| `HttpHeaderTransformConfig` | `tls_skip_verify: bool`、`headers: dict[str, str]`、`header_value_replacements: list[HeaderValueReplacementOptions]`（均非必填），可以传入空对象。 |
 | `HeaderValueReplacementOptions` | `placeholder*: str`、`value*: str` |
 
 
@@ -747,7 +753,7 @@ print(result)
 | `s.network` | `SandboxNetworkInfo` | 可缺 | 实例网络设置。 |
 | `s.network.allow_public_traffic` | `bool` | 可缺 | 是否允许匿名访问实例的公网业务端口。 |
 | `s.network.mask_request_host` | `str` | 可缺 | 转发到实例时使用的 Host 模板。 |
-| `s.network.allow_internet_access` | `bool` | 可缺 | 默认是否允许实例访问互联网。 |
+| `s.network.allow_internet_access` | `bool / None` | 可缺 | 服务返回的出网开关。显式 null 读作 `None`，字段省略读作 `UNSET`。 |
 | `s.network.allow_out` | `list[str]` | 可缺 | 允许出站访问的目标列表。 |
 | `s.network.deny_out` | `list[str]` | 可缺 | 禁止出站访问的目标列表。 |
 | `s.network.rules` | `dict[str, list[dict[str, Any]]] / None` | 可缺 | 服务返回的目标主机及相应请求头规则。省略为 `UNSET`，显式空值为 `None`。 |
@@ -928,6 +934,338 @@ print(len(page.items), bool(page.next_token), page.api_metadata.status_code)
 ```
 
 创建多档后，可从同一次返回取出每档的真实 ID。创建时可用 `AGENT_SANDBOX_TEMPLATE_PROFILES` 替换内置三档，`runtime_config` 中填写的默认档始终保留。[自定义规格](template-profiles.md#自定义规格) · [调用和实际返回](template-profiles.md#调用和实际返回)
+
+### `Template.exists`
+
+按模板名称查看别名是否存在。模板别名和构建标签由地域 Team Key 网关管理。可在 `AgentSandbox` 上指定该 Team 的 Key，或用具有读取权限的 RAM 凭据查找已有 Key。用 `client.with_options(...)` 设置该次调用的网关、身份、代理、超时、日志等选项。异步调用例如 `await client.AsyncTemplate.exists(name, team_id=team_id)`。
+
+**入参**
+
+| 入参 | Python 类型 | 填写条件 | 含义和取值 |
+| --- | --- | --- | --- |
+| `name` | `str` | 必填 | 模板在地域目录中的别名，可以包含命名空间 |
+| `team_id` | `str` | 必填 | 执行本次操作的 Team ID |
+| `request_timeout` | `float / None` | 非必填 | 本次 HTTP 请求超时秒数 |
+| `api_headers` | `dict[str, str] / None` | 非必填 | 本次请求的附加业务头 |
+
+**出参**　`bool`。已存在返回 `True`，别名查询返回 404 时为 `False`。仅别名查询本身返回 403 时按 E2B 规则为 `True`。读取凭据失败会抛异常。布尔值不携带成功请求 ID，有服务错误时可从 `CloudApiError.request_id` 读取。
+
+
+**调用及输出**
+
+```python
+print(client.Template.exists(alias, team_id=team_id))
+```
+
+杭州已有别名的查询输出如下。
+
+```text
+True
+```
+
+### `Template.alias_exists`
+
+按别名执行与 `Template.exists` 相同的查询。
+
+**入参**
+
+| 入参 | Python 类型 | 填写条件 | 含义和取值 |
+| --- | --- | --- | --- |
+| `alias` | `str` | 必填 | 模板在地域目录中的别名，可以包含命名空间 |
+| `team_id` | `str` | 必填 | 执行本次操作的 Team ID |
+| `request_timeout` | `float / None` | 非必填 | 本次 HTTP 请求超时秒数 |
+| `api_headers` | `dict[str, str] / None` | 非必填 | 本次请求的附加业务头 |
+
+**出参**　`bool`。已存在返回 `True`，别名查询返回 404 时为 `False`。仅别名查询本身返回 403 时按 E2B 规则为 `True`。读取凭据失败会抛异常。布尔值不携带成功请求 ID，有服务错误时可从 `CloudApiError.request_id` 读取。
+
+
+**调用及输出**
+
+```python
+print(client.Template.alias_exists(alias, team_id=team_id))
+```
+
+杭州已有别名的查询输出如下。
+
+```text
+True
+```
+
+### `Template.get_tags`
+
+取得模板的构建标签。用 `list_available` 可找到实际的模板 ID 或名称。
+
+**入参**
+
+| 入参 | Python 类型 | 填写条件 | 含义和取值 |
+| --- | --- | --- | --- |
+| `template_id` | `str` | 必填 | 模板 ID 或地域目录支持的名称 |
+| `team_id` | `str` | 必填 | 执行本次操作的 Team ID |
+| `request_timeout` | `float / None` | 非必填 | 本次 HTTP 请求超时秒数 |
+| `api_headers` | `dict[str, str] / None` | 非必填 | 本次请求的附加业务头 |
+
+**出参**　`TemplateTagsResult`。每项保留服务返回的字典，额外键也可读取。
+
+| 出参字段 | Python 类型 | 返回情况 | 含义 |
+| --- | --- | --- | --- |
+| `result.items` | `list[dict[str, Any]]` | 必返 | 该模板的构建标签列表，可为空 |
+| `result.items[i]["tag"]` | `str` | 必返 | 构建标签名 |
+| `result.items[i]["buildID"]` | `str` | 必返 | 对应的构建 ID |
+| `result.items[i]["createdAt"]` | `str` | 必返 | 服务返回的创建时间字符串 |
+| `result.api_metadata` | `ApiMetadata` | 必返 | 本次 HTTP 请求的响应信息 |
+| `result.api_metadata.status_code` | `int` | 必返 | 本次 HTTP 状态码 |
+| `result.api_metadata.request_id` | `str` | 可缺 | 服务返回的请求 ID |
+| `result.api_metadata.headers` | `dict[str, str]` | 必返 | 可公开的响应头 |
+| `result.api_metadata.envelope_fields` | `Mapping[str, Any]` | 必返 | 该路由没有外层信封字段，映射为空 |
+
+**调用及输出**
+
+```python
+result = client.Template.get_tags(template_id, team_id=team_id)
+print(len(result.items), result.api_metadata.status_code, bool(result.api_metadata.request_id))
+```
+
+杭州测试模板的同次调用输出如下。
+
+```text
+1 200 True
+```
+
+### `Template.get_build_status`
+
+用模板与构建的两个 ID 读取对应构建。两个值可以从 `Template.list_available(...).items` 的 `templateID`、`buildID` 取得。
+
+**入参**
+
+| 入参 | Python 类型 | 填写条件 | 含义和取值 |
+| --- | --- | --- | --- |
+| `template_id` | `str` | 必填 | 模板 ID 或地域目录支持的名称 |
+| `build_id` | `str` | 必填 | 该模板的构建 ID |
+| `logs_offset` | `int / None` | 非必填 | 构建日志偏移。省略沿用服务默认值，0 发给服务 |
+| `team_id` | `str` | 必填 | 执行本次操作的 Team ID |
+| `request_timeout` | `float / None` | 非必填 | 本次 HTTP 请求超时秒数 |
+| `api_headers` | `dict[str, str] / None` | 非必填 | 本次请求的附加业务头 |
+
+**出参**　`TemplateBuildStatusResult`。
+
+| 出参字段 | Python 类型 | 返回情况 | 含义 |
+| --- | --- | --- | --- |
+| `result.template_id` | `str` | 必返 | 服务返回的模板 ID |
+| `result.build_id` | `str` | 必返 | 本次查询的构建 ID |
+| `result.status` | `str` | 必返 | 构建状态 |
+| `result.logs` | `list[str]` | 必返 | 服务返回的文本日志列表 |
+| `result.log_entries` | `list[dict[str, Any]]` | 必返 | 结构化日志条目，保留原字段 |
+| `result.reason` | `dict[str, Any] / None` | 可缺 | 构建状态原因。省略时为 UNSET |
+| `result.extra_fields` | `dict[str, Any]` | 必返 | 其他返回字段 |
+| `result.api_metadata` | `ApiMetadata` | 必返 | 本次 HTTP 请求的响应信息 |
+| `result.api_metadata.status_code` | `int` | 必返 | 本次 HTTP 状态码 |
+| `result.api_metadata.request_id` | `str` | 可缺 | 服务返回的请求 ID |
+| `result.api_metadata.headers` | `dict[str, str]` | 必返 | 可公开的响应头 |
+| `result.api_metadata.envelope_fields` | `Mapping[str, Any]` | 必返 | 该路由没有外层信封字段，映射为空 |
+
+**调用及输出**
+
+```python
+result = client.Template.get_build_status(template_id, build_id, team_id=team_id, logs_offset=0)
+print(result.status, len(result.log_entries), result.api_metadata.status_code, bool(result.api_metadata.request_id))
+```
+
+杭州一次已就绪构建的查询输出如下。
+
+```text
+ready 3 200 True
+```
+
+### `Template.assign_tags`
+
+给已有构建指定一个或多个标签。
+
+**入参**
+
+| 入参 | Python 类型 | 填写条件 | 含义和取值 |
+| --- | --- | --- | --- |
+| `target_name` | `str` | 必填 | 指向已有构建的模板名，例如 name:tag |
+| `tags` | `str / list[str]` | 必填 | 本次要添加的标签，列表保持原顺序 |
+| `team_id` | `str` | 必填 | 执行本次操作的 Team ID |
+| `request_timeout` | `float / None` | 非必填 | 本次 HTTP 请求超时秒数 |
+| `api_headers` | `dict[str, str] / None` | 非必填 | 本次请求的附加业务头 |
+
+**出参**　`AssignedTemplateTags`。
+
+| 出参字段 | Python 类型 | 返回情况 | 含义 |
+| --- | --- | --- | --- |
+| `result.build_id` | `str` | 必返 | 服务为该次变更返回的构建 ID |
+| `result.tags` | `list[str]` | 必返 | 服务返回的标签 |
+| `result.extra_fields` | `dict[str, Any]` | 必返 | 其他返回字段 |
+| `result.api_metadata` | `ApiMetadata` | 必返 | 本次 HTTP 请求的响应信息 |
+| `result.api_metadata.status_code` | `int` | 必返 | 本次 HTTP 状态码 |
+| `result.api_metadata.request_id` | `str` | 可缺 | 服务返回的请求 ID |
+| `result.api_metadata.headers` | `dict[str, str]` | 必返 | 可公开的响应头 |
+| `result.api_metadata.envelope_fields` | `Mapping[str, Any]` | 必返 | 该路由没有外层信封字段，映射为空 |
+
+**调用及输出**
+
+```python
+result = client.Template.assign_tags(target_name, "review", team_id=team_id)
+print(result.api_metadata.status_code, bool(result.api_metadata.request_id))
+```
+
+杭州的同步和异步调用均得到下列回执。返回标签含传入值，构建 ID 与目标构建相同。该次随后最多三次查询尚未列出新增标签。
+
+```text
+201 True
+```
+
+### `Template.remove_tags`
+
+移除调用方指定的构建标签。
+
+**入参**
+
+| 入参 | Python 类型 | 填写条件 | 含义和取值 |
+| --- | --- | --- | --- |
+| `name` | `str` | 必填 | 地域目录中的模板名 |
+| `tags` | `str / list[str]` | 必填 | 要移除的一个或多个标签 |
+| `team_id` | `str` | 必填 | 执行本次操作的 Team ID |
+| `request_timeout` | `float / None` | 非必填 | 本次 HTTP 请求超时秒数 |
+| `api_headers` | `dict[str, str] / None` | 非必填 | 本次请求的附加业务头 |
+
+**出参**　`OperationSuccessResult`。成功响应无业务字段。
+
+| 出参字段 | Python 类型 | 返回情况 | 含义 |
+| --- | --- | --- | --- |
+| `result.code` | `str / None` | 可缺 | 空响应为 None |
+| `result.message` | `str / None` | 可缺 | 空响应为 None |
+| `result.request_id` | `str / None` | 可缺 | 服务返回的请求 ID |
+| `result.extra_fields` | `dict[str, Any]` | 必返 | 空响应为空映射 |
+| `result.api_metadata` | `ApiMetadata` | 必返 | 本次 HTTP 请求的响应信息 |
+| `result.api_metadata.status_code` | `int` | 必返 | 本次 HTTP 状态码 |
+| `result.api_metadata.request_id` | `str` | 可缺 | 服务返回的请求 ID |
+| `result.api_metadata.headers` | `dict[str, str]` | 必返 | 可公开的响应头 |
+| `result.api_metadata.envelope_fields` | `Mapping[str, Any]` | 必返 | 该路由没有外层信封字段，映射为空 |
+
+**调用及输出**
+
+```python
+result = client.Template.remove_tags(name, ["review"], team_id=team_id)
+print(result.api_metadata.status_code, bool(result.api_metadata.request_id))
+```
+
+杭州的同步和异步调用均得到下列回执，随后读取的标签清单中没有被移除的标签。
+
+```text
+204 True
+```
+
+### `Template.build`
+
+提交配方并等待构建。服务返回 ready 且日志已读取完时返回结果。回调接收提交阶段的消息和服务的结构化日志。若服务报告 error，异常保留原因及该次状态查询的请求 ID。
+
+**入参**
+
+| 入参 | Python 类型 | 填写条件 | 含义和取值 |
+| --- | --- | --- | --- |
+| `template` | `FinalTemplateRecipe / e2b 模板配方` | 必填 | 用 `client.Template()` 构造配方，也可传入固定版 E2B 配方。提交配方中的镜像、步骤、启动命令和就绪命令 |
+| `name` | `str / None` | 非必填 | 模板名称，支持 name:tag。与 alias 至少填写一项 |
+| `alias` | `str / None` | 非必填 | 旧名称参数。两项都有值时使用 name |
+| `tags` | `list[str] / None` | 非必填 | 要指定的构建标签。空列表按原值提交 |
+| `cpu_count` | `int / None` | 非必填 | 构建模板的 CPU 核数 |
+| `memory_mb` | `int / None` | 非必填 | 内存大小，单位 MiB |
+| `min_free_disk_mb` | `int / None` | 非必填 | 构建后请求的最小可用磁盘空间，单位 MiB。传 0 时向服务发送 0 |
+| `skip_cache` | `bool` | 非必填 | 跳过构建缓存，默认 False |
+| `on_build_logs` | `Callable[[LogEntry], None] / None` | 非必填 | 每次回调可读 timestamp、level、message |
+| `team_id` | `str` | 必填 | 执行构建的 Team ID |
+| `request_timeout` | `float / None` | 非必填 | 每笔 HTTP 请求的超时秒数。文件上传单独缺省为 1 小时 |
+| `api_headers` | `dict[str, str] / None` | 非必填 | 发往地域控制网关的附加 HTTP 请求头 |
+
+**出参**　`TemplateBuildResult`。
+
+| 出参字段 | Python 类型 | 返回情况 | 含义 |
+| --- | --- | --- | --- |
+| `result.template_id` | `str` | 必返 | 申请构建时返回的模板 ID |
+| `result.build_id` | `str` | 必返 | 申请构建时返回的构建 ID |
+| `result.name` | `str` | 必返 | 本次提交的模板名称 |
+| `result.alias` | `str` | 必返 | 本次提交的名称，与 name 相同 |
+| `result.tags` | `list[str]` | 必返 | 网关回复的构建标签 |
+| `result.extra_fields` | `dict[str, Any]` | 必返 | 申请构建回包的其他字段，包括服务实际返回的 names、aliases 和 public |
+| `result.request_metadata` | `ApiMetadata` | 必返 | 第一次 POST 申请构建的响应信息。通过 request_id、status_code、headers 读取 |
+| `result.api_metadata` | `ApiMetadata` | 必返 | 第二次 POST 启动构建的响应信息 |
+| `result.api_metadata.status_code` | `int` | 必返 | 启动请求的 HTTP 状态码 |
+| `result.api_metadata.request_id` | `str` | 可缺 | 启动请求 ID |
+| `result.api_metadata.headers` | `dict[str, str]` | 必返 | 可公开的响应头 |
+| `result.api_metadata.envelope_fields` | `Mapping[str, Any]` | 必返 | 该路由无外层信封时为空 |
+
+**调用及输出**
+
+```python
+recipe = client.Template().from_image(image)
+result = client.Template.build(recipe, name, team_id=team_id)
+print(result.request_metadata.status_code, result.api_metadata.status_code,
+      bool(result.template_id), bool(result.build_id), bool(result.api_metadata.request_id))
+```
+
+杭州的一次普通镜像配方构建输出如下。同步和异步调用均在 4.5 秒后返回，之后按两个 ID 查询得到 ready 和 6 条结构化日志。
+
+```text
+202 202 True True True
+```
+
+带文件的配方会向地域服务查询文件缓存。需要上传时，SDK 仅向指定地址递交文件归档和服务签发的上传请求头。启动请求或状态查询失败后，可从 `CloudApiError.template_id`、`build_id` 取得已分配的 ID，并用 `request_id` 查询失败的请求。在杭州，带 COPY 步骤的配方曾命中缓存，随后启动返回 400 和服务消息 “steps are not supported without steps-to-start-command”。
+
+### `Template.build_in_background`
+
+依次申请构建并提交配方。服务接受启动请求后立即返回两个 ID。需要后续状态时调用 get_build_status。后台模式的日志回调接收提交阶段的消息。
+
+**入参**
+
+| 入参 | Python 类型 | 填写条件 | 含义和取值 |
+| --- | --- | --- | --- |
+| `template` | `FinalTemplateRecipe / e2b 模板配方` | 必填 | 用 `client.Template()` 构造配方，也可传入固定版 E2B 配方。提交配方中的镜像、步骤、启动命令和就绪命令 |
+| `name` | `str / None` | 非必填 | 模板名称，支持 name:tag。与 alias 至少填写一项 |
+| `alias` | `str / None` | 非必填 | 旧名称参数。两项都有值时使用 name |
+| `tags` | `list[str] / None` | 非必填 | 要指定的构建标签。空列表按原值提交 |
+| `cpu_count` | `int / None` | 非必填 | 构建模板的 CPU 核数 |
+| `memory_mb` | `int / None` | 非必填 | 内存大小，单位 MiB |
+| `min_free_disk_mb` | `int / None` | 非必填 | 构建后请求的最小可用磁盘空间，单位 MiB。传 0 时向服务发送 0 |
+| `skip_cache` | `bool` | 非必填 | 跳过构建缓存，默认 False |
+| `on_build_logs` | `Callable[[LogEntry], None] / None` | 非必填 | 每次回调可读 timestamp、level、message |
+| `team_id` | `str` | 必填 | 执行构建的 Team ID |
+| `request_timeout` | `float / None` | 非必填 | 每笔 HTTP 请求的超时秒数。文件上传单独缺省为 1 小时 |
+| `api_headers` | `dict[str, str] / None` | 非必填 | 发往地域控制网关的附加 HTTP 请求头 |
+
+**出参**　`TemplateBuildResult`。
+
+| 出参字段 | Python 类型 | 返回情况 | 含义 |
+| --- | --- | --- | --- |
+| `result.template_id` | `str` | 必返 | 申请构建时返回的模板 ID |
+| `result.build_id` | `str` | 必返 | 申请构建时返回的构建 ID |
+| `result.name` | `str` | 必返 | 本次提交的模板名称 |
+| `result.alias` | `str` | 必返 | 本次提交的名称，与 name 相同 |
+| `result.tags` | `list[str]` | 必返 | 网关回复的构建标签 |
+| `result.extra_fields` | `dict[str, Any]` | 必返 | 申请构建回包的其他字段，包括服务实际返回的 names、aliases 和 public |
+| `result.request_metadata` | `ApiMetadata` | 必返 | 第一次 POST 申请构建的响应信息。通过 request_id、status_code、headers 读取 |
+| `result.api_metadata` | `ApiMetadata` | 必返 | 第二次 POST 启动构建的响应信息 |
+| `result.api_metadata.status_code` | `int` | 必返 | 启动请求的 HTTP 状态码 |
+| `result.api_metadata.request_id` | `str` | 可缺 | 启动请求 ID |
+| `result.api_metadata.headers` | `dict[str, str]` | 必返 | 可公开的响应头 |
+| `result.api_metadata.envelope_fields` | `Mapping[str, Any]` | 必返 | 该路由无外层信封时为空 |
+
+**调用及输出**
+
+```python
+recipe = client.Template().from_image(image)
+result = client.Template.build_in_background(recipe, name, team_id=team_id)
+print(result.request_metadata.status_code, result.api_metadata.status_code,
+      bool(result.template_id), bool(result.build_id), bool(result.api_metadata.request_id))
+```
+
+杭州的一次普通镜像配方提交输出如下。同步和异步调用均在 0.6 秒后返回，随后按两个 ID 查询得到 building 和 2 条结构化日志。
+
+```text
+202 202 True True True
+```
+
+带文件的配方会向地域服务查询文件缓存。需要上传时，SDK 仅向指定地址递交文件归档和服务签发的上传请求头。启动请求或状态查询失败后，可从 `CloudApiError.template_id`、`build_id` 取得已分配的 ID，并用 `request_id` 查询失败的请求。在杭州，带 COPY 步骤的配方曾命中缓存，随后启动返回 400 和服务消息 “steps are not supported without steps-to-start-command”。
 
 ### `Template.create`
 
@@ -1137,7 +1475,7 @@ template_id = result.template.template_id
 | `item.runtime_config.memory_size` | `int` | 可缺 | 内存容量，单位 MB。 |
 | `item.runtime_config.disk_size` | `int` | 可缺 | 磁盘容量，单位 MB。 |
 | `item.runtime_config.sandbox_config.generation` | `int` | 可缺 | 服务返回的实例代际 |
-| `item.runtime_config.allow_internet_access` | `bool` | 可缺 | 默认是否允许实例访问互联网。 |
+| `item.runtime_config.allow_internet_access` | `bool / None` | 可缺 | 服务返回的出网开关。显式 null 读作 `None`，字段省略读作 `UNSET`。 |
 | `item.runtime_config.egress_vpc_config` | `PublicTemplateVPCConfigInfo` | 可缺 | 实例的出站 VPC 配置。 |
 | `item.runtime_config.allowed_vpcs` | `list[str]` | 可缺 | 允许的入站来源 VPC ID。 |
 | `item.runtime_config.log_config` | `PublicTemplateLogConfigInfo` | 可缺 | 日志投递位置。 |
@@ -1264,7 +1602,7 @@ while pages.has_next:
 | `result.template.runtime_config.memory_size` | `int` | 可缺 | 内存容量，单位 MB。 |
 | `result.template.runtime_config.disk_size` | `int` | 可缺 | 磁盘容量，单位 MB。 |
 | `result.template.runtime_config.sandbox_config.generation` | `int` | 可缺 | 服务返回的实例代际 |
-| `result.template.runtime_config.allow_internet_access` | `bool` | 可缺 | 默认是否允许实例访问互联网。 |
+| `result.template.runtime_config.allow_internet_access` | `bool / None` | 可缺 | 服务返回的出网开关。显式 null 读作 `None`，字段省略读作 `UNSET`。 |
 | `result.template.runtime_config.egress_vpc_config` | `PublicTemplateVPCConfigInfo` | 可缺 | 实例的出站 VPC 配置。 |
 | `result.template.runtime_config.allowed_vpcs` | `list[str]` | 可缺 | 允许的入站来源 VPC ID。 |
 | `result.template.runtime_config.log_config` | `PublicTemplateLogConfigInfo` | 可缺 | 日志投递位置。 |
@@ -1829,7 +2167,7 @@ OperationSuccessResult {'code': '200'}
 | `result.api_metadata.status_code` | `int` | 必返 | HTTP 响应状态码。 |
 | `result.api_metadata.headers` | `dict[str, str]` | 必返 | 响应头，可为空。认证和令牌相关的头已过滤。 |
 | `result.api_metadata.request_id` | `str` | 可缺 | 请求 ID。 |
-| `result.api_metadata.envelope_fields` | `Mapping[str, Any]` | 必返 | 空映射。 |
+| `result.api_metadata.envelope_fields` | `Mapping[str, Any]` | 必返 | 顶层 IP 规则在服务返回时可用 `result.api_metadata.envelope_fields["ipWhitelist"]`、`["ipBlacklist"]` 读取。对应键省略时不会写入映射。内层规则分别读 `result.api_key.ip_whitelist` 和 `result.api_key.ip_blacklist`。 |
 | `result.extra_fields` | `dict[str, Any]` | 必返 | 服务返回的其他字段，可为空字典。 |
 
 | 出参字段 | Python 类型 | 返回情况 | 含义 |
@@ -1993,7 +2331,7 @@ print([{"name": r.name, "status": r.status} for r in items])
 | `result.api_metadata.status_code` | `int` | 必返 | HTTP 响应状态码。 |
 | `result.api_metadata.headers` | `dict[str, str]` | 必返 | 响应头，可为空。认证和令牌相关的头已过滤。 |
 | `result.api_metadata.request_id` | `str` | 可缺 | 请求 ID。 |
-| `result.api_metadata.envelope_fields` | `Mapping[str, Any]` | 必返 | 空映射。 |
+| `result.api_metadata.envelope_fields` | `Mapping[str, Any]` | 必返 | 顶层 IP 规则在服务返回时可用 `result.api_metadata.envelope_fields["ipWhitelist"]`、`["ipBlacklist"]` 读取。对应键省略时不会写入映射。内层规则分别读 `result.api_key.ip_whitelist` 和 `result.api_key.ip_blacklist`。 |
 | `result.extra_fields` | `dict[str, Any]` | 必返 | 服务返回的其他字段，可为空字典。 |
 
 | 出参字段 | Python 类型 | 返回情况 | 含义 |
@@ -2073,7 +2411,7 @@ ApiKeyGetResult {'name': 'guide-key', 'status': 'active'}
 | `result.api_metadata.status_code` | `int` | 必返 | HTTP 响应状态码。 |
 | `result.api_metadata.headers` | `dict[str, str]` | 必返 | 响应头，可为空。认证和令牌相关的头已过滤。 |
 | `result.api_metadata.request_id` | `str` | 可缺 | 请求 ID。 |
-| `result.api_metadata.envelope_fields` | `Mapping[str, Any]` | 必返 | 空映射。 |
+| `result.api_metadata.envelope_fields` | `Mapping[str, Any]` | 必返 | 顶层 IP 规则在服务返回时可用 `result.api_metadata.envelope_fields["ipWhitelist"]`、`["ipBlacklist"]` 读取。对应键省略时不会写入映射。内层规则分别读 `result.api_key.ip_whitelist` 和 `result.api_key.ip_blacklist`。 |
 | `result.extra_fields` | `dict[str, Any]` | 必返 | 服务返回的其他字段，可为空字典。 |
 
 | 出参字段 | Python 类型 | 返回情况 | 含义 |
@@ -2140,7 +2478,7 @@ print(result.api_metadata.status_code, result.request_id, result.api_key.status)
 | `result.api_metadata.status_code` | `int` | 必返 | HTTP 响应状态码。 |
 | `result.api_metadata.headers` | `dict[str, str]` | 必返 | 响应头，可为空。认证和令牌相关的头已过滤。 |
 | `result.api_metadata.request_id` | `str` | 可缺 | 请求 ID。 |
-| `result.api_metadata.envelope_fields` | `Mapping[str, Any]` | 必返 | 空映射。 |
+| `result.api_metadata.envelope_fields` | `Mapping[str, Any]` | 必返 | 顶层 IP 规则在服务返回时可用 `result.api_metadata.envelope_fields["ipWhitelist"]`、`["ipBlacklist"]` 读取。对应键省略时不会写入映射。内层规则分别读 `result.api_key.ip_whitelist` 和 `result.api_key.ip_blacklist`。 |
 | `result.extra_fields` | `dict[str, Any]` | 必返 | 服务返回的其他字段，可为空字典。 |
 
 | 出参字段 | Python 类型 | 返回情况 | 含义 |
@@ -2476,6 +2814,8 @@ OperationSuccessResult {'code': '200'}
 ```
 
 ## Volume
+
+在杭州按真实卷 ID 查询，Team 网关返回卷名和 ID，没有返回 E2B 独立文件服务所需的卷令牌。需要读写卷内文件时，可把命名卷挂到实例，再通过实例的文件方法访问挂载目录。
 
 ### `Volume.list_available`
 
@@ -3593,7 +3933,7 @@ print(result.api_metadata.status_code, result.api_metadata.request_id)
 | --- | --- | --- | --- |
 | `team_id` | `str` | 非必填 | 按 Team 查询时填写。省略时查询当前账号。账号配额和 Team 配额须分别查询。 |
 | `template_id` | `str` | 非必填 | 要查询的模板 ID。请同时填写模板所属的 teamID。 |
-| `sandbox_plan` | `str` | 非必填 | 按沙箱版本查询沙箱数量。仅适用于 sandboxCount，可选 eco、std、pro、ent。 |
+| `qos`、`sandbox_plan` | `str` | 非必填 | 两个参数使用同一个服务筛选字段 `sandboxPlan`。同传时须取相同值。 按沙箱版本查询沙箱数量。仅适用于 sandboxCount，可选 eco、std、pro、ent。 |
 | `group_by` | `list[str]` | 非必填 | 例如，按 teamID 分组可分别查看各 Team 的指标。可组合最多 4 个不同的分组键，可用键因指标而异。不填时返回查询范围的整体结果。 |
 | `metric_names` | `list[str]` | 必填 | 每次请求指定 1～16 个不同的指标名称。可选指标及适用范围见监控指标目录。 |
 | `sandbox_id` | `str` | 非必填 | 要查询的沙箱 ID。请同时填写所属的 teamID 和 templateID，并选择支持按沙箱查询的指标。 |
@@ -3658,7 +3998,7 @@ print(result.api_metadata.status_code, result.api_metadata.request_id)
 | `team_id` | `str` | 非必填 | 按 Team 查询时填写。省略时查询当前账号。 |
 | `template_id` | `str` | 非必填 | 要查询的模板 ID。请同时填写模板所属的 teamID。 |
 | `snapshot_id` | `str` | 非必填 | 指定要查询历史用量的快照 ID。 |
-| `sandbox_plan` | `str` | 非必填 | 要查询的沙箱版本，可选 eco、std、pro、ent。 |
+| `qos`、`sandbox_plan` | `str` | 非必填 | 两个参数使用同一个服务筛选字段 `sandboxPlan`。同传时须取相同值。 要查询的沙箱版本，可选 eco、std、pro、ent。 |
 | `group_by` | `list[str]` | 非必填 | 可按 teamID、templateID、snapshotID、sandboxPlan 的任意组合分组，各键只填一次。不填时按整个查询范围汇总。按 snapshotID 分组时，仅返回关联到快照的用量。 |
 | `usage_names` | `list[str]` | 必填 | 每次请求指定 1～8 个不同的用量项名称。可选用量项见资源用量指标目录。 |
 | `start_time` | `str` | 必填 | 查询的开始时间，包含此时刻。请填写 UTC 整点，例如 00:00 UTC。 |
@@ -4989,7 +5329,7 @@ WriteInfo(name='payload', type=<FileType.FILE: 'file'>, path='/work/payload', me
 | `item.network` | `SandboxNetworkInfo` | 可缺 | 实例网络设置。 |
 | `item.network.allow_public_traffic` | `bool` | 可缺 | 是否允许匿名访问实例的公网业务端口。 |
 | `item.network.mask_request_host` | `str` | 可缺 | 转发到实例时使用的 Host 模板。 |
-| `item.network.allow_internet_access` | `bool` | 可缺 | 默认是否允许实例访问互联网。 |
+| `item.network.allow_internet_access` | `bool / None` | 可缺 | 服务返回的出网开关。显式 null 读作 `None`，字段省略读作 `UNSET`。 |
 | `item.network.allow_out` | `list[str]` | 可缺 | 允许出站访问的目标列表。 |
 | `item.network.deny_out` | `list[str]` | 可缺 | 禁止出站访问的目标列表。 |
 | `item.network.rules` | `dict[str, list[dict[str, Any]]] / None` | 可缺 | 服务返回的目标主机及相应请求头规则。省略为 `UNSET`，显式空值为 `None`。 |
@@ -5036,7 +5376,7 @@ WriteInfo(name='payload', type=<FileType.FILE: 'file'>, path='/work/payload', me
 | `item.runtime_config.cpu` | `int` 或 `float` | 可缺 | 模板配置的 vCPU 核数。 |
 | `item.runtime_config.memory_size` | `int` | 可缺 | 内存容量，单位 MB。 |
 | `item.runtime_config.disk_size` | `int` | 可缺 | 磁盘容量，单位 MB。 |
-| `item.runtime_config.allow_internet_access` | `bool` | 可缺 | 默认是否允许实例访问互联网。 |
+| `item.runtime_config.allow_internet_access` | `bool / None` | 可缺 | 服务返回的出网开关。显式 null 读作 `None`，字段省略读作 `UNSET`。 |
 | `item.runtime_config.egress_vpc_config` | `PublicTemplateVPCConfigInfo` | 可缺 | 实例的出站 VPC 配置。 |
 | `item.runtime_config.allowed_vpcs` | `list[str]` | 可缺 | 允许的入站来源 VPC ID。 |
 | `item.runtime_config.log_config` | `PublicTemplateLogConfigInfo` | 可缺 | 日志投递位置。 |
@@ -5267,6 +5607,24 @@ print([(type(t).__name__, bool(t.team_id), bool(t.name)) for t in items])
 
 #### 镜像、构建步骤与配方导出
 
+地域构建通过 `client.Template.build` 或 `build_in_background` 接收配方。需要准备本机文件时，先用 `builder = client.Template(file_context_path=".", file_ignore_patterns=["**/*.tmp"])` 指定上下文。异步入口接受相同参数。省略路径时使用调用者的代码目录，省略忽略规则时仍会读取上下文的 `.dockerignore`。
+
+| 地域构建配方方法 | 输入与作用 |
+| --- | --- |
+| `builder.from_template(template)` | 从已有模板 ID 或别名开始构建。生成的 JSON 保留 `fromTemplate`，该来源无法导出为 Dockerfile。 |
+| `builder.from_dockerfile(dockerfile_content_or_path)` | 读取本机 Dockerfile 路径或解析直接传入的文本，支持单一构建阶段。 |
+| `builder.from_aws_registry(image, access_key_id, secret_access_key, region)` | 使用指定镜像与 AWS ECR 的区域和身份。 |
+| `builder.from_gcp_registry(image, service_account_json)` | 服务账号可传字典，字符串按本机 JSON 文件路径读取。镜像仓库凭据会出现在导出 JSON 中。 |
+| `builder.skip_cache()`、`recipe.skip_cache()` | 在选择来源前调用会同时跳过基础层缓存。在步骤之间调用只影响其后的步骤。 |
+| `recipe.copy(src, dest, force_upload=None, user=None, mode=None, resolve_symlinks=None, gzip=None)` | `src` 接受上下文中的相对路径、通配符或路径列表，`dest` 是模板内路径。可强制上传、指定属主和八进制权限，缺省保留符号链接并压缩上传。 |
+| `recipe.copy_items(items)` | 按顺序追加复制。每项含 `src`、`dest`，可含 `forceUpload`、`user`、`mode`、`resolveSymlinks`、`gzip`。 |
+| `recipe.add_mcp_server(servers)` | 在 `from_template("mcp-gateway")` 的配方中添加一个或多个服务器名。 |
+| `recipe.beta_dev_container_prebuild(devcontainer_directory)`、`recipe.beta_set_dev_container_start(devcontainer_directory)` | 在 `from_template("devcontainer")` 的配方中预构建目录，或设置启动和就绪命令。 |
+
+复制符号链接时，`resolve_symlinks=True` 会读取目标内容，包括当前用户有权限读取的上下文外文件。省略或传 `False` 会保留链接本身。选中指向目录的链接时，两种设置都会将目录子项加入归档。悬空链接可保留，要求读取其目标时会在准备上传归档时报文件不存在。
+
+`to_json` 会为 COPY 读取本机文件并计算哈希。提交构建时 SDK 查询缓存，需要上传时使用地域服务提供的目标地址。杭州一次 COPY 查询返回缓存已存在，随后服务拒绝了构建步骤并返回 400。已启用的构建步骤和可用基础模板由地域服务决定。
+
 用 `builder = client.Template()` 或 `builder = client.AsyncTemplate()` 开始。下表中每个镜像方法都返回可继续添加步骤的 `TemplateRecipe`。这些方法在本地执行。
 
 | 方法 | 入参 | 默认结果 |
@@ -5309,7 +5667,7 @@ print([(type(t).__name__, bool(t.team_id), bool(t.name)) for t in items])
 | `recipe.apt_install("git", no_install_recommends=True)` | `["apt-get update && DEBIAN_FRONTEND=noninteractive DEBCONF_NOWARNINGS=yes apt-get install -y --no-install-recommends git", "root"]` |
 | `recipe.git_clone("https://example.org/project", depth=1)` | `["git clone https://example.org/project --depth 1"]` |
 
-`client.Template.to_json(template)` 和 `client.Template.to_dockerfile(template)` 分别将本 SDK 的镜像配方或最终配方导出为 E2B 配方 JSON 字符串和 Dockerfile 字符串。JSON 包含配置过的镜像仓库用户名与密码，只在可信位置保存。Dockerfile 包含镜像、普通构建指令和启动命令。就绪检查、私有仓库认证以及单条 RUN 的执行用户在 JSON 中可见。用配方提交模板时将配方对象直接交给 `build_config`。
+`client.Template.to_json(template)` 和 `client.Template.to_dockerfile(template)` 分别将本 SDK 的镜像配方或最终配方导出为 E2B 配方 JSON 字符串和 Dockerfile 字符串。JSON 包含配置过的镜像仓库用户名与密码，只在可信位置保存。Dockerfile 包含镜像、普通构建指令和启动命令。就绪检查、私有仓库认证以及单条 RUN 的执行用户在 JSON 中可见。使用 POP 创建模板时，可以将只含适用镜像和步骤的配方交给 `build_config`。指定模板来源、云仓库身份、跳过缓存或本地文件复制时，使用地域 `Template.build` 或 `build_in_background`。
 
 ```python
 from agent_sandbox_sdk import AgentSandbox

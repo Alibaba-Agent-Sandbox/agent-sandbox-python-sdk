@@ -13,13 +13,12 @@ from . import _models as models
 from . import _team_key_resources as resources
 from ._common import UNSET
 from ._control import CloudResponseContractError, _metadata, _service_error, _snake, preview_model
-from ._data import _REGIONAL_DOMAIN, _header_text
+from ._data import _INSTANCE_ID, _REGIONAL_DOMAIN, _header_text
 from ._preview_keys import PreviewTeamKeys
 from ._connection_options import active, http_options, send_control, send_control_async
 from ._transport import PreviewUnsupportedError, _client_timeout, _endpoint_url, _headers, _path_segment, _result
 
 
-_ID = re.compile(r"[a-zA-Z0-9](?:[a-zA-Z0-9-]{0,61}[a-zA-Z0-9])?")
 _ACTIONS = {
     "CreateSandbox", "GetSandbox", "DeleteSandbox", "UpdateSandbox",
     "ListSandboxes", "PauseSandbox", "ConnectSandbox", "AllocateSandboxL4Endpoint", "AppendSandboxMounts",
@@ -31,7 +30,7 @@ def _sandbox_fields(data, meta, *, expected_id, team, connection=False, require_
     if not isinstance(data, dict):
         raise CloudResponseContractError("$", meta)
     sid = data.get("sandboxID")
-    if not isinstance(sid, str) or not _ID.fullmatch(sid) or (expected_id is not None and sid != expected_id):
+    if not isinstance(sid, str) or not sid or (expected_id is not None and sid != expected_id):
         raise CloudResponseContractError("$.sandboxID", meta)
     result = {"sandboxId": sid}
     for spelling in ("teamID", "teamId"):
@@ -98,7 +97,7 @@ def _sandbox_fields(data, meta, *, expected_id, team, connection=False, require_
             values["egressProxy"] = proxy
     if network is not None and "rules" in network:
         values["rules"] = network["rules"]
-    if data.get("allowInternetAccess") is not None:
+    if "allowInternetAccess" in data:
         values["allowInternetAccess"] = data["allowInternetAccess"]
     if values:
         result["network"] = values
@@ -217,7 +216,7 @@ def _create_body(body):
 
 def _network(action, values, *, creation):
     network = deepcopy(values)
-    allowed = {"allowInternetAccess", "allowOut", "denyOut", "rules", "httpsPorts"}
+    allowed = {"allowInternetAccess", "allowOut", "denyOut", "rules", "httpsPorts", "egressProxy"}
     if creation:
         allowed.update(("allowPublicTraffic", "maskRequestHost"))
     _only(action, network, allowed)
@@ -318,7 +317,7 @@ class CurrentSandboxApi:
         team = options["path"].get("teamId", self._team_id)
         if self._key is not None and team != self._team_id:
             raise ValueError("team_id differs from the configured api_key_team_id")
-        builder = resources.request if action in resources.SNAPSHOTS or action in resources.CATALOGS else _request
+        builder = resources.request if action in resources.GATEWAY_OPERATIONS else _request
         method, path, query, body = builder(action, options["path"], options["query"], options["body"])
         headers = _headers(options["headers"])
         if any(k.startswith(("x-acs-", "e2b-")) for k in headers):
@@ -372,10 +371,14 @@ class CurrentSandboxApi:
         path = options["path"]
         status, headers, payload = response
         meta = _metadata(status, headers, payload)
+        if action == "CheckTemplateAlias" and status in (403, 404):
+            # Only the alias lookup has these E2B meanings. Key lookup errors
+            # are raised before reaching this point.
+            return status == 403
         if not 200 <= status < 300:
             error = payload if isinstance(payload, dict) else {}
             raise _service_error(status, headers, error, meta)
-        if action in resources.SNAPSHOTS or action in resources.CATALOGS:
+        if action in resources.GATEWAY_OPERATIONS:
             return resources.result(action, status, headers, payload, meta)
         if action in ("CreateSandbox", "ConnectSandbox"):
             if status not in (200, 201):
@@ -405,7 +408,7 @@ class CurrentSandboxApi:
                     self._region is None and self.endpoint.scheme == "https"
                     and self.endpoint.host == "api." + result.sandbox.domain
                 )
-                if (issued and issued[1].removesuffix("-vpc") == self._region) or same_custom_domain:
+                if _INSTANCE_ID.fullmatch(sid) and ((issued and issued[1].removesuffix("-vpc") == self._region) or same_custom_domain):
                     origin = f"https://49983-{sid}.{result.sandbox.domain}"
                 return cls._from_control_result(
                     result, team_id=path["teamId"], sandbox_id=path.get("sandboxId"),
@@ -414,7 +417,7 @@ class CurrentSandboxApi:
                 )
             except (CloudResponseContractError, ValueError, TypeError) as cause:
                 error = cause if isinstance(cause, CloudResponseContractError) else CloudResponseContractError("$.connection", meta)
-                if (action == "CreateSandbox" and isinstance(sid, str) and _ID.fullmatch(sid)
+                if (action == "CreateSandbox" and isinstance(sid, str) and _INSTANCE_ID.fullmatch(sid)
                         and options["body"].get("sandboxId", sid) == sid
                         and all(payload.get(key) in (None, path["teamId"]) for key in ("teamID", "teamId"))):
                     # Never identify another Team's resource as a cleanup candidate.

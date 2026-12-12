@@ -81,6 +81,7 @@ class _SandboxHandle:
 
     def with_options(
         self, *, api_url: Optional[str] = None, sandbox_endpoint: Optional[str] = None,
+        sandbox_url: Optional[str] = None,
         domain: Optional[str] = None, credential: Optional[CredentialClient] = None,
         api_key: Optional[str] = None, api_key_team_id: Optional[str] = None,
         request_timeout: Optional[float] = None, api_headers: Optional[dict[str, str]] = None,
@@ -105,8 +106,8 @@ class _SandboxHandle:
             version = str(previous.native._envd_version)
         result._bind_data(previous.result, control_team_id=previous.control_team_id, envd_version=version,
                           envd_url=previous.api_url, envd_direct_url=previous.direct_url,
-                          options=replace(view._connection_defaults, envd_url=previous.options.envd_url,
-                                          envd_direct_url=previous.options.envd_direct_url,
+                          options=replace(view._connection_defaults, envd_url=None if sandbox_url else previous.options.envd_url,
+                                          envd_direct_url=None if sandbox_url else previous.options.envd_direct_url,
                                           envd_version=previous.options.envd_version,
                                           require_envd_auth=previous.options.require_envd_auth))
         return result
@@ -177,9 +178,12 @@ class AgentSandbox:
         proxy: Optional[str] = None, logger: Optional[Logger] = None, retries: Optional[int] = None,
         debug: bool = False, domain: Optional[str] = None,
         api_key: Optional[str] = None, api_key_team_id: Optional[str] = None,
-        sandbox_endpoint: Optional[str] = None, create_api_key_if_missing: bool = False,
+        sandbox_endpoint: Optional[str] = None, sandbox_url: Optional[str] = None,
+        create_api_key_if_missing: bool = False,
     ) -> None:
         endpoint = pop_endpoint(endpoint, api_url)
+        if sandbox_url is None and api_client is not None:
+            sandbox_url = api_client._sandbox_url
         self._connection_defaults = ConnectionOptions().override(locals())
         self._transport = Transport(endpoint, credential)
         self._transport.connection_options = self._connection_defaults
@@ -200,6 +204,7 @@ class AgentSandbox:
 
     def with_options(
         self, *, api_url: Optional[str] = None, sandbox_endpoint: Optional[str] = None,
+        sandbox_url: Optional[str] = None,
         domain: Optional[str] = None, credential: Optional[CredentialClient] = None,
         api_key: Optional[str] = None, api_key_team_id: Optional[str] = None,
         request_timeout: Optional[float] = None, api_headers: Optional[dict[str, str]] = None,

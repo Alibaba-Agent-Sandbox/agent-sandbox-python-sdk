@@ -3,10 +3,12 @@ from __future__ import annotations
 
 import ssl
 from copy import copy
+from functools import wraps
+from inspect import signature
 from threading import Lock
 
 import httpx
-from e2b import ConnectionConfig, VolumeConnectionConfig
+from e2b import ConnectionConfig as _UpstreamConnectionConfig, VolumeConnectionConfig
 from e2b.api import default_headers, proxy_to_config
 from typing_extensions import Self
 
@@ -15,6 +17,16 @@ from ._proxy import mark_forward_proxy_headers
 from ._transport import _RESERVED_HEADERS, _endpoint_url, _headers
 
 __all__ = ["ApiClient", "ConnectionConfig", "VolumeConnectionConfig"]
+
+
+class ConnectionConfig(_UpstreamConnectionConfig):
+    """E2B options, retaining the explicitly selected data origin for a root SDK client."""
+
+    @wraps(_UpstreamConnectionConfig.__init__)
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        arguments = signature(_UpstreamConnectionConfig.__init__).bind(self, *args, **kwargs).arguments
+        self._explicit_sandbox_url = arguments.get("sandbox_url")
 
 
 class _TransportRef(httpx.BaseTransport, httpx.AsyncBaseTransport):
@@ -60,6 +72,7 @@ class ApiClient:
         follow_redirects: bool = False, raise_on_unexpected_status: bool = False,
     ):
         self._origin = _endpoint_url(config.api_url)
+        self._sandbox_url = getattr(config, "_explicit_sandbox_url", None)
         initial_headers = {**default_headers, **config.headers, **(headers or {})}
         if config.api_key:
             initial_headers["X-API-Key"] = config.api_key

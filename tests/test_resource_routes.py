@@ -159,6 +159,9 @@ async def run_operation(bound, case, arguments, use_async, captures, *, denied=F
         assert items[0] is getattr(result, example["items"])[0]
     else:
         result = await value if use_async else value
+    if result_type == "bool":
+        assert result is True  # Both the 200 and the regional alias route's 403 mean occupied.
+        return
     assert not denied, "Expected the denied request to raise a cloud error"
     if result_type == "Self":
         assert isinstance(result, bound if isinstance(bound, type) else type(bound))
@@ -194,9 +197,12 @@ def test_public_operation_reaches_its_http_route(case, use_async, gateway, monke
     if preflight:
         verify_route(CASES_BY_ACTION[preflight_action], captures[before])
     verify_route(case, captures[-1])
-    with pytest.raises(CloudApiError) as err:
+    if case["result_type"] == "bool":
         asyncio.run(run_operation(bound, case, arguments, use_async, captures, denied=True))
-    assert (err.value.status_code, err.value.code, err.value.request_id) == (403, "Forbidden", "denied-request")
+    else:
+        with pytest.raises(CloudApiError) as err:
+            asyncio.run(run_operation(bound, case, arguments, use_async, captures, denied=True))
+        assert (err.value.status_code, err.value.code, err.value.request_id) == (403, "Forbidden", "denied-request")
     assert len(captures) == before + 2 + preflight
     verify_route(CASES_BY_ACTION[preflight_action] if preflight else case, captures[-1])
 
@@ -241,7 +247,8 @@ def test_contract_cases_cover_the_public_cloud_methods_and_instance_bindings(gat
                          "get_mcp_url", "get_mcp_token", "get_metrics", "with_options"}, "Template": {
                      "list_available", "from_image", "from_debian_image", "from_ubuntu_image", "from_fedora_image",
                      "from_alpine_image", "from_arch_image", "from_python_image", "from_node_image", "from_bun_image",
-                     "from_base_image", "to_json", "to_dockerfile"}, "Volume": {"list_available"}}
+                     "from_base_image", "from_template", "from_dockerfile", "from_aws_registry", "from_gcp_registry",
+                     "skip_cache", "to_json", "to_dockerfile"}, "Volume": {"list_available"}}
     for prefix in ("", "Async"):
         actual = set()
         for name, cls in vars(client).items():
@@ -267,7 +274,10 @@ def test_contract_cases_cover_the_public_cloud_methods_and_instance_bindings(gat
                         assert not instance.keys() - explicit.keys()
                         bound.add(method)
                 assert bound == expected_bound
-        assert actual == expected
+        # A template build owns a reservation followed by a trigger and optional
+        # log polling or file upload. test_template_build_routes verifies these
+        # public methods using a multi-request HTTP fixture.
+        assert actual == expected | {"Template.build", "Template.build_in_background"}
 
 
 def test_regional_resources_are_bound_on_the_public_client(gateway):

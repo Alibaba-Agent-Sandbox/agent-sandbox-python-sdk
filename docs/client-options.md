@@ -19,7 +19,9 @@ while pages.has_next:
 
 每一页都沿用发起查询时的地址、身份和选项。要从指定游标以新配置继续，请用新客户端重新调用 `list(next_token=...)`。异步调用使用同样的配置，例如 `pages = client.with_options(debug=True).AsyncTeam.list()`，再执行 `await pages.next_items()`。
 
-单次可设置 `api_url`、`sandbox_endpoint`、`domain`、`credential`、`api_key`、`api_key_team_id`、`request_timeout`、`api_headers`、`proxy`、`retries`、`logger` 和 `debug`。同地址、同身份下附加请求头按名称合并，方法上的值优先。创建、修改和删除的写入结果无法确定时，先按资源 ID 查询状态，再决定是否重新提交。未指定重试策略时，多规格模板读取沿用默认的瞬态故障重试，最多三次尝试。
+单次可设置 `api_url`、`sandbox_endpoint`、`sandbox_url`、`domain`、`credential`、`api_key`、`api_key_team_id`、`request_timeout`、`api_headers`、`proxy`、`retries`、`logger` 和 `debug`。同地址、同身份下附加请求头按名称合并，方法上的值优先。创建、修改和删除的写入结果无法确定时，先按资源 ID 查询状态，再决定是否重新提交。未指定重试策略时，多规格模板读取沿用默认的瞬态故障重试，最多三次尝试。
+
+需要多个实例共用自定义数据网关时，可用 `AgentSandbox(sandbox_url="https://envd.example.com", ...)` 设置 envd 请求及文件直连的默认地址。该地址会收到所连接实例的 envd 令牌，请使用受信任的网关。还可在传给 `ApiClient` 的 SDK `ConnectionConfig` 中显式设置 `sandbox_url`，根客户端显式配置的值优先。使用 `client.with_options(sandbox_url=...)` 可以只对这组调用更换地址。指定实例的 `envd_url`、`envd_direct_url` 分别覆盖相应的默认值。切换控制地址或身份时，请重新指定要使用的自定义数据网关。
 
 同一主机的协议或端口变化也会形成新地址。切换地域时，可在 `with_options` 中传入新地域的标准 `api_url`，同时提供该地域的 RAM `credential`，或提供目标 Team 的 `api_key` 和 `api_key_team_id`。SDK 会据此选择同地域的 Team Key 服务。使用自定义 POP 地址和 Team Key 时，还应提供 `sandbox_endpoint` 或 `domain`。显式更换 Team Key 服务地址时，需要对应的 Key 和 Team ID。
 
@@ -51,6 +53,8 @@ finally:
 
 `ApiClient(config, transport=None, *, headers=None, cookies=None, timeout=UNSET, verify_ssl=True, follow_redirects=False, raise_on_unexpected_status=False)` 接受同步或异步 HTTPX 传输、请求头、Cookie、分阶段超时和 TLS 验证配置。省略超时沿用连接配置，显式传入 `None` 可关闭四个阶段的时限。直接使用 HTTPX 客户端时可以启用同源重定向。SDK 的签名请求保留服务返回的原始状态，SDK 方法按自身合同抛出服务错误。创建 SDK 时 `config.api_url` 要匹配选定控制端点的协议、主机和端口。
 
+用 `ApiClient(..., headers=...)` 设置 `Content-Type` 后，直接用 HTTPX 客户端发请求时会带上它，单个 HTTP 请求可另行设置。调用 SDK 的 POP 方法时，SDK 按请求体设置内容类型并签名。
+
 | 方法 | 输入和结果 |
 | --- | --- |
 | `api.get_httpx_client()` | 返回创建或注入的 `httpx.Client`。同一对象反复调用复用客户端。 |
@@ -58,7 +62,7 @@ finally:
 | `api.get_async_httpx_client()` | 返回创建或注入的 `httpx.AsyncClient`。 |
 | `api.set_async_httpx_client(async_client)` | 接受 `httpx.AsyncClient` 并返回 `api`。异步控制请求可以使用此连接池。 |
 | `api.with_headers(headers)` | 接受 `dict[str, str]`，返回独立配置。已有业务头按名称覆盖，认证和签名头由 SDK 填写。 |
-| `api.with_cookies(cookies)` | 接受 `dict[str, str]`，返回附加这些 Cookie 的新配置。 |
+| `api.with_cookies(cookies)` | 接受 `dict[str, str]`，返回附加这些 Cookie 的新配置，并保留派生时已有的 Cookie。 |
 | `api.with_timeout(timeout)` | 接受 `httpx.Timeout`，返回使用指定连接、读取、写入和连接池超时的新配置。方法上的 `request_timeout` 优先。 |
 
 将需要不同配置的 `ApiClient` 分别传给 `AgentSandbox`。应用负责关闭自己注入的 HTTPX 客户端和底层传输。`api.close()` 关闭该对象创建的同步客户端，`await api.aclose()` 关闭它创建的异步及同步客户端。使用异步客户端时在所属事件循环中关闭。

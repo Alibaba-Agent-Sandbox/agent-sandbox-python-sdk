@@ -53,7 +53,7 @@ finally:
 | --- | --- | --- |
 | 发送输入 | `handle.send_stdin(data)`，结束输入用 `handle.close_stdin()` | `sb.pty.send_stdin(pid, data)`，传入字节。在终端句柄上调用前一列的两个方法会抛出 `SandboxException`。 |
 | 接收同步输出 | `handle.wait(on_stdout=..., on_stderr=...)` | `handle.wait(on_pty=...)` |
-| 接收异步输出 | 在 `run` 或 `connect` 时传入回调，然后 `await handle.wait()` | 在 `create` 或 `connect` 时传入 `on_data`，接收终端字节 |
+| 接收异步输出 | 在 `run` 或 `connect` 时传入回调，可在 `await handle.wait()` 前收到输出 | 在 `create` 或 `connect` 时传入 `on_data`，可在等待完成前收到终端字节 |
 
 命令或终端的等待时间由 `timeout` 设置，通常默认 60 秒。异步调用还可用 `request_timeout` 限制等待第一条消息的时间。同步流式调用只用 `timeout` 控制流的时长。
 
@@ -78,12 +78,14 @@ except FileNotFoundException as exc:
 | --- | --- |
 | `sb.files.read(path, format="text")` | `text` 返回 `str`，`bytes` 返回 `bytearray`，`stream` 返回读取流。同步用 `with` 或 `close()`，异步先 `await read(...)`，再用 `async with` 或 `aclose()` 释放。 |
 | `sb.files.write(path, data)` | 向实例内的 `path` 写入文本、字节或已打开的文件对象，返回 `WriteInfo`。普通字符串会原样写入文件。 |
-| `sb.files.write_files(files)` | 接受每项有 `path`、`data` 的列表，返回写入结果列表。批量上传中途失败时，请分别核对各目标路径。异步 octet-stream 模式下，其余上传可能仍在运行。 |
+| `sb.files.write_files(files)` | 接受每项有 `path`、`data` 的列表，返回写入结果列表。一次 multipart 请求返回服务实际给出的回执列表。逐文件上传时，同步在首个错误处停止，异步可能已提交其他文件。异常发生后可分别读取各目标路径核对结果。 |
 | `sb.files.list(path, depth=1)`、`sb.files.get_info(path)` | 返回目录条目的 `EntryInfo` 列表，或指定路径的单个 `EntryInfo`。 |
 | `sb.files.exists(path)`、`sb.files.make_dir(path)` | `exists` 查询路径是否存在。`make_dir` 递归创建目录。在杭州的 envd 0.6.1 实例上，首次创建返回 `True`、重复创建同一目录返回 `False`，同步和异步一致。若仍使用旧实例，envd 0.5.2 对已有目录也可能返回 `True`。 |
 | `sb.files.rename(old_path, new_path)`、`sb.files.remove(path)` | 移动／重命名返回目的条目，删除成功返回 `None`。 |
 | `sb.files.watch_dir(path, ...)` | 同步句柄用 `get_new_events()` 拉取事件并可 `stop()`。异步调用需提供 `on_event` 回调，以 `await handle.stop()` 停止监听。 |
 | `sb.upload_url(path, ...)`、`sb.download_url(path, ...)` | 返回文件传输 URL。`use_signature_expiration` 是签名有效秒数。访问受保护实例时，外部程序还要在请求头 `X-Access-Token` 中传 `sb.result.sandbox.access_token`。使用 `sb.files` 时 SDK 会自动填写。 |
+
+从已有字典构造文件详情时，调用包导出的 `from agent_sandbox_sdk import EntryInfo` 和 `EntryInfo.from_dict(payload)`。对于 `get_info()`、`list()`、`rename()` 直接返回的 E2B 文件对象，可以读取 `size`、`path` 等字段。
 
 等待文件时，先注册监听再触发写入，并为等待设置期限。若未及时收到事件，可按目标路径读取文件，确认写入是否已经完成。
 
@@ -176,3 +178,17 @@ print(data.commands.run("pwd").stdout, end="")
 ```
 
 手动连接只使用已有的实例，需释放自己创建的实例时，调用 `client.Sandbox.kill(sandbox_id, team_id=team_id)`。
+
+## 打印模板构建日志
+
+`default_build_logger(min_level=None)` 返回本机回调，默认显示 `info` 及以上级别。级别从低到高依次为 `debug`、`info`、`warn`、`error`。每条普通日志提供时间、级别和消息，调用回调后显示在标准输出。
+
+```python
+from datetime import datetime, timezone
+from agent_sandbox_sdk import LogEntry, default_build_logger
+
+log = default_build_logger(min_level="warn")
+log(LogEntry(timestamp=datetime.now(timezone.utc), level="warn", message="重试镜像拉取"))
+```
+
+要获取地域服务返回的日志，调用 `client.Template.get_build_status(template_id, build_id, team_id=team_id)`。结果的 `logs` 是文本行，`log_entries` 保留结构化记录。将其中的 `timestamp` 解析成 `datetime`，连同 `level`、`message` 传给 `LogEntry` 即可逐条显示。[模板构建状态用法](preview-methods.md)

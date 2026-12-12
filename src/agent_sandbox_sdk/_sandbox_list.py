@@ -35,7 +35,7 @@ async def _find_template(ctx, name, *, managed_only):
     return next(iter(matches), None)
 
 
-def _pop_page(response, team, exact_name):
+def _pop_page(response, team, exact_name, exact_id=None):
     status, headers, payload = response
     meta = _metadata(status, headers, payload)
     obj = payload if isinstance(payload, dict) else {}
@@ -68,6 +68,8 @@ def _pop_page(response, team, exact_name):
             raise CloudResponseContractError(path + ".sandboxID", meta)
         if exact_name is not None and row.get("templateName") != exact_name:
             raise CloudResponseContractError(path + ".templateName", meta)
+        if exact_id is not None and row.get("templateID") != exact_id:
+            raise CloudResponseContractError(path + ".templateID", meta)
         record = {common.get(k, k): v for k, v in row.items() if common.get(k, k) in fields}
         network = record.get("network")
         if isinstance(network, dict) and isinstance(network.get("egressProxy"), dict):
@@ -77,6 +79,30 @@ def _pop_page(response, team, exact_name):
         other.append({k: v for k, v in row.items() if common.get(k, k) not in fields})
     result = preview_model(models.SandboxPage, {**data, "sandboxes": normalized}, meta)
     return replace(result, sandboxes=[replace(item, extra_fields=extra) for item, extra in zip(result.sandboxes, other)])
+
+
+async def _pop(ctx, query, name=UNSET, *, template_id=None):
+    params = {"teamID": ctx.team, "maxResults": query.get("maxResults", 20),
+              "state": ",".join(query.get("state") or ("running", "paused"))}
+    params.update({key: query[key] for key in ("order", "startedAfter") if key in query})
+    if template_id is not None:
+        params["templateID"] = template_id
+    if name is not UNSET:
+        params["templateName"] = name
+    if query.get("nextToken"):
+        params["nextToken"] = query["nextToken"]
+    if "resourceTags" in query:
+        params["resourceTags"] = _tags(query["resourceTags"])
+    args = ctx.remaining({"path": {}, "query": params, "body": UNSET,
+                          "headers": ctx.headers, "request_timeout": ctx.timeout})
+    try:
+        if ctx.asynchronous:
+            response = await ctx.client._transport.request_async("ListSandboxes", **args)
+        else:
+            response = ctx.client._transport.request("ListSandboxes", **args)
+    except httpx.TransportError as exc:
+        raise CloudApiError(message="Cloud request transport failed", cause=exc) from None
+    return _pop_page(response, ctx.team, None if name is UNSET else name, template_id)
 
 
 class PreviewSandboxList:
@@ -94,6 +120,8 @@ class PreviewSandboxList:
         tags = filters["resource_tags"]
         if self.gateway and tags is not UNSET and tags:
             raise PreviewUnsupportedError("ListSandboxes", "metadata and resource_tags cannot be combined")
+        self.physical_filter = filters["template_id"] is not UNSET and not (tags is not UNSET and tags)
+        self.historical_id = None
         self.direct = False
         self.source = None
 
@@ -112,6 +140,8 @@ class PreviewSandboxList:
         anchor = query.pop("templateId", None)
         if isinstance(token, str) and token.startswith(_TOKEN_PREFIX):
             anchor, query["nextToken"] = _read_cursor(token, team, self.name, mode)
+        if self.historical_id is not None:
+            return await _pop(ctx, query, template_id=self.historical_id)
         if self.gateway:
             client._current_sandboxes._prepare("ListSandboxes", {**options, "query": query})
             if self.source is None and anchor is None:
@@ -119,7 +149,7 @@ class PreviewSandboxList:
                 if anchor is None:
                     raise ValueError("template_name did not match a visible template in the specified Team")
         elif self.source is None and anchor is None:
-            page = await self._pop(ctx, query, self.name)
+            page = await _pop(ctx, query, self.name)
             if self.direct or self.name is UNSET or token or page.sandboxes or page.next_token not in (UNSET, None, ""):
                 self.direct = True
                 return page
@@ -134,15 +164,18 @@ class PreviewSandboxList:
                 return page
 
         if self.source is None:
-            self.source = await _sandbox_sources(ctx, anchor)
+            self.source = await _sandbox_sources(ctx, anchor, allow_missing=not self.gateway and self.name is UNSET)
+            if self.source is None:
+                self.historical_id = anchor
+                return await _pop(ctx, query, template_id=anchor)
             if self.name is not UNSET and self.source[1] != self.name:
                 self.source = None
                 raise ValueError("next_token no longer identifies the requested template")
         default, public_name, members = self.source
-        if self.gateway:
+        if self.gateway or self.physical_filter:
             page = await _list_sandboxes(ctx, {**options, "query": {**query, "templateId": default}}, source=self.source)
         else:
-            page = await self._pop(ctx, query, UNSET)
+            page = await _pop(ctx, query, UNSET)
             names = set(members.values()) | {public_name}
             selected = []
             for index, item in enumerate(page.sandboxes):
@@ -156,24 +189,3 @@ class PreviewSandboxList:
         if self.name is not UNSET and isinstance(page.next_token, str) and page.next_token:
             page = replace(page, next_token=_cursor(team, self.name, default, mode, page.next_token))
         return page
-
-    async def _pop(self, ctx, query, name):
-        params = {"teamID": ctx.team, "maxResults": query.get("maxResults", 20),
-                  "state": ",".join(query.get("state") or ("running", "paused"))}
-        params.update({key: query[key] for key in ("order", "startedAfter") if key in query})
-        if name is not UNSET:
-            params["templateName"] = name
-        if query.get("nextToken"):
-            params["nextToken"] = query["nextToken"]
-        if "resourceTags" in query:
-            params["resourceTags"] = _tags(query["resourceTags"])
-        args = ctx.remaining({"path": {}, "query": params, "body": UNSET,
-                              "headers": ctx.headers, "request_timeout": ctx.timeout})
-        try:
-            if ctx.asynchronous:
-                response = await ctx.client._transport.request_async("ListSandboxes", **args)
-            else:
-                response = ctx.client._transport.request("ListSandboxes", **args)
-        except httpx.TransportError as exc:
-            raise CloudApiError(message="Cloud request transport failed", cause=exc) from None
-        return _pop_page(response, ctx.team, None if name is UNSET else name)

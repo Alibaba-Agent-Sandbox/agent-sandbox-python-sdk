@@ -9,6 +9,7 @@
 | `api_key`、`api_key_team_id` | `str` | 成对填写已有 Team API Key 的明文和所属 Team ID。 |
 | `create_api_key_if_missing` | `bool` | 默认为 `False`。设为 `True` 时，若 Team 没有有效 Key，SDK 可创建一把长期 Key。与显式 Key 互斥。 |
 | `sandbox_endpoint` | `str` | Team Key 服务的完整地址。标准 POP 地址会自动选用同地域的服务。 |
+| `sandbox_url` | `str` | 多个实例明确共用的可信 envd 地址，用于数据请求与文件直连。每次数据请求使用对应实例的令牌。 |
 | `domain` | `str` | Team Key 服务的基础域名，例如 `cn-hangzhou.e2b.fc.aliyuncs.com`。控制地址为 `https://api.<domain>`。若同时填写 `sandbox_endpoint`，两者应指向同一服务。 |
 | `request_timeout` | `float` | 控制请求和所创建实例句柄的数据请求默认超时（秒）。控制传输默认连接 5 秒、读写各 10 秒。传 0 关闭设置的期限。 |
 | `api_headers` | `dict[str, str]` | 控制请求的附加请求头，可在单次调用中覆盖。 |
@@ -124,6 +125,8 @@ client = AgentSandbox(
 按真实模板 ID 启动且省略规格时，SDK 直接使用该 ID，无须模板读取权限。按 ID 选规格需要 `sandbox:GetTemplate`。如果要查找其他档，还需 `sandbox:ListTemplates`。只按名称启动时，若缺少模板读取权限，SDK 将原名交给实例服务解析。按名称选择 CPU 和内存需要 `sandbox:ListTemplates`，列表缺少目标规格时还需 `sandbox:GetTemplate`。[按模板启动的权限](template-profiles.md#ram-权限)
 
 配置私网 TCP 访问时，Team Key 需要 `sandbox.runtime.vpc.configure` 权限。给端口分配地址还需要 `sandbox-endpoint:allocate` 权限。[四层端点](preview-methods.md#sandboxallocate_l4_endpoint)
+
+模板别名、构建提交、构建状态和构建标签方法使用地域 Team Key 网关。显式提供 `api_key` 时，`api_key_team_id` 和方法的 `team_id` 都填写这个 Key 所属 Team。使用 RAM 自动读取已有 Key 时，需要上表中列出的 Team Key 查询权限。更新或删除标签只影响所选模板的构建标签。[模板方法](preview-methods.md#templateexists)
 
 ## 配置多规格模板
 

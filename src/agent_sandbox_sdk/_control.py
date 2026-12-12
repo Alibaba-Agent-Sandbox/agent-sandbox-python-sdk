@@ -327,6 +327,10 @@ def _prepare(action, arguments):
             if arguments.get("template_type") == "layer":
                 raise InvalidArgumentException("A template recipe is supported only for a regular template")
             value = value._to_config()
+        if action in ("GetMetricData", "GetResourceUsage") and python == "qos" and (
+            "sandboxPlan" in locations[location] and value != locations[location]["sandboxPlan"]
+        ):
+            raise ValueError("qos and sandbox_plan specify different values")
         locations[location][wire] = _input(value, shape, op["namespace"], python)
     body = locations["body"]
     if "empty_body" in arguments:
@@ -569,7 +573,8 @@ def paginator(cls, action, arguments, *, asynchronous):
     reader = lambda values: call(cls, action, values)
     name = filters.get("template_name", UNSET)
     tags = filters.get("resource_tags", UNSET)
-    if action == "ListSandboxes" and (name is not UNSET or (tags is not UNSET and tags)):
+    if action == "ListSandboxes" and (name is not UNSET or filters.get("template_id", UNSET) is not UNSET
+                                      or (tags is not UNSET and tags)):
         from ._sandbox_list import PreviewSandboxList
         reader = PreviewSandboxList(cls, filters, asynchronous).read
     return page_type(OPERATIONS[action]["items"], reader, filters)

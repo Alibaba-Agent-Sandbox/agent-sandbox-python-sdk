@@ -528,6 +528,14 @@
           "items": {
             "type": "integer"
           }
+        },
+        "egressProxy": {
+          "allOf": [
+            {
+              "$ref": "#/components/schemas/SandboxEgressProxy"
+            }
+          ],
+          "nullable": true
         }
       }
     },
@@ -746,6 +754,14 @@
           "items": {
             "type": "integer"
           }
+        },
+        "egressProxy": {
+          "allOf": [
+            {
+              "$ref": "#/components/schemas/SandboxEgressProxy"
+            }
+          ],
+          "nullable": true
         }
       }
     },
@@ -773,6 +789,21 @@
         "audience",
         "tokenType"
       ],
+      "additionalProperties": false
+    },
+    "SandboxEgressProxy": {
+      "type": "object",
+      "properties": {
+        "address": {
+          "type": "string"
+        },
+        "username": {
+          "type": "string"
+        },
+        "password": {
+          "type": "string"
+        }
+      },
       "additionalProperties": false
     }
   },

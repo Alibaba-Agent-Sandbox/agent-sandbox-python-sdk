@@ -547,3 +547,341 @@ def test_team_key_error_fields_and_fallback(listener, asynchronous):
         assert failure.value.request_id == "expected" and failure.value.message == body.get("Message", "Forbidden")
         if body:
             assert (failure.value.code, failure.value.details, failure.value.access_denied_detail) == (9, {"a": 1}, "policy")
+
+
+@pytest.mark.parametrize("async_mode", [False, True])
+def test_list_historical_physical_template_uses_signed_list_and_page_receipt(listener, async_mode):
+    origin, replies, calls = listener
+    cloud = AgentSandbox(endpoint=origin, credential=credential())
+    sandbox = cloud.AsyncSandbox if async_mode else cloud.Sandbox
+    def reply(code, request_id, payload):
+        replies.append((code, {"X-Acs-Request-Id": request_id}, json.dumps(payload).encode()))
+    def take(page):
+        return asyncio.run(page.next_items()) if async_mode else page.next_items()
+
+    page = sandbox.list(template_id="retired-id", team_id="team", state=["terminated"], max_results=1)
+    reply(404, "template-read", {"code": "TemplateNotFound"})
+    for index in range(2):
+        row = {"sandboxID": f"instance-{index}", "templateID": "retired-id", "teamID": "team", "state": "terminated"}
+        reply(200, f"list-{index}", {"sandboxes": [row], "nextToken": "page-2" if index == 0 else ""})
+        item, = take(page)
+        assert (item.sandbox_id, item.template_id, item.state) == (row["sandboxID"], "retired-id", "terminated")
+        method, path, headers, _ = calls[-1]
+        assert method == "GET" and urlsplit(path).path == "/pop/2026-08-20/sandboxes"
+        query = {"teamID": ["team"], "state": ["terminated"], "templateID": ["retired-id"], "maxResults": ["1"]}
+        if index:
+            query["nextToken"] = ["page-2"]
+        assert parse_qs(urlsplit(path).query) == query
+        assert headers["Authorization"] and not headers.get("X-API-Key") and page.last_metadata.request_id == f"list-{index}"
+    assert not page.has_next and len(calls) == 3
+
+    count = len(calls)
+    reply(403, "permission", {"code": "Forbidden"})
+    with pytest.raises(CloudApiError) as failure:
+        take(sandbox.list(template_id="unreadable", team_id="team"))
+    assert len(calls) == count + 1 and failure.value.request_id == "permission"
+    reply(404, "retired", {"code": "TemplateNotFound"})
+    reply(200, "wrong-result", {"sandboxes": [{**row, "templateID": "other"}]})
+    with pytest.raises(CloudResponseContractError) as wrong:
+        take(sandbox.list(template_id="retired-id", team_id="team", resource_tags=[{"tag_key": "key", "tag_value": "value"}]))
+    assert wrong.value.request_id == "wrong-result"
+
+
+@pytest.mark.parametrize("async_mode", [False, True])
+def test_template_alias_tags_and_build_reads(listener, async_mode):
+    origin, replies, calls = listener
+    cloud = AgentSandbox(endpoint=origin, sandbox_endpoint=origin, api_key="sample", api_key_team_id="team")
+    family = cloud.AsyncTemplate if async_mode else cloud.Template
+    def call(method, *args, **options):
+        result = method(*args, team_id="team", **options)
+        return asyncio.run(result) if async_mode else result
+    def reply(code, body):
+        replies.append((code, {"X-Request-Id": "this-read"}, json.dumps(body).encode()))
+
+    for code, expected in ((200, True), (403, True), (404, False)):
+        reply(code, {"templateID": "id"} if code == 200 else {"code": "NotVisible"})
+        assert call(family.exists, "owner/name") is expected
+        assert urlsplit(calls[-1][1]).path == "/templates/aliases/owner%2Fname"
+    reply(200, {"templateID": "id"})
+    assert call(family.alias_exists, "alias") is True
+    reply(401, {"code": "InvalidKey"})
+    with pytest.raises(CloudApiError) as failure:
+        call(family.alias_exists, "alias")
+    assert (failure.value.status_code, failure.value.request_id) == (401, "this-read")
+
+    data = [{"tag": "stable", "createdAt": "2026-12-12T00:00:00Z", "buildID": "b", "additional": []}]
+    reply(200, data)
+    tags = call(family.get_tags, "owner/name")
+    assert tags.items == data and tags.api_metadata.request_id == "this-read"
+    assert calls[-1][1] == "/templates/owner%2Fname/tags"
+    body = {"templateID": "t", "buildID": "b", "status": "ready", "logs": [], "logEntries": [{"custom": 1}],
+            "reason": None, "extra": False}
+    reply(200, body)
+    result = call(family.get_build_status, "t", "b", logs_offset=0)
+    assert calls[-1][1] == "/templates/t/builds/b/status?logsOffset=0"
+    assert (result.template_id, result.build_id, result.status, result.log_entries, result.logs, result.reason,
+            result.extra_fields, result.api_metadata.request_id) == ("t", "b", "ready", [{"custom": 1}], [], None,
+                                                                       {"extra": False}, "this-read")
+    reply(200, {key: body[key] for key in ("templateID", "buildID", "status")})
+    with pytest.raises(CloudResponseContractError) as missing_logs:
+        call(family.get_build_status, "t", "b")
+    assert calls[-1][1] == "/templates/t/builds/b/status" and missing_logs.value.request_id == "this-read"
+    reply(200, {**body, "logs": None})
+    with pytest.raises(CloudResponseContractError):
+        call(family.get_build_status, "t", "b")
+    reply(201, {"buildID": "b", "tags": ["stage"], "new": False})
+    assigned = call(family.assign_tags, "owner/name:base", "stage")
+    assert (assigned.build_id, assigned.tags, assigned.extra_fields) == ("b", ["stage"], {"new": False})
+    assert calls[-1][:2] == ("POST", "/templates/tags")
+    assert json.loads(calls[-1][-1]) == {"target": "owner/name:base", "tags": ["stage"]}
+    reply(204, None)
+    removed = call(family.remove_tags, "owner/name", ["stage", "other"])
+    assert removed.api_metadata.request_id == "this-read" and calls[-1][:2] == ("DELETE", "/templates/tags")
+    assert json.loads(calls[-1][-1]) == {"name": "owner/name", "tags": ["stage", "other"]}
+    assert all(headers["X-API-Key"] == "sample" for _, _, headers, _ in calls)
+
+
+@pytest.mark.parametrize("async_mode", [False, True])
+def test_stats_qos_alias_and_conflicts_on_wire(listener, async_mode):
+    origin, replies, calls = listener
+    sdk = AgentSandbox(endpoint=origin, credential=credential())
+    metrics = sdk.AsyncMetrics if async_mode else sdk.Metrics
+    usage = sdk.AsyncResourceUsage if async_mode else sdk.ResourceUsage
+    base = {"start_time": "2026-12-01T00:00:00Z", "end_time": "2026-12-01T01:00:00Z"}
+    for resource, required in ((metrics, {"metric_names": ["cpuUsedCores"], "period": 60}),
+                               (usage, {"usage_names": ["vCpuSeconds"], "granularity": "Hour", **base})):
+        for kwargs, expected in (({}, None), ({"qos": "eco"}, "eco"), ({"sandbox_plan": "legacy"}, "legacy"),
+                                 ({"qos": "std", "sandbox_plan": "std"}, "std")):
+            replies.append((403, {"X-Acs-Request-Id": "stats-id"}, b'{"code":"Forbidden"}'))
+            with pytest.raises(CloudApiError) as error:
+                result = resource.get_info(**required, **kwargs)
+                if async_mode:
+                    asyncio.run(result)
+            values = parse_qs(urlsplit(calls[-1][1]).query)
+            assert values.get("sandboxPlan") == ([expected] if expected is not None else None)
+            assert "qos" not in values and error.value.request_id == "stats-id"
+        before = len(calls)
+        with pytest.raises(ValueError, match="qos"):
+            result = resource.get_info(**required, qos="std", sandbox_plan="eco")
+            if async_mode:
+                asyncio.run(result)
+        assert len(calls) == before
+
+
+@pytest.mark.parametrize("async_mode", [False, True])
+def test_template_lookup_credential_errors_and_tag_write_no_replay(listener, async_mode):
+    origin, replies, calls = listener
+    signed = AgentSandbox(endpoint=origin, sandbox_endpoint=origin, credential=credential())
+    scoped = AgentSandbox(endpoint=origin, sandbox_endpoint=origin, api_key_team_id="team", api_key="sample", retries=2)
+    def resource(client):
+        return client.AsyncTemplate if async_mode else client.Template
+    def call(fn, *args):
+        value = fn(*args, team_id="team")
+        return asyncio.run(value) if async_mode else value
+
+    for status in (403, 404):
+        replies.append((status, {"X-Acs-Request-Id": "credential-read"}, b'{"code":"UnableToReadKey"}'))
+        with pytest.raises(CloudApiError) as denied:
+            call(resource(signed).alias_exists, "name")
+        assert denied.value.request_id == "credential-read"
+        assert urlsplit(calls[-1][1]).path == "/pop/2026-08-20/api-keys"
+    for fn in (resource(scoped).assign_tags, resource(scoped).remove_tags):
+        before = len(calls)
+        replies.append((429, {"X-Request-Id":"write-attempt", "Retry-After":"0"}, b'{"code":"Limited"}'))
+        with pytest.raises(CloudApiError) as limited:
+            call(fn, "name", [])
+        assert limited.value.request_id == "write-attempt" and len(calls) == before + 1
+        assert json.loads(calls[-1][-1])["tags"] == []
+
+
+@pytest.mark.parametrize("async_mode", [False, True])
+def test_template_build_routes(listener, async_mode):
+    origin, replies, calls = listener
+    cloud = AgentSandbox(endpoint=origin, sandbox_endpoint=origin, api_key="local", api_key_team_id="t")
+    resource = cloud.AsyncTemplate if async_mode else cloud.Template
+    def reply(status, rid, data):
+        replies.append((status, {"X-Request-Id": rid}, b"" if data is None else json.dumps(data).encode()))
+    def call(fn, recipe, **opts):
+        result = fn(recipe, team_id="t", **opts)
+        return asyncio.run(result) if async_mode else result
+
+    reserved = {"templateID": "template", "buildID": "build", "tags": ["stable"], "names": ["demo"],
+                "aliases": [], "public": False, "x-extra": 0}
+    record = {"timestamp": "2026-12-12T00:00:00Z", "level": "info", "message": "one log"}
+    def poll(state, logs, reason=None):
+        return {"templateID":"template", "buildID":"build", "status":state, "logs":[], "logEntries":logs, "reason":reason}
+
+    recipe = cloud.Template().from_image("example/image").run_cmd("echo hello")
+    reply(202, "reserve", reserved)
+    reply(202, "trigger", None)
+    logs = []
+    info = call(resource.build_in_background, recipe, name="demo", alias="ignored", tags=[], cpu_count=0,
+                memory_mb=4096, min_free_disk_mb=0, skip_cache=True, on_build_logs=logs.append)
+    assert (info.template_id, info.build_id, info.name, info.alias, info.tags) == ("template","build","demo","demo",["stable"])
+    assert (info.request_metadata.request_id, info.api_metadata.request_id, info.extra_fields["x-extra"]) == ("reserve","trigger",0)
+    assert calls[0][:2] == ("POST","/v3/templates")
+    assert json.loads(calls[0][-1]) == {"name":"demo","tags":[],"cpuCount":0,"memoryMB":4096,"minFreeDiskMb":0}
+    assert calls[1][:2] == ("POST","/v2/templates/template/builds/build")
+    assert json.loads(calls[1][-1]) == {"fromImage":"example/image","force":True,
+                                        "steps":[{"type":"RUN","args":["echo hello"],"force":False}]}
+    assert len(calls) == 2 and logs
+    # A foreground build reads through the terminal page until its entries are exhausted.
+    reply(202,"r2",reserved)
+    reply(202,"t2",None)
+    reply(200,"waiting",poll("waiting", [record]))
+    reply(200,"ready",poll("ready", [record]))
+    reply(200,"tail",poll("ready", []))
+    logs.clear()
+    done = call(resource.build, recipe, alias="fallback", on_build_logs=logs.append)
+    assert (done.name,done.api_metadata.request_id,done.request_metadata.request_id)==("fallback","t2","r2")
+    assert [parse_qs(urlsplit(item[1]).query)["logsOffset"] for item in calls[-3:]] == [["0"],["1"],["2"]]
+    assert [entry.message for entry in logs].count("one log") == 2
+    assert logs[0].message == "Build started" and logs[-1].message == "Build finished"
+    assert json.loads(calls[2][-1]) == {"name":"fallback"} and json.loads(calls[3][-1])["force"] is False
+    reply(202, "reserved-error", reserved)
+    reply(400, "trigger-error", {"code":"InvalidStep","message":"regional refusal"})
+    with pytest.raises(CloudApiError) as denied:
+        call(resource.build_in_background, recipe, name="demo")
+    assert (denied.value.status_code, denied.value.code, denied.value.message, denied.value.request_id,
+            denied.value.template_id, denied.value.build_id) == (400,"InvalidStep","regional refusal","trigger-error","template","build")
+    reply(202, "reserve-fail",reserved)
+    reply(202, "trigger-fail",None)
+    reply(200, "status-error",poll("error", [], {"message":"build failed at step"}))
+    with pytest.raises(CloudApiError) as failed:
+        call(resource.build, recipe, name="demo")
+    assert (failed.value.code, failed.value.message, failed.value.request_id)==("error", "build failed at step","status-error")
+    assert all(headers["X-API-Key"] == "local" for _, _, headers, _ in calls)
+
+
+@pytest.mark.parametrize("async_mode", [False, True])
+def test_template_build_copy_streams_archive_without_team_credentials(listener, tmp_path, async_mode):
+    import io
+    import tarfile
+    import e2b
+    origin, replies, calls = listener
+    cloud = AgentSandbox(endpoint=origin, sandbox_endpoint=origin, api_key="team-key", api_key_team_id="t",
+                         api_headers={"X-Client":"control"})
+    resource = cloud.AsyncTemplate if async_mode else cloud.Template
+    (tmp_path / "src").write_bytes(b"artifact\x00\xff")
+    recipe = e2b.Template(file_context_path=str(tmp_path)).from_image("sample").copy("src", "/file", gzip=False)
+    reserved = {"templateID":"t", "buildID":"b", "public":False, "tags":[], "names":[], "aliases":[]}
+    def reply(status, data, rid):
+        replies.append((status, {"X-Request-Id":rid}, b"" if data is None else json.dumps(data).encode()))
+    reply(202,reserved,"reserve")
+    reply(200,{"present":False, "url":origin+"/storage?signature=test", "headers":{"X-Upload":"required"}},"link")
+    reply(200,None,"storage")
+    reply(202,None,"trigger")
+    value = resource.build_in_background(recipe, "copy", team_id="t")
+    result = asyncio.run(value) if async_mode else value
+    assert result.api_metadata.request_id == "trigger" and len(calls) == 4
+    assert calls[1][0] == "GET" and calls[1][1].startswith("/templates/t/files/")
+    assert calls[1][1].rsplit("/",1)[-1] == json.loads(calls[3][-1])["steps"][0]["filesHash"]
+    method, path, headers, content = calls[2]
+    assert (method,path,headers.get("X-Upload")) == ("PUT","/storage?signature=test","required")
+    assert headers.get("X-API-Key") is None and headers.get("X-Client") is None
+    assert int(headers["Content-Length"]) == len(content)
+    with tarfile.open(fileobj=io.BytesIO(content)) as archive:
+        assert any(archive.extractfile(item).read() == b"artifact\x00\xff" for item in archive.getmembers() if item.isfile())
+
+
+@pytest.mark.parametrize("async_mode", [False, True])
+@pytest.mark.parametrize("follow", [None, False, True])
+def test_template_copy_symlink_targets_and_archive(listener, tmp_path, async_mode, follow):
+    import io
+    import os
+    import tarfile
+    from e2b import Template
+
+    origin, replies, calls = listener
+    cloud = AgentSandbox(endpoint=origin, sandbox_endpoint=origin, api_key="team-key", api_key_team_id="t")
+    resource = cloud.AsyncTemplate if async_mode else cloud.Template
+    context = tmp_path / "context"
+    for path, content in {"context/inside": "same-workspace", "assets/logo": "asset", "assets/sub/config": "conf"}.items():
+        file = tmp_path / path
+        file.parent.mkdir(parents=True, exist_ok=True)
+        file.write_text(content)
+    links = {"in-link": "inside", "asset-link": "../assets/logo", "sub-link": "../assets/sub", "dangling": "missing"}
+    opts = {} if follow is None else {"resolve_symlinks": follow}
+    for name, target in links.items():
+        (context / name).symlink_to(target)
+        def recipe(builder):
+            return builder(file_context_path=context).from_image("base").copy(name, "/app", gzip=False, **opts)
+
+        ours = recipe(resource)
+        assert resource.to_json(ours) == Template.to_json(recipe(Template))
+        entries = [
+            (202, {"templateID": "t", "buildID": "b", "tags": []}),
+            (200, {"present": False, "url": origin + "/storage"}),
+        ]
+        if name != "dangling" or not follow:
+            entries.extend([(200, {}), (202, {})])
+        replies.extend((status, {}, json.dumps(body).encode()) for status, body in entries)
+        before = len(calls)
+        def submit():
+            result = resource.build_in_background(ours, "copy", team_id="t")
+            return asyncio.run(result) if async_mode else result
+
+        if name == "dangling" and follow:
+            with pytest.raises(CloudApiError) as caught:
+                submit()
+            assert isinstance(caught.value.cause, FileNotFoundError)
+            assert [call[0] for call in calls[before:]] == ["POST", "GET"]
+            continue
+        submit()
+        assert [call[0] for call in calls[before:]] == ["POST", "GET", "PUT", "POST"]
+        with tarfile.open(fileobj=io.BytesIO(calls[before + 2][3])) as archive:
+            actual = {}
+            for entry in archive:
+                if entry.issym():
+                    actual[entry.name] = "link=" + entry.linkname
+                elif entry.isdir():
+                    actual[entry.name] = "directory"
+                else:
+                    actual[entry.name] = archive.extractfile(entry).read().decode()
+        want = {name: "link=" + target}
+        if follow:
+            want[name] = {"in-link": "same-workspace", "asset-link": "asset", "sub-link": "directory"}[name]
+        if name == "sub-link":
+            want["sub-link/config"] = "conf"
+        assert actual == want
+    if follow:
+        file = tmp_path / "assets/logo"
+        file.chmod(0)
+        if not os.access(file, os.R_OK):
+            with pytest.raises(PermissionError):
+                resource.to_json(resource(file_context_path=context).from_image("base").copy("asset-link", "/app", **opts))
+
+
+@pytest.mark.parametrize("async_mode", [False, True])
+def test_template_build_cached_file_reaches_real_trigger_error(listener, tmp_path, async_mode):
+    import e2b
+    origin, replies, calls = listener
+    cloud = AgentSandbox(endpoint=origin, sandbox_endpoint=origin, api_key="team-key", api_key_team_id="t")
+    resource = cloud.AsyncTemplate if async_mode else cloud.Template
+    (tmp_path / "cached").write_text("sample")
+    recipe = e2b.Template(file_context_path=str(tmp_path)).from_image("sample").copy("cached", "/file")
+    for status, url in ((200, None), (201, "")):
+        before = len(calls)
+        for response, request_id, body in (
+            (202, "reserve", {"templateID":"t","buildID":"b","tags":[]}),
+            (status, "cache", {"present":True, "url":url}),
+            (400, "trigger", {"code":"InvalidStep", "message":"steps are not supported without steps-to-start-command"}),
+        ):
+            replies.append((response, {"X-Request-Id":request_id}, json.dumps(body).encode()))
+        with pytest.raises(CloudApiError) as rejected:
+            value = resource.build_in_background(recipe, "copy", team_id="t")
+            if async_mode:
+                asyncio.run(value)
+        assert len(calls) == before + 3
+        assert (rejected.value.status_code, rejected.value.code, rejected.value.request_id) == (400, "InvalidStep", "trigger")
+        assert rejected.value.message == "steps are not supported without steps-to-start-command"
+
+    before = len(calls)
+    replies.append((202, {"X-Request-Id":"allocated"}, b'{"templateID":"t","buildID":"b","tags":[]}'))
+    replies.append((200, {"X-Request-Id":"missing-url"}, b'{"present":false,"url":null}'))
+    with pytest.raises(CloudResponseContractError) as invalid:
+        value = resource.build_in_background(recipe, "copy", team_id="t")
+        if async_mode:
+            asyncio.run(value)
+    assert len(calls) == before + 2 and calls[-1][0] == "GET"
+    assert (invalid.value.template_id, invalid.value.build_id, invalid.value.request_id) == ("t", "b", "missing-url")

@@ -1360,6 +1360,7 @@ class Metrics:
         time: Union[str, UnsetType] = UNSET,
         start_time: Union[str, UnsetType] = UNSET,
         end_time: Union[str, UnsetType] = UNSET,
+        qos: Union[str, UnsetType] = UNSET,
         request_timeout: Optional[float] = None,
         api_headers: Optional[Dict[str, str]] = None,
     ) -> MetricsGetResult:
@@ -1381,6 +1382,7 @@ class AsyncMetrics:
         time: Union[str, UnsetType] = UNSET,
         start_time: Union[str, UnsetType] = UNSET,
         end_time: Union[str, UnsetType] = UNSET,
+        qos: Union[str, UnsetType] = UNSET,
         request_timeout: Optional[float] = None,
         api_headers: Optional[Dict[str, str]] = None,
     ) -> MetricsGetResult:
@@ -1401,6 +1403,7 @@ class ResourceUsage:
         start_time: str,
         end_time: str,
         granularity: str,
+        qos: Union[str, UnsetType] = UNSET,
         request_timeout: Optional[float] = None,
         api_headers: Optional[Dict[str, str]] = None,
     ) -> ResourceUsageGetResult:
@@ -1421,6 +1424,7 @@ class AsyncResourceUsage:
         start_time: str,
         end_time: str,
         granularity: str,
+        qos: Union[str, UnsetType] = UNSET,
         request_timeout: Optional[float] = None,
         api_headers: Optional[Dict[str, str]] = None,
     ) -> ResourceUsageGetResult:

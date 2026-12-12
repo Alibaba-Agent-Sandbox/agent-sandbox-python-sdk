@@ -61,12 +61,11 @@ def python_control_methods(python):
 
 def resources(python, go):
     py = {name for name, _ in python_control_methods(python)}
-    source = (go / "control_gen.go").read_text()
-    catalogs = go / "team_key_resources.go"
-    if catalogs.exists():
-        source += "\n" + catalogs.read_text()
+    # Handwritten regional resources and generated POP methods share the
+    # same public Go resource receivers.
+    source = "\n".join(path.read_text() for path in go.glob("*.go") if not path.name.endswith("_test.go"))
     actual = {normalize(f"{resource}.{name}") for resource, name in re.findall(
-        r"^func \(s (\w+)Service\) (\w+)\(ctx context.Context, req ", source, re.MULTILINE)}
+        r"^func \(s (\w+)Service\) ([A-Z]\w*)\(ctx context.Context, req ", source, re.MULTILINE)}
     if py != actual:
         raise ValueError(f"different version or control surface: {sorted(py ^ actual)}")
     return py
@@ -107,7 +106,9 @@ def check_methods(path, controls, data, language):
             resource = key.split(".")[0]
             if not re.search(rf"\b(?:client\.(?:async)?{resource}|sb|copy)\.{method}\s*\(", code):
                 errors.append(f"{path}: {key} example does not call the documented method")
-            if language == "go":
+            if key in {"template.exists", "template.aliasexists"}:
+                required.append("bool")
+            elif language == "go":
                 required.append(".Result.ResponseMetadata.RequestID" if key in {"sandbox.create", "sandbox.connect"}
                                 else ".ResponseMetadata.RequestID")
             else:

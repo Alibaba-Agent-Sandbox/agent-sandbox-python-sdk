@@ -753,3 +753,61 @@ def test_explicit_envd_version_checked_before_create_and_against_receipt(wire, a
             await take(sandbox.create("base", team_id=TEAM, envd_version="0.6.1"))
         assert failure.value.sandbox_id=="owned" and failure.value.template_id=="physical"
     asyncio.run(run())
+
+
+@pytest.mark.parametrize("asynchronous", [False, True])
+def test_network_field_presence_and_service_diagnostics(wire, asynchronous):
+    from inspect import isawaitable
+    from agent_sandbox_sdk import CloudApiError
+    cloud = client()
+    resource = cloud.AsyncSandbox if asynchronous else cloud.Sandbox
+    def run(value):
+        return asyncio.run(value) if isawaitable(value) else value
+
+    for field in (UNSET, None, False, True):
+        detail = {"sandboxID": "owned", "state": "running", "network": {"allowPublicTraffic": False}}
+        if field is not UNSET:
+            detail["allowInternetAccess"] = field
+        wire.add(200, detail)
+        assert run(resource.get_info("owned", team_id=TEAM)).network.allow_internet_access is field
+
+    for opts, expected in (
+        ({"rules": {"example.test": [{}, {"transform": {}}]}}, {"rules": {"example.test": [{}, {"transform": {}}]}}),
+        ({"egress_proxy": {"address": "proxy.example:1080", "username": "", "password": ""}},
+         {"egressProxy": {"address": "proxy.example:1080", "username": "", "password": ""}}),
+        ({"egress_proxy": None}, {"egressProxy": None}),
+        ({"egress_proxy": {}}, {"egressProxy": {}}),
+    ):
+        for updating in (False, True):
+            wire.add(400, {"code": "InvalidParameter", "message": "rejected by service"}, **{"X-Request-Id": "gateway-id"})
+            with pytest.raises(CloudApiError) as error:
+                if updating:
+                    run(resource.update("owned", team_id=TEAM, network=opts))
+                else:
+                    run(resource.create("base", team_id=TEAM, network=opts))
+            body = json.loads(wire.sent[-1].content)
+            assert (body if updating else body["network"]) == expected
+            assert (error.value.status_code, error.value.request_id) == (400, "gateway-id")
+
+
+@pytest.mark.parametrize("asynchronous", [False, True])
+def test_opaque_control_id_is_not_used_to_synthesize_dns(wire, asynchronous):
+    api = client()
+    sandbox = api.AsyncSandbox if asynchronous else api.Sandbox
+    def take(value):
+        return asyncio.run(value) if asynchronous else value
+    oid = "instance.with/slash"
+    raw = {**CONNECTED, "sandboxID":oid}
+    wire.add(200, {**raw, "state":"running"})
+    assert take(sandbox.get_info(oid,team_id=TEAM)).sandbox_id == oid
+    assert wire.sent[-1].url.raw_path == b"/sandboxes/instance.with%2Fslash"
+    wire.add(200, raw)
+    linked = take(sandbox.connect(oid,team_id=TEAM))
+    assert linked.sandbox_id == oid
+    from agent_sandbox_sdk import DataConnectionUnavailable
+    with pytest.raises(DataConnectionUnavailable):
+        _ = linked.envd_api_url
+    with pytest.raises(DataConnectionUnavailable):
+        linked.get_host(8080)
+    with pytest.raises(ValueError, match="sandbox_id"):
+        sandbox(connection=linked.result, envd_url="https://trusted.example.test", envd_version="0.5.2")
