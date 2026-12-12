@@ -165,6 +165,52 @@ def test_unfiltered_template_list_keeps_native_pagination(listener, use_async, f
     check_signature(captures[0])
 
 
+@pytest.mark.parametrize("use_async", [False, True], ids=["sync", "async"])
+def test_template_enterprise_registry_preserves_explicit_id(listener, use_async):
+    endpoint, replies, calls = listener
+    client = AgentSandbox(endpoint=endpoint, credential=credential())
+    templates = client.AsyncTemplate if use_async else client.Template
+    for owner in ("", "  "):
+        replies.append((400, {"X-Acs-Request-Id": "registry-failure"}, b'{"Code":"InvalidParameter"}'))
+        with pytest.raises(CloudApiError) as rejected:
+            call = templates.create("example", build_config={"registry_type": "acree", "acr_instance_id": owner})
+            if use_async:
+                asyncio.run(call)
+        assert rejected.value.request_id == "registry-failure" and rejected.value.status_code == 400
+        assert json.loads(calls[-1][3])["runtimeConfig"]["sandboxConfig"] == {
+            "registryType": "acree", "acrInstanceId": owner, "generation": 2,
+        }
+        check_signature(calls[-1])
+
+
+@pytest.mark.parametrize("use_async", [False, True], ids=["sync", "async"])
+def test_layer_creation_lets_the_service_select_the_default_team(listener, use_async):
+    endpoint, replies, calls = listener
+    client = AgentSandbox(endpoint=endpoint, credential=credential())
+    templates = client.AsyncTemplate if use_async else client.Template
+    replies.extend([
+        (403, {"X-Acs-Request-Id": "layer-denied"}, b'{"Code":"Forbidden"}'),
+        (200, {"X-Acs-Request-Id": "layer-created"}, b'{"templateID":"actual-template"}'),
+    ])
+
+    def create():
+        call = templates.create("library", template_type="layer", build_config={"image": "registry/library"})
+        return asyncio.run(call) if use_async else call
+
+    with pytest.raises(CloudApiError) as rejected:
+        create()
+    assert (rejected.value.status_code, rejected.value.request_id) == (403, "layer-denied")
+    result = create()
+    assert result.template.template_id == "actual-template" and result.template.team_id is UNSET
+    assert result.api_metadata.request_id == "layer-created" and len(calls) == 2
+    for captured in calls:
+        assert captured[0] == "POST" and not urlsplit(captured[1]).query
+        assert json.loads(captured[3]) == {
+            "name": "library", "templateType": "layer", "runtimeConfig": {"sandboxConfig": {"image": "registry/library"}},
+        }
+        check_signature(captured)
+
+
 @pytest.mark.parametrize("use_async", [False, True])
 def test_signed_native_request_preserves_path_body_and_service_error(listener, use_async):
     endpoint, replies, captures = listener
@@ -361,6 +407,10 @@ def test_team_key_catalog_and_snapshot_routes(listener, async_mode):
     assert page.items == [{"templateID": "tpl", "userDefined": [0, False]}]
     assert page.next_token == "opaque/+" and page.api_metadata.request_id == "observed"
     assert parse_qs(urlsplit(calls[-1][1]).query) == {"teamID": ["team"], "limit": ["1"], "nextToken": ["before/&"]}
+    for options, query in (({}, {}), ({"limit": 0}, {"limit": ["0"]}), ({"limit": -1}, {"limit": ["-1"]})):
+        reply(200, [])
+        assert take(template.list_available(team_id="team", **options)).api_metadata.request_id == "observed"
+        assert parse_qs(urlsplit(calls[-1][1]).query) == {"teamID": ["team"], **query}
     reply(200, [{"volumeID": "vol", "name": "src"}])
     assert take(volume.list_available(team_id="team")).items[0]["name"] == "src"
 

@@ -36,8 +36,6 @@ def _write_body(action, public, team):
         body["name"] = public["name"]
         if team is not UNSET:
             body["teamID"] = team
-        elif layer:
-            raise ValueError("Layer templates require team_id")
     if "qos" in public:
         body["plan"] = public["qos"]
     if layer:
@@ -47,7 +45,7 @@ def _write_body(action, public, team):
     runtime = {wire: runtime_input[key] for key, wire in _RUNTIME.items() if key in runtime_input}
     build = public.get("buildConfig", {})
     sandbox = {key: build[key] for key in (*_BUILD, "registryType", "acrInstanceId") if key in build}
-    if create and sandbox.get("registryType") == "acree" and not sandbox.get("acrInstanceId", "").strip():
+    if create and sandbox.get("registryType") == "acree" and "acrInstanceId" not in sandbox:
         raise ValueError("source registry_type acree requires acr_instance_id")
     sandbox.update(runtime_input.get("sandboxConfig", {}))
     if create and not layer:

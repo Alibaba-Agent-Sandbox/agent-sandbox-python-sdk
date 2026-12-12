@@ -87,11 +87,11 @@ def _catalog_options(client, team, timeout, headers, query):
 
 
 def _template_query(limit, token):
-    if not isinstance(limit, int) or isinstance(limit, bool) or limit <= 0:
-        raise ValueError("limit must be a positive integer")
+    if limit is not None and (not isinstance(limit, int) or isinstance(limit, bool)):
+        raise TypeError("limit must be an integer")
     if token is not None and not isinstance(token, str):
         raise TypeError("next_token must be a string")
-    return {"limit": limit, **({"nextToken": token} if token is not None else {})}
+    return {name: value for name, value in (("limit", limit), ("nextToken", token)) if value is not None}
 
 
 def _catalog(cls, action, team, timeout, headers, query):
@@ -112,14 +112,14 @@ async def _catalog_async(cls, action, team, timeout, headers, query):
 
 class AvailableTemplates:
     @classmethod
-    def list_available(cls, *, team_id: str, limit: int = 100, next_token: Optional[str] = None,
+    def list_available(cls, *, team_id: str, limit: Optional[int] = None, next_token: Optional[str] = None,
                        request_timeout: Optional[float] = None, api_headers: Optional[dict[str, str]] = None) -> AvailableResourcePage:
         return _catalog(cls, "ListAvailableTemplates", team_id, request_timeout, api_headers, _template_query(limit, next_token))
 
 
 class AsyncAvailableTemplates:
     @classmethod
-    async def list_available(cls, *, team_id: str, limit: int = 100, next_token: Optional[str] = None,
+    async def list_available(cls, *, team_id: str, limit: Optional[int] = None, next_token: Optional[str] = None,
                              request_timeout: Optional[float] = None, api_headers: Optional[dict[str, str]] = None) -> AvailableResourcePage:
         return await _catalog_async(cls, "ListAvailableTemplates", team_id, request_timeout, api_headers, _template_query(limit, next_token))
 
