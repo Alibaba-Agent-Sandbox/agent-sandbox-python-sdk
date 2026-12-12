@@ -373,12 +373,18 @@ def compile_sdk(contract):
     # Native volume responses can include the actual optional JuiceFS credential.
     original["JuiceFSVolumeConfig"]["properties"]["token"].pop("writeOnly", None)
     original.update(regional["schemas"])
+    # The preview Team gateway accepts the E2B rule array and reports invalid
+    # combinations itself. Preserve even an empty rule or transform on the wire.
+    original["NetworkRules"]["additionalProperties"].pop("maxItems")
+    original["HTTPHeaderRule"].pop("required")
+    original["HTTPHeaderTransform"].pop("minProperties")
     input_schemas = deepcopy(original)
     # These optional response fields are readable if the hosted service supplies them.
     # In particular, none of them configures a proxy, TLS routing or a content service.
     text_or_null = {"type": "string", "nullable": True}
     original["SandboxList"]["properties"]["nextToken"] = text_or_null
     original["Sandbox"]["properties"]["sandboxDomain"] = text_or_null
+    original["SandboxNetwork"]["properties"]["allowInternetAccess"]["nullable"] = True
     original["SandboxNetwork"]["properties"].update(
         httpsPorts={"type": "array", "items": {"type": "integer"}, "nullable": True},
         egressProxy={"type": "object", "nullable": True, "properties": {
@@ -432,6 +438,9 @@ def compile_sdk(contract):
                     if action == "CreateTemplate" and wire == "buildConfig":
                         typ = union(typ, "FinalTemplateRecipe")
                     args[python] = typ
+            if action in ("GetMetricData", "GetResourceUsage"):
+                args["qos"] = args["sandbox_plan"]
+                params["qos"] = params["sandbox_plan"]
             for python, (_, _, _, required) in params.items():
                 if not required:
                     args[python] = union(args[python], "UnsetType") + " = UNSET"

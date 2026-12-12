@@ -85,6 +85,8 @@ def test_public_signature_wire_bindings_and_requiredness(path, verb, operation, 
         expected["metadata"] = ("query", "metadata", False)
         expected["order"] = ("query", "order", False)
         expected["started_after"] = ("query", "startedAfter", False)
+    if action in ("GetMetricData", "GetResourceUsage"):
+        expected["qos"] = ("query", "sandboxPlan", False)
     if action == "CreateSandbox":
         expected["secure"] = ("body", "secure", False)
         expected["mcp"] = ("body", "mcp", False)
@@ -144,7 +146,10 @@ def test_regional_operations_use_their_own_contract_and_bindings():
     })
     assert set(NATIVE_OPERATIONS).isdisjoint(excluded_actions)
     assert (set(OPERATIONS) - REGIONAL_ACTIONS).isdisjoint(hidden | excluded_actions)
-    assert set(public_calls()) == set(OPERATIONS) == {op["operationId"] for _, _, op, _ in controls()} | {"AppendSandboxMounts"}
+    regional_template_routes = {"TemplateExists", "TemplateAliasExists", "GetTemplateTags", "GetTemplateBuildStatus",
+                                "AssignTemplateTags", "RemoveTemplateTags"}
+    assert set(public_calls()) == set(OPERATIONS) | regional_template_routes
+    assert set(OPERATIONS) == {op["operationId"] for _, _, op, _ in controls()} | {"AppendSandboxMounts"}
 
     client = AgentSandbox(endpoint="https://sandbox.example.test")
     annotations = get_type_hints(AgentSandbox)

@@ -84,6 +84,7 @@ def table_rows(section, title):
 
 def response_path(value, method, language):
     """Compare business fields on a page/receipt, retaining each nested object path."""
+    value = re.sub(r"""\[['"](\w+)['"]\]""", r".\1", value)
     if not re.fullmatch(r'[\w.\[\]]+', value):
         return None
     segments = [normalize(s) for s in re.findall(r'\w+', value.replace('[i]','[]'))]

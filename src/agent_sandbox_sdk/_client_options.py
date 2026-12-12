@@ -63,6 +63,7 @@ def scoped_client(client, values, defaults=None):
         sandbox_endpoint=str(gateway) if gateway is not None else None,
         api_key=key, api_key_team_id=team, api_headers=headers, request_timeout=options.request_timeout,
         proxy=options.proxy, logger=options.logger, debug=options.debug,
+        sandbox_url=options.sandbox_url if safe_defaults else values.get("sandbox_url"),
         retries=options.retries if options.retries_explicit else None,
         api_client=client._transport.api_client if safe_defaults else None,
     )

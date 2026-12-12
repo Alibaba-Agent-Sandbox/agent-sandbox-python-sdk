@@ -323,3 +323,44 @@ def test_unknown_write_outcome_does_not_replay_on_a_proxy(asynchronous):
         with pytest.raises(CloudApiError) as error:
             run(family.create(name="unknown-outcome"))
         assert error.value.cause is not None and posted == ["POST"]
+
+
+@pytest.mark.parametrize("asynchronous", [False, True], ids=["sync", "async"])
+def test_explicit_default_data_origin_precedence_and_instance_tokens(asynchronous, monkeypatch):
+    def control(method, path, headers, count):
+        instance = path.split("/")[-2]
+        return 200, {}, {"sandboxID": instance, "templateID": "fixture", "domain": "test.example",
+                         "envdAccessToken": "token-" + instance, "envdVersion": "0.6.1"}
+
+    def healthy(method, path, headers, count):
+        return 204, {}, None
+
+    with listener(control) as (gateway, calls), listener(healthy) as (first, a), listener(healthy) as (second, b):
+        monkeypatch.setenv("E2B_SANDBOX_URL", second)
+        opts = dict(endpoint=gateway, sandbox_endpoint=gateway, api_key="team-key", api_key_team_id="t")
+        # A control-only helper inherits upstream ambient settings for its own uses.
+        # The root SDK only trusts an explicitly supplied data origin.
+        ambient = AgentSandbox(**opts, api_client=ApiClient(ConnectionConfig(api_url=gateway)))
+        from agent_sandbox_sdk import DataConnectionUnavailable
+        method = ambient.AsyncSandbox if asynchronous else ambient.Sandbox
+        with pytest.raises(DataConnectionUnavailable):
+            _ = run(method.connect("instance-a", team_id="t")).envd_api_url
+
+        config = ConnectionConfig(api_url=gateway, sandbox_url=first)
+        root = AgentSandbox(**opts, api_client=ApiClient(config))
+        direct = AgentSandbox(**opts, sandbox_url=first)
+        for base in (direct, root):
+            for client, ident, expect, overrides in (
+                (base, "instance-a", first, {}),
+                (base.with_options(request_timeout=3), "instance-b", first, {}),
+                (base.with_options(sandbox_url=second), "instance-a", second, {}),
+                (base, "instance-b", second, {"envd_url": second, "envd_direct_url": second}),
+            ):
+                method = client.AsyncSandbox if asynchronous else client.Sandbox
+                sb = run(method.connect(ident, team_id="t", **overrides))
+                assert (sb.envd_api_url, sb.envd_direct_url) == (expect, expect)
+                assert run(sb.is_running())
+        assert len(a) == len(b) == 4
+        assert all(path == "/health" and headers["X-Access-Token"] == "token-" + headers["E2B-Sandbox-ID"]
+                   and headers.get("X-API-Key") is None for _, path, headers in a + b)
+        assert all(headers["X-API-Key"] == "team-key" and headers.get("X-Access-Token") is None for _, _, headers in calls)

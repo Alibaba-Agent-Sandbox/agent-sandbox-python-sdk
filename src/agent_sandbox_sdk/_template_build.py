@@ -1,0 +1,179 @@
+"""Submit and wait for a regional template build using the current Team gateway."""
+from __future__ import annotations
+
+import asyncio
+from dataclasses import replace
+from datetime import datetime
+from types import SimpleNamespace
+import time
+
+import httpx
+from dateutil.parser import isoparse
+from e2b.exceptions import FileUploadException
+from e2b.template.consts import GZIP, RESOLVE_SYMLINKS
+from e2b.template.main import TemplateBuilder as E2BRecipe, TemplateFinal as E2BFinal
+from e2b.template.types import InstructionType
+from e2b.template_sync.build_api import upload_file
+from e2b.template_async.build_api import upload_file as upload_file_async
+from e2b.template.logger import LogEntry, LogEntryEnd, LogEntryStart
+from e2b.template.utils import normalize_build_arguments, read_dockerignore
+
+from ._control import CloudApiError, CloudResponseContractError, _metadata, _service_error
+from ._connection_options import active
+from ._profile_operations import _run_sync
+from ._recipe import FinalTemplateRecipe
+from ._team_key_resources import _catalog, _catalog_async
+
+
+def execute(cls, arguments, *, wait, asynchronous):
+    task = _build(cls, wait=wait, asynchronous=asynchronous,
+                  **{key: value for key, value in arguments.items() if key != "cls"})
+    return task if asynchronous else _run_sync(task)
+
+
+def _reservation(name, tags, cpu_count, memory_mb, min_free_disk_mb):
+    if tags is not None and (not isinstance(tags, list) or any(not isinstance(tag, str) for tag in tags)):
+        raise TypeError("tags must be a list of strings")
+    sizes = {"cpuCount": cpu_count, "memoryMB": memory_mb, "minFreeDiskMb": min_free_disk_mb}
+    if any(value is not None and type(value) is not int for value in sizes.values()):
+        raise TypeError("cpu_count, memory_mb and min_free_disk_mb must be integers")
+    body = {"name": name, **{key: value for key, value in sizes.items() if value is not None}}
+    if tags is not None:
+        body["tags"] = tags
+    return body
+
+
+async def _upload_context(call, template_id, recipe, instructions, settings, timeout, log, asynchronous):
+    for index, step in enumerate(instructions):
+        if step["type"] != InstructionType.COPY:
+            continue
+        path = step["args"][0]
+        link = await call("GetTemplateUploadLink", templateID=template_id, hash=step["filesHash"])
+        url = link.get("url")
+        if not url or (link["present"] and not step.get("forceUpload")):
+            log(f"Skipping upload of '{path}', already cached")
+            continue
+        scheme = httpx.URL(url)
+        if scheme.scheme not in ("http", "https") or not scheme.host or scheme.userinfo:
+            raise ValueError("template file upload requires an HTTP(S) URL")
+        # The object-storage request receives only the headers issued for this upload.
+        # The upstream uploader streams and closes its archive and sets its exact length.
+        upload_client = SimpleNamespace(_proxy=settings.proxy or None, _follow_redirects=False)
+        traces = recipe._stack_traces
+        symlinks, gzip = step.get("resolveSymlinks"), step.get("gzip")
+        args = (upload_client, path, recipe._file_context_path, url,
+                [*recipe._file_ignore_patterns, *read_dockerignore(recipe._file_context_path)],
+                RESOLVE_SYMLINKS if symlinks is None else symlinks, GZIP if gzip is None else gzip,
+                traces[index + 1] if index + 1 < len(traces) else None)
+        opts = {"headers": link.get("headers"), "request_timeout": timeout}
+        try:
+            if asynchronous:
+                await upload_file_async(*args, **opts)
+            else:
+                upload_file(*args, **opts)
+        except FileUploadException as error:
+            cause = error.__context__
+            if isinstance(cause, httpx.HTTPStatusError):
+                response = cause.response
+                try:
+                    body = response.json()
+                except ValueError:
+                    body = {}
+                raise _service_error(response.status_code, response.headers, body if isinstance(body, dict) else {},
+                                     _metadata(response.status_code, response.headers, body)) from None
+            raise CloudApiError(message="Template file upload failed", cause=cause) from None
+        log(f"Uploaded '{path}'")
+
+
+async def _wait_for_build(call, result, on_log, asynchronous):
+    offset = 0
+    terminal = None
+    while True:
+        status = await call("GetTemplateBuildStatus", {"logsOffset": offset},
+                            templateID=result.template_id, buildID=result.build_id)
+        if (status.template_id, status.build_id) != (result.template_id, result.build_id):
+            raise CloudResponseContractError("$.templateID/buildID", status.api_metadata)
+        if on_log:
+            for entry in status.log_entries:
+                try:
+                    log = LogEntry(timestamp=isoparse(entry["timestamp"]), level=entry["level"], message=entry["message"])
+                except (KeyError, TypeError, ValueError):
+                    raise CloudResponseContractError("$.logEntries", status.api_metadata) from None
+                on_log(log)
+        offset += len(status.log_entries)
+        if terminal is None and status.status in ("ready", "error"):
+            terminal = status
+        if terminal is not None:
+            if status.log_entries:
+                continue
+            if terminal.status == "ready":
+                return
+            reason = terminal.reason if isinstance(terminal.reason, dict) else {}
+            raise CloudApiError(status_code=terminal.api_metadata.status_code, code=terminal.status,
+                                message=reason.get("message", "Build failed"), details=reason,
+                                request_id=terminal.api_metadata.request_id, headers=terminal.api_metadata.headers)
+        if status.status not in ("building", "waiting"):
+            raise CloudResponseContractError("$.status", status.api_metadata)
+        if asynchronous:
+            await asyncio.sleep(0.2)
+        else:
+            time.sleep(0.2)
+
+
+async def _build(cls, *, template, name, alias, tags, cpu_count, memory_mb, min_free_disk_mb, skip_cache,
+                 on_build_logs, team_id, request_timeout, api_headers, wait, asynchronous):
+    name = normalize_build_arguments(name, alias)
+    if isinstance(template, FinalTemplateRecipe):
+        template = template._for_export()
+    if not isinstance(template, (E2BRecipe, E2BFinal)):
+        raise TypeError("template must be an SDK or E2B template recipe")
+    if type(skip_cache) is not bool:
+        raise TypeError("skip_cache must be a bool")
+    if on_build_logs is not None and not callable(on_build_logs):
+        raise TypeError("on_build_logs must be callable")
+    reservation = _reservation(name, tags, cpu_count, memory_mb, min_free_disk_mb)
+    recipe = template._template
+    settings = active(cls._client._connection_defaults)
+
+    async def call(action, query=None, **kwargs):
+        args = (cls, action, team_id, request_timeout, api_headers, query or {})
+        if asynchronous:
+            return await _catalog_async(*args, **kwargs)
+        return _catalog(*args, **kwargs)
+
+    def log(message):
+        if on_build_logs:
+            on_build_logs(LogEntry(timestamp=datetime.now(), level="info", message=message))
+
+    if wait and on_build_logs:
+        on_build_logs(LogEntryStart(timestamp=datetime.now(), message="Build started"))
+    reserved = None
+    try:
+        tag_list = f" with tags: {', '.join(tags)}" if tags else ""
+        log(f"Requesting build for template: {name}{tag_list}")
+        reserved = await call("RequestTemplateBuild", body=reservation)
+        log(f"Template created with ID: {reserved.template_id}, Build ID: {reserved.build_id}")
+        instructions = recipe._instructions_with_hashes()
+        timeout = request_timeout if request_timeout is not None else settings.request_timeout
+        await _upload_context(call, reserved.template_id, recipe, instructions, settings, timeout, log, asynchronous)
+        log("All file uploads completed")
+        trigger_body = recipe._serialize(instructions)
+        if skip_cache:
+            trigger_body["force"] = True
+        log("Starting building...")
+        triggered = await call("TriggerTemplateBuild", templateID=reserved.template_id, buildID=reserved.build_id, body=trigger_body)
+        result = replace(reserved, name=name, alias=name, api_metadata=triggered)
+        if wait:
+            log("Waiting for logs...")
+            await _wait_for_build(call, result, on_build_logs, asynchronous)
+        return result
+    except Exception as error:
+        # The build already exists when a file hash, upload, callback, or later
+        # gateway request fails. Keep its two IDs on the original exception.
+        if reserved is not None:
+            error.template_id, error.build_id = reserved.template_id, reserved.build_id
+            error.request_metadata = reserved.request_metadata
+        raise
+    finally:
+        if wait and on_build_logs:
+            on_build_logs(LogEntryEnd(timestamp=datetime.now(), message="Build finished"))

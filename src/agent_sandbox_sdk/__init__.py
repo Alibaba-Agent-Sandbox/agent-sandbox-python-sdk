@@ -1,7 +1,8 @@
 """Alibaba Cloud Agent Sandbox Python SDK."""
 
 from e2b import (
-    ReadyCmd, SandboxMetrics, WriteInfo, get_signature,
+    LogEntry, LogEntryEnd, LogEntryLevel, LogEntryStart, ReadyCmd, SandboxMetrics, WriteInfo,
+    default_build_logger, get_signature,
     wait_for_file, wait_for_port, wait_for_process, wait_for_timeout, wait_for_url,
 )
 
@@ -23,6 +24,7 @@ from .files import FileContent
 __all__ = [
     "ApiClient", "ConnectionConfig", "VolumeConnectionConfig",
     "EntryInfo", "ReadyCmd", "SandboxMetrics", "Secret", "WriteInfo",
+    "LogEntry", "LogEntryEnd", "LogEntryLevel", "LogEntryStart", "default_build_logger",
     "get_signature", "wait_for_file", "wait_for_port", "wait_for_process", "wait_for_timeout", "wait_for_url",
     "AgentSandbox", "CloudApiError", "CloudResponseContractError", "DataConnectionUnavailable",
     "TemplateOperationError",

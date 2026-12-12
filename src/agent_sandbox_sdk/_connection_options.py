@@ -23,6 +23,7 @@ class ConnectionOptions:
     debug: bool = False
     retries: int = 0
     retries_explicit: bool = False
+    sandbox_url: str | None = None
     envd_url: str | None = None
     envd_direct_url: str | None = None
     envd_version: str | None = None
@@ -33,7 +34,7 @@ class ConnectionOptions:
         from ._transport import _client_timeout, _headers
 
         changes = {key: values[key] for key in (
-            "request_timeout", "proxy", "logger", "debug", "retries", "envd_url", "envd_direct_url", "envd_version"
+            "request_timeout", "proxy", "logger", "debug", "retries", "sandbox_url", "envd_url", "envd_direct_url", "envd_version"
         ) if values.get(key) is not None}
         if "debug" in changes and not isinstance(changes["debug"], bool):
             raise ValueError("debug must be a bool")
@@ -47,7 +48,7 @@ class ConnectionOptions:
                 raise ValueError("envd_version must be a valid version") from None
         if "request_timeout" in changes:
             _client_timeout(changes["request_timeout"])
-        for key in ("envd_url", "envd_direct_url"):
+        for key in ("sandbox_url", "envd_url", "envd_direct_url"):
             if key in changes:
                 changes[key] = _origin(changes[key], key)
         if values.get("api_headers") is not None:

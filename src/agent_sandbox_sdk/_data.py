@@ -1,9 +1,12 @@
 """Bind E2B's data clients locally to a single verified Sandbox connection."""
 
+import asyncio
 import re
 from copy import copy
 from dataclasses import dataclass, replace
+from _thread import LockType
 from ipaddress import ip_address
+from threading import Lock
 from types import SimpleNamespace
 from typing import Generic, Optional, TypeVar
 from urllib.parse import urlsplit
@@ -12,7 +15,7 @@ from e2b import AsyncSandbox as NativeAsyncSandbox
 from e2b import Sandbox as NativeSandbox
 from e2b.api import envd_pool_shard, proxy_to_config
 from e2b.api import client_async, client_sync
-from e2b.connection_config import READ_TIMEOUT, ConnectionConfig
+from e2b.connection_config import READ_TIMEOUT
 from e2b.envd import client_async as async_rpc
 from e2b.envd import client_sync as sync_rpc
 from e2b.sandbox_async.commands.command import Commands as AsyncCommands
@@ -24,6 +27,7 @@ from e2b.sandbox_sync.filesystem.filesystem import Filesystem
 from packaging.version import InvalidVersion, Version
 from pyqwest import Client as AsyncHTTPClient, SyncClient as SyncHTTPClient
 
+from .api_client import ConnectionConfig
 from ._connection_options import ConnectionOptions, active, log_http, log_response
 from ._metrics import AsyncSandboxMetricsMethods, SandboxMetricsMethods
 from ._git import AsyncGit, Git
@@ -31,6 +35,7 @@ from ._proxy import DIRECT_CONNECTION
 from ._models import SandboxConnectionInfo, SandboxConnectionResult
 
 
+_INSTANCE_ID = re.compile(r"[a-zA-Z0-9](?:[a-zA-Z0-9-]{0,61}[a-zA-Z0-9])?")
 _REGIONAL_DOMAIN = re.compile(r"([a-z0-9-]+)\.(?:e2b\.fc|sandbox)\.aliyuncs\.com")
 
 
@@ -219,6 +224,12 @@ class _Binding(Generic[_Native]):
     port_route_confirmed: bool
     missing: tuple[str, ...]
     options: ConnectionOptions
+    mcp_token_lock: LockType | asyncio.Lock
+
+    def require_native(self) -> _Native:
+        if self.native is None:
+            raise DataConnectionUnavailable(self.sandbox.sandbox_id, self.missing)
+        return self.native
 
 
 class _DataMethods(Generic[_Native]):
@@ -245,8 +256,8 @@ class _DataMethods(Generic[_Native]):
         sandbox = connection.sandbox
         if require_envd_auth is None and sandbox.extra_fields.get("secure") is False:
             settings = replace(settings, require_envd_auth=False)
-        envd_url = settings.envd_url or envd_url
-        envd_direct_url = settings.envd_direct_url or envd_direct_url
+        envd_url = settings.envd_url or settings.sandbox_url or envd_url
+        envd_direct_url = settings.envd_direct_url or settings.sandbox_url or envd_direct_url
         envd_version = envd_version or settings.envd_version
         token = sandbox.access_token
         issued_version = sandbox.extra_fields.get("envdVersion")
@@ -260,9 +271,11 @@ class _DataMethods(Generic[_Native]):
             raise ValueError("envd_version must be a valid version") from None
 
         sandbox_id = sandbox.sandbox_id
+        if not isinstance(sandbox_id, str) or not sandbox_id or (control_team_id is None and not _INSTANCE_ID.fullmatch(sandbox_id)):
+            raise ValueError("connection contains an invalid sandbox_id")
         domain = sandbox.domain if _header_text(sandbox.domain) else ""
         port_route_confirmed = _check_routing(origin, direct, sandbox_id, domain)
-        if _header_text(sandbox_id) and _header_text(domain) and _REGIONAL_DOMAIN.fullmatch(domain.lower()):
+        if _INSTANCE_ID.fullmatch(sandbox_id) and _header_text(domain) and _REGIONAL_DOMAIN.fullmatch(domain.lower()):
             port_route_confirmed = True
         missing = tuple(
             key for key, available in (
@@ -297,7 +310,8 @@ class _DataMethods(Generic[_Native]):
             _configure_envd_transports(native, origin, settings)
 
         self._binding = _Binding(
-            connection, sandbox, control_team_id, native, origin, direct, port_route_confirmed, missing, settings
+            connection, sandbox, control_team_id, native, origin, direct, port_route_confirmed, missing, settings,
+            asyncio.Lock() if self._native_type is NativeAsyncSandbox else Lock(),
         )
 
     @property
@@ -349,10 +363,7 @@ class _DataMethods(Generic[_Native]):
 
     @property
     def _native(self) -> _Native:
-        binding = self._binding
-        if binding.native is None:
-            raise DataConnectionUnavailable(binding.sandbox.sandbox_id, binding.missing)
-        return binding.native
+        return self._binding.require_native()
 
     def _file_client(self) -> _Native:
         binding = self._binding
@@ -406,7 +417,9 @@ class SandboxData(SandboxMetricsMethods, _DataMethods[NativeSandbox]):
         return self._native.pty
 
     def get_mcp_token(self) -> Optional[str]:
-        return self._native.get_mcp_token()
+        binding = self._binding
+        with binding.mcp_token_lock:
+            return binding.require_native().get_mcp_token()
 
     def is_running(self, request_timeout: Optional[float] = None) -> bool:
         return self._native.is_running(request_timeout)
@@ -432,7 +445,9 @@ class AsyncSandboxData(AsyncSandboxMetricsMethods, _DataMethods[NativeAsyncSandb
         return self._native.pty
 
     async def get_mcp_token(self) -> Optional[str]:
-        return await self._native.get_mcp_token()
+        binding = self._binding
+        async with binding.mcp_token_lock:
+            return await binding.require_native().get_mcp_token()
 
     async def is_running(self, request_timeout: Optional[float] = None) -> bool:
         return await self._native.is_running(request_timeout)
