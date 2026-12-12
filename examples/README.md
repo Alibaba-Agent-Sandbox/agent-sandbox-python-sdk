@@ -15,7 +15,7 @@
 
 `control_inventory.py` 还支持 `keys`、`volumes`、`snapshots` 和 `sandboxes`。
 
-运行 Key 示例的 RAM 身份需要该 Team 的 `sandbox:CreateApiKey`、`sandbox:DescribeApiKey`、`sandbox:UpdateApiKey`、`sandbox:ResetApiKey`、`sandbox:DeleteApiKey` 权限。新 Key 需能查询该 Team 的 Sandbox。如果中断，用打印的名称或加上 `-renamed` 的名称找到本次创建的 Key，先停用再删除。[各方法的参数和返回示例](../docs/preview-methods.md#apikey)
+运行 Key 示例的 RAM 身份需要该 Team 的 `sandbox:CreateApiKey`、`sandbox:DescribeApiKey`、`sandbox:UpdateApiKey`、`sandbox:ResetApiKey`、`sandbox:DeleteApiKey` 权限。新 Key 需能查询该 Team 的 Sandbox。如果中断，用打印的名称或加上 `-renamed` 的名称找到本次创建的 Key，先停用再删除。[各方法的参数和返回示例](../docs/api-key.md#apikey)
 
 资源查询使用阿里云 RAM 凭据。查询 Sandbox 或运行实例示例时，用 `SANDBOX_TEAM_ID` 指定团队，可从上面的 Team 列表取得 ID。如果已有该 Team 的 API Key，通过 `SANDBOX_API_KEY` 提供。只配置 RAM 凭据时，SDK 可复用该 Team 中唯一有效且能读取明文的 Key。[配置 Team API Key](../docs/configuration.md#配置-team-api-key)
 
@@ -29,4 +29,4 @@ python examples/sandbox_batch.py
 
 三个示例都在结束时释放实例，实例超时设为 180 秒。默认地域为杭州。`SANDBOX_ENDPOINT` 可指定其他地域的 POP 端点，`SANDBOX_POP_ENDPOINT` 可覆盖该值。使用官方 POP 地域端点时，SDK 自动选择同地域的实例网关。使用自定义 POP 地址时，通过 `E2B_API_URL` 指定实例网关。[命令、终端与文件接口](../docs/data.md)
 
-多规格示例需要设置 `SANDBOX_TEMPLATE_IMAGE`，指向目标地域可拉取的 Linux 镜像，并使用有权创建、查询和删除测试模板的 RAM 身份。多规格操作失败时，示例报告一次失败，并在已取得默认档 ID 时显示该 ID。[权限和失败处理](../docs/template-profiles.md)
+多规格示例需要设置 `SANDBOX_TEMPLATE_IMAGE`，指向目标地域可拉取的 Linux 镜像，并使用有权创建、查询和删除测试模板的 RAM 身份。多规格操作失败时，示例报告一次失败，并在已取得默认档 ID 时显示该 ID。[权限和失败处理](../docs/template.md#用同一个模板启动不同规格的实例)

@@ -37,7 +37,7 @@ SDK 使用运行程序的 RAM 用户或角色。若用临时 STS 凭据，在导
 }
 ```
 
-下表列出云资源操作的权限。多规格模板还可能用到查找其他规格或清理已创建模板的权限。[多规格模板的 RAM 权限](template-profiles.md#ram-权限)
+下表列出云资源操作的权限。多规格模板还可能用到查找其他规格或清理已创建模板的权限。[多规格模板的 RAM 权限](template.md#ram-权限)
 
 | 用户操作 | RAM Action | 服务声明的资源范围 |
 | --- | --- | --- |
@@ -120,17 +120,17 @@ client = AgentSandbox(
 
 同一个客户端再次使用自己创建的 Key 时，按该 Key 的 ID 查询详情，只需要 `sandbox:DescribeApiKey` 权限。新客户端会重新查找。Key 失效、停用或已轮换时，请提供可用的 Key。
 
-更新、重置或删除 Key 时，只提供 Key ID 即可直接调用相应写操作。另传 `team_id` 时，SDK 先调用 `DescribeApiKey` 核对归属，核对成功后再提交写请求。删除前先用 `client.ApiKey.update(key_id, status="inactive")` 停用，再调用 `client.ApiKey.delete(key_id)`。直接删除活动 Key 会收到 `InvalidApiKeyStatus`。[Key 的调用与返回](preview-methods.md#apikey)
+更新、重置或删除 Key 时，只提供 Key ID 即可直接调用相应写操作。另传 `team_id` 时，SDK 先调用 `DescribeApiKey` 核对归属，核对成功后再提交写请求。删除前先用 `client.ApiKey.update(key_id, status="inactive")` 停用，再调用 `client.ApiKey.delete(key_id)`。直接删除活动 Key 会收到 `InvalidApiKeyStatus`。[Key 的调用与返回](api-key.md#apikey)
 
-按真实模板 ID 启动且省略规格时，SDK 直接使用该 ID，无须模板读取权限。按 ID 选规格需要 `sandbox:GetTemplate`。如果要查找其他档，还需 `sandbox:ListTemplates`。只按名称启动时，若缺少模板读取权限，SDK 将原名交给实例服务解析。按名称选择 CPU 和内存需要 `sandbox:ListTemplates`，列表缺少目标规格时还需 `sandbox:GetTemplate`。[按模板启动的权限](template-profiles.md#ram-权限)
+按真实模板 ID 启动且省略规格时，SDK 直接使用该 ID，无须模板读取权限。按 ID 选规格需要 `sandbox:GetTemplate`。如果要查找其他档，还需 `sandbox:ListTemplates`。只按名称启动时，若缺少模板读取权限，SDK 将原名交给实例服务解析。按名称选择 CPU 和内存需要 `sandbox:ListTemplates`，列表缺少目标规格时还需 `sandbox:GetTemplate`。[按模板启动的权限](template.md#ram-权限)
 
-配置私网 TCP 访问时，Team Key 需要 `sandbox.runtime.vpc.configure` 权限。给端口分配地址还需要 `sandbox-endpoint:allocate` 权限。[四层端点](preview-methods.md#sandboxallocate_l4_endpoint)
+配置私网 TCP 访问时，Team Key 需要 `sandbox.runtime.vpc.configure` 权限。给端口分配地址还需要 `sandbox-endpoint:allocate` 权限。[四层端点](sandbox.md#sandboxallocate_l4_endpoint)
 
-模板别名、构建提交、构建状态和构建标签方法使用地域 Team Key 网关。显式提供 `api_key` 时，`api_key_team_id` 和方法的 `team_id` 都填写这个 Key 所属 Team。使用 RAM 自动读取已有 Key 时，需要上表中列出的 Team Key 查询权限。更新或删除标签只影响所选模板的构建标签。[模板方法](preview-methods.md#templateexists)
+模板别名、构建提交、构建状态和构建标签方法使用地域 Team Key 网关。显式提供 `api_key` 时，`api_key_team_id` 和方法的 `team_id` 都填写这个 Key 所属 Team。使用 RAM 自动读取已有 Key 时，需要上表中列出的 Team Key 查询权限。更新或删除标签只影响所选模板的构建标签。[模板方法](template.md#templateexists)
 
 ## 配置多规格模板
 
-创建普通模板时同时填写 CPU 和内存，就能在启动实例时选规格。使用现有的 SDK 客户端和目标 Team 的模板权限即可。[多规格模板用法和 RAM 权限](template-profiles.md)
+创建普通模板时同时填写 CPU 和内存，就能在启动实例时选规格。使用现有的 SDK 客户端和目标 Team 的模板权限即可。[多规格模板用法和 RAM 权限](template.md#用同一个模板启动不同规格的实例)
 
 ## 连接实例
 
@@ -140,7 +140,7 @@ client = AgentSandbox(
 
 对已有实例调用 `sb.connect()` 后，从 `sb` 重新获取 `commands`、`files` 或 `pty`。之前保存的子对象仍使用旧连接。若使用自定义入口，并已从服务提供方取得实例的确切地址和版本，可用已有的 `sb.result` 连接。[手动指定实例地址](data.md#手动指定实例地址)
 
-更新实例的 `network` 会替换整组网络规则，请同时传入需要保留的配置。[Sandbox 参数与返回](preview-methods.md#sandbox)
+更新实例的 `network` 会替换整组网络规则，请同时传入需要保留的配置。[Sandbox 参数与返回](sandbox.md#sandbox)
 
 ## 使用出口 VPC
 

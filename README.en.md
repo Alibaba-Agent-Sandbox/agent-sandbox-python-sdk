@@ -4,6 +4,8 @@
 
 Create an Alibaba Cloud Agent Sandbox Express instance from a template, then run commands, work with files, or open a terminal inside it. Use `client.Sandbox` for synchronous calls or `client.AsyncSandbox` for asynchronous calls.
 
+Start with the [quickstart](#create-a-sandbox-from-a-template-and-run-python), or open the [Template guide](https://github.com/Alibaba-Agent-Sandbox/agent-sandbox-python-sdk/blob/main/docs/template.md) or [Sandbox guide](https://github.com/Alibaba-Agent-Sandbox/agent-sandbox-python-sdk/blob/main/docs/sandbox.md) for method parameters and examples. The linked SDK guides are in Chinese.
+
 ## Install from source
 
 The SDK requires Python 3.10 or later. The installation commands below use Git and Bash.
@@ -21,11 +23,9 @@ The last command prints the installed version, `0.0.1rc0`.
 
 ## Create a sandbox from a template and run Python
 
-Set `SANDBOX_TEAM_ID` to your Hangzhou team ID. The example uses `base` by default. To use your own template, set `SANDBOX_TEMPLATE_ID` to the ID of a ready Linux template in your team that includes Python 3. [Create a template in Python (Chinese)](https://github.com/Alibaba-Agent-Sandbox/agent-sandbox-python-sdk/blob/main/docs/preview-methods.md#templatecreate) · [Console instructions](https://help.aliyun.com/en/agent-sandbox/console-management-custom-templates)
+Set `SANDBOX_TEAM_ID` to your Hangzhou team ID. The example uses `base` by default. To use your own template, set `SANDBOX_TEMPLATE_ID` to the ID of a ready Linux template in your team that includes Python 3. [Create a template in Python (Chinese)](https://github.com/Alibaba-Agent-Sandbox/agent-sandbox-python-sdk/blob/main/docs/template.md#templatecreate) · [Console instructions](https://help.aliyun.com/en/agent-sandbox/console-management-custom-templates)
 
 Set `SANDBOX_API_KEY` if you already have a team API key. You can also use a RAM identity with permission to find and retrieve the team's single active, unexpired key. Save the code as `hello_sandbox.py` and run `python hello_sandbox.py`. [Credentials and permissions (Chinese)](https://github.com/Alibaba-Agent-Sandbox/agent-sandbox-python-sdk/blob/main/docs/configuration.md)
-
-Set client defaults and override timeouts, proxies, retries, logging, or credentials for one call. [Per-call options (Chinese)](https://github.com/Alibaba-Agent-Sandbox/agent-sandbox-python-sdk/blob/main/docs/client-options.md#设置客户端默认值和单次覆盖)
 
 ```python
 import os
@@ -62,14 +62,16 @@ Hello from the sandbox!
 
 ## Documentation and contributing
 
-- [SDK user guide (Chinese)](https://github.com/Alibaba-Agent-Sandbox/agent-sandbox-python-sdk/blob/main/docs/README.md)
-- [Preview methods, parameters, and observed behavior (Chinese)](https://github.com/Alibaba-Agent-Sandbox/agent-sandbox-python-sdk/blob/main/docs/preview-methods.md)
-- [Credentials and permissions (Chinese)](https://github.com/Alibaba-Agent-Sandbox/agent-sandbox-python-sdk/blob/main/docs/configuration.md)
-- [Choose CPU and memory for a multi-size template (Chinese)](https://github.com/Alibaba-Agent-Sandbox/agent-sandbox-python-sdk/blob/main/docs/template-profiles.md)
-- [Commands, files, and terminals (Chinese)](https://github.com/Alibaba-Agent-Sandbox/agent-sandbox-python-sdk/blob/main/docs/data.md)
-- [Check whether a sandbox has stopped or can run commands (Chinese)](https://github.com/Alibaba-Agent-Sandbox/agent-sandbox-python-sdk/blob/main/docs/sandbox-states.md)
-- [Runnable examples (Chinese)](https://github.com/Alibaba-Agent-Sandbox/agent-sandbox-python-sdk/blob/main/examples/README.md)
-- [Report an issue](https://github.com/Alibaba-Agent-Sandbox/agent-sandbox-python-sdk/issues) · [Contributing guide](https://github.com/Alibaba-Agent-Sandbox/agent-sandbox-python-sdk/blob/main/CONTRIBUTING.md)
+[Browse all SDK guides](https://github.com/Alibaba-Agent-Sandbox/agent-sandbox-python-sdk/blob/main/docs/README.md) · [Run the examples](https://github.com/Alibaba-Agent-Sandbox/agent-sandbox-python-sdk/blob/main/examples/README.md)
+
+| Task | Guide |
+| --- | --- |
+| Create a template, check its build, or choose CPU and memory | [Templates](https://github.com/Alibaba-Agent-Sandbox/agent-sandbox-python-sdk/blob/main/docs/template.md) · [Multi-size templates](https://github.com/Alibaba-Agent-Sandbox/agent-sandbox-python-sdk/blob/main/docs/template.md#用同一个模板启动不同规格的实例) |
+| Start, reconnect to, pause, or release an instance | [Sandboxes](https://github.com/Alibaba-Agent-Sandbox/agent-sandbox-python-sdk/blob/main/docs/sandbox.md) · [States](https://github.com/Alibaba-Agent-Sandbox/agent-sandbox-python-sdk/blob/main/docs/sandbox.md#sandbox-状态) · [Snapshots](https://github.com/Alibaba-Agent-Sandbox/agent-sandbox-python-sdk/blob/main/docs/snapshot.md) |
+| Work inside an instance | [Commands](https://github.com/Alibaba-Agent-Sandbox/agent-sandbox-python-sdk/blob/main/docs/commands.md) · [Files](https://github.com/Alibaba-Agent-Sandbox/agent-sandbox-python-sdk/blob/main/docs/files.md) · [Interactive terminals](https://github.com/Alibaba-Agent-Sandbox/agent-sandbox-python-sdk/blob/main/docs/pty.md) · [Git](https://github.com/Alibaba-Agent-Sandbox/agent-sandbox-python-sdk/blob/main/docs/git.md) |
+| Set up access or investigate a failed call | [Credentials and RAM permissions](https://github.com/Alibaba-Agent-Sandbox/agent-sandbox-python-sdk/blob/main/docs/configuration.md) · [Client options](https://github.com/Alibaba-Agent-Sandbox/agent-sandbox-python-sdk/blob/main/docs/client-options.md) · [Request IDs](https://github.com/Alibaba-Agent-Sandbox/agent-sandbox-python-sdk/blob/main/docs/preview-methods.md#读取请求-id-和公共响应信息) |
+
+[Report an issue](https://github.com/Alibaba-Agent-Sandbox/agent-sandbox-python-sdk/issues) · [Contributing](https://github.com/Alibaba-Agent-Sandbox/agent-sandbox-python-sdk/blob/main/CONTRIBUTING.md)
 
 The Agent Sandbox developer tools group on DingTalk uses group number `213605001586`. [Join the group](https://qr.dingtalk.com/action/joingroup?code=v1,k1,LSusypYdoGm4U0xoz1p1QSlgoBHeoi/kgpsl4uQ8qus=&_dt_no_comment=1&origin=1) · [Group QR code](https://github.com/Alibaba-Agent-Sandbox/agent-sandbox-python-sdk/blob/main/docs/assets/dingtalk-group.jpg)
 

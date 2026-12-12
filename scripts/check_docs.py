@@ -101,7 +101,7 @@ def main():
         public_page = origin in PUBLIC_ENTRIES or origin.parts[0] == "docs"
         preview_page = public_page and version != release
         content = "\n".join(without_fences(path.read_text(encoding="utf-8")))
-        if origin == Path("docs/preview-methods.md"):
+        if origin.parts[0] == "docs":
             for table in re.findall(r"^\| 入参 \|[^\n]*(?:\n\|[^\n]*)*", content, re.MULTILINE):
                 rows = table.splitlines()
                 if rows[0] != "| 入参 | Python 类型 | 填写条件 | 含义和取值 |":

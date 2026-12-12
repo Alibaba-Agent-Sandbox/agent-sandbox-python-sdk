@@ -1,4 +1,4 @@
-"""Compare actual control parameters and public response paths in a same-version pair of guides."""
+"""Check documented resource inputs, response fields and Python data method parameters."""
 from __future__ import annotations
 
 import argparse
@@ -6,7 +6,9 @@ import ast
 import re
 from pathlib import Path
 
-from check_user_guide_parity import guide_files, normalize, python_control_methods, resources, sections
+from check_user_guide_parity import (
+    data_methods, guide_files, method_pages, method_sections, normalize, python_control_methods, resources,
+)
 
 # These declared controls have no corresponding operation/parameter on the current service.
 # Preview guide tables list inputs a user can actually send. The target edition accepts these fields.
@@ -126,10 +128,20 @@ def missing_model_fields(models, name, observed, unavailable, prefix='', chain=(
 
 def compare(python, go):
     methods = resources(python, go)
-    reference = {lang: sections(guide_files(repo)['control.md'].read_text(), methods)
-                 for lang, repo in [('python', python), ('go', go)]}
+    data, _, _ = data_methods(go)
+    reference = {}
+    for language, repo in [('python', python), ('go', go)]:
+        located = method_sections(method_pages(guide_files(repo)), methods | data.keys())
+        reference[language] = {method: block for method, (_, block) in located.items()}
     errors = []
     preview = (python / 'specs/preview-control-extensions.json').is_file()
+    split_python = (python / 'docs/sandbox.md').is_file()
+    if split_python:
+        for method, parameters in sorted(data.items()):
+            section = reference['python'].get(method, '')
+            documented = {name for name, _ in table_rows(section, '入参')}
+            if missing := parameters - documented:
+                errors.append(f'python {method} input rows missing {sorted(missing)}')
     models = model_fields(python)
     for method, (arguments, result_type) in sorted(declared(python).items()):
         py_expected = arguments - TRANSPORT
@@ -146,6 +158,8 @@ def compare(python, go):
             conditions[language] = {normalize(v): condition for v, condition in table_rows(block, '入参')
                                     if re.fullmatch(r'\w+', v)}
             documented = set(conditions[language])
+            if language == 'python' and split_python:
+                expected = expected | (arguments & TRANSPORT)
             expected = {normalize(v) for v in expected}
             missing = expected - documented
             client_options = TRANSPORT | ({'ctx'} if language == 'go' else set())
@@ -192,4 +206,4 @@ if __name__ == '__main__':
     issues = compare(args.python, args.go)
     if issues:
         raise SystemExit('\n'.join(issues))
-    print('All control parameter and response-field tables match the public models and paired guide.')
+    print('Documented control fields and checked data parameters match the public interfaces.')
