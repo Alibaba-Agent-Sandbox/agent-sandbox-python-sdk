@@ -1,8 +1,6 @@
 # 在 Sandbox 中运行命令、使用终端和传文件
 
-客户端的 `request_timeout` 可设为秒数，创建或连接时覆盖后会成为新句柄的数据默认值。对已有句柄调用 `sb.connect(request_timeout=...)`，该值只限制本次控制请求。可用 `proxy` 配置 HTTP 或 SOCKS5 代理、用 `logger` 接收日志。实例 HTTP 使用 `api_headers` 的 `User-Agent`，RPC 保留协议客户端的标识。控制面使用自己的凭据。
-
-通过标准地域地址创建或连接实例后，可以直接用 `sb.commands` 运行命令、用 `sb.files` 读写文件、用 `sb.pty` 操作终端。它们的参数和返回值沿用 E2B Python 2.51.0。无需手动填写实例内命令与文件服务（envd）的版本或令牌。[配置凭据与创建实例](README.md)
+在已经创建或连接的实例上，运行命令用 `sb.commands`，读写文件用 `sb.files`，交互终端用 `sb.pty`。使用标准地域地址时，SDK 会从实例回执取得连接信息。第一次使用时，可先按入门示例启动一个实例。[创建第一个沙箱](sandbox.md#创建实例运行命令与清理) · [命令方法](commands.md) · [文件方法](files.md) · [终端方法](pty.md)
 
 ## 在已有实例中执行命令
 
@@ -13,6 +11,8 @@ print(result.stdout, end="")
 ```
 
 异步代码使用 `sb = await client.AsyncSandbox.connect(sandbox_id, team_id=team_id)`，随后调用 `await sb.commands.run("pwd")`。重连可能恢复已暂停的实例或延长其运行时间。其他进程也可以用自己的授权凭据连接同一个实例，按实例内的路径共享文件。由实例创建方在所有进程用完后调用 `sb.kill()`。[文件、批处理和终端示例](../examples/README.md)
+
+创建或连接时指定的 `request_timeout` 会成为新句柄的数据请求默认值。在已有句柄上调用 `sb.connect(request_timeout=...)`，该值仅用于本次重连请求。可通过 `proxy` 和 `logger` 设置代理和日志。实例 HTTP 请求采用 `api_headers` 里的 `User-Agent`，RPC 使用协议客户端的标识。[客户端配置与单次覆盖](client-options.md)
 
 ## 命令与终端
 
@@ -55,7 +55,7 @@ finally:
 | 接收同步输出 | `handle.wait(on_stdout=..., on_stderr=...)` | `handle.wait(on_pty=...)` |
 | 接收异步输出 | 在 `run` 或 `connect` 时传入回调，可在 `await handle.wait()` 前收到输出 | 在 `create` 或 `connect` 时传入 `on_data`，可在等待完成前收到终端字节 |
 
-命令或终端的等待时间由 `timeout` 设置，通常默认 60 秒。异步调用还可用 `request_timeout` 限制等待第一条消息的时间。同步流式调用只用 `timeout` 控制流的时长。
+命令和终端的 `timeout` 控制输出连接的总时长，默认 60 秒。异步启动或重连时，`request_timeout` 限制从发出请求到服务确认进程 ID 的等待时间。即使进程一直没有输出，只要按时收到启动确认，后续仍可在 `timeout` 内读取输出。同步流式调用使用 `timeout` 控制流的时长。
 
 后台命令仍在运行时，可以用同一个 `sb` 调用 `sb.commands.list()`，按 `handle.pid` 找到该进程，也可以继续读写实例里的文件。
 
@@ -72,7 +72,7 @@ except FileNotFoundException as exc:
     print(str(exc))
 ```
 
-极速版支持上传文件内容，目前不支持为文件设置自定义元数据。[阿里云 E2B 兼容说明](https://help.aliyun.com/zh/agent-sandbox/e2b-compatibility-explanation)
+`files.write` 和 `files.write_files` 都接受 `metadata` 字符串字典。提供非空字典需要 envd 0.6.2 或更高版本，批量写入时同一组元数据用于每个文件。阿里云极速版目前不支持写入文件自定义元数据，使用该服务时可省略此项。[阿里云 E2B 兼容说明](https://help.aliyun.com/zh/agent-sandbox/e2b-compatibility-explanation)
 
 | Python 调用 | 用途和结果 |
 | --- | --- |
@@ -159,9 +159,28 @@ with TemporaryDirectory() as directory:
 bytearray(b'A\x00\xff\r\npreview\n')
 ```
 
-<a id="绑定已有连接"></a>
+### 为文件操作生成签名
 
-也可从 `agent_sandbox_sdk` 导入 `get_signature(path, operation, user, envd_access_token, expiration_in_seconds=None)` 为实例内的路径生成文件签名。`operation` 使用 `"read"` 或 `"write"`，`user=None` 表示空用户。返回字典中的 `signature` 是签名，`expiration` 是到期 Unix 秒数或 `None`。传入该实例自己的非空 envd 令牌，保护实例访问文件时仍须使用所需请求头。
+`get_signature(path, operation, user, envd_access_token, expiration_in_seconds=None)` 在本地生成指定路径的读写签名。`operation` 可填 `"read"` 或 `"write"`，`user=None` 使用空用户名。指定有效秒数时，返回的 `expiration` 是到期的 Unix 时间戳。下例使用演示令牌，可以直接运行。
+
+```python
+from agent_sandbox_sdk import get_signature
+
+result = get_signature("/tmp/report.txt", "read", None, "example-token")
+print(result["signature"])
+print(result["expiration"])
+```
+
+本地运行输出如下。
+
+```text
+v1_PsUEQnDSiCXHAJ+791AYo3hej5/0eDDdD8XL35zgrsI
+None
+```
+
+访问真实实例时，使用该实例的非空 envd 令牌。若只需生成可供外部请求的文件 URL，可直接调用实例的下载或上传 URL 方法。访问受保护实例的文件时，请求还需携带该实例的 `X-Access-Token`。[sb.download_url](sandbox.md#sbdownload_url) · [sb.upload_url](sandbox.md#sbupload_url)
+
+<a id="绑定已有连接"></a>
 
 ## 手动指定实例地址
 
@@ -179,16 +198,4 @@ print(data.commands.run("pwd").stdout, end="")
 
 手动连接只使用已有的实例，需释放自己创建的实例时，调用 `client.Sandbox.kill(sandbox_id, team_id=team_id)`。
 
-## 打印模板构建日志
-
-`default_build_logger(min_level=None)` 返回本机回调，默认显示 `info` 及以上级别。级别从低到高依次为 `debug`、`info`、`warn`、`error`。每条普通日志提供时间、级别和消息，调用回调后显示在标准输出。
-
-```python
-from datetime import datetime, timezone
-from agent_sandbox_sdk import LogEntry, default_build_logger
-
-log = default_build_logger(min_level="warn")
-log(LogEntry(timestamp=datetime.now(timezone.utc), level="warn", message="重试镜像拉取"))
-```
-
-要获取地域服务返回的日志，调用 `client.Template.get_build_status(template_id, build_id, team_id=team_id)`。结果的 `logs` 是文本行，`log_entries` 保留结构化记录。将其中的 `timestamp` 解析成 `datetime`，连同 `level`、`message` 传给 `LogEntry` 即可逐条显示。[模板构建状态用法](preview-methods.md)
+<a id="打印模板构建日志"></a>模板构建过程中的镜像拉取和构建步骤可在[模板构建日志](template.md#打印模板构建日志)中查看。

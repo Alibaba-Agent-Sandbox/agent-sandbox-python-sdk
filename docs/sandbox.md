@@ -1,0 +1,1054 @@
+# 创建、连接和释放沙箱
+
+用就绪模板的 ID 创建沙箱后，保存返回的实例 ID，其他进程可以用它连接同一个沙箱。用完后调用实例的终止方法释放计算资源。[选择模板](template.md) · [暂停、恢复与终止状态](#sandbox-状态)
+
+[配置凭据](configuration.md) · [读取请求 ID](preview-methods.md#读取请求-id-和公共响应信息)
+
+**创建、重连、结束实例**　[`create`](#sandboxcreate)、[`connect`](#sandboxconnect)、[`pause`](#sandboxpause)、[`kill`](#sandboxkill)
+
+**检索实例和更改配置**　[`list`](#sandboxlist)、[`get_info`](#sandboxget_info)、[`update`](#sandboxupdate)、[`append_mounts`](#sandboxappend_mounts)、[`allocate_l4_endpoint`](#sandboxallocate_l4_endpoint)
+
+**健康和访问地址**　[`is_running`](#sbis_running)、[`get_host`](#sbget_host)、[`upload_url`](#sbupload_url)、[`download_url`](#sbdownload_url)
+
+**MCP 与实例指标**　[`get_mcp_url`](#sbget_mcp_url)、[`get_mcp_token`](#sbget_mcp_token)、[`get_metrics`](#sbget_metrics)
+
+## 创建实例、运行命令与清理
+
+运行前，设置目标 Team 的 ID（`SANDBOX_TEAM_ID`）和该 Team 中已就绪的 Linux 模板 ID（`SANDBOX_TEMPLATE_ID`）。Team ID 可以向管理员获取，或用 [Team 列表](team.md#查询云资源) 查询。已有这个 Team 的 API Key 时，通过运行环境设置 `SANDBOX_API_KEY`。
+
+本例按模板 ID 启动并省略 CPU 和内存，不需要模板读取权限。仅配置 RAM 时，在 Team 中查找已有 Key 需要 `sandbox:ListApiKeys` 和 `sandbox:DescribeApiKey`。SDK 会尝试使用唯一有效且能读取完整值的 Key。找不到、找到多个或只能读到掩码时，请配置所选的 Key。[配置 Team API Key](configuration.md#配置-team-api-key)
+
+```python
+import os
+from agent_sandbox_sdk import AgentSandbox
+
+team_id = os.environ["SANDBOX_TEAM_ID"]
+api_key = os.environ.get("SANDBOX_API_KEY") or None
+client = AgentSandbox(
+    endpoint="sandbox.cn-hangzhou.aliyuncs.com",
+    api_key=api_key,
+    api_key_team_id=team_id if api_key else None,
+)
+sb = client.Sandbox.create(team_id=team_id, template_id=os.environ["SANDBOX_TEMPLATE_ID"], timeout=120)
+try:
+    print(sb.sandbox_id)
+    print(sb.commands.run("printf ready").stdout)
+finally:
+    sb.kill()
+```
+
+程序打印实例 ID 和 `ready`，最后释放实例。使用标准地域地址时，`create()` 和 `connect()` 返回的实例可以直接执行命令、读写文件和使用终端。[命令、终端和文件](data.md)
+
+支持完整暂停的实例可以用 `sb.pause()` 暂停，用 `sb.connect()` 恢复。恢复后可以继续读取原来的文件。[Sandbox 状态](#sandbox-状态)
+
+要用同一个镜像准备多个 CPU 和内存组合，可以在创建模板时设置默认规格，并在启动实例时选档。[创建多规格模板](template.md#用同一个模板启动不同规格的实例)
+
+## Sandbox
+
+### `Sandbox.create`
+
+**入参**
+
+分别用 `template_id`、`template_name`、`snapshot_id`、`snapshot_name` 选择启动来源，每次填写其中一项。
+
+| 入参 | Python 类型 | 填写条件 | 含义和取值 |
+| --- | --- | --- | --- |
+| `template_id` | `str` | 非必填 | 已就绪模板的 ID。按 ID 选规格需 `sandbox:GetTemplate`。用默认档 ID 启动默认档只查该 ID。需要查其他档时还需 `sandbox:ListTemplates`。省略规格时直接按填写的 ID 启动 |
+| `team_id` | `str` | 必填 | Team ID |
+| `template_name` | `str` | 非必填 | 普通模板名称或 `名称:构建标签`。按受管多规格模板的公开名称选档需要模板列表权限。按名指定规格且列表缺少 CPU 或内存时还需读取详情 |
+| `snapshot_id` | `str` | 非必填 | 快照 UUID，由当前 Team 的实例服务解析 |
+| `snapshot_name` | `str` | 非必填 | 使用 `TeamName/name[:tag]` 选择快照 |
+| `cpu` | `int` 或 `float` | 非必填 | 本次实例的 vCPU 核数，正整数或表示整核的浮点数。与 `memory_size` 同时填写或同时省略，只填一项会抛出 `ValueError` |
+| `memory_size` | `int` | 非必填 | 本次实例的内存（MB），1 至 2,147,483,647。与 `cpu` 同时填写时须匹配模板的同一档。按快照创建时两项都应省略 |
+| `timeout` | `int` | 非必填 | 实例运行时限，0 至 604800 秒。显式的 0 和小于 60 的秒数均按原值提交 |
+| `on_timeout` | `'kill' / 'pause' / 'pause_filesystem'` | 非必填 | 到期动作。`"kill"` 终止实例，`"pause"` 请求完整暂停，`"pause_filesystem"` 请求只保存文件系统。实际暂停和恢复方式取决于服务和模板。 |
+| `auto_pause_memory` | `bool` | 非必填 | 显式指定到期暂停时是否保存内存。传 `on_timeout="pause"` 并省略此项时使用服务默认行为。`on_timeout="pause_filesystem"` 会请求 `False`，与显式的 `True` 冲突。 |
+| `auto_resume` | `bool` | 非必填 | 省略时不发送此项。设为 `True` 允许访问已暂停的实例时自动恢复。杭州服务在单独传 `True` 或同时传 `on_timeout="kill"` 时返回 HTTP 400，异常中可读请求 ID。使用自动恢复时请配置暂停类到期动作。 |
+| `metadata` | `dict[str, str]` | 非必填 | 字符串键值对。可传现网的 `fc.sandbox.storage.*` 挂载配置、`fc.sandbox.auth.role`、`layerTemplateMounts` 及调用方的 `abx:profile-*` 值 |
+| `mcp` | `dict[str, Any]` | 非必填 | 传入 MCP 服务配置的 JSON 对象，保留键名、嵌套值和显式空对象。MCP 网关进程与访问令牌由所选模板或应用准备。 |
+| `secure` | `bool` | 非必填 | 是否要求 envd 实例令牌，默认 `True`。业务端口访问由网络策略控制 |
+| `layer_template_mounts` | `list[LayerTemplateMountOptions]` | 非必填 | 每项填写实例内的 `mount_dir` 和 `layer_templates=[{"layer_template_id": layer_id}]` |
+| `env_vars` | `dict[str, str]` | 非必填 | 实例环境变量 |
+| `network` | `SandboxNetworkCreateConfig` | 非必填 | `allow_public_traffic=False` 可禁止匿名访问业务端口。杭州实测，只传 `https_ports` 时创建返回 400，同时明确填写 `allow_internet_access` 和 `allow_public_traffic` 后创建返回 201。SDK 按原值提交，实际转发协议取决于部署 |
+| `iam` | `SandboxIdentityConfig` | 非必填 | 工作负载身份。可提交具名 `tokens`，也可通过 `managed_identity` 配置托管身份 |
+| `ingress_vpc_config` | `VpcConfig` | 非必填 | 入站 VPC、交换机和安全组，须先开通入站 VPC |
+| `egress_vpc_config` | `VpcConfig` | 非必填 | 同地域的出口 VPC、交换机和安全组 |
+| `volume_mounts` | `list[SandboxVolumeMountOptions]` | 非必填 | 从模板创建时按卷名和实例内的绝对路径挂载。规范化后各挂载位置必须不同，不能取 `/`、`/bin`、`/opt`、`/var`、`/dev`，也不能含以点开头的目录名 |
+| `sandbox_id` | `str` | 非必填 | 使用获准的自定义实例 ID |
+| `request_timeout` | `float / None` | 非必填 | 本次请求的超时秒数 |
+| `api_headers` | `dict[str, str] / None` | 非必填 | 附加请求头 |
+| `envd_url` | `str` | 非必填 | 该实例用于健康检查、文件 HTTP 和 RPC 的 envd 地址 |
+| `envd_direct_url` | `str` | 非必填 | 生成上传和下载链接所用的外部实例地址 |
+| `envd_version` | `str` | 非必填 | 该实例运行的 envd 版本 |
+| `proxy` | `str` | 非必填 | 用于本次控制请求及新实例句柄的 HTTP 或 SOCKS5 代理 URL |
+| `logger` | `logging.Logger` | 非必填 | 接收控制和实例请求的日志 |
+
+配置字典中带 `*` 的键在传入该字典时必填。
+
+| 配置类型 | 字段与类型 |
+| --- | --- |
+| `SandboxNetworkCreateConfig` | `https_ports: list[int]`、`allow_internet_access: bool`、`allow_public_traffic: bool`、`allow_out: list[str]`、`deny_out: list[str]`、`mask_request_host: str`、`rules: dict[str, list[HttpHeaderRuleOptions]]`、`egress_proxy: SandboxEgressProxyOptions / None` |
+| `SandboxEgressProxyOptions` | `address: str`、`username: str`、`password: str`。发给实例网关的 SOCKS5 代理配置。杭州拒绝非空配置，返回 HTTP 400。 |
+| `HttpHeaderRuleOptions` | `transform: HttpHeaderTransformConfig`（非必填）。可省略 transform，也可传入空规则 `{}` 或空转换 `{"transform": {}}`。同一主机的多条规则按输入顺序发送，服务决定是否接受。 |
+| `HttpHeaderTransformConfig` | `tls_skip_verify: bool`、`headers: dict[str, str]`、`header_value_replacements: list[HeaderValueReplacementOptions]`（均非必填），可以传入空对象。 |
+| `HeaderValueReplacementOptions` | `placeholder*: str`、`value*: str` |
+| `SandboxIdentityConfig` | `managed_identity: ManagedIdentityConfig`、`tokens: dict[str, SandboxIamTokenOptions]` |
+| `SandboxIamTokenOptions` | `audience*: str`、`token_type*: str`。按所需令牌名称填写，例如 `{"work": {"audience": "service.example", "token_type": "JWT-SVID"}}`。 |
+| `ManagedIdentityConfig` | `name*: str`、`session_policy: dict[str, Any]`、`role_domains: list[str]`、`fail_strategy: 'block' / 'allow'`、`oauth: OAuthConfig` |
+| `OAuthConfig` | `m2m: list[OAuthProviderOptions]`、`user_federation: list[OAuthProviderOptions]`、`jwt: str`、`user_id: str`、`authorization_state: str`、`callback_url: str` |
+| `OAuthProviderOptions` | `provider*: str`。仅 `m2m` 可另外填写 `scopes: list[str]`、`custom_parameters: dict[str, Any]`。在 `user_federation` 中只填 `provider`。 |
+| `VpcConfig` | `vpc_id: str`、`security_group_id: str`、`v_switch_ids: list[str]` |
+| `SandboxVolumeMountOptions` | `name*: str`、`path*: str` |
+
+
+应用 OAuth 的 `m2m` 按提供商配置，可传 `scopes` 和 `custom_parameters`。用户委托的 `user_federation` 按提供商名称引用，在访问目标的 `network.rules` 请求头里填写 `${fc.sandbox.identity.oauth.userFederation:提供商名}`。按用户标识配置时在 `user_id` 和 `jwt` 中选一项。授权回调同时提供 `authorization_state` 和 `callback_url`。
+
+可在 `network["rules"]` 提交服务身份规则 `@fc.sandbox.identity`，并保留规则里的原始请求头名称。指定 `tls_skip_verify` 时，主机键须带端口，如 `example.com:443`。
+
+**出参**　同步返回 `Sandbox`，异步返回 `AsyncSandbox`。
+
+<a id="控制返回对象"></a>
+<a id="preview-control-metadata"></a>
+<a id="preview-control-sandbox-network"></a>
+<a id="preview-control-sandbox-connection"></a>
+
+| 出参字段 | Python 类型 | 返回情况 | 含义 |
+| --- | --- | --- | --- |
+| `sb.sandbox_id` | `str` | 必返 | 实例 ID。 |
+| `sb.team_id` | `str` | 必返 | 本次创建或连接指定的 Team ID。 |
+| `sb.sandbox_domain` | `str` | 必返 | 实例流量入口使用的基础域名。 |
+| `sb.traffic_access_token` | `str` 或 `None` | 必返 | 访问受保护业务端口的令牌。未提供时为 `None`。 |
+| `sb.envd_api_url` | `str` | 有实例服务地址时可读 | 命令、文件和终端服务地址。 |
+| `sb.envd_direct_url` | `str` | 有直连地址时可读 | 供外部客户端使用文件 URL 的实例专属地址。 |
+| `sb.commands` | `Commands` 或 `AsyncCommands` | 数据连接可用时可读 | 命令操作。 |
+| `sb.files` | `Filesystem` 或 `AsyncFilesystem` | 数据连接可用时可读 | 文件操作。 |
+| `sb.pty` | `Pty` 或 `AsyncPty` | 数据连接可用时可读 | 交互式终端操作。 |
+| `sb.result` | `SandboxConnectionResult` | 必返 | 本次创建或连接的结果。 |
+| `sb.result.code` | `str` 或 `None` | 未返回时为 `None` | 业务结果码。 |
+| `sb.result.message` | `str` 或 `None` | 未返回时为 `None` | 业务结果说明。 |
+| `sb.result.request_id` | `str` 或 `None` | 未返回时为 `None` | 请求 ID。正文省略时取响应头。 |
+| `sb.result.sandbox` | `SandboxConnectionInfo` | 必返 | 实例及其连接信息。 |
+| `sb.result.api_metadata` | `ApiMetadata` | 必返 | 本次请求的响应信息。 |
+| `sb.result.api_metadata.status_code` | `int` | 必返 | HTTP 响应状态码。 |
+| `sb.result.api_metadata.headers` | `dict[str, str]` | 必返 | 响应头，可为空。认证和令牌相关的头已过滤。 |
+| `sb.result.api_metadata.request_id` | `str` | 可缺 | 请求 ID。 |
+| `sb.result.api_metadata.envelope_fields` | `Mapping[str, Any]` | 必返 | 空映射。 |
+| `sb.result.extra_fields` | `dict[str, Any]` | 必返 | 服务返回的其他字段，可为空字典。 |
+
+`s = sb.result.sandbox`。
+
+| 出参字段 | Python 类型 | 返回情况 | 含义 |
+| --- | --- | --- | --- |
+| `s.sandbox_id` | `str` | 必返 | 实例 ID。 |
+| `s.state` | `str` | 可缺 | 实例状态。 |
+| `s.team_id` | `str` | 可缺 | 实例所属的 Team ID。 |
+| `s.template_id` | `str` | 可缺 | 从多规格模板直接启动且来源已确认时返回默认档 ID。其他实例沿用服务返回的标识，可能是 `base` 等别名。 |
+| `s.template_name` | `str` | 多规格来源已确认时返回 | 创建模板时填写的公开名称。 |
+| `s.snapshot_id` | `str` | 可缺 | 服务返回的源快照 ID。 |
+| `s.started_at` | `str` | 可缺 | 启动时间。 |
+| `s.end_at` | `str` | 可缺 | 预计到期时间。 |
+| `s.created_at` | `str` | 始终为 `UNSET` | 创建时间。 |
+| `s.updated_at` | `str` | 始终为 `UNSET` | 最后更新时间。 |
+| `s.cpu` | `int`（类型注解为 `float`） | 可缺 | 分配的 vCPU 核数。 |
+| `s.memory_size` | `int` | 原值可精确换算为 32 位整数 MB 时返回 | 内存容量，单位 MB。 |
+| `s.disk_size` | `int` | 原值可精确换算为 32 位整数 MB 时返回 | 磁盘容量，单位 MB。 |
+| `s.metadata` | `dict[str, str]` | 可缺 | 自定义元数据，键和值均为字符串。 |
+| `s.network` | `SandboxNetworkInfo` | 可缺 | 实例网络设置。 |
+| `s.network.allow_public_traffic` | `bool` | 可缺 | 是否允许匿名访问实例的公网业务端口。 |
+| `s.network.mask_request_host` | `str` | 可缺 | 转发到实例时使用的 Host 模板。 |
+| `s.network.allow_internet_access` | `bool / None` | 可缺 | 服务返回的出网开关。显式 null 读作 `None`，字段省略读作 `UNSET`。 |
+| `s.network.allow_out` | `list[str]` | 可缺 | 允许出站访问的目标列表。 |
+| `s.network.deny_out` | `list[str]` | 可缺 | 禁止出站访问的目标列表。 |
+| `s.network.rules` | `dict[str, list[dict[str, Any]]] / None` | 可缺 | 服务返回的目标主机及相应请求头规则。省略为 `UNSET`，显式空值为 `None`。 |
+| `s.network.https_ports` | `list[int] / None` | 可缺 | 回包中的 HTTPS 端口列表。 |
+| `s.network.egress_proxy` | `SandboxNetworkInfoEgressProxy / None` | 可缺 | 回包中的出站代理信息。 |
+| `s.network.egress_proxy.address` | `str / None` | 可缺 | 回包中的代理地址。 |
+| `s.network.egress_proxy.username` | `str / None` | 可缺 | 回包中的代理用户名。 |
+| `s.resource_tags` | `list[ResourceTagInfo]` | 始终为 `UNSET` | 云资源标签。 |
+| `s.on_timeout` | `str` | 可缺 | 达到超时限制时执行的操作，如 `kill`（终止）或 `pause`（暂停）。 |
+| `s.auto_resume` | `bool` | 可缺 | 是否允许访问流量自动恢复已完整暂停的实例。 |
+| `s.pause_mode` | `str` | 始终为 `UNSET` | 最近一次暂停保存的内容。 |
+| `s.timeout` | `int` | 始终为 `UNSET` | 实例总超时时长，单位秒。 |
+| `s.idle_timeout` | `int` | 始终为 `UNSET` | 空闲超时，单位秒。 |
+| `s.paused_retention` | `int` | 始终为 `UNSET` | 暂停后的保留时长，单位秒。 |
+| `s.domain` | `str` | 必返 | 实例流量入口的基础域名。 |
+| `s.access_token` | `str` | 启用 envd 认证时必返 | 用于命令、文件与终端服务的实例令牌。 |
+| `s.traffic_access_token` | `str` | 可缺 | 用于受保护业务端口的流量令牌。 |
+| `s.extra_fields` | `dict[str, Any]` | 必返 | 含服务版本 `envdVersion`，也可含 `accountID`、`userID`、`secure`、`clientID`、`alias`、`memoryMB`、`diskSizeMB`。容量原值单位为 MiB。 |
+
+实例及嵌套的网络对象也可读取 `api_metadata`（同一次响应）和 `extra_fields`（附加字段）。
+
+**调用**
+
+```python
+sb = client.Sandbox.create(team_id=team_id, template_id=template_id, timeout=120)
+print({"sandbox_id": sb.sandbox_id, "template_id": sb.result.sandbox.template_id})
+```
+
+**实际输出**
+
+```text
+{'sandbox_id': '<sandbox-id>', 'template_id': '<template-reference>'}
+```
+
+### `Sandbox.list`
+
+**入参**
+
+| 入参 | Python 类型 | 填写条件 | 含义和取值 |
+| --- | --- | --- | --- |
+| `team_id` | `str` | 必填 | Team ID |
+| `template_id` | `str` | 非必填 | 固定规格模板 ID 或多规格模板任一档 ID，返回从该模板直接启动的可见实例。本页为空时仍可有下一页。多规格模板缺少成员 ID 时，取页抛出 `TemplateOperationError`。无法确认某台候选实例的来源时，取页抛出 `PreviewUnsupportedError` |
+| `template_name` | `str` | 非必填 | 精确模板名，区分大小写。与 `template_id` 只选一项。普通云模板名通过 RAM 查询实例记录，模板已删除时仍可能查到历史实例。受管多规格模板也支持公开名。 |
+| `resource_tags` | `list[ResourceTagOptions]` | 非必填 | 按云资源标签筛选。每项传 `tag_key` 和 `tag_value`（均为字符串）。可与状态、模板名或模板 ID 同传。本版无法同时按实例元数据和资源标签筛选。 |
+| `next_token` | `str / None` | 非必填 | 上一页的续页标记，查第一页时省略 |
+| `max_results` | `int` | 非必填 | 服务默认 `20`，范围 1 至 100 |
+| `metadata` | `dict[str, str]` | 非必填 | 按实例元数据键值筛选。续页沿用相同条件 |
+| `state` | `list[str]` | 非必填 | 实例网关使用服务缺省范围。按云模板名或资源标签查询时默认选择 running、paused。查历史终态请显式传 ["terminated"] |
+| `order` | `'asc' / 'desc'` | 非必填 | 请求的排序方向。杭州服务接受这个字段，实测没有改变结果顺序。 |
+| `started_after` | `datetime / str` | 非必填 | 起始时间。可传带时区的时间或 ISO 8601 字符串。未带时区的 `datetime` 按本机时区解释。杭州服务接受这个字段，实测仍返回指定时间以前的记录。 |
+| `request_timeout` | `float / None` | 非必填 | 本次请求的超时秒数 |
+| `api_headers` | `dict[str, str] / None` | 非必填 | 附加请求头 |
+
+
+按普通云模板名或资源标签查询使用 RAM 签名的区域 POP。云端精确名称优先。如果历史物理模板名与后来受管模板的公开名重名，命中的物理模板页只包含该云名称的实例。首个 POP 页为空且可读取模板时，SDK 会查找同名的受管多规格模板，按已确认的物理 ID 汇总成员。若同时指定非空的实例元数据，SDK 会先用 RAM 确认当前 Team 的唯一模板 ID，再用 Team Key 分页。找不到或重名会报错。游标用于同一组筛选条件。
+
+按 `template_id` 查询已删除模板的历史实例时，填写原物理 ID 和 `state=["terminated"]`。模板详情返回 `TemplateNotFound` 且未设置非空 `metadata` 时，SDK 用 RAM 签名按该 ID 查询实例。可用 `pages.last_metadata.request_id` 读取实例列表的请求 ID。仍可读取的多规格模板继续按已确认的成员匹配。
+
+**出参**　同步返回 `CloudPaginator[SandboxInfo, SandboxPage]`，异步返回 `AsyncCloudPaginator[SandboxInfo, SandboxPage]`。
+
+<a id="preview-control-pages"></a>
+<a id="return-paginator"></a>
+<a id="preview-control-page-sandbox"></a>
+
+| 出参字段 | Python 类型 | 返回情况 | 含义 |
+| --- | --- | --- | --- |
+| `pages.has_next` | `bool` | 初始为 `True` | 能继续取页时为 `True`。读完最后一页或发现分页格式错误时为 `False`。 |
+| `pages.query` | `dict` | 必返 | 原始查询的副本，保存 Team、已传的业务筛选、页大小和初始游标。修改副本不会改变下一页查询。 |
+| `pages.limit` | `int` | 可缺 | 调用时指定的 max_results，省略时为 UNSET。 |
+| `pages.next_token` | `str` 或 `None` | 可能为 `None` | 初始为传入的游标，省略时为 `None`。成功取页后是下一页的游标，读完为 `None`。 |
+| `pages.last_result` | `SandboxPage` 或 `UNSET` | 取得首个响应前为 `UNSET` | 最近收到的整页结果。 |
+| `pages.last_metadata` | `ApiMetadata` 或 `UNSET` | 取得首个响应前为 `UNSET` | 最近一页的响应信息，即 `last_result.api_metadata`。 |
+| `pages.pagination_error` | `PaginationContractError` 或 `None` | 初始为 `None` | 页中缺少条目列表或重复返回同一游标时保存的异常，`next_items()` 同时抛出该异常。 |
+| `pages.pagination_error.message` | `str` | 发生分页错误时 | 错误说明。 |
+| `pages.pagination_error.details` | `dict` | 发生分页错误时 | 空字典。 |
+| `pages.pagination_error.last_result` | `SandboxPage` | 发生分页错误时 | 发生错误的那一页。 |
+
+调用 `pages.next_items()`（异步加 `await`）返回 `list[SandboxInfo]`，本页无匹配项时为 `[]`。`page = pages.last_result`。
+
+| 出参字段 | Python 类型 | 返回情况 | 含义 |
+| --- | --- | --- | --- |
+| `page.code` | `str` 或 `None` | POP 可返回 | 原生 POP 的业务结果码。实例网关页为 `None`。 |
+| `page.message` | `str` 或 `None` | POP 可返回 | 原生 POP 的业务结果说明。实例网关页为 `None`。 |
+| `page.request_id` | `str` 或 `None` | 未返回时为 `None` | 请求 ID。正文省略时取响应头。 |
+| `page.sandboxes` | `list[SandboxInfo]` | 必返 | 本页条目列表，可以为空。 |
+| `page.max_results` | `int` | 按模板 ID 或使用 POP 查询时可返回 | 本页大小。初始传参可读 `pages.limit`。 |
+| `page.next_token` | `str / None` | 可缺 | 非空游标可用于续页。空字符串、null 和省略都表示本次查询结束。 |
+| `page.api_metadata` | `ApiMetadata` | 必返 | 本次实例列表请求的响应信息。 |
+| `page.api_metadata.status_code` | `int` | 必返 | HTTP 响应状态码。 |
+| `page.api_metadata.headers` | `dict[str, str]` | 必返 | 响应头，可为空。认证和令牌相关的头已过滤。 |
+| `page.api_metadata.request_id` | `str` | 可缺 | 请求 ID。 |
+| `page.api_metadata.envelope_fields` | `Mapping[str, Any]` | 必返 | 原生 POP 返回时可含 success、httpStatusCode 等响应信封字段。 |
+| `page.extra_fields` | `dict[str, Any]` | 必返 | 服务返回的其他字段，可为空字典。 |
+
+`item` 为本页列表中的一个 `SandboxInfo`。
+
+| 出参字段 | Python 类型 | 返回情况 | 含义 |
+| --- | --- | --- | --- |
+| `item.sandbox_id` | `str` | 必返 | 实例 ID。 |
+| `item.state` | `str` | 可缺 | 实例网关返回实例状态。原生 POP 省略该字段时为 `UNSET`。显式查询终态时可返回 `terminated`。 |
+| `item.team_id` | `str` | 可缺 | 实例所属的 Team ID。 |
+| `item.template_id` | `str` | 可缺 | 实例服务返回的模板标识。普通 POP 查询返回物理模板 ID，实例网关有时只返回模板名称。指定模板 ID 筛选并确认匹配后，返回所查模板的 ID（多规格时为默认档 ID）。 |
+| `item.template_name` | `str` | 可缺 | 模板名称。 |
+| `item.snapshot_id` | `str` | 可缺 | 服务返回的源快照 ID。 |
+| `item.sandbox_domain` | `str / None` | 可缺 | 服务在该次实例回包中提供的域名。 |
+| `item.started_at` | `str` | 可缺 | 启动时间。 |
+| `item.end_at` | `str` | 可缺 | 预计到期时间。 |
+| `item.created_at` | `str` | POP 返回时可读 | 创建时间。 |
+| `item.updated_at` | `str` | POP 返回时可读 | 最后更新时间。 |
+| `item.cpu` | `int`（类型注解为 `float`） | 可缺 | 分配的 vCPU 核数。 |
+| `item.memory_size` | `int` | 可缺 | POP 的内存容量以 MB 为单位。实例网关的 MiB 值可精确换算为 32 位整数 MB 时才返回。 |
+| `item.disk_size` | `int` | 可缺 | POP 的磁盘容量以 MB 为单位。实例网关的 MiB 值可精确换算为 32 位整数 MB 时才返回。 |
+| `item.metadata` | `dict[str, str]` | 可缺 | 自定义元数据，键和值均为字符串。 |
+| `item.volume_mounts` | `list[SandboxVolumeMountInfo]` | 可缺 | 实例当前挂载的卷。服务省略时为 `UNSET`，返回空数组时为 `[]`。 |
+| `item.volume_mounts[i].name` | `str` | 每项必返 | 卷名称。 |
+| `item.volume_mounts[i].path` | `str` | 每项必返 | 实例内的挂载目录。 |
+| `item.network` | `SandboxNetworkInfo` | 可缺 | 实例网络设置。 |
+| `item.network.allow_public_traffic` | `bool` | 可缺 | 是否允许匿名访问实例的公网业务端口。 |
+| `item.network.mask_request_host` | `str` | 可缺 | 转发到实例时使用的 Host 模板。 |
+| `item.network.allow_internet_access` | `bool / None` | 可缺 | 服务返回的出网开关。显式 null 读作 `None`，字段省略读作 `UNSET`。 |
+| `item.network.allow_out` | `list[str]` | 可缺 | 允许出站访问的目标列表。 |
+| `item.network.deny_out` | `list[str]` | 可缺 | 禁止出站访问的目标列表。 |
+| `item.network.rules` | `dict[str, list[dict[str, Any]]] / None` | 可缺 | 服务返回的目标主机及相应请求头规则。省略为 `UNSET`，显式空值为 `None`。 |
+| `item.network.https_ports` | `list[int] / None` | 可缺 | 回包中的 HTTPS 端口列表。 |
+| `item.network.egress_proxy` | `SandboxNetworkInfoEgressProxy / None` | 可缺 | 回包中的出站代理信息。 |
+| `item.network.egress_proxy.address` | `str / None` | 可缺 | 回包中的代理地址。 |
+| `item.network.egress_proxy.username` | `str / None` | 可缺 | 回包中的代理用户名。 |
+| `item.resource_tags` | `list[ResourceTagInfo]` | POP 返回时可读 | 实例的云资源标签。 |
+| `item.resource_tags[i].tag_key` | `str` | 含条目时必返 | 标签键。 |
+| `item.resource_tags[i].tag_value` | `str` | 含条目时必返 | 标签值。 |
+| `item.on_timeout` | `str` | 可缺 | 达到超时限制时执行的操作，如 `kill`（终止）或 `pause`（暂停）。 |
+| `item.auto_resume` | `bool` | 可缺 | 是否允许访问流量自动恢复已完整暂停的实例。 |
+| `item.pause_mode` | `str` | POP 返回时可读 | 最近一次暂停保存的内容。 |
+| `item.timeout` | `int` | POP 返回时可读 | 实例总超时时长，单位秒。 |
+| `item.idle_timeout` | `int` | POP 返回时可读 | 空闲超时，单位秒。 |
+| `item.paused_retention` | `int` | POP 返回时可读 | 暂停后的保留时长，单位秒。 |
+| `item.extra_fields` | `dict[str, Any]` | 必返 | 按服务回包保留 `accountID`、`userID`、`sandboxIdleTimeoutInSeconds`、`secure`、`clientID`、`alias`、`envdVersion`、`memoryMB`、`diskSizeMB`。实例网关的容量原值单位为 MiB。POP 还可能返回 `teamName`、`resourceGroupID` 和 `autoPause`。 |
+
+本页的条目和嵌套对象也可读取 `api_metadata`（同一页的响应信息）和 `extra_fields`（附加字段）。
+
+本次 HTTP 状态码和请求 ID 分别读取 `pages.last_metadata.status_code`、`pages.last_metadata.request_id`。先调用 `pages.next_items()` 读取该页。
+
+**调用**
+
+```python
+items = client.Sandbox.list(team_id=team_id, max_results=2).next_items()
+print([{"sandbox_id": s.sandbox_id, "state": s.state} for s in items])
+```
+
+**实际输出**
+
+```text
+[{'sandbox_id': '<sandbox-id-1>', 'state': 'running'}, {'sandbox_id': '<sandbox-id-2>', 'state': 'terminated'}]
+```
+
+### `Sandbox.get_info`
+
+**入参**
+
+| 入参 | Python 类型 | 填写条件 | 含义和取值 |
+| --- | --- | --- | --- |
+| `sandbox_id` | `str` | 必填 | 实例 ID |
+| `team_id` | `str` | 必填 | Team ID |
+| `request_timeout` | `float / None` | 非必填 | 本次请求的超时秒数 |
+| `api_headers` | `dict[str, str] / None` | 非必填 | 附加请求头 |
+
+**出参**　`SandboxInfo`。
+
+<a id="sandbox-详情与分页结果"></a>
+<a id="preview-control-sandbox-info"></a>
+
+| 出参字段 | Python 类型 | 返回情况 | 含义 |
+| --- | --- | --- | --- |
+| `info.sandbox_id` | `str` | 必返 | 实例 ID。 |
+| `info.state` | `str` | 必返 | 实例状态。可返回 `running`、`paused`、`snapshotting`、`snapshot_failed`。终止实例的详情查询返回 404。 |
+| `info.team_id` | `str` | 可缺 | 实例所属的 Team ID。 |
+| `info.template_id` | `str` | 可缺 | 实例服务返回的模板标识，可能是模板名称。 |
+| `info.template_name` | `str` | 可缺 | 模板名称。 |
+| `info.snapshot_id` | `str` | 可缺 | 服务返回的源快照 ID。 |
+| `info.sandbox_domain` | `str / None` | 可缺 | 服务在该次实例回包中提供的域名。 |
+| `info.started_at` | `str` | 可缺 | 启动时间。 |
+| `info.end_at` | `str` | 可缺 | 预计到期时间。 |
+| `info.created_at` | `str` | 始终为 `UNSET` | 创建时间。 |
+| `info.updated_at` | `str` | 始终为 `UNSET` | 最后更新时间。 |
+| `info.cpu` | `int`（类型注解为 `float`） | 可缺 | 分配的 vCPU 核数。 |
+| `info.memory_size` | `int` | 原值可精确换算为 32 位整数 MB 时返回 | 内存容量，单位 MB。 |
+| `info.disk_size` | `int` | 原值可精确换算为 32 位整数 MB 时返回 | 磁盘容量，单位 MB。 |
+| `info.metadata` | `dict[str, str]` | 可缺 | 自定义元数据，键和值均为字符串。 |
+| `info.volume_mounts` | `list[SandboxVolumeMountInfo]` | 可缺 | 实例当前挂载的卷。服务省略时为 `UNSET`，返回空数组时为 `[]`。 |
+| `info.volume_mounts[i].name` | `str` | 每项必返 | 卷名称。 |
+| `info.volume_mounts[i].path` | `str` | 每项必返 | 实例内的挂载目录。 |
+| `info.network` | `SandboxNetworkInfo` | 可缺 | 实例网络设置。 |
+| `info.network.allow_public_traffic` | `bool` | 可缺 | 是否允许匿名访问实例的公网业务端口。 |
+| `info.network.mask_request_host` | `str` | 可缺 | 转发到实例时使用的 Host 模板。 |
+| `info.network.allow_internet_access` | `bool / None` | 可缺 | 服务返回的出网开关。显式 null 读作 `None`，字段省略读作 `UNSET`。 |
+| `info.network.allow_out` | `list[str]` | 可缺 | 允许出站访问的目标列表。 |
+| `info.network.deny_out` | `list[str]` | 可缺 | 禁止出站访问的目标列表。 |
+| `info.resource_tags` | `list[ResourceTagInfo]` | 始终为 `UNSET` | 云资源标签。 |
+| `info.on_timeout` | `str` | 可缺 | 达到超时限制时执行的操作，如 `kill`（终止）或 `pause`（暂停）。 |
+| `info.auto_resume` | `bool` | 可缺 | 是否允许访问流量自动恢复已完整暂停的实例。 |
+| `info.pause_mode` | `str` | 始终为 `UNSET` | 最近一次暂停保存的内容。 |
+| `info.timeout` | `int` | 始终为 `UNSET` | 实例总超时时长，单位秒。 |
+| `info.idle_timeout` | `int` | 始终为 `UNSET` | 空闲超时，单位秒。 |
+| `info.paused_retention` | `int` | 始终为 `UNSET` | 暂停后的保留时长，单位秒。 |
+| `info.api_metadata` | `ApiMetadata` | 必返 | 本次请求的响应信息。 |
+| `info.api_metadata.status_code` | `int` | 必返 | HTTP 响应状态码。 |
+| `info.api_metadata.headers` | `dict[str, str]` | 必返 | 响应头，可为空。认证和令牌相关的头已过滤。 |
+| `info.api_metadata.request_id` | `str` | 可缺 | 请求 ID。 |
+| `info.api_metadata.envelope_fields` | `Mapping[str, Any]` | 必返 | 空映射。 |
+| `info.network.rules` | `dict` 或 `None` | 可缺 | 返回的目标主机、请求头转换和规则内容 |
+| `info.network.https_ports` | `list[int] / None` | 可缺 | 回包中的 HTTPS 端口列表。 |
+| `info.network.egress_proxy` | `SandboxNetworkInfoEgressProxy / None` | 可缺 | 回包中的出站代理信息。 |
+| `info.network.egress_proxy.address` | `str / None` | 可缺 | 回包中的代理地址。 |
+| `info.network.egress_proxy.username` | `str / None` | 可缺 | 回包中的代理用户名。 |
+| `info.extra_fields["envdAccessToken"]` | `str` | 可缺 | 服务实际返回的该实例 envd 令牌 |
+| `info.extra_fields` | `dict[str, Any]` | 必返 | 按服务回包保留 `accountID`、`userID`、`sandboxIdleTimeoutInSeconds`、`secure`、`clientID`、`alias`、`envdVersion`、`memoryMB`、`diskSizeMB`。容量原值单位为 MiB。 |
+
+**按实例 ID 查询**
+
+本次 HTTP 状态码和请求 ID 分别读取 `info.api_metadata.status_code`、`info.api_metadata.request_id`。
+
+**调用**
+
+```python
+info = client.Sandbox.get_info(sandbox_id, team_id=team_id)
+print(type(info).__name__, {
+    "state": info.state,
+    "cpu": info.cpu,
+    "memory_size": info.memory_size,
+    "disk_size": info.disk_size,
+    "same_id": info.sandbox_id == sandbox_id,
+})
+```
+
+**实际输出**
+
+```text
+SandboxInfo {'state': 'running', 'cpu': 2, 'memory_size': UNSET, 'disk_size': UNSET, 'same_id': True}
+```
+
+**在已连接的实例上查询**
+
+```python
+info = sb.get_info()
+print({"response_type": type(info).__name__,
+       "state": info.state, "cpu": info.cpu, "memory_size": info.memory_size,
+       "disk_size": info.disk_size, "team_id": info.team_id})
+```
+
+**实际输出**
+
+```text
+{'response_type': 'SandboxInfo', 'state': 'running', 'cpu': 2, 'memory_size': UNSET, 'disk_size': UNSET, 'team_id': UNSET}
+```
+
+### `Sandbox.update`
+
+**入参**
+
+每次调用可修改 `timeout` 或 `network` 中的一项。
+
+| 入参 | Python 类型 | 填写条件 | 含义和取值 |
+| --- | --- | --- | --- |
+| `sandbox_id` | `str` | 必填 | 实例 ID |
+| `team_id` | `str` | 必填 | Team ID |
+| `timeout` | `int` | 非必填 | 实例运行时限，1 至 604740 秒，按原值提交 |
+| `network` | `SandboxNetworkUpdateOptions` | 非必填 | 完整的网络策略，包含本次要保留的所有规则。可通过 `{"https_ports": [32131]}` 提交端口列表，杭州的运行中实例更新返回 204 |
+| `request_timeout` | `float / None` | 非必填 | 本次请求的超时秒数 |
+| `api_headers` | `dict[str, str] / None` | 非必填 | 附加请求头 |
+
+配置字典中带 `*` 的键在传入该字典时必填。
+
+| 配置类型 | 字段与类型 |
+| --- | --- |
+| `SandboxNetworkUpdateOptions` | `https_ports: list[int]`、`allow_out: list[str]`、`deny_out: list[str]`、`allow_internet_access: bool`、`rules: dict[str, list[HttpHeaderRuleOptions]]`、`egress_proxy: SandboxEgressProxyOptions / None` |
+| `SandboxEgressProxyOptions` | `address: str`、`username: str`、`password: str`。发给实例网关的 SOCKS5 代理配置。杭州拒绝非空配置，返回 HTTP 400。 |
+| `HttpHeaderRuleOptions` | `transform: HttpHeaderTransformConfig`（非必填）。可省略 transform，也可传入空规则 `{}` 或空转换 `{"transform": {}}`。同一主机的多条规则按输入顺序发送，服务决定是否接受。 |
+| `HttpHeaderTransformConfig` | `tls_skip_verify: bool`、`headers: dict[str, str]`、`header_value_replacements: list[HeaderValueReplacementOptions]`（均非必填），可以传入空对象。 |
+| `HeaderValueReplacementOptions` | `placeholder*: str`、`value*: str` |
+
+
+传 `network={"rules": None}` 可请求服务清除规则。给运行中的实例追加挂载请调用 `sb.append_mounts(...)`。
+
+可在 `network["rules"]` 提交服务身份规则 `@fc.sandbox.identity`，并保留规则里的原始请求头名称。指定 `tls_skip_verify` 时，主机键须带端口，如 `example.com:443`。
+
+**出参**　`SandboxInfo`。更新成功时，以下实例属性均为 `UNSET`。
+
+<a id="preview-control-sandbox-update"></a>
+
+| 出参字段 | Python 类型 | 返回情况 | 含义 |
+| --- | --- | --- | --- |
+| `info.sandbox_id` | `str` | 始终为 `UNSET` | 实例 ID。 |
+| `info.state` | `str` | 始终为 `UNSET` | 实例状态。 |
+| `info.team_id` | `str` | 始终为 `UNSET` | 实例所属的 Team ID。 |
+| `info.template_id` | `str` | 始终为 `UNSET` | 创建实例的模板标识，可能是模板别名，如 `base`。 |
+| `info.template_name` | `str` | 始终为 `UNSET` | 模板名称。 |
+| `info.snapshot_id` | `str` | 始终为 `UNSET` | 创建实例所用的源快照 ID。 |
+| `info.sandbox_domain` | `str / None` | HTTP 204 时为 `UNSET` | 服务在该次实例回包中提供的域名。 |
+| `info.started_at` | `str` | 始终为 `UNSET` | 启动时间。 |
+| `info.end_at` | `str` | 始终为 `UNSET` | 预计到期时间。 |
+| `info.created_at` | `str` | 始终为 `UNSET` | 创建时间。 |
+| `info.updated_at` | `str` | 始终为 `UNSET` | 最后更新时间。 |
+| `info.cpu` | `int`（类型注解为 `float`） | 始终为 `UNSET` | 分配的 vCPU 核数。 |
+| `info.memory_size` | `int` | 始终为 `UNSET` | 内存容量，单位 MB。 |
+| `info.disk_size` | `int` | 始终为 `UNSET` | 磁盘容量，单位 MB。 |
+| `info.metadata` | `dict[str, str]` | 始终为 `UNSET` | 自定义元数据，键和值均为字符串。 |
+| `info.network` | `SandboxNetworkInfo` | 始终为 `UNSET` | 实例网络设置。 |
+| `info.network.https_ports` | `list[int] / None` | HTTP 204 时为 `UNSET` | 此响应未提供网络设置。 |
+| `info.network.egress_proxy` | `SandboxNetworkInfoEgressProxy / None` | HTTP 204 时为 `UNSET` | 此响应未提供网络设置。 |
+| `info.network.egress_proxy.address` | `str / None` | HTTP 204 时为 `UNSET` | 此响应未提供网络设置。 |
+| `info.network.egress_proxy.username` | `str / None` | HTTP 204 时为 `UNSET` | 此响应未提供网络设置。 |
+| `info.volume_mounts` | `list[SandboxVolumeMountInfo]` | HTTP 204 时为 `UNSET` | 实例挂载的卷与目录。此响应没有卷条目，需查询 `Sandbox.get_info` 读取卷名和实例内的路径。 |
+| `info.resource_tags` | `list[ResourceTagInfo]` | 始终为 `UNSET` | 云资源标签。 |
+| `info.on_timeout` | `str` | 始终为 `UNSET` | 达到超时限制时执行的操作，如 `kill`（终止）或 `pause`（暂停）。 |
+| `info.auto_resume` | `bool` | 始终为 `UNSET` | 是否允许访问流量自动恢复已完整暂停的实例。 |
+| `info.pause_mode` | `str` | 始终为 `UNSET` | 最近一次暂停保存的内容。 |
+| `info.timeout` | `int` | 始终为 `UNSET` | 实例总超时时长，单位秒。 |
+| `info.idle_timeout` | `int` | 始终为 `UNSET` | 空闲超时，单位秒。 |
+| `info.paused_retention` | `int` | 始终为 `UNSET` | 暂停后的保留时长，单位秒。 |
+| `info.api_metadata` | `ApiMetadata` | 必返 | 本次请求的响应信息。 |
+| `info.api_metadata.status_code` | `int` | 必返 | HTTP 响应状态码。 |
+| `info.api_metadata.headers` | `dict[str, str]` | 必返 | 响应头，可为空。认证和令牌相关的头已过滤。 |
+| `info.api_metadata.request_id` | `str` | 可缺 | 请求 ID。 |
+| `info.api_metadata.envelope_fields` | `Mapping[str, Any]` | 必返 | 空映射。 |
+| `info.extra_fields` | `dict[str, Any]` | 必返 | 空字典。 |
+
+本次 HTTP 状态码和请求 ID 分别读取 `result.api_metadata.status_code`、`result.api_metadata.request_id`。
+
+**调用**
+
+```python
+result = sb.update(timeout=900)
+print({"response_type": type(result).__name__,
+       "sandbox_id": result.sandbox_id, "timeout": result.timeout})
+```
+
+**实际输出**
+
+```text
+{'response_type': 'SandboxInfo', 'sandbox_id': UNSET, 'timeout': UNSET}
+```
+
+### `Sandbox.append_mounts`
+
+**入参**
+
+| 入参 | Python 类型 | 填写条件 | 含义和取值 |
+| --- | --- | --- | --- |
+| `sandbox_id` | `str` | 必填 | 运行中的实例 ID。用已绑定的实例调用时自动提供 |
+| `team_id` | `str` | 必填 | 实例所属的 Team。用已绑定的实例调用时自动提供 |
+| `named_volume_mounts` | `list[SandboxVolumeMountOptions]` | 非必填 | 新增的已注册卷，每项填写卷名 `name` 与实例内目录 `path` |
+| `inline_volume_mounts` | `InlineVolumeMountsOptions` | 非必填 | 新增的内联挂载。按类型传 `oss`、`agentic_fs`、`agentic_bucket`、`juice_fs` |
+| `request_timeout` | `float / None` | 非必填 | 此次追加请求的超时秒数 |
+| `api_headers` | `dict[str, str] / None` | 非必填 | 此次追加的控制请求头 |
+
+创建模板时用 `build_config={"install_storage_clients": True}` 安装存储客户端。给实例配置可访问目标 Bucket 的执行角色，启动实例后即可追加已注册的 OSS 卷。
+
+用 `sb.append_mounts(...)` 时省略实例和 Team ID，两者均由该句柄提供。每次只传本次新增的挂载。重复提交同一处挂载时可收到服务错误。OSS 的 `mount_points` 项含 `bucket_name`、`bucket_path`、`endpoint`、`mount_dir`、`read_only`。AgenticFS 可含 `user_id`、`group_id`，挂载点含 `server_addr`、`mount_dir`。AgenticBucket 的挂载点除桶和目录字段外还可填 `agentic_bucket`。JuiceFS 的 `envs` 保留 `BASE_URL` 等环境变量的原始拼写，挂载点包括 `volume_name`、`mount_dir`、`remote_dir`、`token`、`args`。字段是否适用取决于所选后端和实例权限。[阿里云追加挂载说明](https://help.aliyun.com/zh/agent-sandbox/append-mount-volume)
+
+**出参**　`OperationSuccessResult`。成功的空正文响应可用 `dict(result)` 读取。用 `result.api_metadata.status_code`、`result.request_id` 读取本次追加的 HTTP 状态和请求 ID。服务错误使用 `exc.request_id`、`exc.details`。
+
+
+| 出参字段 | Python 类型 | 返回情况 | 含义 |
+| --- | --- | --- | --- |
+| `result.code` | `str / None` | 可缺 | 正文提供的业务结果码 |
+| `result.message` | `str / None` | 可缺 | 正文提供的结果说明 |
+| `result.request_id` | `str / None` | 可缺 | 本次服务请求 ID，可来自正文或响应头 |
+| `result.api_metadata` | `ApiMetadata` | 必返 | 本次响应的状态码、请求 ID 和响应头 |
+| `result.extra_fields` | `dict[str, Any]` | 可为空 | 正文中的额外服务字段 |
+
+**调用**
+
+```python
+try:
+    result = sb.append_mounts(named_volume_mounts=[{"name": volume_name, "path": mount_path}])
+except CloudApiError as exc:
+    print(exc.status_code, exc.code, bool(exc.request_id))
+else:
+    print(result.api_metadata.status_code, result.api_metadata.request_id)
+```
+
+**实际输出**
+
+```text
+204 <请求 ID>
+```
+
+挂载成功后，可用实例的文件接口读取挂载目录中的对象。缺少 OSS 执行角色时，服务曾返回 HTTP 409。模板缺少存储客户端时，服务曾返回 HTTP 400。
+
+实例暂停并重连后，即使详情已显示 `running` 且 envd 健康，追加挂载仍可能返回 HTTP 409 `sandbox must be running`。捕获异常后，从 `exc.request_id` 读取这次挂载请求的 ID。
+
+### `Sandbox.pause`
+
+**入参**
+
+| 入参 | Python 类型 | 填写条件 | 含义和取值 |
+| --- | --- | --- | --- |
+| `sandbox_id` | `str` | 必填 | 支持完整暂停的实例 ID |
+| `team_id` | `str` | 必填 | Team ID |
+| `memory` | `bool` | 非必填 | 省略时使用服务默认行为。显式布尔值按原值提交，存盘方式及支持范围由服务决定 |
+| `request_timeout` | `float / None` | 非必填 | 本次请求的超时秒数 |
+| `api_headers` | `dict[str, str] / None` | 非必填 | 附加请求头 |
+
+**出参**　`OperationSuccessResult`，可按字典读取。响应正文为空时，`dict(result)` 为 `{}`。正文中实际返回的键才出现在字典里。
+
+<a id="preview-control-ack"></a>
+
+| 出参字段 | Python 类型 | 返回情况 | 含义 |
+| --- | --- | --- | --- |
+| `result.code` | `str` 或 `None` | 未返回时为 `None` | 业务结果码。 |
+| `result.message` | `str` 或 `None` | 未返回时为 `None` | 业务结果说明。 |
+| `result.request_id` | `str` 或 `None` | 未返回时为 `None` | 请求 ID。正文省略时取响应头。 |
+| `result.api_metadata` | `ApiMetadata` | 必返 | 本次请求的响应信息。 |
+| `result.api_metadata.status_code` | `int` | 必返 | HTTP 响应状态码。 |
+| `result.api_metadata.headers` | `dict[str, str]` | 必返 | 响应头，可为空。认证和令牌相关的头已过滤。 |
+| `result.api_metadata.request_id` | `str` | 可缺 | 请求 ID。 |
+| `result.api_metadata.envelope_fields` | `Mapping[str, Any]` | 必返 | 空映射。 |
+| `result.extra_fields` | `dict[str, Any]` | 必返 | 服务返回的其他字段，可为空字典。 |
+
+**调用**
+
+```python
+result = sb.pause()
+print(result)
+```
+
+**实际输出**
+
+```text
+{}
+```
+
+### `Sandbox.connect`
+
+**入参**
+
+| 入参 | Python 类型 | 填写条件 | 含义和取值 |
+| --- | --- | --- | --- |
+| `sandbox_id` | `str` | 必填 | 实例 ID。连接已暂停的实例会恢复运行 |
+| `team_id` | `str` | 必填 | Team ID |
+| `timeout` | `int` | 非必填 | 重新连接后的时限，1 至 604740 秒。省略时由网关决定默认值 |
+| `memory` | `bool` | 非必填 | 省略时使用服务默认行为。显式布尔值按原值提交，可从服务错误读取请求 ID |
+| `request_timeout` | `float / None` | 非必填 | 本次请求的超时秒数 |
+| `api_headers` | `dict[str, str] / None` | 非必填 | 附加请求头 |
+| `envd_url` | `str` | 非必填 | 该实例用于健康检查、文件 HTTP 和 RPC 的 envd 地址 |
+| `envd_direct_url` | `str` | 非必填 | 生成上传和下载链接所用的外部实例地址 |
+| `envd_version` | `str` | 非必填 | 该实例运行的 envd 版本 |
+| `proxy` | `str` | 非必填 | 用于本次控制请求及新实例句柄的 HTTP 或 SOCKS5 代理 URL |
+| `logger` | `logging.Logger` | 非必填 | 接收控制和实例请求的日志 |
+| `retries` | `int` | 非必填 | 同一实例连接收到 HTTP 429 时允许的重试次数。服务须提供有效的 Retry-After 秒数且等待不超出期限。默认 0 |
+
+**出参**　同步返回 `Sandbox`，异步返回 `AsyncSandbox`。
+
+| 出参字段 | Python 类型 | 返回情况 | 含义 |
+| --- | --- | --- | --- |
+| `sb.sandbox_id` | `str` | 必返 | 实例 ID。 |
+| `sb.team_id` | `str` | 必返 | 本次创建或连接指定的 Team ID。 |
+| `sb.sandbox_domain` | `str` | 必返 | 实例流量入口使用的基础域名。 |
+| `sb.traffic_access_token` | `str` 或 `None` | 必返 | 访问受保护业务端口的令牌。未提供时为 `None`。 |
+| `sb.envd_api_url` | `str` | 有实例服务地址时可读 | 命令、文件和终端服务地址。 |
+| `sb.envd_direct_url` | `str` | 有直连地址时可读 | 供外部客户端使用文件 URL 的实例专属地址。 |
+| `sb.commands` | `Commands` 或 `AsyncCommands` | 数据连接可用时可读 | 命令操作。 |
+| `sb.files` | `Filesystem` 或 `AsyncFilesystem` | 数据连接可用时可读 | 文件操作。 |
+| `sb.pty` | `Pty` 或 `AsyncPty` | 数据连接可用时可读 | 交互式终端操作。 |
+| `sb.result` | `SandboxConnectionResult` | 必返 | 本次创建或连接的结果。 |
+| `sb.result.code` | `str` 或 `None` | 未返回时为 `None` | 业务结果码。 |
+| `sb.result.message` | `str` 或 `None` | 未返回时为 `None` | 业务结果说明。 |
+| `sb.result.request_id` | `str` 或 `None` | 未返回时为 `None` | 请求 ID。正文省略时取响应头。 |
+| `sb.result.sandbox` | `SandboxConnectionInfo` | 必返 | 实例及其连接信息。 |
+| `sb.result.api_metadata` | `ApiMetadata` | 必返 | 本次请求的响应信息。 |
+| `sb.result.api_metadata.status_code` | `int` | 必返 | HTTP 响应状态码。 |
+| `sb.result.api_metadata.headers` | `dict[str, str]` | 必返 | 响应头，可为空。认证和令牌相关的头已过滤。 |
+| `sb.result.api_metadata.request_id` | `str` | 可缺 | 请求 ID。 |
+| `sb.result.api_metadata.envelope_fields` | `Mapping[str, Any]` | 必返 | 空映射。 |
+| `sb.result.extra_fields` | `dict[str, Any]` | 必返 | 服务返回的其他字段，可为空字典。 |
+
+`s = sb.result.sandbox`。
+
+| 出参字段 | Python 类型 | 返回情况 | 含义 |
+| --- | --- | --- | --- |
+| `s.sandbox_id` | `str` | 必返 | 实例 ID。 |
+| `s.state` | `str` | 可缺 | 实例状态。 |
+| `s.team_id` | `str` | 可缺 | 实例所属的 Team ID。 |
+| `s.template_id` | `str` | 可缺 | 实例服务返回的模板标识，可能是模板名称。 |
+| `s.template_name` | `str` | 可缺 | 模板名称。 |
+| `s.snapshot_id` | `str` | 可缺 | 服务返回的源快照 ID。 |
+| `s.started_at` | `str` | 可缺 | 启动时间。 |
+| `s.end_at` | `str` | 可缺 | 预计到期时间。 |
+| `s.created_at` | `str` | 始终为 `UNSET` | 创建时间。 |
+| `s.updated_at` | `str` | 始终为 `UNSET` | 最后更新时间。 |
+| `s.cpu` | `int`（类型注解为 `float`） | 可缺 | 分配的 vCPU 核数。 |
+| `s.memory_size` | `int` | 原值可精确换算为 32 位整数 MB 时返回 | 内存容量，单位 MB。 |
+| `s.disk_size` | `int` | 原值可精确换算为 32 位整数 MB 时返回 | 磁盘容量，单位 MB。 |
+| `s.metadata` | `dict[str, str]` | 可缺 | 自定义元数据，键和值均为字符串。 |
+| `s.network` | `SandboxNetworkInfo` | 可缺 | 实例网络设置。 |
+| `s.network.allow_public_traffic` | `bool` | 可缺 | 是否允许匿名访问实例的公网业务端口。 |
+| `s.network.mask_request_host` | `str` | 可缺 | 转发到实例时使用的 Host 模板。 |
+| `s.network.allow_internet_access` | `bool / None` | 可缺 | 服务返回的出网开关。显式 null 读作 `None`，字段省略读作 `UNSET`。 |
+| `s.network.allow_out` | `list[str]` | 可缺 | 允许出站访问的目标列表。 |
+| `s.network.deny_out` | `list[str]` | 可缺 | 禁止出站访问的目标列表。 |
+| `s.network.rules` | `dict[str, list[dict[str, Any]]] / None` | 可缺 | 服务返回的目标主机及相应请求头规则。省略为 `UNSET`，显式空值为 `None`。 |
+| `s.network.https_ports` | `list[int] / None` | 可缺 | 回包中的 HTTPS 端口列表。 |
+| `s.network.egress_proxy` | `SandboxNetworkInfoEgressProxy / None` | 可缺 | 回包中的出站代理信息。 |
+| `s.network.egress_proxy.address` | `str / None` | 可缺 | 回包中的代理地址。 |
+| `s.network.egress_proxy.username` | `str / None` | 可缺 | 回包中的代理用户名。 |
+| `s.resource_tags` | `list[ResourceTagInfo]` | 始终为 `UNSET` | 云资源标签。 |
+| `s.on_timeout` | `str` | 可缺 | 达到超时限制时执行的操作，如 `kill`（终止）或 `pause`（暂停）。 |
+| `s.auto_resume` | `bool` | 可缺 | 是否允许访问流量自动恢复已完整暂停的实例。 |
+| `s.pause_mode` | `str` | 始终为 `UNSET` | 最近一次暂停保存的内容。 |
+| `s.timeout` | `int` | 始终为 `UNSET` | 实例总超时时长，单位秒。 |
+| `s.idle_timeout` | `int` | 始终为 `UNSET` | 空闲超时，单位秒。 |
+| `s.paused_retention` | `int` | 始终为 `UNSET` | 暂停后的保留时长，单位秒。 |
+| `s.domain` | `str` | 必返 | 实例流量入口的基础域名。 |
+| `s.access_token` | `str` | 启用 envd 认证时必返 | 用于命令、文件与终端服务的实例令牌。 |
+| `s.traffic_access_token` | `str` | 可缺 | 用于受保护业务端口的流量令牌。 |
+| `s.extra_fields` | `dict[str, Any]` | 必返 | 含服务版本 `envdVersion`，也可含 `accountID`、`userID`、`secure`、`clientID`、`alias`、`memoryMB`、`diskSizeMB`。容量原值单位为 MiB。 |
+
+实例及嵌套的网络对象也可读取 `api_metadata`（同一次响应）和 `extra_fields`（附加字段）。
+
+**调用**
+
+```python
+connected = await client.AsyncSandbox.connect(
+    sandbox_id=sandbox_id, team_id=team_id, timeout=900,
+)
+result = connected.result
+print({"response_type": type(result).__name__,
+       "same_instance": result.sandbox.sandbox_id == sandbox_id})
+```
+
+**实际输出**
+
+```text
+{'response_type': 'SandboxConnectionResult', 'same_instance': True}
+```
+
+### `Sandbox.kill`
+
+**入参**
+
+| 入参 | Python 类型 | 填写条件 | 含义和取值 |
+| --- | --- | --- | --- |
+| `sandbox_id` | `str` | 必填 | 实例 ID |
+| `team_id` | `str` | 必填 | Team ID |
+| `request_timeout` | `float / None` | 非必填 | 本次请求的超时秒数 |
+| `api_headers` | `dict[str, str] / None` | 非必填 | 附加请求头 |
+
+**出参**　`OperationSuccessResult`，可按字典读取。响应正文为空时，`dict(result)` 为 `{}`。正文中实际返回的键才出现在字典里。
+
+| 出参字段 | Python 类型 | 返回情况 | 含义 |
+| --- | --- | --- | --- |
+| `result.code` | `str` 或 `None` | 未返回时为 `None` | 业务结果码。 |
+| `result.message` | `str` 或 `None` | 未返回时为 `None` | 业务结果说明。 |
+| `result.request_id` | `str` 或 `None` | 未返回时为 `None` | 请求 ID。正文省略时取响应头。 |
+| `result.api_metadata` | `ApiMetadata` | 必返 | 本次请求的响应信息。 |
+| `result.api_metadata.status_code` | `int` | 必返 | HTTP 响应状态码。 |
+| `result.api_metadata.headers` | `dict[str, str]` | 必返 | 响应头，可为空。认证和令牌相关的头已过滤。 |
+| `result.api_metadata.request_id` | `str` | 可缺 | 请求 ID。 |
+| `result.api_metadata.envelope_fields` | `Mapping[str, Any]` | 必返 | 空映射。 |
+| `result.extra_fields` | `dict[str, Any]` | 必返 | 服务返回的其他字段，可为空字典。 |
+
+**调用**
+
+```python
+result = sb.kill()
+print(result)
+```
+
+**实际输出**
+
+```text
+{}
+```
+
+**按实例 ID 删除**
+
+```python
+result = client.Sandbox.kill(sandbox_id, team_id=team_id)
+print(dict(result))
+print((result.code, result.message, bool(result.request_id)))
+```
+
+**实际输出**
+
+```text
+{}
+(None, None, True)
+```
+
+### `Sandbox.allocate_l4_endpoint`
+
+**入参**
+
+团队需已开通入站 VPC，并在创建实例时配置入站网络。尚未开通的团队创建这类实例时，服务可返回 HTTP 400。
+
+| 入参 | Python 类型 | 填写条件 | 含义和取值 |
+| --- | --- | --- | --- |
+| `sandbox_id` | `str` | 必填 | 已配置入站 VPC 的运行中实例 ID |
+| `team_id` | `str` | 必填 | 实例所属 Team |
+| `internal_port` | `int` | 必填 | 实例在 `0.0.0.0` 监听的 TCP 端口，范围 1 至 65535，49983 为保留端口 |
+| `protocol` | `str` | 非必填 | TCP，默认 `tcp` |
+| `request_timeout` | `float / None` | 非必填 | 本次请求的超时秒数 |
+| `api_headers` | `dict[str, str] / None` | 非必填 | 附加请求头 |
+
+**出参**　`L4EndpointInfo`。
+
+<a id="preview-control-l4"></a>
+
+| 出参字段 | Python 类型 | 返回情况 | 含义 |
+| --- | --- | --- | --- |
+| `result.host` | `str` | 必返 | 用于访问私网端口的主机地址。 |
+| `result.port` | `int` | 必返 | 对外分配的端口（1–65535）。 |
+| `result.internal_port` | `int` | 必返 | 实例内的目标端口。 |
+| `result.protocol` | `str` | 必返 | 传输协议，值为 `tcp`。 |
+| `result.api_metadata` | `ApiMetadata` | 必返 | 本次请求的响应信息。 |
+| `result.api_metadata.status_code` | `int` | 必返 | HTTP 响应状态码。 |
+| `result.api_metadata.headers` | `dict[str, str]` | 必返 | 响应头，可为空。认证和令牌相关的头已过滤。 |
+| `result.api_metadata.request_id` | `str` | 可缺 | 请求 ID。 |
+| `result.api_metadata.envelope_fields` | `Mapping[str, Any]` | 必返 | 空映射。 |
+| `result.extra_fields` | `dict[str, Any]` | 必返 | 服务返回的其他字段，可为空字典。 |
+
+**调用**
+
+```python
+try:
+    endpoint = client.Sandbox.allocate_l4_endpoint(sandbox_id, team_id=team_id, internal_port=8080)
+except CloudApiError as error:
+    print(type(error).__name__, error.status_code, error.code, bool(error.request_id))
+else:
+    print(endpoint.host, endpoint.port, endpoint.api_metadata.request_id)
+```
+
+**实际错误（实例未配置入站 VPC）**
+
+```text
+CloudApiError 503 503 True
+```
+
+## 配置实例身份
+
+#### Secret.fill / Secret.iam_token
+
+```python
+from agent_sandbox_sdk import Secret
+
+token = Secret.iam_token(audience="app/a", token_type="JWT-SVID")
+iam = {"tokens": {"database": token}}
+placeholder = Secret.fill("development.reader")
+```
+
+将示例的 `iam` 交给 Sandbox 创建请求，即可递交受众和令牌类型。实例网关决定是否签发令牌。
+
+示例里的 `placeholder` 为 `${e2b.secrets.development.reader}`。仅在应用运行时能够解析 E2B Secret 占位符时使用。本方法只生成字符串，极速版尚无原生 Secret 管理和运行时替换的验证。名称须非空，并且不能包含花括号或控制字符。
+
+## Sandbox 数据方法
+
+下列示例中的 `sb` 由 `client.Sandbox.create()` 或 `connect()` 返回。异步实例使用 `client.AsyncSandbox`。命令、文件和终端操作使用 `await`。`get_host`、`download_url`、`upload_url` 在两种实例上都直接返回字符串。
+
+实例操作的输出来自杭州的 Linux 实例（envd 0.6.1）。使用标准地域地址时无需填写 envd 版本。PID、时间及文件事件顺序可能不同。实例 ID、签名和临时目录名中的随机部分（`<run>`）已隐去。
+
+运行本页的上传和下载链接示例前，在当前连接的实例上准备一个临时目录。每次重跑请生成新的目录名。使用完毕后，可以释放自己为示例创建的临时实例。
+
+```python
+import secrets
+
+root = "/tmp/sdk-acceptance-" + secrets.token_hex(8)
+sb.files.make_dir(root)
+```
+
+### 参数和返回对象
+
+需要指定实例内用户时传 `user="guest"`。在 envd 0.4.0 之前，省略用户时客户端使用默认用户名，显式传 `user=""` 会省略用户名。从 0.4.0 起，未指定用户由实例决定。
+
+命令返回 `CommandResult` 或后台句柄。读文件可选择文本、字节或需要关闭的流，单项写入取得 `WriteInfo`。目录列表和单个文件详情使用 `EntryInfo`。各方法的表格列出可传参数、对应类型和返回字段。
+
+<a id="sb-is_running"></a>
+
+### `sb.is_running`
+
+**入参**
+
+| 入参 | Python 类型 | 填写条件 | 含义和取值 |
+| --- | --- | --- | --- |
+| `request_timeout` | `float / None` | 非必填 | 请求超时，单位为秒。默认 `None` |
+
+**出参**　`bool`。实例内的 envd 健康检查成功时为 `True`，网关返回 502 时为 `False`。请求超时会抛出异常。
+
+**调用**
+
+```python
+print(repr(sb.is_running(request_timeout=7)))
+```
+
+**实际输出**
+
+```text
+True
+```
+
+<a id="sb-download_url"></a>
+
+### `sb.download_url`
+
+**入参**
+
+| 入参 | Python 类型 | 填写条件 | 含义和取值 |
+| --- | --- | --- | --- |
+| `path` | `str` | 必填 | 实例中的路径 |
+| `user` | `str / None` | 非必填 | 实例中的用户名。默认 `None` |
+| `use_signature_expiration` | `int / None` | 非必填 | 签名有效时间，单位为秒。默认 `None` |
+
+**出参**　`str`，指定文件的下载 URL。外部程序下载受保护实例中的文件时，请求头 `X-Access-Token` 需要传入该实例的 `sb.result.sandbox.access_token`。
+
+**调用**
+
+```python
+from urllib.parse import parse_qs, urlsplit
+path = root + "/for-download"
+sb.files.write(path, b"download\x00sdk", request_timeout=7)
+url = sb.download_url(path, use_signature_expiration=60)
+print(repr(sorted(parse_qs(urlsplit(url).query))))
+```
+
+**实际输出**
+
+```text
+['path', 'signature', 'signature_expiration']
+```
+
+<a id="sb-upload_url"></a>
+
+### `sb.upload_url`
+
+**入参**
+
+| 入参 | Python 类型 | 填写条件 | 含义和取值 |
+| --- | --- | --- | --- |
+| `path` | `str` | 必填 | 实例中的路径 |
+| `user` | `str / None` | 非必填 | 实例中的用户名。默认 `None` |
+| `use_signature_expiration` | `int / None` | 非必填 | 签名有效时间，单位为秒。默认 `None` |
+
+**出参**　`str`，向指定路径上传文件的 URL。外部程序向受保护的实例上传时，请求头 `X-Access-Token` 需要传入该实例的 `sb.result.sandbox.access_token`。
+
+**调用**
+
+```python
+from urllib.parse import parse_qs, urlsplit
+path = root + "/for-upload"
+url = sb.upload_url(path, use_signature_expiration=60)
+print(repr(sorted(parse_qs(urlsplit(url).query))))
+```
+
+**实际输出**
+
+```text
+['path', 'signature', 'signature_expiration']
+```
+
+<a id="sb-get_host"></a>
+
+### `sb.get_host`
+
+**入参**
+
+| 入参 | Python 类型 | 填写条件 | 含义和取值 |
+| --- | --- | --- | --- |
+| `port` | `int` | 必填 | 实例中服务监听的端口 |
+
+**出参**　`str`，指定业务端口的主机名。
+
+**调用**
+
+```python
+host = sb.get_host(8080)
+print(repr(host.replace(sb.sandbox_id, "<sandbox-id>")))
+```
+
+**实际输出**
+
+```text
+'8080-<sandbox-id>.cn-hangzhou.e2b.fc.aliyuncs.com'
+```
+
+<a id="实例连接信息"></a>
+
+<a id="currentsandboxconnection-from_response"></a>
+
+### 已有实例的连接信息
+
+在标准地域使用创建或连接返回的实例。已有实例回执和自定义网关时，可用 `client.Sandbox(connection=sb.result, envd_version=version, envd_url=url)` 或异步的 `client.AsyncSandbox(...)` 绑定本机句柄。[设置实例地址](data.md#手动指定实例地址)
+
+## 实例指标与 MCP 网关
+
+### `sb.get_mcp_url`
+
+**入参**
+
+从已连接的实例直接调用，无需参数。
+
+**出参**　返回字符串，包含实例的 HTTPS 业务域名、50005 端口路由和 `/mcp`。模板须在该端口运行兼容网关。受保护的业务端口还需实例的流量凭据。
+
+```python
+url = sb.get_mcp_url()
+print(url == f"https://{sb.get_host(50005)}/mcp")
+```
+
+实际输出为 `True`。异步实例也可直接读取 URL。
+
+### `sb.get_mcp_token`
+
+**入参**
+
+从已连接的实例直接调用，无需参数。异步调用使用 `await sb.get_mcp_token()`。
+
+**出参**　通过 envd 以 root 读取网关的 `/etc/mcp-gateway/.token`，保留文件内容。实例会缓存非空值。缺少该文件时会抛出 `FileNotFoundException`。模型凭据和 Team API Key 各有自己的认证用途。
+
+```python
+token = sb.get_mcp_token()
+print(bool(token))
+```
+
+在带令牌文件的实例上，实际输出为 `True`。杭州受保护实例上的测试网关使用此令牌完成了初始化、列出工具和调用工具。网关拒绝错误的 Bearer 令牌时返回 401，平台拒绝缺少流量令牌的请求时返回 403。
+
+### `sb.get_metrics`
+
+**入参**
+
+| 入参 | Python 类型 | 填写条件 | 含义和取值 |
+| --- | --- | --- | --- |
+| `sandbox_id` | `str` | 必填 | 按 ID 调用时填写。 `client.Sandbox.get_metrics(sandbox_id, ...)` 指定目标。实例方法使用已连接实例的 ID。 |
+| `start`、`end` | `datetime` | 非必填 | 查询起止时间，发送 Unix 整秒。可以只指定一个时间。 |
+| `api_key`、`domain`、`api_url` | `str` | 非必填 | Team API Key、地域域名、指标 API 地址。显式 URL 优先，更换地址需使用该端点的凭据。 |
+| `headers`、`api_headers` | `dict[str, str]` | 非必填 | 额外请求头，同名时 `api_headers` 优先。 |
+| `request_timeout`、`retries` | `float`、`int` | 非必填 | 请求时限以秒计，0 取消该时限。限流响应有有效 Retry-After 时按重试上限等待，传 0 禁用重试。 |
+| `debug`、`validate_api_key` | `bool` | 非必填 | debug 模式返回空列表。上游已停用 API Key 格式校验，保留该选项。 |
+| `proxy`、`sandbox_url` | HTTPX 代理配置、`str` | 非必填 | 代理用于指标请求，`sandbox_url` 是实例数据地址选项。指标由 Team 服务返回。 |
+
+**出参**　返回 `list[SandboxMetrics]`。每项含 `timestamp`、`cpu_count`、`cpu_used_pct`、`mem_used`、`mem_total`、`mem_cache`、`disk_used`、`disk_total`。内存和磁盘数值以字节计。服务可能返回空列表，分钟采样的磁盘和页缓存字段以地域服务提供的值为准。
+
+```python
+from datetime import datetime, timedelta, timezone
+now = datetime.now(timezone.utc)
+samples = sb.get_metrics(start=now - timedelta(minutes=20), end=now)
+print(any(point.cpu_count > 0 and point.mem_total > 0 for point in samples))
+```
+
+杭州已有采样的实例实际输出为 `True`。查询已终止实例可用 `client.Sandbox.get_metrics(sandbox_id, start=..., end=...)`，异步入口为 `client.AsyncSandbox.get_metrics`。此操作使用实例所在地域的 Team API Key。可以显式传 `api_key` 或为该地域设置 `E2B_API_KEY`。已有实例句柄可用经确认的 Team ID，通过 RAM 查询唯一可读取的已有 Key，需 `sandbox:ListApiKeys` 和 `sandbox:DescribeApiKey`。单凭实例 ID 查询时需已有 Key。实例入口要求已确认 envd 0.1.5 或更高版本。
+
+指标请求失败时，可以继续捕获 E2B 的 `SandboxException`，404 对应 `SandboxNotFoundException`。从异常的 `status_code`、`request_id`、`message` 和 `headers` 可读取 HTTP 状态、这次请求的 ID、服务消息和公开响应头。按 `header_values["响应头小写名"]` 可读取同名响应头的所有原始值。`code` 是业务码的文本，`raw_code` 保留服务返回的原类型，`details` 和 `access_denied_detail` 保留服务提供的错误详情。未提供的业务码和详情为 `UNSET`。
+
+## Sandbox 状态
+
+用 `sb.get_info().state` 查询已连接实例的状态。只有实例 ID 时，调用 `client.Sandbox.get_info(sandbox_id, team_id=team_id)`。
+
+| 想知道什么 | 查询结果 |
+| --- | --- |
+| 实例是否在运行 | `running` 包括正在恢复的实例。恢复期间也可能暂时显示 `paused`。 |
+| 实例是否已暂停 | `paused` 也可能表示正在暂停，或之前的暂停、恢复失败。 |
+| 实例是否正在拍快照 | `snapshotting` 表示正在创建快照，`snapshot_failed` 表示这次操作失败。要使用某个快照，请另查该快照自身的状态。 |
+| 实例是否已经终止 | 终止后的详情通常返回 404。列表仍可能包含 `state == "terminated"` 的记录。 |
+
+### 停止跟踪一个实例
+
+此例使用已配置 Team API Key 的客户端（`api_key` 和 `api_key_team_id`）。在该地域和 Team 中查询实例时，状态为 `terminated` 表示已终止，详情返回 404 表示当前无法查到该实例。下面的函数遇到这两种情况就停止轮询，其他错误会抛给调用方。
+
+```python
+from agent_sandbox_sdk import CloudApiError
+
+
+def should_stop_polling(client, team_id, sandbox_id):
+    try:
+        info = client.Sandbox.get_info(sandbox_id, team_id=team_id)
+    except CloudApiError as error:
+        if error.status_code == 404:
+            return True
+        raise
+    return info.state == "terminated"
+```
+
+### 列出终止记录
+
+省略 `state` 时，SDK 沿用服务的默认查询范围。只查看已终止的实例时，传 `state=["terminated"]` 并逐页读取。新删除的实例可能过一段时间才出现在列表里。实例到期时，服务会按照创建时的配置暂停或终止它。
+
+```python
+pages = client.Sandbox.list(team_id=team_id, state=["terminated"])
+while pages.has_next:
+    for item in pages.next_items():
+        print(item.sandbox_id, item.state)
+```
+
+`next_items()` 读取一页。异步入口为 `client.AsyncSandbox.list(...)`，用 `await pages.next_items()` 取页。[查询的参数和返回示例](#sandboxlist)
+
+### 检查实例是否可用
+
+`sb.is_running()` 检查实例内的文件与命令服务。网关返回 502 时得到 `False`，认证失败或请求超时会抛出异常。如果要确认自己的 Web 服务已就绪，请访问该服务监听的端口。[命令、终端和文件](data.md)

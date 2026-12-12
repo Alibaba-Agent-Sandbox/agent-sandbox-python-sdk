@@ -1,0 +1,1437 @@
+# 创建、构建和管理模板
+
+先按团队查询可用模板。已有就绪模板时，用它的 ID 启动实例。需要自己的运行环境时，可提交镜像或构建配方，查询构建状态，等模板就绪后创建沙箱。[按 CPU 和内存选择规格](#用同一个模板启动不同规格的实例) · [用模板创建沙箱](sandbox.md)
+
+[配置凭据](configuration.md) · [读取请求 ID](preview-methods.md#读取请求-id-和公共响应信息)
+
+**查找和管理模板**　[`list`](#templatelist)、[`get_info`](#templateget_info)、[`create`](#templatecreate)、[`update`](#templateupdate)、[`delete`](#templatedelete)
+
+**用 Team Key 查看物理模板和构建**　[`list_available`](#templatelist_available)、[`exists`](#templateexists)、[`alias_exists`](#templatealias_exists)、[`get_build_status`](#templateget_build_status)
+
+**提交构建及标记版本**　[`build`](#templatebuild)、[`build_in_background`](#templatebuild_in_background)、[`get_tags`](#templateget_tags)、[`assign_tags`](#templateassign_tags)、[`remove_tags`](#templateremove_tags)
+
+[选择基础镜像、编写构建步骤并设置就绪条件](#模板构建配方)
+
+## 从镜像启动一个沙箱
+
+1. 在 Team 中用自己的镜像[创建模板](#templatecreate)，保存返回的 `result.template.template_id`。如果已经有模板 ID，可直接查询它的状态。
+2. 查询模板详情，确认 `result.template.status.state` 为 `"ready"` 后，使用同一个模板 ID 启动实例。[Template.get_info](#templateget_info) · [Sandbox.create](sandbox.md#sandboxcreate)
+3. 用完实例后释放它。模板可以继续用于创建其他实例。需要一起清理时，再用模板 ID [删除模板](#templatedelete)。
+
+如果你提交的是构建配方，可以同时保存模板 ID 和构建 ID，凭这两个 ID 逐次读取构建日志。[编写配方](#模板构建配方) · [查询构建状态](#templateget_build_status) · [打印构建日志](#打印模板构建日志)
+
+## Template
+
+### `Template.list`
+
+**调用**
+
+```python
+items = client.Template.list(team_id=team_id, max_results=2).next_items()
+print([{"template_id": t.template_id, "name": t.name} for t in items])
+```
+
+**实际输出**
+
+```text
+[{'template_id': '<template-id-1>', 'name': '<template-name-1>'}, {'template_id': '<template-id-2>', 'name': '<template-name-2>'}]
+```
+
+要查看以 `e2` 开头的模板及其构建状态，可遍历分页器。下例中的模板名已脱敏。
+
+```python
+pages = client.Template.list(team_id=team_id, prefix="e2", max_results=1)
+while pages.has_next:
+    for template in pages.next_items():
+        print(template.name, template.status.state, pages.last_metadata.status_code)
+```
+
+```text
+<template-name> ready 200
+```
+
+**入参**
+
+| 入参 | Python 类型 | 填写条件 | 含义和取值 |
+| --- | --- | --- | --- |
+| `team_id` | `str` | 必填 | 要查询普通模板和 Layer 的 Team ID。需要 `sandbox:ListTemplates` 权限 |
+| `prefix` | `str` | 非必填 | 按创建模板时填写的名称前缀筛选，区分大小写。省略或传 `""` 时保留符合其他条件的全部模板。手动翻页时沿用相同的前缀、标签和每页条数 |
+| `max_results` | `int` | 非必填 | 服务本页返回的物理模板数，1 至 100，省略时采用服务默认值。多规格模板按可见的默认档占一项，显示创建时的名称；合并后本页条数可能少于 `max_results`，也可能为空 |
+| `next_token` | `str / None` | 非必填 | 上一页的续页标记 |
+| `resource_tags` | `list[ListTemplatesResourceTagsItem]` | 非必填 | 标签筛选，例如 `[{"tag_key": "stage", "tag_value": "dev"}]`。多规格模板须各档均可见且都匹配。每项的 `tag_key`、`tag_value` 均非必填 |
+| `request_timeout` | `float / None` | 非必填 | 本次请求的超时秒数 |
+| `api_headers` | `dict[str, str] / None` | 非必填 | 附加请求头 |
+
+例如 `max_results=10`，合并后连续三页可能分别有 10、5、8 个模板。当前页也可能为空。继续读取，直到 `pages.has_next` 为 `False`。
+
+配置字典中带 `*` 的键在传入该字典时必填。
+
+| 配置类型 | 字段与类型 |
+| --- | --- |
+| `ListTemplatesResourceTagsItem` | `tag_key: str`、`tag_value: str` |
+
+**出参**　同步返回 `CloudPaginator[TemplateInfo, TemplatePage]`，异步返回 `AsyncCloudPaginator[TemplateInfo, TemplatePage]`。
+
+<a id="preview-control-page-template"></a>
+
+| 出参字段 | Python 类型 | 返回情况 | 含义 |
+| --- | --- | --- | --- |
+| `pages.has_next` | `bool` | 初始为 `True` | 能继续取页时为 `True`。读完最后一页或发现分页格式错误时为 `False`。 |
+| `pages.next_token` | `str` 或 `None` | 可能为 `None` | 初始为传入的游标，省略时为 `None`。成功取页后是下一页的游标，读完为 `None`。 |
+| `pages.last_result` | `TemplatePage` 或 `UNSET` | 取得首个响应前为 `UNSET` | 最近收到的整页结果。 |
+| `pages.last_metadata` | `ApiMetadata` 或 `UNSET` | 取得首个响应前为 `UNSET` | 最近一页的响应信息，即 `last_result.api_metadata`。 |
+| `pages.pagination_error` | `PaginationContractError` 或 `None` | 初始为 `None` | 页中缺少条目列表或重复返回同一游标时保存的异常，`next_items()` 同时抛出该异常。 |
+| `pages.pagination_error.message` | `str` | 发生分页错误时 | 错误说明。 |
+| `pages.pagination_error.details` | `dict` | 发生分页错误时 | 空字典。 |
+| `pages.pagination_error.last_result` | `TemplatePage` | 发生分页错误时 | 发生错误的那一页。 |
+| `pages.pagination_error.request_id` | `str` | 可缺 | 发生分页错误的那一页的请求 ID |
+
+调用 `pages.next_items()`（异步加 `await`）返回 `list[TemplateInfo]`，本页无匹配项时为 `[]`。`page = pages.last_result`。每次取页只读取一页服务结果，不为凑满 `max_results` 额外补页。按前缀查询时，分页器先查普通模板，再查匹配公开名称的多规格模板。只要 `pages.has_next` 为 `True` 就继续读取，包括当前页为空的情况。
+
+| 出参字段 | Python 类型 | 返回情况 | 含义 |
+| --- | --- | --- | --- |
+| `page.request_id` | `str` 或 `None` | 未返回时为 `None` | 请求 ID。正文省略时取响应头。 |
+| `page.code` | `str` 或 `None` | 未返回时为 `None` | 业务结果码。 |
+| `page.message` | `str` 或 `None` | 未返回时为 `None` | 业务结果说明。 |
+| `page.templates` | `list[TemplateInfo]` | 必返 | 本页条目列表，可以为空。 |
+| `page.next_token` | `str` | 可缺 | 下一页的游标。 |
+| `page.max_results` | `int` | 可缺 | 服务返回的物理模板页上限，服务省略时为 `UNSET`。合并后的实际条数用 `len(page.templates)` 读取。 |
+| `page.api_metadata` | `ApiMetadata` | 必返 | 本次请求的响应信息。 |
+| `page.api_metadata.status_code` | `int` | 必返 | HTTP 响应状态码。 |
+| `page.api_metadata.headers` | `dict[str, str]` | 必返 | 响应头，可为空。认证和令牌相关的头已过滤。 |
+| `page.api_metadata.request_id` | `str` | 可缺 | 请求 ID。 |
+| `page.api_metadata.envelope_fields` | `Mapping[str, Any]` | 必返 | 空映射。 |
+| `page.extra_fields` | `dict[str, Any]` | 必返 | 服务返回的其他字段，可为空字典。 |
+
+`item` 为本页列表中的一个 `TemplateInfo`。
+
+| 出参字段 | Python 类型 | 返回情况 | 含义 |
+| --- | --- | --- | --- |
+| `item.template_id` | `str` | 必返 | 单规格模板的 ID，或多规格模板默认档的 ID。默认档是创建时填写的规格，不是最小规格。 |
+| `item.name` | `str` | 可缺 | 模板名称。 |
+| `item.team_id` | `str` | 必返 | 模板所属的 Team ID。 |
+| `item.team_name` | `str` | 可缺 | 模板所属的 Team 名称。 |
+| `item.resource_group_id` | `str` | 可缺 | 资源组 ID。 |
+| `item.resource_tags` | `list[TemplateInfoResourceTagsItem]` | 可缺 | 资源标签。 |
+| `item.resource_tags[i].tag_key` | `str` | 可缺 | 标签键。 |
+| `item.resource_tags[i].tag_value` | `str` | 可缺 | 标签值。 |
+| `item.runtime_config` | `PublicTemplateRuntimeConfigInfo` | 普通模板可返回，Layer 始终为 `UNSET` | 模板的资源与网络配置。 |
+| `item.build_config` | `PublicTemplateBuildConfigInfo` | 可缺 | 镜像及构建配置。 |
+| `item.created_time` | `str` | 可缺 | 创建时间。 |
+| `item.status` | `PublicTemplateStatusInfo` | 可缺 | 构建状态和失败原因。 |
+| `item.template_type` | `str` | 可缺 | 模板类型，`default` 表示普通模板，`layer` 表示 Layer。 |
+| `item.profiles` | `list[TemplateProfileInfo]` | 为 `UNSET` | 用 `Template.get_info` 查询所有规格。 |
+| `item.runtime_config.cpu` | `int` 或 `float` | 可缺 | 模板配置的 vCPU 核数。 |
+| `item.runtime_config.memory_size` | `int` | 可缺 | 内存容量，单位 MB。 |
+| `item.runtime_config.disk_size` | `int` | 可缺 | 磁盘容量，单位 MB。 |
+| `item.runtime_config.sandbox_config.generation` | `int` | 可缺 | 服务返回的实例代际 |
+| `item.runtime_config.allow_internet_access` | `bool / None` | 可缺 | 服务返回的出网开关。显式 null 读作 `None`，字段省略读作 `UNSET`。 |
+| `item.runtime_config.egress_vpc_config` | `PublicTemplateVPCConfigInfo` | 可缺 | 实例的出站 VPC 配置。 |
+| `item.runtime_config.allowed_vpcs` | `list[str]` | 可缺 | 允许的入站来源 VPC ID。 |
+| `item.runtime_config.log_config` | `PublicTemplateLogConfigInfo` | 可缺 | 日志投递位置。 |
+| `item.runtime_config.egress_vpc_config.vpc_id` | `str` | 可缺 | 出站 VPC ID。 |
+| `item.runtime_config.egress_vpc_config.security_group_id` | `str` | 可缺 | 安全组 ID。 |
+| `item.runtime_config.egress_vpc_config.v_switch_ids` | `list[str]` | 可缺 | 交换机 ID 列表。 |
+| `item.runtime_config.egress_vpc_config.role` | `str` | 可缺 | 用于配置出站网络的 RAM 角色。 |
+| `item.runtime_config.log_config.project` | `str` | 可缺 | 日志服务 Project 名称。 |
+| `item.runtime_config.log_config.logstore` | `str` | 可缺 | 日志服务 Logstore 名称。 |
+| `item.build_config.image` | `str` | 可缺 | 源镜像地址。 |
+| `item.build_config.network_config` | `PublicTemplateBuildNetworkConfigInfo` | 可缺 | 构建时使用的网络。 |
+| `item.build_config.os_type` | `str` | 可缺 | 操作系统和架构。 |
+| `item.build_config.acr_instance_id` | `str` | 可缺 | 服务返回的源 ACR 企业版实例 ID。 |
+| `item.build_config.envd_inject` | `TemplateEnvdInjectConfigInfo` | 可缺 | 读取此模板的 envd 注入配置。 |
+| `item.build_config.envd_inject.enabled` | `bool` | 可缺 | 是否启用 envd 注入 |
+| `item.build_config.copy` | `TemplateImageCopyStatusInfo` | 可缺 | 读取镜像复制配置与目标镜像信息。 |
+| `item.build_config.copy.enabled` | `bool` | 可缺 | 是否启用镜像复制 |
+| `item.build_config.copy.image` | `str` | 可缺 | 目标镜像地址 |
+| `item.build_config.copy.registry_type` | `str` | 可缺 | 目标仓库类型 |
+| `item.build_config.copy.acr_instance_id` | `str` | 可缺 | 目标 ACR 企业版实例 ID |
+| `item.build_config.start_command` | `str` | 可缺 | 启动命令。 |
+| `item.build_config.ready_command` | `str` | 可缺 | 就绪检查命令。 |
+| `item.build_config.steps` | `list[PublicTemplateStepInfo]` | 可缺 | 按执行顺序排列的构建步骤。 |
+| `item.build_config.install_storage_clients` | `bool` | 可缺 | 是否安装存储客户端。 |
+| `item.build_config.network_config.vpc_id` | `str` | 可缺 | 构建网络的 VPC ID。 |
+| `item.build_config.network_config.v_switch_id` | `str` | 可缺 | 交换机 ID。 |
+| `item.build_config.network_config.security_group_id` | `str` | 可缺 | 安全组 ID。 |
+| `item.build_config.steps[i].type` | `str` | 可缺 | 构建指令类型，如 `RUN`、`ENV`、`USER`、`WORKDIR`。 |
+| `item.build_config.steps[i].args` | `list[str]` | 可缺 | 按原顺序排列的指令参数。 |
+| `item.status.state` | `str` | 可缺 | `building` 构建中，`ready` 已就绪，`updating` 更新中，`updateFailed` 更新失败，`error` 构建失败。 |
+| `item.status.reason` | `PublicTemplateStatusReasonInfo` | 可缺 | 失败原因。 |
+| `item.status.finished_at` | `str` | 可缺 | 构建或更新的完成时间。 |
+| `item.status.reason.message` | `str` | 可缺 | 错误说明。 |
+| `item.status.reason.step` | `str` | 可缺 | 出错的步骤。 |
+
+本页的条目和嵌套对象也可读取 `api_metadata`（同一页的响应信息）和 `extra_fields`（附加字段）。
+
+本次 HTTP 状态码和请求 ID 分别读取 `pages.last_metadata.status_code`、`pages.last_metadata.request_id`。先调用 `pages.next_items()` 读取该页。
+
+### `Template.get_info`
+
+`result.template.template_id` 是创建时指定的默认规格的真实 ID。`result.template.profiles[i].template_id` 和 `.status` 属于第 i 档。各档都为 `ready` 才表示全部构建就绪。
+
+**入参**
+
+| 入参 | Python 类型 | 填写条件 | 含义和取值 |
+| --- | --- | --- | --- |
+| `template_id` | `str` | 必填 | 普通模板或 Layer 模板的 ID。查询需要 `sandbox:GetTemplate`。两档及以上可传其中任一档的 ID，还需 `sandbox:ListTemplates`。已删除的 ID 返回 404 |
+| `team_id` | `str` | 必填 | Team ID |
+| `request_timeout` | `float / None` | 非必填 | 本次请求的超时秒数 |
+| `api_headers` | `dict[str, str] / None` | 非必填 | 附加请求头 |
+
+**出参**　`TemplateGetResult`。
+
+<a id="preview-control-template"></a>
+<a id="preview-control-template-config"></a>
+
+| 出参字段 | Python 类型 | 返回情况 | 含义 |
+| --- | --- | --- | --- |
+| `result.template` | `TemplateInfo` | 必返 | 模板信息。 |
+| `result.code` | `str` 或 `None` | 未返回时为 `None` | 业务结果码。 |
+| `result.message` | `str` 或 `None` | 未返回时为 `None` | 业务结果说明。 |
+| `result.request_id` | `str` 或 `None` | 未返回时为 `None` | 请求 ID。正文省略时取响应头。 |
+| `result.api_metadata` | `ApiMetadata` | 必返 | 本次请求的响应信息。 |
+| `result.api_metadata.status_code` | `int` | 必返 | HTTP 响应状态码。 |
+| `result.api_metadata.headers` | `dict[str, str]` | 必返 | 响应头，可为空。认证和令牌相关的头已过滤。 |
+| `result.api_metadata.request_id` | `str` | 可缺 | 请求 ID。 |
+| `result.api_metadata.envelope_fields` | `Mapping[str, Any]` | 必返 | 空映射。 |
+| `result.extra_fields` | `dict[str, Any]` | 必返 | 服务返回的其他字段，可为空字典。 |
+
+| 出参字段 | Python 类型 | 返回情况 | 含义 |
+| --- | --- | --- | --- |
+| `result.template.template_id` | `str` | 必返 | 单规格模板的 ID，或多规格模板默认档的 ID。默认档是创建时填写的 CPU 和内存对应的那一档，不是最小规格。 |
+| `result.template.name` | `str` | 可缺 | 模板名称。 |
+| `result.template.team_id` | `str` | 必返 | 模板所属的 Team ID。 |
+| `result.template.team_name` | `str` | 可缺 | 模板所属的 Team 名称。 |
+| `result.template.resource_group_id` | `str` | 可缺 | 资源组 ID。 |
+| `result.template.resource_tags` | `list[TemplateInfoResourceTagsItem]` | 可缺 | 资源标签。 |
+| `result.template.resource_tags[i].tag_key` | `str` | 可缺 | 标签键。 |
+| `result.template.resource_tags[i].tag_value` | `str` | 可缺 | 标签值。 |
+| `result.template.runtime_config` | `PublicTemplateRuntimeConfigInfo` | 普通模板可返回，Layer 始终为 `UNSET` | 模板的资源与网络配置。 |
+| `result.template.build_config` | `PublicTemplateBuildConfigInfo` | 可缺 | 镜像及构建配置。 |
+| `result.template.created_time` | `str` | 可缺 | 创建时间。 |
+| `result.template.status` | `PublicTemplateStatusInfo` | 可缺 | 构建状态和失败原因。 |
+| `result.template.template_type` | `str` | 可缺 | 模板类型，`default` 表示普通模板，`layer` 表示 Layer。 |
+| `result.template.profiles` | `list[TemplateProfileInfo]` | 多规格模板返回 | 第一项为创建时的默认档。创建时声明的某一档当前查不到时，本次查询抛出 `TemplateOperationError`，不返回不完整详情。 |
+| `result.template.profiles[i].cloud_name` | `str` | 必返 | 这一档在控制台显示的名称。 |
+| `result.template.profiles[i].cpu` | `int` | 必返 | vCPU 核数。 |
+| `result.template.profiles[i].memory_size` | `int` | 必返 | 内存容量，单位 MB。 |
+| `result.template.profiles[i].template_id` | `str` | 必返 | 该档自己的真实模板 ID。 |
+| `result.template.profiles[i].status` | `PublicTemplateStatusInfo` | 可缺 | 这一档的构建状态。服务未返回状态时为 `UNSET`。构建状态为 `error` 时，查询仍成功返回该状态。 |
+| `result.template.profiles[i].status.state` | `str` | 可缺 | `building`、`ready`、`error`、`updating` 或 `updateFailed`。 |
+| `result.template.profiles[i].status.reason` | `PublicTemplateStatusReasonInfo` | 可缺 | 构建出错的步骤和说明。 |
+| `result.template.profiles[i].status.reason.step` | `str` | 可缺 | 步骤。 |
+| `result.template.profiles[i].status.reason.message` | `str` | 可缺 | 原因。 |
+| `result.template.profiles[i].status.finished_at` | `str` | 可缺 | 构建结束时间。 |
+| `result.template.runtime_config.cpu` | `int` 或 `float` | 可缺 | 模板配置的 vCPU 核数。 |
+| `result.template.runtime_config.memory_size` | `int` | 可缺 | 内存容量，单位 MB。 |
+| `result.template.runtime_config.disk_size` | `int` | 可缺 | 磁盘容量，单位 MB。 |
+| `result.template.runtime_config.sandbox_config.generation` | `int` | 可缺 | 服务返回的实例代际 |
+| `result.template.runtime_config.allow_internet_access` | `bool / None` | 可缺 | 服务返回的出网开关。显式 null 读作 `None`，字段省略读作 `UNSET`。 |
+| `result.template.runtime_config.egress_vpc_config` | `PublicTemplateVPCConfigInfo` | 可缺 | 实例的出站 VPC 配置。 |
+| `result.template.runtime_config.allowed_vpcs` | `list[str]` | 可缺 | 允许的入站来源 VPC ID。 |
+| `result.template.runtime_config.log_config` | `PublicTemplateLogConfigInfo` | 可缺 | 日志投递位置。 |
+| `result.template.runtime_config.egress_vpc_config.vpc_id` | `str` | 可缺 | 出站 VPC ID。 |
+| `result.template.runtime_config.egress_vpc_config.security_group_id` | `str` | 可缺 | 安全组 ID。 |
+| `result.template.runtime_config.egress_vpc_config.v_switch_ids` | `list[str]` | 可缺 | 交换机 ID 列表。 |
+| `result.template.runtime_config.egress_vpc_config.role` | `str` | 可缺 | 用于配置出站网络的 RAM 角色。 |
+| `result.template.runtime_config.log_config.project` | `str` | 可缺 | 日志服务 Project 名称。 |
+| `result.template.runtime_config.log_config.logstore` | `str` | 可缺 | 日志服务 Logstore 名称。 |
+| `result.template.build_config.image` | `str` | 可缺 | 源镜像地址。 |
+| `result.template.build_config.network_config` | `PublicTemplateBuildNetworkConfigInfo` | 可缺 | 构建时使用的网络。 |
+| `result.template.build_config.os_type` | `str` | 可缺 | 操作系统和架构。 |
+| `result.template.build_config.acr_instance_id` | `str` | 可缺 | 服务返回的源 ACR 企业版实例 ID。 |
+| `result.template.build_config.envd_inject` | `TemplateEnvdInjectConfigInfo` | 可缺 | 读取此模板的 envd 注入配置。 |
+| `result.template.build_config.envd_inject.enabled` | `bool` | 可缺 | 是否启用 envd 注入 |
+| `result.template.build_config.copy` | `TemplateImageCopyStatusInfo` | 可缺 | 读取镜像复制配置与目标镜像信息。 |
+| `result.template.build_config.copy.enabled` | `bool` | 可缺 | 是否启用镜像复制 |
+| `result.template.build_config.copy.image` | `str` | 可缺 | 目标镜像地址 |
+| `result.template.build_config.copy.registry_type` | `str` | 可缺 | 目标仓库类型 |
+| `result.template.build_config.copy.acr_instance_id` | `str` | 可缺 | 目标 ACR 企业版实例 ID |
+| `result.template.build_config.start_command` | `str` | 可缺 | 启动命令。 |
+| `result.template.build_config.ready_command` | `str` | 可缺 | 就绪检查命令。 |
+| `result.template.build_config.steps` | `list[PublicTemplateStepInfo]` | 可缺 | 按执行顺序排列的构建步骤。 |
+| `result.template.build_config.install_storage_clients` | `bool` | 可缺 | 是否安装存储客户端。 |
+| `result.template.build_config.network_config.vpc_id` | `str` | 可缺 | 构建网络的 VPC ID。 |
+| `result.template.build_config.network_config.v_switch_id` | `str` | 可缺 | 交换机 ID。 |
+| `result.template.build_config.network_config.security_group_id` | `str` | 可缺 | 安全组 ID。 |
+| `result.template.build_config.steps[i].type` | `str` | 可缺 | 构建指令类型，如 `RUN`、`ENV`、`USER`、`WORKDIR`。 |
+| `result.template.build_config.steps[i].args` | `list[str]` | 可缺 | 按原顺序排列的指令参数。 |
+| `result.template.status.state` | `str` | 可缺 | `building` 构建中，`ready` 已就绪，`updating` 更新中，`updateFailed` 更新失败，`error` 构建失败。 |
+| `result.template.status.reason` | `PublicTemplateStatusReasonInfo` | 可缺 | 失败原因。 |
+| `result.template.status.finished_at` | `str` | 可缺 | 构建或更新的完成时间。 |
+| `result.template.status.reason.message` | `str` | 可缺 | 错误说明。 |
+| `result.template.status.reason.step` | `str` | 可缺 | 出错的步骤。 |
+
+模板对象 `result.template` 可读取 `api_metadata`（响应信息）和 `extra_fields`（附加字段）。
+
+**调用**
+
+```python
+result = client.Template.get_info(template_id, team_id=team_id)
+item = result.template
+print(type(result).__name__, {"template_id": item.template_id, "state": item.status.state,
+                              "memory_size": item.runtime_config.memory_size})
+```
+
+**实际输出**
+
+```text
+TemplateGetResult {'template_id': '<template-id>', 'state': 'ready', 'memory_size': 2048}
+```
+
+### `Template.create`
+
+**入参**
+
+| 入参 | Python 类型 | 填写条件 | 含义和取值 |
+| --- | --- | --- | --- |
+| `name` | `str` | 必填 | Team 内唯一的模板名。多规格模板的名称以字母或数字开头，可含字母、数字、连字符和下划线。拼入规格后的云模板名最长 36 字符 |
+| `team_id` | `str` | 非必填 | 单次创建普通模板或 Layer 时可省略，由服务选择账号的默认 Team。创建多规格模板需指定 Team。创建需要 `sandbox:CreateTemplate`，多规格还需 `sandbox:ListTemplates`，清理已建档需 `sandbox:DeleteTemplate` |
+| `runtime_config` | `TemplateRuntimeConfig / None` | 非必填 | 普通模板同时传 CPU 和内存时，该规格为默认档。两项都省略或只填一项时，SDK 只提交一次创建请求，只发送已填的规格字段。Layer 可省略运行配置，也可显式提交代际、VPC 绑定等已填的字段 |
+| `runtime_config["cpu"]` | `int` 或 `float` | 非必填 | vCPU 核数。单次创建可指定 `0.1` 或 `2.5` 等数值，由服务决定可用规格。创建普通多规格模板时须填写正整核 |
+| `runtime_config["memory_size"]` | `int` | 非必填 | 内存容量（MB），例如 `8192`。单次创建按 32 位整数提交，多规格模板的内存须为正整数 |
+| `runtime_config["sandbox_config"]["generation"]` | `int` | 非必填 | 实例代际，1 表示一代，2 表示二代。普通模板省略时 SDK 使用第二代。Layer 省略时不发送代际。 |
+| `build_config` | `TemplateBuildConfig / LayerTemplateBuildConfig / FinalTemplateRecipe` | 非必填 | 普通模板与 Layer 均可提交构建字典。可单独传源镜像设置、构建动作，或显式传空字典。普通模板也接受本地配方。 |
+| `build_config["registry_type"]` | `str` | 非必填 | 源镜像仓库类型，可取 `oci`、`acr`、`acree`。 |
+| `build_config["acr_instance_id"]` | `str` | 非必填 | 源 ACR 企业版实例 ID。创建时源类型为 `acree` 必填。SDK 原样提交显式传入的字符串，由服务校验实例 ID。 |
+| `build_config["copy"]` | `TemplateImageCopyConfig` | 非必填 | 镜像复制目标。目标镜像、仓库凭据、TLS 和网络均独立于源仓库。 |
+| `build_config["envd_inject"]["enabled"]` | `bool` | 必填 | 仅在填写 `envd_inject` 时必填。是否请求注入 envd，可显式传 `False` |
+| `resource_tags` | `list[CreateTemplateResourceTagsItem]` | 非必填 | 多规格模板最多 18 个自定义标签，`abx-profile-set`、`abx-profile-sizes` 为保留键 |
+| `template_type` | `'default' / 'layer'` | 非必填 | 默认 `"default"`，创建普通模板。传 `"layer"` 创建 Layer 模板，账号未开通 Layer 时返回 403 |
+| `request_timeout` | `float / None` | 非必填 | 本次请求的超时秒数 |
+| `api_headers` | `dict[str, str] / None` | 非必填 | 附加请求头 |
+
+配置字典中带 `*` 的键在传入该字典时必填。
+
+| 配置类型 | 字段与类型 |
+| --- | --- |
+| `TemplateRuntimeConfig` | `cpu: int / float`、`memory_size: int`（MB）、`disk_size: int`（MB，32 位整数）、`allow_internet_access: bool`、`egress_vpc_config: CreateTemplateVPCConfigOptions`、`allowed_vpcs: list[str] / None`、`sandbox_config: TemplateGenerationConfigOptions`、`log_config: CreateTemplateLogConfigOptions` |
+| `TemplateGenerationConfigOptions` | `generation: int` |
+| `TemplateEnvdInjectCreateConfigOptions` | `enabled*: bool` |
+| `CreateTemplateVPCConfigOptions` | `vpc_id: str`、`security_group_id: str`、`v_switch_ids: list[str]`、`role: str` |
+| `CreateTemplateLogConfigOptions` | `project: str`、`logstore: str` |
+| `TemplateBuildConfig` | `image: str`、`vpc_config: CreateTemplateBuildNetworkConfigOptions`、`registry_config: CreateTemplateRegistryConfigOptions`、`os_type: str`、`start_command: str`、`ready_command: str`、`steps: list[TemplateBuildStepOptions]`、`install_storage_clients: bool`、`registry_type: str`、`acr_instance_id: str`、`envd_inject: TemplateEnvdInjectCreateConfigOptions`、`copy: TemplateImageCopyConfig` |
+| `CreateTemplateBuildNetworkConfigOptions` | `vpc_id: str`、`v_switch_id: str`、`security_group_id: str` |
+| `CreateTemplateRegistryConfigOptions` | `auth_config: CreateTemplateRegistryAuthConfigOptions`、`cert_config: CreateTemplateRegistryCertConfigOptions` |
+| `CreateTemplateRegistryAuthConfigOptions` | `user_name: str`、`password: str` |
+| `CreateTemplateRegistryCertConfigOptions` | `insecure: bool` |
+| `TemplateBuildStepOptions` | `type: 'USER' / 'WORKDIR' / 'ENV' / 'RUN'`、`args: list[str]` |
+| `TemplateImageCopyConfig` | `enabled*: bool`（关闭复制传 `False`）、`image: str`（目标地址，省略时由服务派生标签）、`registry_type: str`（`oci`、`acr`、`acree`）、`acr_instance_id: str`（目标 ACR 企业版实例 ID）、`registry_config: TemplateCopyRegistryConfig` |
+| `TemplateCopyRegistryConfig` | `auth_config: CreateTemplateRegistryAuthConfigOptions`（目标仓库用户名和密码）、`cert_config: CreateTemplateRegistryCertConfigOptions`（TLS）、`network_config: CreateTemplateBuildNetworkConfigOptions`（目标 VPC、交换机和安全组） |
+| `LayerTemplateBuildConfig` | `image: str`、`vpc_config: LayerTemplateBuildConfigVpcConfig`、`registry_config: LayerTemplateBuildConfigRegistryConfig`、`os_type: str`、`start_command: str`、`ready_command: str`、`steps: list[TemplateBuildStepOptions]`、`install_storage_clients: bool`、`registry_type: str`、`acr_instance_id: str`、`envd_inject: TemplateEnvdInjectCreateConfigOptions`、`copy: TemplateImageCopyConfig` |
+| `LayerTemplateBuildConfigRegistryConfig` | `auth_config: LayerTemplateBuildConfigRegistryConfigAuthConfig`、`cert_config: CreateTemplateRegistryCertConfigOptions` |
+| `LayerTemplateBuildConfigRegistryConfigAuthConfig` | `user_name: str`、`password: str` |
+| `LayerTemplateBuildConfigVpcConfig` | `vpc_id: str`、`v_switch_id: str`、`security_group_id: str` |
+| `CreateTemplateResourceTagsItem` | `tag_key: str`、`tag_value: str` |
+
+
+省略构建配置或仅提供源镜像时，服务根据源镜像决定构建流程。传入 `build_config={}` 会向服务提交一个空的构建动作对象。`copy`、`envd_inject` 和 `install_storage_clients` 可单独或一起提交，显式的 `False` 会保留。步骤会按原顺序发送；SDK 保留省略的字段和空参数数组。架构、运行时代际、镜像、命令及步骤是否能成功构建由服务判定。提交后可用 `Template.get_info` 查构建状态和错误原因。
+
+本版在提交请求前拒绝 `client_token`。
+
+**出参**　`TemplateCreateResult`。
+
+| 出参字段 | Python 类型 | 返回情况 | 含义 |
+| --- | --- | --- | --- |
+| `result.template` | `TemplateInfo` | 必返 | 模板信息。 |
+| `result.code` | `str` 或 `None` | 未返回时为 `None` | 业务结果码。 |
+| `result.message` | `str` 或 `None` | 未返回时为 `None` | 业务结果说明。 |
+| `result.request_id` | `str` 或 `None` | 未返回时为 `None` | 请求 ID。正文省略时取响应头。 |
+| `result.api_metadata` | `ApiMetadata` | 必返 | 本次请求的响应信息。 |
+| `result.api_metadata.status_code` | `int` | 必返 | HTTP 响应状态码。 |
+| `result.api_metadata.headers` | `dict[str, str]` | 必返 | 响应头，可为空。认证和令牌相关的头已过滤。 |
+| `result.api_metadata.request_id` | `str` | 可缺 | 请求 ID。 |
+| `result.api_metadata.template_writes` | `tuple[TemplateWriteReceipt, ...]` | 多规格写入有回执时 | 每条包含 `action`、已取得的 `template_id`、服务返回的 `request_id` 和 `status_code`。部分失败从 `TemplateOperationError.template_writes` 读取 |
+| `result.api_metadata.envelope_fields` | `Mapping[str, Any]` | 必返 | 空映射。 |
+| `result.extra_fields` | `dict[str, Any]` | 必返 | 服务返回的其他字段，可为空字典。 |
+
+| 出参字段 | Python 类型 | 返回情况 | 含义 |
+| --- | --- | --- | --- |
+| `result.template.template_id` | `str` | 必返 | 单规格模板的 ID，或多规格模板默认档的 ID。默认档是创建时填写的 CPU 和内存对应的那一档，不是最小规格。 |
+| `result.template.name` | `str` | 多规格模板返回 | 创建时填写的公开名称。 |
+| `result.template.team_id` | `str` | 始终为 `UNSET` | 模板所属的 Team ID。 |
+| `result.template.team_name` | `str` | 始终为 `UNSET` | 模板所属的 Team 名称。 |
+| `result.template.resource_group_id` | `str` | 始终为 `UNSET` | 资源组 ID。 |
+| `result.template.resource_tags` | `list[TemplateInfoResourceTagsItem]` | 始终为 `UNSET` | 资源标签。 |
+| `result.template.runtime_config` | `PublicTemplateRuntimeConfigInfo` | 始终为 `UNSET` | 模板的资源与网络配置。 |
+| `result.template.build_config` | `PublicTemplateBuildConfigInfo` | 始终为 `UNSET` | 镜像及构建配置。 |
+| `result.template.created_time` | `str` | 始终为 `UNSET` | 创建时间。 |
+| `result.template.status` | `PublicTemplateStatusInfo` | 始终为 `UNSET` | 构建状态和失败原因。 |
+| `result.template.template_type` | `str` | 始终为 `UNSET` | 模板类型。 |
+| `result.template.profiles` | `list[TemplateProfileInfo]` | 多规格模板返回 | 本次成功创建的各档，默认档排第一。 |
+| `result.template.profiles[i].cpu` | `int` | 必返 | CPU 核数。 |
+| `result.template.profiles[i].memory_size` | `int` | 必返 | 内存 MB。 |
+| `result.template.profiles[i].cloud_name` | `str` | 必返 | 该档的云模板名。 |
+| `result.template.profiles[i].template_id` | `str` | 必返 | 本次创建该档返回的真实 ID。 |
+| `result.template.profiles[i].status` | `PublicTemplateStatusInfo` | 为 `UNSET` | 构建状态由 `Template.get_info` 返回。 |
+
+去重后共 10 档时，默认档取得 ID 后提交其余 9 档。创建成功后可读取各档 ID，构建状态用 `Template.get_info` 查询。任一档创建失败，整次调用失败。服务明确拒绝默认档时，SDK 抛出原错误。默认档创建结果无法确认或其他档创建失败时，SDK 抛出 `TemplateOperationError`。如果取得了默认档的 ID，可读 `exc.template_id`。 需要核对资源时，`exc.remaining_template_ids` 是可能仍在的 ID，`exc.failed_template_id`、`exc.missing_sizes`、`exc.creation_marker` 分别是已知失败目标、未查到的规格和本次创建标记。`exc.causes` 和 `exc.request_ids` 保留底层错误和已有请求 ID。
+
+模板对象 `result.template` 可读取 `api_metadata`（响应信息）和 `extra_fields`（附加字段）。
+
+**创建使用 OCI 源镜像的普通模板**
+
+用本地域可拉取的镜像地址替换 `image`。本次创建关闭了镜像复制。示例读取响应状态、模板 ID 和请求 ID。
+
+**调用**
+
+```python
+from uuid import uuid4
+
+name = "sdkrev" + uuid4().hex[:12]
+result = client.Template.create(
+    team_id=team_id,
+    name=name,
+    build_config={
+        "image": image, "registry_type": "oci", "os_type": "linux-amd64",
+        "copy": {"enabled": False},
+    },
+    resource_tags=[{"tag_key": "sdk-review", "tag_value": name}],
+    request_timeout=18,
+)
+print(result.api_metadata.status_code, isinstance(result.template.template_id, str),
+      isinstance(result.api_metadata.request_id, str))
+```
+
+**实际输出**
+
+```text
+200 True True
+```
+
+**多规格调用**
+
+```python
+result = client.Template.create(
+    name=template_name, team_id=team_id,
+    runtime_config={"cpu": 1, "memory_size": 2048},
+    build_config={"image": image},
+)
+template_id = result.template.template_id
+```
+
+### `Template.update`
+
+**入参**
+
+运行配置、构建配置和 `qos` 可以单独提交，也可合并更新。对 Layer 调用更新时，服务返回本次写入结果或错误。
+
+| 入参 | Python 类型 | 填写条件 | 含义和取值 |
+| --- | --- | --- | --- |
+| `template_id` | `str` | 必填 | 普通模板 ID。多规格可传其中任一档的 ID 更新所有档。固定规格需要 `sandbox:GetTemplate`、`sandbox:UpdateTemplate`，两档及以上还需 `sandbox:ListTemplates` |
+| `team_id` | `str` | 必填 | Team ID |
+| `physical_only` | `bool` | 非必填 | 默认 `False`，按多规格模板处理。传 `True` 直接对指定云模板 ID 执行一次 `sandbox:UpdateTemplate`，只需该写权限 |
+| `runtime_config` | `TemplateRuntimeUpdateConfig` | 非必填 | 只传要修改的字段，其余保留原值。`allowed_vpcs=None` 或省略时保留原有绑定，空列表清除绑定，也可传 VPC ID 列表 |
+| `runtime_config["cpu"]` | `int` 或 `float` | 非必填 | 新的 vCPU 核数。对未使用规格清单创建的模板，`0.1` 或 `2.5` 等数值按原值提交，由服务决定可用规格 |
+| `runtime_config["memory_size"]` | `int` | 非必填 | 新的内存容量（MB），例如 `8192`。对未使用规格清单创建的模板，按 32 位整数提交 |
+| `runtime_config["sandbox_config"]["generation"]` | `int` | 非必填 | 普通模板的实例代际，1 表示一代，2 表示二代。省略时保持原有代际。 |
+| `build_config` | `TemplateBuildUpdateConfig` | 非必填 | 可单独或组合提交源镜像设置和各构建动作。显式 `{}`、`copy={}`、`envd_inject={}` 和布尔 `False` 均按原值提交。整项和内部字段均不接受 `None` |
+| `build_config["registry_type"]` | `str` | 非必填 | 源镜像仓库类型，可取 `oci`、`acr`、`acree`。 |
+| `build_config["acr_instance_id"]` | `str` | 非必填 | 要更新的源 ACR 企业版实例 ID。可以单独更新仓库类型或实例 ID。 |
+| `build_config["os_type"]` | `str` | 非必填 | 要更新的操作系统类型，例如 `linux-amd64`。 |
+| `build_config["copy"]` | `TemplateImageCopyUpdateConfig` | 非必填 | 镜像复制目标。目标镜像、仓库凭据、TLS 和网络均独立于源仓库。 |
+| `build_config["envd_inject"]["enabled"]` | `bool` | 非必填 | 是否请求注入 envd，可显式传 `False` |
+| `qos` | `str` | 非必填 | 模板订阅计划，可填 `eco`、`std`、`pro`。 |
+| `request_timeout` | `float / None` | 非必填 | 本次请求的超时秒数 |
+| `api_headers` | `dict[str, str] / None` | 非必填 | 附加请求头 |
+
+配置字典中带 `*` 的键在传入该字典时必填。
+
+| 配置类型 | 字段与类型 |
+| --- | --- |
+| `TemplateRuntimeUpdateConfig` | `cpu: int / float`、`memory_size: int`（MB）、`disk_size: int`（MB，32 位整数）、`allow_internet_access: bool`、`egress_vpc_config: PublicUpdateTemplateVPCConfigOptions`、`allowed_vpcs: list[str] / None`、`sandbox_config: TemplateGenerationConfigOptions`、`log_config: PublicUpdateTemplateLogConfigOptions` |
+| `TemplateGenerationConfigOptions` | `generation: int` |
+| `TemplateEnvdInjectConfigOptions` | `enabled: bool` |
+| `PublicUpdateTemplateVPCConfigOptions` | `vpc_id: str`、`security_group_id: str`、`v_switch_ids: list[str]`、`role: str` |
+| `PublicUpdateTemplateLogConfigOptions` | `project: str`、`logstore: str` |
+| `TemplateBuildUpdateConfig` | `image: str`、`network_config: PublicUpdateTemplateBuildNetworkConfigOptions`、`registry_config: PublicUpdateTemplateRegistryConfigOptions`、`start_command: str`、`ready_command: str`、`steps: list[TemplateBuildStepOptions]`、`install_storage_clients: bool`、`registry_type: str`、`acr_instance_id: str`、`os_type: str`、`envd_inject: TemplateEnvdInjectConfigOptions`、`copy: TemplateImageCopyUpdateConfig` |
+| `PublicUpdateTemplateBuildNetworkConfigOptions` | `vpc_id: str`、`v_switch_id: str`、`security_group_id: str` |
+| `PublicUpdateTemplateRegistryConfigOptions` | `auth_config: PublicUpdateTemplateRegistryAuthConfigOptions`、`cert_config: PublicUpdateTemplateRegistryCertConfigOptions` |
+| `PublicUpdateTemplateRegistryAuthConfigOptions` | `user_name: str`、`password: str` |
+| `PublicUpdateTemplateRegistryCertConfigOptions` | `insecure: bool` |
+| `TemplateBuildStepOptions` | `type: 'USER' / 'WORKDIR' / 'ENV' / 'RUN'`、`args: list[str]` |
+| `TemplateImageCopyUpdateConfig` | `enabled: bool`（关闭复制传 `False`）、`image: str`（要更新的目标地址）、`registry_type: str`（`oci`、`acr`、`acree`）、`acr_instance_id: str`（目标 ACR 企业版实例 ID）、`registry_config: TemplateCopyRegistryConfig` |
+| `TemplateCopyRegistryConfig` | `auth_config: CreateTemplateRegistryAuthConfigOptions`（目标仓库用户名和密码）、`cert_config: CreateTemplateRegistryCertConfigOptions`（TLS）、`network_config: CreateTemplateBuildNetworkConfigOptions`（目标 VPC、交换机和安全组） |
+| `CreateTemplateRegistryAuthConfigOptions` | `user_name: str`、`password: str` |
+| `CreateTemplateRegistryCertConfigOptions` | `insecure: bool` |
+| `CreateTemplateBuildNetworkConfigOptions` | `vpc_id: str`、`v_switch_id: str`、`security_group_id: str` |
+
+
+**出参**　`TemplateUpdateResult`。
+
+| 出参字段 | Python 类型 | 返回情况 | 含义 |
+| --- | --- | --- | --- |
+| `result.template` | `TemplateInfo` | 必返 | 模板信息。 |
+| `result.code` | `str` 或 `None` | 未返回时为 `None` | 业务结果码。 |
+| `result.message` | `str` 或 `None` | 未返回时为 `None` | 业务结果说明。 |
+| `result.request_id` | `str` 或 `None` | 未返回时为 `None` | 请求 ID。正文省略时取响应头。 |
+| `result.api_metadata` | `ApiMetadata` | 必返 | 本次请求的响应信息。 |
+| `result.api_metadata.status_code` | `int` | 必返 | HTTP 响应状态码。 |
+| `result.api_metadata.headers` | `dict[str, str]` | 必返 | 响应头，可为空。认证和令牌相关的头已过滤。 |
+| `result.api_metadata.request_id` | `str` | 可缺 | 请求 ID。 |
+| `result.api_metadata.template_writes` | `tuple[TemplateWriteReceipt, ...]` | 多规格写入有回执时 | 每条包含 `action`、已取得的 `template_id`、服务返回的 `request_id` 和 `status_code`。部分失败从 `TemplateOperationError.template_writes` 读取 |
+| `result.api_metadata.envelope_fields` | `Mapping[str, Any]` | 必返 | 空映射。 |
+| `result.extra_fields` | `dict[str, Any]` | 必返 | 服务返回的其他字段，可为空字典。 |
+
+| 出参字段 | Python 类型 | 返回情况 | 含义 |
+| --- | --- | --- | --- |
+| `result.template.template_id` | `str` | 必返 | 单规格模板的 ID，或多规格模板默认档的 ID。 |
+| `result.template.name` | `str` | 多规格模板返回 | 创建时填写的公开名称。 |
+| `result.template.team_id` | `str` | 始终为 `UNSET` | 模板所属的 Team ID。 |
+| `result.template.team_name` | `str` | 始终为 `UNSET` | 模板所属的 Team 名称。 |
+| `result.template.resource_group_id` | `str` | 始终为 `UNSET` | 资源组 ID。 |
+| `result.template.resource_tags` | `list[TemplateInfoResourceTagsItem]` | 始终为 `UNSET` | 资源标签。 |
+| `result.template.runtime_config` | `PublicTemplateRuntimeConfigInfo` | 始终为 `UNSET` | 模板的资源与网络配置。 |
+| `result.template.build_config` | `PublicTemplateBuildConfigInfo` | 始终为 `UNSET` | 镜像及构建配置。 |
+| `result.template.created_time` | `str` | 始终为 `UNSET` | 创建时间。 |
+| `result.template.status` | `PublicTemplateStatusInfo` | 始终为 `UNSET` | 构建状态和失败原因。 |
+| `result.template.template_type` | `str` | 始终为 `UNSET` | 模板类型。 |
+| `result.template.profiles` | `list[TemplateProfileInfo]` | 为 `UNSET` | 各档的 ID 和状态可用 `Template.get_info` 读取。 |
+
+模板对象 `result.template` 可读取 `api_metadata`（响应信息）和 `extra_fields`（附加字段）。
+
+**调用**
+
+```python
+result = client.Template.update(
+    template_id, team_id=team_id, runtime_config={"memory_size": 3072},
+)
+print(type(result).__name__, {"template_id": result.template.template_id})
+```
+
+**实际输出**
+
+```text
+TemplateUpdateResult {'template_id': '<template-id>'}
+```
+
+**修改普通模板的镜像设置**
+
+以下调用使用创建该模板时的源镜像地址，明确源仓库类型、系统类型和复制设置。
+
+```python
+updated = client.Template.update(
+    template_id, team_id=team_id,
+    build_config={
+        "image": image, "registry_type": "oci", "os_type": "linux-amd64",
+        "copy": {"enabled": False},
+    },
+    request_timeout=16,
+)
+print(updated.api_metadata.status_code, bool(updated.request_id))
+```
+
+**实际输出**
+
+```text
+200 True
+```
+
+同一模板只更新 `os_type="linux-amd64"` 时也返回了 HTTP 200。单独提交 `copy={"enabled": False}` 时，杭州服务返回 HTTP 400、业务码 `InvalidParameter`；可从 `CloudApiError.request_id` 取得该请求的 ID。
+
+只操作已知的单个云模板 ID 时可用 `client.Template.update(template_id, team_id=team_id, physical_only=True, qos="std")`。
+
+### `Template.delete`
+
+单规格只删除传入的 ID。多规格可传其中任一档的 ID，SDK 删除同一次创建的各档，默认档最后删。默认模式在读取 ID 失败时抛出查询错误。
+
+**入参**
+
+| 入参 | Python 类型 | 填写条件 | 含义和取值 |
+| --- | --- | --- | --- |
+| `template_id` | `str` | 必填 | 要删除的模板 ID。需要 `sandbox:GetTemplate`、`sandbox:DeleteTemplate`，两档及以上还需 `sandbox:ListTemplates`。仍被引用的 Layer 可能无法删除 |
+| `team_id` | `str` | 必填 | Team ID |
+| `physical_only` | `bool` | 非必填 | 默认 `False`，按多规格模板处理。传 `True` 直接对指定云模板 ID 执行一次 `sandbox:DeleteTemplate`，只需该写权限 |
+| `request_timeout` | `float / None` | 非必填 | 本次请求的超时秒数 |
+| `api_headers` | `dict[str, str] / None` | 非必填 | 附加请求头 |
+
+**出参**　`OperationSuccessResult`。单规格删除可返回空字典 `{}`。多规格删除成功时返回默认档的删除结果。只要有一档缺少删除确认，整次删除抛出 `TemplateOperationError`；已知默认档 ID 在 `exc.template_id`，原始错误在 `exc.__cause__`。
+
+| 出参字段 | Python 类型 | 返回情况 | 含义 |
+| --- | --- | --- | --- |
+| `result.code` | `str` 或 `None` | 未返回时为 `None` | 业务结果码。 |
+| `result.message` | `str` 或 `None` | 未返回时为 `None` | 业务结果说明。 |
+| `result.request_id` | `str` 或 `None` | 未返回时为 `None` | 请求 ID。正文省略时取响应头。 |
+| `result.api_metadata` | `ApiMetadata` | 必返 | 本次请求的响应信息。 |
+| `result.api_metadata.status_code` | `int` | 必返 | HTTP 响应状态码。 |
+| `result.api_metadata.headers` | `dict[str, str]` | 必返 | 响应头，可为空。认证和令牌相关的头已过滤。 |
+| `result.api_metadata.request_id` | `str` | 可缺 | 请求 ID。 |
+| `result.api_metadata.template_writes` | `tuple[TemplateWriteReceipt, ...]` | 多规格写入有回执时 | 每条包含 `action`、已取得的 `template_id`、服务返回的 `request_id` 和 `status_code`。部分失败从 `TemplateOperationError.template_writes` 读取 |
+| `result.api_metadata.envelope_fields` | `Mapping[str, Any]` | 必返 | 空映射。 |
+| `result.extra_fields` | `dict[str, Any]` | 必返 | 服务若返回正文中的 `success`、`httpStatusCode`，用 `result.extra_fields["success"]`、`result.extra_fields["httpStatusCode"]` 读取。 |
+
+**调用**
+
+```python
+result = client.Template.delete(template_id, team_id=team_id)
+print(type(result).__name__, {"code": result.code, "message": result.message})
+```
+
+**实际输出**
+
+```text
+OperationSuccessResult {'code': '200', 'message': 'success'}
+```
+
+只操作已知的单个云模板 ID 时可用 `client.Template.delete(template_id, team_id=team_id, physical_only=True)`。
+
+### `Template.list_available`
+
+按页读取当前 Team 在该地域可见的物理模板。使用 RAM 模板列表可按公开名称前缀和资源标签筛选，或查看多规格模板。
+
+**入参**
+
+| 入参 | Python 类型 | 填写条件 | 含义和取值 |
+| --- | --- | --- | --- |
+| `team_id` | `str` | 必填 | 当前 Key 绑定的 Team ID。使用 RAM 查找已有 Key 时用于限定 Team |
+| `limit` | `int / None` | 非必填 | 省略时由服务决定。传入整数时按原值发送，包括 0 和负数 |
+| `next_token` | `str / None` | 非必填 | 使用上一页返回的游标 |
+| `request_timeout` | `float / None` | 非必填 | 本次请求超时秒数 |
+| `api_headers` | `dict[str, str] / None` | 非必填 | 附加业务请求头 |
+
+**出参**　`AvailableResourcePage`。
+
+| 出参字段 | 类型 | 含义 |
+| --- | --- | --- |
+| `page.items` | `list[dict[str, Any]]` | 网关返回的每条记录，保留原字段名及值 |
+| `page.next_token` | `str / None` | 响应中的续页游标。缺省或空串表示已结束 |
+| `page.api_metadata` | `ApiMetadata` | 本次 HTTP 状态、请求 ID 和公共响应头 |
+
+从 `page.api_metadata.request_id` 取得本次请求 ID。每项的 `templateID` 可用于启动实例。杭州回包还提供了 `aliases`、`names`、`public`、`cpuCount`、`memoryMB`、`diskSizeMB`、`buildID`、`buildStatus`、`buildCount`、`spawnCount`、`envdVersion`、`createdAt`、`updatedAt`、`lastSpawnedAt`、`createdBy`、`accountID`、`userID`。请按字段是否存在读取。
+
+**调用及输出**
+
+```python
+page = client.Template.list_available(team_id=team_id, limit=1)
+print(len(page.items), bool(page.next_token), page.api_metadata.status_code)
+```
+
+在杭州运行该示例得到以下输出。
+
+```text
+1 True 200
+```
+
+创建多档后，可从同一次返回取出每档的真实 ID。创建时可用 `AGENT_SANDBOX_TEMPLATE_PROFILES` 替换内置三档，`runtime_config` 中填写的默认档始终保留。[自定义规格](#自定义规格) · [调用和实际返回](#调用和实际返回)
+
+### `Template.exists`
+
+按模板名称查看别名是否存在。模板别名和构建标签由地域 Team Key 网关管理。可在 `AgentSandbox` 上指定该 Team 的 Key，或用具有读取权限的 RAM 凭据查找已有 Key。用 `client.with_options(...)` 设置该次调用的网关、身份、代理、超时、日志等选项。异步调用例如 `await client.AsyncTemplate.exists(name, team_id=team_id)`。
+
+**入参**
+
+| 入参 | Python 类型 | 填写条件 | 含义和取值 |
+| --- | --- | --- | --- |
+| `name` | `str` | 必填 | 模板在地域目录中的别名，可以包含命名空间 |
+| `team_id` | `str` | 必填 | 执行本次操作的 Team ID |
+| `request_timeout` | `float / None` | 非必填 | 本次 HTTP 请求超时秒数 |
+| `api_headers` | `dict[str, str] / None` | 非必填 | 本次请求的附加业务头 |
+
+**出参**　`bool`。已存在返回 `True`，别名查询返回 404 时为 `False`。仅别名查询本身返回 403 时按 E2B 规则为 `True`。读取凭据失败会抛异常。布尔值不携带成功请求 ID，有服务错误时可从 `CloudApiError.request_id` 读取。
+
+
+**调用及输出**
+
+```python
+print(client.Template.exists(alias, team_id=team_id))
+```
+
+杭州已有别名的查询输出如下。
+
+```text
+True
+```
+
+### `Template.alias_exists`
+
+按别名执行与 `Template.exists` 相同的查询。
+
+**入参**
+
+| 入参 | Python 类型 | 填写条件 | 含义和取值 |
+| --- | --- | --- | --- |
+| `alias` | `str` | 必填 | 模板在地域目录中的别名，可以包含命名空间 |
+| `team_id` | `str` | 必填 | 执行本次操作的 Team ID |
+| `request_timeout` | `float / None` | 非必填 | 本次 HTTP 请求超时秒数 |
+| `api_headers` | `dict[str, str] / None` | 非必填 | 本次请求的附加业务头 |
+
+**出参**　`bool`。已存在返回 `True`，别名查询返回 404 时为 `False`。仅别名查询本身返回 403 时按 E2B 规则为 `True`。读取凭据失败会抛异常。布尔值不携带成功请求 ID，有服务错误时可从 `CloudApiError.request_id` 读取。
+
+
+**调用及输出**
+
+```python
+print(client.Template.alias_exists(alias, team_id=team_id))
+```
+
+杭州已有别名的查询输出如下。
+
+```text
+True
+```
+
+### `Template.build`
+
+提交配方并等待构建。服务返回 ready 且日志已读取完时返回结果。回调接收提交阶段的消息和服务的结构化日志。若服务报告 error，异常保留原因及该次状态查询的请求 ID。
+
+**入参**
+
+| 入参 | Python 类型 | 填写条件 | 含义和取值 |
+| --- | --- | --- | --- |
+| `template` | `FinalTemplateRecipe / e2b 模板配方` | 必填 | 用 `client.Template()` 构造配方，也可传入固定版 E2B 配方。提交配方中的镜像、步骤、启动命令和就绪命令 |
+| `name` | `str / None` | 非必填 | 模板名称，支持 name:tag。与 alias 至少填写一项 |
+| `alias` | `str / None` | 非必填 | 旧名称参数。两项都有值时使用 name |
+| `tags` | `list[str] / None` | 非必填 | 要指定的构建标签。空列表按原值提交 |
+| `cpu_count` | `int / None` | 非必填 | 构建模板的 CPU 核数 |
+| `memory_mb` | `int / None` | 非必填 | 内存大小，单位 MiB |
+| `min_free_disk_mb` | `int / None` | 非必填 | 构建后请求的最小可用磁盘空间，单位 MiB。传 0 时向服务发送 0 |
+| `skip_cache` | `bool` | 非必填 | 跳过构建缓存，默认 False |
+| `on_build_logs` | `Callable[[LogEntry], None] / None` | 非必填 | 每次回调可读 timestamp、level、message |
+| `team_id` | `str` | 必填 | 执行构建的 Team ID |
+| `request_timeout` | `float / None` | 非必填 | 每笔 HTTP 请求的超时秒数。文件上传单独缺省为 1 小时 |
+| `api_headers` | `dict[str, str] / None` | 非必填 | 发往地域控制网关的附加 HTTP 请求头 |
+
+**出参**　`TemplateBuildResult`。
+
+| 出参字段 | Python 类型 | 返回情况 | 含义 |
+| --- | --- | --- | --- |
+| `result.template_id` | `str` | 必返 | 申请构建时返回的模板 ID |
+| `result.build_id` | `str` | 必返 | 申请构建时返回的构建 ID |
+| `result.name` | `str` | 必返 | 本次提交的模板名称 |
+| `result.alias` | `str` | 必返 | 本次提交的名称，与 name 相同 |
+| `result.tags` | `list[str]` | 必返 | 网关回复的构建标签 |
+| `result.extra_fields` | `dict[str, Any]` | 必返 | 申请构建回包的其他字段，包括服务实际返回的 names、aliases 和 public |
+| `result.request_metadata` | `ApiMetadata` | 必返 | 第一次 POST 申请构建的响应信息。通过 request_id、status_code、headers 读取 |
+| `result.api_metadata` | `ApiMetadata` | 必返 | 第二次 POST 启动构建的响应信息 |
+| `result.api_metadata.status_code` | `int` | 必返 | 启动请求的 HTTP 状态码 |
+| `result.api_metadata.request_id` | `str` | 可缺 | 启动请求 ID |
+| `result.api_metadata.headers` | `dict[str, str]` | 必返 | 可公开的响应头 |
+| `result.api_metadata.envelope_fields` | `Mapping[str, Any]` | 必返 | 该路由无外层信封时为空 |
+
+**调用及输出**
+
+```python
+recipe = client.Template().from_image(image)
+result = client.Template.build(recipe, name, team_id=team_id)
+print(result.request_metadata.status_code, result.api_metadata.status_code,
+      bool(result.template_id), bool(result.build_id), bool(result.api_metadata.request_id))
+```
+
+杭州的一次普通镜像配方构建输出如下。同步和异步调用均在 4.5 秒后返回，之后按两个 ID 查询得到 ready 和 6 条结构化日志。
+
+```text
+202 202 True True True
+```
+
+带文件的配方会向地域服务查询文件缓存。需要上传时，SDK 仅向指定地址递交文件归档和服务签发的上传请求头。启动请求或状态查询失败后，可从 `CloudApiError.template_id`、`build_id` 取得已分配的 ID，并用 `request_id` 查询失败的请求。在杭州，带 COPY 步骤的配方曾命中缓存，随后启动返回 400 和服务消息 “steps are not supported without steps-to-start-command”。
+
+### `Template.build_in_background`
+
+依次申请构建并提交配方。服务接受启动请求后立即返回两个 ID。需要后续状态时调用 get_build_status。后台模式的日志回调接收提交阶段的消息。
+
+**入参**
+
+| 入参 | Python 类型 | 填写条件 | 含义和取值 |
+| --- | --- | --- | --- |
+| `template` | `FinalTemplateRecipe / e2b 模板配方` | 必填 | 用 `client.Template()` 构造配方，也可传入固定版 E2B 配方。提交配方中的镜像、步骤、启动命令和就绪命令 |
+| `name` | `str / None` | 非必填 | 模板名称，支持 name:tag。与 alias 至少填写一项 |
+| `alias` | `str / None` | 非必填 | 旧名称参数。两项都有值时使用 name |
+| `tags` | `list[str] / None` | 非必填 | 要指定的构建标签。空列表按原值提交 |
+| `cpu_count` | `int / None` | 非必填 | 构建模板的 CPU 核数 |
+| `memory_mb` | `int / None` | 非必填 | 内存大小，单位 MiB |
+| `min_free_disk_mb` | `int / None` | 非必填 | 构建后请求的最小可用磁盘空间，单位 MiB。传 0 时向服务发送 0 |
+| `skip_cache` | `bool` | 非必填 | 跳过构建缓存，默认 False |
+| `on_build_logs` | `Callable[[LogEntry], None] / None` | 非必填 | 每次回调可读 timestamp、level、message |
+| `team_id` | `str` | 必填 | 执行构建的 Team ID |
+| `request_timeout` | `float / None` | 非必填 | 每笔 HTTP 请求的超时秒数。文件上传单独缺省为 1 小时 |
+| `api_headers` | `dict[str, str] / None` | 非必填 | 发往地域控制网关的附加 HTTP 请求头 |
+
+**出参**　`TemplateBuildResult`。
+
+| 出参字段 | Python 类型 | 返回情况 | 含义 |
+| --- | --- | --- | --- |
+| `result.template_id` | `str` | 必返 | 申请构建时返回的模板 ID |
+| `result.build_id` | `str` | 必返 | 申请构建时返回的构建 ID |
+| `result.name` | `str` | 必返 | 本次提交的模板名称 |
+| `result.alias` | `str` | 必返 | 本次提交的名称，与 name 相同 |
+| `result.tags` | `list[str]` | 必返 | 网关回复的构建标签 |
+| `result.extra_fields` | `dict[str, Any]` | 必返 | 申请构建回包的其他字段，包括服务实际返回的 names、aliases 和 public |
+| `result.request_metadata` | `ApiMetadata` | 必返 | 第一次 POST 申请构建的响应信息。通过 request_id、status_code、headers 读取 |
+| `result.api_metadata` | `ApiMetadata` | 必返 | 第二次 POST 启动构建的响应信息 |
+| `result.api_metadata.status_code` | `int` | 必返 | 启动请求的 HTTP 状态码 |
+| `result.api_metadata.request_id` | `str` | 可缺 | 启动请求 ID |
+| `result.api_metadata.headers` | `dict[str, str]` | 必返 | 可公开的响应头 |
+| `result.api_metadata.envelope_fields` | `Mapping[str, Any]` | 必返 | 该路由无外层信封时为空 |
+
+**调用及输出**
+
+```python
+recipe = client.Template().from_image(image)
+result = client.Template.build_in_background(recipe, name, team_id=team_id)
+print(result.request_metadata.status_code, result.api_metadata.status_code,
+      bool(result.template_id), bool(result.build_id), bool(result.api_metadata.request_id))
+```
+
+杭州的一次普通镜像配方提交输出如下。同步和异步调用均在 0.6 秒后返回，随后按两个 ID 查询得到 building 和 2 条结构化日志。
+
+```text
+202 202 True True True
+```
+
+带文件的配方会向地域服务查询文件缓存。需要上传时，SDK 仅向指定地址递交文件归档和服务签发的上传请求头。启动请求或状态查询失败后，可从 `CloudApiError.template_id`、`build_id` 取得已分配的 ID，并用 `request_id` 查询失败的请求。在杭州，带 COPY 步骤的配方曾命中缓存，随后启动返回 400 和服务消息 “steps are not supported without steps-to-start-command”。
+
+### `Template.get_build_status`
+
+用模板与构建的两个 ID 读取对应构建。两个值可以从 `Template.list_available(...).items` 的 `templateID`、`buildID` 取得。
+
+**入参**
+
+| 入参 | Python 类型 | 填写条件 | 含义和取值 |
+| --- | --- | --- | --- |
+| `template_id` | `str` | 必填 | 模板 ID 或地域目录支持的名称 |
+| `build_id` | `str` | 必填 | 该模板的构建 ID |
+| `logs_offset` | `int / None` | 非必填 | 构建日志偏移。省略沿用服务默认值，0 发给服务 |
+| `team_id` | `str` | 必填 | 执行本次操作的 Team ID |
+| `request_timeout` | `float / None` | 非必填 | 本次 HTTP 请求超时秒数 |
+| `api_headers` | `dict[str, str] / None` | 非必填 | 本次请求的附加业务头 |
+
+**出参**　`TemplateBuildStatusResult`。
+
+| 出参字段 | Python 类型 | 返回情况 | 含义 |
+| --- | --- | --- | --- |
+| `result.template_id` | `str` | 必返 | 服务返回的模板 ID |
+| `result.build_id` | `str` | 必返 | 本次查询的构建 ID |
+| `result.status` | `str` | 必返 | 构建状态 |
+| `result.logs` | `list[str]` | 必返 | 服务返回的文本日志列表 |
+| `result.log_entries` | `list[dict[str, Any]]` | 必返 | 结构化日志条目，保留原字段 |
+| `result.reason` | `dict[str, Any] / None` | 可缺 | 构建状态原因。省略时为 UNSET |
+| `result.extra_fields` | `dict[str, Any]` | 必返 | 其他返回字段 |
+| `result.api_metadata` | `ApiMetadata` | 必返 | 本次 HTTP 请求的响应信息 |
+| `result.api_metadata.status_code` | `int` | 必返 | 本次 HTTP 状态码 |
+| `result.api_metadata.request_id` | `str` | 可缺 | 服务返回的请求 ID |
+| `result.api_metadata.headers` | `dict[str, str]` | 必返 | 可公开的响应头 |
+| `result.api_metadata.envelope_fields` | `Mapping[str, Any]` | 必返 | 该路由没有外层信封字段，映射为空 |
+
+**调用及输出**
+
+```python
+result = client.Template.get_build_status(template_id, build_id, team_id=team_id, logs_offset=0)
+print(result.status, len(result.log_entries), result.api_metadata.status_code, bool(result.api_metadata.request_id))
+```
+
+杭州一次已就绪构建的查询输出如下。
+
+```text
+ready 3 200 True
+```
+
+### `Template.get_tags`
+
+取得模板的构建标签。用 `list_available` 可找到实际的模板 ID 或名称。
+
+**入参**
+
+| 入参 | Python 类型 | 填写条件 | 含义和取值 |
+| --- | --- | --- | --- |
+| `template_id` | `str` | 必填 | 模板 ID 或地域目录支持的名称 |
+| `team_id` | `str` | 必填 | 执行本次操作的 Team ID |
+| `request_timeout` | `float / None` | 非必填 | 本次 HTTP 请求超时秒数 |
+| `api_headers` | `dict[str, str] / None` | 非必填 | 本次请求的附加业务头 |
+
+**出参**　`TemplateTagsResult`。每项保留服务返回的字典，额外键也可读取。
+
+| 出参字段 | Python 类型 | 返回情况 | 含义 |
+| --- | --- | --- | --- |
+| `result.items` | `list[dict[str, Any]]` | 必返 | 该模板的构建标签列表，可为空 |
+| `result.items[i]["tag"]` | `str` | 必返 | 构建标签名 |
+| `result.items[i]["buildID"]` | `str` | 必返 | 对应的构建 ID |
+| `result.items[i]["createdAt"]` | `str` | 必返 | 服务返回的创建时间字符串 |
+| `result.api_metadata` | `ApiMetadata` | 必返 | 本次 HTTP 请求的响应信息 |
+| `result.api_metadata.status_code` | `int` | 必返 | 本次 HTTP 状态码 |
+| `result.api_metadata.request_id` | `str` | 可缺 | 服务返回的请求 ID |
+| `result.api_metadata.headers` | `dict[str, str]` | 必返 | 可公开的响应头 |
+| `result.api_metadata.envelope_fields` | `Mapping[str, Any]` | 必返 | 该路由没有外层信封字段，映射为空 |
+
+**调用及输出**
+
+```python
+result = client.Template.get_tags(template_id, team_id=team_id)
+print(len(result.items), result.api_metadata.status_code, bool(result.api_metadata.request_id))
+```
+
+杭州测试模板的同次调用输出如下。
+
+```text
+1 200 True
+```
+
+### `Template.assign_tags`
+
+给已有构建指定一个或多个标签。
+
+**入参**
+
+| 入参 | Python 类型 | 填写条件 | 含义和取值 |
+| --- | --- | --- | --- |
+| `target_name` | `str` | 必填 | 指向已有构建的模板名，例如 name:tag |
+| `tags` | `str / list[str]` | 必填 | 本次要添加的标签，列表保持原顺序 |
+| `team_id` | `str` | 必填 | 执行本次操作的 Team ID |
+| `request_timeout` | `float / None` | 非必填 | 本次 HTTP 请求超时秒数 |
+| `api_headers` | `dict[str, str] / None` | 非必填 | 本次请求的附加业务头 |
+
+**出参**　`AssignedTemplateTags`。
+
+| 出参字段 | Python 类型 | 返回情况 | 含义 |
+| --- | --- | --- | --- |
+| `result.build_id` | `str` | 必返 | 服务为该次变更返回的构建 ID |
+| `result.tags` | `list[str]` | 必返 | 服务返回的标签 |
+| `result.extra_fields` | `dict[str, Any]` | 必返 | 其他返回字段 |
+| `result.api_metadata` | `ApiMetadata` | 必返 | 本次 HTTP 请求的响应信息 |
+| `result.api_metadata.status_code` | `int` | 必返 | 本次 HTTP 状态码 |
+| `result.api_metadata.request_id` | `str` | 可缺 | 服务返回的请求 ID |
+| `result.api_metadata.headers` | `dict[str, str]` | 必返 | 可公开的响应头 |
+| `result.api_metadata.envelope_fields` | `Mapping[str, Any]` | 必返 | 该路由没有外层信封字段，映射为空 |
+
+**调用及输出**
+
+```python
+result = client.Template.assign_tags(target_name, "review", team_id=team_id)
+print(result.api_metadata.status_code, bool(result.api_metadata.request_id))
+```
+
+杭州的同步和异步调用均得到下列回执。返回标签含传入值，构建 ID 与目标构建相同。该次随后最多三次查询尚未列出新增标签。
+
+```text
+201 True
+```
+
+### `Template.remove_tags`
+
+移除调用方指定的构建标签。
+
+**入参**
+
+| 入参 | Python 类型 | 填写条件 | 含义和取值 |
+| --- | --- | --- | --- |
+| `name` | `str` | 必填 | 地域目录中的模板名 |
+| `tags` | `str / list[str]` | 必填 | 要移除的一个或多个标签 |
+| `team_id` | `str` | 必填 | 执行本次操作的 Team ID |
+| `request_timeout` | `float / None` | 非必填 | 本次 HTTP 请求超时秒数 |
+| `api_headers` | `dict[str, str] / None` | 非必填 | 本次请求的附加业务头 |
+
+**出参**　`OperationSuccessResult`。成功响应无业务字段。
+
+| 出参字段 | Python 类型 | 返回情况 | 含义 |
+| --- | --- | --- | --- |
+| `result.code` | `str / None` | 可缺 | 空响应为 None |
+| `result.message` | `str / None` | 可缺 | 空响应为 None |
+| `result.request_id` | `str / None` | 可缺 | 服务返回的请求 ID |
+| `result.extra_fields` | `dict[str, Any]` | 必返 | 空响应为空映射 |
+| `result.api_metadata` | `ApiMetadata` | 必返 | 本次 HTTP 请求的响应信息 |
+| `result.api_metadata.status_code` | `int` | 必返 | 本次 HTTP 状态码 |
+| `result.api_metadata.request_id` | `str` | 可缺 | 服务返回的请求 ID |
+| `result.api_metadata.headers` | `dict[str, str]` | 必返 | 可公开的响应头 |
+| `result.api_metadata.envelope_fields` | `Mapping[str, Any]` | 必返 | 该路由没有外层信封字段，映射为空 |
+
+**调用及输出**
+
+```python
+result = client.Template.remove_tags(name, ["review"], team_id=team_id)
+print(result.api_metadata.status_code, bool(result.api_metadata.request_id))
+```
+
+杭州的同步和异步调用均得到下列回执，随后读取的标签清单中没有被移除的标签。
+
+```text
+204 True
+```
+
+<a id="编写构建配方"></a>
+
+### 模板构建配方
+
+就绪检查在模板的实例中运行。可以把下面任意一个 `ReadyCmd` 直接传给 `recipe.set_ready_cmd(...)` 或 `recipe.set_start_cmd(start, ...)`。从 `agent_sandbox_sdk` 导入所需函数。
+
+| 就绪条件 | 调用 |
+| --- | --- |
+| 文件存在 | `wait_for_file("/srv/ready")` |
+| 监听指定端口 | `wait_for_port(8080)` |
+| 进程匹配名称 | `wait_for_process("worker")` |
+| 等待一段时间 | `wait_for_timeout(2500)`，毫秒向下取整到秒，最短一秒 |
+| URL 返回指定 HTTP 状态 | `wait_for_url("http://localhost:8080/health", status_code=204)`，省略状态码时为 200 |
+
+可用 `cmd.get_cmd()` 查看命令。端口、进程、URL 检查分别需要镜像中提供 `ss`、`pgrep`、`curl` 和 `grep`。
+
+#### 镜像、构建步骤与配方导出
+
+地域构建通过 `client.Template.build` 或 `build_in_background` 接收配方。需要准备本机文件时，先用 `builder = client.Template(file_context_path=".", file_ignore_patterns=["**/*.tmp"])` 指定上下文。异步入口接受相同参数。省略路径时使用调用者的代码目录，省略忽略规则时仍会读取上下文的 `.dockerignore`。
+
+| 地域构建配方方法 | 输入与作用 |
+| --- | --- |
+| `builder.from_template(template)` | 从已有模板 ID 或别名开始构建。生成的 JSON 保留 `fromTemplate`，该来源无法导出为 Dockerfile。 |
+| `builder.from_dockerfile(dockerfile_content_or_path)` | 读取本机 Dockerfile 路径或解析直接传入的文本，支持单一构建阶段。 |
+| `builder.from_aws_registry(image, access_key_id, secret_access_key, region)` | 使用指定镜像与 AWS ECR 的区域和身份。 |
+| `builder.from_gcp_registry(image, service_account_json)` | 服务账号可传字典，字符串按本机 JSON 文件路径读取。镜像仓库凭据会出现在导出 JSON 中。 |
+| `builder.skip_cache()`、`recipe.skip_cache()` | 在选择来源前调用会同时跳过基础层缓存。在步骤之间调用只影响其后的步骤。 |
+| `recipe.copy(src, dest, force_upload=None, user=None, mode=None, resolve_symlinks=None, gzip=None)` | `src` 接受上下文中的相对路径、通配符或路径列表，`dest` 是模板内路径。可强制上传、指定属主和八进制权限，缺省保留符号链接并压缩上传。 |
+| `recipe.copy_items(items)` | 按顺序追加复制。每项含 `src`、`dest`，可含 `forceUpload`、`user`、`mode`、`resolveSymlinks`、`gzip`。 |
+| `recipe.add_mcp_server(servers)` | 在 `from_template("mcp-gateway")` 的配方中添加一个或多个服务器名。 |
+| `recipe.beta_dev_container_prebuild(devcontainer_directory)`、`recipe.beta_set_dev_container_start(devcontainer_directory)` | 在 `from_template("devcontainer")` 的配方中预构建目录，或设置启动和就绪命令。 |
+
+复制符号链接时，`resolve_symlinks=True` 会读取目标内容，包括当前用户有权限读取的上下文外文件。省略或传 `False` 会保留链接本身。选中指向目录的链接时，两种设置都会将目录子项加入归档。悬空链接可保留，要求读取其目标时会在准备上传归档时报文件不存在。
+
+`to_json` 会为 COPY 读取本机文件并计算哈希。提交构建时 SDK 查询缓存，需要上传时使用地域服务提供的目标地址。杭州一次 COPY 查询返回缓存已存在，随后服务拒绝了构建步骤并返回 400。已启用的构建步骤和可用基础模板由地域服务决定。
+
+用 `builder = client.Template()` 或 `builder = client.AsyncTemplate()` 开始。下表中每个镜像方法都返回可继续添加步骤的 `TemplateRecipe`。这些方法在本地执行。
+
+| 方法 | 入参 | 默认结果 |
+| --- | --- | --- |
+| `builder.from_debian_image(variant="stable")` | 可选字符串标签 | `debian:stable` |
+| `builder.from_ubuntu_image(variant="latest")` | 可选字符串标签 | `ubuntu:latest` |
+| `builder.from_fedora_image(variant="44")` | 可选字符串标签 | `fedora:44` |
+| `builder.from_alpine_image(variant="3.24")` | 可选字符串标签 | `alpine:3.24` |
+| `builder.from_arch_image(variant="latest")` | 可选字符串标签 | `archlinux:latest` |
+| `builder.from_python_image(version="3")` | 可选字符串版本标签 | `python:3` |
+| `builder.from_node_image(variant="lts")` | 可选字符串标签 | `node:lts` |
+| `builder.from_bun_image(variant="latest")` | 可选字符串标签 | `oven/bun:latest` |
+| `builder.from_base_image()` | 无 | `e2bdev/base` 容器镜像 |
+
+以下方法按调用顺序在配方中追加 `RUN` 步骤，均返回当前配方。`path`、`src` 和 `dest` 接受容器内路径的字符串或 `pathlib.Path`。`packages` 接受单个字符串或字符串列表。`user` 是可选的构建用户。镜像应提供对应命令及访问软件源或仓库所需的网络。
+
+| 方法 | 入参与默认值 | 构建时执行的操作 |
+| --- | --- | --- |
+| `recipe.remove` | 必填 `path`，可传路径列表。可选 `force=False`、`recursive=False`、`user=None` | `rm`，分别可启用强制和递归删除。 |
+| `recipe.rename` | 必填 `src`、`dest`。可选 `force=False`、`user=None` | `mv`，可覆盖目标。 |
+| `recipe.make_dir` | 必填 `path`，可传路径列表。可选整数 `mode=None`、`user=None` | `mkdir -p`，例如 `mode=0o750`。 |
+| `recipe.make_symlink` | 必填 `src`、`dest`。可选 `user=None`、`force=False` | `ln -s`，可替换原链接。 |
+| `recipe.pip_install` | 可选 `packages=None`、`g=True` | `pip install`。省略包时安装当前目录，`g=False` 使用 `--user`。 |
+| `recipe.npm_install` | 可选 `packages=None`、`g=False`、`dev=False` | `npm install`，可启用 `-g` 和 `--save-dev`。 |
+| `recipe.bun_install` | 可选 `packages=None`、`g=False`、`dev=False` | `bun install`，可启用 `-g` 和 `--dev`。 |
+| `recipe.apt_install` | 必填 `packages`。可选 `no_install_recommends=False`、`fix_missing=False` | 以 root 更新 apt 索引并安装所列软件包。 |
+| `recipe.git_clone` | 必填字符串 `url`。可选 `path=None`、`branch=None`、整数 `depth=None`、`user=None` | `git clone`，可指定目录、分支、深度和用户。 |
+
+可在构建前用 `json.loads(client.Template.to_json(recipe))["steps"][-1]["args"]` 检查最后一个步骤。下表是分别从新配方执行左列调用时取得的结果。数组的第二项若存在，表示该构建步骤的执行用户。
+
+| Python 调用 | 生成的 `RUN.args` |
+| --- | --- |
+| `recipe.remove("/tmp/old", force=True)` | `["rm -f /tmp/old"]` |
+| `recipe.rename("/old dir", "/app")` | `["mv '/old dir' /app"]` |
+| `recipe.make_dir("/app", mode=0o750)` | `["mkdir -p -m 0750 /app"]` |
+| `recipe.make_symlink("/opt/bin", "/app/bin")` | `["ln -s /opt/bin /app/bin"]` |
+| `recipe.pip_install("click")` | `["pip install click", "root"]` |
+| `recipe.npm_install("eslint", dev=True)` | `["npm install --save-dev eslint"]` |
+| `recipe.bun_install("typescript", g=True)` | `["bun install -g typescript", "root"]` |
+| `recipe.apt_install("git", no_install_recommends=True)` | `["apt-get update && DEBIAN_FRONTEND=noninteractive DEBCONF_NOWARNINGS=yes apt-get install -y --no-install-recommends git", "root"]` |
+| `recipe.git_clone("https://example.org/project", depth=1)` | `["git clone https://example.org/project --depth 1"]` |
+
+`client.Template.to_json(template)` 和 `client.Template.to_dockerfile(template)` 分别将本 SDK 的镜像配方或最终配方导出为 E2B 配方 JSON 字符串和 Dockerfile 字符串。JSON 包含配置过的镜像仓库用户名与密码，只在可信位置保存。Dockerfile 包含镜像、普通构建指令和启动命令。就绪检查、私有仓库认证以及单条 RUN 的执行用户在 JSON 中可见。使用 POP 创建模板时，可以将只含适用镜像和步骤的配方交给 `build_config`。指定模板来源、云仓库身份、跳过缓存或本地文件复制时，使用地域 `Template.build` 或 `build_in_background`。
+
+```python
+from agent_sandbox_sdk import AgentSandbox
+
+client = AgentSandbox(endpoint="sandbox.cn-hangzhou.aliyuncs.com")
+recipe = client.Template().from_python_image("3.12-slim").make_dir("/app").set_workdir("/app")
+import json
+
+print(json.loads(client.Template.to_json(recipe))["fromImage"])
+print(client.Template.to_dockerfile(recipe), end="")
+# 提交模板时使用 client.Template.create("py-service", team_id=team_id, build_config=recipe)
+```
+
+运行这段本地示例输出
+
+```text
+python:3.12-slim
+FROM python:3.12-slim
+RUN mkdir -p /app
+WORKDIR /app
+```
+
+<a id="template-from_image"></a>
+
+#### `Template.from_image`
+
+**入参**
+
+| 入参 | Python 类型 | 填写条件 | 含义和取值 |
+| --- | --- | --- | --- |
+| `image` | `str` | 必填 | 镜像地址 |
+| `username` | `str / None` | 非必填 | 私有仓库用户名，与 `password` 一起填写。两项均须为非空字符串。默认 `None` |
+| `password` | `str / None` | 非必填 | 镜像仓库密码，保留原文中的空格。默认 `None` |
+
+**出参**　`TemplateRecipe`。可继续添加步骤，也可作为 `build_config` 传给 `Template.create` 创建普通模板。
+
+**调用**
+
+```python
+recipe = client.Template().from_image("python:3.12-slim")
+print(type(recipe).__name__)
+```
+
+**实际输出**
+
+```text
+TemplateRecipe
+```
+
+<a id="templaterecipe-run_cmd"></a>
+
+#### `TemplateRecipe.run_cmd`
+
+**入参**
+
+| 入参 | Python 类型 | 填写条件 | 含义和取值 |
+| --- | --- | --- | --- |
+| `command` | `str / list[str]` | 必填 | 一条命令或按顺序执行的命令列表 |
+| `user` | `str / None` | 非必填 | 执行这一步命令的用户。传 `"app:staff"` 时按原值写入构建配方。默认 `None`。 |
+
+**出参**　当前 `TemplateRecipe` 对象，可继续添加步骤。
+
+**调用**
+
+```python
+recipe = client.Template().from_image("python:3.12-slim")
+result = recipe.run_cmd(["python -V", "pwd"], user="app")
+print(type(result).__name__)
+print(result is recipe)
+```
+
+**实际输出**
+
+```text
+TemplateRecipe
+True
+```
+
+<a id="templaterecipe-set_user"></a>
+
+#### `TemplateRecipe.set_user`
+
+**入参**
+
+| 入参 | Python 类型 | 填写条件 | 含义和取值 |
+| --- | --- | --- | --- |
+| `user` | `str` | 必填 | 实例中的用户名 |
+
+**出参**　当前 `TemplateRecipe` 对象，可继续添加步骤。
+
+**调用**
+
+```python
+recipe = client.Template().from_image("python:3.12-slim")
+result = recipe.set_user("app")
+print(type(result).__name__)
+print(result is recipe)
+```
+
+**实际输出**
+
+```text
+TemplateRecipe
+True
+```
+
+<a id="templaterecipe-set_workdir"></a>
+
+#### `TemplateRecipe.set_workdir`
+
+**入参**
+
+| 入参 | Python 类型 | 填写条件 | 含义和取值 |
+| --- | --- | --- | --- |
+| `workdir` | `str / Path` | 必填 | 模板中的工作目录 |
+
+**出参**　当前 `TemplateRecipe` 对象，可继续添加步骤。
+
+**调用**
+
+```python
+recipe = client.Template().from_image("python:3.12-slim")
+result = recipe.set_workdir(Path("/opt/app"))
+print(type(result).__name__)
+print(result is recipe)
+```
+
+**实际输出**
+
+```text
+TemplateRecipe
+True
+```
+
+<a id="templaterecipe-set_envs"></a>
+
+#### `TemplateRecipe.set_envs`
+
+**入参**
+
+| 入参 | Python 类型 | 填写条件 | 含义和取值 |
+| --- | --- | --- | --- |
+| `envs` | `dict[str, str]` | 必填 | 键为环境变量名，例如 `LANG`。值可为空字符串，但必须是单行文本且不含 NUL 字符。 |
+
+**出参**　当前 `TemplateRecipe` 对象，可继续添加步骤。
+
+**调用**
+
+```python
+recipe = client.Template().from_image("python:3.12-slim")
+result = recipe.set_envs({"LANG": "C", "MODE": "test"})
+print(type(result).__name__)
+print(result is recipe)
+```
+
+**实际输出**
+
+```text
+TemplateRecipe
+True
+```
+
+<a id="templaterecipe-set_start_cmd"></a>
+
+#### `TemplateRecipe.set_start_cmd`
+
+**入参**
+
+| 入参 | Python 类型 | 填写条件 | 含义和取值 |
+| --- | --- | --- | --- |
+| `start_cmd` | `str` | 必填 | 实例启动命令 |
+| `ready_cmd` | `str / ReadyCmd` | 必填 | 就绪检查命令 |
+
+**出参**　`FinalTemplateRecipe`，包含给定的启动命令和就绪检查命令。创建普通模板时使用 `client.Template.create(..., build_config=result)`。
+
+**调用**
+
+```python
+recipe = client.Template().from_image("python:3.12-slim")
+result = recipe.set_start_cmd("python -m http.server 8000", "curl -fsS http://localhost:8000/")
+print(type(result).__name__)
+print(result is recipe)
+```
+
+**实际输出**
+
+```text
+FinalTemplateRecipe
+False
+```
+
+<a id="templaterecipe-set_ready_cmd"></a>
+
+#### `TemplateRecipe.set_ready_cmd`
+
+**入参**
+
+| 入参 | Python 类型 | 填写条件 | 含义和取值 |
+| --- | --- | --- | --- |
+| `ready_cmd` | `str / ReadyCmd` | 必填 | 就绪检查命令 |
+
+**出参**　`FinalTemplateRecipe`，包含给定的就绪检查命令。创建普通模板时使用 `client.Template.create(..., build_config=result)`。
+
+**调用**
+
+```python
+recipe = client.Template().from_image("python:3.12-slim")
+result = recipe.set_ready_cmd("test -s /tmp/ready")
+print(type(result).__name__)
+print(result is recipe)
+```
+
+**实际输出**
+
+```text
+FinalTemplateRecipe
+False
+```
+
+## 打印模板构建日志
+
+
+`default_build_logger(min_level=None)` 返回本机回调，默认显示 `info` 及以上级别。级别从低到高依次为 `debug`、`info`、`warn`、`error`。每条普通日志提供时间、级别和消息，调用回调后显示在标准输出。
+
+```python
+from datetime import datetime, timezone
+from agent_sandbox_sdk import LogEntry, default_build_logger
+
+log = default_build_logger(min_level="warn")
+log(LogEntry(timestamp=datetime.now(timezone.utc), level="warn", message="重试镜像拉取"))
+```
+
+要获取地域服务返回的日志，调用 `client.Template.get_build_status(template_id, build_id, team_id=team_id)`。结果的 `logs` 是文本行，`log_entries` 保留结构化记录。将其中的 `timestamp` 解析成 `datetime`，连同 `level`、`message` 传给 `LogEntry` 即可逐条显示。[查询构建状态](#templateget_build_status)
+
+## 用同一个模板启动不同规格的实例
+
+创建普通模板时同时填写 CPU 和内存，SDK 会准备多个规格。模板有一个公开名称，默认档使用你填写的 CPU 和内存，即使其他档更小。每次调用 `Sandbox.create` 只启动一台实例。
+
+### 自定义规格
+
+要用自己的清单替换内置三档，在运行创建模板的程序前设置这个环境变量。
+
+```sh
+export AGENT_SANDBOX_TEMPLATE_PROFILES='[{"cpu":4,"memory_size":12288}]'
+```
+
+变量值是 JSON 数组，每项填写 `cpu`（正整数，单位核）和 `memory_size`（正整数，单位 MB）。下面的示例用 1 核、2048 MB 创建模板，最终只有 1 核、2048 MB（默认）和 4 核、12288 MB 两档。设为 `[]` 只创建填写的默认档。未设置或空字符串时使用内置三档。更改变量只影响以后创建的模板。
+
+### 创建模板
+
+配置阿里云 RAM 凭据，把 `SANDBOX_TEAM_ID` 设为目标 Team 的 ID，`SANDBOX_TEMPLATE_IMAGE` 设为该地域可拉取的 Linux 镜像。[凭据配置](configuration.md)
+
+```python
+import os
+from agent_sandbox_sdk import AgentSandbox
+
+client = AgentSandbox(endpoint="sandbox.cn-hangzhou.aliyuncs.com")
+team_id = os.environ["SANDBOX_TEAM_ID"]
+
+result = client.Template.create(
+    name="reports", team_id=team_id,
+    build_config={"image": os.environ["SANDBOX_TEMPLATE_IMAGE"]},
+    runtime_config={"cpu": 1, "memory_size": 2048},
+)
+template_id = result.template.template_id
+for p in result.template.profiles:
+    print(p.cpu, p.memory_size, p.template_id)
+```
+
+`result.template.template_id` 是默认档的 ID。`profiles` 中每项的 `template_id` 属于该项 CPU 和内存对应的规格。创建成功时各档都有 ID，构建状态要另用 `Template.get_info` 查询。
+
+同一 Team 中已有同名模板时，再用这个名称创建多规格模板会报错。要用原名称更换规格，先按现有模板 ID 删除，确认删除成功后再创建。新模板会获得新的 ID。
+
+未配置自定义规格时，本例会创建四档。默认档为 1 核、2048 MB，内置三档为 2 核、4096 MB，4 核、8192 MB 和 8 核、16384 MB。相同规格只创建一次。如果去重后一共有 10 档，SDK 先创建默认档，取得它的真实 ID 后并发提交其余 9 档。若另外配置 10 个不同的附加档，SDK 就在同一次调用中提交全部 10 个附加请求。每档各占一个云模板配额，分别构建。
+
+只填 CPU、只填内存或都不填时，SDK 只提交一次普通模板创建请求，只发送已填的规格字段。服务拒绝时返回原错误。要明确只建指定的一档，填齐 CPU 和内存，并将 `AGENT_SANDBOX_TEMPLATE_PROFILES` 设为 `[]`。Layer 模板单独创建。
+
+使用上面的自定义清单时，控制台显示 `abx_reports_1_2048_d`（默认档）和 `abx_reports_4_12288`。公开名称以英文字母或数字开头，可包含英文字母、数字、连字符和下划线。控制台中每档的完整名称最长 36 个字符。SDK 自动写入两个资源标签。`abx-profile-set` 标识同一次创建的模板，`abx-profile-sizes` 记录创建时的规格。你还可以填写 18 个自己的标签。规格按 `1x2048.4x12288` 的格式写入标签，最长 128 个字符。
+
+杭州实际返回的规格和 ID 如下。示例用 `<T1>`、`<T2>` 代替本次创建的模板 ID。
+
+```pycon
+>>> [(p.cpu, p.memory_size, p.template_id) for p in result.template.profiles]
+[(1, 2048, '<T1>'), (4, 12288, '<T2>')]
+```
+
+### 选择规格
+
+等 4 核、12288 MB 档的构建状态为 `ready` 后，传默认档的 `template_id` 和所需规格。SDK 会查到这档的真实 ID，用它启动实例。
+
+```python
+sb = client.Sandbox.create(team_id=team_id, template_id=template_id, cpu=4, memory_size=12288)
+try:
+    print(sb.result.sandbox.template_id)  # 默认档的模板 ID
+    print(sb.commands.run("echo ready").stdout, end="")
+finally:
+    sb.kill()
+```
+
+| 输入 | 结果 |
+| --- | --- |
+| 省略 `cpu` 和 `memory_size` | 传物理模板 ID 时直接启动该档。按受管公开名称启动时使用经云端核实的默认档 |
+| 两项都传 | 按 CPU 和内存查找同一档，使用该档的真实模板 ID。没有这个组合时抛出 `ValueError` |
+| 只传一项 | 立即抛出 `ValueError`，不会查询模板或创建实例 |
+| 按快照 ID 恢复传 `snapshot_id`，按快照名恢复传 `snapshot_name` | 两种方式均沿用快照原规格。指定 CPU 或内存会抛出 `ValueError` |
+
+SDK 核对传入 ID 对应的档、默认档和所选档。默认档或所选档暂时不可见时抛出 `TemplateOperationError`。其他档暂时缺失、构建失败或规格发生变化时，仍可启动已核实的目标档。若同一真实 ID 出现在不同规格且涉及目标档，SDK 会在创建实例前报错。
+
+按 `template_id` 启动且省略规格时，SDK 直接使用传入的 ID，无须模板读取权限。如果传的是实例服务支持的别名，也会使用原值创建。指定规格时需要查到云模板，POP 查询返回的 `TemplateNotFound` 等错误会直接返回。
+
+按 `template_name` 启动且省略规格时，带标签的名称直接交给实例服务。不带标签的名称会尝试在 Team 内查询模板。查到唯一受管模板时使用默认档，仅匹配普通模板、没有匹配、无法取得 RAM 凭据或查询返回 401/403 时使用原名请求实例服务。多个匹配或其他查询错误会直接返回。按名称指定规格时需要模板读取权限。
+
+`sb.sandbox_id` 是新实例 ID。核实受管模板并选档后，`sb.result.sandbox.template_id` 返回默认档的 ID。省略规格按物理 ID 直接启动时，这个字段取自实例服务，可能是云模板名，也可能缺省（`UNSET`）。按实例 ID 重连使用 `Sandbox.connect`。调用方自行提供的实例 `metadata` 原样保留。
+
+### 查询、更新和删除模板
+
+| 操作 | 用法 |
+| --- | --- |
+| 查询各档 | `client.Template.get_info(template_id, team_id=team_id).template.profiles`。可传该模板任一档的 ID。返回的 `template.template_id` 是创建时填写的默认档 ID；`profiles[i].template_id` 是第 i 档自己的 ID。某档构建状态为 `error` 时，查询仍成功返回该状态；创建时声明的某档查不到时，查询抛出 `TemplateOperationError` |
+| 列出模板 | `pages = client.Template.list(team_id=team_id)`，用 `pages.next_items()` 读一页。多规格模板按默认档显示一行。`prefix` 按公开名称的前缀匹配，区分大小写。省略或传空字符串时保留符合其他筛选条件的所有模板。带用户标签筛选时，各档都须可见并匹配。`max_results` 限制服务每页读取的模板数。合并后，三页可能分别有 10、5、8 个模板，也可能出现空页。`pages.has_next` 为 `True` 时继续读取 |
+| 更新配置 | `client.Template.update(template_id, team_id=team_id, build_config={"image": image})` 更新各档的镜像。按规格清单创建的模板保留各档原有的 CPU 和内存，包括用 `[]` 创建的默认档。普通单规格模板可以修改 CPU 和内存 |
+| 筛选实例 | `client.Sandbox.list(team_id=team_id, template_id=template_id).next_items()` 返回从该模板直接启动的实例，固定规格和多规格均可筛选。缺少某档的真实 ID 时，取页抛出 `TemplateOperationError`。每次读取一页。当前页可为空，`pages.has_next` 仍可为 `True`。服务返回的信息不足以判断某台实例是否匹配时，取页抛出 `PreviewUnsupportedError` |
+| 删除模板 | `client.Template.delete(template_id, team_id=team_id)`。单规格只删传入的 ID。多规格可传其中任一档的 ID，SDK 删除同一次创建的各档，默认档最后删。传入的 ID 不存在或无权读取时，直接抛出查询错误 |
+
+例如，`prefix="rep"` 可以匹配公开名称 `reports`，`"Rep"` 不匹配。SDK 先按 `rep` 查询普通云模板，再按 `abx_rep` 查询受管云模板并还原公开名称。阶段切换时也可能返回空页。手动翻页须沿用同一个前缀和其他筛选条件。
+
+要查看各档的构建状态，传入创建时返回的 ID。
+
+```python
+from agent_sandbox_sdk import UNSET
+
+info = client.Template.get_info(template_id, team_id=team_id).template
+for p in info.profiles:
+    if p.status is not UNSET:
+        print(p.template_id, p.cpu, p.memory_size, p.status.state)
+```
+
+异步方法使用 `client.AsyncTemplate`、`client.AsyncSandbox`。分页用 `await pages.next_items()`。仓库中的完整示例创建模板、等待所选规格就绪、启动实例、执行命令并清理资源。[可运行示例](../examples/template_profiles.py)
+
+### 调用和实际返回
+
+以下是在杭州使用内置规格时，同一次调用过程的返回字段。示例用 `<T1>` 至 `<T4>` 代替模板 ID，`<S1>` 代替实例 ID。`image` 是可拉取的 Linux 镜像，`tags` 是本次创建时设置的资源标签。
+
+| Python 调用 | 读取的字段和实际值 |
+| --- | --- |
+| `r = client.Template.create("reports", team_id=team_id, build_config={"image": image}, runtime_config={"cpu": 1, "memory_size": 2048}, resource_tags=tags)` | `r.template.template_id` → `'<T1>'`。 `[(p.cpu, p.memory_size, p.template_id) for p in r.template.profiles]` → `[(1, 2048, '<T1>'), (2, 4096, '<T2>'), (4, 8192, '<T3>'), (8, 16384, '<T4>')]` |
+| `t = client.Template.get_info("<T1>", team_id=team_id).template` | `[(p.template_id, p.status.state) for p in t.profiles]` → `[('<T1>', 'ready'), ('<T2>', 'ready'), ('<T3>', 'ready'), ('<T4>', 'ready')]` |
+| `items = client.Template.list(team_id=team_id, resource_tags=tags, max_results=1).next_items()` | `[t.template_id for t in items]` → `['<T1>']` |
+| `sb = client.Sandbox.create(team_id=team_id, template_id="<T1>", cpu=4, memory_size=8192)` | `(sb.sandbox_id, sb.result.sandbox.template_id)` → `('<S1>', '<T1>')`。重连该实例后调用 `out = connected.commands.run("printf ready")`，`(out.stdout, out.exit_code)` → `('ready', 0)` |
+| `items = client.Sandbox.list(team_id=team_id, template_id="<T3>", state=["running"], max_results=10).next_items()` | `[(s.sandbox_id, s.template_id, s.state) for s in items]` → `[('<S1>', '<T1>', 'running')]` |
+| `r = client.Template.update("<T3>", team_id=team_id, runtime_config={"allow_internet_access": False})` | `(r.template.template_id, r.code)` → `('<T1>', '200')`。四个原 ID 查得的出网设置均为 `False` |
+| `r = client.Template.delete("<T1>", team_id=team_id)` | `(r.code, bool(r.request_id))` → `('200', True)`。按四个原 ID 分别查询均返回 404 |
+
+代码中的 `"reports"` 代替本次创建的临时名称，表中仅列与选档有关的调用参数。删除模板前，本例已用 `sb.kill()` 释放实例。
+
+### 失败后怎么处理
+
+任一档的创建、更新或删除请求失败，整次调用就失败。服务直接拒绝默认档创建时，SDK 返回该服务错误。创建请求已提交却缺少有效回执，或多档写入未完成时，应用会收到一个 `TemplateOperationError`。已受理的写入可能继续生效。
+
+创建返回 ID 后，各档分别构建。用 `client.Template.get_info(...).template.profiles` 读取每档状态。所有档都是 `ready` 才表示整组就绪。首次构建中为 `building`，更新中为 `updating`。如果某档首次构建失败（`error`）或更新失败（`updateFailed`），可从详情读取该状态及服务返回的 `p.status.reason`。
+
+部分创建失败后，SDK 尝试删除本次获得真实 ID 的档。还有其他档的结果未知或清理失败时保留默认档。更新失败会停止后续提交，已受理的修改保留。删除失败也会停止，已删除的档保持已删除。如果最后删除默认档时丢失回执，需另行核对默认档。异步调用在提交写请求后收到取消时，可通过底层原因识别 `asyncio.CancelledError`。
+
+需要核对时，可从捕获的 `TemplateOperationError` 读取以下字段。
+
+成功后可遍历 `result.api_metadata.template_writes`。每条回执含操作名 `action`、云模板 ID `template_id`、请求 ID `request_id` 和 HTTP 状态 `status_code`。部分失败时从 `exc.template_writes` 读取同一组字段。
+
+| 字段 | 可以核对什么 |
+| --- | --- |
+| `exc.template_id`、`exc.failed_template_id` | 已知的默认档 ID，以及出错请求已知的目标 ID。尚未取得的值为 `None` |
+| `exc.remaining_template_ids`、`exc.missing_sizes` | 已取得且本次更新或删除尚未确认成功的真实 ID，以及缺少 ID 的规格。列表缺项可能是暂时不可见 |
+| `exc.creation_marker` | 创建结果不明且没拿到 ID 时的本次创建标记 |
+| `exc.request_ids`、`exc.causes` | 服务实际给出的相关请求 ID 和底层错误，包含清理错误。第一个底层错误通常也可通过 `exc.__cause__` 取得 |
+
+按创建回执或错误中的原 ID，在同一地域和 Team 的控制台或原生 POP `GetTemplate` 查询每个云模板。缺档时，SDK 的 `Template.get_info` 会返回整体失败。若缺少创建 ID 但取得了 `creation_marker`，用原生 `ListTemplates` 按标签 `abx-profile-set` 找到本次创建的候选，再核对云名和规格。列表暂未查到时稍后再查。只有能确认归属的资源才可单独清理。[控制台管理云模板](https://help.aliyun.com/zh/agent-sandbox/console-management-custom-templates)
+
+每个写请求只发一次。省略 `retries` 时，读取模板详情、模板列表或按模板筛选实例时，遇到 HTTP 429、502、503、504 或临时网络错误，各读请求最多发送三次。第二、三次分别等待 1 秒、2 秒，服务要求更长的 `Retry-After` 时按其等待。超过本次期限即停止。显式设置 `retries` 时，每个读取请求按该次数处理带有效 `Retry-After` 的 429，传 0 取消这些重试。[设置客户端默认值和单次覆盖](client-options.md#设置客户端默认值和单次覆盖)
+
+### RAM 权限
+
+下表各项的 RAM 资源范围均为 `"*"`，请求中填写目标 `team_id`。Sandbox 实例操作还需要所属 Team 的 API Key，可显式传入，也可用 RAM 凭据查询唯一有效且可读取完整值的既有 Key。[Sandbox API 授权元数据](https://api.aliyun.com/meta/v1/products/Sandbox/versions/2026-08-20/api-docs.json)
+
+| 功能 | RAM Action |
+| --- | --- |
+| 创建多规格模板 | `sandbox:ListTemplates`、`sandbox:CreateTemplate` |
+| 创建部分失败后清理已确认创建的档 | `sandbox:DeleteTemplate` |
+| 列出模板、按共同标签筛选 | `sandbox:ListTemplates` |
+| 按公开名称识别受管模板或选择规格 | `sandbox:ListTemplates`。指定规格且列表缺少 CPU 或内存时，还需 `sandbox:GetTemplate` |
+| 按多规格模板公开名筛选实例 | 使用区域 POP 查询，并用 `sandbox:ListTemplates`、`sandbox:GetTemplate` 确认各档 ID。与实例 metadata 同传时还需 Team Key |
+| 按 ID 查询、选规格或筛选实例，模板只有一档（含用 `[]` 创建的默认档） | `sandbox:GetTemplate` |
+| 用默认档 ID 并指定默认规格启动 | `sandbox:GetTemplate` |
+| 直接传真实模板 ID 并省略规格 | 无须模板读取权限，使用该 ID 对应的规格 |
+| 两档及以上，按 ID 查询所有档、从非默认档 ID 选档、从默认档 ID 启动另一档或筛选实例 | `sandbox:GetTemplate`、`sandbox:ListTemplates` |
+| 指定 `physical_only=True` 更新或删除单个云模板 ID | `sandbox:UpdateTemplate` 或 `sandbox:DeleteTemplate` |
+| 按 ID 更新或删除整个模板 | `sandbox:GetTemplate`，以及 `sandbox:UpdateTemplate` 或 `sandbox:DeleteTemplate`。两档及以上还需 `sandbox:ListTemplates` |
+| 按实例 ID 查询、重连、更新、暂停或终止 | 使用所属 Team 的 API Key，无须模板权限 |
+| 通过 RAM 查找既有 Team API Key | `sandbox:ListApiKeys`、`sandbox:DescribeApiKey` |
+
+已配置 Team Key、仅需选档启动时，RAM 管理员可在「权限管理 → 权限策略」创建下列自定义策略，再授予实际运行应用的 RAM 用户或角色。
+
+```json
+{
+  "Version": "1",
+  "Statement": [{
+    "Effect": "Allow",
+    "Action": ["sandbox:GetTemplate", "sandbox:ListTemplates"],
+    "Resource": "*"
+  }]
+}
+```

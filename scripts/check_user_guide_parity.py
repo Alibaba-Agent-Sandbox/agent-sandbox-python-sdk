@@ -15,6 +15,20 @@ def guide_files(repo):
             for path in (repo / "docs").glob("*.md")}
 
 
+# Method references share these paths in both languages. Earlier checkouts keep
+# the same methods in control.md (preview-methods.md in Python).
+RESOURCE_PAGES = {
+    "sandbox.md", "template.md", "team.md", "api-key.md", "quota.md", "volume.md",
+    "snapshot.md", "custom-domain.md", "resource-group.md", "metrics.md",
+    "resource-usage.md", "commands.md", "pty.md", "files.md", "pagination.md",
+}
+
+
+def method_pages(docs):
+    return [path for name, path in sorted(docs.items())
+            if name in RESOURCE_PAGES or name in {"control.md", "data-examples.md"}]
+
+
 def headings(text):
     """Yield Markdown headings with offsets, excluding sample code and its comments."""
     fence = None
@@ -43,6 +57,17 @@ def sections(text, wanted):
             stop = next((off for level, _, off in marks[i + 1:] if level <= depth), len(text))
             found[key] = text[start:stop]
     return found
+
+
+def method_sections(pages, wanted):
+    """Locate each canonical method section and keep the owning file for diagnostics."""
+    result = {}
+    for page in pages:
+        for name, block in sections(page.read_text(), wanted).items():
+            if name in result:
+                raise ValueError(f"duplicate method {name}: {result[name][0]} and {page}")
+            result[name] = (page, block)
+    return result
 
 
 def python_control_methods(python):
@@ -74,8 +99,13 @@ def resources(python, go):
 def data_methods(go):
     # Use the same Go/Python mapping that the installed e2b signature check verifies.
     spec = ast.parse((go / "scripts/check_data_parity.py").read_text())
-    data, helpers, git = set(), [], set()
+    data, helpers, git = {}, [], set()
+    option_groups = {}
     for expr in spec.body:
+        if (isinstance(expr, ast.Assign) and isinstance(expr.targets[0], ast.Name)
+                and isinstance(expr.value, ast.Call) and isinstance(expr.value.func, ast.Name)
+                and expr.value.func.id == "dict"):
+            option_groups[expr.targets[0].id] = {kw.arg for kw in expr.value.keywords}
         if not isinstance(expr, ast.Expr) or not isinstance(expr.value, ast.Call):
             continue
         call = expr.value
@@ -84,7 +114,11 @@ def data_methods(go):
         family, names, go_names = (ast.literal_eval(arg) for arg in call.args[:3])
         for py_name, go_name in zip(names.split(), go_names.split(), strict=True):
             if family in {"sandbox", "commands", "pty", "files"}:
-                data.add(normalize(py_name if family == "sandbox" else f"{family}.{py_name}"))
+                name = normalize(py_name if family == "sandbox" else f"{family}.{py_name}")
+                data[name] = {kw.arg for kw in call.keywords if kw.arg}
+                for kw in call.keywords:
+                    if kw.arg is None:  # Shared parameters such as **write_opts.
+                        data[name].update(option_groups[kw.value.id])
             elif family == "git":
                 git.add(normalize(f"git.{py_name}"))
             else:
@@ -92,12 +126,11 @@ def data_methods(go):
     return data, helpers, git
 
 
-def check_methods(path, controls, data, language):
-    text = path.read_text()
+def check_methods(pages, controls, data, language):
     expected = controls | data
-    parts = sections(text, expected)
-    errors = [f"{path}: missing method heading {key}" for key in sorted(expected - parts.keys())]
-    for key, block in parts.items():
+    parts = method_sections(pages, expected)
+    errors = [f"{language}: missing method heading {key}" for key in sorted(expected - parts.keys())]
+    for key, (path, block) in parts.items():
         required = ["**入参**", "**出参**", f"```{language}"]
         snippets = re.findall(rf"^```{language}\n(.*?)\n```", block, re.MULTILINE | re.DOTALL)
         code = normalize("\n".join(snippets))
@@ -144,9 +177,22 @@ def migration_rows(path):
 def audit(python, go):
     py_docs, go_docs = guide_files(python), guide_files(go)
     errors = []
-    if py_docs.keys() != go_docs.keys():
-        errors.append(f"different guides: {sorted(py_docs.keys() ^ go_docs.keys())}")
-    for title in sorted(py_docs.keys() & go_docs.keys()):
+    # CI pins its peer by commit. While one guide still has the original
+    # layout, compare methods and fields independently of their page location.
+    py_split, go_split = (bool(RESOURCE_PAGES.intersection(docs)) for docs in (py_docs, go_docs))
+    mixed_layout = py_split != go_split
+    different = py_docs.keys() ^ go_docs.keys()
+    if mixed_layout:
+        different -= RESOURCE_PAGES
+    if different:
+        errors.append(f"different guides: {sorted(different)}")
+    for docs, split in ((py_docs, py_split), (go_docs, go_split)):
+        if split and (missing := RESOURCE_PAGES - docs.keys()):
+            errors.append(f"missing resource guides: {sorted(missing)}")
+    shared = py_docs.keys() & go_docs.keys()
+    if mixed_layout:
+        shared -= {"control.md", "README.md", "data.md", "template-profiles.md", "sandbox-states.md"}
+    for title in sorted(shared):
         py_topics, go_topics = (guide_topics(files[title], title) for files in (py_docs, go_docs))
         if py_topics != go_topics:
             errors.append(f"{title}: task headings differ: {py_topics} vs {go_topics}")
@@ -163,7 +209,7 @@ def audit(python, go):
     data_tocs = []
     for docs, language in ((py_docs, "python"), (go_docs, "go")):
         if "template-profiles.md" in docs:
-            profile = docs["template-profiles.md"]
+            profile = docs.get("template.md", docs["template-profiles.md"])
             selection = sections(profile.read_text(), {"选择规格"}).get("选择规格", "")
             selectors = ("snapshot_id", "snapshot_name") if language == "python" else ("SnapshotID", "SnapshotName")
             for selector in selectors:
@@ -173,35 +219,34 @@ def audit(python, go):
             errors.append(f"{language}: missing control reference")
             continue
         control = docs["control.md"]
+        references = method_pages(docs)
         documented = set()
-        resource = None
-        for depth, title, _ in headings(control.read_text()):
-            if depth == 2:
-                resource = normalize(title)
-            elif depth == 3 and "." in title:
-                name = normalize(title)
-                if name.split(".", 1)[0] == resource:
+        data_toc = []
+        for page in references:
+            resource = None
+            for depth, title, _ in headings(page.read_text()):
+                name = normalize(title.removeprefix("sb."))
+                if depth == 2:
+                    resource = name
+                elif depth == 3 and "." in title and name.split(".", 1)[0] == resource:
                     documented.add(name)
+                if name in data:
+                    data_toc.append((depth, name))
         if documented != controls:
-            errors.append(f"{control}: missing or outdated resource methods: {sorted(documented ^ controls)}")
-        errors.extend(check_methods(control, controls, set(), language))
+            errors.append(f"{language}: missing or outdated resource methods: {sorted(documented ^ controls)}")
+        errors.extend(check_methods(references, controls, data.keys(), language))
         if git:
             if "git.md" in docs:
-                errors.extend(check_methods(docs["git.md"], set(), git, language))
+                errors.extend(check_methods([docs["git.md"]], set(), git, language))
             else:
                 errors.append(f"{language}: missing Git reference")
-        reference = docs.get("data-examples.md", control)
-        data_tocs.append([(depth, normalize(title.removeprefix("sb.")))
-                          for depth, title, _ in headings(reference.read_text())
-                          if normalize(title.removeprefix("sb.")) in data])
-        errors.extend(check_methods(reference, set(), data, language))
-        # Some local helpers share a receiver section and some have individual entries.
-        # A paginator lives in the control reference in the target edition.
-        pages = reference.read_text() + control.read_text()
+        data_tocs.append(sorted(data_toc) if mixed_layout else data_toc)
+        # Local helpers can share a reference section, such as the paginators.
+        pages = "\n".join(page.read_text() for page in references)
         for python_name, go_name in helpers:
             name = python_name if language == "python" else go_name
             if not re.search(rf"\b{re.escape(name)}(?:\b|\()", pages):
-                errors.append(f"{reference}: missing helper {name}")
+                errors.append(f"{language}: missing helper {name}")
         public = control.read_text()
         if language == "python":
             error_type, id_accessors = "CloudApiError", ("exc.request_id", "error.request_id")
