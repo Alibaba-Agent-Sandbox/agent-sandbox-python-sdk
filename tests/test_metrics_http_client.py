@@ -9,7 +9,9 @@ from urllib.parse import urlsplit
 import httpx
 import pytest
 
-from agent_sandbox_sdk import AgentSandbox, ApiClient, ConnectionConfig
+from e2b.exceptions import SandboxException, SandboxNotFoundException
+
+from agent_sandbox_sdk import AgentSandbox, ApiClient, ConnectionConfig, UNSET
 
 
 @contextmanager
@@ -99,3 +101,79 @@ def test_metrics_use_scoped_client_and_retry_budget(asynchronous):
         assert all(0 < value <= 3 for value in timeouts[1].values())  # 429 uses remaining retry budget
         assert timeouts[2] == httpx.Timeout(2.5).as_dict()
         assert len(timeouts) == 4  # includes the final independent use of caller-owned transport
+
+
+@pytest.mark.parametrize("asynchronous", [False, True], ids=["sync", "async"])
+@pytest.mark.parametrize("with_scope", [False, True], ids=["standard", "scoped"])
+def test_metrics_service_errors_retain_original_diagnostics(asynchronous, with_scope):
+    payloads = (
+        (403, {"code": 31, "message": "sample access denied", "requestId": "body-403",
+               "details": {"policy": "metrics"}, "accessDeniedDetail": {"reason": "test"}}),
+        (404, {"Code": "NoSamples", "Message": "history unavailable", "Details": [],
+               "AccessDeniedDetail": None}),
+        (404, None),
+    )
+
+    class Handler(BaseHTTPRequestHandler):
+        def do_GET(self):
+            status, body = self.server.outcomes.pop(0)
+            self.send_response(status)
+            self.send_header("x-acs-request-id", "header-id")
+            self.send_header("X-Public-Trace", "readable")
+            self.send_header("Set-Cookie", "test=value")
+            self.end_headers()
+            self.wfile.write(b"" if body is None else json.dumps(body).encode())
+
+        def log_message(self, *_args):
+            pass
+
+    with ThreadingHTTPServer(("127.0.0.1", 0), Handler) as server:
+        server.outcomes = list(payloads)
+        endpoint = f"http://127.0.0.1:{server.server_port}"
+        thread = threading.Thread(target=server.serve_forever, kwargs={"poll_interval": 0.01})
+        thread.start()
+        try:
+            options = {}
+            if with_scope:
+                options["api_client"] = ApiClient(ConnectionConfig(api_url=endpoint, api_key="test"))
+            client = AgentSandbox(endpoint=endpoint, **options)
+
+            async def verify():
+                resource = client.AsyncSandbox if asynchronous else client.Sandbox
+                for index, (status, _) in enumerate(payloads):
+                    expected = SandboxNotFoundException if status == 404 else SandboxException
+                    with pytest.raises(expected) as failure:
+                        result = resource.get_metrics("instance", api_url=endpoint, api_key="test", retries=0)
+                        if asynchronous:
+                            await result
+                    error = failure.value
+                    assert error.status_code == status
+                    assert error.request_id == ("body-403" if status == 403 else "header-id")
+                    assert error.headers["x-public-trace"] == "readable"
+                    assert "set-cookie" not in error.headers
+                    if status == 403:
+                        assert (error.code, error.raw_code) == ("31", 31)
+                        assert error.message == "sample access denied"
+                        assert error.details == {"policy": "metrics"}
+                        assert error.access_denied_detail == {"reason": "test"}
+                    elif index == 1:
+                        assert (error.code, error.raw_code) == ("NoSamples", "NoSamples")
+                        assert error.message == "history unavailable"
+                        assert error.details == [] and error.access_denied_detail is None
+                        assert str(error) == "Sandbox instance not found"
+                    else:
+                        assert error.code is UNSET and error.raw_code is UNSET
+                        assert error.details is UNSET and error.access_denied_detail is UNSET
+
+            async def exercise():
+                try:
+                    await verify()
+                finally:
+                    if with_scope:
+                        await options["api_client"].aclose()
+
+            asyncio.run(exercise())
+            assert not server.outcomes
+        finally:
+            server.shutdown()
+            thread.join()
