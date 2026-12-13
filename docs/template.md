@@ -969,7 +969,7 @@ print(result.api_metadata.status_code, bool(result.api_metadata.request_id))
 | 地域构建配方方法 | 输入与作用 |
 | --- | --- |
 | `builder.from_template(template)` | 从已有模板 ID 或别名开始构建。生成的 JSON 保留 `fromTemplate`，该来源无法导出为 Dockerfile。 |
-| `builder.from_dockerfile(dockerfile_content_or_path)` | 读取本机 Dockerfile 路径或解析直接传入的文本，支持单一构建阶段。 |
+| `builder.from_dockerfile(dockerfile_content_or_path)` | 读取本机 Dockerfile 路径或解析直接传入的文本，支持单一构建阶段，含 `FROM image AS name`。引号内包含空格和等号的 ENV 值可能被拆分，请通过 `set_envs` 直接传入。 |
 | `builder.from_aws_registry(image, access_key_id, secret_access_key, region)` | 使用指定镜像与 AWS ECR 的区域和身份。 |
 | `builder.from_gcp_registry(image, service_account_json)` | 服务账号可传字典，字符串按本机 JSON 文件路径读取。镜像仓库凭据会出现在导出 JSON 中。 |
 | `builder.skip_cache()`、`recipe.skip_cache()` | 在选择来源前调用会同时跳过基础层缓存。在步骤之间调用只影响其后的步骤。 |
@@ -980,7 +980,7 @@ print(result.api_metadata.status_code, bool(result.api_metadata.request_id))
 
 复制符号链接时，`resolve_symlinks=True` 会读取目标内容，包括当前用户有权限读取的上下文外文件。省略或传 `False` 会保留链接本身。选中指向目录的链接时，两种设置都会将目录子项加入归档。悬空链接可保留，要求读取其目标时会在准备上传归档时报文件不存在。
 
-`to_json` 会为 COPY 读取本机文件并计算哈希。提交构建时 SDK 查询缓存，需要上传时使用地域服务提供的目标地址。杭州一次 COPY 查询返回缓存已存在，随后服务拒绝了构建步骤并返回 400。已启用的构建步骤和可用基础模板由地域服务决定。
+`to_json` 会为 COPY 读取本机文件并计算哈希。SDK 在申请构建前读取本地文件并计算哈希。请在上传完成前保持文件不变。需要上传时，归档内容与缓存查询的哈希不一致会中止本次构建，不会上传变化后的内容。杭州一次 COPY 查询返回缓存已存在，随后服务拒绝了构建步骤并返回 400。已启用的构建步骤和可用基础模板由地域服务决定。
 
 用 `builder = client.Template()` 或 `builder = client.AsyncTemplate()` 开始。下表中每个镜像方法都返回可继续添加步骤的 `TemplateRecipe`。这些方法在本地执行。
 
@@ -1111,7 +1111,7 @@ True
 
 | 入参 | Python 类型 | 填写条件 | 含义和取值 |
 | --- | --- | --- | --- |
-| `user` | `str` | 必填 | 实例中的用户名 |
+| `user` | `str` | 必填 | 用户名、UID 或带组的用户标识，例如 `app:staff` |
 
 **出参**　当前 `TemplateRecipe` 对象，可继续添加步骤。
 
@@ -1167,7 +1167,7 @@ True
 
 | 入参 | Python 类型 | 填写条件 | 含义和取值 |
 | --- | --- | --- | --- |
-| `envs` | `dict[str, str]` | 必填 | 键为环境变量名，例如 `LANG`。值可为空字符串，但必须是单行文本且不含 NUL 字符。 |
+| `envs` | `dict[str, str]` | 必填 | 键为环境变量名，例如 `LANG`。JSON 配方保留空字符串和多行值。导出 Dockerfile 时，键和值不能含换行或 NUL。 |
 
 **出参**　当前 `TemplateRecipe` 对象，可继续添加步骤。
 

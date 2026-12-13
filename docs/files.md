@@ -50,7 +50,7 @@ def upload_file(sb, local_path, remote_path):
 | `format` | `'text' / 'bytes' / 'stream'` | 非必填 | `text`、`bytes` 或 `stream`。默认 `'text'` |
 | `user` | `str / None` | 非必填 | 实例中的用户名。默认 `None` |
 | `request_timeout` | `float / None` | 非必填 | 请求超时，单位为秒。默认 `None` |
-| `gzip` | `bool` | 非必填 | 是否接受 gzip 压缩，服务可返回未压缩内容。默认 `False` |
+| `gzip` | `bool` | 非必填 | `True` 显式请求 gzip。默认 `False` 沿用 HTTP 客户端的压缩协商，仍可能收到 gzip 响应 |
 | `stream_idle_timeout` | `float / None` | 非必填 | 异步流等待响应头或下一块的秒数。传 `0` 关闭，同步调用忽略此值。默认 `None` |
 
 **出参**　返回类型由 `format` 决定。
@@ -80,6 +80,8 @@ bytearray(b'data\x00\xff')
 <a id="sb-files-write"></a>
 
 ### `sb.files.write`
+
+在部分 envd 0.6.1 实例上，直接覆盖 `/tmp` 下的同名文件会失败，原内容仍可读。遇到权限错误时，可在自己创建的子目录中写入并回读文件。
 
 **入参**
 

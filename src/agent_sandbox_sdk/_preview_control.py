@@ -177,6 +177,8 @@ def _create_body(body):
         on_timeout = body.pop("onTimeout")
         body["autoPause"] = on_timeout in ("pause", "pause_filesystem")
         if on_timeout == "pause_filesystem":
+            if body.get("autoPauseMemory") is True:
+                raise ValueError("auto_pause_memory=True conflicts with on_timeout='pause_filesystem'")
             body["autoPauseMemory"] = False
     if "autoResume" in body:
         body["autoResume"] = {"enabled": body["autoResume"]}
@@ -220,7 +222,7 @@ def _network(action, values, *, creation):
     if creation:
         allowed.update(("allowPublicTraffic", "maskRequestHost"))
     _only(action, network, allowed)
-    for host, rules in (network.get("rules") or {}).items():
+    for rules in (network.get("rules") or {}).values():
         for rule in rules:
             transform = rule.get("transform", {})
             headers = transform.get("headers", {})
@@ -228,8 +230,6 @@ def _network(action, values, *, creation):
                 headers["fc.sandbox.network.header-value-replacements"] = json.dumps(
                     transform.pop("headerValueReplacements"), separators=(",", ":"))
             if "tlsSkipVerify" in transform:
-                if not re.fullmatch(r"[^:/]+:[0-9]+", host) or not 1 <= int(host.rsplit(":", 1)[1]) <= 65535:
-                    raise ValueError("tls_skip_verify requires an explicit HTTPS destination port")
                 headers["fc.sandbox.network.tls-skip-verify"] = "true" if transform.pop("tlsSkipVerify") else "false"
             if headers:
                 transform["headers"] = headers
@@ -417,7 +417,7 @@ class CurrentSandboxApi:
                 )
             except (CloudResponseContractError, ValueError, TypeError) as cause:
                 error = cause if isinstance(cause, CloudResponseContractError) else CloudResponseContractError("$.connection", meta)
-                if (action == "CreateSandbox" and isinstance(sid, str) and _INSTANCE_ID.fullmatch(sid)
+                if (action == "CreateSandbox" and isinstance(sid, str) and sid
                         and options["body"].get("sandboxId", sid) == sid
                         and all(payload.get(key) in (None, path["teamId"]) for key in ("teamID", "teamId"))):
                     # Never identify another Team's resource as a cleanup candidate.
@@ -435,7 +435,7 @@ class CurrentSandboxApi:
                 raise CloudResponseContractError("$.port", meta)
             if type(payload.get("internalPort")) is not int or payload["internalPort"] != options["body"]["internalPort"]:
                 raise CloudResponseContractError("$.internalPort", meta)
-            if payload.get("protocol") != "tcp":
+            if payload.get("protocol") != options["body"].get("protocol", "tcp").lower():
                 raise CloudResponseContractError("$.protocol", meta)
             return models.L4EndpointInfo(api_metadata=meta, host=payload["host"], port=port,
                                          internal_port=payload["internalPort"], protocol=payload["protocol"])

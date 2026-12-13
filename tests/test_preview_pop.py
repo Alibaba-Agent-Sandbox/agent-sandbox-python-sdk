@@ -55,11 +55,7 @@ def test_team_cursor_retains_filters_and_supports_explicit_resume(session):
     assert first.last_result.max_results == 1
     assert first.last_result.next_token == first.next_token
     assert first.next_token == "2"
-    # A cursor issued by the previous release binds the original name and page size.
-    legacy = "preview-page.b973fa3a8c1b65f728ce15f6e429893e3b03c5aefdae7ab13f55eec66ff001ee.2"
-    with pytest.raises(PreviewUnsupportedError):
-        run(team.list(name="changed", max_results=1, next_token=legacy).next_items())
-    second = team.list(name="shared-name", max_results=1, next_token=legacy)
+    second = team.list(name="shared-name", max_results=1, next_token=first.next_token)
     assert run(second.next_items())[0].name == "shared-name"
     assert not second.has_next
     assert [c[2] for c in wire.calls] == [
@@ -420,10 +416,7 @@ def test_native_team_qos_is_typed_and_preserved_on_page_changes(session):
     pages = team.list(qos="pro", max_results=1)
     assert run(pages.next_items())[0].qos == "pro"
     assert pages.next_token == "2"
-    legacy = "preview-page.641f434ca752ba6e088059a65d747586e82313c8df07f40d96ad1f059aac1d37.2"
-    with pytest.raises(PreviewUnsupportedError):
-        run(team.list(qos="std", max_results=1, next_token=legacy).next_items())
-    assert run(team.list(qos="pro", max_results=1, next_token=legacy).next_items())[0].name == "two"
+    assert run(team.list(qos="pro", max_results=1, next_token=pages.next_token).next_items())[0].name == "two"
     assert wire.calls[0][3] == {"teamName": "name", "plan": "ent"}
     assert wire.calls[1][3] == {"plan": "ent"}
     assert [c[2] for c in wire.calls[2:]] == [
@@ -465,13 +458,26 @@ def test_copy_destination_and_source_are_separate_in_template_writes(session):
     assert not hasattr(result, "registry_config")
 
 
+def test_quota_and_key_rules_are_evaluated_by_the_service(session):
+    quota, wire = session("Quota", response({"quota": {"tagValue": "team"}}))
+    run(quota.update(team_id="team", cpu=-1, scaling_cpu_per_minute=-2))
+    assert wire.calls[0][3] == {"tagValue": "team", "cpuCores": -1, "scalingCpuCoresPerMinute": -2}
+    keys, wire = session("ApiKey", response({"apiKey": {"apiKeyID": "k"}}))
+    rule = [{"ip_address": "192.0.2.1"}]
+    run(keys.update("k", ip_whitelist=rule, ip_blacklist=rule))
+    expected = [{"ipAddress": "192.0.2.1"}]
+    assert wire.calls[0][3] == {"ipWhitelist": expected, "ipBlacklist": expected}
+
+
 def test_empty_copy_and_source_registry_preconditions(session):
     templates, wire = session("Template")
     with pytest.raises(ValueError):
         run(templates.create("demo", team_id="team", build_config={"image": "img", "copy": {}}))
-    with pytest.raises(ValueError, match="acr_instance_id"):
-        run(templates.create("demo", team_id="team", build_config={"image": "img", "registry_type": "acree"}))
     assert wire.calls == []
+    templates, wire = session("Template", response({"templateID": "tpl"}))
+    run(templates.create("demo", team_id="team", build_config={"image": "img", "registry_type": "acree"}))
+    sandbox = wire.calls[0][3]["runtimeConfig"]["sandboxConfig"]
+    assert sandbox["registryType"] == "acree" and "acrInstanceId" not in sandbox
 
 
 def test_current_native_model_fields_survive_projection(session):

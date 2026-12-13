@@ -266,7 +266,8 @@ def test_custom_http_timeout_limits_a_throttle_wait_and_proxy_view_keeps_session
 
 
 @pytest.mark.parametrize("asynchronous", [False, True], ids=["sync", "async"])
-def test_bound_metrics_read_only_ram_lookup_never_creates_or_crosses_origins(asynchronous, monkeypatch):
+@pytest.mark.parametrize("data_url", [True, False])
+def test_bound_metrics_read_only_ram_lookup_never_creates_or_crosses_origins(asynchronous, monkeypatch, data_url):
     for key in ("E2B_API_KEY", "E2B_DOMAIN", "E2B_API_URL"):
         monkeypatch.delenv(key, raising=False)
     row = {"apiKeyID": "kid", "teamID": "t", "status": "active"}
@@ -290,7 +291,7 @@ def test_bound_metrics_read_only_ram_lookup_never_creates_or_crosses_origins(asy
         sdk = AgentSandbox(api_url=native, sandbox_endpoint=gateway, credential=credential("ram"),
                            create_api_key_if_missing=True, proxy="")
         family = sdk.AsyncSandbox if asynchronous else sdk.Sandbox
-        handle = run(family.connect("s", team_id="t", envd_url=gateway))
+        handle = run(family.connect("s", team_id="t", envd_url=gateway if data_url else None))
         assert run(handle.get_metrics()) == []
         assert [h["X-Acs-Action"] for _, _, h in signed] == ["ListApiKeys", "DescribeApiKey"] * 2
         assert len(keyed) == 2

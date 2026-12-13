@@ -14,9 +14,6 @@ from e2b.template.readycmd import ReadyCmd
 from e2b.template.main import TemplateFinal as E2BFinal
 
 
-_ENV_KEY = re.compile(r"[A-Za-z_][A-Za-z0-9_]*")
-
-
 def _text(value: str, field: str) -> str:
     if not isinstance(value, str) or not value.strip() or "\0" in value:
         raise InvalidArgumentException(f"{field} requires a nonempty string")
@@ -72,13 +69,8 @@ class TemplateRecipe(E2BRecipe, FinalTemplateRecipe):
         return super().set_workdir(_text(str(workdir), "workdir"))
 
     def set_envs(self, envs: Dict[str, str]) -> TemplateRecipe:
-        for key, value in envs.items():
-            if not isinstance(value, str):
-                raise TypeError("environment values must be strings")
-            if not isinstance(key, str) or not _ENV_KEY.fullmatch(key):
-                raise InvalidArgumentException("invalid environment variable name")
-            if any(char in value for char in ("\r", "\n", "\0")):
-                raise InvalidArgumentException("invalid environment variable value")
+        if any(not isinstance(key, str) or not isinstance(value, str) for key, value in envs.items()):
+            raise TypeError("environment names and values must be strings")
         return super().set_envs(envs)
 
     def _final_branch(self):
@@ -117,7 +109,11 @@ class TemplateBuilder:
         return TemplateRecipe(self._base().from_template(template))
 
     def from_dockerfile(self, dockerfile_content_or_path: str) -> TemplateRecipe:
-        return TemplateRecipe(self._base().from_dockerfile(dockerfile_content_or_path))
+        base = self._base()
+        recipe = base.from_dockerfile(dockerfile_content_or_path)
+        # E2B 2.51.0 strips only lowercase "as" from the parsed FROM value.
+        base._base_image = re.sub(r"(?i)\s+as\s+\S+$", "", base._base_image)
+        return TemplateRecipe(recipe)
 
     def from_aws_registry(self, image: str, access_key_id: str, secret_access_key: str, region: str) -> TemplateRecipe:
         return TemplateRecipe(self._base().from_aws_registry(image, access_key_id, secret_access_key, region))
@@ -160,4 +156,7 @@ class TemplateBuilder:
     @staticmethod
     def to_dockerfile(template: FinalTemplateRecipe) -> str:
         """Render the Dockerfile instructions of an image recipe."""
+        for step in template._template._instructions:
+            if step["type"] == "ENV" and any(c in arg for arg in step["args"] for c in "\r\n\0"):
+                raise ValueError("Dockerfile ENV cannot encode a line break or NUL")
         return E2BTemplate.to_dockerfile(template._for_export())

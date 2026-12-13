@@ -45,8 +45,6 @@ def _write_body(action, public, team):
     runtime = {wire: runtime_input[key] for key, wire in _RUNTIME.items() if key in runtime_input}
     build = public.get("buildConfig", {})
     sandbox = {key: build[key] for key in (*_BUILD, "registryType", "acrInstanceId") if key in build}
-    if create and sandbox.get("registryType") == "acree" and "acrInstanceId" not in sandbox:
-        raise ValueError("source registry_type acree requires acr_instance_id")
     sandbox.update(runtime_input.get("sandboxConfig", {}))
     if create and not layer:
         sandbox.setdefault("generation", 2)
@@ -78,10 +76,7 @@ def _request(action, options):
         query["resourceTags"] = _tags(query["resourceTags"])
     if query.get("nextToken", UNSET) is None:
         del query["nextToken"]
-    body = options["body"]
-    if action in {"CreateTemplate", "UpdateTemplate"}:
-        body = _write_body(action, body, team)
-    return {**options, "path": path, "query": query, "body": body}
+    return {**options, "path": path, "query": query}
 
 
 def _receipt(payload):

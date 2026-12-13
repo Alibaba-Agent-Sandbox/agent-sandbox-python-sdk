@@ -30,6 +30,8 @@ def listener():
             body = self.rfile.read(int(self.headers.get("Content-Length", 0)))
             captures.append((self.command, self.path, self.headers, body))
             status, headers, payload = replies.pop(0)
+            if callable(payload):
+                payload = payload()
             self.send_response(status)
             for key, value in (headers.items() if isinstance(headers, dict) else headers):
                 self.send_header(key, value)
@@ -711,7 +713,10 @@ def test_template_build_routes(listener, async_mode):
     def poll(state, logs, reason=None):
         return {"templateID":"template", "buildID":"build", "status":state, "logs":[], "logEntries":logs, "reason":reason}
 
-    recipe = cloud.Template().from_image("example/image").run_cmd("echo hello")
+    recipe = cloud.Template().from_image("example/image").run_cmd("echo hello", user="app:staff")
+    recipe.set_user("0:users").set_envs({"build-label": "one\nRUN echo two"})
+    with pytest.raises(ValueError, match="ENV"):
+        resource.to_dockerfile(recipe)
     reply(202, "reserve", reserved)
     reply(202, "trigger", None)
     logs = []
@@ -723,7 +728,9 @@ def test_template_build_routes(listener, async_mode):
     assert json.loads(calls[0][-1]) == {"name":"demo","tags":[],"cpuCount":0,"memoryMB":4096,"minFreeDiskMb":0}
     assert calls[1][:2] == ("POST","/v2/templates/template/builds/build")
     assert json.loads(calls[1][-1]) == {"fromImage":"example/image","force":True,
-                                        "steps":[{"type":"RUN","args":["echo hello"],"force":False}]}
+                                        "steps":[{"type":"RUN","args":["echo hello","app:staff"],"force":False},
+                                                 {"type":"USER","args":["0:users"],"force":False},
+                                                 {"type":"ENV","args":["build-label","one\nRUN echo two"],"force":False}]}
     assert len(calls) == 2 and logs
     # A foreground build reads through the terminal page until its entries are exhausted.
     reply(202,"r2",reserved)
@@ -732,12 +739,12 @@ def test_template_build_routes(listener, async_mode):
     reply(200,"ready",poll("ready", [record]))
     reply(200,"tail",poll("ready", []))
     logs.clear()
-    done = call(resource.build, recipe, alias="fallback", on_build_logs=logs.append)
+    done = call(resource.build, recipe, alias="fallback", min_free_disk_mb=1536, on_build_logs=logs.append)
     assert (done.name,done.api_metadata.request_id,done.request_metadata.request_id)==("fallback","t2","r2")
     assert [parse_qs(urlsplit(item[1]).query)["logsOffset"] for item in calls[-3:]] == [["0"],["1"],["2"]]
     assert [entry.message for entry in logs].count("one log") == 2
     assert logs[0].message == "Build started" and logs[-1].message == "Build finished"
-    assert json.loads(calls[2][-1]) == {"name":"fallback"} and json.loads(calls[3][-1])["force"] is False
+    assert json.loads(calls[2][-1]) == {"name":"fallback","minFreeDiskMb":1536} and json.loads(calls[3][-1])["force"] is False
     reply(202, "reserved-error", reserved)
     reply(400, "trigger-error", {"code":"InvalidStep","message":"regional refusal"})
     with pytest.raises(CloudApiError) as denied:
@@ -751,6 +758,54 @@ def test_template_build_routes(listener, async_mode):
         call(resource.build, recipe, name="demo")
     assert (failed.value.code, failed.value.message, failed.value.request_id)==("error", "build failed at step","status-error")
     assert all(headers["X-API-Key"] == "local" for _, _, headers, _ in calls)
+
+    endings = []
+    def fail_on_end(entry):
+        if entry.message == "Build finished":
+            endings.append(entry)
+            raise ValueError("log sink failed")
+
+    reply(202, "reserved-error", reserved)
+    reply(400, "trigger-error", {"code":"InvalidStep","message":"regional refusal"})
+    with pytest.raises(CloudApiError) as primary:
+        call(resource.build, recipe, name="demo", on_build_logs=fail_on_end)
+    assert (primary.value.request_id, primary.value.build_id) == ("trigger-error", "build")
+    reply(202, "reserved-ok", reserved)
+    reply(202, "started", None)
+    reply(200, "ready", poll("ready", []))
+    with pytest.raises(ValueError, match="log sink failed") as callback:
+        call(resource.build, recipe, name="demo", on_build_logs=fail_on_end)
+    assert callback.value.request_metadata.request_id == "reserved-ok" and len(endings) == 2
+
+
+@pytest.mark.parametrize("async_mode", [False, True])
+def test_template_copy_input_matches_cache_request(listener, tmp_path, async_mode):
+    origin, replies, calls = listener
+    cloud = AgentSandbox(endpoint=origin, sandbox_endpoint=origin, api_key="local", api_key_team_id="t")
+    resource = cloud.AsyncTemplate if async_mode else cloud.Template
+    recipe = resource(file_context_path=tmp_path).from_image("sample").copy("src", "/file")
+
+    def submit():
+        result = resource.build_in_background(recipe, name="demo", team_id="t")
+        return asyncio.run(result) if async_mode else result
+
+    source = tmp_path / "src"
+    def lookup():
+        source.write_bytes(b"new")
+        return json.dumps({"present": False, "url": origin + "/upload"}).encode()
+
+    replies.extend([(202, {"X-Request-Id": "allocated"}, b'{"templateID":"t","buildID":"b","tags":[]}'),
+                    (200, {}, lookup), (200, {}, b""), (202, {}, b"")])
+    with pytest.raises(ValueError):
+        submit()
+    assert not calls
+
+    source.write_bytes(b"old")
+    with pytest.raises(CloudApiError) as changed:
+        submit()
+    assert [call[0] for call in calls] == ["POST", "GET"]
+    assert "COPY files changed" in changed.value.message
+    assert (changed.value.template_id, changed.value.build_id, changed.value.request_metadata.request_id) == ("t", "b", "allocated")
 
 
 @pytest.mark.parametrize("async_mode", [False, True])
@@ -768,7 +823,8 @@ def test_template_build_copy_streams_archive_without_team_credentials(listener, 
     def reply(status, data, rid):
         replies.append((status, {"X-Request-Id":rid}, b"" if data is None else json.dumps(data).encode()))
     reply(202,reserved,"reserve")
-    reply(200,{"present":False, "url":origin+"/storage?signature=test", "headers":{"X-Upload":"required"}},"link")
+    link = {"present": False, "url": origin + "/storage?signature=test", "headers": {"X-Upload": "required", "content-length": "9"}}
+    reply(200, link, "link")
     reply(200,None,"storage")
     reply(202,None,"trigger")
     value = resource.build_in_background(recipe, "copy", team_id="t")
@@ -782,6 +838,16 @@ def test_template_build_copy_streams_archive_without_team_credentials(listener, 
     assert int(headers["Content-Length"]) == len(content)
     with tarfile.open(fileobj=io.BytesIO(content)) as archive:
         assert any(archive.extractfile(item).read() == b"artifact\x00\xff" for item in archive.getmembers() if item.isfile())
+
+    reply(202, reserved, "reserve")
+    reply(200, link, "link")
+    reply(403, {"code": "Expired", "message": "URL expired", "requestId": "put-id"}, "gateway-id")
+    with pytest.raises(CloudApiError) as rejected:
+        value = resource.build_in_background(recipe, "copy", team_id="t")
+        if async_mode:
+            asyncio.run(value)
+    assert (rejected.value.request_id, rejected.value.code, rejected.value.build_id) == ("put-id", "Expired", "b")
+    assert len(calls) == 7 and calls[-1][0] == "PUT"
 
 
 @pytest.mark.parametrize("async_mode", [False, True])

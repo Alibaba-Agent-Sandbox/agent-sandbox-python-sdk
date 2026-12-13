@@ -140,12 +140,9 @@ def test_preview_invalid_or_unsupported_inputs_cannot_resolve_a_key_or_send(wire
     resource = cloud.AsyncSandbox if asynchronous else cloud.Sandbox
     for name, positional, kwargs in (
         ("create", ("base",), {"client_token": "once"}),
-        ("create", ("base",), {"network": {"rules": {"example.org": [{"transform": {"tls_skip_verify": True}}]}}}),
-        ("create", ("base",), {"network": {"rules": {"example.org": [{"transform": {"tls_skip_verify": False}}]}}}),
         ("update", ("owned",), {"idle_timeout": None}),
         ("update", ("owned",), {"timeout": 200, "network": {"deny_out": []}}),
         ("list", (), {"metadata": {"region": "test"}, "resource_tags": [{"tag_key":"env","tag_value":"qa"}]}),
-        ("allocate_l4_endpoint", ("owned",), {"internal_port": 49983}),
     ):
         with pytest.raises((PreviewUnsupportedError, ValueError)):
             value = getattr(resource, name)(*positional, team_id=TEAM, **kwargs)
@@ -167,12 +164,14 @@ def test_create_gen2_sandbox_translates_source_and_settings_without_widening_sco
         result = resource.create(team_id=TEAM, **kwargs)
         return asyncio.run(result) if asynchronous else result
 
-    volume = [{"name": "work", "path": "/mnt/data"}]
+    volume = [{"name": "work", "path": "/mnt/.cache"}]
     ingress = {"vpc_id": "vpc", "security_group_id": "sg-in", "v_switch_ids": ["vsw-in"]}
     egress = {**ingress, "security_group_id": "sg-out"}
     identity = {"name": "workload", "session_policy": {"Version": "1"}, "role_domains": ["oss.example"]}
     replacements = [{"placeholder": "EXAMPLE_VALUE", "value": "test-value"}]
-    rules = {"files.example:8443": [{"transform": {
+    rules = {"example.org": [{"transform": {"tls_skip_verify": True}}],
+             "[2001:db8::1]:443": [{"transform": {"tls_skip_verify": False}}],
+             "files.example:8443": [{"transform": {
         "header_value_replacements": replacements, "tls_skip_verify": False, "headers": {"X-Trace": "abc"}}}]}
     sandbox_id = "sbx-c1-abcdefghijklm-work"
     wire.add(200, {**CONNECTED, "sandboxID": sandbox_id})
@@ -192,7 +191,10 @@ def test_create_gen2_sandbox_translates_source_and_settings_without_widening_sco
     assert metadata["fc.sandbox.identity.name"] == "workload"
     assert json.loads(metadata["fc.sandbox.identity.role.policy"]) == {"Version": "1"}
     assert json.loads(metadata["fc.sandbox.identity.role.domains"]) == ["oss.example"]
-    headers = data.pop("network")["rules"]["files.example:8443"][0]["transform"]["headers"]
+    sent_rules = data.pop("network")["rules"]
+    for host, expected in (("example.org", "true"), ("[2001:db8::1]:443", "false")):
+        assert sent_rules[host][0]["transform"]["headers"]["fc.sandbox.network.tls-skip-verify"] == expected
+    headers = sent_rules["files.example:8443"][0]["transform"]["headers"]
     assert headers["X-Trace"] == "abc" and headers["fc.sandbox.network.tls-skip-verify"] == "false"
     assert json.loads(headers["fc.sandbox.network.header-value-replacements"]) == replacements
     assert data == {"templateID": "gen2-work-id", "secure": True, "volumeMounts": volume,
@@ -267,6 +269,11 @@ def test_current_l4_uses_team_key_and_validates_returned_endpoint(wire, asynchro
         wire.add(200, {**endpoint, key: wrong})
         with pytest.raises(CloudResponseContractError, match=key):
             resolve(handle.allocate_l4_endpoint(internal_port=5900))
+    wire.add(400, {"code": "InvalidPort"}, **{"x-request-id": "rejected"})
+    with pytest.raises(CloudApiError) as rejected:
+        resolve(handle.allocate_l4_endpoint(internal_port=49983, protocol=""))
+    assert rejected.value.request_id == "rejected"
+    assert json.loads(wire.sent[-1].content) == {"internalPort": 49983, "protocol": ""}
     wire.add(403, {"code": "Forbidden", "message": "missing allocation permission"})
     with pytest.raises(CloudApiError) as error:
         resolve(resource.allocate_l4_endpoint("owned", team_id=TEAM, internal_port=5900))
@@ -811,3 +818,12 @@ def test_opaque_control_id_is_not_used_to_synthesize_dns(wire, asynchronous):
         linked.get_host(8080)
     with pytest.raises(ValueError, match="sandbox_id"):
         sandbox(connection=linked.result, envd_url="https://trusted.example.test", envd_version="0.5.2")
+
+    wire.add(201, {"sandboxID": oid, "teamID": TEAM}, **{"x-request-id": "created"})
+    with pytest.raises(CloudResponseContractError) as caught:
+        take(sandbox.create("base", team_id=TEAM))
+    error = caught.value
+    assert (error.sandbox_id, error.request_id, error.status_code) == (oid, "created", 201)
+    wire.add(204)
+    take(sandbox.kill(error.sandbox_id, team_id=TEAM))
+    assert wire.sent[-1].url.raw_path == b"/sandboxes/instance.with%2Fslash"

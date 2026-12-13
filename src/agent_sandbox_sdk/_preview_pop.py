@@ -2,8 +2,6 @@
 
 from __future__ import annotations
 
-import hashlib
-import json
 from dataclasses import replace
 from decimal import Decimal
 from types import MappingProxyType
@@ -50,18 +48,7 @@ def _storage_input(values, key, aliases):
         values[key] = _private_fields(values[key], aliases)
 
 
-def _page_scope(action, options, size, endpoint):
-    # Reconstruct the original query signature only when reading a previously issued cursor.
-    filters = {key: value for key, value in options["query"].items() if key not in ("nextToken", "maxResults", "pageNumber")}
-    if "qos" in filters:
-        # Preserve scoped cursors issued with the regional spelling of this filter.
-        filters["plan"] = filters.pop("qos")
-    query = json.dumps([str(endpoint), action, options["path"], filters, size],
-                       ensure_ascii=True, sort_keys=True, separators=(",", ":"))
-    return "preview-page." + hashlib.sha256(query.encode("ascii")).hexdigest() + "."
-
-
-def _numbered_page(action, options, values, endpoint):
+def _numbered_page(action, values):
     size = values.pop("maxResults", None)
     if size is not None and not 1 <= size <= 100:
         raise PreviewUnsupportedError(action, "the current service accepts max_results from 1 through 100")
@@ -70,13 +57,10 @@ def _numbered_page(action, options, values, endpoint):
         raise ValueError("supply only one of page_number and next_token")
     number = values.pop("pageNumber", 1)
     if token is not None:
-        scoped = token.startswith("preview-page.")
-        suffix = token.removeprefix(_page_scope(action, options, size, endpoint)) if scoped else token
-        if not (1 <= len(suffix) <= 5 and suffix.isascii() and suffix.isdecimal() and suffix[0] != "0"):
-            raise PreviewUnsupportedError(action, "next_token must be a page number or a cursor from the same preview query")
-        number = int(suffix)
-        minimum = 2 if scoped else 1
-        if not minimum <= number <= _MAX_PAGE_NUMBER:
+        if not (1 <= len(token) <= 5 and token.isascii() and token.isdecimal() and token[0] != "0"):
+            raise PreviewUnsupportedError(action, "next_token must be a decimal page number")
+        number = int(token)
+        if number > _MAX_PAGE_NUMBER:
             raise PreviewUnsupportedError(action, "the page number is outside the current service range")
     if number is not None:
         values["pageNumber"] = number
@@ -84,7 +68,7 @@ def _numbered_page(action, options, values, endpoint):
         values["pageSize"] = size
 
 
-def _request_options(action, options, endpoint):
+def _request_options(action, options):
     if OPERATIONS[action].get("api_version"):
         return action, options
     native = _ACTIONS.get(action, action)
@@ -124,7 +108,7 @@ def _request_options(action, options, endpoint):
                                   for tag in values["resourceTags"]]
 
     if action in _NUMBERED:
-        _numbered_page(action, options, values, endpoint)
+        _numbered_page(action, values)
     elif "items" in OPERATIONS[action]:
         if values.get("nextToken", UNSET) is None:
             del values["nextToken"]
@@ -270,7 +254,7 @@ def _finish(action, options, native, request, response):
 
 def call(cls, action, options):
     transport = cls._client._transport
-    native, request = _request_options(action, options, getattr(transport, "_endpoint", ""))
+    native, request = _request_options(action, options)
     if action in _KEY_WRITES_BY_ID and "teamId" in options["path"]:
         _check_key_read(options, transport.request("DescribeApiKey", **_key_read_options(options)))
     response = transport.request(native, **request)
@@ -279,7 +263,7 @@ def call(cls, action, options):
 
 async def call_async(cls, action, options):
     transport = cls._client._transport
-    native, request = _request_options(action, options, getattr(transport, "_endpoint", ""))
+    native, request = _request_options(action, options)
     if action in _KEY_WRITES_BY_ID and "teamId" in options["path"]:
         _check_key_read(options, await transport.request_async("DescribeApiKey", **_key_read_options(options)))
     response = await transport.request_async(native, **request)

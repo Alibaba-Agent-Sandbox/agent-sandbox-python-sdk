@@ -56,7 +56,7 @@
 | 出参字段 | Python 类型 | 返回情况 | 含义 |
 | --- | --- | --- | --- |
 | `item.tag_value` | `str` | 可缺 | 计量该配额的 Team ID。 |
-| `item.cpu` | `float` | 可缺 | vCPU 配额，单位核。 |
+| `item.cpu` | `int` | 可缺 | vCPU 配额，单位核。 |
 | `item.memory_size` | `int` | 可缺 | 内存配额，单位 MB。 |
 | `item.instance_count` | `int` | 可缺 | 实例数配额。 |
 | `item.scaling_cpu_per_minute` | `int` | 可缺 | 每分钟可分配的 vCPU 核数。 |

@@ -8,7 +8,6 @@ from dataclasses import MISSING, fields
 from datetime import datetime
 from functools import lru_cache
 import json
-import posixpath
 import re
 from types import UnionType
 from typing import Union, get_args, get_origin, get_type_hints
@@ -260,51 +259,6 @@ def _violation(action, position, data, native=False):
     return path, error.validator
 
 
-def _validate_sandbox_inputs(body):
-    if body.get("onTimeout") == "pause_filesystem" and body.get("autoPauseMemory") is True:
-        raise ValueError("auto_pause_memory=True conflicts with on_timeout='pause_filesystem'")
-    timeout = body.get("timeout", 0)
-    idle_timeout = body.get("idleTimeout")
-    if timeout > 0 and idle_timeout is not None and idle_timeout >= max(60, timeout):
-        raise ValueError("idle_timeout must be less than the normalized timeout")
-
-    oauth = body.get("iam", {}).get("managedIdentity", {}).get("oauth", {})
-    if len({"userAssertionRef", "jwt", "userId"} & oauth.keys()) > 1:
-        raise ValueError("supply only one of jwt, user_assertion_ref and user_id")
-    if ("authorizationState" in oauth) != ("callbackUrl" in oauth):
-        raise ValueError("authorization_state and callback_url must be supplied together")
-
-    targets = set()
-    for mount in body.get("volumeMounts", ()):
-        target = posixpath.normpath("/" + mount["path"].lstrip("/"))
-        if target in {"/", "/bin", "/opt", "/var", "/dev"} or any(
-            component.startswith(".") for component in target.split("/")
-        ):
-            raise ValueError("volume_mounts contains a reserved mount path")
-        if target in targets:
-            raise ValueError("volume_mounts must use distinct mount paths")
-        targets.add(target)
-
-
-def _validate_body_rules(action, body):
-    # Requirements in the descriptions that can be decided from this request alone.
-    if action in ("CreateSandbox", "UpdateSandbox"):
-        _validate_sandbox_inputs(body)
-    elif action == "AllocateSandboxL4Endpoint":
-        if body["internalPort"] == 49983:
-            raise ValueError("internal_port 49983 is reserved for sandbox management")
-        if body.get("protocol", "tcp").lower() != "tcp":
-            raise ValueError("protocol must be tcp (case-insensitive)")
-    elif action == "UpdateApiKey" and body.get("ipWhitelist") and body.get("ipBlacklist"):
-        raise ValueError("ip_whitelist and ip_blacklist cannot both be nonempty")
-    elif action == "UpdateTeamQuota":
-        if (body.get("cpu") == -1) != (body.get("memorySize") == -1):
-            raise ValueError("clearing CPU and memory quota requires both cpu=-1 and memory_size=-1")
-        rate = body.get("scalingCpuPerMinute")
-        if rate is not None and rate < -1:
-            raise ValueError("scaling_cpu_per_minute must be at least -1")
-
-
 def _prepare(action, arguments):
     op = OPERATIONS[action]
     locations = {"path": {}, "query": {}, "body": {}}
@@ -347,8 +301,6 @@ def _prepare(action, arguments):
         if failure:
             path, constraint = failure
             raise ValueError(f"{action}: {position} {path} violates {constraint}")
-    if body:
-        _validate_body_rules(action, body)
     if "context" in locations:
         # The Team key resolver uses this scope. It has no placeholder on the gateway URL.
         locations["path"].update(locations.pop("context"))

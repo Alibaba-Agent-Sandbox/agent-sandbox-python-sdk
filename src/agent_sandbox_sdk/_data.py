@@ -219,6 +219,7 @@ class _Binding(Generic[_Native]):
     sandbox: SandboxConnectionInfo
     control_team_id: Optional[str]
     native: Optional[_Native]
+    version: Optional[Version]
     api_url: Optional[str]
     direct_url: Optional[str]
     port_route_confirmed: bool
@@ -310,7 +311,7 @@ class _DataMethods(Generic[_Native]):
             _configure_envd_transports(native, origin, settings)
 
         self._binding = _Binding(
-            connection, sandbox, control_team_id, native, origin, direct, port_route_confirmed, missing, settings,
+            connection, sandbox, control_team_id, native, version, origin, direct, port_route_confirmed, missing, settings,
             asyncio.Lock() if self._native_type is NativeAsyncSandbox else Lock(),
         )
 

@@ -174,13 +174,12 @@ async def _create(ctx, options):
     if len(tags) > 18:
         raise ValueError("multi-size templates support up to 18 user tags")
     tags = [*tags, {"tagKey": SET_TAG, "tagValue": family.key}, {"tagKey": SIZES_TAG, "tagValue": plan}]
-    requests = []
-    for size, name in zip(sizes, names):
-        value = {**body, "name": name, "resourceTags": tags,
-                 "runtimeConfig": {**rt, "cpu": size.cpu, "memorySize": size.memory_size}}
-        wire = _preview_templates._write_body("CreateTemplate", value, ctx.team)
-        validate_native_request("CreateTemplate", {}, {}, wire)
-        requests.append(ctx.options(body=value))
+    # Convert the shared inputs once. Each request varies only in name and size.
+    wire = _preview_templates._write_body("CreateTemplate", {**body, "resourceTags": tags}, ctx.team)
+    validate_native_request("CreateTemplate", {}, {}, wire)
+    requests = [ctx.options(body={**wire, "name": name,
+                    "runtimeConfig": {**wire["runtimeConfig"], "cpu": size.cpu, "memorySize": size.memory_size}})
+                for size, name in zip(sizes, names)]
     async for page in _pages(ctx, {"maxResults": 100}):
         for item in page.templates:
             if item.name == family.name or item.name in names or (
@@ -296,7 +295,8 @@ async def _template(ctx, action, options):
         body = options["body"]
         runtime = body.get("runtimeConfig") or {}
         if body.get("templateType") == "layer" or not {"cpu", "memorySize"}.issubset(runtime):
-            return await ctx.native(action, options)
+            wire = _preview_templates._write_body(action, body, ctx.team)
+            return await ctx.native(action, {**options, "body": wire})
         if ctx.team is UNSET:
             raise ValueError("Multi-size templates require team_id")
         if any(t.get("tagKey") in (SET_TAG, SIZES_TAG) for t in body.get("resourceTags", [])):
@@ -304,7 +304,9 @@ async def _template(ctx, action, options):
         return await _create(ctx, options)
     if action == "ListTemplates":
         return await _list_templates(ctx, options)
-    wire = _preview_templates._request(action, options)  # Reject unavailable inputs before any cloud lookup.
+    if action == "UpdateTemplate":
+        body = _preview_templates._write_body(action, options["body"], ctx.team)
+        options = {**options, "body": body}
     template_id = options["path"]["templateId"]
     if options.get("physical_only"):
         return await ctx.write(action, template_id, options["body"], verify_delete=False)
@@ -323,7 +325,6 @@ async def _template(ctx, action, options):
         runtime = body.get("runtimeConfig", {})
         if runtime is None or runtime.keys() & {"cpu", "memorySize"}:
             raise ValueError("a multi-size template keeps the CPU and memory of each size")
-        validate_native_request(action, wire["path"], wire["query"], wire["body"])
     missing = any(member["operation_state"] == "missing" for member in members)
     if updating and missing:
         raise _operation_error(members)

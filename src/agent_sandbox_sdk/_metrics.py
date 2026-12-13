@@ -103,12 +103,8 @@ def _debug(opts):
 
 
 def _check_instance(instance):
-    binding = instance._binding
-    version = (binding.native._envd_version if binding.native is not None else
-               binding.options.envd_version or getattr(binding.sandbox, "envd_version", None))
-    if isinstance(version, str):
-        version = Version(version)
-    if not isinstance(version, Version):
+    version = instance._binding.version
+    if version is None:
         # The ID form can read historical samples without a runtime version.
         raise TemplateException("The instance has no confirmed envd version; query metrics by sandbox ID")
     if version < Version("0.1.5"):
