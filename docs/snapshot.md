@@ -68,8 +68,6 @@ b'hello from the snapshot\n'
 | --- | --- |
 | `CreateSnapshotResourceTagsItem` | `tag_key: str`、`tag_value: str` |
 
-本版在提交请求前拒绝 `client_token`、`snapshot_retention`。
-
 **出参**　`SnapshotCreateResult`。
 
 <a id="preview-control-snapshot"></a>
