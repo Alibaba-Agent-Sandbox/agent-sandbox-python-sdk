@@ -82,7 +82,7 @@ class _Candidates:
 
 
 def _plaintext(value, mask) -> bool:
-    return (isinstance(value, str) and value.startswith("e2b_") and len(value) > 4
+    return (isinstance(value, str) and bool(value)
             and value.isascii() and value.isprintable() and " " not in value
             and "*" not in value and value != mask)
 
@@ -95,7 +95,6 @@ class PreviewTeamKeys:
         self._create_if_missing = create_if_missing
         self._read_only = False
         self._creation_attempts = set()
-        self._created_keys = {}
         self._lock = Lock()
 
     def for_client(self, client, *, read_only=False):
@@ -106,36 +105,14 @@ class PreviewTeamKeys:
             scoped._read_only = True
         return scoped
 
-    def _created_id(self, team_id):
-        with self._lock:
-            created = self._created_keys.get(team_id)
-            return None if created is None else created[0]
-
-    def _value(self, response, team_id, expected_id=None):
+    @staticmethod
+    def _value(response, team_id, expected_id=None):
         key = response.api_key
         if not _usable(key, team_id) or expected_id is not None and key.api_key_id != expected_id:
             raise PreviewTeamKeyError("POP did not confirm the selected Team API key identity and validity")
-        value = key.api_key_value
-        with self._lock:
-            created = self._created_keys.get(team_id)
-            if created is not None and key.api_key_id != created[0]:
-                raise PreviewTeamKeyError("The API key created by this client changed; pass api_key explicitly")
-            if _plaintext(value, key.api_key_mask):
-                if created is not None and value != created[1]:
-                    raise PreviewTeamKeyError("The API key created by this client was rotated; pass api_key explicitly")
-                if expected_id is None:
-                    # POP only promises plaintext at creation. Keep our own key
-                    # in this client so the same program can subsequently clean up.
-                    self._created_keys[team_id] = (key.api_key_id, value)
-                return value
-        if created is not None and expected_id is not None:
-            # Some services return a masked value as well as (or instead of)
-            # apiKeyMask. Reject a visible rotation before using our credential.
-            saved = created[1]
-            mask = saved[:8] + "****" + saved[-4:]
-            if (key.api_key_mask in (UNSET, "", mask) and value in (UNSET, "", mask)):
-                return saved
-        raise PreviewTeamKeyError("POP did not return a usable plaintext API key; pass api_key explicitly")
+        if not _plaintext(key.api_key_value, key.api_key_mask):
+            raise PreviewTeamKeyError("POP did not return a usable plaintext API key; pass api_key explicitly")
+        return key.api_key_value
 
     @contextmanager
     def _claim_creation(self, team_id):
@@ -164,15 +141,13 @@ class PreviewTeamKeys:
         if not isinstance(team_id, str) or not team_id.strip():
             raise ValueError("team_id is required to resolve a preview API key")
         keys = self._client.ApiKey
-        selected = self._created_id(team_id)
-        if selected is None:
-            pages = keys.list(team_id=team_id, status="active", max_results=100,
-                              request_timeout=request_timeout)
-            candidates = _Candidates(team_id)
-            while pages.has_next:
-                items = pages.next_items()
-                candidates.add(items, pages.last_result)
-            selected = candidates.result()
+        pages = keys.list(team_id=team_id, status="active", max_results=100,
+                          request_timeout=request_timeout)
+        candidates = _Candidates(team_id)
+        while pages.has_next:
+            items = pages.next_items()
+            candidates.add(items, pages.last_result)
+        selected = candidates.result()
         if selected is not None:
             response = keys.get_info(selected, team_id=team_id, request_timeout=request_timeout)
             return self._value(response, team_id, selected)
@@ -185,15 +160,13 @@ class PreviewTeamKeys:
         if not isinstance(team_id, str) or not team_id.strip():
             raise ValueError("team_id is required to resolve a preview API key")
         keys = self._client.AsyncApiKey
-        selected = self._created_id(team_id)
-        if selected is None:
-            pages = keys.list(team_id=team_id, status="active", max_results=100,
-                              request_timeout=request_timeout)
-            candidates = _Candidates(team_id)
-            while pages.has_next:
-                items = await pages.next_items()
-                candidates.add(items, pages.last_result)
-            selected = candidates.result()
+        pages = keys.list(team_id=team_id, status="active", max_results=100,
+                          request_timeout=request_timeout)
+        candidates = _Candidates(team_id)
+        while pages.has_next:
+            items = await pages.next_items()
+            candidates.add(items, pages.last_result)
+        selected = candidates.result()
         if selected is not None:
             response = await keys.get_info(selected, team_id=team_id, request_timeout=request_timeout)
             return self._value(response, team_id, selected)

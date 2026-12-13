@@ -165,12 +165,12 @@ print({'type': type(result).__name__,
 | --- | --- | --- | --- |
 | `team_id` | `str` | 非必填 | 省略时查询当前身份有权访问的资源。 |
 | `name` | `str` | 非必填 | 名称 |
-| `status` | `'CREATING' / 'AVAILABLE' / 'ERROR' / 'DELETING'` | 非必填 | 状态 |
+| `status` | `str` | 非必填 | 按卷状态筛选，如 `CREATING`、`AVAILABLE`、`ERROR`、`DELETING`。可用值由服务决定 |
 | `resource_group_id` | `str` | 非必填 | 资源组 ID |
 | `user_id` | `str` | 非必填 | 用户 ID |
-| `max_results` | `int` | 非必填 | 1 至 100，省略时使用服务默认页长 |
+| `max_results` | `int` | 非必填 | 请求的每页条数，省略时使用服务默认页长 |
 | `next_token` | `str / None` | 非必填 | 上一页的续页标记，查第一页时省略 |
-| `storage_class` | `'OSS' / 'AGENTIC_BUCKET' / 'AGENTIC_FS' / 'JUICE_FS'` | 非必填 | 存储类型 |
+| `storage_class` | `str` | 非必填 | 按存储类型筛选，如 `OSS`、`AGENTIC_BUCKET`、`AGENTIC_FS`、`JUICE_FS`。可用值由服务决定 |
 | `request_timeout` | `float / None` | 非必填 | 本次请求的超时秒数 |
 | `api_headers` | `dict[str, str] / None` | 非必填 | 附加请求头 |
 

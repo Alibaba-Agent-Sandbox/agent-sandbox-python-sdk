@@ -20,6 +20,12 @@
 
 一次调用可临时覆盖客户端的选项。分页和已连接实例也可沿用临时设置。[设置客户端默认值和单次覆盖](client-options.md#设置客户端默认值和单次覆盖)
 
+## 参数校验和数据更新
+
+服务决定套餐、配额、每页条数和构建指令等业务取值是否可用。SDK 会传递接口能表达的值。服务拒绝时可读取错误码和请求 ID。缺少路径参数、字段类型无法编码或同一请求给出冲突的来源时，SDK 会在发送前报错。
+
+每次查询都向服务取数。要复用之前的结果，可在应用中自行保存。客户端会保留你提供的配置，已连接的实例会使用本次连接返回的访问令牌。需要获取新令牌时，按实例 ID 重新连接。
+
 ## 配置 RAM 凭据
 
 SDK 使用运行程序的 RAM 用户或角色。若用临时 STS 凭据，在导入 SDK 前设置 `ALIBABA_CLOUD_ACCESS_KEY_ID`、`ALIBABA_CLOUD_ACCESS_KEY_SECRET` 和 `ALIBABA_CLOUD_SECURITY_TOKEN`。使用实例角色时可直接使用默认凭据链。[阿里云 Python 凭据配置](https://help.aliyun.com/zh/sdk/developer-reference/v2-manage-python-access-credentials)
@@ -114,11 +120,11 @@ client = AgentSandbox(
 
 `api_key_team_id` 填这把 Key 所属的 Team ID。通过显式 Key 创建实例时，`sb.team_id` 是你填写的值。
 
-首次用 RAM 凭据查找 Key 时，需要 `sandbox:ListApiKeys` 和 `sandbox:DescribeApiKey` 权限。若 Team 里只有一把已启用、未过期且可读取完整值的 Key，SDK 会使用它。若没有可用 Key、存在多把有效 Key 或只能读取掩码，请直接配置要使用的 Key。
+只配置 RAM 凭据时，每次需要 Team Key，SDK 都会调用 `sandbox:ListApiKeys` 查找目标 Team 已启用且未过期的 Key。若只有一把，SDK 再调用 `sandbox:DescribeApiKey` 获取当前明文。若有多把有效 Key，或详情只返回掩码，请显式配置要使用的 Key 明文和 Team ID。
 
-如果希望 Team 没有可用 Key 时自动创建，可设置 `create_api_key_if_missing=True`，并授予 `sandbox:CreateApiKey` 权限。创建的是长期 Key。多个进程共用一个 Team 时，可以预先配置同一把 Key，避免重复创建。
+若希望在没有有效 Key 时自动创建长期 Key，请设置 `create_api_key_if_missing=True` 并授予 `sandbox:CreateApiKey` 权限。此选项与显式 Key 互斥。创建回执中的明文只用于本次调用。SDK 不缓存自动获取的 Key ID 或明文，之后仍需上述两项查询权限。
 
-同一个客户端再次使用自己创建的 Key 时，按该 Key 的 ID 查询详情，只需要 `sandbox:DescribeApiKey` 权限。新客户端会重新查找。Key 失效、停用或已轮换时，请提供可用的 Key。
+同一客户端对同一 Team 最多发送一次自动创建请求。若创建结果不明，请先在控制台核对。多个进程共用一个 Team 时，可以预先配置同一把 Key，避免重复创建。
 
 更新、重置或删除 Key 时，只提供 Key ID 即可直接调用相应写操作。另传 `team_id` 时，SDK 先调用 `DescribeApiKey` 核对归属，核对成功后再提交写请求。删除前先用 `client.ApiKey.update(key_id, status="inactive")` 停用，再调用 `client.ApiKey.delete(key_id)`。直接删除活动 Key 会收到 `InvalidApiKeyStatus`。[Key 的调用与返回](api-key.md#apikey)
 

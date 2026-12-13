@@ -377,7 +377,7 @@ class ManagedIdentityConfig(TypedDict, total=False):
     name: Required['str']
     session_policy: 'Dict[str, Any]'
     role_domains: 'List[str]'
-    fail_strategy: "Literal['block', 'allow']"
+    fail_strategy: 'str'
     oauth: 'OAuthConfig'
 
 
@@ -466,7 +466,7 @@ class PublicTemplateRuntimeConfigInfo(CloudInfo):
 
 @dataclass(frozen=True, kw_only=True, repr=False)
 class PublicTemplateStatusInfo(CloudInfo):
-    state: "Union[Literal['building', 'ready', 'updating', 'updateFailed', 'error'], UnsetType]" = UNSET
+    state: 'Union[str, UnsetType]' = UNSET
     reason: 'Union[PublicTemplateStatusReasonInfo, UnsetType]' = UNSET
     finished_at: 'Union[str, UnsetType]' = UNSET
 
@@ -702,7 +702,7 @@ class SandboxConnectionInfo(CloudInfo):
     sandbox_id: 'str'
     team_id: 'Union[str, UnsetType]' = UNSET
     state: 'Union[str, UnsetType]' = UNSET
-    pause_mode: "Union[Literal['full', 'filesystem'], UnsetType]" = UNSET
+    pause_mode: 'Union[str, UnsetType]' = UNSET
     created_at: 'Union[str, UnsetType]' = UNSET
     updated_at: 'Union[str, UnsetType]' = UNSET
     started_at: 'Union[str, UnsetType]' = UNSET
@@ -717,7 +717,7 @@ class SandboxConnectionInfo(CloudInfo):
     snapshot_id: 'Union[str, UnsetType]' = UNSET
     end_at: 'Union[str, UnsetType]' = UNSET
     timeout: 'Union[int, UnsetType]' = UNSET
-    on_timeout: "Union[Literal['kill', 'pause', 'pause_filesystem'], UnsetType]" = UNSET
+    on_timeout: 'Union[str, UnsetType]' = UNSET
     auto_resume: 'Union[bool, UnsetType]' = UNSET
     idle_timeout: 'Union[int, UnsetType]' = UNSET
     paused_retention: 'Union[int, UnsetType]' = UNSET
@@ -755,7 +755,7 @@ class SandboxInfo(CloudInfo):
     sandbox_id: 'Union[str, UnsetType]' = UNSET
     team_id: 'Union[str, UnsetType]' = UNSET
     state: 'Union[str, UnsetType]' = UNSET
-    pause_mode: "Union[Literal['full', 'filesystem'], UnsetType]" = UNSET
+    pause_mode: 'Union[str, UnsetType]' = UNSET
     created_at: 'Union[str, UnsetType]' = UNSET
     updated_at: 'Union[str, UnsetType]' = UNSET
     started_at: 'Union[str, UnsetType]' = UNSET
@@ -770,7 +770,7 @@ class SandboxInfo(CloudInfo):
     snapshot_id: 'Union[str, UnsetType]' = UNSET
     end_at: 'Union[str, UnsetType]' = UNSET
     timeout: 'Union[int, UnsetType]' = UNSET
-    on_timeout: "Union[Literal['kill', 'pause', 'pause_filesystem'], UnsetType]" = UNSET
+    on_timeout: 'Union[str, UnsetType]' = UNSET
     auto_resume: 'Union[bool, UnsetType]' = UNSET
     idle_timeout: 'Union[int, UnsetType]' = UNSET
     paused_retention: 'Union[int, UnsetType]' = UNSET
@@ -963,7 +963,7 @@ class TemplateBuildConfig(TypedDict, total=False):
 
 
 class TemplateBuildStepOptions(TypedDict, total=False):
-    type: "Literal['USER', 'WORKDIR', 'ENV', 'RUN']"
+    type: 'str'
     args: 'List[str]'
 
 

@@ -81,7 +81,8 @@ def test_raw_build_actions_preserve_omission_empty_and_each_boolean(template_wir
 def test_raw_source_commands_and_steps_reach_the_regional_service(template_wire, method, kind):
     _, captured, _ = template_wire
     command = "界" * 5500
-    steps = [{"type": "USER", "args": ["1000:staff", "custom"]},
+    steps = [{"type": "COPY", "args": ["src", "dest"]},
+             {"type": "USER", "args": ["1000:staff", "custom"]},
              {"type": "ENV", "args": ["NAME", "one\ntwo", "last"]},
              {"type": "RUN", "args": ["", "app:staff"]},
              {"type": "WORKDIR", "args": []}, {"type": "RUN"}, {"args": []}, {}]
@@ -105,6 +106,7 @@ def test_raw_source_commands_and_steps_reach_the_regional_service(template_wire,
 
 def test_service_decides_if_registry_needs_an_instance_id(template_wire):
     _, captured, _ = template_wire
+    assert captured("update", qos="future")["plan"] == "future"
     body = captured("create", build_config={"registry_type": "acree"})
     assert body["runtimeConfig"]["sandboxConfig"] == {"registryType": "acree", "generation": 2}
 
@@ -122,8 +124,7 @@ def test_layer_source_runtime_fields_share_the_regional_shape(template_wire):
 @pytest.mark.parametrize("method", ("create", "update"))
 def test_build_shape_and_creation_requirements_remain_local(template_wire, method):
     submit, _, writes = template_wire
-    invalid = [{"steps": [{"type": "COPY", "args": ["src", "dest"]}]},
-               {"steps": [{"type": "RUN", "args": [1]}]}, {"install_storage_clients": "yes"}]
+    invalid = [{"steps": [{"type": "RUN", "args": [1]}]}, {"install_storage_clients": "yes"}]
     if method == "create":
         invalid += [{"copy": {}}, {"envd_inject": {}}]
     for config in invalid:

@@ -117,6 +117,32 @@ def test_layer_update_returns_native_write_receipt(listener, use_async, physical
 
 
 @pytest.mark.parametrize("use_async", [False, True], ids=["sync", "async"])
+@pytest.mark.parametrize("size, number", [(0, 0), (-2, -3), (101, 10001)])
+def test_signed_list_pagination_limits_are_decided_by_the_service(listener, use_async, size, number):
+    endpoint, replies, calls = listener
+    client = AgentSandbox(endpoint=endpoint, credential=credential())
+    for resource, options in (
+        ("Team", {"page_number": number}), ("ApiKey", {"next_token": str(number)}),
+        ("Template", {"team_id": "t"}), ("Volume", {}), ("Snapshot", {}), ("Quota", {}),
+        ("Sandbox", {"team_id": "t", "resource_tags": [{"tag_key": "a", "tag_value": "b"}]}),
+        ("CustomDomain", {"page_number": number}),
+    ):
+        replies.append((400, {"x-acs-request-id": resource}, b'{"Code":"InvalidParameter"}'))
+        api = getattr(client, ("Async" if use_async else "") + resource)
+        with pytest.raises(CloudApiError) as caught:
+            result = api.list(max_results=size, **options).next_items()
+            if use_async:
+                asyncio.run(result)
+        assert (caught.value.status_code, caught.value.request_id) == (400, resource)
+        query = parse_qs(urlsplit(calls[-1][1]).query)
+        assert query["pageSize" if resource in ("Team", "ApiKey") else "maxResults"] == [str(size)]
+        if options.keys() & {"page_number", "next_token"}:
+            assert query["pageNumber"] == [str(number)]
+            assert "nextToken" not in query
+        check_signature(calls[-1])
+
+
+@pytest.mark.parametrize("use_async", [False, True], ids=["sync", "async"])
 def test_template_prefix_and_native_cursors_reach_signed_pop_requests(listener, use_async):
     endpoint, replies, captures = listener
     client = AgentSandbox(endpoint=endpoint, credential=credential())

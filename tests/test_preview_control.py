@@ -520,9 +520,9 @@ def test_sandbox_gateway_preserves_independent_selectors_options_and_receipts(wi
         return asyncio.run(value) if use_async else value
 
     uuid = "77121e9d-88d4-4bae-aef4-6d6ec715262e"
-    for field, selector in (("snapshot_id", uuid), ("snapshot_name", "Team/name:tag"),
+    for field, selector in (("snapshot_id", uuid), ("snapshot_id", "opaque-id"), ("snapshot_name", "Team/name:tag"),
                             ("template_id", uuid), ("template_id", "looks/qualified"),
-                            ("template_name", "ordinary:tag")):
+                            ("template_name", "ordinary:tag"), ("template_id", ""), ("template_name", "")):
         wire.add(201, CONNECTED, **{"x-request-id": "create-id"})
         created = run(resource.create(team_id=TEAM, **{field: selector}, timeout=0))
         args_sent(wire.sent[-1], method="POST", path="/sandboxes",

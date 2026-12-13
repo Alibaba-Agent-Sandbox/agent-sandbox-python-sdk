@@ -7,7 +7,7 @@ from threading import Thread
 from urllib.parse import parse_qs, urlsplit
 
 import pytest
-from e2b import FileType, SandboxNotFoundException
+from e2b import FileNotFoundException, FileType, SandboxNotFoundException
 from agent_sandbox_sdk import AgentSandbox, EntryInfo, ReadyCmd, WriteInfo
 from agent_sandbox_sdk.models import ApiMetadata, SandboxConnectionInfo, SandboxConnectionResult
 
@@ -100,6 +100,7 @@ def test_ready_commands_and_signature_through_package():
 @pytest.fixture
 def http_endpoint():
     calls = []
+    gateway_tokens = iter((b"first\n", b"second\n", b"third\n"))
     sample = dict(timestamp="2026-12-11T12:00:00Z", timestampUnix=1796990400, cpuCount=2,
                   cpuUsedPct=6.25, memUsed=8, memTotal=16, memCache=0, diskUsed=9, diskTotal=10)
 
@@ -110,7 +111,9 @@ def http_endpoint():
             status = 200
             content_type = "application/json"
             if path.path == "/files":
-                content_type, body = "text/plain", b"gateway-fixture\n"
+                content_type, body = "text/plain", next(gateway_tokens, None)
+                if body is None:
+                    status, body = 404, b"file not found"
             elif path.path == "/sandboxes/absent/metrics":
                 status, body = 404, b'{"code":404,"message":"missing"}'
             else:
@@ -175,11 +178,17 @@ def test_metrics_and_gateway(asynchronous, http_endpoint, monkeypatch):
     with pytest.raises(SandboxNotFoundException):
         invoke(resource.get_metrics("absent", **opts))
     assert handle.get_mcp_url() == "https://50005-instance.cn-hangzhou.e2b.fc.aliyuncs.com/mcp"
-    assert invoke(handle.get_mcp_token()) == invoke(handle.get_mcp_token()) == "gateway-fixture\n"
+    view = handle.with_options(request_timeout=5)
+    assert invoke(handle.get_mcp_token()) == "first\n"
+    assert invoke(view.get_mcp_token()) == "second\n"
+    assert invoke(handle.get_mcp_token()) == "third\n"
+    with pytest.raises(FileNotFoundException):
+        invoke(view.get_mcp_token())
     file_requests = [(p, h) for p, h in calls if p.path == "/files"]
-    (path, headers), = file_requests
-    assert parse_qs(path.query)["path"] == ["/etc/mcp-gateway/.token"]
-    assert headers.get("X-Access-Token") == "instance-only" and headers.get("X-API-Key") is None
+    assert len(file_requests) == 4
+    for path, headers in file_requests:
+        assert parse_qs(path.query) == {"path": ["/etc/mcp-gateway/.token"], "username": ["root"]}
+        assert headers.get("X-Access-Token") == "instance-only" and headers.get("X-API-Key") is None
 
 
 def test_file_details_and_ready_command():
@@ -220,65 +229,3 @@ def test_metric_endpoint_options_preserve_matching_defaults(monkeypatch):
                          api_key_team_id="other-team")
     with pytest.raises(ValueError, match="Team API key"):
         _options(other, bind(other.Sandbox, origin), {})
-
-
-@pytest.mark.parametrize("asynchronous", [False, True])
-def test_concurrent_mcp_read_uses_one_instance_request(asynchronous):
-    from concurrent.futures import ThreadPoolExecutor
-    from threading import Event
-
-    started, release = Event(), Event()
-    requests = []
-
-    class Handler(BaseHTTPRequestHandler):
-        def do_GET(self):
-            requests.append(urlsplit(self.path))
-            started.set()
-            if not release.wait(5):
-                self.send_error(500)
-                return
-            self.send_response(200)
-            self.end_headers()
-            self.wfile.write(b"test-mcp-token")
-
-        def log_message(self, *args):
-            pass
-
-    with ThreadingHTTPServer(("127.0.0.1", 0), Handler) as server:
-        listener = Thread(target=server.serve_forever, kwargs={"poll_interval": 0.01})
-        listener.start()
-        endpoint = f"http://127.0.0.1:{server.server_port}"
-        client = AgentSandbox(endpoint=endpoint)
-        try:
-            if asynchronous:
-                async def run():
-                    handle = bind(client.AsyncSandbox, endpoint)
-                    first = asyncio.create_task(handle.get_mcp_token())
-                    assert await asyncio.to_thread(started.wait, 5)
-                    second = asyncio.create_task(handle.get_mcp_token())
-                    await asyncio.sleep(0)
-                    release.set()
-                    return await asyncio.gather(first, second)
-                tokens = asyncio.run(run())
-            else:
-                handle = bind(client.Sandbox, endpoint)
-                second_started = Event()
-
-                def second_read():
-                    second_started.set()
-                    return handle.get_mcp_token()
-
-                with ThreadPoolExecutor(max_workers=2) as pool:
-                    first = pool.submit(handle.get_mcp_token)
-                    assert started.wait(5)
-                    second = pool.submit(second_read)
-                    assert second_started.wait(5)
-                    release.set()
-                    tokens = [first.result(5), second.result(5)]
-            assert tokens == ["test-mcp-token", "test-mcp-token"]
-            assert len(requests) == 1
-            assert parse_qs(requests[0].query) == {"path": ["/etc/mcp-gateway/.token"], "username": ["root"]}
-        finally:
-            release.set()
-            server.shutdown()
-            listener.join()

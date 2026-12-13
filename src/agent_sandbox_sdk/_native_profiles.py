@@ -479,7 +479,7 @@ async def _find_template(ctx, name, *, managed_only=False):
 
 async def _sandbox(ctx, action, options):
     body = options["body"]
-    if "size" not in options and ("templateName" not in body or ":" in body["templateName"]):
+    if "size" not in options and (not body.get("templateName") or ":" in body["templateName"]):
         return await ctx.native(action, options)
     ctx.client._current_sandboxes._prepare(action, options)
     if "templateName" in body:

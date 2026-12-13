@@ -56,7 +56,7 @@ finally:
 | `template_id` | `str` | 非必填 | 已就绪模板的 ID。按 ID 选规格需 `sandbox:GetTemplate`。用默认档 ID 启动默认档只查该 ID。需要查其他档时还需 `sandbox:ListTemplates`。省略规格时直接按填写的 ID 启动 |
 | `team_id` | `str` | 必填 | Team ID |
 | `template_name` | `str` | 非必填 | 普通模板名称或 `名称:构建标签`。按受管多规格模板的公开名称选档需要模板列表权限。按名指定规格且列表缺少 CPU 或内存时还需读取详情 |
-| `snapshot_id` | `str` | 非必填 | 快照 UUID，由当前 Team 的实例服务解析 |
+| `snapshot_id` | `str` | 非必填 | 快照 ID，按原值提交，由当前 Team 的实例服务解析 |
 | `snapshot_name` | `str` | 非必填 | 使用 `TeamName/name[:tag]` 选择快照 |
 | `cpu` | `int` 或 `float` | 非必填 | 本次实例的 vCPU 核数，正整数或表示整核的浮点数。与 `memory_size` 同时填写或同时省略，只填一项会抛出 `ValueError` |
 | `memory_size` | `int` | 非必填 | 本次实例的内存（MB），1 至 2,147,483,647。与 `cpu` 同时填写时须匹配模板的同一档。按快照创建时两项都应省略 |
@@ -94,7 +94,7 @@ finally:
 | `HeaderValueReplacementOptions` | `placeholder*: str`、`value*: str` |
 | `SandboxIdentityConfig` | `managed_identity: ManagedIdentityConfig`、`tokens: dict[str, SandboxIamTokenOptions]` |
 | `SandboxIamTokenOptions` | `audience*: str`、`token_type*: str`。按所需令牌名称填写，例如 `{"work": {"audience": "service.example", "token_type": "JWT-SVID"}}`。 |
-| `ManagedIdentityConfig` | `name*: str`、`session_policy: dict[str, Any]`、`role_domains: list[str]`、`fail_strategy: 'block' / 'allow'`、`oauth: OAuthConfig` |
+| `ManagedIdentityConfig` | `name*: str`、`session_policy: dict[str, Any]`、`role_domains: list[str]`、`fail_strategy: str`、`oauth: OAuthConfig` |
 | `OAuthConfig` | `m2m: list[OAuthProviderOptions]`、`user_federation: list[OAuthFederationProviderOptions]`、`jwt: str`、`user_id: str`、`authorization_state: str`、`callback_url: str` |
 | `OAuthProviderOptions` | `provider*: str`、`scopes: list[str]`、`custom_parameters: dict[str, Any]` |
 | `OAuthFederationProviderOptions` | `provider*: str`，对应目标请求头中引用的提供商名称。 |
@@ -205,10 +205,10 @@ print({"sandbox_id": sb.sandbox_id, "template_id": sb.result.sandbox.template_id
 | `template_name` | `str` | 非必填 | 精确模板名，区分大小写。与 `template_id` 只选一项。普通云模板名通过 RAM 查询实例记录，模板已删除时仍可能查到历史实例。受管多规格模板也支持公开名。 |
 | `resource_tags` | `list[ResourceTagOptions]` | 非必填 | 按云资源标签筛选。每项传 `tag_key` 和 `tag_value`（均为字符串）。可与状态、模板名或模板 ID 同传。本版无法同时按实例元数据和资源标签筛选。 |
 | `next_token` | `str / None` | 非必填 | 上一页的续页标记，查第一页时省略 |
-| `max_results` | `int` | 非必填 | 服务默认 `20`，范围 1 至 100 |
+| `max_results` | `int` | 非必填 | 请求的每页条数，省略时 SDK 使用 `20`。可用范围由服务决定 |
 | `metadata` | `dict[str, str]` | 非必填 | 按实例元数据键值筛选。续页沿用相同条件 |
-| `state` | `list[str]` | 非必填 | 实例网关使用服务缺省范围。按云模板名或资源标签查询时默认选择 running、paused。查历史终态请显式传 ["terminated"] |
-| `order` | `'asc' / 'desc'` | 非必填 | 请求的排序方向。杭州服务接受这个字段，实测没有改变结果顺序。 |
+| `state` | `list[str]` | 非必填 | 可用状态由服务决定。省略时实例网关按服务默认范围查询，区域 POP 查询 `running`、`paused`。查历史终态请显式传 `["terminated"]` |
+| `order` | `str` | 非必填 | 请求的排序方向，如 `asc`、`desc`。杭州服务接受这个字段，实测没有改变结果顺序。 |
 | `started_after` | `datetime / str` | 非必填 | 起始时间。可传带时区的时间或 ISO 8601 字符串。未带时区的 `datetime` 按本机时区解释。杭州服务接受这个字段，实测仍返回指定时间以前的记录。 |
 | `request_timeout` | `float / None` | 非必填 | 本次请求的超时秒数 |
 | `api_headers` | `dict[str, str] / None` | 非必填 | 附加请求头 |
@@ -978,7 +978,7 @@ print(url == f"https://{sb.get_host(50005)}/mcp")
 
 从已连接的实例直接调用，无需参数。异步调用使用 `await sb.get_mcp_token()`。
 
-**出参**　返回类型为 `str | None`。通过 envd 以 root 读取网关的 `/etc/mcp-gateway/.token`，保留文件内容。缺少该文件时会抛出 `FileNotFoundException`。同一实例句柄缓存非空令牌。用 `sb.with_options(...)` 得到的新句柄首次调用此方法时会重新读取文件，原句柄的缓存保持不变。模型凭据和 Team API Key 各有自己的认证用途。
+**出参**　返回类型为 `str | None`。每次调用都通过 envd 以 root 读取 `/etc/mcp-gateway/.token`，原样返回当前文件内容。文件不存在时抛出 `FileNotFoundException`。模型凭据和 Team API Key 各有自己的认证用途。
 
 ```python
 token = sb.get_mcp_token()

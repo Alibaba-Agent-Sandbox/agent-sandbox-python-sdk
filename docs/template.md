@@ -56,7 +56,7 @@ while pages.has_next:
 | --- | --- | --- | --- |
 | `team_id` | `str` | 必填 | 要查询普通模板和 Layer 的 Team ID。需要 `sandbox:ListTemplates` 权限 |
 | `prefix` | `str` | 非必填 | 按创建模板时填写的名称前缀筛选，区分大小写。省略或传 `""` 时保留符合其他条件的全部模板。手动翻页时沿用相同的前缀、标签和每页条数 |
-| `max_results` | `int` | 非必填 | 服务本页返回的物理模板数，1 至 100，省略时采用服务默认值。多规格模板按可见的默认档占一项，显示创建时的名称；合并后本页条数可能少于 `max_results`，也可能为空 |
+| `max_results` | `int` | 非必填 | 请求的每页物理模板数，省略时采用服务默认值。多规格模板按可见的默认档占一项，显示创建时的名称。合并后本页条数可能少于 `max_results`，也可能为空 |
 | `next_token` | `str / None` | 非必填 | 上一页的续页标记 |
 | `resource_tags` | `list[ListTemplatesResourceTagsItem]` | 非必填 | 标签筛选，例如 `[{"tag_key": "stage", "tag_value": "dev"}]`。多规格模板须各档均可见且都匹配。每项的 `tag_key`、`tag_value` 均非必填 |
 | `request_timeout` | `float / None` | 非必填 | 本次请求的超时秒数 |
@@ -315,7 +315,7 @@ TemplateGetResult {'template_id': '<template-id>', 'state': 'ready', 'memory_siz
 | `CreateTemplateRegistryConfigOptions` | `auth_config: CreateTemplateRegistryAuthConfigOptions`、`cert_config: CreateTemplateRegistryCertConfigOptions` |
 | `CreateTemplateRegistryAuthConfigOptions` | `user_name: str`、`password: str` |
 | `CreateTemplateRegistryCertConfigOptions` | `insecure: bool` |
-| `TemplateBuildStepOptions` | `type: 'USER' / 'WORKDIR' / 'ENV' / 'RUN'`、`args: list[str]` |
+| `TemplateBuildStepOptions` | `type: str`、`args: list[str]`。常见指令有 `USER`、`WORKDIR`、`ENV` 和 `RUN`，由服务判断是否支持。 |
 | `TemplateImageCopyConfig` | `enabled*: bool`（关闭复制传 `False`）、`image: str`（目标地址，省略时由服务派生标签）、`registry_type: str`（`oci`、`acr`、`acree`）、`acr_instance_id: str`（目标 ACR 企业版实例 ID）、`registry_config: TemplateCopyRegistryConfig` |
 | `TemplateCopyRegistryConfig` | `auth_config: CreateTemplateRegistryAuthConfigOptions`（目标仓库用户名和密码）、`cert_config: CreateTemplateRegistryCertConfigOptions`（TLS）、`network_config: CreateTemplateBuildNetworkConfigOptions`（目标 VPC、交换机和安全组） |
 | `LayerTemplateBuildConfig` | `image: str`、`vpc_config: LayerTemplateBuildConfigVpcConfig`、`registry_config: LayerTemplateBuildConfigRegistryConfig`、`os_type: str`、`start_command: str`、`ready_command: str`、`steps: list[TemplateBuildStepOptions]`、`install_storage_clients: bool`、`registry_type: str`、`acr_instance_id: str`、`envd_inject: TemplateEnvdInjectCreateConfigOptions`、`copy: TemplateImageCopyConfig` |
@@ -429,7 +429,7 @@ template_id = result.template.template_id
 | `build_config["os_type"]` | `str` | 非必填 | 要更新的操作系统类型，例如 `linux-amd64`。 |
 | `build_config["copy"]` | `TemplateImageCopyUpdateConfig` | 非必填 | 镜像复制目标。目标镜像、仓库凭据、TLS 和网络均独立于源仓库。 |
 | `build_config["envd_inject"]["enabled"]` | `bool` | 非必填 | 是否请求注入 envd，可显式传 `False` |
-| `qos` | `str` | 非必填 | 模板订阅计划，可填 `eco`、`std`、`pro`。 |
+| `qos` | `str` | 非必填 | 模板订阅计划，如 `eco`、`std`、`pro`。可用值由服务决定。 |
 | `request_timeout` | `float / None` | 非必填 | 本次请求的超时秒数 |
 | `api_headers` | `dict[str, str] / None` | 非必填 | 附加请求头 |
 
@@ -447,7 +447,7 @@ template_id = result.template.template_id
 | `PublicUpdateTemplateRegistryConfigOptions` | `auth_config: PublicUpdateTemplateRegistryAuthConfigOptions`、`cert_config: PublicUpdateTemplateRegistryCertConfigOptions` |
 | `PublicUpdateTemplateRegistryAuthConfigOptions` | `user_name: str`、`password: str` |
 | `PublicUpdateTemplateRegistryCertConfigOptions` | `insecure: bool` |
-| `TemplateBuildStepOptions` | `type: 'USER' / 'WORKDIR' / 'ENV' / 'RUN'`、`args: list[str]` |
+| `TemplateBuildStepOptions` | `type: str`、`args: list[str]`。常见指令有 `USER`、`WORKDIR`、`ENV` 和 `RUN`，由服务判断是否支持。 |
 | `TemplateImageCopyUpdateConfig` | `enabled: bool`（关闭复制传 `False`）、`image: str`（要更新的目标地址）、`registry_type: str`（`oci`、`acr`、`acree`）、`acr_instance_id: str`（目标 ACR 企业版实例 ID）、`registry_config: TemplateCopyRegistryConfig` |
 | `TemplateCopyRegistryConfig` | `auth_config: CreateTemplateRegistryAuthConfigOptions`（目标仓库用户名和密码）、`cert_config: CreateTemplateRegistryCertConfigOptions`（TLS）、`network_config: CreateTemplateBuildNetworkConfigOptions`（目标 VPC、交换机和安全组） |
 | `CreateTemplateRegistryAuthConfigOptions` | `user_name: str`、`password: str` |

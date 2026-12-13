@@ -100,10 +100,10 @@ print(result.api_metadata.status_code, result.request_id, key.status, has_value)
 | --- | --- | --- | --- |
 | `team_id` | `str` | 非必填 | 省略时查询当前身份有权访问的资源。 |
 | `name` | `str` | 非必填 | 名称 |
-| `status` | `str` | 非必填 | 状态 |
-| `max_results` | `int` | 非必填 | 每页 1 至 100 个 Key，缺省由服务决定，当前为 10 |
-| `page_number` | `int` | 非必填 | 服务页码，1 至 10000。和 `next_token` 选填一项。 |
-| `next_token` | `str / None` | 非必填 | 下一页的页号字符串，如 `"2"`。也可直接指定 `"1"` 至 `"10000"`。分页器自动沿用本次筛选和每页条数。 |
+| `status` | `str` | 非必填 | 按 Key 状态筛选，如 `active`、`inactive`。可用值由服务决定 |
+| `max_results` | `int` | 非必填 | 请求的每页条数。省略时使用服务默认值，当前为 10 |
+| `page_number` | `int` | 非必填 | 页码，从 1 开始。与 `next_token` 选填一项 |
+| `next_token` | `str / None` | 非必填 | 下一页的十进制页码字符串，如 `"2"`。分页器自动沿用本次筛选和请求的每页条数 |
 | `resource_group_id` | `str` | 非必填 | 资源组 ID |
 | `user_id` | `str` | 非必填 | 用户 ID |
 | `request_timeout` | `float / None` | 非必填 | 本次请求的超时秒数 |

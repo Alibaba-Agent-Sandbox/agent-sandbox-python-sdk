@@ -276,7 +276,7 @@ class KeyProbe:
     def plaintext(self, key, expected_id):
         require(key.api_key_id == expected_id and key.team_id == self.team_id, "credential identity mismatch")
         value = key.api_key_value
-        require(isinstance(value, str) and len(value) > 4 and value.startswith("e2b_")
+        require(isinstance(value, str) and value and value.isascii() and value.isprintable() and " " not in value
                 and "*" not in value and value != key.api_key_mask, "usable credential missing from response")
         return value
 

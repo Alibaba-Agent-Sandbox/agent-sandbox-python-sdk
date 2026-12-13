@@ -82,11 +82,19 @@ def pascal(name):
     return name[:1].upper() + name[1:]
 
 
-def norm(shape):
+def norm(shape, field=None):
     """Translate OpenAPI nullable to the JSON Schema dialect used by the runtime."""
-    result = {k: v for k, v in shape.items() if k != "nullable"}
+    # Keep wire structure. Only SDK dispatch needs a closed set of business values.
+    result = {k: v for k, v in shape.items() if k not in (
+        "nullable", "pattern", "minimum", "maximum", "maxLength", "maxItems",
+        "minItems", "uniqueItems", "minProperties",
+    )}
+    if field != "path":
+        result.pop("minLength", None)
+    if field not in ("templateType", "LifecycleOnTimeout"):
+        result.pop("enum", None)
     if "properties" in shape:
-        result["properties"] = {name: norm(field) for name, field in shape["properties"].items()}
+        result["properties"] = {name: norm(child, name) for name, child in shape["properties"].items()}
     for key in ("items", "not", "additionalProperties"):
         if isinstance(shape.get(key), dict):
             result[key] = norm(shape[key])
@@ -206,7 +214,7 @@ class ModelWriter:
             return self.component(shape["$ref"], output)
         if shape.get("nullable"):
             return union(self.type_for({k: v for k, v in shape.items() if k != "nullable"}, name, output), "None")
-        if "enum" in shape:
+        if "enum" in shape and (name.endswith("TemplateType") or name == "LifecycleOnTimeoutOptions"):
             values = [repr(v) for v in shape["enum"] if v is not None]
             return union(*([f"Literal[{', '.join(values)}]"] if values else []),
                          *(["None"] if None in shape["enum"] else []))
@@ -342,7 +350,6 @@ def compile_sdk(contract):
     # and report unusable combinations in their own error response.
     for volume_operation in ("CreateVolumeInput", "UpdateVolumeInput"):
         original[volume_operation].pop("oneOf", None)
-        original[volume_operation].pop("minProperties", None)
     # Only expose inputs that the preview gateways can send. Keep response schemas intact.
     for name, fields in {
         "CreateDefaultTemplateInput": ("clientToken",),
@@ -388,9 +395,7 @@ def compile_sdk(contract):
     original.update(regional["schemas"])
     # The preview Team gateway accepts the E2B rule array and reports invalid
     # combinations itself. Preserve even an empty rule or transform on the wire.
-    original["NetworkRules"]["additionalProperties"].pop("maxItems")
     original["HTTPHeaderRule"].pop("required")
-    original["HTTPHeaderTransform"].pop("minProperties")
     input_schemas = deepcopy(original)
     # These optional response fields are readable if the hosted service supplies them.
     # In particular, none of them configures a proxy, TLS routing or a content service.
@@ -433,7 +438,7 @@ def compile_sdk(contract):
                 required = field.get("required", False)
                 if wire == "teamId" and action in extensions["optionalTeamActions"]:
                     required = False
-                params[snake(wire)] = (location, wire, norm(shape), required)
+                params[snake(wire)] = (location, wire, norm(shape, location), required)
                 encoding = query_encoding(field) if location == "query" else None
                 if encoding:
                     encodings[wire] = encoding
@@ -446,7 +451,7 @@ def compile_sdk(contract):
                     python = snake(wire)
                     if python in params:
                         raise ValueError(f"{action} parameter collision on {wire}")
-                    params[python] = ("body", wire, norm(shape), wire in required)
+                    params[python] = ("body", wire, norm(shape, wire), wire in required)
                     typ = writer.type_for(shape, action + pascal(wire), False)
                     if action == "CreateTemplate" and wire == "buildConfig":
                         typ = union(typ, "FinalTemplateRecipe")
@@ -551,8 +556,8 @@ def compile_sdk(contract):
                 visit(value)
 
     visit(operations)
-    normalized = {key: norm(schema) for key, schema in original.items() if key in referenced}
-    inputs = {key: norm(input_schemas[key]) for key in normalized if input_schemas[key] != original[key]}
+    normalized = {key: norm(schema, key) for key, schema in original.items() if key in referenced}
+    inputs = {key: norm(input_schemas[key], key) for key in normalized if input_schemas[key] != original[key]}
     outputs = {key: view for key, shape in normalized.items() if (view := output_view(shape)) != shape}
     return operations, normalized, classes, writer.render(operations), inputs, outputs
 

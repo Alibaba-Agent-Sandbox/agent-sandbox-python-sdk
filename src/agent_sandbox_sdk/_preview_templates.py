@@ -150,8 +150,7 @@ def _write_result(action, request, response):
 def _page(request, response):
     metadata, payload = native_payload("ListTemplates", response)
     rows = payload.get("templates")
-    limit = request["query"].get("maxResults")
-    if not isinstance(rows, list) or (limit is not None and len(rows) > limit):
+    if not isinstance(rows, list):
         raise CloudResponseContractError("$.templates", metadata)
     items = []
     for index, row in enumerate(rows):

@@ -4,6 +4,8 @@
 
 ## 分页器
 
+页码和每页条数按传入值提交，服务决定可用范围。Team 和 API Key 的分页器根据服务响应中的 `pageNumber`、`pageSize` 和 `total` 计算续页标记。
+
 Python 的 `list()` 返回分页器。用 `pages.next_items()` 读取首页及后续页，异步代码使用 `await pages.next_items()`。
 
 ### 分页续读

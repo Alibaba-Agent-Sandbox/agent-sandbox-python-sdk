@@ -11,12 +11,10 @@ import json
 import re
 from types import UnionType
 from typing import Union, get_args, get_origin, get_type_hints
-from uuid import UUID
 
 import httpx
 from e2b import InvalidArgumentException
 from jsonschema import Draft7Validator, FormatChecker, validators
-from rfc3986_validator import validate_rfc3986
 
 from . import _models as models
 from . import _native_schema
@@ -173,20 +171,6 @@ def _input(value, shape, namespace, path):
 
 _INPUT_FORMATS = FormatChecker(formats=())
 _MAX_FLOAT32 = (2**24 - 1) * 2**104
-
-
-@_INPUT_FORMATS.checks("uuid", raises=ValueError)
-def _uuid(value):
-    return not isinstance(value, str) or str(UUID(value)) == value.lower()
-
-
-@_INPUT_FORMATS.checks("uri")
-def _absolute_uri(value):
-    if not isinstance(value, str):
-        return True
-    match = validate_rfc3986(value, rule="URI")
-    # The upstream expression can end its match before a final line break.
-    return match is not None and match.end() == len(value)
 
 
 @_INPUT_FORMATS.checks("int32")

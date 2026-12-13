@@ -17,7 +17,6 @@ from ._transport import PreviewUnsupportedError
 _ACTIONS = {
     "GetTeamQuota": "DescribeQuota", "UpdateTeamQuota": "UpdateQuota", "DeleteTeamQuota": "DeleteQuota",
 }
-_MAX_PAGE_NUMBER = 10_000
 _NUMBERED = {"ListTeams": "teams", "ListApiKeys": "apiKeys"}
 _KEY_WRITES_BY_ID = {"UpdateApiKey", "ResetApiKey", "DeleteApiKey"}
 # These are wire spellings. Only use them for declared properties of the corresponding object.
@@ -49,23 +48,20 @@ def _storage_input(values, key, aliases):
 
 
 def _numbered_page(action, values):
-    size = values.pop("maxResults", None)
-    if size is not None and not 1 <= size <= 100:
-        raise PreviewUnsupportedError(action, "the current service accepts max_results from 1 through 100")
+    if "maxResults" in values:
+        values["pageSize"] = values.pop("maxResults")
     token = values.pop("nextToken", None)
     if token is not None and "pageNumber" in values:
         raise ValueError("supply only one of page_number and next_token")
-    number = values.pop("pageNumber", 1)
     if token is not None:
-        if not (1 <= len(token) <= 5 and token.isascii() and token.isdecimal() and token[0] != "0"):
-            raise PreviewUnsupportedError(action, "next_token must be a decimal page number")
-        number = int(token)
-        if number > _MAX_PAGE_NUMBER:
-            raise PreviewUnsupportedError(action, "the page number is outside the current service range")
-    if number is not None:
+        try:
+            number = int(token)
+        except ValueError:
+            raise PreviewUnsupportedError(action, "next_token must be a decimal page number") from None
+        if str(number) != token or not -(2**31) <= number < 2**31:
+            raise PreviewUnsupportedError(action, "next_token must be a decimal int32 page number")
         values["pageNumber"] = number
-    if size is not None:
-        values["pageSize"] = size
+    values.setdefault("pageNumber", 1)
 
 
 def _request_options(action, options):
@@ -88,6 +84,9 @@ def _request_options(action, options):
         values["tagValue"] = values.pop("teamId")
         if "memorySize" in values:
             size = values.pop("memorySize")
+            # -1 GB is the wire sentinel for removing a quota.
+            if size == -1024:
+                raise PreviewUnsupportedError(action, "memory_size=-1024 would be sent as the unlimited marker -1")
             if size != -1 and size % 1024:
                 raise PreviewUnsupportedError(action, "memory_size must be expressible in whole GB (1024 MB each)")
             values["memoryGB"] = -1 if size == -1 else size // 1024
@@ -236,16 +235,16 @@ def _finish(action, options, native, request, response):
         counters = {key: payload.get(key) for key in ("pageNumber", "pageSize", "total")}
         number, size, total = counters.values()
         items = data.get(_NUMBERED[action])
+        requested = request["query"]["pageNumber"]
         if (not all(type(x) is int for x in (number, size, total))
-                or number != request["query"].get("pageNumber", 1)
-                or size != request["query"].get("pageSize", size)
+                or number <= 0 or (requested > 0 and number != requested)
                 or size <= 0 or total < 0 or not isinstance(items, list)
                 or len(items) > max(0, min(size, total - (number - 1) * size))):
             raise CloudResponseContractError("$.pagination", metadata)
         metadata = replace(metadata, envelope_fields=MappingProxyType({**receipt, **counters}))
         data["maxResults"] = size
         data.pop("nextToken", None)
-        if number * size < total and number < _MAX_PAGE_NUMBER:
+        if number * size < total:
             data["nextToken"] = str(number + 1)
     return preview_model(getattr(models, response_type), data, metadata)
 

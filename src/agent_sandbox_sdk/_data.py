@@ -1,12 +1,9 @@
 """Bind E2B's data clients locally to a single verified Sandbox connection."""
 
-import asyncio
 import re
 from copy import copy
 from dataclasses import dataclass, replace
-from _thread import LockType
 from ipaddress import ip_address
-from threading import Lock
 from types import SimpleNamespace
 from typing import Generic, Optional, TypeVar
 from urllib.parse import urlsplit
@@ -225,7 +222,6 @@ class _Binding(Generic[_Native]):
     port_route_confirmed: bool
     missing: tuple[str, ...]
     options: ConnectionOptions
-    mcp_token_lock: LockType | asyncio.Lock
 
     def require_native(self) -> _Native:
         if self.native is None:
@@ -312,7 +308,6 @@ class _DataMethods(Generic[_Native]):
 
         self._binding = _Binding(
             connection, sandbox, control_team_id, native, version, origin, direct, port_route_confirmed, missing, settings,
-            asyncio.Lock() if self._native_type is NativeAsyncSandbox else Lock(),
         )
 
     @property
@@ -418,9 +413,7 @@ class SandboxData(SandboxMetricsMethods, _DataMethods[NativeSandbox]):
         return self._native.pty
 
     def get_mcp_token(self) -> Optional[str]:
-        binding = self._binding
-        with binding.mcp_token_lock:
-            return binding.require_native().get_mcp_token()
+        return self.files.read("/etc/mcp-gateway/.token", user="root")
 
     def is_running(self, request_timeout: Optional[float] = None) -> bool:
         return self._native.is_running(request_timeout)
@@ -446,9 +439,7 @@ class AsyncSandboxData(AsyncSandboxMetricsMethods, _DataMethods[NativeAsyncSandb
         return self._native.pty
 
     async def get_mcp_token(self) -> Optional[str]:
-        binding = self._binding
-        async with binding.mcp_token_lock:
-            return await binding.require_native().get_mcp_token()
+        return await self.files.read("/etc/mcp-gateway/.token", user="root")
 
     async def is_running(self, request_timeout: Optional[float] = None) -> bool:
         return await self._native.is_running(request_timeout)

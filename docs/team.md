@@ -22,7 +22,7 @@ while pages.has_next:
 
 每行输出一个可见 Team 的 ID 和名称。当前页为空时没有记录输出。异步列表也立即返回分页器，在协程里调用 `await client.AsyncTeam.list(max_results=10).next_items()` 可读取第一页。
 
-Team 和 API Key 最多可查询 10000 页。如果最后一页仍有未读记录，`next_items()` 会抛出 `PaginationContractError`。可以从异常的 `last_result.teams` 或 `last_result.api_keys` 读取该页记录。
+Team 和 API Key 的分页器根据服务返回的页码、每页条数和总数计算下一页。可查询的页码和页长由服务决定。
 
 ## Team
 
@@ -35,7 +35,7 @@ Team 和 API Key 最多可查询 10000 页。如果最后一页仍有未读记�
 | `name` | `str` | 非必填 | 名称 |
 | `description` | `str` | 非必填 | 说明 |
 | `resource_group_id` | `str` | 非必填 | 资源组 ID |
-| `qos` | `str` | 非必填 | 团队订阅计划，可填 `eco`、`std`、`pro`、`ent`。 |
+| `qos` | `str` | 非必填 | 团队订阅计划，如 `eco`、`std`、`pro`、`ent`。可用值由服务决定。 |
 | `request_timeout` | `float / None` | 非必填 | 本次请求的超时秒数 |
 | `api_headers` | `dict[str, str] / None` | 非必填 | 附加请求头 |
 
@@ -94,10 +94,10 @@ print({"team_id": result.team.team_id, "name": result.team.name, "status": resul
 | --- | --- | --- | --- |
 | `name` | `str` | 非必填 | 名称 |
 | `resource_group_id` | `str` | 非必填 | 资源组 ID |
-| `max_results` | `int` | 非必填 | 1 至 100，缺省由服务决定，当前为 10 |
-| `page_number` | `int` | 非必填 | 服务页码，1 至 10000。和 `next_token` 选填一项。 |
-| `next_token` | `str / None` | 非必填 | 下一页的页号字符串，如 `"2"`。也可直接指定 `"1"` 至 `"10000"`。分页器自动沿用本次筛选和每页条数。 |
-| `qos` | `str` | 非必填 | 团队订阅计划，可填 `eco`、`std`、`pro`、`ent`。 连续翻页沿用相同值。 |
+| `max_results` | `int` | 非必填 | 请求的每页条数。省略时使用服务默认值，当前为 10 |
+| `page_number` | `int` | 非必填 | 页码，从 1 开始。与 `next_token` 选填一项 |
+| `next_token` | `str / None` | 非必填 | 下一页的十进制页码字符串，如 `"2"`。分页器自动沿用本次筛选和请求的每页条数 |
+| `qos` | `str` | 非必填 | 团队订阅计划，如 `eco`、`std`、`pro`、`ent`。可用值由服务决定。连续翻页沿用相同值。 |
 | `request_timeout` | `float / None` | 非必填 | 本次请求的超时秒数 |
 | `api_headers` | `dict[str, str] / None` | 非必填 | 附加请求头 |
 
@@ -247,7 +247,7 @@ print({"name": result.team.name, "description": result.team.description})
 | `description` | `str` | 非必填 | 说明 |
 | `name` | `str` | 非必填 | 新的团队名称，仅允许改名的团队可修改 |
 | `resource_group_id` | `str` | 非必填 | 资源组 ID |
-| `qos` | `str` | 非必填 | 团队订阅计划，可填 `eco`、`std`、`pro`、`ent`。 |
+| `qos` | `str` | 非必填 | 团队订阅计划，如 `eco`、`std`、`pro`、`ent`。可用值由服务决定。 |
 | `request_timeout` | `float / None` | 非必填 | 本次请求的超时秒数 |
 | `api_headers` | `dict[str, str] / None` | 非必填 | 附加请求头 |
 
