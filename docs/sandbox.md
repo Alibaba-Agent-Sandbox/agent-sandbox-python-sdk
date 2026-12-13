@@ -95,8 +95,9 @@ finally:
 | `SandboxIdentityConfig` | `managed_identity: ManagedIdentityConfig`、`tokens: dict[str, SandboxIamTokenOptions]` |
 | `SandboxIamTokenOptions` | `audience*: str`、`token_type*: str`。按所需令牌名称填写，例如 `{"work": {"audience": "service.example", "token_type": "JWT-SVID"}}`。 |
 | `ManagedIdentityConfig` | `name*: str`、`session_policy: dict[str, Any]`、`role_domains: list[str]`、`fail_strategy: 'block' / 'allow'`、`oauth: OAuthConfig` |
-| `OAuthConfig` | `m2m: list[OAuthProviderOptions]`、`user_federation: list[OAuthProviderOptions]`、`jwt: str`、`user_id: str`、`authorization_state: str`、`callback_url: str` |
-| `OAuthProviderOptions` | `provider*: str`。仅 `m2m` 可另外填写 `scopes: list[str]`、`custom_parameters: dict[str, Any]`。在 `user_federation` 中只填 `provider`。 |
+| `OAuthConfig` | `m2m: list[OAuthProviderOptions]`、`user_federation: list[OAuthFederationProviderOptions]`、`jwt: str`、`user_id: str`、`authorization_state: str`、`callback_url: str` |
+| `OAuthProviderOptions` | `provider*: str`、`scopes: list[str]`、`custom_parameters: dict[str, Any]` |
+| `OAuthFederationProviderOptions` | `provider*: str`，对应目标请求头中引用的提供商名称。 |
 | `VpcConfig` | `vpc_id: str`、`security_group_id: str`、`v_switch_ids: list[str]` |
 | `SandboxVolumeMountOptions` | `name*: str`、`path*: str` |
 

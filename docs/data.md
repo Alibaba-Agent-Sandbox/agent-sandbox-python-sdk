@@ -111,16 +111,19 @@ except FileNotFoundException as exc:
 
 在 envd 0.6.1 上，后两项会抛出 `TemplateException`。更高版本还需地域服务支持相应功能。[阿里云极速版兼容说明](https://help.aliyun.com/zh/agent-sandbox/e2b-compatibility-explanation)
 
-下面的示例从本机读取 `report.pdf`，在自己实例的可写 `/tmp` 目录中创建或覆盖两个文件，再将 PDF 下载到本机的 `downloaded.pdf`。
+下面的示例从本机读取 `report.pdf`，在实例中创建临时子目录并写入两个文件，再将 PDF 下载到本机的 `downloaded.pdf`。
 
 ```python
+from secrets import token_hex
 from agent_sandbox_sdk import FileContent
 
+directory = "/tmp/sdk-upload-" + token_hex(5)
+sb.files.make_dir(directory)
 with FileContent.open("report.pdf") as source:
-    info = sb.files.write("/tmp/sdk-report.pdf", source)
+    info = sb.files.write(directory + "/report.pdf", source)
 
 payload = FileContent.from_base64("QQA=")
-sb.files.write("/tmp/sdk-example.bin", payload)
+sb.files.write(directory + "/example.bin", payload)
 
 with sb.files.read(info.path, format="stream") as chunks:
     with open("downloaded.pdf", "wb") as output:

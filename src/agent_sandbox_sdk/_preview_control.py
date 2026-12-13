@@ -136,12 +136,10 @@ def _only(action, values, allowed):
 
 def _oauth_rules(oauth, network):
     """Translate supported provider options into the gateway's identity rule."""
-    _only("CreateSandbox", oauth, {"m2m", "userFederation", "userId", "jwt", "authorizationState", "callbackUrl"})
     headers = {}
     if "m2m" in oauth:
         providers = {}
         for entry in oauth["m2m"]:
-            _only("CreateSandbox", entry, {"provider", "scopes", "customParameters"})
             name = entry["provider"]
             if name in providers:
                 raise ValueError("duplicate OAuth M2M provider")
@@ -149,7 +147,6 @@ def _oauth_rules(oauth, network):
         headers["fc.sandbox.identity.oauth.m2m.options"] = json.dumps(providers, separators=(",", ":"))
     rules = network.get("rules") or {}
     for entry in oauth.get("userFederation", []):
-        _only("CreateSandbox", entry, {"provider"})
         # The gateway selects the provider at the actual business host/header.
         reference = "${fc.sandbox.identity.oauth.userFederation:" + entry["provider"] + "}"
         if not any(reference in text for host, items in rules.items() if host != "@fc.sandbox.identity"
@@ -166,7 +163,6 @@ def _oauth_rules(oauth, network):
 
 def _create_body(body):
     body = deepcopy(body)
-    action = "CreateSandbox"
     source = next(key for key in ("templateId", "templateName", "snapshotId", "snapshotName") if key in body)
     body["templateID"] = body.pop(source)
     body.setdefault("secure", True)
@@ -194,7 +190,6 @@ def _create_body(body):
         identity = body["iam"].pop("managedIdentity")
         if not body["iam"]:
             del body["iam"]
-        _only(action, identity, {"name", "sessionPolicy", "roleDomains", "failStrategy", "oauth"})
         if "oauth" in identity:
             _oauth_rules(identity["oauth"], body.setdefault("network", {}))
         for field, suffix in (("name", "name"), ("sessionPolicy", "role.policy"),
@@ -206,19 +201,15 @@ def _create_body(body):
     if metadata:
         body["metadata"] = metadata
     if "network" in body:
-        network = _network(action, body["network"], creation=True)
+        network = _network(body["network"])
         if "allow_internet_access" in network:
             body["allow_internet_access"] = network.pop("allow_internet_access")
         body["network"] = network
     return body
 
 
-def _network(action, values, *, creation):
+def _network(values):
     network = deepcopy(values)
-    allowed = {"allowInternetAccess", "allowOut", "denyOut", "rules", "httpsPorts", "egressProxy"}
-    if creation:
-        allowed.update(("allowPublicTraffic", "maskRequestHost"))
-    _only(action, network, allowed)
     for rules in (network.get("rules") or {}).values():
         for rule in rules:
             transform = rule.get("transform", {})
@@ -274,7 +265,7 @@ def _request(action, path, query, body):
     if set(body) == {"timeout"}:
         return "POST", suffix + "/timeout", {}, body
     if set(body) == {"network"}:
-        return "PUT", suffix + "/network", {}, _network(action, body["network"], creation=False)
+        return "PUT", suffix + "/network", {}, _network(body["network"])
     raise PreviewUnsupportedError(action, "use one timeout or one current network update per call")
 
 

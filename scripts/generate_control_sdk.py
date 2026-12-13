@@ -350,6 +350,8 @@ def compile_sdk(contract):
         "CreateSnapshotInput": ("clientToken", "snapshotRetention"),
         "CreateSandboxRequest": ("clientToken", "idleTimeout", "pausedRetention", "resourceTags"),
         "UpdateSandboxRequest": ("idleTimeout", "volumeMounts"),
+        "OAuthConfiguration": ("userAssertionRef",),
+        "OAuthProvider": ("credentialRef",),
     }.items():
         for field in fields:
             del original[name]["properties"][field]

@@ -170,3 +170,9 @@ def test_regional_operations_use_their_own_contract_and_bindings():
             assert not hasattr(client, prefix + name)
             assert prefix + name not in annotations
     assert not any(family in name for name in dir(models) for family in OMITTED_RESOURCES)
+
+
+def test_oauth_provider_inputs_match_the_gateway():
+    assert "user_assertion_ref" not in models.OAuthConfig.__annotations__
+    assert set(models.OAuthProviderOptions.__annotations__) == {"provider", "scopes", "custom_parameters"}
+    assert set(models.OAuthFederationProviderOptions.__annotations__) == {"provider"}
