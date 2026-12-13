@@ -10,14 +10,6 @@ from check_user_guide_parity import (
     data_methods, guide_files, method_pages, method_sections, normalize, python_control_methods, resources,
 )
 
-# These declared controls have no corresponding operation/parameter on the current service.
-# Preview guide tables list inputs a user can actually send. The target edition accepts these fields.
-CURRENT_UNAVAILABLE = {
-    'sandbox.create': {'client_token', 'idle_timeout', 'paused_retention', 'resource_tags'},
-    'sandbox.update': {'idle_timeout', 'volume_mounts'},
-    'template.create': {'client_token'},
-    'snapshot.create': {'client_token', 'snapshot_retention'},
-}
 # In Go the context supplies a call deadline, WithAPIHeaders configures a client view,
 # and a single DataConnection supplies the named binding options that Python exposes directly.
 BINDING = {'envd_url', 'envd_direct_url', 'envd_version', 'logger', 'proxy'}
@@ -145,8 +137,6 @@ def compare(python, go):
     models = model_fields(python)
     for method, (arguments, result_type) in sorted(declared(python).items()):
         py_expected = arguments - TRANSPORT
-        if preview:
-            py_expected -= CURRENT_UNAVAILABLE.get(method, set())
         go_expected = py_expected - BINDING
         if py_expected & BINDING:
             go_expected.add('connection')

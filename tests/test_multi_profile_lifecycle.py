@@ -378,7 +378,15 @@ def test_name_lookup_skips_other_templates_with_damaged_metadata(cloud):
     run(tpl.create("other", **CREATE))
     run(tpl.create("wanted", **CREATE))
     cloud.templates["t-1"]["resourceTags"][0]["tagValue"] = "bad"
+    original = cloud.pop
+    prefixes = []
+    def record(action, **kwargs):
+        if action == "ListTemplates" and not kwargs["query"].get("resourceTags"):
+            prefixes.append(kwargs["query"]["prefix"])
+        return original(action, **kwargs)
+    cloud.pop = record
     selected = run(sb.create(template_name="wanted", cpu=4, memory_size=8192, **AUTH))
+    assert prefixes[:2] == ["wanted", "abx_wanted_"]
     assert selected.result.sandbox.template_name == "wanted"
     assert cloud.templates[cloud.launches[0]]["name"] == "abx_wanted_4_8192"
 
@@ -669,13 +677,13 @@ def test_fixed_template_is_filterable_and_ambiguous_cloud_names_are_identified(c
     cloud.instances["id-source"] = {"sandboxID": "id-source", "state": "running", "templateID": default}
     cloud.instances["from-snapshot"] = {"sandboxID": "from-snapshot", "state": "running",
                                         "templateID": default, "snapshotID": "8e0e7b03-465d-447a-85c5-03f3793bb306"}
-    assert [s.sandbox_id for s in items(sb.list(template_id=default, **AUTH))] == [actual.sandbox_id, "id-source"]
+    assert [s.sandbox_id for s in items(sb.list(template_id=default, metadata={"owner": "qa"}, **AUTH))] == [actual.sandbox_id, "id-source"]
     cloud.instances["ambiguous"] = {"sandboxID": "ambiguous", "state": "running", "templateID": "base"}
     with pytest.raises(PreviewUnsupportedError, match=f"sandbox_id='ambiguous'.*template_id='{default}'.*'base'"):
-        items(sb.list(template_id=default, **AUTH))
+        items(sb.list(template_id=default, metadata={"owner": "qa"}, **AUTH))
     del cloud.instances["ambiguous"]["templateID"]
     with pytest.raises(PreviewUnsupportedError, match="sandbox_id='ambiguous'.*<missing>"):
-        items(sb.list(template_id=default, **AUTH))
+        items(sb.list(template_id=default, metadata={"owner": "qa"}, **AUTH))
 
 
 def test_cloud_permission_failure_after_identifying_multi_size_never_falls_back(cloud):
@@ -916,7 +924,7 @@ def test_selected_template_build_failure_is_returned_by_create_sandbox(cloud):
 def test_invalid_shared_creation_fields_do_not_submit_an_operation(cloud):
     tpl, _ = cloud.make_client()
     for args, error in [
-        ({"client_token": "retry"}, PreviewUnsupportedError),
+        ({"client_token": "retry"}, TypeError),
         ({"resource_tags": [{"tag_key": "abx-profile-set", "tag_value": "user"}]}, ValueError),
     ]:
         with pytest.raises(error):

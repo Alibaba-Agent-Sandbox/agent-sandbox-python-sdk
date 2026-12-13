@@ -80,8 +80,6 @@ def _request_options(action, options):
     values = {**options["path"], **options["query"]}
     if supplied_body is not UNSET:
         values.update(supplied_body)
-    if action == "CreateSnapshot" and values.keys() & {"clientToken", "snapshotRetention"}:
-        raise PreviewUnsupportedError(action, "the current snapshot API has no client_token or snapshot_retention")
     if "name" in values:
         private = next((spelling for resource, spelling in (("Team", "teamName"), ("ApiKey", "apiKeyName"),
                        ("Volume", "volumeName")) if resource in action), "name")

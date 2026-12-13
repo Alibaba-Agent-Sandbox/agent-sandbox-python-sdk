@@ -343,6 +343,17 @@ def compile_sdk(contract):
     for volume_operation in ("CreateVolumeInput", "UpdateVolumeInput"):
         original[volume_operation].pop("oneOf", None)
         original[volume_operation].pop("minProperties", None)
+    # Only expose inputs that the preview gateways can send. Keep response schemas intact.
+    for name, fields in {
+        "CreateDefaultTemplateInput": ("clientToken",),
+        "CreateLayerTemplateInput": ("clientToken",),
+        "CreateSnapshotInput": ("clientToken", "snapshotRetention"),
+        "CreateSandboxRequest": ("clientToken", "idleTimeout", "pausedRetention", "resourceTags"),
+        "UpdateSandboxRequest": ("idleTimeout", "volumeMounts"),
+    }.items():
+        for field in fields:
+            del original[name]["properties"][field]
+    original["UpdateSandboxRequest"]["anyOf"] = [{"required": ["timeout"]}, {"required": ["network"]}]
     # The hosted gateway receives independent lifecycle flags.
     original["CreateSandboxRequest"].pop("not")
     # The regional update accepts QoS in the same patch as runtime or build fields.

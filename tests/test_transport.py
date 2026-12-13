@@ -492,7 +492,7 @@ def test_team_key_catalog_and_snapshot_routes(listener, async_mode):
     assert [(call[0], call[1]) for call in calls[before:]] == [
         ("DELETE", "/templates/missing-id"), ("DELETE", "/templates/" + sid)]
     before = len(calls)
-    with pytest.raises(PreviewUnsupportedError):
+    with pytest.raises(TypeError, match="snapshot_retention"):
         take(snapshot.create("s1", team_id="team", snapshot_retention=1))
     with pytest.raises(PreviewUnsupportedError):
         take(snapshot.list(resource_group_id="one").next_items())
@@ -541,18 +541,20 @@ def test_team_key_error_fields_and_fallback(listener, asynchronous):
     client = AgentSandbox(endpoint=origin, sandbox_endpoint=origin, api_key="fixture", api_key_team_id="team")
     sandbox = client.AsyncSandbox if asynchronous else client.Sandbox
     for body in ({"Code": 9, "Message": "denied", "Details": {"a": 1}, "AccessDeniedDetail": "policy"}, {}):
-        replies.append((403, {"X-Request-Id": "expected"}, json.dumps(body).encode()))
+        replies.append((403, [("X-Request-Id", "expected"), ("X-Request-Id", "secondary")], json.dumps(body).encode()))
         with pytest.raises(CloudApiError) as failure:
             value = sandbox.get_info("sample", team_id="team")
             if asynchronous:
                 asyncio.run(value)
+        assert failure.value.header_values["x-request-id"] == ["expected", "secondary"]
         assert failure.value.request_id == "expected" and failure.value.message == body.get("Message", "Forbidden")
         if body:
             assert (failure.value.code, failure.value.details, failure.value.access_denied_detail) == (9, {"a": 1}, "policy")
 
 
 @pytest.mark.parametrize("async_mode", [False, True])
-def test_list_historical_physical_template_uses_signed_list_and_page_receipt(listener, async_mode):
+@pytest.mark.parametrize("visible", [True, False])
+def test_list_physical_template_uses_signed_list_and_page_receipt(listener, async_mode, visible):
     origin, replies, calls = listener
     cloud = AgentSandbox(endpoint=origin, credential=credential())
     sandbox = cloud.AsyncSandbox if async_mode else cloud.Sandbox
@@ -562,7 +564,10 @@ def test_list_historical_physical_template_uses_signed_list_and_page_receipt(lis
         return asyncio.run(page.next_items()) if async_mode else page.next_items()
 
     page = sandbox.list(template_id="retired-id", team_id="team", state=["terminated"], max_results=1)
-    reply(404, "template-read", {"code": "TemplateNotFound"})
+    if visible:
+        reply(200, "template-read", {"templateID": "retired-id", "teamID": "team", "name": "test"})
+    else:
+        reply(404, "template-read", {"code": "TemplateNotFound"})
     for index in range(2):
         row = {"sandboxID": f"instance-{index}", "templateID": "retired-id", "teamID": "team", "state": "terminated"}
         reply(200, f"list-{index}", {"sandboxes": [row], "nextToken": "page-2" if index == 0 else ""})

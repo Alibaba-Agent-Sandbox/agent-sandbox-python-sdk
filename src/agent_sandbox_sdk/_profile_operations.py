@@ -158,8 +158,6 @@ class _Context:
 
 
 def handles(action, options):
-    if action == "ListSandboxes":
-        return "templateId" in options["query"]
     return action in native_template.ACTIONS or action == "CreateSandbox"
 
 

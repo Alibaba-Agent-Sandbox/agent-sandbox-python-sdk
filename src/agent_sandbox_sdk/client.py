@@ -104,10 +104,13 @@ class _SandboxHandle:
         version = previous.sandbox.extra_fields.get("envdVersion") or previous.options.envd_version
         if version is None and previous.native is not None:
             version = str(previous.native._envd_version)
+        origin, direct = previous.api_url, previous.direct_url
+        if sandbox_url == "":
+            origin = direct = view._current_sandboxes.automatic_route(previous.sandbox)
         result._bind_data(previous.result, control_team_id=previous.control_team_id, envd_version=version,
-                          envd_url=previous.api_url, envd_direct_url=previous.direct_url,
-                          options=replace(view._connection_defaults, envd_url=None if sandbox_url else previous.options.envd_url,
-                                          envd_direct_url=None if sandbox_url else previous.options.envd_direct_url,
+                          envd_url=origin, envd_direct_url=direct,
+                          options=replace(view._connection_defaults, envd_url=previous.options.envd_url if sandbox_url is None else None,
+                                          envd_direct_url=previous.options.envd_direct_url if sandbox_url is None else None,
                                           envd_version=previous.options.envd_version,
                                           require_envd_auth=previous.options.require_envd_auth))
         return result

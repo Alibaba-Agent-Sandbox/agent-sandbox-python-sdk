@@ -135,7 +135,7 @@ def test_snapshot_tags_preserve_optional_parts_and_embedded_errors(session):
     with pytest.raises(CloudApiError):
         run(snapshots.get_info("snap", team_id="ours"))
     for key, value in (("client_token", "token"), ("snapshot_retention", 3600)):
-        with pytest.raises(PreviewUnsupportedError):
+        with pytest.raises(TypeError, match=key):
             run(snapshots.create(team_id="ours", sandbox_id="s", **{key: value}))
     assert len(wire.calls) == 2
 
@@ -386,7 +386,7 @@ def test_template_limits_reject_unrepresentable_options_before_io(session):
     for options in ({"build_config": {"steps": None}}, {"runtime_config": None}):
         with pytest.raises(PreviewUnsupportedError):
             run(templates.update("tpl", team_id="team", **options))
-    with pytest.raises(PreviewUnsupportedError):
+    with pytest.raises(TypeError, match="client_token"):
         run(templates.create("test", team_id="team", build_config={"image": "base"}, client_token="retry"))
     assert wire.calls == []
 

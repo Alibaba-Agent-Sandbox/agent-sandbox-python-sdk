@@ -49,7 +49,8 @@ class ConnectionOptions:
         if "request_timeout" in changes:
             _client_timeout(changes["request_timeout"])
         for key in ("sandbox_url", "envd_url", "envd_direct_url"):
-            if key in changes:
+            # An explicit reset must survive derived views, including an injected ApiClient.
+            if key in changes and not (key == "sandbox_url" and changes[key] == ""):
                 changes[key] = _origin(changes[key], key)
         if values.get("api_headers") is not None:
             changes["api_headers"] = {**self.api_headers, **_headers(values["api_headers"])}

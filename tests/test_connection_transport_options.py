@@ -98,12 +98,13 @@ def make_client(url, logger):
                         request_timeout=2,api_headers={"X-Client":"global"})
 
 
-def test_private_link_uses_the_same_pop_region():
-    sdk = AgentSandbox(endpoint="sandbox.cn-beijing.aliyuncs.com",
+@pytest.mark.parametrize("suffix", ["", "-vpc"])
+def test_private_link_uses_the_same_pop_region(suffix):
+    sdk = AgentSandbox(endpoint=f"sandbox.cn-beijing{suffix}.aliyuncs.com",
                        sandbox_endpoint="https://api.cn-beijing-vpc.sandbox.aliyuncs.com")
     assert sdk.Sandbox is not None
     with pytest.raises(ValueError, match="region"):
-        AgentSandbox(endpoint="sandbox.cn-hangzhou.aliyuncs.com",
+        AgentSandbox(endpoint=f"sandbox.cn-hangzhou{suffix}.aliyuncs.com",
                      sandbox_endpoint="https://api.cn-beijing-vpc.sandbox.aliyuncs.com")
 
 @contextmanager

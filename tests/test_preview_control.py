@@ -138,9 +138,14 @@ def test_current_sandbox_lifecycle_uses_only_team_key_and_actual_responses(wire,
 def test_preview_invalid_or_unsupported_inputs_cannot_resolve_a_key_or_send(wire, asynchronous):
     cloud = client(api_key=None, api_key_team_id=None)
     resource = cloud.AsyncSandbox if asynchronous else cloud.Sandbox
+    for method, args, fields in (
+        (resource.create, ("base",), ("client_token", "idle_timeout", "paused_retention", "resource_tags")),
+        (resource.update, ("owned",), ("idle_timeout", "volume_mounts")),
+    ):
+        for field in fields:
+            with pytest.raises(TypeError, match=field):
+                method(*args, team_id=TEAM, **{field: None})
     for name, positional, kwargs in (
-        ("create", ("base",), {"client_token": "once"}),
-        ("update", ("owned",), {"idle_timeout": None}),
         ("update", ("owned",), {"timeout": 200, "network": {"deny_out": []}}),
         ("list", (), {"metadata": {"region": "test"}, "resource_tags": [{"tag_key":"env","tag_value":"qa"}]}),
     ):
@@ -225,6 +230,9 @@ def test_ordinary_template_names_reach_the_team_gateway(wire, monkeypatch, async
     replies = []
     def read(action, **kwargs):
         assert action == "ListTemplates" and kwargs["query"]["teamID"] == TEAM
+        if kwargs["query"]["prefix"] == "abx_" + name + "_":
+            return 200, {}, {"code": "200", "templates": []}
+        assert kwargs["query"]["prefix"] == name
         return 200, {}, {"code": "200", **replies.pop(0)}
     async def read_async(*args, **kwargs):
         return read(*args, **kwargs)
@@ -243,7 +251,7 @@ def test_ordinary_template_names_reach_the_team_gateway(wire, monkeypatch, async
         assert run(name).sandbox_id == "owned"
         assert json.loads(wire.sent[-1].content)["templateID"] == name
     replies.append({"templates": [row, {**row, "templateID": "duplicate"}]})
-    with pytest.raises(ValueError, match="exactly one"):
+    with pytest.raises(ValueError, match="multiple templates"):
         run(name)
     assert len(wire.sent) == 5 and not replies
 

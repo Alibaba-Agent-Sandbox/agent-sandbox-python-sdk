@@ -73,7 +73,7 @@ finally:
 | `iam` | `SandboxIdentityConfig` | 非必填 | 工作负载身份。可提交具名 `tokens`，也可通过 `managed_identity` 配置托管身份 |
 | `ingress_vpc_config` | `VpcConfig` | 非必填 | 入站 VPC、交换机和安全组，须先开通入站 VPC |
 | `egress_vpc_config` | `VpcConfig` | 非必填 | 同地域的出口 VPC、交换机和安全组 |
-| `volume_mounts` | `list[SandboxVolumeMountOptions]` | 非必填 | 从模板创建时按卷名和实例内的绝对路径挂载。规范化后各挂载位置必须不同，不能取 `/`、`/bin`、`/opt`、`/var`、`/dev`，也不能含以点开头的目录名 |
+| `volume_mounts` | `list[SandboxVolumeMountOptions]` | 非必填 | 从模板创建时按卷名和实例内的绝对路径挂载。SDK 原样提交路径，由服务判断能否挂载到该位置 |
 | `sandbox_id` | `str` | 非必填 | 使用获准的自定义实例 ID |
 | `request_timeout` | `float / None` | 非必填 | 本次请求的超时秒数 |
 | `api_headers` | `dict[str, str] / None` | 非必填 | 附加请求头 |
@@ -215,7 +215,7 @@ print({"sandbox_id": sb.sandbox_id, "template_id": sb.result.sandbox.template_id
 
 按普通云模板名或资源标签查询使用 RAM 签名的区域 POP。云端精确名称优先。如果历史物理模板名与后来受管模板的公开名重名，命中的物理模板页只包含该云名称的实例。首个 POP 页为空且可读取模板时，SDK 会查找同名的受管多规格模板，按已确认的物理 ID 汇总成员。若同时指定非空的实例元数据，SDK 会先用 RAM 确认当前 Team 的唯一模板 ID，再用 Team Key 分页。找不到或重名会报错。游标用于同一组筛选条件。
 
-按 `template_id` 查询已删除模板的历史实例时，填写原物理 ID 和 `state=["terminated"]`。模板详情返回 `TemplateNotFound` 且未设置非空 `metadata` 时，SDK 用 RAM 签名按该 ID 查询实例。可用 `pages.last_metadata.request_id` 读取实例列表的请求 ID。仍可读取的多规格模板继续按已确认的成员匹配。
+按 `template_id` 筛选时，SDK 先通过 `sandbox:GetTemplate` 识别多规格模板。对普通模板或返回 `TemplateNotFound` 的历史模板，未指定非空 `metadata` 时，用 RAM 签名直接按原物理 ID 查询实例，无需读取 Team Key。查询历史实例请显式选择 `terminated`。服务可能省略实例元数据。模板读取被拒时返回对应错误。多规格模板按已核实的成员筛选。
 
 **出参**　同步返回 `CloudPaginator[SandboxInfo, SandboxPage]`，异步返回 `AsyncCloudPaginator[SandboxInfo, SandboxPage]`。
 
@@ -325,7 +325,7 @@ print([{"sandbox_id": s.sandbox_id, "state": s.state} for s in items])
 | `request_timeout` | `float / None` | 非必填 | 本次请求的超时秒数 |
 | `api_headers` | `dict[str, str] / None` | 非必填 | 附加请求头 |
 
-**出参**　`SandboxInfo`。
+**出参**　`SandboxInfo`。例如，实例网关返回 2048 MiB 时，无法精确换算为整数 MB。`info.memory_size` 为 `UNSET`，可用 `info.extra_fields["memoryMB"]` 读取原值。
 
 <a id="sandbox-详情与分页结果"></a>
 <a id="preview-control-sandbox-info"></a>
@@ -977,7 +977,7 @@ print(url == f"https://{sb.get_host(50005)}/mcp")
 
 从已连接的实例直接调用，无需参数。异步调用使用 `await sb.get_mcp_token()`。
 
-**出参**　通过 envd 以 root 读取网关的 `/etc/mcp-gateway/.token`，保留文件内容。实例会缓存非空值。缺少该文件时会抛出 `FileNotFoundException`。模型凭据和 Team API Key 各有自己的认证用途。
+**出参**　返回类型为 `str | None`。通过 envd 以 root 读取网关的 `/etc/mcp-gateway/.token`，保留文件内容。缺少该文件时会抛出 `FileNotFoundException`。同一实例句柄缓存非空令牌。用 `sb.with_options(...)` 得到的新句柄首次调用此方法时会重新读取文件，原句柄的缓存保持不变。模型凭据和 Team API Key 各有自己的认证用途。
 
 ```python
 token = sb.get_mcp_token()
@@ -998,9 +998,17 @@ print(bool(token))
 | `headers`、`api_headers` | `dict[str, str]` | 非必填 | 额外请求头，同名时 `api_headers` 优先。 |
 | `request_timeout`、`retries` | `float`、`int` | 非必填 | 请求时限以秒计，0 取消该时限。限流响应有有效 Retry-After 时按重试上限等待，传 0 禁用重试。 |
 | `debug`、`validate_api_key` | `bool` | 非必填 | debug 模式返回空列表。上游已停用 API Key 格式校验，保留该选项。 |
-| `proxy`、`sandbox_url` | HTTPX 代理配置、`str` | 非必填 | 代理用于指标请求，`sandbox_url` 是实例数据地址选项。指标由 Team 服务返回。 |
+| `proxy`、`sandbox_url` | HTTPX 代理配置、`str` | 非必填 | 代理用于指标请求。查询指标使用 Team 服务，设置实例数据地址 `sandbox_url` 不会改变指标请求地址。 |
 
-**出参**　返回 `list[SandboxMetrics]`。每项含 `timestamp`、`cpu_count`、`cpu_used_pct`、`mem_used`、`mem_total`、`mem_cache`、`disk_used`、`disk_total`。内存和磁盘数值以字节计。服务可能返回空列表，分钟采样的磁盘和页缓存字段以地域服务提供的值为准。
+**出参**　返回 `list[SandboxMetrics]`。查询窗口内可能没有采样。每个采样点包含以下字段，磁盘和页缓存的统计口径取决于地域服务。
+
+| 出参字段 | Python 类型 | 含义 |
+| --- | --- | --- |
+| `timestamp` | `datetime` | 采样时间 |
+| `cpu_count` | `int` | CPU 核数 |
+| `cpu_used_pct` | `float` | CPU 使用率，单位为百分比 |
+| `mem_used`、`mem_total`、`mem_cache` | `int` | 已用内存、内存总量和页缓存，单位为字节 |
+| `disk_used`、`disk_total` | `int` | 已用磁盘空间和磁盘总量，单位为字节 |
 
 ```python
 from datetime import datetime, timedelta, timezone

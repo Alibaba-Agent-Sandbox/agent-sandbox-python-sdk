@@ -9,30 +9,11 @@ import httpx
 from . import _models as models
 from ._common import UNSET
 from ._control import CloudApiError, CloudResponseContractError, _arguments, _metadata, preview_model
-from ._native_profiles import _list_sandboxes, _marked, _matches_logical_name, _pages, _sandbox_sources
+from ._native_profiles import _find_template, _list_sandboxes, _sandbox_sources
 from ._preview_templates import _tags
 from ._profile_operations import _Context, _run_sync
 from ._template_cursor import _TOKEN_PREFIX, _cursor, _read_cursor
 from ._transport import PreviewUnsupportedError
-
-
-async def _find_template(ctx, name, *, managed_only):
-    matches = set()
-    prefixes = ["abx_" + name + "_"] if managed_only else [name, "abx_" + name + "_"]
-    for prefix in prefixes:
-        async for page in _pages(ctx, {"prefix": prefix, "maxResults": 100}):
-            for item in page.templates:
-                if item.template_type == "layer":
-                    continue
-                if item.name == name and not managed_only and _marked(item) is None:
-                    matches.add(item.template_id)
-                elif _matches_logical_name(item, name) and item.name.endswith("_d"):
-                    family = _marked(item)
-                    if family and family.name == name and item.name == family.names[0]:
-                        matches.add(item.template_id)
-                if len(matches) > 1:
-                    raise ValueError("template_name matches multiple templates in the specified Team")
-    return next(iter(matches), None)
 
 
 def _pop_page(response, team, exact_name, exact_id=None):
@@ -78,7 +59,9 @@ def _pop_page(response, team, exact_name, exact_id=None):
         normalized.append(record)
         other.append({k: v for k, v in row.items() if common.get(k, k) not in fields})
     result = preview_model(models.SandboxPage, {**data, "sandboxes": normalized}, meta)
-    return replace(result, sandboxes=[replace(item, extra_fields=extra) for item, extra in zip(result.sandboxes, other)])
+    return replace(result, sandboxes=[replace(item, extra_fields=extra)
+                                      for item, extra in zip(result.sandboxes, other)
+                                      if exact_id is None or item.snapshot_id in (UNSET, None, "")])
 
 
 async def _pop(ctx, query, name=UNSET, *, template_id=None):
@@ -120,8 +103,7 @@ class PreviewSandboxList:
         tags = filters["resource_tags"]
         if self.gateway and tags is not UNSET and tags:
             raise PreviewUnsupportedError("ListSandboxes", "metadata and resource_tags cannot be combined")
-        self.physical_filter = filters["template_id"] is not UNSET and not (tags is not UNSET and tags)
-        self.historical_id = None
+        self.exact_id = None
         self.direct = False
         self.source = None
 
@@ -140,21 +122,23 @@ class PreviewSandboxList:
         anchor = query.pop("templateId", None)
         if isinstance(token, str) and token.startswith(_TOKEN_PREFIX):
             anchor, query["nextToken"] = _read_cursor(token, team, self.name, mode)
-        if self.historical_id is not None:
-            return await _pop(ctx, query, template_id=self.historical_id)
+        if self.exact_id is not None:
+            return await _pop(ctx, query, template_id=self.exact_id)
         if self.gateway:
             client._current_sandboxes._prepare("ListSandboxes", {**options, "query": query})
             if self.source is None and anchor is None:
-                anchor = await _find_template(ctx, self.name, managed_only=False)
-                if anchor is None:
+                template = await _find_template(ctx, self.name)
+                if template is None:
                     raise ValueError("template_name did not match a visible template in the specified Team")
+                anchor = template.template_id
         elif self.source is None and anchor is None:
             page = await _pop(ctx, query, self.name)
             if self.direct or self.name is UNSET or token or page.sandboxes or page.next_token not in (UNSET, None, ""):
                 self.direct = True
                 return page
             try:
-                anchor = await _find_template(ctx, self.name, managed_only=True)
+                template = await _find_template(ctx, self.name, managed_only=True)
+                anchor = template.template_id if template is not None else None
             except CloudApiError as exc:
                 if exc.status_code not in (401, 403):
                     raise
@@ -164,16 +148,16 @@ class PreviewSandboxList:
                 return page
 
         if self.source is None:
-            self.source = await _sandbox_sources(ctx, anchor, allow_missing=not self.gateway and self.name is UNSET)
+            self.source = await _sandbox_sources(ctx, anchor, allow_exact=not self.gateway and self.name is UNSET)
             if self.source is None:
-                self.historical_id = anchor
+                self.exact_id = anchor
                 return await _pop(ctx, query, template_id=anchor)
             if self.name is not UNSET and self.source[1] != self.name:
                 self.source = None
                 raise ValueError("next_token no longer identifies the requested template")
         default, public_name, members = self.source
-        if self.gateway or self.physical_filter:
-            page = await _list_sandboxes(ctx, {**options, "query": {**query, "templateId": default}}, source=self.source)
+        if self.gateway or (self.name is UNSET and "resourceTags" not in query):
+            page = await _list_sandboxes(ctx, {**options, "query": query}, self.source)
         else:
             page = await _pop(ctx, query, UNSET)
             names = set(members.values()) | {public_name}

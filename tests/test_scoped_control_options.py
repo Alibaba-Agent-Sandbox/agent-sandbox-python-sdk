@@ -359,8 +359,21 @@ def test_explicit_default_data_origin_precedence_and_instance_tokens(asynchronou
             ):
                 method = client.AsyncSandbox if asynchronous else client.Sandbox
                 sb = run(method.connect(ident, team_id="t", **overrides))
+                cleared = sb.with_options(sandbox_url="")
+                with pytest.raises(DataConnectionUnavailable):
+                    run(cleared.is_running())
+                with pytest.raises(DataConnectionUnavailable):
+                    cleared.download_url("/file")
                 assert (sb.envd_api_url, sb.envd_direct_url) == (expect, expect)
                 assert run(sb.is_running())
+            reset_client = base.with_options(sandbox_url="").with_options(request_timeout=3)
+            method = reset_client.AsyncSandbox if asynchronous else reset_client.Sandbox
+            reset = run(method.connect("instance-a", team_id="t"))
+            with pytest.raises(DataConnectionUnavailable):
+                _ = reset.envd_api_url
+            with pytest.raises(DataConnectionUnavailable):
+                _ = reset.envd_direct_url
+            assert reset.with_options(sandbox_url=second).envd_api_url == second
         assert len(a) == len(b) == 4
         assert all(path == "/health" and headers["X-Access-Token"] == "token-" + headers["E2B-Sandbox-ID"]
                    and headers.get("X-API-Key") is None for _, path, headers in a + b)

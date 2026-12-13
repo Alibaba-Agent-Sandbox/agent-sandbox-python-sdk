@@ -12,7 +12,7 @@ Forward network host keys, mount paths, supported OAuth values, L4, quota, IP li
 
 ## API design
 
-Public signatures are unchanged. The service can now return an error with a request ID in cases that previously raised a local exception. Team and API key page tokens are decimal page numbers. Restart those lists if a pre-release client saved an obsolete encoded cursor.
+The service can now return an error with a request ID in cases that previously raised a local exception. Team and API key page tokens are decimal page numbers. Restart those lists if a pre-release client saved an obsolete encoded cursor.
 
 Compute COPY hashes before reserving a build. On a cache miss, check the actual archive against the requested E2B hash before upload. Preserve the reservation and primary error if the completion callback also fails. JSON environment values can contain line breaks. Dockerfile export requires representable text.
 
@@ -31,3 +31,11 @@ Exercise both installed interfaces against recorded HTTP requests, including an 
 ## Acceptance criteria
 
 The service sees representable values, metrics work without an envd address and a changed archive cannot be uploaded under the previous digest. Regional feature availability is independent of local forwarding.
+
+## Preview follow-up
+
+Remove nine unusable arguments from generated requests and guides. These were clientToken on Template, Sandbox and Snapshot creation, snapshotRetention on Snapshot creation, idleTimeout on Sandbox creation and update, pausedRetention and resourceTags on Sandbox creation, and volumeMounts on Sandbox update. Existing callers passing even an empty placeholder must omit it. Creation mounts and the explicit append operation remain available.
+
+For an ordinary template ID without metadata filtering, list instances with signed POP after checking template membership. This avoids an extra Team key lookup. Look up ordinary and managed names by their two cloud prefixes. Keep the first request ID and retain duplicate header values. A derived connection respects cleared URL overrides and has its own MCP token lookup. A manually provided envd address does not supply a file signing URL.
+
+Regression checks cover the real HTTP request paths, denied key lookup, URL derivation, signed list filtering and nonzero build and Git options. The cross-language checks use the matching preview projection. Live checks are scoped to the configured Team and supported fixtures.

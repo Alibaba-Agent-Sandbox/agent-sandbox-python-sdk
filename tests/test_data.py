@@ -418,6 +418,16 @@ def test_explicit_regional_envd_and_file_origins_match_the_receipt(cls):
                  envd_url="https://custom.example.test", envd_direct_url=current)
     assert local.envd_api_url == "https://custom.example.test"
     assert local.download_url("/file").startswith(current + "/files?")
+    with pytest.raises(DataConnectionUnavailable):
+        _ = local.with_options(sandbox_url="").envd_api_url
+    regional = getattr(AgentSandbox(endpoint="sandbox.cn-hangzhou.aliyuncs.com"), cls.__name__)
+    bound = regional(connection=result, envd_version="0.6.1",
+                     envd_url="https://custom.example.test", envd_direct_url=current)
+    reset = bound.with_options(sandbox_url="")
+    expected = "https://49983-test-instance.cn-hangzhou.e2b.fc.aliyuncs.com"
+    assert reset.envd_api_url == reset.envd_direct_url == expected
+    assert reset.download_url("/file").startswith(expected + "/files?")
+    assert bound.envd_api_url == "https://custom.example.test" and bound.envd_direct_url == current
     sparse = replace(result, sandbox=replace(result.sandbox, domain=UNSET))
     with pytest.raises(ValueError, match="different region"):
         bind(connection=sparse, envd_version="0.6.1", envd_url=current, envd_direct_url=foreign)

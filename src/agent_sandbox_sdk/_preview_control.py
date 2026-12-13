@@ -167,9 +167,6 @@ def _oauth_rules(oauth, network):
 def _create_body(body):
     body = deepcopy(body)
     action = "CreateSandbox"
-    _only(action, body, {"templateId", "templateName", "snapshotName", "snapshotId", "timeout", "onTimeout",
-                         "autoResume", "autoPauseMemory", "metadata", "envVars", "network", "volumeMounts", "iam", "mcp",
-                         "sandboxId", "ingressVpcConfig", "egressVpcConfig", "layerTemplateMounts", "secure"})
     source = next(key for key in ("templateId", "templateName", "snapshotId", "snapshotName") if key in body)
     body["templateID"] = body.pop(source)
     body.setdefault("secure", True)
@@ -294,7 +291,7 @@ class CurrentSandboxApi:
             if self.endpoint.host.startswith("api."):
                 identified = _REGIONAL_DOMAIN.fullmatch(self.endpoint.host.removeprefix("api."))
                 self._region = identified[1].removesuffix("-vpc") if identified else None
-        if match and self._region is not None and match[1] != self._region:
+        if match and self._region is not None and match[1].removesuffix("-vpc") != self._region:
             raise ValueError("official POP and Sandbox endpoints must use the same region")
         if (api_key is None) != (team_id is None):
             raise ValueError("api_key and api_key_team_id must be configured together")
@@ -310,6 +307,16 @@ class CurrentSandboxApi:
 
     def handles(self, action):
         return action in _ACTIONS or (self._owner._use_team_key_resources and action in resources.SNAPSHOTS)
+
+    def automatic_route(self, sandbox):
+        domain = sandbox.domain
+        if self.endpoint is None or not _header_text(domain) or not _INSTANCE_ID.fullmatch(sandbox.sandbox_id):
+            return None
+        issued = _REGIONAL_DOMAIN.fullmatch(domain)
+        same_custom = self._region is None and self.endpoint.scheme == "https" and self.endpoint.host == "api." + domain
+        if (issued and issued[1].removesuffix("-vpc") == self._region) or same_custom:
+            return f"https://49983-{sandbox.sandbox_id}.{domain}"
+        return None
 
     def _prepare(self, action, options):
         if self.endpoint is None:
@@ -402,14 +409,7 @@ class CurrentSandboxApi:
                         receipt[name] = payload[name]
                 result = preview_model(models.SandboxConnectionResult, receipt, meta)
                 result = replace(result, sandbox=replace(result.sandbox, extra_fields=_receipt_fields(payload)))
-                origin = None
-                issued = _REGIONAL_DOMAIN.fullmatch(result.sandbox.domain)
-                same_custom_domain = (
-                    self._region is None and self.endpoint.scheme == "https"
-                    and self.endpoint.host == "api." + result.sandbox.domain
-                )
-                if _INSTANCE_ID.fullmatch(sid) and ((issued and issued[1].removesuffix("-vpc") == self._region) or same_custom_domain):
-                    origin = f"https://49983-{sid}.{result.sandbox.domain}"
+                origin = self.automatic_route(result.sandbox)
                 return cls._from_control_result(
                     result, team_id=path["teamId"], sandbox_id=path.get("sandboxId"),
                     connection_data={"envd_version": version, "envd_url": origin, "envd_direct_url": origin,

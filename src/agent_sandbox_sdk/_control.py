@@ -79,11 +79,12 @@ def _service_error(status, headers, body, metadata):
 
 
 def _metadata(status, headers, payload):
-    lower = {key.lower(): value for key, value in headers.items()}
+    values = _header_values(headers)
     body = payload if isinstance(payload, Mapping) else {}
-    ids = (body.get("requestId"), body.get("RequestId"), lower.get("x-acs-request-id"), lower.get("x-request-id"))
+    ids = (body.get("requestId"), body.get("RequestId"), values.get("x-acs-request-id", [None])[0],
+           values.get("x-request-id", [None])[0])
     request_id = next((value for value in ids if isinstance(value, str) and value.strip()), UNSET)
-    return ApiMetadata(status_code=status, headers=_public_headers(headers), header_values=_header_values(headers), request_id=request_id)
+    return ApiMetadata(status_code=status, headers=_public_headers(headers), header_values=values, request_id=request_id)
 
 
 @lru_cache(maxsize=1024)

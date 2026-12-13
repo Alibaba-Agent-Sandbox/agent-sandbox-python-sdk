@@ -100,13 +100,18 @@ def test_repository_workflow(tmp_path, monkeypatch, async_mode):
     call(helper.remote_add, repo, "origin", str(tmp_path / bare), fetch=True, overwrite=True)
     assert call(helper.remote_get, repo, "origin") == str(tmp_path / bare)
     call(helper.push, repo, remote="origin", branch="main")
-    call(helper.clone, str(tmp_path / bare), clone, branch="main", depth=1)
+    call(helper.clone, str(tmp_path / bare), clone, branch="main")
     path.write_text("second\n")
     call(helper.add, repo)
     call(helper.commit, repo, "second")
     call(helper.push, repo, set_upstream=False)
     call(helper.pull, clone)
     assert (tmp_path / clone / filename).read_text() == "second\n"
+    # Git ignores --depth for a plain local path. Use the file transport after two pushes.
+    call(helper.clone, (tmp_path / bare).as_uri(), "shallow", branch="main", depth=1)
+    count = subprocess.check_output(["git", "rev-list", "--count", "HEAD"], cwd=tmp_path / "shallow",
+                                    env={"PATH": os.defpath, **fixture}, text=True)
+    assert count.strip() == "1"
 
     # A static bare repository supports authenticated fetch/clone over dumb HTTP.
     local("git update-server-info", envs={**fixture, "GIT_TERMINAL_PROMPT": "0",

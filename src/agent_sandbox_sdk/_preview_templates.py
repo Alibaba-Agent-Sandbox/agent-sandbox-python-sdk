@@ -24,8 +24,6 @@ def _tags(tags):
 def _write_body(action, public, team):
     create = action == "CreateTemplate"
     layer = public.get("templateType") == "layer"
-    if "clientToken" in public:
-        raise PreviewUnsupportedError(action, "the current template API has no client_token")
     runtime_input = public.get("runtimeConfig") or {}
     other_overrides = {key: value for key, value in public.items() if key != "runtimeConfig"}
     if not create and (_has_null(other_overrides) or public.get("runtimeConfig", {}) is None

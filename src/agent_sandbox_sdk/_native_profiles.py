@@ -417,16 +417,18 @@ async def _list_templates(ctx, options):
     return replace(page, templates=accepted, next_token=token)
 
 
-async def _sandbox_sources(ctx, match_id, *, allow_missing=False):
+async def _sandbox_sources(ctx, match_id, *, allow_exact=False):
     try:
         anchor = await ctx.native("GetTemplate", ctx.options(template_id=match_id))
     except CloudApiError as exc:
-        if allow_missing and exc.status_code == 404 and exc.code == "TemplateNotFound":
+        if allow_exact and exc.status_code == 404 and exc.code == "TemplateNotFound":
             return None
         raise
     template = anchor.template
     family = _marked(template)
     if family is None:
+        if allow_exact:
+            return None
         return template.template_id, template.name, {template.template_id: template.name}
     _, members = await _details(ctx, family, anchor, action="ListSandboxes")
     if any(not m["template_id"] for m in members):
@@ -434,15 +436,7 @@ async def _sandbox_sources(ctx, match_id, *, allow_missing=False):
     return members[0]["template_id"], family.name, {m["template_id"]: m["cloud_name"] for m in members}
 
 
-async def _list_sandboxes(ctx, options, *, source=None):
-    query = dict(options["query"])
-    match_id = query.pop("templateId", None)
-    request = {**options, "query": query}
-    source = source or await _sandbox_sources(ctx, match_id, allow_missing=not query.get("metadata"))
-    if source is None:
-        from ._sandbox_list import _pop
-        return await _pop(ctx, query, template_id=match_id)
-    ctx.client._current_sandboxes._prepare("ListSandboxes", request)
+async def _list_sandboxes(ctx, request, source):
     default, public_name, names = source
     candidate_names = set(names.values()) | {public_name}
     page = await ctx.native("ListSandboxes", request)
@@ -458,41 +452,48 @@ async def _list_sandboxes(ctx, options, *, source=None):
         elif not isinstance(raw, str) or not raw or raw in candidate_names:
             actual = "<missing>" if raw is UNSET else repr(raw)
             raise PreviewUnsupportedError("ListSandboxes", f"cannot verify source for sandbox_id={item.sandbox_id!r}, "
-                                          f"template_id={match_id!r}: cloud templateID={actual}")
-    return replace(page, sandboxes=items, max_results=query.get("maxResults", 20))
+                                          f"template_id={default!r}: cloud templateID={actual}")
+    return replace(page, sandboxes=items, max_results=request["query"].get("maxResults", 20))
+
+
+async def _find_template(ctx, name, *, managed_only=False):
+    managed = "abx_" + name + "_"
+    found = None
+    for prefix in ([managed] if managed_only else [name, managed]):
+        async for page in _pages(ctx, {"prefix": prefix, "maxResults": 100}):
+            for item in page.templates:
+                if item.template_type == "layer" or (item.name != name and not (
+                        _matches_logical_name(item, name) and item.name.endswith("_d"))):
+                    continue
+                family = _marked(item)
+                if family is None:
+                    if managed_only or item.name != name:
+                        continue
+                elif item.name != family.names[0] or family.name != name:
+                    continue
+                if found is not None and found.template_id != item.template_id:
+                    raise ValueError("template_name matches multiple templates in the specified Team")
+                found = item
+    return found
 
 
 async def _sandbox(ctx, action, options):
-    if action == "ListSandboxes":
-        return await _list_sandboxes(ctx, options)
     body = options["body"]
-    service = ctx.client._current_sandboxes
-    service._prepare(action, options)
-    if "size" not in options and ("templateId" in body or ":" in body.get("templateName", "")):
+    if "size" not in options and ("templateName" not in body or ":" in body["templateName"]):
         return await ctx.native(action, options)
+    ctx.client._current_sandboxes._prepare(action, options)
     if "templateName" in body:
-        name = body["templateName"]
-        matches = {}
         try:
-            async for page in _pages(ctx, {"maxResults": 100}):
-                for item in page.templates:
-                    if item.template_type == "layer" or (item.name != name and not (
-                            _matches_logical_name(item, name) and item.name.endswith("_d"))):
-                        continue
-                    family = _marked(item)
-                    if (family is None and item.name == name) or (
-                            family and item.name == family.names[0] and family.name == name):
-                        matches[item.template_id] = item
+            source = await _find_template(ctx, body["templateName"])
         except (CloudApiError, _CredentialLookupFailed, _MissingSigningCredential) as exc:
             denied = isinstance(exc, (_CredentialLookupFailed, _MissingSigningCredential)) or exc.status_code in (401, 403)
             if "size" not in options and denied:
                 return await ctx.native(action, options)
             raise
-        if not matches and "size" not in options:
-            return await ctx.native(action, options)
-        if len(matches) != 1:
+        if source is None:
+            if "size" not in options:
+                return await ctx.native(action, options)
             raise ValueError("template_name must match exactly one ordinary template in the specified Team")
-        source, = matches.values()
         if "size" not in options and _marked(source) is None:
             return await ctx.native(action, options)
         # A template list item can already provide the size needed to launch.

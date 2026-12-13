@@ -23,6 +23,8 @@ while pages.has_next:
 
 需要多个实例共用自定义数据网关时，可用 `AgentSandbox(sandbox_url="https://envd.example.com", ...)` 设置 envd 请求及文件直连的默认地址。该地址会收到所连接实例的 envd 令牌，请使用受信任的网关。还可在传给 `ApiClient` 的 SDK `ConnectionConfig` 中显式设置 `sandbox_url`，根客户端显式配置的值优先。使用 `client.with_options(sandbox_url=...)` 可以只对这组调用更换地址。指定实例的 `envd_url`、`envd_direct_url` 分别覆盖相应的默认值。切换控制地址或身份时，请重新指定要使用的自定义数据网关。
 
+用 `client.with_options(sandbox_url="")` 恢复按实例自动选址。对已连接的实例，`view = sb.with_options(sandbox_url="")` 会同时清除请求地址和文件直连地址的覆盖值，按已有回执重新选址。原实例的设置保持不变。如果无法从回执确认可信地址，调用 `view.is_running()` 或生成文件链接会抛出 `DataConnectionUnavailable`。
+
 同一主机的协议或端口变化也会形成新地址。切换地域时，可在 `with_options` 中传入新地域的标准 `api_url`，同时提供该地域的 RAM `credential`，或提供目标 Team 的 `api_key` 和 `api_key_team_id`。SDK 会据此选择同地域的 Team Key 服务。使用自定义 POP 地址和 Team Key 时，还应提供 `sandbox_endpoint` 或 `domain`。显式更换 Team Key 服务地址时，需要对应的 Key 和 Team ID。
 
 首次构造 `AgentSandbox(api_key=..., api_key_team_id=...)` 时，原生 POP 方法仍可通过阿里云默认凭据链签名。通过 `with_options` 显式只选一把 Team Key 时，临时配置仅使用这把 Key。要在该配置上调用 POP 方法，请显式提供 `credential`。只显式换 RAM 凭据时，使用该 RAM 身份寻找已有 Team Key。原身份的应用请求头、Cookie 和自定义 HTTP 客户端仅用于原配置。
