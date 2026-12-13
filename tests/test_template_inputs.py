@@ -103,6 +103,12 @@ def test_raw_source_commands_and_steps_reach_the_regional_service(template_wire,
     assert body["runtimeConfig"]["sandboxConfig"] == source
 
 
+def test_service_decides_if_registry_needs_an_instance_id(template_wire):
+    _, captured, _ = template_wire
+    body = captured("create", build_config={"registry_type": "acree"})
+    assert body["runtimeConfig"]["sandboxConfig"] == {"registryType": "acree", "generation": 2}
+
+
 def test_layer_source_runtime_fields_share_the_regional_shape(template_wire):
     _, captured, _ = template_wire
     for runtime, expected in (
@@ -119,7 +125,7 @@ def test_build_shape_and_creation_requirements_remain_local(template_wire, metho
     invalid = [{"steps": [{"type": "COPY", "args": ["src", "dest"]}]},
                {"steps": [{"type": "RUN", "args": [1]}]}, {"install_storage_clients": "yes"}]
     if method == "create":
-        invalid += [{"copy": {}}, {"envd_inject": {}}, {"registry_type": "acree"}]
+        invalid += [{"copy": {}}, {"envd_inject": {}}]
     for config in invalid:
         with pytest.raises((TypeError, ValueError)):
             submit(method, build_config=config)
