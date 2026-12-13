@@ -547,7 +547,9 @@
           "minLength": 1
         }
       },
-      "required": ["provider"],
+      "required": [
+        "provider"
+      ],
       "additionalProperties": false
     },
     "OAuthConfiguration": {
