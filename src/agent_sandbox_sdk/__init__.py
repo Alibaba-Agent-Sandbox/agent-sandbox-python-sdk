@@ -2,7 +2,7 @@
 
 from e2b import (
     LogEntry, LogEntryEnd, LogEntryLevel, LogEntryStart, ReadyCmd, SandboxMetrics, WriteInfo,
-    default_build_logger, get_signature,
+    get_signature,
     wait_for_file, wait_for_port, wait_for_process, wait_for_timeout, wait_for_url,
 )
 
@@ -15,6 +15,7 @@ from ._pagination import PaginationContractError
 from ._preview_keys import PreviewTeamKeyError
 from ._profile_operations import TemplateOperationError
 from ._secret import Secret
+from ._template_build import default_build_logger
 from ._transport import PreviewUnsupportedError
 from ._version import __version__
 from .api_client import ApiClient, ConnectionConfig, VolumeConnectionConfig

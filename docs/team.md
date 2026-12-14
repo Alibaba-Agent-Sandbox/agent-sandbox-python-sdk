@@ -22,7 +22,7 @@ while pages.has_next:
 
 每行输出一个可见 Team 的 ID 和名称。当前页为空时没有记录输出。异步列表也立即返回分页器，在协程里调用 `await client.AsyncTeam.list(max_results=10).next_items()` 可读取第一页。
 
-Team 和 API Key 的分页器根据服务返回的页码、每页条数和总数计算下一页。可查询的页码和页长由服务决定。
+Team 和 API Key 的分页器根据服务返回的页码、每页条数和总数计算下一页。可查询的页码和页长由服务决定。服务调整页码时，以回包页码为准。到达末页后不再生成续页标记。
 
 ## Team
 

@@ -9,8 +9,8 @@
 | `api_key`、`api_key_team_id` | `str` | 成对填写已有 Team API Key 的明文和所属 Team ID。 |
 | `create_api_key_if_missing` | `bool` | 默认为 `False`。设为 `True` 时，若 Team 没有有效 Key，SDK 可创建一把长期 Key。与显式 Key 互斥。 |
 | `sandbox_endpoint` | `str` | Team Key 服务的完整地址。标准公网 POP 地址会自动选用同地域的服务。 |
-| `sandbox_url` | `str` | 多个实例明确共用的可信 envd 地址，用于数据请求与文件直连。每次数据请求使用对应实例的令牌。 |
-| `domain` | `str` | Team Key 服务的基础域名，例如 `cn-hangzhou.e2b.fc.aliyuncs.com`。控制地址为 `https://api.<domain>`。若同时填写 `sandbox_endpoint`，两者应指向同一服务。 |
+| `sandbox_url` | `str` | 多个实例共用的可信 envd 地址。可用 HTTPS 或本机回环 HTTP。默认也用于文件链接。使用依赖实例请求头的共享网关时，请[单独指定文件直连地址](data.md#手动指定实例地址)。 |
+| `domain` | `str` | Team Key 服务的基础域名，例如 `cn-hangzhou.e2b.fc.aliyuncs.com`。控制地址为 `https://api.<domain>`。自定义基础域名可以包含端口，例如 `example.com:8443`。若同时填写 `sandbox_endpoint`，两者应指向同一服务。 |
 | `request_timeout` | `float` | 控制请求和所创建实例句柄的数据请求默认超时（秒）。控制传输默认连接 5 秒、读写各 10 秒。传 0 关闭设置的期限。 |
 | `api_headers` | `dict[str, str]` | 控制请求的附加请求头，可在单次调用中覆盖。 |
 | `proxy` | `str` | 控制、实例指标和实例数据请求使用的代理 URL。设为 `""` 可直连并忽略系统代理。 |
@@ -180,7 +180,7 @@ client = AgentSandbox(
 
 通过标准公网地域地址创建或连接实例后，可直接使用 `sb.commands`、`sb.files` 和 `sb.pty`。访问实例内受保护的 Web 服务时，把 `sb.traffic_access_token` 放到请求头 `e2b-traffic-access-token` 中。
 
-对已有实例调用 `sb.connect()` 后，从 `sb` 重新获取 `commands`、`files` 或 `pty`。之前保存的子对象仍使用旧连接。若使用自定义入口，并已从服务提供方取得实例的确切地址和版本，可用已有的 `sb.result` 连接。[手动指定实例地址](data.md#手动指定实例地址)
+对已有实例调用 `sb.connect()` 后，从 `sb` 重新获取 `commands`、`files` 或 `pty`。之前保存的子对象仍使用旧连接。也可以用已有的 `sb.result` 和 `envd_version` [手动指定实例地址](data.md#手动指定实例地址)。只需在本地生成文件签名链接时，指定 `envd_direct_url` 即可，无需填写 `envd_url`。
 
 更新实例的 `network` 会替换整组网络规则，请同时传入需要保留的配置。[Sandbox 参数与返回](sandbox.md#sandbox)
 

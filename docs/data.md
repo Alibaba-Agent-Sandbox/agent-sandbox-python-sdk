@@ -185,9 +185,20 @@ True True
 
 ## 手动指定实例地址
 
-选择私网实例网关时，业务端口和 MCP 只使用已确认的私网域名。设置 `envd_url`、`envd_direct_url` 或 `sandbox_url` 只影响对应的命令和文件地址。即使回执中有公网域名，`get_host` 和 `get_mcp_url` 也不会据此生成公网地址。仅设置文件直连地址时可以读取配置值，生成签名链接还需要可用的数据连接。自定义网关按 HTTPS 默认端口匹配业务域名。使用其他控制端口时，请显式指定 envd 地址。
+选择私网实例网关时，业务端口和 MCP 只使用已确认的私网域名。设置 `envd_url`、`envd_direct_url` 或 `sandbox_url` 只影响对应的命令和文件地址。即使回执中有公网域名，`get_host` 和 `get_mcp_url` 也不会据此生成公网地址。自定义控制地址可带端口，例如 `https://api.example.com:8443`。控制端口不决定实例数据地址。若回执无法确定实例路由，请显式填写数据地址。
 
-如果使用自定义网关，请向服务提供方获取该实例的 envd 地址和版本。回执含实例 ID 和访问令牌时，即使省略 `domain`，也可以用 `envd_url` 检查健康状态、运行命令、操作终端和读写文件。`get_host(port)` 需要已确认的实例端口域名。生成签名文件链接时，还要提供外部程序能访问的实例专属地址 `envd_direct_url`。
+创建或重连时，若只需生成上传或下载链接，可以单独指定实例专属的 `envd_direct_url`。SDK 用回执里的 envd 版本及相应凭据在本地签名，无需连接实例。运行命令和直接读写文件仍需 envd 请求地址。共享网关 `https://sandbox.<地域>.e2b.fc.aliyuncs.com` 依赖请求头定位实例，生成链接时请另填实例专属地址。
+
+已有 `sb.result` 时，可以用回执和实例的 `envd_version` 在本地构造句柄。只需签名时，传入外部程序能访问的实例专属地址即可。
+
+```python
+signer = client.Sandbox(
+    connection=sb.result, envd_version=envd_version, envd_direct_url=envd_direct_url
+)
+link = signer.download_url("/work/report.csv")
+```
+
+如果使用自定义网关，请向服务提供方获取该实例的 envd 地址和版本。回执含实例 ID 和访问令牌时，即使省略 `domain`，也可以用 `envd_url` 检查健康状态、运行命令、操作终端和读写文件。若未配置任何实例地址，句柄仍可读取回执，调用需要地址的方法时会抛出 `DataConnectionUnavailable`。
 
 ```python
 data = client.Sandbox(
@@ -199,6 +210,8 @@ data = client.Sandbox(
 print(data.commands.run("pwd").stdout, end="")
 ```
 
-手动连接只使用已有的实例，需释放自己创建的实例时，调用 `client.Sandbox.kill(sandbox_id, team_id=team_id)`。
+手动构造句柄时，`get_host(port)` 需要已确认的实例域名。例如回执的 `domain` 为 `customer.test:8443`，实例地址为 `https://49983-<实例ID>.customer.test:8443`，则 `get_host(8080)` 返回 `8080-<实例ID>.customer.test:8443`。
+
+回执含实例凭据，请在可信环境内传递。手动连接只使用已有的实例，需释放自己创建的实例时，调用 `client.Sandbox.kill(sandbox_id, team_id=team_id)`。
 
 <a id="打印模板构建日志"></a>模板构建过程中的镜像拉取和构建步骤可在[模板构建日志](template.md#打印模板构建日志)中查看。

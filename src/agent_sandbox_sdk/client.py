@@ -70,7 +70,7 @@ class _InstanceOperation:
 class _SandboxHandle:
     def __init__(
         self, *, connection: SandboxConnectionResult, envd_version: str,
-        envd_url: str, envd_direct_url: Optional[str] = None,
+        envd_url: Optional[str] = None, envd_direct_url: Optional[str] = None,
         request_timeout: Optional[float] = None, api_headers: Optional[dict[str, str]] = None,
         proxy: Optional[str] = None, logger: Optional[Logger] = None,
     ) -> None:

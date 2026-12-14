@@ -79,6 +79,8 @@ api.sandbox.example.com sandbox-entry
 
 ### `CustomDomain.list`
 
+服务返回非空游标时，分页器用该游标继续查询。若服务只返回数字页码、每页条数和总数，分页器按实际返回的页码计算下一页。用 `pages.has_next` 判断是否还有下一页。数字分页时 `pages.next_token` 可以是 `None`。
+
 **入参**
 
 | 入参 | Python 类型 | 填写条件 | 含义和取值 |

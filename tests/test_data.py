@@ -375,6 +375,40 @@ def test_local_canonical_binding_preserves_issued_version_and_has_no_implicit_te
 
 
 @pytest.mark.parametrize("cls", [Sandbox, AsyncSandbox], ids=["sync", "async"])
+def test_offline_file_signing_without_rpc(cls):
+    bind = getattr(AgentSandbox(endpoint="sandbox.example"), cls.__name__)
+    result = _connection()
+    direct = "https://files.sandbox.example"
+    sb = bind(connection=result, envd_version="0.6.1", envd_direct_url=direct)
+    for link in (sb.download_url("/demo"), sb.upload_url("/demo")):
+        assert link.startswith(direct + "/files?") and "signature" in parse_qs(urlsplit(link).query)
+    with pytest.raises(DataConnectionUnavailable, match="envd_url"):
+        _ = sb.commands
+    empty = bind(connection=result, envd_version="0.6.1")
+    with pytest.raises(DataConnectionUnavailable, match="envd_direct_url"):
+        empty.download_url("/demo")
+    with pytest.raises(DataConnectionUnavailable, match="envd_url"):
+        _ = empty.files
+    with pytest.raises(ValueError, match="instance-specific"):
+        bind(connection=result, envd_version="0.6.1", envd_direct_url="https://sandbox.sandbox.example")
+
+
+@pytest.mark.parametrize("cls", [Sandbox, AsyncSandbox], ids=["sync", "async"])
+def test_offline_instance_origin_matches_receipt_port(cls):
+    bind = getattr(AgentSandbox(endpoint="sandbox.example"), cls.__name__)
+    result = _connection()
+    result = replace(result, sandbox=replace(result.sandbox, domain="customer.test:8443"))
+    origin = "https://49983-test-instance.customer.test"
+    sb = bind(connection=result, envd_version="0.6.1", envd_url=origin + ":8443")
+    assert sb.get_host(8080) == "8080-test-instance.customer.test:8443"
+    assert sb.get_mcp_url() == "https://50005-test-instance.customer.test:8443/mcp"
+    other = bind(connection=result, envd_version="0.6.1", envd_url=origin + ":9443")
+    assert other.envd_api_url == origin + ":9443"
+    with pytest.raises(DataConnectionUnavailable):
+        other.get_host(8080)
+
+
+@pytest.mark.parametrize("cls", [Sandbox, AsyncSandbox], ids=["sync", "async"])
 def test_explicit_envd_without_domain(envd, cls, monkeypatch):
     result = _connection()
     result = replace(result, sandbox=replace(result.sandbox, domain=UNSET))

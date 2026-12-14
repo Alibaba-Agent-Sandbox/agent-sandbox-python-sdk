@@ -2,7 +2,7 @@ import asyncio
 
 import pytest
 
-from agent_sandbox_sdk import AgentSandbox, CloudApiError
+from agent_sandbox_sdk import AgentSandbox, CloudApiError, PaginationContractError
 
 
 class RegionalPages:
@@ -99,3 +99,33 @@ def test_domain_deletion_uses_its_documented_business_code():
     with pytest.raises(CloudApiError) as caught:
         client.CustomDomain.delete("domain.example")
     assert (caught.value.status_code, caught.value.code, caught.value.request_id) == (200, "AccessDenied", "domain-delete")
+
+
+@pytest.mark.parametrize("asynchronous", [False, True])
+@pytest.mark.parametrize("number,token", [(9, None), (2, "")])
+def test_domain_paging_uses_service_position_and_separates_tokens(asynchronous, number, token):
+    class Pages(RegionalPages):
+        def request(self, action, **options):
+            self.queries.append(options["query"])
+            result = {"customDomains": [], "pageNumber": 1, "pageSize": 1, "total": 3}
+            if len(self.queries) == 2:
+                result["nextToken"] = "2"
+            return 200, {"x-acs-request-id": "domain-page"}, result
+
+    client = AgentSandbox(endpoint="https://sandbox.example.test")
+    client._transport = transport = Pages()
+    resource = client.AsyncCustomDomain if asynchronous else client.CustomDomain
+    pages = resource.list(page_number=number, page_size=1, **({} if token is None else {"next_token": token}))
+
+    def read():
+        return asyncio.run(pages.next_items()) if asynchronous else pages.next_items()
+
+    assert read() == [] and pages.has_next
+    assert read() == [] and pages.next_token == "2"
+    with pytest.raises(PaginationContractError) as caught:
+        read()
+    assert caught.value.request_id == "domain-page" and not pages.has_next
+    start = {"pageNumber": number, "pageSize": 1}
+    if token is not None:
+        start["nextToken"] = token
+    assert transport.queries == [start, {"pageNumber": 2, "pageSize": 1}, {"nextToken": "2", "pageSize": 1}]

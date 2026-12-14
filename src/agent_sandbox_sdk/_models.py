@@ -678,13 +678,13 @@ class ResourceGroupChangeResult(CloudInfo):
 
 @dataclass(frozen=True, kw_only=True, repr=False)
 class ResourceTagInfo(CloudInfo):
-    tag_key: 'str'
-    tag_value: 'str'
+    tag_key: 'Union[str, UnsetType]' = UNSET
+    tag_value: 'Union[str, UnsetType]' = UNSET
 
 
 class ResourceTagOptions(TypedDict, total=False):
-    tag_key: Required['str']
-    tag_value: Required['str']
+    tag_key: 'str'
+    tag_value: 'str'
 
 
 @dataclass(frozen=True, kw_only=True, repr=False)

@@ -60,10 +60,10 @@ def _pop_page(response, team):
 
 
 async def _pop(ctx, query, name=UNSET, *, template_id=None):
-    params = {"teamID": ctx.team, "maxResults": query.get("maxResults", 20)}
+    params = {"teamID": ctx.team}
     if "state" in query:
         params["state"] = ",".join(query["state"])
-    params.update({key: query[key] for key in ("order", "startedAfter") if key in query})
+    params.update({key: query[key] for key in ("maxResults", "order", "startedAfter") if key in query})
     if template_id is not None:
         params["templateID"] = template_id
     if name is not UNSET:
@@ -153,7 +153,10 @@ class PreviewSandboxList:
             if item.snapshot_id not in (UNSET, None, ""):
                 continue
             if item.template_id in members:
-                selected.append(replace(item, template_id=default, template_name=public_name))
+                extra = {**item.extra_fields, "templateID": item.template_id}
+                if item.template_name is not UNSET:
+                    extra["templateName"] = item.template_name
+                selected.append(replace(item, template_id=default, template_name=public_name, extra_fields=extra))
             elif item.template_name in names and (not isinstance(item.template_id, str) or not item.template_id):
                 raise CloudResponseContractError(f"$.sandboxes[{index}].templateID", page.api_metadata)
         page = replace(page, sandboxes=selected)

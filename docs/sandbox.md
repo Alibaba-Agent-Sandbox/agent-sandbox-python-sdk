@@ -64,7 +64,7 @@ finally:
 | `on_timeout` | `'kill' / 'pause' / 'pause_filesystem'` | 非必填 | 到期动作。`"kill"` 终止实例，`"pause"` 请求完整暂停，`"pause_filesystem"` 请求只保存文件系统。实际暂停和恢复方式取决于服务和模板。 |
 | `auto_pause_memory` | `bool` | 非必填 | 显式指定到期暂停时是否保存内存。传 `on_timeout="pause"` 并省略此项时使用服务默认行为。`on_timeout="pause_filesystem"` 会请求 `False`，与显式的 `True` 冲突。 |
 | `auto_resume` | `bool` | 非必填 | 省略时不发送此项。设为 `True` 允许访问已暂停的实例时自动恢复。杭州服务在单独传 `True` 或同时传 `on_timeout="kill"` 时返回 HTTP 400，异常中可读请求 ID。使用自动恢复时请配置暂停类到期动作。 |
-| `metadata` | `dict[str, str]` | 非必填 | 字符串键值对。可传现网的 `fc.sandbox.storage.*` 挂载配置、`fc.sandbox.auth.role`、`layerTemplateMounts` 等值。选档不会向元数据添加字段 |
+| `metadata` | `dict[str, str]` | 非必填 | 字符串键值对。可传现网的 `fc.sandbox.storage.*` 挂载配置、`fc.sandbox.auth.role`、`layerTemplateMounts` 等值。选档不会向元数据添加字段。结构化参数和元数据写入同一键时，以结构化参数为准，例如 `sandbox_id` 优先于 `metadata["fc.sandbox.id"]`。其他键按原值提交 |
 | `mcp` | `dict[str, Any]` | 非必填 | 传入 MCP 服务配置的 JSON 对象，保留键名、嵌套值和显式空对象。MCP 网关进程与访问令牌由所选模板或应用准备。 |
 | `secure` | `bool` | 非必填 | 是否要求 envd 实例令牌，默认 `True`。业务端口访问由网络策略控制 |
 | `layer_template_mounts` | `list[LayerTemplateMountOptions]` | 非必填 | 每项填写实例内的 `mount_dir` 和 `layer_templates=[{"layer_template_id": layer_id}]`。同时传入 `metadata["layerTemplateMounts"]` 时，以结构化参数为准 |
@@ -96,13 +96,13 @@ finally:
 | `SandboxIamTokenOptions` | `audience*: str`、`token_type*: str`。按所需令牌名称填写，例如 `{"work": {"audience": "service.example", "token_type": "JWT-SVID"}}`。 |
 | `ManagedIdentityConfig` | `name*: str`、`session_policy: dict[str, Any]`、`role_domains: list[str]`、`fail_strategy: str`、`oauth: OAuthConfig` |
 | `OAuthConfig` | `m2m: list[OAuthProviderOptions]`、`user_federation: list[OAuthFederationProviderOptions]`、`jwt: str`、`user_id: str`、`authorization_state: str`、`callback_url: str` |
-| `OAuthProviderOptions` | `provider*: str`、`scopes: list[str]`、`custom_parameters: dict[str, Any]` |
+| `OAuthProviderOptions` | `provider*: str`、`scopes: list[str]`、`custom_parameters: dict[str, Any]`。M2M 配置按提供商名称发送，同一名称只能出现一次。 |
 | `OAuthFederationProviderOptions` | `provider*: str`，对应目标请求头中引用的提供商名称。 |
 | `VpcConfig` | `vpc_id: str`、`security_group_id: str`、`v_switch_ids: list[str]` |
 | `SandboxVolumeMountOptions` | `name*: str`、`path*: str` |
 
 
-应用 OAuth 的 `m2m` 按提供商配置，可传 `scopes` 和 `custom_parameters`。用户委托的 `user_federation` 按提供商名称引用，在访问目标的 `network.rules` 请求头里填写 `${fc.sandbox.identity.oauth.userFederation:提供商名}`。按用户标识配置时在 `user_id` 和 `jwt` 中选一项。授权回调同时提供 `authorization_state` 和 `callback_url`。
+应用 OAuth 的 `m2m` 按提供商配置，可传 `scopes` 和 `custom_parameters`。用户委托的 `user_federation` 按提供商名称引用，在访问目标的 `network.rules` 请求头或 `header_value_replacements` 的 `value` 中填写 `${fc.sandbox.identity.oauth.userFederation:提供商名}`。按用户标识配置时在 `user_id` 和 `jwt` 中选一项。授权回调同时提供 `authorization_state` 和 `callback_url`。
 
 可在 `network["rules"]` 提交服务身份规则 `@fc.sandbox.identity`，并保留规则里的原始请求头名称。设置 `tls_skip_verify` 时，SDK 原样提交主机键，如 `example.com` 或 `example.com:443`。
 
@@ -150,7 +150,7 @@ finally:
 | `s.end_at` | `str` | 可缺 | 预计到期时间。 |
 | `s.created_at` | `str` | 始终为 `UNSET` | 创建时间。 |
 | `s.updated_at` | `str` | 始终为 `UNSET` | 最后更新时间。 |
-| `s.cpu` | `int`（类型注解为 `float`） | 可缺 | 分配的 vCPU 核数。 |
+| `s.cpu` | `int` 或 `float` | 可缺 | 分配的 vCPU 核数。 |
 | `s.memory_size` | `int` | 可缺 | 内存容量，单位 MB。 |
 | `s.disk_size` | `int` | 可缺 | 磁盘容量，单位 MB。 |
 | `s.metadata` | `dict[str, str]` | 可缺 | 自定义元数据，键和值均为字符串。 |
@@ -203,9 +203,9 @@ print({"sandbox_id": sb.sandbox_id, "template_id": sb.result.sandbox.template_id
 | `team_id` | `str` | 必填 | Team ID |
 | `template_id` | `str` | 非必填 | 固定规格模板 ID 或多规格模板任一档 ID。汇总多规格模板时，缺少成员 ID 会抛出 `TemplateOperationError` |
 | `template_name` | `str` | 非必填 | 云模板名称，保留大小写。单独按名称查询时也可用多规格模板的公开名。 |
-| `resource_tags` | `list[ResourceTagOptions]` | 非必填 | 按云资源标签筛选。每项传 `tag_key` 和 `tag_value`（均为字符串）。可与状态、模板名或模板 ID 同传。本版无法同时按实例元数据和资源标签筛选。 |
+| `resource_tags` | `list[ResourceTagOptions]` | 非必填 | 按云资源标签筛选。`tag_key` 是标签键，`tag_value` 是标签值，均为字符串。可只传键。在杭州查询时，省略键会收到服务端的 `InvalidParameter`。省略值匹配该键下的所有值，显式 `""` 只匹配空值。可与状态、模板名或模板 ID 同传。传空列表表示不按标签筛选。与模板条件同传时，区域 POP 会收到空列表。 |
 | `next_token` | `str / None` | 非必填 | 上一页的续页标记。查第一页时省略，显式空字符串按原值发送 |
-| `max_results` | `int` | 非必填 | 请求的每页条数，省略时 SDK 使用 `20`。可用范围由服务决定 |
+| `max_results` | `int` | 非必填 | 请求的每页条数。省略时使用服务默认值 |
 | `metadata` | `dict[str, str]` | 非必填 | 按实例元数据键值筛选。非空时不能与模板条件或非空资源标签同传。续页沿用相同条件 |
 | `state` | `list[str]` | 非必填 | 省略时使用服务默认范围，区域 POP 可能返回已终止的实例。查历史终态请显式传 `["terminated"]` |
 | `order` | `str` | 非必填 | 请求的排序方向，如 `asc`、`desc`。杭州服务接受这个字段，实测没有改变结果顺序。 |
@@ -214,12 +214,23 @@ print({"sandbox_id": sb.sandbox_id, "template_id": sb.result.sandbox.template_id
 | `api_headers` | `dict[str, str] / None` | 非必填 | 附加请求头 |
 
 
+例如，查询带有 `stage` 标签的已终止实例。若只查测试环境，把筛选项改为 `{"tag_key": "stage", "tag_value": "test"}`。
+
+```python
+pages = client.Sandbox.list(
+    team_id=team_id, state=["terminated"], resource_tags=[{"tag_key": "stage"}]
+)
+while pages.has_next:
+    for item in pages.next_items():
+        print(item.sandbox_id)
+```
+
 按模板或非空资源标签查询时，SDK 用 RAM 签名访问区域 POP。列表可能不含实例元数据。[按筛选条件选择凭据](configuration.md#配置-team-api-key)
 
 - 同时传 `template_id` 和 `template_name` 时，请使用云端的物理模板 ID 和名称。SDK 将两项原样提交给区域 POP，由服务决定筛选结果，无需读取模板或汇总其他规格。
 - 只按非空 `template_id` 查询时，SDK 用 `GetTemplate` 识别多规格模板。普通模板以及详情返回 `404 TemplateNotFound` 的历史模板按原 ID 查询，保留服务返回的快照恢复记录。读取权限不足时返回服务错误。
 - 只按非空 `template_name` 查询时，云模板名精确匹配优先，已删除的同名模板也可能命中。首页为空且没有后续游标时，SDK 再查找可见的同名多规格模板。
-- 汇总多规格模板时，SDK 按各档真实 ID 匹配当前页，返回默认档 ID 和公开名，排除快照恢复的实例。空页仍可能有下一页，完整遍历可能读取 Team 内所有符合其他条件的实例。见[分页续读](pagination.md)。
+- 汇总多规格模板时，SDK 按各档真实 ID 匹配当前页，返回默认档 ID 和公开名，排除快照恢复的实例。可通过 `item.extra_fields["templateID"]` 读取实例对应的真实档位 ID。服务返回档位名称时，可通过 `item.extra_fields["templateName"]` 读取。空页仍可能有下一页，完整遍历可能读取 Team 内所有符合其他条件的实例。见[分页续读](pagination.md)。
 
 单独按 `metadata` 查询时，使用 Team Key。实例网关与区域 POP 没有同时按元数据和模板或资源标签筛选的接口。非空 `metadata` 与 `template_id`、`template_name` 或非空 `resource_tags` 同传时，SDK 在发请求前抛出 `PreviewUnsupportedError`。需要交集时，可用相同的 Team 和状态分别查完两组结果，按 `sandbox_id` 取交集。两次查询之间实例状态可能变化。
 
@@ -274,7 +285,7 @@ print({"sandbox_id": sb.sandbox_id, "template_id": sb.result.sandbox.template_id
 | `item.end_at` | `str` | 可缺 | 预计到期时间。 |
 | `item.created_at` | `str` | POP 返回时可读 | 创建时间。 |
 | `item.updated_at` | `str` | POP 返回时可读 | 最后更新时间。 |
-| `item.cpu` | `int` 或 `float` | 可缺 | 分配的 vCPU 核数。实例网关返回整数，区域 POP 可返回小数。 |
+| `item.cpu` | `int` 或 `float` | 可缺 | 分配的 vCPU 核数。按服务返回的整数或小数读取。 |
 | `item.memory_size` | `int` | 可缺 | 内存容量，单位 MB。 |
 | `item.disk_size` | `int` | 可缺 | 磁盘容量，单位 MB。 |
 | `item.metadata` | `dict[str, str]` | 可缺 | 自定义元数据，键和值均为字符串。 |
@@ -293,8 +304,8 @@ print({"sandbox_id": sb.sandbox_id, "template_id": sb.result.sandbox.template_id
 | `item.network.egress_proxy.address` | `str / None` | 可缺 | 回包中的代理地址。 |
 | `item.network.egress_proxy.username` | `str / None` | 可缺 | 回包中的代理用户名。 |
 | `item.resource_tags` | `list[ResourceTagInfo]` | POP 返回时可读 | 实例的云资源标签。 |
-| `item.resource_tags[i].tag_key` | `str` | 含条目时必返 | 标签键。 |
-| `item.resource_tags[i].tag_value` | `str` | 含条目时必返 | 标签值。 |
+| `item.resource_tags[i].tag_key` | `str` | 可缺 | 标签键。省略时为 `UNSET`。 |
+| `item.resource_tags[i].tag_value` | `str` | 可缺 | 标签值。省略时为 `UNSET`。 |
 | `item.on_timeout` | `str` | 可缺 | 达到超时限制时执行的操作，如 `kill`（终止）或 `pause`（暂停）。 |
 | `item.auto_resume` | `bool` | 可缺 | 是否允许访问流量自动恢复已完整暂停的实例。 |
 | `item.pause_mode` | `str` | POP 返回时可读 | 最近一次暂停保存的内容。 |
@@ -349,7 +360,7 @@ print([{"sandbox_id": s.sandbox_id, "state": s.state} for s in items])
 | `info.end_at` | `str` | 可缺 | 预计到期时间。 |
 | `info.created_at` | `str` | 始终为 `UNSET` | 创建时间。 |
 | `info.updated_at` | `str` | 始终为 `UNSET` | 最后更新时间。 |
-| `info.cpu` | `int`（类型注解为 `float`） | 可缺 | 分配的 vCPU 核数。 |
+| `info.cpu` | `int` 或 `float` | 可缺 | 分配的 vCPU 核数。 |
 | `info.memory_size` | `int` | 可缺 | 内存容量，单位 MB。 |
 | `info.disk_size` | `int` | 可缺 | 磁盘容量，单位 MB。 |
 | `info.metadata` | `dict[str, str]` | 可缺 | 自定义元数据，键和值均为字符串。 |
@@ -482,7 +493,7 @@ if detail.network is not UNSET:
 | `info.end_at` | `str` | 始终为 `UNSET` | 预计到期时间。 |
 | `info.created_at` | `str` | 始终为 `UNSET` | 创建时间。 |
 | `info.updated_at` | `str` | 始终为 `UNSET` | 最后更新时间。 |
-| `info.cpu` | `int`（类型注解为 `float`） | 始终为 `UNSET` | 分配的 vCPU 核数。 |
+| `info.cpu` | `int` 或 `float` | 始终为 `UNSET` | 分配的 vCPU 核数。 |
 | `info.memory_size` | `int` | 始终为 `UNSET` | 内存容量，单位 MB。 |
 | `info.disk_size` | `int` | 始终为 `UNSET` | 磁盘容量，单位 MB。 |
 | `info.metadata` | `dict[str, str]` | 始终为 `UNSET` | 自定义元数据，键和值均为字符串。 |
@@ -670,7 +681,7 @@ print(result)
 | `s.end_at` | `str` | 可缺 | 预计到期时间。 |
 | `s.created_at` | `str` | 始终为 `UNSET` | 创建时间。 |
 | `s.updated_at` | `str` | 始终为 `UNSET` | 最后更新时间。 |
-| `s.cpu` | `int`（类型注解为 `float`） | 可缺 | 分配的 vCPU 核数。 |
+| `s.cpu` | `int` 或 `float` | 可缺 | 分配的 vCPU 核数。 |
 | `s.memory_size` | `int` | 可缺 | 内存容量，单位 MB。 |
 | `s.disk_size` | `int` | 可缺 | 磁盘容量，单位 MB。 |
 | `s.metadata` | `dict[str, str]` | 可缺 | 自定义元数据，键和值均为字符串。 |
@@ -971,7 +982,7 @@ print(repr(host.replace(sb.sandbox_id, "<sandbox-id>")))
 
 ### 已有实例的连接信息
 
-在标准地域使用创建或连接返回的实例。已有实例回执和自定义网关时，可用 `client.Sandbox(connection=sb.result, envd_version=version, envd_url=url)` 或异步的 `client.AsyncSandbox(...)` 绑定本机句柄。[设置实例地址](data.md#手动指定实例地址)
+在标准地域使用创建或连接返回的实例。已有实例回执和自定义网关时，可用 `client.Sandbox(connection=sb.result, envd_version=version, envd_url=url)` 或异步的 `client.AsyncSandbox(...)` 绑定本机句柄。仅生成文件签名链接时，可只传 `envd_direct_url` 作为文件地址，省略 `envd_url`。[设置实例地址](data.md#手动指定实例地址)
 
 ## 实例指标与 MCP 网关
 
