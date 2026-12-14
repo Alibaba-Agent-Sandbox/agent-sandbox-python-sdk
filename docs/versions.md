@@ -628,7 +628,7 @@
   - `result.template.resource_tags`（`list[TemplateInfoResourceTagsItem]`）标签列表，可缺 → 必返。无标签时为 `[]`。
   - `result.template.status`（`PublicTemplateStatusInfo`）可缺 → 必返，可以直接读取 `state`。
     - `state`（必返，`str`）**`error` 也可能表示删除失败。**
-  - `result.template.template_type`（`str`）两版都保留服务返回的类型。旧模板记录省略类型时，SDK 返回 `default`。
+  - `result.template.template_type`（`str`）两版均原样保留非空类型。服务省略该字段或返回空字符串时，SDK 返回 `default`。
   - `result.template.runtime_config`（可缺，`PublicTemplateRuntimeConfigInfo`）0.0.1 在更新中或更新失败时可返回已受理的运行配置。
   - `result.template.build_config`（可缺，`PublicTemplateBuildConfigInfo`）0.0.1 在更新中或更新失败时可返回已受理的构建配置。
   - `result.code`　`str | None` → `str`（必返）。
@@ -664,7 +664,7 @@
   - `item.resource_tags`（`list[TemplateInfoResourceTagsItem]`）标签列表，可缺 → 必返。无标签时为 `[]`。
   - `item.status`（`PublicTemplateStatusInfo`）可缺 → 必返，可以直接读取 `state`。
     - `state`（必返，`str`）**`error` 也可能表示删除失败。**
-  - `item.template_type`（`str`）两版都保留服务返回的类型。旧模板记录省略类型时，SDK 返回 `default`。
+  - `item.template_type`（`str`）两版均原样保留非空类型。服务省略该字段或返回空字符串时，SDK 返回 `default`。
   - `item.runtime_config`（可缺，`PublicTemplateRuntimeConfigInfo`）0.0.1 在更新中或更新失败时可返回已受理的运行配置。
   - `item.build_config`（可缺，`PublicTemplateBuildConfigInfo`）0.0.1 在更新中或更新失败时可返回已受理的构建配置。
 

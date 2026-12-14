@@ -128,7 +128,7 @@
 | `result.template.resource_tags` | `list[TemplateInfoResourceTagsItem]` | 必返 | 资源标签 |
 | `result.template.resource_tags[].tag_key` | `str` | 必返 | 标签键 |
 | `result.template.resource_tags[].tag_value` | `str` | 必返 | 标签值 |
-| `result.template.template_type` | `str` | 必返 | 模板类型，服务省略时按 `default` 读取。取值为 `default`、`layer` |
+| `result.template.template_type` | `str` | 必返 | 模板类型，例如 `default`、`layer`。服务省略该字段或返回空字符串时按 `default` 读取，其他字符串原样保留 |
 | `result.api_metadata` | `ApiMetadata` | 必返 | 本次调用的响应信息 |
 | `result.api_metadata.status_code` | `int` | 必返 | HTTP 状态码 |
 | `result.api_metadata.header_values` | `dict[str, list[str]]` | 必返 | 按头名称保留多个值，过滤敏感头 |
@@ -227,7 +227,7 @@ print(result.api_metadata.status_code, result.api_metadata.request_id)
 | `item.resource_tags` | `list[TemplateInfoResourceTagsItem]` | 必返 | 资源标签 |
 | `item.resource_tags[].tag_key` | `str` | 必返 | 标签键 |
 | `item.resource_tags[].tag_value` | `str` | 必返 | 标签值 |
-| `item.template_type` | `str` | 必返 | 模板类型，服务省略时按 `default` 读取。取值为 `default`、`layer` |
+| `item.template_type` | `str` | 必返 | 模板类型，例如 `default`、`layer`。服务省略该字段或返回空字符串时按 `default` 读取，其他字符串原样保留 |
 | `page.next_token` | `str` | 可缺 | 下一页游标 |
 | `page.max_results` | `int` | 可缺 | 每页最多返回的记录数 |
 | `page.api_metadata` | `ApiMetadata` | 必返 | 本次调用的响应信息 |
@@ -319,7 +319,7 @@ print(pages.last_metadata.status_code, pages.last_metadata.request_id)
 | `result.template.resource_tags` | `list[TemplateInfoResourceTagsItem]` | 必返 | 资源标签 |
 | `result.template.resource_tags[].tag_key` | `str` | 必返 | 标签键 |
 | `result.template.resource_tags[].tag_value` | `str` | 必返 | 标签值 |
-| `result.template.template_type` | `str` | 必返 | 模板类型，服务省略时按 `default` 读取。取值为 `default`、`layer` |
+| `result.template.template_type` | `str` | 必返 | 模板类型，例如 `default`、`layer`。服务省略该字段或返回空字符串时按 `default` 读取，其他字符串原样保留 |
 | `result.api_metadata` | `ApiMetadata` | 必返 | 本次调用的响应信息 |
 | `result.api_metadata.status_code` | `int` | 必返 | HTTP 状态码 |
 | `result.api_metadata.header_values` | `dict[str, list[str]]` | 必返 | 按头名称保留多个值，过滤敏感头 |
@@ -450,7 +450,7 @@ print(result.api_metadata.status_code, result.api_metadata.request_id)
 | `result.template.resource_tags` | `list[TemplateInfoResourceTagsItem]` | 必返 | 资源标签 |
 | `result.template.resource_tags[].tag_key` | `str` | 必返 | 标签键 |
 | `result.template.resource_tags[].tag_value` | `str` | 必返 | 标签值 |
-| `result.template.template_type` | `str` | 必返 | 模板类型，服务省略时按 `default` 读取。取值为 `default`、`layer` |
+| `result.template.template_type` | `str` | 必返 | 模板类型，例如 `default`、`layer`。服务省略该字段或返回空字符串时按 `default` 读取，其他字符串原样保留 |
 | `result.api_metadata` | `ApiMetadata` | 必返 | 本次调用的响应信息 |
 | `result.api_metadata.status_code` | `int` | 必返 | HTTP 状态码 |
 | `result.api_metadata.header_values` | `dict[str, list[str]]` | 必返 | 按头名称保留多个值，过滤敏感头 |

@@ -629,12 +629,12 @@ def result_fields(shape, model, prefix, writer, *, page=False):
             presence = "普通模板必返，Layer 模板省略"
         if model == "TemplateInfo" and key == "template_type":
             presence = "必返"
-            meaning = "模板类型，服务省略时按 `default` 读取"
+            meaning = "模板类型，例如 `default`、`layer`。服务省略该字段或返回空字符串时按 `default` 读取，其他字符串原样保留"
         if model == "QuotaUsageInfo" and key == "scaling_cpu_per_minute":
             meaning = "团队独占 CPU 创建额度中已消耗、尚未回补的核数"
         if model == "PublicTemplateRuntimeConfigInfo" and key == "allowed_vpcs":
             meaning = "允许入站访问模板所建实例的来源 VPC ID"
-        if child.get("enum"):
+        if child.get("enum") and key != "template_type":
             values = "、".join(f"`{value}`" for value in child["enum"])
             if field.get("$ref", "").endswith("/SandboxState"):
                 meaning += "。已知状态包括 " + values + "，也可返回其他状态"
