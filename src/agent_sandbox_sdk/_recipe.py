@@ -1,64 +1,19 @@
-"""Local template recipes and value rules shared by POP template build inputs."""
+"""Local template recipes for POP template build inputs."""
 
 from __future__ import annotations
 
 from copy import deepcopy
 from pathlib import Path
-import re
-from typing import Dict, List, Optional, Union
+import shlex
+from typing import Callable, Dict, List, Optional, Union
 
-from e2b import InvalidArgumentException
-from e2b.template.readycmd import ReadyCmd
-
-
-_ENV_KEY = re.compile(r"[A-Za-z_][A-Za-z0-9_]*")
-_COMMAND_BYTE_LIMIT = 16 * 1024
-
-
-def _validate_step_values(index: int, step: dict) -> None:
-    # The request schema has already checked types, argument counts and NUL.
-    kind, args = step["type"], step["args"]
-    path = f"build_config.steps[{index}].args"
-    if kind == "ENV":
-        if len(args) % 2 or any(not _ENV_KEY.fullmatch(key) for key in args[::2]):
-            raise ValueError(f"{path} requires pairs of environment variable names and values")
-        if any("\n" in value or "\r" in value for value in args[1::2]):
-            raise ValueError(f"{path} environment values cannot contain CR or LF")
-    elif kind == "USER":
-        parts = args[0].split(":")
-        if len(parts) > 2 or not all(parts):
-            raise ValueError(f"{path}[0] requires a user and an optional group")
-        if len(parts) == 2 and bool(re.fullmatch("[0-9]+", parts[0])) != bool(re.fullmatch("[0-9]+", parts[1])):
-            raise ValueError(f"{path}[0] must pair names with names or numeric IDs with numeric IDs")
-        if len(args) == 2 and args[1] not in {"true", "false"}:
-            raise ValueError(f"{path}[1] requires the string true or false")
-    elif kind == "RUN":
-        if not args[0]:
-            raise ValueError(f"{path}[0] requires a nonempty command")
-        if len(args) == 2 and ":" in args[1]:
-            raise ValueError(f"{path}[1] accepts a user name or UID")
-
-
-def validate_template_build(action: str, body: dict) -> None:
-    """Check documented build inputs that depend only on the submitted values."""
-    config = body.get("buildConfig")
-    if not config:
-        return
-    for field in ("startCommand", "readyCommand"):
-        command = config.get(field)
-        if command is not None and len(command.encode("utf-8")) > _COMMAND_BYTE_LIMIT:
-            raise ValueError(f"{field} exceeds the 16 KiB UTF-8 limit")
-    steps = config.get("steps") or []
-    if action == "CreateTemplate" and config.get("osType") not in (None, "", "linux-amd64"):
-        if steps or config.get("installStorageClients") is True:
-            raise ValueError("Nonempty steps and enabled install_storage_clients require linux-amd64")
-    for index, step in enumerate(steps):
-        _validate_step_values(index, step)
+from e2b.template.main import TemplateBuilder as E2BRecipe
+from e2b.template.readycmd import ReadyCmd, wait_for_file
 
 
 def _text(value: str, field: str) -> str:
-    if not isinstance(value, str) or not value.strip() or "\0" in value:
-        raise InvalidArgumentException(f"{field} requires a nonempty string")
+    if not isinstance(value, str):
+        raise TypeError(f"{field} requires a string")
     return value
 
 
@@ -84,9 +39,66 @@ class TemplateRecipe(FinalTemplateRecipe):
         if isinstance(command, list):
             command = " && ".join(_text(item, "command") for item in command)
         args = [_text(command, "command")]
-        if user:
+        if user is not None:
             args.append(_text(user, "user"))
         return self._append("RUN", args)
+
+    def _run_helper(self, helper: Callable[..., object], *args: object) -> TemplateRecipe:
+        # The pinned helpers delegate to self.run_cmd. Keep their fluent return
+        # type local so the POP recipe never advertises E2B upload operations.
+        helper(self, *args)
+        return self
+
+    def remove(self, path: Union[str, Path, List[Union[str, Path]]], force: bool = False,
+               recursive: bool = False, user: Optional[str] = None) -> TemplateRecipe:
+        return self._run_helper(E2BRecipe.remove, path, force, recursive, user)
+
+    def rename(self, src: Union[str, Path], dest: Union[str, Path], force: bool = False,
+               user: Optional[str] = None) -> TemplateRecipe:
+        return self._run_helper(E2BRecipe.rename, src, dest, force, user)
+
+    def make_dir(self, path: Union[str, Path, List[Union[str, Path]]], mode: Optional[int] = None,
+                 user: Optional[str] = None) -> TemplateRecipe:
+        return self._run_helper(E2BRecipe.make_dir, path, mode, user)
+
+    def make_symlink(self, src: Union[str, Path], dest: Union[str, Path], user: Optional[str] = None,
+                     force: bool = False) -> TemplateRecipe:
+        return self._run_helper(E2BRecipe.make_symlink, src, dest, user, force)
+
+    def pip_install(self, packages: Optional[Union[str, List[str]]] = None, g: bool = True) -> TemplateRecipe:
+        return self._run_helper(E2BRecipe.pip_install, packages, g)
+
+    def npm_install(self, packages: Optional[Union[str, List[str]]] = None, g: Optional[bool] = False,
+                    dev: Optional[bool] = False) -> TemplateRecipe:
+        return self._run_helper(E2BRecipe.npm_install, packages, g, dev)
+
+    def bun_install(self, packages: Optional[Union[str, List[str]]] = None, g: Optional[bool] = False,
+                    dev: Optional[bool] = False) -> TemplateRecipe:
+        return self._run_helper(E2BRecipe.bun_install, packages, g, dev)
+
+    def apt_install(self, packages: Union[str, List[str]], no_install_recommends: bool = False,
+                    fix_missing: bool = False) -> TemplateRecipe:
+        return self._run_helper(E2BRecipe.apt_install, packages, no_install_recommends, fix_missing)
+
+    def git_clone(self, url: str, path: Optional[Union[str, Path]] = None, branch: Optional[str] = None,
+                  depth: Optional[int] = None, user: Optional[str] = None) -> TemplateRecipe:
+        return self._run_helper(E2BRecipe.git_clone, url, path, branch, depth, user)
+
+    def add_mcp_server(self, servers: Union[str, List[str]]) -> TemplateRecipe:
+        names = [servers] if isinstance(servers, str) else servers
+        return self.run_cmd("mcp-gateway pull " + shlex.join(names), user="root")
+
+    def beta_dev_container_prebuild(self, devcontainer_directory: Union[str, Path]) -> TemplateRecipe:
+        directory = shlex.quote(str(devcontainer_directory))
+        return self.run_cmd(f"devcontainer build --workspace-folder {directory}", user="root")
+
+    def beta_set_dev_container_start(self, devcontainer_directory: Union[str, Path]) -> FinalTemplateRecipe:
+        directory = shlex.quote(str(devcontainer_directory))
+        return self.set_start_cmd(
+            f"sudo devcontainer up --workspace-folder {directory} && sudo /prepare-exec.sh {directory}"
+            " | sudo tee /devcontainer.sh > /dev/null && sudo chmod +x /devcontainer.sh && sudo touch /devcontainer.up",
+            wait_for_file("/devcontainer.up"),
+        )
 
     def set_user(self, user: str) -> TemplateRecipe:
         return self._append("USER", [_text(user, "user")])
@@ -101,10 +113,7 @@ class TemplateRecipe(FinalTemplateRecipe):
         for key, value in envs.items():
             if not isinstance(value, str):
                 raise TypeError("environment values must be strings")
-            if not isinstance(key, str) or not _ENV_KEY.fullmatch(key):
-                raise InvalidArgumentException("invalid environment variable name")
-            if any(char in value for char in ("\r", "\n", "\0")):
-                raise InvalidArgumentException("invalid environment variable value")
+            _text(key, "environment variable name")
             args.extend((key, value))
         return self._append("ENV", args) if args else self
 
@@ -129,3 +138,30 @@ class TemplateBuilder:
                 "password": _text(password, "password"),
             }}
         return TemplateRecipe(config)
+
+    def from_debian_image(self, variant: str = 'stable') -> TemplateRecipe:
+        return self.from_image(f'debian:{variant}')
+
+    def from_ubuntu_image(self, variant: str = 'latest') -> TemplateRecipe:
+        return self.from_image(f'ubuntu:{variant}')
+
+    def from_fedora_image(self, variant: str = '44') -> TemplateRecipe:
+        return self.from_image(f'fedora:{variant}')
+
+    def from_alpine_image(self, variant: str = '3.24') -> TemplateRecipe:
+        return self.from_image(f'alpine:{variant}')
+
+    def from_arch_image(self, variant: str = 'latest') -> TemplateRecipe:
+        return self.from_image(f'archlinux:{variant}')
+
+    def from_python_image(self, version: str = '3') -> TemplateRecipe:
+        return self.from_image(f'python:{version}')
+
+    def from_node_image(self, variant: str = 'lts') -> TemplateRecipe:
+        return self.from_image(f'node:{variant}')
+
+    def from_bun_image(self, variant: str = 'latest') -> TemplateRecipe:
+        return self.from_image(f'oven/bun:{variant}')
+
+    def from_base_image(self) -> TemplateRecipe:
+        return self.from_image("e2bdev/base")

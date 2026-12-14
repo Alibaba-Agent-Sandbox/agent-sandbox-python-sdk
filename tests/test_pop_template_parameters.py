@@ -37,7 +37,7 @@ def template_call(request, monkeypatch):
 
 
 @pytest.mark.parametrize("method", ["create", "update"])
-def test_template_step_values_before_transport(template_call, method):
+def test_template_step_values_reach_transport(template_call, method):
     call, bodies = template_call
     invalid = [
         ("USER", ["app", "yes"]),
@@ -52,9 +52,9 @@ def test_template_step_values_before_transport(template_call, method):
         ("WORKDIR", ["a", "b"]),
     ]
     for kind, args in invalid:
-        with pytest.raises(ValueError):
-            call(method, {"image": "registry.example/base", "steps": [{"type": kind, "args": args}]})
-    assert bodies == []
+        config = {"image": "registry.example/base", "steps": [{"type": kind, "args": args}]}
+        call(method, config)
+        assert bodies[-1]["buildConfig"] == config
 
 
 @pytest.mark.parametrize("method", ["create", "update"])
@@ -63,8 +63,9 @@ def test_template_step_values_and_utf8_command_boundary(template_call, method):
     limit = "界" * 5461 + "a"
     assert len(limit.encode("utf-8")) == 16 * 1024
     for field in ("start_command", "ready_command"):
-        with pytest.raises(ValueError, match="16 KiB"):
-            call(method, {"image": "registry.example/base", field: limit + "b"})
+        call(method, {"image": "registry.example/base", field: limit + "b"})
+        wire = {"start_command": "startCommand", "ready_command": "readyCommand"}[field]
+        assert bodies[-1]["buildConfig"][wire] == limit + "b"
     steps = [
         {"type": "USER", "args": ["app:staff", "false"]},
         {"type": "USER", "args": ["1000:1000", "true"]},
@@ -73,8 +74,8 @@ def test_template_step_values_and_utf8_command_boundary(template_call, method):
         {"type": "RUN", "args": ["printf test", ""]},
     ]
     call(method, {"image": "registry.example/base", "start_command": limit, "ready_command": limit, "steps": steps})
-    assert len(bodies) == 1
-    assert bodies[0]["buildConfig"] == {
+    assert len(bodies) == 3
+    assert bodies[-1]["buildConfig"] == {
         "image": "registry.example/base", "startCommand": limit, "readyCommand": limit, "steps": steps,
     }
 
@@ -82,16 +83,16 @@ def test_template_step_values_and_utf8_command_boundary(template_call, method):
 def test_template_build_os_and_update_omission(template_call):
     call, bodies = template_call
     other_os = {"image": "registry.example/base", "os_type": "linux-arm64"}
-    with pytest.raises(ValueError, match="linux-amd64"):
-        call("create", {**other_os, "install_storage_clients": True})
+    call("create", {**other_os, "install_storage_clients": True})
     steps = [{"type": "RUN", "args": ["id"]}]
-    with pytest.raises(ValueError, match="linux-amd64"):
-        call("create", {**other_os, "steps": steps})
+    call("create", {**other_os, "steps": steps})
     call("create", {**other_os, "steps": [], "install_storage_clients": False})
     call("update", {"install_storage_clients": True, "steps": steps})
     call("update", {"start_command": None, "ready_command": None, "steps": None})
     call("update", None)
     assert [body["buildConfig"] for body in bodies] == [
+        {"image": "registry.example/base", "osType": "linux-arm64", "installStorageClients": True},
+        {"image": "registry.example/base", "osType": "linux-arm64", "steps": steps},
         {"image": "registry.example/base", "osType": "linux-arm64", "steps": [], "installStorageClients": False},
         {"installStorageClients": True, "steps": steps},
         {"startCommand": None, "readyCommand": None, "steps": None},

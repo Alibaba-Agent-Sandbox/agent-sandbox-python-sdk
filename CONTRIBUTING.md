@@ -1,5 +1,7 @@
 # Contributing
 
+Edit control examples and field descriptions in `scripts/render_control_reference.py` and regenerate the resource pages with `python scripts/render_control_reference.py`. Follow the [API forwarding rules](AGENTS.md#keep-business-rules-in-the-api).
+
 ## Report an issue
 
 Search the existing issues for the same behavior. For an SDK bug, include the source branch or commit, installed package version, Python version, region, and whether the call was synchronous or asynchronous. Provide a minimal example, the expected result, and the observed result or error code. Remove credentials, signed URLs, private keys and customer data from code and logs before sharing them. [Project issues](https://github.com/Alibaba-Agent-Sandbox/agent-sandbox-python-sdk/issues)

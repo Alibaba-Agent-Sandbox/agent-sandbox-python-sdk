@@ -15,7 +15,6 @@ from cryptography import x509
 from cryptography.hazmat.primitives import hashes, serialization
 from cryptography.hazmat.primitives.asymmetric import rsa
 from cryptography.x509.oid import NameOID
-from e2b.exceptions import InvalidArgumentException
 
 from agent_sandbox_sdk import AgentSandbox, ApiClient, ConnectionConfig, VolumeConnectionConfig
 
@@ -44,7 +43,13 @@ def local_tls(tmp_path):
         return (x509.CertificateBuilder().subject_name(subject).issuer_name(ca_name).public_key(public_key)
                 .serial_number(x509.random_serial_number()).not_valid_before(now-timedelta(days=1))
                 .not_valid_after(now+timedelta(days=1))
-                .add_extension(x509.BasicConstraints(ca=is_ca, path_length=None), critical=True))
+                .add_extension(x509.BasicConstraints(ca=is_ca, path_length=None), critical=True)
+                .add_extension(x509.SubjectKeyIdentifier.from_public_key(public_key), critical=False)
+                .add_extension(x509.AuthorityKeyIdentifier.from_issuer_public_key(ca_key.public_key()), critical=False)
+                .add_extension(x509.KeyUsage(digital_signature=True, content_commitment=False,
+                                             key_encipherment=not is_ca, data_encipherment=False,
+                                             key_agreement=False, key_cert_sign=is_ca, crl_sign=is_ca,
+                                             encipher_only=False, decipher_only=False), critical=True))
     ca = certificate(ca_name, ca_key.public_key(), True).sign(ca_key, hashes.SHA256())
     cert = (certificate(name, key.public_key(), False)
             .add_extension(x509.SubjectAlternativeName([x509.IPAddress(ipaddress.ip_address("127.0.0.1"))]), critical=False)
@@ -64,7 +69,8 @@ class QuietHandler(BaseHTTPRequestHandler):
 
 
 @pytest.mark.parametrize("mode", ["sync", "async"])
-def test_structured_proxy_uses_authenticated_connect_only(tmp_path, monkeypatch, mode):
+@pytest.mark.parametrize("scheme", ["http", "https"])
+def test_structured_proxy_uses_authenticated_connect_only(tmp_path, monkeypatch, mode, scheme):
     origin_headers, connect_headers = [], []
     crt, tls = local_tls(tmp_path)
     monkeypatch.setenv("SSL_CERT_FILE", str(crt))
@@ -98,16 +104,19 @@ def test_structured_proxy_uses_authenticated_connect_only(tmp_path, monkeypatch,
                                 return
                             (peer if src is self.connection else self.connection).sendall(chunk)
 
-        with server(Proxy) as port:
-            address = f"http://127.0.0.1:{port}"
+        proxy_tls = proxy_ca = None
+        if scheme == "https":
+            proxy_dir = tmp_path / "proxy"
+            proxy_dir.mkdir()
+            proxy_crt, proxy_tls = local_tls(proxy_dir)
+            proxy_ca = ssl.create_default_context(cafile=str(proxy_crt))
+        with server(Proxy, proxy_tls) as port:
+            address = f"{scheme}://127.0.0.1:{port}"
             endpoint = f"https://{host}"
-            option = httpx.Proxy(address, auth=("user", "fixture"), headers={"X-Proxy-Route": "control"})
+            option = httpx.Proxy(address, ssl_context=proxy_ca, auth=("user", "fixture"), headers={"X-Proxy-Route": "control"})
             cfg = ConnectionConfig(api_url=endpoint, api_key="selected-team", proxy=option)
             assert cfg.get_api_params()["proxy"] is option
             assert VolumeConnectionConfig(proxy=option).get_api_params()["proxy"] is option
-            invalid = httpx.Proxy(address, ssl_context=ssl.create_default_context())
-            with pytest.raises(InvalidArgumentException, match="ssl_context"):
-                ApiClient(ConnectionConfig(api_url=endpoint, proxy=invalid))
             api = ApiClient(cfg, verify_ssl=ssl.create_default_context(cafile=str(crt)))
             client = AgentSandbox(endpoint=endpoint, api_client=api)
             async def run():
@@ -115,13 +124,9 @@ def test_structured_proxy_uses_authenticated_connect_only(tmp_path, monkeypatch,
                     if mode == "sync":
                         assert api.get_httpx_client().get(endpoint).is_success
                         assert client.Sandbox.get_metrics("id", api_url=endpoint, api_key="selected-team", proxy=option) == []
-                        with pytest.raises(InvalidArgumentException, match="ssl_context"):
-                            client.Sandbox.get_metrics("id", api_url=endpoint, api_key="selected-team", proxy=invalid)
                     else:
                         assert (await api.get_async_httpx_client().get(endpoint)).is_success
                         assert await client.AsyncSandbox.get_metrics("id", api_url=endpoint, api_key="selected-team", proxy=option) == []
-                        with pytest.raises(InvalidArgumentException, match="ssl_context"):
-                            await client.AsyncSandbox.get_metrics("id", api_url=endpoint, api_key="selected-team", proxy=invalid)
                 finally:
                     await api.aclose()
             asyncio.run(run())
@@ -193,3 +198,32 @@ def test_plain_http_proxy_settings_are_hop_headers(asynchronous):
             assert headers.get("X-Route") == "proxy" and headers.get("Proxy-Authorization", "").startswith("Basic ")
         else:
             assert headers.get("X-Route") is None and headers.get("Proxy-Authorization") is None
+
+
+@pytest.mark.parametrize("asynchronous", [False, True])
+def test_explicit_direct_api_client_keeps_origin_ca(tmp_path, monkeypatch, asynchronous):
+    crt, tls = local_tls(tmp_path)
+    monkeypatch.setenv("SSL_CERT_FILE", str(crt))
+    monkeypatch.setenv("HTTPS_PROXY", "http://127.0.0.1:1")
+    monkeypatch.setenv("NO_PROXY", "")
+
+    class Origin(QuietHandler):
+        def do_GET(self):
+            self.send_response(204)
+            self.end_headers()
+
+    with server(Origin, tls) as port:
+        endpoint = f"https://127.0.0.1:{port}"
+        api = ApiClient(ConnectionConfig(api_url=endpoint, proxy=""))
+
+        async def exercise():
+            try:
+                if asynchronous:
+                    response = await api.get_async_httpx_client().get(endpoint)
+                else:
+                    response = api.get_httpx_client().get(endpoint)
+                assert response.status_code == 204
+            finally:
+                await api.aclose()
+
+        asyncio.run(exercise())

@@ -6,6 +6,8 @@
 
 `0.0.1` 候选 SDK 面向阿里云 Sandbox `2026-12-15` 控制 API。若地域返回 `InvalidVersion`，请使用 `main` 分支的 preview。[Preview SDK](https://github.com/Alibaba-Agent-Sandbox/agent-sandbox-python-sdk/tree/main)
 
+已使用 preview 的应用，先看[迁移清单](docs/versions.md)。实例创建和重连使用 RAM 凭据。实例内的命令和文件请求使用连接回执中的实例令牌。
+
 ## 从候选源码安装
 
 使用 Python 3.10 或更高版本。在 Bash 中运行以下命令，安装后会打印 `0.0.1`。[候选源码](https://github.com/Alibaba-Agent-Sandbox/agent-sandbox-python-sdk/tree/0.0.1)
@@ -46,6 +48,9 @@ finally:
 
 ## 文档与贡献
 
+- [从镜像创建模板并启动实例](docs/template-to-sandbox.md) · [模板](docs/template.md) · [沙箱](docs/sandbox.md) · [快照](docs/snapshot.md) · [存储卷](docs/volume.md)
+- [团队](docs/team.md) · [API Key](docs/api-key.md) · [配额](docs/quota.md) · [自定义域名](docs/custom-domain.md) · [资源组](docs/resource-group.md)
+- [监控指标](docs/metrics.md) · [资源用量](docs/resource-usage.md) · [客户端选项](docs/client-options.md) · [分页](docs/pagination.md) · [Git](docs/git.md)
 - [控制方法、参数与返回值](docs/control.md)
 - [按方法从 preview 迁移](docs/versions.md)
 - [SDK 使用指南](docs/README.md) · [RAM 凭据与权限](docs/configuration.md)

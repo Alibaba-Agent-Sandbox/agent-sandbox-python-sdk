@@ -1,5 +1,33 @@
 # 配置连接和 HTTP 客户端
 
+## 设置客户端默认值和单次覆盖
+
+`client.with_options(...)` 返回独立客户端。以下查询的所有分页使用 8 秒超时和追踪头，原客户端保持 20 秒。需要只改一页时，可向 `next_items` 传入 `request_timeout` 或 `api_headers`。
+
+```python
+import os
+from agent_sandbox_sdk import AgentSandbox
+
+client = AgentSandbox(endpoint=os.environ["SANDBOX_POP_ENDPOINT"], request_timeout=20)
+query = client.with_options(
+    request_timeout=8, retries=0, api_headers={"X-Trace-Id": "my-list"}
+)
+pages = query.Team.list(max_results=10)
+while pages.has_next:
+    items = pages.next_items()
+    print(pages.last_metadata.request_id, len(items))
+```
+
+单次可覆盖 `api_url`、`credential`、`request_timeout`、`api_headers`、`proxy`、`retries`、`debug`、`logger` 和 `sandbox_url`。方法上的参数优先于派生客户端，派生客户端优先于原客户端。请求头按名称合并。要绕过系统代理可传 `proxy=""`。
+
+已有实例可用 `view = sb.with_options(request_timeout=3, debug=True)` 取得同一实例的句柄，再调用 `view.get_info()` 或 `view.files.list("/")`。实例数据请求默认使用创建或重连时的配置。使用 `sb.with_options(sandbox_url="")` 清除自定义数据地址时，SDK 将按原回执重新选择可确认的实例地址。原句柄不受影响。
+
+更换 POP 地址时，用 `client.with_options(api_url=url, credential=cred)` 明确提供新地址的凭据。更换服务地址或身份后，请重新指定需要的请求头和自定义数据地址。对已连接的实例更换 RAM 凭据，只影响后续管理请求。实例地址和实例令牌仍来自原连接。如需更换地域或刷新令牌，请在对应客户端按 ID 连接。
+
+`debug=True` 可启用客户端 HTTP 诊断。单独传给 `get_metrics(debug=True)` 的选项沿用指标接口的行为，直接返回空列表。
+
+## 自定义 HTTP 客户端
+
 用 `ConnectionConfig` 计算 E2B 连接参数，用 `ApiClient` 给一个控制端点设置 HTTP 客户端。将它传给 `AgentSandbox` 后，同源 POP 请求使用 SDK 配置的 RAM 凭据签名。实例内的命令、文件、终端继续使用该实例自己的连接与令牌。
 
 ```python
@@ -18,7 +46,7 @@ finally:
     http.close()
 ```
 
-`ApiClient(config, transport=None, *, headers=None, cookies=None, timeout=UNSET, verify_ssl=True, follow_redirects=False, raise_on_unexpected_status=False)` 接受同步或异步 HTTPX 传输、请求头、Cookie、分阶段超时和 TLS 验证配置。省略超时沿用连接配置，显式传入 `None` 可关闭四个阶段的时限。直接使用 HTTPX 客户端时可以启用同源重定向。SDK 的签名请求保留服务返回的原始状态，SDK 方法按自身合同抛出服务错误。创建 SDK 时 `config.api_url` 要匹配选定控制端点的协议、主机和端口。
+`ApiClient(config, transport=None, *, headers=None, cookies=None, timeout=UNSET, verify_ssl=True, follow_redirects=False, raise_on_unexpected_status=False)` 接受同步或异步 HTTPX 传输、请求头、Cookie、分阶段超时和 TLS 验证配置。省略超时沿用连接配置，显式传入 `None` 可关闭四个阶段的时限。直接使用 HTTPX 客户端时可以启用同源重定向。SDK 的签名请求保留服务返回的原始状态，SDK 方法按自身合同抛出服务错误。创建 SDK 时 `config.api_url` 的协议、主机和端口须匹配 POP 地址或 SDK 根据标准公网 POP 地址推导的实例指标入口。
 
 | 方法 | 输入和结果 |
 | --- | --- |
@@ -49,7 +77,7 @@ proxy = httpx.Proxy("http://proxy.example:8080",
 config = ConnectionConfig(proxy=proxy)
 ```
 
-对于 HTTPS 目标，HTTP 代理在 CONNECT 握手收到代理认证和请求头，业务端在隧道内收到自己的请求头。对于明文 HTTP，合规的转发代理会移除代理专属头。源请求与代理配置有同名普通头时，源请求的值会送达业务端。这也适用于指标查询，修正了 E2B 2.51.0 指标传输可能用代理值覆盖源值的行为。SOCKS5/SOCKS5H 使用协议自身的用户名密码认证，握手没有 HTTP 请求头。E2B 的代理选项不支持为 `httpx.Proxy` 单独提供 `ssl_context`。显式注入自定义 HTTP 传输时，该传输自行管理代理和请求头。
+对于 HTTPS 目标，HTTP 代理在 CONNECT 握手收到代理认证和请求头，业务端在隧道内收到自己的请求头。对于明文 HTTP，合规的转发代理会移除代理专属头。源请求与代理配置有同名普通头时，源请求的值会送达业务端。这也适用于指标查询。SOCKS5/SOCKS5H 使用协议自身的用户名密码认证，握手没有 HTTP 请求头。`ApiClient` 和实例指标请求可用 `httpx.Proxy("https://proxy.example.com", ssl_context=ctx)` 配置 HTTPS 代理证书。envd 仅使用代理地址。显式注入自定义 HTTP 传输时，该传输自行管理代理和请求头。
 
 ## 读取实例的连接配置
 
@@ -63,7 +91,7 @@ config = ConnectionConfig(proxy=proxy)
 | `config.get_request_timeout(request_timeout=None)` | 返回单次或默认超时秒数，初始默认是 60 秒，0 表示关闭超时并返回 `None`。 |
 | `config.get_host(sandbox_id, sandbox_domain, port)` | 返回实例端口主机名，调试模式返回 `localhost:port`。 |
 | `config.get_sandbox_url(sandbox_id, sandbox_domain)` | 返回 envd 请求地址，优先用显式 `sandbox_url`。 |
-| `config.get_sandbox_direct_url(sandbox_id, sandbox_domain)` | 返回直连 envd 地址，优先用显式 `sandbox_url`。 |
+| `config.get_sandbox_direct_url(sandbox_id, sandbox_domain)` | 独立配置优先使用显式 `sandbox_url`。实例绑定的配置返回实际文件直连地址，仅有共享网关时可为空。 |
 | `ConnectionConfig.set_integration(integration)` | 设置自动生成的 `User-Agent` 的集成名，传 `None` 清除。 |
 | `volume.get_api_params(**opts)` | `volume = VolumeConnectionConfig(...)`。返回 `domain`、`debug`、`token`、`api_url`、`request_timeout`、`headers`、`proxy`、`logger`，八项均支持单次覆盖。 |
 | `volume.get_request_timeout(request_timeout=None)` | 返回卷连接超时秒数，与普通连接相同，0 返回 `None`。 |

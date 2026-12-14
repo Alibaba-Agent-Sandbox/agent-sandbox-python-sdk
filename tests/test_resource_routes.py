@@ -229,7 +229,11 @@ def test_contract_cases_cover_the_public_cloud_methods_and_instance_bindings(gat
     assert len(expected) == len(CASES) == len(CASES_BY_ACTION)
     expected_bound = {CASES_BY_ACTION[action]["resource_method"].split(".")[1] for action in INSTANCE_OPERATIONS}
     helpers = {"Sandbox": {"is_running", "get_host", "download_url", "upload_url",
-                         "get_mcp_url", "get_mcp_token", "get_metrics"}, "Template": {"from_image"}}
+                         "get_mcp_url", "get_mcp_token", "get_metrics", "with_options"}, "Template": {
+        "from_image", "from_debian_image", "from_ubuntu_image", "from_fedora_image",
+        "from_alpine_image", "from_arch_image", "from_python_image", "from_node_image",
+        "from_bun_image", "from_base_image",
+    }}
     for prefix in ("", "Async"):
         actual = set()
         for name, cls in vars(client).items():
@@ -259,7 +263,7 @@ def test_contract_cases_cover_the_public_cloud_methods_and_instance_bindings(gat
 
 
 @pytest.mark.parametrize("use_async", [False, True], ids=["sync", "async"])
-def test_request_local_combinations_fail_before_sending_and_preserve_valid_values(gateway, use_async):
+def test_signed_requests_preserve_service_defined_combinations(gateway, use_async):
     client, captures = gateway
     prefix = "Async" if use_async else ""
     sandbox = getattr(client, prefix + "Sandbox")
@@ -275,24 +279,32 @@ def test_request_local_combinations_fail_before_sending_and_preserve_valid_value
     def identity(oauth):
         return {"managed_identity": {"name": "reports", "oauth": oauth}}
 
-    starting_count = len(captures)
-    for method, args, field in [
-        (sandbox.create, {**create, "timeout": 2, "idle_timeout": 60}, "idle_timeout"),
-        (sandbox.update, {**update, "timeout": 300, "idle_timeout": 301}, "idle_timeout"),
-        (sandbox.create, {**create, "iam": identity({"user_id": "u", "user_assertion_ref": "ref"})}, "user_id"),
-        (sandbox.create, {**create, "iam": identity({"authorization_state": "opaque"})}, "callback_url"),
-        (sandbox.create, {**create, "iam": identity({"callback_url": "app:/callback"})}, "authorization_state"),
-        (sandbox.create, {**create, "metadata": {"fc.sandbox.id": "old-id"}}, "sandbox_id"),
-        (sandbox.create, {**create, "metadata": {"layerTemplateMounts": "[]"}}, "layer_template_mounts"),
+    for method, args, expected in [
+        (sandbox.create, {**create, "timeout": 2, "idle_timeout": 60}, {"timeout": 2, "idleTimeout": 60}),
+        (sandbox.update, {**update, "timeout": 300, "idle_timeout": 301}, {"timeout": 300, "idleTimeout": 301}),
+        (sandbox.create, {**create, "iam": identity({"user_id": "u", "user_assertion_ref": "ref"})},
+         {"iam": {"managedIdentity": {"name": "reports", "oauth": {"userId": "u", "userAssertionRef": "ref"}}}}),
+        (sandbox.create, {**create, "iam": identity({"authorization_state": "opaque"})},
+         {"iam": {"managedIdentity": {"name": "reports", "oauth": {"authorizationState": "opaque"}}}}),
+        (sandbox.create, {**create, "iam": identity({"callback_url": "app:/callback"})},
+         {"iam": {"managedIdentity": {"name": "reports", "oauth": {"callbackUrl": "app:/callback"}}}}),
+        (sandbox.create, {**create, "metadata": {"fc.sandbox.id": "old-id", "layerTemplateMounts": "[]"}},
+         {"metadata": {"fc.sandbox.id": "old-id", "layerTemplateMounts": "[]"}}),
         (sandbox.update, {**update, "volume_mounts": [{"name": "a", "path": "/data/a/"},
-                                                      {"name": "b", "path": "/data/a"}]}, "distinct"),
-        (sandbox.create, {**create, "volume_mounts": [{"name": "a", "path": "/"}]}, "reserved"),
-        (sandbox.allocate_l4_endpoint, {**update, "internal_port": 8100, "protocol": "udp"}, "tcp"),
-        (quota.update, {"team_id": "t", "scaling_cpu_per_minute": -2}, "scaling_cpu_per_minute"),
+                                                      {"name": "b", "path": "/data/a"}]},
+         {"volumeMounts": [{"name": "a", "path": "/data/a/"}, {"name": "b", "path": "/data/a"}]}),
+        (sandbox.create, {**create, "volume_mounts": [{"name": "a", "path": "/"}]},
+         {"volumeMounts": [{"name": "a", "path": "/"}]}),
+        (sandbox.allocate_l4_endpoint, {**update, "internal_port": 8100, "protocol": "udp"},
+         {"protocol": "udp", "internalPort": 8100}),
+        (quota.update, {"team_id": "t", "scaling_cpu_per_minute": -2}, {"scalingCpuPerMinute": -2}),
     ]:
-        with pytest.raises(ValueError, match=field):
-            call(method, **args)
-    assert len(captures) == starting_count
+        before = len(captures)
+        call(method, **args)
+        assert len(captures) == before + 1
+        if "template_id" in args:
+            expected["templateId"] = "tpl"
+        assert json.loads(captures[-1][3]) == expected
 
     mounts = [{"name": "work", "path": "/work/a"}, {"name": "work", "path": "/work/b"}]
     oauth = {"user_id": "u", "authorization_state": "opaque", "callback_url": "app:/callback"}

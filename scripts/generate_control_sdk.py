@@ -77,9 +77,26 @@ def pascal(name):
     return name[:1].upper() + name[1:]
 
 
+# Keep the object structure and presence rules. The POP operation owns value
+# ranges, lexical formats and combinations of business values.
+_SERVICE_RULES = {
+    "minimum", "maximum", "exclusiveMinimum", "exclusiveMaximum", "multipleOf",
+    "minLength", "maxLength", "pattern", "format", "minItems", "maxItems", "uniqueItems",
+    "minProperties", "maxProperties", "nullable",
+}
+
+
 def norm(shape):
     """Translate OpenAPI nullable to the JSON Schema dialect used by the runtime."""
-    result = {k: v for k, v in shape.items() if k != "nullable"}
+    result = {k: v for k, v in shape.items() if k not in _SERVICE_RULES}
+    if shape.get("format") in {"int32", "int64", "float", "double"}:
+        # Preserve type widths for contract comparisons, never validate ranges here.
+        result["format"] = shape["format"]
+    if shape.get("maxProperties") == 0:
+        # The empty-object branch distinguishes no credentials from a complete pair.
+        result["maxProperties"] = 0
+    if shape.get("enum") != [None]:
+        result.pop("enum", None)
     if "properties" in shape:
         result["properties"] = {name: norm(field) for name, field in shape["properties"].items()}
     for key in ("items", "not", "additionalProperties"):
@@ -96,6 +113,8 @@ def norm(shape):
 def output_view(shape):
     """Reject write-only fields anywhere they occur in a success response."""
     value = dict(shape)
+    if value.get("additionalProperties") is False:
+        del value["additionalProperties"]
     properties = value.get("properties", {})
     if properties:
         value["properties"] = {key: output_view(field) for key, field in properties.items()}
@@ -183,10 +202,8 @@ class ModelWriter:
             return self.component(shape["$ref"], output)
         if shape.get("nullable"):
             return union(self.type_for({k: v for k, v in shape.items() if k != "nullable"}, name, output), "None")
-        if "enum" in shape:
-            values = [repr(v) for v in shape["enum"] if v is not None]
-            return union(*([f"Literal[{', '.join(values)}]"] if values else []),
-                         *(["None"] if None in shape["enum"] else []))
+        if shape.get("enum") == [None]:
+            return "None"
         if "allOf" in shape:
             # In this contract each allOf property starts with a named type followed
             # by constraints. The original schema applies all branches on the wire.
@@ -234,7 +251,7 @@ class ModelWriter:
         responses = {model for op in operations.values() for model, _ in op["responses"].values()}
         lines = [
             GENERATED.rstrip(), '"""Typed request fields and response models for the target POP API."""',
-            "from dataclasses import dataclass", "from typing import Any, Dict, List, Literal, Union",
+            "from dataclasses import dataclass", "from typing import Any, Dict, List, Union",
             "from typing_extensions import Required, TypedDict", "",
             "from ._common import UNSET, UnsetType",
             "from ._model_base import ApiMetadata, CloudInfo, EmptyOperationResult, OperationSuccessResult",
@@ -349,6 +366,9 @@ def compile_sdk(contract):
             for python, (_, _, _, required) in params.items():
                 if not required:
                     args[python] = union(args[python], "UnsetType") + " = UNSET"
+            if action in ("GetMetricData", "GetResourceUsage"):
+                args["qos"] = args["sandbox_plan"]
+                params["qos"] = params["sandbox_plan"]
             if action in ("CreateSandbox", "ConnectSandbox"):
                 args.update(
                     envd_url="Optional[str] = None", envd_direct_url="Optional[str] = None",
@@ -382,7 +402,7 @@ def compile_sdk(contract):
                 else:
                     model = resource + typeof + "Result"
                 writer.declare(model, full, True)
-                successes[int(status)] = (model, norm(shape))
+                successes[int(status)] = (model, output_view(norm(shape)))
                 if method == "list":
                     (array,) = [key for key, value in full["properties"].items() if value.get("type") == "array"]
                     items = snake(array)
@@ -438,6 +458,14 @@ def compile_sdk(contract):
 
     visit(operations)
     normalized = {key: norm(schema) for key, schema in original.items() if key in referenced}
+    # These predicates dispatch on specific business values. Without the
+    # value enums both template variants can match an identical wire object.
+    normalized["CreateSandboxRequest"].pop("not")
+    normalized["PublicUpdateTemplateInput"].pop("anyOf")
+    normalized["TemplateBuildStep"].pop("oneOf")
+    normalized["PublicTemplate"].pop("oneOf")
+    template = normalized["CreateTemplateInput"]
+    template["anyOf"] = template.pop("oneOf")
     inputs = {k: norm(input_schemas[k]) for k in NULLABLE_INPUTS}
     outputs = {key: view for key, shape in normalized.items() if (view := output_view(shape)) != shape}
     for key in extra_models:
@@ -476,7 +504,7 @@ def resource_module(classes, operations):
                   "FinalTemplateRecipe", "CloudPaginator", "AsyncCloudPaginator", "bool", "float", "int", "str"}
     header = (
         '"""Resource methods bound to an AgentSandbox client by its constructor."""\n'
-        "from __future__ import annotations\n\nfrom logging import Logger\nfrom typing import Any, Dict, List, Literal, Optional, Union\n"
+        "from __future__ import annotations\n\nfrom logging import Logger\nfrom typing import Any, Dict, List, Optional, Union\n"
         "from typing_extensions import Self\n\nfrom ._common import UNSET, UnsetType\n"
         "from ._control import invoke, invoke_async, paginator\n"
         "from ._pagination import AsyncCloudPaginator, CloudPaginator\n"

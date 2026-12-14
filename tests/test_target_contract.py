@@ -76,6 +76,8 @@ def test_public_signature_wire_bindings_and_requiredness(path, verb, operation, 
         for wire in branch.get("properties", {}):
             always_required = all(wire in b.get("required", []) for b in branches)
             expected[python_name(wire)] = ("body", wire, always_required)
+    if action in ("GetMetricData", "GetResourceUsage"):
+        expected["qos"] = expected["sandbox_plan"]
     transport = OPERATIONS[action]
     assert (transport["path"], transport["method"]) == (path, verb.upper())
     assert {name: (loc, wire, required) for name, (loc, wire, _, required) in

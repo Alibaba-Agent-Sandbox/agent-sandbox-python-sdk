@@ -39,7 +39,7 @@ def client_stub(classes, runtime_source):
             models.update(n.id for n in ast.walk(annotation) if isinstance(n, ast.Name) and n.id not in basic)
     lines = [
         "from logging import Logger",
-        "from typing import Any, Coroutine, Dict, Generic, List, Literal, Optional, Protocol, TypeVar, Union, overload",
+        "from typing import Any, Coroutine, Dict, Generic, List, Optional, Protocol, TypeVar, Union, overload",
         "from typing_extensions import Self",
         "from alibabacloud_credentials.client import Client as CredentialClient  # type: ignore[import-untyped]",
         "from . import _resources as resources",
@@ -51,11 +51,16 @@ def client_stub(classes, runtime_source):
         ")",
         "from ._pagination import AsyncCloudPaginator, CloudPaginator",
         "from ._recipe import TemplateBuilder",
+    ]
+    lines += [
         "", "_R = TypeVar('_R', covariant=True)",
         "_ResourceCall = TypeVar('_ResourceCall', covariant=True)",
         "_HandleCall = TypeVar('_HandleCall', covariant=True)", "",
         "class _Handle:",
-        "    def __init__(" + _constructor_arguments(next(n for n in nodes["_SandboxHandle"].body if getattr(n, "name", None) == "__init__")) + ") -> None: ...",
+        *(f"    def {n.name}({_constructor_arguments(n)}) -> {ast.unparse(n.returns)}: ..."
+          for n in nodes["_SandboxHandle"].body if isinstance(n, ast.FunctionDef) and n.name in {"__init__", "with_options"}),
+    ]
+    lines += [
         "", "class _BoundOperation(Generic[_ResourceCall, _HandleCall]):",
         "    @overload",
         "    def __get__(self, instance: None, owner: type[_Handle], /) -> _ResourceCall: ...",
@@ -90,19 +95,19 @@ def client_stub(classes, runtime_source):
                 args = _args(method).replace("self,", "cls,", 1)
                 lines += ["    @classmethod", f"    {'async ' if async_call else ''}def {method.name}({args}) -> {result}: ..."]
 
-    lines.extend(["", "class _Template(TemplateBuilder, resources.Template): ...",
-                  "class _AsyncTemplate(TemplateBuilder, resources.AsyncTemplate): ...",
-                  "", "class AgentSandbox:"])
+    for template, resource in (("_Template", "Template"), ("_AsyncTemplate", "AsyncTemplate")):
+        lines.extend(["", f"class {template}(TemplateBuilder, resources.{resource}): ..."])
+    lines.extend(["", "class AgentSandbox:"])
     for node in nodes["AgentSandbox"].body:
         if isinstance(node, ast.AnnAssign) and not node.target.id.startswith("_"):
             lines.append("    " + ast.unparse(node))
-        if isinstance(node, ast.FunctionDef) and node.name == "__init__":
-            lines.append(f"    def __init__({_constructor_arguments(node)}) -> None: ...")
+        if isinstance(node, ast.FunctionDef) and node.name in {"__init__", "with_options"}:
+            lines.append(f"    def {node.name}({_constructor_arguments(node)}) -> {ast.unparse(node.returns)}: ...")
     return "\n".join(lines) + "\n"
 
 
 def init_stub(source):
-    """Expose the package's public imports to type checkers."""
+    """Mirror the package’s public exports in its type stub."""
     module = ast.parse(source)
     exports = next(ast.literal_eval(n.value) for n in module.body if isinstance(n, ast.Assign)
                    and any(isinstance(t, ast.Name) and t.id == "__all__" for t in n.targets))
