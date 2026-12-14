@@ -27,7 +27,9 @@ python -c "import agent_sandbox_sdk; print(agent_sandbox_sdk.__version__)"
 
 示例默认使用杭州，其他地域请设置对应的 POP 端点 `SANDBOX_ENDPOINT`。将该地域的 Team ID 设为 `SANDBOX_TEAM_ID`。示例默认使用 `base`。如要使用自己的模板，将该 Team 中已就绪且包含 Python 3 的 Linux 模板 ID 设为 `SANDBOX_TEMPLATE_ID`。[用 Python 创建模板](https://github.com/Alibaba-Agent-Sandbox/agent-sandbox-python-sdk/blob/main/docs/template.md#templatecreate) · [控制台创建模板](https://help.aliyun.com/zh/agent-sandbox/console-management-custom-templates)
 
-已有 Team API Key 时，将其设为 `SANDBOX_API_KEY`。也可以配置有权查询并读取该 Team 唯一有效 Key 的 RAM 身份。将代码保存为 `hello_sandbox.py`，运行 `python hello_sandbox.py`。[凭据与权限](https://github.com/Alibaba-Agent-Sandbox/agent-sandbox-python-sdk/blob/main/docs/configuration.md)
+已有 Team API Key 时，将其设为 `SANDBOX_API_KEY`。也可以配置有权查询并读取该 Team 唯一有效 Key 的 RAM 身份。如已在应用中取得 AK/SK，可[构造凭据并传入 `credential=cred`](https://github.com/Alibaba-Agent-Sandbox/agent-sandbox-python-sdk/blob/main/docs/configuration.md#配置-ram-凭据)，无需设置凭据环境变量。
+
+将代码保存为 `hello_sandbox.py`，运行 `python hello_sandbox.py`。
 
 ```python
 import os

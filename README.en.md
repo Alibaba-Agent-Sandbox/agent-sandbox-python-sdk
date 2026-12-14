@@ -27,7 +27,9 @@ The last command prints the installed version, `0.0.1rc0`.
 
 Set `SANDBOX_TEAM_ID` to your team ID. The example defaults to Hangzhou. Set `SANDBOX_ENDPOINT` to the regional POP endpoint to change regions. The example uses `base` by default. To use your own template, set `SANDBOX_TEMPLATE_ID` to the ID of a ready Linux template in your team that includes Python 3. [Create a template in Python (Chinese)](https://github.com/Alibaba-Agent-Sandbox/agent-sandbox-python-sdk/blob/main/docs/template.md#templatecreate) · [Console instructions](https://help.aliyun.com/en/agent-sandbox/console-management-custom-templates)
 
-Set `SANDBOX_API_KEY` if you already have a team API key. You can also use a RAM identity with permission to find and retrieve the team's single active, unexpired key. Save the code as `hello_sandbox.py` and run `python hello_sandbox.py`. [Credentials and permissions (Chinese)](https://github.com/Alibaba-Agent-Sandbox/agent-sandbox-python-sdk/blob/main/docs/configuration.md)
+If you have a Team API key, set `SANDBOX_API_KEY` to its value. You can also use a RAM identity with permission to find and read the team's only active, unexpired key. If your app already has an AccessKey pair, [create a credential and pass `credential=cred` (Chinese)](https://github.com/Alibaba-Agent-Sandbox/agent-sandbox-python-sdk/blob/main/docs/configuration.md#配置-ram-凭据) without setting credential environment variables.
+
+Save the code as `hello_sandbox.py` and run `python hello_sandbox.py`.
 
 ```python
 import os

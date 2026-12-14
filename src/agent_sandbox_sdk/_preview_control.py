@@ -66,13 +66,12 @@ def _sandbox_fields(data, meta, *, expected_id, team, connection=False, require_
     for old, new in (("memoryMB", "memorySize"), ("diskSizeMB", "diskSize")):
         if data.get(old) is None:
             continue
-        mib = data[old]
-        if type(mib) is not int or mib < 0:
+        size = data[old]
+        if type(size) is not int or size < 0:
             raise CloudResponseContractError("$." + old, meta)
-        # E2B declares MiB, while the public model accepts integral MB only.
-        megabytes, remainder = divmod(mib * 1_048_576, 1_000_000)
-        if not remainder and megabytes < 2**31:
-            result[new] = megabytes
+        # The hosted gateway and POP report the same allocation in MB.
+        if size < 2**31:
+            result[new] = size
 
     if not connection and "volumeMounts" in data:
         mounts = data["volumeMounts"]
@@ -272,7 +271,7 @@ def _request(action, path, query, body):
 class CurrentSandboxApi:
     def __init__(self, owner, pop_endpoint, endpoint, api_key, team_id, create_if_missing):
         cloud = _endpoint_url(pop_endpoint)
-        match = re.fullmatch(r"sandbox\.([a-z0-9-]+)\.aliyuncs\.com", cloud.host)
+        match = re.fullmatch(r"sandbox(?:-vpc)?\.([a-z0-9-]+)\.aliyuncs\.com", cloud.host)
         self._connection_defaults = owner._connection_defaults
         self._transport = owner._transport
         self._owner = owner
@@ -281,8 +280,9 @@ class CurrentSandboxApi:
         if self.endpoint is not None and self.endpoint.scheme == "https" and self.endpoint.port is None:
             if self.endpoint.host.startswith("api."):
                 identified = _REGIONAL_DOMAIN.fullmatch(self.endpoint.host.removeprefix("api."))
-                self._region = identified[1].removesuffix("-vpc") if identified else None
-        if match and self._region is not None and match[1].removesuffix("-vpc") != self._region:
+                self._region = identified[1] if identified else None
+        if (match and cloud.scheme == "https" and cloud.port is None and self._region is not None
+                and match[1].removesuffix("-vpc") != self._region.removesuffix("-vpc")):
             raise ValueError("official POP and Sandbox endpoints must use the same region")
         if (api_key is None) != (team_id is None):
             raise ValueError("api_key and api_key_team_id must be configured together")
@@ -305,7 +305,8 @@ class CurrentSandboxApi:
             return None
         issued = _REGIONAL_DOMAIN.fullmatch(domain)
         same_custom = self._region is None and self.endpoint.scheme == "https" and self.endpoint.host == "api." + domain
-        if (issued and issued[1].removesuffix("-vpc") == self._region) or same_custom:
+        # A private gateway must not implicitly select a public instance route.
+        if (issued and self._region in (issued[1], issued[1].removesuffix("-vpc"))) or same_custom:
             return f"https://49983-{sandbox.sandbox_id}.{domain}"
         return None
 

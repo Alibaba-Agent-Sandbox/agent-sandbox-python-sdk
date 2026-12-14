@@ -304,7 +304,8 @@ class _DataMethods(Generic[_Native]):
             raise ValueError("connection contains an invalid sandbox_id")
         domain = sandbox.domain if _header_text(sandbox.domain) else ""
         port_route_confirmed = _check_routing(origin, direct, sandbox_id, domain)
-        if _INSTANCE_ID.fullmatch(sandbox_id) and _header_text(domain) and _REGIONAL_DOMAIN.fullmatch(domain.lower()):
+        # A regional domain alone must not restore a route rejected by the control gateway.
+        if origin and _INSTANCE_ID.fullmatch(sandbox_id) and _REGIONAL_DOMAIN.fullmatch(domain.lower()):
             port_route_confirmed = True
         missing = tuple(
             key for key, available in (

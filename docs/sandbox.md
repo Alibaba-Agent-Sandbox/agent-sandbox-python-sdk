@@ -151,8 +151,8 @@ finally:
 | `s.created_at` | `str` | 始终为 `UNSET` | 创建时间。 |
 | `s.updated_at` | `str` | 始终为 `UNSET` | 最后更新时间。 |
 | `s.cpu` | `int`（类型注解为 `float`） | 可缺 | 分配的 vCPU 核数。 |
-| `s.memory_size` | `int` | 原值可精确换算为 32 位整数 MB 时返回 | 内存容量，单位 MB。 |
-| `s.disk_size` | `int` | 原值可精确换算为 32 位整数 MB 时返回 | 磁盘容量，单位 MB。 |
+| `s.memory_size` | `int` | 可缺 | 内存容量，单位 MB。 |
+| `s.disk_size` | `int` | 可缺 | 磁盘容量，单位 MB。 |
 | `s.metadata` | `dict[str, str]` | 可缺 | 自定义元数据，键和值均为字符串。 |
 | `s.network` | `SandboxNetworkInfo` | 可缺 | 实例网络设置。 |
 | `s.network.allow_public_traffic` | `bool` | 可缺 | 是否允许匿名访问实例的公网业务端口。 |
@@ -175,7 +175,7 @@ finally:
 | `s.domain` | `str` | 必返 | 实例流量入口的基础域名。 |
 | `s.access_token` | `str` | 启用 envd 认证时必返 | 用于命令、文件与终端服务的实例令牌。 |
 | `s.traffic_access_token` | `str` | 可缺 | 用于受保护业务端口的流量令牌。 |
-| `s.extra_fields` | `dict[str, Any]` | 必返 | 含服务版本 `envdVersion`，也可含 `accountID`、`userID`、`secure`、`clientID`、`alias`、`memoryMB`、`diskSizeMB`。容量原值单位为 MiB。 |
+| `s.extra_fields` | `dict[str, Any]` | 必返 | 含服务版本 `envdVersion`，也可含 `accountID`、`userID`、`secure`、`clientID`、`alias`、`memoryMB`、`diskSizeMB`。 |
 
 如果创建返回 HTTP 201，但 SDK 无法建立数据连接（例如服务返回的 envd 版本无法解析），捕获 `CloudResponseContractError`。通过 `exc.request_id` 查本次请求 ID，`getattr(exc, "sandbox_id", None)` 取已确认的实例 ID，`getattr(exc, "template_id", None)` 取回包中的模板标识，可能是别名或空字符串。先用实例 ID 调用 `client.Sandbox.get_info` 核对，再决定重连或释放。没有实例 ID 时，先在同一 Team 的实例列表中核对创建时间和自定义元数据，避免重复创建。
 
@@ -270,8 +270,8 @@ print({"sandbox_id": sb.sandbox_id, "template_id": sb.result.sandbox.template_id
 | `item.created_at` | `str` | POP 返回时可读 | 创建时间。 |
 | `item.updated_at` | `str` | POP 返回时可读 | 最后更新时间。 |
 | `item.cpu` | `int`（类型注解为 `float`） | 可缺 | 分配的 vCPU 核数。 |
-| `item.memory_size` | `int` | 可缺 | POP 的内存容量以 MB 为单位。实例网关的 MiB 值可精确换算为 32 位整数 MB 时才返回。 |
-| `item.disk_size` | `int` | 可缺 | POP 的磁盘容量以 MB 为单位。实例网关的 MiB 值可精确换算为 32 位整数 MB 时才返回。 |
+| `item.memory_size` | `int` | 可缺 | 内存容量，单位 MB。 |
+| `item.disk_size` | `int` | 可缺 | 磁盘容量，单位 MB。 |
 | `item.metadata` | `dict[str, str]` | 可缺 | 自定义元数据，键和值均为字符串。 |
 | `item.volume_mounts` | `list[SandboxVolumeMountInfo]` | 可缺 | 实例当前挂载的卷。服务省略时为 `UNSET`，返回空数组时为 `[]`。 |
 | `item.volume_mounts[i].name` | `str` | 每项必返 | 卷名称。 |
@@ -296,7 +296,7 @@ print({"sandbox_id": sb.sandbox_id, "template_id": sb.result.sandbox.template_id
 | `item.timeout` | `int` | POP 返回时可读 | 实例总超时时长，单位秒。 |
 | `item.idle_timeout` | `int` | POP 返回时可读 | 空闲超时，单位秒。 |
 | `item.paused_retention` | `int` | POP 返回时可读 | 暂停后的保留时长，单位秒。 |
-| `item.extra_fields` | `dict[str, Any]` | 必返 | 按服务回包保留 `accountID`、`userID`、`sandboxIdleTimeoutInSeconds`、`secure`、`clientID`、`alias`、`envdVersion`、`memoryMB`、`diskSizeMB`。实例网关的容量原值单位为 MiB。POP 还可能返回 `teamName`、`resourceGroupID` 和 `autoPause`。 |
+| `item.extra_fields` | `dict[str, Any]` | 必返 | 按服务回包保留 `accountID`、`userID`、`sandboxIdleTimeoutInSeconds`、`secure`、`clientID`、`alias`、`envdVersion`、`memoryMB`、`diskSizeMB`。POP 还可能返回 `teamName`、`resourceGroupID` 和 `autoPause`。 |
 
 本页的条目和嵌套对象也可读取 `api_metadata`（同一页的响应信息）和 `extra_fields`（附加字段）。
 
@@ -326,7 +326,7 @@ print([{"sandbox_id": s.sandbox_id, "state": s.state} for s in items])
 | `request_timeout` | `float / None` | 非必填 | 本次请求的超时秒数 |
 | `api_headers` | `dict[str, str] / None` | 非必填 | 附加请求头 |
 
-**出参**　`SandboxInfo`。例如，实例网关返回 2048 MiB 时，无法精确换算为整数 MB。`info.memory_size` 为 `UNSET`，可用 `info.extra_fields["memoryMB"]` 读取原值。
+**出参**　`SandboxInfo`。例如，实例网关返回 `memoryMB=2048` 时，`info.memory_size` 为 `2048`。服务未返回容量时，对应字段为 `UNSET`。
 
 <a id="sandbox-详情与分页结果"></a>
 <a id="preview-control-sandbox-info"></a>
@@ -345,8 +345,8 @@ print([{"sandbox_id": s.sandbox_id, "state": s.state} for s in items])
 | `info.created_at` | `str` | 始终为 `UNSET` | 创建时间。 |
 | `info.updated_at` | `str` | 始终为 `UNSET` | 最后更新时间。 |
 | `info.cpu` | `int`（类型注解为 `float`） | 可缺 | 分配的 vCPU 核数。 |
-| `info.memory_size` | `int` | 原值可精确换算为 32 位整数 MB 时返回 | 内存容量，单位 MB。 |
-| `info.disk_size` | `int` | 原值可精确换算为 32 位整数 MB 时返回 | 磁盘容量，单位 MB。 |
+| `info.memory_size` | `int` | 可缺 | 内存容量，单位 MB。 |
+| `info.disk_size` | `int` | 可缺 | 磁盘容量，单位 MB。 |
 | `info.metadata` | `dict[str, str]` | 可缺 | 自定义元数据，键和值均为字符串。 |
 | `info.volume_mounts` | `list[SandboxVolumeMountInfo]` | 可缺 | 实例当前挂载的卷。服务省略时为 `UNSET`，返回空数组时为 `[]`。 |
 | `info.volume_mounts[i].name` | `str` | 每项必返 | 卷名称。 |
@@ -375,7 +375,7 @@ print([{"sandbox_id": s.sandbox_id, "state": s.state} for s in items])
 | `info.network.egress_proxy.address` | `str / None` | 可缺 | 回包中的代理地址。 |
 | `info.network.egress_proxy.username` | `str / None` | 可缺 | 回包中的代理用户名。 |
 | `info.extra_fields["envdAccessToken"]` | `str` | 可缺 | 服务实际返回的该实例 envd 令牌 |
-| `info.extra_fields` | `dict[str, Any]` | 必返 | 按服务回包保留 `accountID`、`userID`、`sandboxIdleTimeoutInSeconds`、`secure`、`clientID`、`alias`、`envdVersion`、`memoryMB`、`diskSizeMB`。容量原值单位为 MiB。 |
+| `info.extra_fields` | `dict[str, Any]` | 必返 | 按服务回包保留 `accountID`、`userID`、`sandboxIdleTimeoutInSeconds`、`secure`、`clientID`、`alias`、`envdVersion`、`memoryMB`、`diskSizeMB`。 |
 
 **按实例 ID 查询**
 
@@ -397,7 +397,7 @@ print(type(info).__name__, {
 **实际输出**
 
 ```text
-SandboxInfo {'state': 'running', 'cpu': 2, 'memory_size': UNSET, 'disk_size': UNSET, 'same_id': True}
+SandboxInfo {'state': 'running', 'cpu': 2, 'memory_size': 2048, 'disk_size': 15360, 'same_id': True}
 ```
 
 **在已连接的实例上查询**
@@ -412,7 +412,7 @@ print({"response_type": type(info).__name__,
 **实际输出**
 
 ```text
-{'response_type': 'SandboxInfo', 'state': 'running', 'cpu': 2, 'memory_size': UNSET, 'disk_size': UNSET, 'team_id': UNSET}
+{'response_type': 'SandboxInfo', 'state': 'running', 'cpu': 2, 'memory_size': 2048, 'disk_size': 15360, 'team_id': UNSET}
 ```
 
 ### `Sandbox.update`
@@ -666,8 +666,8 @@ print(result)
 | `s.created_at` | `str` | 始终为 `UNSET` | 创建时间。 |
 | `s.updated_at` | `str` | 始终为 `UNSET` | 最后更新时间。 |
 | `s.cpu` | `int`（类型注解为 `float`） | 可缺 | 分配的 vCPU 核数。 |
-| `s.memory_size` | `int` | 原值可精确换算为 32 位整数 MB 时返回 | 内存容量，单位 MB。 |
-| `s.disk_size` | `int` | 原值可精确换算为 32 位整数 MB 时返回 | 磁盘容量，单位 MB。 |
+| `s.memory_size` | `int` | 可缺 | 内存容量，单位 MB。 |
+| `s.disk_size` | `int` | 可缺 | 磁盘容量，单位 MB。 |
 | `s.metadata` | `dict[str, str]` | 可缺 | 自定义元数据，键和值均为字符串。 |
 | `s.network` | `SandboxNetworkInfo` | 可缺 | 实例网络设置。 |
 | `s.network.allow_public_traffic` | `bool` | 可缺 | 是否允许匿名访问实例的公网业务端口。 |
@@ -690,7 +690,7 @@ print(result)
 | `s.domain` | `str` | 必返 | 实例流量入口的基础域名。 |
 | `s.access_token` | `str` | 启用 envd 认证时必返 | 用于命令、文件与终端服务的实例令牌。 |
 | `s.traffic_access_token` | `str` | 可缺 | 用于受保护业务端口的流量令牌。 |
-| `s.extra_fields` | `dict[str, Any]` | 必返 | 含服务版本 `envdVersion`，也可含 `accountID`、`userID`、`secure`、`clientID`、`alias`、`memoryMB`、`diskSizeMB`。容量原值单位为 MiB。 |
+| `s.extra_fields` | `dict[str, Any]` | 必返 | 含服务版本 `envdVersion`，也可含 `accountID`、`userID`、`secure`、`clientID`、`alias`、`memoryMB`、`diskSizeMB`。 |
 
 重连已知实例时，如果服务返回 HTTP 200 但 SDK 无法建立数据连接，从 `CloudResponseContractError` 的 `request_id` 和 `field_path` 读取请求 ID 和出错字段。用传给 `connect` 的原实例 ID 调用 [Sandbox.get_info](#sandboxget_info) 查询状态。
 

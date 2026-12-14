@@ -314,7 +314,7 @@ def test_template_pagination_returns_one_service_page_and_keeps_real_resume_toke
         response({"templates": [native_template("three")] }))
     listing = pages.list(team_id="team", max_results=2, resource_tags=[{"tag_key": "p"}])
     assert [(item.template_id, item.template_type) for item in run(listing.next_items())] == [
-        ("one", UNSET), ("two", UNSET)]
+        ("one", "default"), ("two", "default")]
     assert listing.next_token == "p+1"
     page = listing.last_result
     assert (page.code, page.message, page.request_id) == (None, None, "request")
@@ -404,11 +404,18 @@ def test_template_limits_reject_unrepresentable_options_before_io(session):
     assert wire.calls == []
 
 
+@pytest.mark.parametrize("value", [None, "future", ""])
+def test_invalid_template_type_is_not_defaulted(session, value):
+    templates, _ = session("Template", response(native_template(templateType=value)))
+    with pytest.raises(CloudResponseContractError):
+        run(templates.get_info("tpl", team_id="team"))
+
+
 def test_layer_create_uses_image_registry_and_build_network_without_ordinary_generation(session):
     templates, wire = session("Template", response({"templateID": "layer1"}))
     item = run(templates.create("lib", team_id="team", template_type="layer",
                                runtime_config=None, build_config={"image": "r/lib"})).template
-    assert item.template_id == "layer1"
+    assert item.template_id == "layer1" and item.template_type is UNSET
     assert wire.calls[0][3] == {"name": "lib", "teamID": "team", "templateType": "layer",
                                 "runtimeConfig": {"sandboxConfig": {"image": "r/lib"}}}
 
@@ -562,20 +569,21 @@ def test_physical_template_requests_and_sparse_first_generation_receipts(session
     made = run(tpl.create("plain", runtime_config={"sandbox_config": {"generation": 1}},
                           build_config={"image": "r/image", "envd_inject": {"enabled": False}},
                           resource_tags=[{"tag_key": "abx-profile-set", "tag_value": "customer"}]))
-    assert made.template.template_id == "id"
+    assert made.template.template_id == "id" and made.template.template_type is UNSET
     assert wire.calls[-1] == ("CreateTemplate", {}, {}, {"name": "plain",
         "resourceTags": [{"key": "abx-profile-set", "value": "customer"}],
         "runtimeConfig": {"sandboxConfig": {"generation": 1, "image": "r/image"}},
         "buildConfig": {"envdInject": {"enabled": False}}})
-    run(tpl.update("id", team_id="team", physical_only=True, qos="pro",
-                   runtime_config={"allowed_vpcs": None, "sandbox_config": {"generation": 2}}))
+    updated = run(tpl.update("id", team_id="team", physical_only=True, qos="pro",
+                             runtime_config={"allowed_vpcs": None, "sandbox_config": {"generation": 2}}))
+    assert updated.template.template_type is UNSET
     run(tpl.delete("id", team_id="team", physical_only=True))
     assert [action for action, *_ in wire.calls] == ["CreateTemplate", "UpdateTemplate", "DeleteTemplate"]
     assert wire.calls[1][3] == {"plan":"pro", "runtimeConfig":{"vpcBindings":None, "sandboxConfig":{"generation":2}}}
     detail = run(tpl.get_info("tpl", team_id="team")).template
     listing = tpl.list(team_id="team")
     for item in (detail, *run(listing.next_items())):
-        assert item.template_type is UNSET and item.runtime_config.sandbox_config.generation == 1
+        assert item.template_type == "default" and item.runtime_config.sandbox_config.generation == 1
         assert item.build_config.envd_inject.enabled is False and item.build_config.copy.image == "r/destination"
         assert item.build_config.copy.registry_type == "acr" and item.status.state is UNSET
         assert item.resource_tags[0].tag_key == "abx-profile-set" and item.resource_tags[0].tag_value is UNSET
