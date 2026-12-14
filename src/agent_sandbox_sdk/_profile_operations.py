@@ -120,8 +120,11 @@ class _Context:
         read = action in ("GetTemplate", "ListTemplates")
         attempts = 3 if read and not active(self.client._connection_defaults).retries_explicit else 1
         deadline = self.deadline
-        if deadline is None and self.read_timeout is not None:
-            deadline = time.monotonic() + self.read_timeout
+        if attempts > 1 and self.timeout is None:
+            transport = self.client._transport
+            http = getattr(transport, "api_client", None)
+            window = http._retry_window(self.asynchronous) if http and http._matches(transport._endpoint) else self.read_timeout
+            deadline = time.monotonic() + window
         for attempt in range(attempts):
             try:
                 options = self.remaining(options)

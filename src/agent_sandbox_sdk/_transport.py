@@ -258,8 +258,7 @@ class Transport:
         if (timeout is not None or not active(self.connection_options).retries
                 or self.api_client is None or not self.api_client._matches(origin)):
             return None
-        limits = self.api_client._get(asynchronous).timeout.as_dict().values()
-        return min((limit for limit in limits if limit is not None), default=60.0)
+        return self.api_client._retry_window(asynchronous)
 
     def _direct_result(self, response, *, asynchronous=False):
         if self.api_client is not None and self.api_client._matches(response.request.url):
