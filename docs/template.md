@@ -1302,7 +1302,7 @@ log(LogEntry(timestamp=datetime.now(timezone.utc), level="warn", message="重试
 export AGENT_SANDBOX_TEMPLATE_PROFILES='[{"cpu":4,"memory_size":12288}]'
 ```
 
-变量值是 JSON 数组，每项填写 `cpu`（数值，单位核）和 `memory_size`（整数，单位 MB）。下面的示例用 1 核、2048 MB 创建模板，最终只有 1 核、2048 MB（默认）和 4 核、12288 MB 两档。设为 `[]` 只创建填写的默认档。未设置或空字符串时使用内置三档。更改变量只影响以后创建的模板。
+变量值是 JSON 数组，每项填写 `cpu`（数值，单位核）和 `memory_size`（有符号 32 位整数，单位 MB）。下面的示例用 1 核、2048 MB 创建模板，最终只有 1 核、2048 MB（默认）和 4 核、12288 MB 两档。设为 `[]` 只创建填写的默认档。未设置或空字符串时使用内置三档。更改变量只影响以后创建的模板。
 
 ### 创建模板
 
