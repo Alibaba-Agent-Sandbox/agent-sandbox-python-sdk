@@ -3,6 +3,7 @@ import asyncio
 from pathlib import Path
 from runpy import run_path
 import signal
+import time
 from types import SimpleNamespace
 
 import pytest
@@ -13,14 +14,51 @@ from agent_sandbox_sdk import CloudApiError
 probe = SimpleNamespace(**run_path(str(Path(__file__).with_name("extended.py"))))
 
 
-@pytest.mark.skipif(not hasattr(signal, "setitimer"), reason="POSIX live runner")
-def test_live_build_deadline_stops_waiting_and_restores_handler():
-    previous = signal.getsignal(signal.SIGALRM)
-    with pytest.raises(TimeoutError, match="live template build"):
-        with probe.build_deadline(0.01):
-            asyncio.run(asyncio.sleep(1))
-    assert signal.getsignal(signal.SIGALRM) == previous
-    assert signal.getitimer(signal.ITIMER_REAL) == (0, 0)
+@pytest.mark.parametrize("asynchronous", [False, True])
+def test_live_build_timeout_cleans_up_reserved_template(monkeypatch, asynchronous):
+    if not asynchronous and not hasattr(signal, "setitimer"):
+        pytest.skip("blocking deadline requires the POSIX live runner")
+    monkeypatch.setenv("SDK_ACCEPTANCE_TEMPLATE_IMAGE", "test-image")
+    deleted = []
+
+    class Template:
+        def __call__(self):
+            return self
+
+        def from_image(self, image):
+            return image
+
+        def exists(self, name, *, team_id):
+            return False
+
+        def build_in_background(self, *args, **kwargs):
+            async def wait():
+                try:
+                    await asyncio.sleep(2)
+                except asyncio.CancelledError as exc:
+                    exc.template_id = "reserved"
+                    raise
+
+            if asynchronous:
+                return wait()
+            try:
+                time.sleep(2)
+            except TimeoutError as exc:
+                exc.template_id = "reserved"
+                raise
+
+        def delete(self, tid, **kwargs):
+            deleted.append(tid)
+            return SimpleNamespace(api_metadata=SimpleNamespace(status_code=200, request_id="removed"))
+
+        def get_info(self, tid, **kwargs):
+            raise CloudApiError(status_code=404, code="TemplateNotFound")
+
+    with pytest.raises((TimeoutError, asyncio.TimeoutError)):
+        asyncio.run(probe.build(lambda _: Template(), "test", {}, timeout=0.05))
+    assert deleted == ["reserved"]
+    if hasattr(signal, "getitimer"):
+        assert signal.getitimer(signal.ITIMER_REAL) == (0, 0)
 
 
 def test_build_readiness_requires_ready_and_bounds_background_waits():

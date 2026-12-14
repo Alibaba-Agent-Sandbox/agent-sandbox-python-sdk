@@ -256,8 +256,8 @@ def build_ready(status, *, background):
 
 
 @contextmanager
-def build_deadline(seconds=240):
-    """Bound the live runner's blocking and async builds, leaving cleanup outside."""
+def build_deadline(seconds):
+    """Interrupt a blocking build in the POSIX live runner."""
     if not hasattr(signal, "setitimer"):
         yield
         return
@@ -274,7 +274,7 @@ def build_deadline(seconds=240):
         signal.signal(signal.SIGALRM, before)
 
 
-async def build(resource, team, result):
+async def build(resource, team, result, *, timeout=240):
     template = resource("Template")
     image = os.environ.get("SDK_ACCEPTANCE_TEMPLATE_IMAGE")
     if not image:
@@ -287,14 +287,22 @@ async def build(resource, team, result):
         assert not await resolve(template.exists(name, team_id=team))
         row = result[method] = {}
         tid = None
-        try:
+
+        async def create():
+            nonlocal tid
             try:
-                with build_deadline():
-                    created = await resolve(getattr(template, method)(template().from_image(image), name, team_id=team))
-                tid = created.template_id
-            except Exception as exc:
+                with build_deadline(timeout):
+                    pending = getattr(template, method)(template().from_image(image), name, team_id=team)
+                created = await resolve(pending)
+            except (Exception, asyncio.CancelledError) as exc:
+                # Capture the reservation before wait_for converts cancellation to TimeoutError.
                 tid = getattr(exc, "template_id", None)
                 raise
+            tid = created.template_id
+            return created
+
+        try:
+            created = await asyncio.wait_for(create(), timeout)
             receipt(created, 202)
             assert created.request_metadata.status_code == 202 and created.request_metadata.request_id
             assert tid and created.build_id and created.name == name
