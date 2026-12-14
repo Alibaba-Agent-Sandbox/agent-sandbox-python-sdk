@@ -200,6 +200,10 @@ class ApiClient:
         for client in clients:
             await client.aclose()
 
+    def _retry_window(self, asynchronous):
+        limits = self._get(asynchronous).timeout.as_dict().values()
+        return min((limit for limit in limits if limit is not None), default=60.0)
+
     def _matches(self, url: httpx.URL) -> bool:
         return (url.scheme, url.host, url.port) == (self._origin.scheme, self._origin.host, self._origin.port)
 

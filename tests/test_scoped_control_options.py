@@ -382,3 +382,29 @@ def test_explicit_default_data_origin_precedence_and_instance_tokens(asynchronou
         assert all(path == "/health" and headers["X-Access-Token"] == "token-" + headers["E2B-Sandbox-ID"]
                    and headers.get("X-API-Key") is None for _, path, headers in a + b)
         assert all(headers["X-API-Key"] == "team-key" and headers.get("X-Access-Token") is None for _, _, headers in calls)
+
+
+@pytest.mark.parametrize("asynchronous", [False, True], ids=["sync", "async"])
+@pytest.mark.parametrize("operation", ["get_info", "list"])
+def test_default_template_retries_respect_injected_read_timeout(asynchronous, operation):
+    import httpx
+
+    def reply(method, path, headers, count):
+        if count == 1:
+            return 429, {"Retry-After": "1"}, {"code": "Busy", "message": "wait"}
+        return error_response()
+
+    with listener(reply) as (origin, calls):
+        http = ApiClient(ConnectionConfig(api_url=origin), timeout=httpx.Timeout(10, read=.25))
+        base = AgentSandbox(api_url=origin, credential=credential("user"), api_client=http)
+        family = base.AsyncTemplate if asynchronous else base.Template
+        try:
+            with pytest.raises(CloudApiError) as failure:
+                if operation == "list":
+                    run(family.list(team_id="team").next_items())
+                else:
+                    run(family.get_info("tpl", team_id="team"))
+            assert (failure.value.status_code, failure.value.request_id) == (429, "request-1")
+            assert len(calls) == 1
+        finally:
+            run(http.aclose()) if asynchronous else http.close()
