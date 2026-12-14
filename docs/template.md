@@ -291,7 +291,7 @@ TemplateGetResult {'template_id': '<template-id>', 'state': 'ready', 'memory_siz
 
 | 入参 | Python 类型 | 填写条件 | 含义和取值 |
 | --- | --- | --- | --- |
-| `name` | `str` | 必填 | Team 内唯一的模板名。多规格模板的名称以字母或数字开头，可含字母、数字、连字符和下划线。拼入规格后的云模板名最长 36 字符 |
+| `name` | `str` | 必填 | Team 内唯一的模板名。多规格模板需填写非空名称，服务按各档完整名称校验 |
 | `team_id` | `str` | 非必填 | 单次创建普通模板或 Layer 时可省略，由服务选择账号的默认 Team。创建多规格模板需指定 Team。创建需要 `sandbox:CreateTemplate`，多规格还需 `sandbox:ListTemplates`，清理已建档需 `sandbox:DeleteTemplate` |
 | `runtime_config` | `TemplateRuntimeConfig / None` | 非必填 | 普通模板同时传 CPU 和内存时，该规格为默认档。两项都省略或只填一项时，SDK 只提交一次创建请求，只发送已填的规格字段。Layer 可省略运行配置，也可显式提交代际、VPC 绑定等已填的字段 |
 | `runtime_config["cpu"]` | `int` 或 `float` | 非必填 | vCPU 核数。单次创建可指定 `0.1` 或 `2.5` 等数值，由服务决定可用规格。创建普通多规格模板时须填写正整核 |
@@ -302,8 +302,8 @@ TemplateGetResult {'template_id': '<template-id>', 'state': 'ready', 'memory_siz
 | `build_config["acr_instance_id"]` | `str` | 非必填 | 源 ACR 企业版实例 ID。创建时源类型为 `acree` 必填。SDK 原样提交显式传入的字符串，由服务校验实例 ID。 |
 | `build_config["copy"]` | `TemplateImageCopyConfig` | 非必填 | 镜像复制目标。目标镜像、仓库凭据、TLS 和网络均独立于源仓库。 |
 | `build_config["envd_inject"]["enabled"]` | `bool` | 必填 | 仅在填写 `envd_inject` 时必填。是否请求注入 envd，可显式传 `False` |
-| `resource_tags` | `list[CreateTemplateResourceTagsItem]` | 非必填 | 多规格模板最多 18 个自定义标签，`abx-profile-set`、`abx-profile-sizes` 为保留键 |
-| `template_type` | `'default' / 'layer'` | 非必填 | 默认 `"default"`，创建普通模板。传 `"layer"` 创建 Layer 模板，账号未开通 Layer 时返回 403 |
+| `resource_tags` | `list[CreateTemplateResourceTagsItem]` | 非必填 | 自定义资源标签。多规格模板保留 `abx-profile-set`、`abx-profile-sizes` 两个标签键 |
+| `template_type` | `str` | 非必填 | 省略或传 `"default"` 创建普通模板。传 `"layer"` 创建 Layer 模板，账号未开通 Layer 时返回 403。其他字符串原样提交，由服务判断是否支持。仅普通模板启用多规格和默认代际 |
 | `request_timeout` | `float / None` | 非必填 | 本次请求的超时秒数 |
 | `api_headers` | `dict[str, str] / None` | 非必填 | 附加请求头 |
 
@@ -1311,7 +1311,7 @@ for p in result.template.profiles:
 
 只填 CPU、只填内存或都不填时，SDK 只提交一次普通模板创建请求，只发送已填的规格字段。服务拒绝时返回原错误。要明确只建指定的一档，填齐 CPU 和内存，并将 `AGENT_SANDBOX_TEMPLATE_PROFILES` 设为 `[]`。Layer 模板单独创建。
 
-使用上面的自定义清单时，控制台显示 `abx_reports_1_2048_d`（默认档）和 `abx_reports_4_12288`。公开名称以英文字母或数字开头，可包含英文字母、数字、连字符和下划线。控制台中每档的完整名称最长 36 个字符。SDK 自动写入两个资源标签。`abx-profile-set` 标识同一次创建的模板，`abx-profile-sizes` 记录创建时的规格。你还可以填写 18 个自己的标签。规格按 `1x2048.4x12288` 的格式写入标签，最长 128 个字符。
+使用上面的自定义清单时，控制台显示 `abx_reports_1_2048_d`（默认档）和 `abx_reports_4_12288`。SDK 为每档添加两个资源标签。`abx-profile-set` 标识同一次创建的模板，`abx-profile-sizes` 记录规格，例如 `1x2048.4x12288`。服务按各档的完整云模板名和全部标签校验名称、标签数量及长度。
 
 杭州实际返回的规格和 ID 如下。示例用 `<T1>`、`<T2>` 代替本次创建的模板 ID。
 
@@ -1355,7 +1355,7 @@ SDK 核对传入 ID 对应的档、默认档和所选档。默认档或所选档
 | 查询各档 | `client.Template.get_info(template_id, team_id=team_id).template.profiles`。可传该模板任一档的 ID。返回的 `template.template_id` 是创建时填写的默认档 ID；`profiles[i].template_id` 是第 i 档自己的 ID。某档构建状态为 `error` 时，查询仍成功返回该状态；创建时声明的某档查不到时，查询抛出 `TemplateOperationError` |
 | 列出模板 | `pages = client.Template.list(team_id=team_id)`，用 `pages.next_items()` 读一页。多规格模板按默认档显示一行。`prefix` 按公开名称的前缀匹配，区分大小写。省略或传空字符串时保留符合其他筛选条件的所有模板。带用户标签筛选时，各档都须可见并匹配。`max_results` 限制服务每页读取的模板数。合并后，三页可能分别有 10、5、8 个模板，也可能出现空页。`pages.has_next` 为 `True` 时继续读取 |
 | 更新配置 | `client.Template.update(template_id, team_id=team_id, build_config={"image": image})` 更新各档的镜像。按规格清单创建的模板保留各档原有的 CPU 和内存，包括用 `[]` 创建的默认档。普通单规格模板可以修改 CPU 和内存 |
-| 筛选实例 | `client.Sandbox.list(team_id=team_id, template_id=template_id).next_items()` 返回从该模板直接启动的实例，固定规格和多规格均可筛选。缺少某档的真实 ID 时，取页抛出 `TemplateOperationError`。每次读取一页。当前页可为空，`pages.has_next` 仍可为 `True`。列表按各档真实 ID 匹配，省略规格直接启动的实例也能命中 |
+| 筛选实例 | `pages = client.Sandbox.list(team_id=team_id, template_id=template_id)` 可传多规格模板任一档的 ID。按多规格聚合时只列出从各档直接启动的实例，排除快照恢复的实例。缺少某档的 ID 时，取页抛出 `TemplateOperationError`。按普通或历史模板 ID 查询，或同时传 `template_id` 和 `template_name` 时，按物理模板查询，保留服务返回的全部实例。`pages.next_items()` 返回空页时，若 `pages.has_next` 为 `True` 则继续读取 |
 | 删除模板 | `client.Template.delete(template_id, team_id=team_id)`。单规格只删传入的 ID。多规格可传其中任一档的 ID，SDK 删除同一次创建的各档，默认档最后删。传入的 ID 不存在或无权读取时，直接抛出查询错误 |
 
 例如，`prefix="rep"` 可以匹配公开名称 `reports`，`"Rep"` 不匹配。SDK 先按 `rep` 查询普通云模板，再按 `abx_rep` 查询受管云模板并还原公开名称。阶段切换时也可能返回空页。手动翻页须沿用同一个前缀和其他筛选条件。

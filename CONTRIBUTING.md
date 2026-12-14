@@ -8,6 +8,8 @@ Search the existing issues for the same behavior. For an SDK bug, include the so
 
 Start preview contributions on a topic branch from `main`. Put instructions for using the current SDK in `docs/` and design proposals in `.agents/design/`. Add a regression test for a behavior change and summarize checks in the pull request. Keep detailed run logs outside the checkout or as CI artifacts. [Design guide](.agents/design/AGENTS.md) · [Contributor instructions](AGENTS.md) · [Engineering records](.agents/README.md) · [Definition of done](.agents/definition-of-done.md)
 
+Follow the [API forwarding rules](AGENTS.md#keep-business-rules-in-the-api). For changes to validation, use a value outside the known examples and verify the actual request and response through the public method.
+
 Organize the user guide and method reference by the same tasks as the [Go SDK](https://github.com/Alibaba-Agent-Sandbox/agent-sandbox-go-sdk/blob/main/docs/README.md). Edit the corresponding resource page under `docs/` and link new tasks from the [guide index](docs/README.md). Document this language’s callable parameters, return types, error handling and examples. Label observed output with its source language when the distinction matters.
 
 Use `python scripts/check_user_guide_parity.py . /path/to/matching-go-sdk` to check the paired user guides against both public method sets. Use the same service version in both checkouts. Run `python scripts/check_user_guide_fields.py . /path/to/matching-go-sdk` to check control input and response tables and the Python data method parameters.

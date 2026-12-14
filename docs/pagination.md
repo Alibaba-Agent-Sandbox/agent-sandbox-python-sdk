@@ -10,7 +10,9 @@ Python 的 `list()` 返回分页器。用 `pages.next_items()` 读取首页及�
 
 ### 分页续读
 
-按多规格模板查询实例时，区域 POP 的一页可能只有其他模板的实例。此时当前页为空。只要 `pages.has_next` 仍为 `True`，就继续调用 `pages.next_items()`。如果已有按多规格 ID 查询时取得的实例网关游标，请从首页重新查询。
+查询实例时，同时传 `template_id` 和 `template_name` 会直接使用区域 POP 的游标。手动续页时保留这两个原始值。省略状态时，服务可能返回已终止的实例。
+
+汇总多规格模板时，区域 POP 的一页可能只有其他模板的实例。此时当前页为空。只要 `pages.has_next` 仍为 `True`，就继续调用 `pages.next_items()`。如果已有按多规格 ID 查询时取得的实例网关游标，请从首页重新查询。
 
 <a id="cloudpaginator-next_items"></a>
 
@@ -40,9 +42,9 @@ Python 的 `list()` 返回分页器。用 `pages.next_items()` 读取首页及�
 | 出参字段 | Python 类型 | 返回情况 | 含义 |
 | --- | --- | --- | --- |
 | `item.sandbox_id` | `str` | 必返 | 实例 ID。 |
-| `item.state` | `str` | 可缺 | 实例网关返回实例状态。原生 POP 省略该字段时为 `UNSET`。显式查询终态时可返回 `terminated`。 |
+| `item.state` | `str` | 可缺 | 实例网关返回实例状态。原生 POP 省略该字段时为 `UNSET`。终止状态为 `terminated`。 |
 | `item.team_id` | `str` | 可缺 | 实例所属的 Team ID。 |
-| `item.template_id` | `str` | 可缺 | 实例服务返回的模板标识。普通 POP 查询返回物理模板 ID，实例网关有时只返回模板名称。指定模板 ID 筛选并确认匹配后，返回所查模板的 ID（多规格时为默认档 ID）。 |
+| `item.template_id` | `str` | 可缺 | 服务返回的模板标识，实例网关有时只返回模板名称。汇总多规格模板时为默认档 ID。 |
 | `item.template_name` | `str` | 可缺 | 模板名称。 |
 | `item.snapshot_id` | `str` | 可缺 | 服务返回的源快照 ID。 |
 | `item.sandbox_domain` | `str / None` | 可缺 | 服务在该次实例回包中提供的域名。 |

@@ -12,7 +12,7 @@ import httpx
 from . import _models as models
 from . import _team_key_resources as resources
 from ._common import UNSET
-from ._control import CloudResponseContractError, _metadata, _service_error, _snake, preview_model
+from ._control import CloudResponseContractError, _int32, _metadata, _service_error, _snake, preview_model
 from ._data import _INSTANCE_ID, _REGIONAL_DOMAIN, _RouteConflict, _header_text
 from ._preview_keys import PreviewTeamKeys
 from ._connection_options import active, http_options, send_control, send_control_async
@@ -249,7 +249,7 @@ def _request(action, path, query, body):
     if action == "CreateSandbox":
         return "POST", suffix, {}, _create_body(body)
     if action == "AllocateSandboxL4Endpoint":
-        body["protocol"] = body.get("protocol", "tcp").lower()
+        body.setdefault("protocol", "tcp")
         return "POST", suffix + "/fc-l4-ip", {}, body
     if action == "GetSandbox":
         return "GET", suffix, {}, None
@@ -424,16 +424,14 @@ class CurrentSandboxApi:
         if action == "AllocateSandboxL4Endpoint":
             if status != 200:
                 raise CloudResponseContractError("$.status", meta)
-            if not isinstance(payload, dict) or not _header_text(payload.get("host")):
+            if not isinstance(payload, dict) or not isinstance(payload.get("host"), str):
                 raise CloudResponseContractError("$.host", meta)
-            port = payload.get("port")
-            if type(port) is not int or not 1 <= port <= 65535:
-                raise CloudResponseContractError("$.port", meta)
-            if type(payload.get("internalPort")) is not int or payload["internalPort"] != options["body"]["internalPort"]:
-                raise CloudResponseContractError("$.internalPort", meta)
-            if payload.get("protocol") != options["body"].get("protocol", "tcp").lower():
+            for field in ("port", "internalPort"):
+                if type(payload.get(field)) is not int or not _int32(payload[field]):
+                    raise CloudResponseContractError("$." + field, meta)
+            if not isinstance(payload.get("protocol"), str):
                 raise CloudResponseContractError("$.protocol", meta)
-            return models.L4EndpointInfo(api_metadata=meta, host=payload["host"], port=port,
+            return models.L4EndpointInfo(api_metadata=meta, host=payload["host"], port=payload["port"],
                                          internal_port=payload["internalPort"], protocol=payload["protocol"])
         if action in ("GetSandbox", "ListSandboxes"):
             if status != 200:

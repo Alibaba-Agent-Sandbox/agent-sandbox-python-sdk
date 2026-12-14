@@ -185,20 +185,25 @@ def test_invalid_profile_env_precedes_cloud_requests(cloud, monkeypatch, value):
     assert not cloud.reads and not cloud.writes
 
 
-def test_profile_size_tag_length_is_checked_before_any_request(cloud, monkeypatch):
+def test_profile_name_and_tag_limits_are_decided_by_pop(cloud, monkeypatch):
     templates, _ = cloud.make_client()
-    # The default "1x2048" plus these 17 distinct pairs fits the 128-character tag.
-    rows = [{"cpu": 2, "memory_size": mb} for mb in [*range(1024, 1038), *range(10240, 10243)]]
+    name = "_group.实验_" + "x" * 37 + "_1_2048_d"
+    rows = [{"cpu": 2, "memory_size": mb} for mb in range(1024, 1042)]
     monkeypatch.setenv("AGENT_SANDBOX_TEMPLATE_PROFILES", json.dumps(rows))
-    created = run(templates.create("boundary", **CREATE)).template
-    assert len(created.profiles) == 18
-    cloud.reads.clear()
-    cloud.writes.clear()
-    rows[0]["memory_size"] = 10300  # Now 129 characters.
-    monkeypatch.setenv("AGENT_SANDBOX_TEMPLATE_PROFILES", json.dumps(rows))
-    with pytest.raises(ValueError, match="128-character"):
-        run(templates.create("overlong", **CREATE))
-    assert not cloud.reads and not cloud.writes
+    tags = [{"tag_key": f"k{i}", "tag_value": "v"} for i in range(19)]
+    created = run(templates.create(name, resource_tags=tags, **CREATE)).template
+    raw = cloud.templates[created.template_id]
+    assert raw["name"] == f"abx_{name}_1_2048_d"
+    sent = {t["tagKey"]: t["tagValue"] for t in raw["resourceTags"]}
+    assert len(sent) == 21 and len(sent["abx-profile-sizes"]) > 128
+    read = run(templates.get_info(created.profiles[-1].template_id, **AUTH)).template
+    assert read.name == name and len(read.profiles) == 19 and len(read.resource_tags) == 19
+    assert [item.name for item in items(templates.list(**AUTH))] == [name]
+    cloud.errors["CreateTemplate", f"abx_{name}x_1_2048_d"] = (
+        400, {"x-acs-request-id": "rejected"}, {"code": "InvalidName"})
+    with pytest.raises(CloudApiError) as refusal:
+        run(templates.create(name + "x", resource_tags=tags, **CREATE))
+    assert (refusal.value.code, refusal.value.request_id) == ("InvalidName", "rejected")
 
 
 def test_empty_profile_array_creates_only_the_requested_default(cloud, monkeypatch):
@@ -675,7 +680,7 @@ def test_name_collision_missing_default_and_identity_conflict(cloud):
     assert [s.name for s in items(tpl.list(**AUTH))] == [foreign["name"]]
 
 
-def test_fixed_template_matches_physical_id_and_excludes_snapshots(cloud):
+def test_fixed_template_matches_physical_id_and_retains_snapshots(cloud):
     tpl, sb = cloud.make_client()
     default = run(tpl.create("base", build_config={"image": "base"}, **AUTH)).template.template_id
     cloud.templates[default]["runtimeConfig"].update(cpu=2, memorySize=2048)
@@ -691,7 +696,9 @@ def test_fixed_template_matches_physical_id_and_excludes_snapshots(cloud):
     cloud.instances["from-snapshot"] = {"sandboxID": "from-snapshot", "state": "running",
                                         "templateID": default, "snapshotID": "8e0e7b03-465d-447a-85c5-03f3793bb306"}
     assert not cloud.instances[actual.sandbox_id]["metadata"]
-    assert [s.sandbox_id for s in items(sb.list(template_id=default, metadata={}, **AUTH))] == [actual.sandbox_id, "id-source"]
+    rows = items(sb.list(template_id=default, metadata={}, **AUTH))
+    assert [s.sandbox_id for s in rows] == [actual.sandbox_id, "id-source", "from-snapshot"]
+    assert rows[-1].snapshot_id == cloud.instances["from-snapshot"]["snapshotID"]
     assert cloud.reads[-1][1]["templateID"] == default and not cloud.gateway_pages
 
 
@@ -1043,10 +1050,6 @@ def test_template_name_listing_binds_current_family_across_empty_pages(cloud):
     assert [s.sandbox_id for s in run(resumed.next_items())] == ["selected"]
     missing = sb.list(template_name="Family", **AUTH)
     assert run(missing.next_items()) == [] and missing.last_metadata.request_id == "sandbox-pop"
-    with pytest.raises(ValueError, match="only one"):
-        sb.list(template_id="some-id", template_name="family", **AUTH)
-    with pytest.raises(ValueError, match="nonempty"):
-        sb.list(template_name="", **AUTH)
     cloud.reads.clear()
     with pytest.raises(ValueError, match="api_key_team_id"):
         run(sb.list(team_id="different", metadata={"app": "x"}).next_items())

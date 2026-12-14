@@ -383,23 +383,37 @@ def test_current_l4_uses_team_key_and_validates_returned_endpoint(wire, asynchro
     wire.add(200, endpoint, **{"x-request-id": "req-1"})
     result = resolve(handle.allocate_l4_endpoint(internal_port=5900, protocol="TCP"))
     args_sent(wire.sent[-1], method="POST", path="/sandboxes/owned/fc-l4-ip",
-              json_value={"internalPort": 5900, "protocol": "tcp"})
+              json_value={"internalPort": 5900, "protocol": "TCP"})
     assert type(result) is models.L4EndpointInfo
     assert (result.host, result.port, result.internal_port, result.protocol) == (
         "172.16.0.10", 30442, 5900, "tcp")
     assert result.api_metadata.request_id == "req-1"
-    for key, wrong in (("host", ""), ("port", None), ("internalPort", 8080), ("protocol", "udp")):
-        wire.add(200, {**endpoint, key: wrong})
-        with pytest.raises(CloudResponseContractError, match=key):
+    wire.add(200, {**endpoint, "host": "测试.example", "port": 0, "internalPort": 8080, "protocol": "gateway-v2"})
+    result = resolve(handle.allocate_l4_endpoint(internal_port=5900, protocol="Future-V2"))
+    assert json.loads(wire.sent[-1].content)["protocol"] == "Future-V2"
+    assert (result.port, result.internal_port, result.protocol) == (0, 8080, "gateway-v2")
+    assert result.host == "测试.example"
+    for key, wrong in (("host", None), ("port", None), ("internalPort", "8080"), ("port", 2**31),
+                       ("internalPort", -(2**31)-1), ("protocol", None), ("protocol", 7)):
+        wire.add(200, {**endpoint, key: wrong}, **{"x-request-id": "malformed"})
+        with pytest.raises(CloudResponseContractError, match=key) as malformed:
             resolve(handle.allocate_l4_endpoint(internal_port=5900))
+        assert malformed.value.request_id == "malformed"
     wire.add(400, {"code": "InvalidPort"}, **{"x-request-id": "rejected"})
     with pytest.raises(CloudApiError) as rejected:
         resolve(handle.allocate_l4_endpoint(internal_port=49983, protocol=""))
     assert rejected.value.request_id == "rejected"
     assert json.loads(wire.sent[-1].content) == {"internalPort": 49983, "protocol": ""}
+    wire.add(400, {"code": "InvalidProtocol"}, **{"x-request-id": "unsupported-protocol"})
+    with pytest.raises(CloudApiError) as unsupported:
+        resolve(handle.allocate_l4_endpoint(internal_port=5900, protocol="Unknown"))
+    assert json.loads(wire.sent[-1].content)["protocol"] == "Unknown"
+    assert (unsupported.value.status_code, unsupported.value.code, unsupported.value.request_id) == (
+        400, "InvalidProtocol", "unsupported-protocol")
     wire.add(403, {"code": "Forbidden", "message": "missing allocation permission"})
     with pytest.raises(CloudApiError) as error:
         resolve(resource.allocate_l4_endpoint("owned", team_id=TEAM, internal_port=5900))
+    assert json.loads(wire.sent[-1].content)["protocol"] == "tcp"
     assert error.value.status_code == 403 and error.value.code == "Forbidden"
 
 
@@ -739,6 +753,18 @@ def test_sandbox_gateway_preserves_independent_selectors_options_and_receipts(wi
     args_sent(wire.sent[-1], method="POST", path="/sandboxes/owned/pause", json_value={"memory": False})
     assert exc.value.code == "Denied" and exc.value.request_id == "pause-denied"
     assert exc.value.details["authorizations"][0]["providerName"] == "delegate"
+
+
+@pytest.mark.parametrize("use_async", [False, True], ids=["sync", "async"])
+def test_gateway_evaluates_empty_mount_request(wire, use_async):
+    resource = client().AsyncSandbox if use_async else client().Sandbox
+    wire.add(400, {"code": "InvalidMounts"}, **{"x-request-id": "append-rejected"})
+    with pytest.raises(CloudApiError) as exc:
+        result = resource.append_mounts("owned", team_id=TEAM)
+        if use_async:
+            asyncio.run(result)
+    args_sent(wire.sent[-1], method="POST", path="/sandboxes/owned/fc-volume-mounts", json_value={})
+    assert (exc.value.status_code, exc.value.code, exc.value.request_id) == (400, "InvalidMounts", "append-rejected")
 
 
 @pytest.mark.parametrize("use_async", [False, True], ids=["sync", "async"])

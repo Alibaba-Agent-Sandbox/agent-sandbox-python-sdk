@@ -214,7 +214,7 @@ class ModelWriter:
             return self.component(shape["$ref"], output)
         if shape.get("nullable"):
             return union(self.type_for({k: v for k, v in shape.items() if k != "nullable"}, name, output), "None")
-        if "enum" in shape and (name.endswith("TemplateType") or name == "LifecycleOnTimeoutOptions"):
+        if "enum" in shape and name == "LifecycleOnTimeoutOptions":
             values = [repr(v) for v in shape["enum"] if v is not None]
             return union(*([f"Literal[{', '.join(values)}]"] if values else []),
                          *(["None"] if None in shape["enum"] else []))
@@ -372,6 +372,8 @@ def compile_sdk(contract):
     del original["PublicTemplate"]["properties"]["qos"]
     original["PublicTemplate"].pop("oneOf")
     original["PublicTemplate"]["properties"]["templateType"].pop("enum")
+    # Keep the Layer input distinct while allowing other types through to POP.
+    original["CreateDefaultTemplateInput"]["properties"]["templateType"] = {"type": "string", "not": {"const": "layer"}}
     # Both native template kinds accept the same source and build action fields.
     # Keep the published Python names for Layer registry and VPC dictionaries.
     build = original["CreateTemplateBuildConfig"]

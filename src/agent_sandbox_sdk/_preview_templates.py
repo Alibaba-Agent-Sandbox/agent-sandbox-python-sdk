@@ -23,7 +23,7 @@ def _tags(tags):
 
 def _write_body(action, public, team):
     create = action == "CreateTemplate"
-    layer = public.get("templateType") == "layer"
+    kind = public.get("templateType", "default")
     runtime_input = public.get("runtimeConfig") or {}
     other_overrides = {key: value for key, value in public.items() if key != "runtimeConfig"}
     if not create and (_has_null(other_overrides) or public.get("runtimeConfig", {}) is None
@@ -36,15 +36,15 @@ def _write_body(action, public, team):
             body["teamID"] = team
     if "qos" in public:
         body["plan"] = public["qos"]
-    if layer:
-        body["templateType"] = "layer"
+    if kind != "default":
+        body["templateType"] = kind
     if "resourceTags" in public:
         body["resourceTags"] = _tags(public["resourceTags"])
     runtime = {wire: runtime_input[key] for key, wire in _RUNTIME.items() if key in runtime_input}
     build = public.get("buildConfig", {})
     sandbox = {key: build[key] for key in (*_BUILD, "registryType", "acrInstanceId") if key in build}
     sandbox.update(runtime_input.get("sandboxConfig", {}))
-    if create and not layer:
+    if create and kind == "default":
         sandbox.setdefault("generation", 2)
     registry = build.get("registryConfig", {}).copy()
     network_key = "vpcConfig" if create else "networkConfig"

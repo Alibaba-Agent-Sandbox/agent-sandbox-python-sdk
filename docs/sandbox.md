@@ -201,13 +201,13 @@ print({"sandbox_id": sb.sandbox_id, "template_id": sb.result.sandbox.template_id
 | 入参 | Python 类型 | 填写条件 | 含义和取值 |
 | --- | --- | --- | --- |
 | `team_id` | `str` | 必填 | Team ID |
-| `template_id` | `str` | 非必填 | 固定规格模板 ID 或多规格模板任一档 ID，返回从该模板直接启动的可见实例。本页为空时仍可有下一页。多规格模板缺少成员 ID 时，取页抛出 `TemplateOperationError` |
-| `template_name` | `str` | 非必填 | 精确模板名，区分大小写。与 `template_id` 只选一项。普通云模板名通过 RAM 查询实例记录，模板已删除时仍可能查到历史实例。受管多规格模板也支持公开名。 |
+| `template_id` | `str` | 非必填 | 固定规格模板 ID 或多规格模板任一档 ID。汇总多规格模板时，缺少成员 ID 会抛出 `TemplateOperationError` |
+| `template_name` | `str` | 非必填 | 云模板名称，保留大小写。单独按名称查询时也可用多规格模板的公开名。 |
 | `resource_tags` | `list[ResourceTagOptions]` | 非必填 | 按云资源标签筛选。每项传 `tag_key` 和 `tag_value`（均为字符串）。可与状态、模板名或模板 ID 同传。本版无法同时按实例元数据和资源标签筛选。 |
 | `next_token` | `str / None` | 非必填 | 上一页的续页标记。查第一页时省略，显式空字符串按原值发送 |
 | `max_results` | `int` | 非必填 | 请求的每页条数，省略时 SDK 使用 `20`。可用范围由服务决定 |
 | `metadata` | `dict[str, str]` | 非必填 | 按实例元数据键值筛选。非空时不能与模板条件或非空资源标签同传。续页沿用相同条件 |
-| `state` | `list[str]` | 非必填 | 可用状态由服务决定。省略时实例网关按服务默认范围查询，区域 POP 查询 `running`、`paused`。查历史终态请显式传 `["terminated"]` |
+| `state` | `list[str]` | 非必填 | 省略时使用服务默认范围，区域 POP 可能返回已终止的实例。查历史终态请显式传 `["terminated"]` |
 | `order` | `str` | 非必填 | 请求的排序方向，如 `asc`、`desc`。杭州服务接受这个字段，实测没有改变结果顺序。 |
 | `started_after` | `datetime / str` | 非必填 | 起始时间。可传带时区的时间或 ISO 8601 字符串。未带时区的 `datetime` 按本机时区解释。杭州服务接受这个字段，实测仍返回指定时间以前的记录。 |
 | `request_timeout` | `float / None` | 非必填 | 本次请求的超时秒数 |
@@ -216,9 +216,10 @@ print({"sandbox_id": sb.sandbox_id, "template_id": sb.result.sandbox.template_id
 
 按模板或非空资源标签查询时，SDK 用 RAM 签名访问区域 POP。列表可能不含实例元数据。[按筛选条件选择凭据](configuration.md#配置-team-api-key)
 
-- 按 `template_id` 查询时，SDK 用 `GetTemplate` 识别多规格模板。普通模板以及详情返回 `404 TemplateNotFound` 的历史模板按原 ID 查询。读取权限不足时返回服务错误。
-- 按 `template_name` 查询时，云模板名精确匹配优先，已删除的同名模板也可能命中。首页为空且没有后续游标时，SDK 再查找可见的同名多规格模板。
-- 多规格模板按各档真实 ID 匹配当前页，返回默认档 ID 和公开名，排除快照恢复的实例。空页仍可能有下一页，完整遍历可能读取 Team 内所有符合其他条件的实例。见[分页续读](pagination.md)。
+- 同时传 `template_id` 和 `template_name` 时，请使用云端的物理模板 ID 和名称。SDK 将两项原样提交给区域 POP，由服务决定筛选结果，无需读取模板或汇总其他规格。
+- 只按非空 `template_id` 查询时，SDK 用 `GetTemplate` 识别多规格模板。普通模板以及详情返回 `404 TemplateNotFound` 的历史模板按原 ID 查询，保留服务返回的快照恢复记录。读取权限不足时返回服务错误。
+- 只按非空 `template_name` 查询时，云模板名精确匹配优先，已删除的同名模板也可能命中。首页为空且没有后续游标时，SDK 再查找可见的同名多规格模板。
+- 汇总多规格模板时，SDK 按各档真实 ID 匹配当前页，返回默认档 ID 和公开名，排除快照恢复的实例。空页仍可能有下一页，完整遍历可能读取 Team 内所有符合其他条件的实例。见[分页续读](pagination.md)。
 
 单独按 `metadata` 查询时，使用 Team Key。实例网关与区域 POP 没有同时按元数据和模板或资源标签筛选的接口。非空 `metadata` 与 `template_id`、`template_name` 或非空 `resource_tags` 同传时，SDK 在发请求前抛出 `PreviewUnsupportedError`。需要交集时，可用相同的 Team 和状态分别查完两组结果，按 `sandbox_id` 取交集。两次查询之间实例状态可能变化。
 
@@ -263,9 +264,9 @@ print({"sandbox_id": sb.sandbox_id, "template_id": sb.result.sandbox.template_id
 | 出参字段 | Python 类型 | 返回情况 | 含义 |
 | --- | --- | --- | --- |
 | `item.sandbox_id` | `str` | 必返 | 实例 ID。 |
-| `item.state` | `str` | 可缺 | 实例网关返回实例状态。原生 POP 省略该字段时为 `UNSET`。显式查询终态时可返回 `terminated`。 |
+| `item.state` | `str` | 可缺 | 实例网关返回实例状态。原生 POP 省略该字段时为 `UNSET`。终止状态为 `terminated`。 |
 | `item.team_id` | `str` | 可缺 | 实例所属的 Team ID。 |
-| `item.template_id` | `str` | 可缺 | 实例服务返回的模板标识。普通 POP 查询返回物理模板 ID，实例网关有时只返回模板名称。指定模板 ID 筛选并确认匹配后，返回所查模板的 ID（多规格时为默认档 ID）。 |
+| `item.template_id` | `str` | 可缺 | 服务返回的模板标识，实例网关有时只返回模板名称。汇总多规格模板时为默认档 ID。 |
 | `item.template_name` | `str` | 可缺 | 模板名称。 |
 | `item.snapshot_id` | `str` | 可缺 | 服务返回的源快照 ID。 |
 | `item.sandbox_domain` | `str / None` | 可缺 | 服务在该次实例回包中提供的域名。 |
@@ -536,7 +537,7 @@ print({"response_type": type(result).__name__,
 
 创建模板时用 `build_config={"install_storage_clients": True}` 安装存储客户端。给实例配置可访问目标 Bucket 的执行角色，启动实例后即可追加已注册的 OSS 卷。
 
-用 `sb.append_mounts(...)` 时省略实例和 Team ID，两者均由该句柄提供。每次只传本次新增的挂载。重复提交同一处挂载时可收到服务错误。OSS 的 `mount_points` 项含 `bucket_name`、`bucket_path`、`endpoint`、`mount_dir`、`read_only`。AgenticFS 可含 `user_id`、`group_id`，挂载点含 `server_addr`、`mount_dir`。AgenticBucket 的挂载点除桶和目录字段外还可填 `agentic_bucket`。JuiceFS 的 `envs` 保留 `BASE_URL` 等环境变量的原始拼写，挂载点包括 `volume_name`、`mount_dir`、`remote_dir`、`token`、`args`。字段是否适用取决于所选后端和实例权限。[阿里云追加挂载说明](https://help.aliyun.com/zh/agent-sandbox/append-mount-volume)
+用 `sb.append_mounts(...)` 时省略实例和 Team ID，两者均由该句柄提供。每次只传本次新增的挂载。省略两类挂载时会发送 `{}`，由服务判断是否接受。重复提交同一处挂载时可收到服务错误。OSS 的 `mount_points` 项含 `bucket_name`、`bucket_path`、`endpoint`、`mount_dir`、`read_only`。AgenticFS 可含 `user_id`、`group_id`，挂载点含 `server_addr`、`mount_dir`。AgenticBucket 的挂载点除桶和目录字段外还可填 `agentic_bucket`。JuiceFS 的 `envs` 保留 `BASE_URL` 等环境变量的原始拼写，挂载点包括 `volume_name`、`mount_dir`、`remote_dir`、`token`、`args`。字段是否适用取决于所选后端和实例权限。[阿里云追加挂载说明](https://help.aliyun.com/zh/agent-sandbox/append-mount-volume)
 
 **出参**　`OperationSuccessResult`。成功的空正文响应可用 `dict(result)` 读取。用 `result.api_metadata.status_code`、`result.request_id` 读取本次追加的 HTTP 状态和请求 ID。服务错误使用 `exc.request_id`、`exc.details`。
 
@@ -781,7 +782,7 @@ print((result.code, result.message, bool(result.request_id)))
 | `sandbox_id` | `str` | 必填 | 已配置入站 VPC 的运行中实例 ID |
 | `team_id` | `str` | 必填 | 实例所属 Team |
 | `internal_port` | `int` | 必填 | 实例在 `0.0.0.0` 监听的 TCP 端口，范围 1 至 65535，49983 为保留端口 |
-| `protocol` | `str` | 非必填 | TCP，默认 `tcp` |
+| `protocol` | `str` | 非必填 | 省略时发送 `tcp`。显式值按原样发送，可用协议由服务决定 |
 | `request_timeout` | `float / None` | 非必填 | 本次请求的超时秒数 |
 | `api_headers` | `dict[str, str] / None` | 非必填 | 附加请求头 |
 
@@ -792,9 +793,9 @@ print((result.code, result.message, bool(result.request_id)))
 | 出参字段 | Python 类型 | 返回情况 | 含义 |
 | --- | --- | --- | --- |
 | `result.host` | `str` | 必返 | 用于访问私网端口的主机地址。 |
-| `result.port` | `int` | 必返 | 对外分配的端口（1–65535）。 |
+| `result.port` | `int` | 必返 | 服务返回的对外端口。 |
 | `result.internal_port` | `int` | 必返 | 实例内的目标端口。 |
-| `result.protocol` | `str` | 必返 | 传输协议，值为 `tcp`。 |
+| `result.protocol` | `str` | 必返 | 服务返回的传输协议。 |
 | `result.api_metadata` | `ApiMetadata` | 必返 | 本次请求的响应信息。 |
 | `result.api_metadata.status_code` | `int` | 必返 | HTTP 响应状态码。 |
 | `result.api_metadata.headers` | `dict[str, str]` | 必返 | 响应头，可为空。认证和令牌相关的头已过滤。 |
@@ -1070,7 +1071,7 @@ def should_stop_polling(client, team_id, sandbox_id):
 
 ### 列出终止记录
 
-未指定状态时，Team Key 网关使用服务默认范围，区域 POP 查询 `running` 和 `paused`。只查看已终止的实例时，传 `state=["terminated"]` 并逐页读取。新删除的实例可能过一段时间才出现在列表里。实例到期时，服务会按照创建时的配置暂停或终止它。
+只查看运行中和已暂停的实例时，显式传 `state=["running", "paused"]`。只查看已终止的实例时，传 `state=["terminated"]` 并逐页读取。新删除的实例可能过一段时间才出现在列表里。实例到期时，服务会按照创建时的配置暂停或终止它。
 
 ```python
 pages = client.Sandbox.list(team_id=team_id, state=["terminated"])

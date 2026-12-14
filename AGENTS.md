@@ -10,3 +10,9 @@ Read [CONTRIBUTING.md](CONTRIBUTING.md), the [implementation decision](.agents/n
 - The [source](src/AGENTS.md), [tests](tests/AGENTS.md), [design](.agents/design/AGENTS.md) and [specs](specs/AGENTS.md) have specific instructions. Use the [engineering index](.agents/README.md) to find proposals and decisions.
 - Write the preview READMEs, package descriptions, user guides, examples and diagnostics for users of the Alibaba Cloud hosted Express service. Cover the SDK they are using. Keep cross-release comparisons in the destination release.
 - User-facing installation, configuration, examples and limitations belong in `docs/`. Keep reusable tests in `tests/` and decisions in `.agents/notes/`. Store run logs outside the repository or as CI artifacts. Method guides pair SDK calls with genuine, redacted results. Preserve supplied contracts and existing user edits. No runtime dependency may use a sibling project, CLI, design file or historical research snapshot.
+
+## Keep business rules in the API
+
+Forward every expressible input to its documented endpoint. Preserve omissions, empty values, casing, zero and false. Return service values, errors and request IDs. Do not turn a regional observation into an allowlist, range check, default filter, extra lookup, metadata marker or response filter.
+
+A local rejection requires a concrete reason such as an unencodable request, conflicting credential or resource identities, or an explicit SDK operation such as selecting a template size. Explain which field would be lost or misrouted. Keep these exceptions narrow. Add an HTTP regression that checks the actual request and service error, or verifies zero requests when no faithful representation exists.

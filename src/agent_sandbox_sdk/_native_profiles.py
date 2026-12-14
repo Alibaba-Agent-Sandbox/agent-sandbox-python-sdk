@@ -43,7 +43,7 @@ def _marked(item, path="$.template"):
     values = dict(markers)
     key, plan = values.get(SET_TAG, ""), values.get(SIZES_TAG, "")
     if (len(markers) != 2 or not isinstance(key, str) or not isinstance(plan, str)
-            or not re.fullmatch("[0-9a-f]{32}", key) or len(plan) > 128
+            or not re.fullmatch("[0-9a-f]{32}", key)
             or not re.fullmatch(r"[1-9][0-9]*x[1-9][0-9]*(?:\.[1-9][0-9]*x[1-9][0-9]*)*", plan)):
         raise CloudResponseContractError(path + ".resourceTags", item.api_metadata)
     pairs = (pair.split("x") for pair in plan.split("."))
@@ -65,10 +65,7 @@ def _marked(item, path="$.template"):
     if not item.name.endswith(suffix):
         raise CloudResponseContractError(path + ".name", item.api_metadata)
     name = item.name[4:-len(suffix)]
-    try:
-        names = physical_names(name, sizes)
-    except ValueError as exc:
-        raise CloudResponseContractError(path + ".name", item.api_metadata) from exc
+    names = physical_names(name, sizes)
     if names[index] != item.name:
         raise CloudResponseContractError(path + ".name", item.api_metadata)
     return _Family(key, name, sizes, names)
@@ -169,10 +166,6 @@ async def _create(ctx, options):
     family = _Family(uuid4().hex, body["name"], sizes, names)
     plan = ".".join(f"{size.cpu}x{size.memory_size}" for size in sizes)
     tags = body.get("resourceTags", [])
-    if len(plan) > 128:
-        raise ValueError("the combined template sizes exceed the 128-character limit")
-    if len(tags) > 18:
-        raise ValueError("multi-size templates support up to 18 user tags")
     tags = [*tags, {"tagKey": SET_TAG, "tagValue": family.key}, {"tagKey": SIZES_TAG, "tagValue": plan}]
     # Convert the shared inputs once. Each request varies only in name and size.
     wire = _preview_templates._write_body("CreateTemplate", {**body, "resourceTags": tags}, ctx.team)
@@ -294,7 +287,7 @@ async def _template(ctx, action, options):
     if action == "CreateTemplate":
         body = options["body"]
         runtime = body.get("runtimeConfig") or {}
-        if body.get("templateType") == "layer" or not {"cpu", "memorySize"}.issubset(runtime):
+        if body.get("templateType", "default") != "default" or not {"cpu", "memorySize"}.issubset(runtime):
             wire = _preview_templates._write_body(action, body, ctx.team)
             return await ctx.native(action, {**options, "body": wire})
         if ctx.team is UNSET:

@@ -43,3 +43,16 @@ def test_regeneration_requires_reviewed_catalog_bytes(tmp_path):
                             capture_output=True, text=True)
     assert result.returncode == 2
     assert "generation requires the pinned native template catalog" in result.stderr
+
+
+def test_business_limits_stay_out_of_generated_validators(monkeypatch):
+    monkeypatch.syspath_prepend(str(SCRIPTS))
+    project = import_module("generate_control_sdk").norm
+    shape = {"type": "object", "properties": {
+        "plan": {"type": "string", "enum": ["std"], "pattern": "^std$", "minLength": 1, "maxLength": 3},
+        "sizes": {"type": "array", "minItems": 1, "maxItems": 2, "uniqueItems": True,
+                  "items": {"type": "integer", "minimum": 1, "maximum": 10}},
+    }}
+    assert project(shape) == {"type": "object", "properties": {
+        "plan": {"type": "string"}, "sizes": {"type": "array", "items": {"type": "integer"}},
+    }}

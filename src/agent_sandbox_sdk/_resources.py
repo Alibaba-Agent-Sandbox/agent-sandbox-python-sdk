@@ -793,7 +793,7 @@ class Template(AvailableTemplates):
         runtime_config: Union[TemplateRuntimeConfig, None, UnsetType] = UNSET,
         build_config: Union[TemplateBuildConfig, LayerTemplateBuildConfig, FinalTemplateRecipe, UnsetType] = UNSET,
         resource_tags: Union[List[CreateTemplateResourceTagsItem], UnsetType] = UNSET,
-        template_type: Union[Literal['default'], Literal['layer'], UnsetType] = UNSET,
+        template_type: Union[str, UnsetType] = UNSET,
         request_timeout: Optional[float] = None,
         api_headers: Optional[Dict[str, str]] = None,
     ) -> TemplateCreateResult:
@@ -862,7 +862,7 @@ class AsyncTemplate(AsyncAvailableTemplates):
         runtime_config: Union[TemplateRuntimeConfig, None, UnsetType] = UNSET,
         build_config: Union[TemplateBuildConfig, LayerTemplateBuildConfig, FinalTemplateRecipe, UnsetType] = UNSET,
         resource_tags: Union[List[CreateTemplateResourceTagsItem], UnsetType] = UNSET,
-        template_type: Union[Literal['default'], Literal['layer'], UnsetType] = UNSET,
+        template_type: Union[str, UnsetType] = UNSET,
         request_timeout: Optional[float] = None,
         api_headers: Optional[Dict[str, str]] = None,
     ) -> TemplateCreateResult:

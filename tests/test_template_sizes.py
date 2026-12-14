@@ -31,9 +31,9 @@ def test_invalid_size_in_profile_env(monkeypatch, row, error):
         profile_sizes(2, 4096)
 
 
-def test_overlong_physical_name():
-    with pytest.raises(ValueError, match="36"):
-        physical_names("r" * 29, [Size(2, 4096)])
+def test_physical_name_preserves_full_public_name():
+    name = "r" * 29
+    assert physical_names(name, [Size(2, 4096)]) == (f"abx_{name}_2_4096_d",)
 
 
 @pytest.mark.parametrize(("value", "expected"), [

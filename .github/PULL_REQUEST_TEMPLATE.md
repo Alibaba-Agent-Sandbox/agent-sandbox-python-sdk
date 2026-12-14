@@ -6,6 +6,8 @@ Describe the user task and concrete change. Link an Issue when one exists; routi
 
 Identify E2B/POP ownership, affected parameters or models, and migration markers. State “none” for a change with no public contract impact.
 
+For each new local restriction, explain what the protocol cannot express or which identity or SDK operation needs protection. Link the regression that demonstrates it.
+
 ## Validation
 
 List commands actually run, their results, and material limitations. Distinguish static checks, local execution, installed artifacts and real-backend checks. Link the engineering decision and applicable CI run.

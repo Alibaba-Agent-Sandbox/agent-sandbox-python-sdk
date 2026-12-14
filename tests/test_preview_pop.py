@@ -421,9 +421,22 @@ def test_template_type_read_accepts_new_strings_and_preserves_page(session):
     for row, kind in zip(rows, expected):
         item = run(templates.get_info(row["templateID"], team_id="team")).template
         assert (item.template_type, item.name, item.profiles) == (kind, row["name"], UNSET)
-    with pytest.raises(ValueError):
-        run(templates.create("test", team_id="team", template_type="future", build_config={"image": "base"}))
     assert len(wire.calls) == 1 + len(rows)
+
+
+@pytest.mark.parametrize("kind", ["future", ""])
+def test_template_type_is_forwarded_without_profile_selection(session, kind):
+    templates, wire = session("Template", response({"templateID": "tpl"}), response({"code": "InvalidType"}, 400))
+    options = dict(team_id="team", template_type=kind, runtime_config={"cpu": 1, "memory_size": 2048})
+    item = run(templates.create("test", **options)).template
+    assert item.template_id == "tpl" and item.profiles is UNSET
+    with pytest.raises(CloudApiError) as refusal:
+        run(templates.create("test", **options))
+    assert (refusal.value.code, refusal.value.request_id) == ("InvalidType", "request")
+    assert wire.calls == [("CreateTemplate", {}, {}, {
+        "name": "test", "teamID": "team", "templateType": kind,
+        "runtimeConfig": {"cpu": 1, "memorySize": 2048},
+    })] * 2
 
 
 @pytest.mark.parametrize("value", [None, 123])

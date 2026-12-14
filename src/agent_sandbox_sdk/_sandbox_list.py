@@ -16,7 +16,7 @@ from ._template_cursor import _TOKEN_PREFIX, _cursor, _read_cursor
 from ._transport import PreviewUnsupportedError
 
 
-def _pop_page(response, team, exact_name, exact_id=None):
+def _pop_page(response, team):
     status, headers, payload = response
     meta = _metadata(status, headers, payload)
     obj = payload if isinstance(payload, dict) else {}
@@ -47,10 +47,6 @@ def _pop_page(response, team, exact_name, exact_id=None):
             raise CloudResponseContractError(path + ".teamID", meta)
         if not isinstance(row.get("sandboxID"), str) or not row["sandboxID"]:
             raise CloudResponseContractError(path + ".sandboxID", meta)
-        if exact_name is not None and row.get("templateName") != exact_name:
-            raise CloudResponseContractError(path + ".templateName", meta)
-        if exact_id is not None and row.get("templateID") != exact_id:
-            raise CloudResponseContractError(path + ".templateID", meta)
         record = {common.get(k, k): v for k, v in row.items() if common.get(k, k) in fields}
         network = record.get("network")
         if isinstance(network, dict) and isinstance(network.get("egressProxy"), dict):
@@ -60,13 +56,13 @@ def _pop_page(response, team, exact_name, exact_id=None):
         other.append({k: v for k, v in row.items() if common.get(k, k) not in fields})
     result = preview_model(models.SandboxPage, {**data, "sandboxes": normalized}, meta)
     return replace(result, sandboxes=[replace(item, extra_fields=extra)
-                                      for item, extra in zip(result.sandboxes, other)
-                                      if exact_id is None or item.snapshot_id in (UNSET, None, "")])
+                                      for item, extra in zip(result.sandboxes, other)])
 
 
 async def _pop(ctx, query, name=UNSET, *, template_id=None):
-    params = {"teamID": ctx.team, "maxResults": query.get("maxResults", 20),
-              "state": ",".join(query.get("state") or ("running", "paused"))}
+    params = {"teamID": ctx.team, "maxResults": query.get("maxResults", 20)}
+    if "state" in query:
+        params["state"] = ",".join(query["state"])
     params.update({key: query[key] for key in ("order", "startedAfter") if key in query})
     if template_id is not None:
         params["templateID"] = template_id
@@ -85,7 +81,7 @@ async def _pop(ctx, query, name=UNSET, *, template_id=None):
             response = ctx.client._transport.request("ListSandboxes", **args)
     except httpx.TransportError as exc:
         raise CloudApiError(message="Cloud request transport failed", cause=exc) from None
-    return _pop_page(response, ctx.team, None if name is UNSET else name, template_id)
+    return _pop_page(response, ctx.team)
 
 
 class PreviewSandboxList:
@@ -93,11 +89,8 @@ class PreviewSandboxList:
         self.cls = cls
         self.asynchronous = asynchronous
         self.name = filters["template_name"]
-        if self.name is not UNSET:
-            if not isinstance(self.name, str) or not self.name:
-                raise ValueError("template_name must be a nonempty string")
-            if filters["template_id"] is not UNSET:
-                raise ValueError("supply only one of template_name and template_id")
+        if self.name is not UNSET and not isinstance(self.name, str):
+            raise TypeError("template_name must be a string")
         metadata = filters["metadata"]
         if metadata is not UNSET and metadata:
             raise PreviewUnsupportedError(
@@ -121,7 +114,10 @@ class PreviewSandboxList:
         query = dict(options["query"])
         token = query.get("nextToken")
         anchor = query.pop("templateId", None)
-        if isinstance(token, str) and token.startswith(_TOKEN_PREFIX):
+        # An explicit pair names one physical template. Only a name alone can resume a managed query.
+        if anchor == "" or self.name == "" or (anchor is not None and self.name is not UNSET):
+            return await _pop(ctx, query, self.name, template_id=anchor)
+        if not self.direct and self.name is not UNSET and isinstance(token, str) and token.startswith(_TOKEN_PREFIX):
             anchor, query["nextToken"] = _read_cursor(token, team, self.name)
         if self.exact_id is not None:
             return await _pop(ctx, query, template_id=self.exact_id)

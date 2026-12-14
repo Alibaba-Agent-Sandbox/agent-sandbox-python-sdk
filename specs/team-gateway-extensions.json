@@ -122,19 +122,7 @@
           "$ref": "#/components/schemas/InlineVolumeMounts"
         }
       },
-      "additionalProperties": false,
-      "anyOf": [
-        {
-          "required": [
-            "namedVolumeMounts"
-          ]
-        },
-        {
-          "required": [
-            "inlineVolumeMounts"
-          ]
-        }
-      ]
+      "additionalProperties": false
     },
     "InlineVolumeMounts": {
       "type": "object",
