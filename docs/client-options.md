@@ -42,7 +42,7 @@ import httpx
 from agent_sandbox_sdk import AgentSandbox, ApiClient, ConnectionConfig
 
 endpoint = "https://sandbox.cn-hangzhou.aliyuncs.com"
-config = ConnectionConfig(api_url=endpoint, domain="cn-hangzhou.sandbox.aliyuncs.com")
+config = ConnectionConfig(api_url=endpoint)
 http = ApiClient(config).with_headers({"X-Trace-Id": "example-1"})
 http = http.with_timeout(httpx.Timeout(20, connect=5)).with_cookies({"language": "zh"})
 client = AgentSandbox(endpoint=endpoint, api_client=http)

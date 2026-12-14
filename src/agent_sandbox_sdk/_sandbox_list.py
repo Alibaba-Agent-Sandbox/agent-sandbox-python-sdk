@@ -72,7 +72,7 @@ async def _pop(ctx, query, name=UNSET, *, template_id=None):
         params["templateID"] = template_id
     if name is not UNSET:
         params["templateName"] = name
-    if query.get("nextToken"):
+    if query.get("nextToken") is not None:
         params["nextToken"] = query["nextToken"]
     if "resourceTags" in query:
         params["resourceTags"] = _tags(query["resourceTags"])

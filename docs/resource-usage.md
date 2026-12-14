@@ -58,8 +58,11 @@
 **调用**
 
 ```python
+from agent_sandbox_sdk import UNSET
+
 result = client.ResourceUsage.get_info(team_id=team_id, usage_names=["activeVCPU"], start_time=start_time, end_time=end_time, granularity="Hour")
-print(len(result.resource_usage.groups))
+if result.resource_usage is not UNSET:
+    print(len(result.resource_usage.groups))
 print(result.api_metadata.status_code, result.api_metadata.request_id)
 ```
 

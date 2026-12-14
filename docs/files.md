@@ -103,7 +103,7 @@ bytearray(b'data\x00\xff')
 | --- | --- | --- | --- |
 | `result.name` | `str` | 必返 | 文件、目录或链接的名称。 |
 | `result.path` | `str` | 必返 | 实例中的路径。 |
-| `result.type` | `FileType` 或 `None` | 可为 `None` | 枚举的 `value` 可取 `"file"`、`"dir"`。类型缺失或无法识别时为 `None`。 |
+| `result.type` | `FileType` 或 `None` | 可为 `None` | 枚举的 `value` 可取 `"file"`、`"dir"`。类型缺失、为数字或无法识别时为 `None`。 |
 | `result.metadata` | `dict[str, str]` 或 `None` | 可为 `None` | 文件的自定义元数据。没有元数据时为 `None`。 |
 
 **调用**
@@ -134,13 +134,16 @@ WriteInfo(name='written', type=<FileType.FILE: 'file'>, path='/tmp/sdk-acceptanc
 | `use_octet_stream` | `bool / None` | 非必填 | envd 0.5.7 起，文件对象默认使用 octet-stream。也可传 `True` 或 `gzip=True` 启用。较早版本使用 multipart。默认 `None` |
 | `metadata` | `dict[str, str] / None` | 非必填 | 写入文件的自定义元数据。提供非空字典需 envd 0.6.2 或更高版本。 |
 
-**出参**　`list[WriteInfo]`。`item` 为列表中的一项。同一组 `metadata` 用于批次中的每个文件。逐文件上传时，前面成功的文件会保留。同步调用在首次错误处停止，异步调用可能已发送后面的文件。发生异常后可按目标路径读回，再决定哪些文件需要重传。
+**出参**　`list[WriteInfo]`。`item` 为列表中的一项。同一组 `metadata` 用于批次中的每个文件。批量写入没有整批回滚。发生异常时，已成功写入的文件会保留。重传前请逐项读回核对。
+
+- 普通文本和字节默认以一次 multipart 请求上传。若 multipart 批次中任一路径含双引号或 `U+0000` 至 `U+001F` 的控制字符（如制表符、回车、换行），SDK 改为按输入顺序逐项提交，通过路径参数保留原名。同步和异步都在首次错误处停止。路径能否写入由实例文件服务决定。
+- 使用 octet-stream 时逐文件上传。同步调用在首次错误处停止，异步调用可能已经发送其他文件。
 
 | 出参字段 | Python 类型 | 返回情况 | 含义 |
 | --- | --- | --- | --- |
 | `item.name` | `str` | 必返 | 文件、目录或链接的名称。 |
 | `item.path` | `str` | 必返 | 实例中的路径。 |
-| `item.type` | `FileType` 或 `None` | 可为 `None` | 枚举的 `value` 可取 `"file"`、`"dir"`。类型缺失或无法识别时为 `None`。 |
+| `item.type` | `FileType` 或 `None` | 可为 `None` | 枚举的 `value` 可取 `"file"`、`"dir"`。类型缺失、为数字或无法识别时为 `None`。 |
 | `item.metadata` | `dict[str, str]` 或 `None` | 可为 `None` | 文件的自定义元数据。没有元数据时为 `None`。 |
 
 **调用**
@@ -193,7 +196,7 @@ path = root + "/listed"
 sb.commands.run("mkdir -p " + path + "/child; touch " + path + "/child/file",
                 timeout=18, request_timeout=7)
 entries = sb.files.list(path, depth=2, request_timeout=7)
-print(repr([(entry.name, entry.type.value) for entry in entries]))
+print(repr([(entry.name, entry.type.value if entry.type is not None else None) for entry in entries]))
 ```
 
 **实际输出**
@@ -266,7 +269,8 @@ True
 path = root + "/info"
 sb.files.write(path, b"7 bytes", request_timeout=7)
 result = sb.files.get_info(path, request_timeout=7)
-print(repr((result.name, result.size, result.type.value)))
+kind = result.type.value if result.type is not None else None
+print(repr((result.name, result.size, kind)))
 ```
 
 **实际输出**
@@ -597,7 +601,7 @@ None
 | --- | --- | --- | --- |
 | `result.name` | `str` | 必返 | 文件、目录或链接的名称。 |
 | `result.path` | `str` | 必返 | 实例中的路径。 |
-| `result.type` | `FileType` 或 `None` | 可为 `None` | 枚举的 `value` 可取 `"file"`、`"dir"`。类型缺失或无法识别时为 `None`。 |
+| `result.type` | `FileType` 或 `None` | 可为 `None` | 枚举的 `value` 可取 `"file"`、`"dir"`。类型缺失、为数字或无法识别时为 `None`。 |
 | `result.metadata` | `dict[str, str]` 或 `None` | 可为 `None` | 文件的自定义元数据。没有元数据时为 `None`。 |
 
 **调用**

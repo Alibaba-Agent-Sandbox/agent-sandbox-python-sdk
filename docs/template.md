@@ -40,10 +40,13 @@ print([{"template_id": t.template_id, "name": t.name} for t in items])
 要查看以 `e2` 开头的模板及其构建状态，可遍历分页器。下例中的模板名已脱敏。
 
 ```python
+from agent_sandbox_sdk import UNSET
+
 pages = client.Template.list(team_id=team_id, prefix="e2", max_results=1)
 while pages.has_next:
     for template in pages.next_items():
-        print(template.name, template.status.state, pages.last_metadata.status_code)
+        state = template.status.state if template.status is not UNSET else UNSET
+        print(template.name, state, pages.last_metadata.status_code)
 ```
 
 ```text
@@ -94,7 +97,7 @@ while pages.has_next:
 | `page.code` | `str` 或 `None` | 未返回时为 `None` | 业务结果码。 |
 | `page.message` | `str` 或 `None` | 未返回时为 `None` | 业务结果说明。 |
 | `page.templates` | `list[TemplateInfo]` | 必返 | 本页条目列表，可以为空。 |
-| `page.next_token` | `str` | 可缺 | 下一页的游标。 |
+| `page.next_token` | `str` | 可缺 | 下一页的游标。省略或空字符串表示已到末页。用 `pages.has_next` 判断是否继续。 |
 | `page.max_results` | `int` | 可缺 | 服务返回的物理模板页上限，服务省略时为 `UNSET`。合并后的实际条数用 `len(page.templates)` 读取。 |
 | `page.api_metadata` | `ApiMetadata` | 必返 | 本次请求的响应信息。 |
 | `page.api_metadata.status_code` | `int` | 必返 | HTTP 响应状态码。 |
@@ -267,10 +270,13 @@ while pages.has_next:
 **调用**
 
 ```python
+from agent_sandbox_sdk import UNSET
+
 result = client.Template.get_info(template_id, team_id=team_id)
 item = result.template
-print(type(result).__name__, {"template_id": item.template_id, "state": item.status.state,
-                              "memory_size": item.runtime_config.memory_size})
+state = item.status.state if item.status is not UNSET else UNSET
+memory = item.runtime_config.memory_size if item.runtime_config is not UNSET else UNSET
+print(type(result).__name__, {"template_id": item.template_id, "state": state, "memory_size": memory})
 ```
 
 **实际输出**
@@ -315,7 +321,7 @@ TemplateGetResult {'template_id': '<template-id>', 'state': 'ready', 'memory_siz
 | `CreateTemplateRegistryConfigOptions` | `auth_config: CreateTemplateRegistryAuthConfigOptions`、`cert_config: CreateTemplateRegistryCertConfigOptions` |
 | `CreateTemplateRegistryAuthConfigOptions` | `user_name: str`、`password: str` |
 | `CreateTemplateRegistryCertConfigOptions` | `insecure: bool` |
-| `TemplateBuildStepOptions` | `type: str`、`args: list[str]`。常见指令有 `USER`、`WORKDIR`、`ENV` 和 `RUN`，由服务判断是否支持。 |
+| `TemplateBuildStepOptions` | `type: str`、`args: list[str]`。常见指令有 `USER`、`WORKDIR`、`ENV` 和 `RUN`。省略 `type` 时不发送该字段，`{"type": ""}` 传空字符串。指令是否支持由服务判断。 |
 | `TemplateImageCopyConfig` | `enabled*: bool`（关闭复制传 `False`）、`image: str`（目标地址，省略时由服务派生标签）、`registry_type: str`（`oci`、`acr`、`acree`）、`acr_instance_id: str`（目标 ACR 企业版实例 ID）、`registry_config: TemplateCopyRegistryConfig` |
 | `TemplateCopyRegistryConfig` | `auth_config: CreateTemplateRegistryAuthConfigOptions`（目标仓库用户名和密码）、`cert_config: CreateTemplateRegistryCertConfigOptions`（TLS）、`network_config: CreateTemplateBuildNetworkConfigOptions`（目标 VPC、交换机和安全组） |
 | `LayerTemplateBuildConfig` | `image: str`、`vpc_config: LayerTemplateBuildConfigVpcConfig`、`registry_config: LayerTemplateBuildConfigRegistryConfig`、`os_type: str`、`start_command: str`、`ready_command: str`、`steps: list[TemplateBuildStepOptions]`、`install_storage_clients: bool`、`registry_type: str`、`acr_instance_id: str`、`envd_inject: TemplateEnvdInjectCreateConfigOptions`、`copy: TemplateImageCopyConfig` |
@@ -325,7 +331,7 @@ TemplateGetResult {'template_id': '<template-id>', 'state': 'ready', 'memory_siz
 | `CreateTemplateResourceTagsItem` | `tag_key: str`、`tag_value: str` |
 
 
-省略构建配置或仅提供源镜像时，服务根据源镜像决定构建流程。传入 `build_config={}` 会向服务提交一个空的构建动作对象。`copy`、`envd_inject` 和 `install_storage_clients` 可单独或一起提交，显式的 `False` 会保留。步骤会按原顺序发送；SDK 保留省略的字段和空参数数组。架构、运行时代际、镜像、命令及步骤是否能成功构建由服务判定。提交后可用 `Template.get_info` 查构建状态和错误原因。
+省略构建配置或仅提供源镜像时，服务根据源镜像决定构建流程。传入 `build_config={}` 会向服务提交一个空的构建动作对象。`copy`、`envd_inject` 和 `install_storage_clients` 可单独或一起提交，显式的 `False` 会保留。步骤按原顺序发送。省略的字段不会发送，空参数数组保留。架构、运行时代际、镜像、命令及步骤是否能成功构建由服务判定。提交后可用 `Template.get_info` 查构建状态和错误原因。
 
 **出参**　`TemplateCreateResult`。
 
@@ -447,7 +453,7 @@ template_id = result.template.template_id
 | `PublicUpdateTemplateRegistryConfigOptions` | `auth_config: PublicUpdateTemplateRegistryAuthConfigOptions`、`cert_config: PublicUpdateTemplateRegistryCertConfigOptions` |
 | `PublicUpdateTemplateRegistryAuthConfigOptions` | `user_name: str`、`password: str` |
 | `PublicUpdateTemplateRegistryCertConfigOptions` | `insecure: bool` |
-| `TemplateBuildStepOptions` | `type: str`、`args: list[str]`。常见指令有 `USER`、`WORKDIR`、`ENV` 和 `RUN`，由服务判断是否支持。 |
+| `TemplateBuildStepOptions` | `type: str`、`args: list[str]`。常见指令有 `USER`、`WORKDIR`、`ENV` 和 `RUN`。省略 `type` 时不发送该字段，`{"type": ""}` 传空字符串。指令是否支持由服务判断。 |
 | `TemplateImageCopyUpdateConfig` | `enabled: bool`（关闭复制传 `False`）、`image: str`（要更新的目标地址）、`registry_type: str`（`oci`、`acr`、`acree`）、`acr_instance_id: str`（目标 ACR 企业版实例 ID）、`registry_config: TemplateCopyRegistryConfig` |
 | `TemplateCopyRegistryConfig` | `auth_config: CreateTemplateRegistryAuthConfigOptions`（目标仓库用户名和密码）、`cert_config: CreateTemplateRegistryCertConfigOptions`（TLS）、`network_config: CreateTemplateBuildNetworkConfigOptions`（目标 VPC、交换机和安全组） |
 | `CreateTemplateRegistryAuthConfigOptions` | `user_name: str`、`password: str` |
@@ -825,13 +831,15 @@ ready 3 200 True
 
 ### `Template.get_tags`
 
-取得模板的构建标签。用 `list_available` 可找到实际的模板 ID 或名称。
+查询 `default` 对应的源构建时，把模板的物理 ID 传给 `template_id`。查询新分配的标签时，改传同一模板的名称，省略 `:标签` 后缀。杭州同一个模板按 ID 只查到 `default`，按名称能查到新增标签。两次查询中 `default` 的 `buildID` 可能不同。
+
+核对新增标签时，将它的 `buildID` 与源构建 ID 及分配回执中的构建 ID 比较。杭州服务曾接受带有未分配或已移除标签的实例创建请求，仅凭创建成功无法确定实例使用了哪个构建。
 
 **入参**
 
 | 入参 | Python 类型 | 填写条件 | 含义和取值 |
 | --- | --- | --- | --- |
-| `template_id` | `str` | 必填 | 模板 ID 或地域目录支持的名称 |
+| `template_id` | `str` | 必填 | 物理 ID 用于查源构建，模板名称用于查新增或已移除的标签 |
 | `team_id` | `str` | 必填 | 执行本次操作的 Team ID |
 | `request_timeout` | `float / None` | 非必填 | 本次 HTTP 请求超时秒数 |
 | `api_headers` | `dict[str, str] / None` | 非必填 | 本次请求的附加业务头 |
@@ -853,14 +861,17 @@ ready 3 200 True
 **调用及输出**
 
 ```python
-result = client.Template.get_tags(template_id, team_id=team_id)
-print(len(result.items), result.api_metadata.status_code, bool(result.api_metadata.request_id))
+source = client.Template.get_tags(template_id, team_id=team_id)
+source_id = next((t["buildID"] for t in source.items if t["tag"] == "default"), None)
+result = client.Template.get_tags(template_name, team_id=team_id)
+matches = any(t["tag"] == "staging" and t["buildID"] == source_id for t in result.items)
+print(len(result.items), result.api_metadata.status_code, bool(result.api_metadata.request_id), matches)
 ```
 
-杭州测试模板的同次调用输出如下。
+杭州一次查询中，模板有默认标签和四个新增标签。最后一项表示 `staging` 指向按物理 ID 查到的源构建。
 
 ```text
-1 200 True
+5 200 True True
 ```
 
 ### `Template.assign_tags`
@@ -893,11 +904,11 @@ print(len(result.items), result.api_metadata.status_code, bool(result.api_metada
 **调用及输出**
 
 ```python
-result = client.Template.assign_tags(target_name, "review", team_id=team_id)
+result = client.Template.assign_tags(f"{template_name}:default", ["staging"], team_id=team_id)
 print(result.api_metadata.status_code, bool(result.api_metadata.request_id))
 ```
 
-杭州的同步和异步调用均得到下列回执。返回标签含传入值，构建 ID 与目标构建相同。该次随后最多三次查询尚未列出新增标签。
+杭州的同步和异步调用均得到下列回执。返回标签含传入值，构建 ID 与目标构建相同。核对时，按[模板名称查询标签](#templateget_tags)，将对应条目的 `buildID` 与 `result.build_id` 比较。
 
 ```text
 201 True
@@ -934,11 +945,11 @@ print(result.api_metadata.status_code, bool(result.api_metadata.request_id))
 **调用及输出**
 
 ```python
-result = client.Template.remove_tags(name, ["review"], team_id=team_id)
+result = client.Template.remove_tags(template_name, ["staging"], team_id=team_id)
 print(result.api_metadata.status_code, bool(result.api_metadata.request_id))
 ```
 
-杭州的同步和异步调用均得到下列回执，随后读取的标签清单中没有被移除的标签。
+杭州的同步和异步调用均得到下列回执。再次按模板名称查询标签，清单中已没有本次移除的标签。
 
 ```text
 204 True
@@ -1355,9 +1366,10 @@ SDK 核对传入 ID 对应的档、默认档和所选档。默认档或所选档
 from agent_sandbox_sdk import UNSET
 
 info = client.Template.get_info(template_id, team_id=team_id).template
-for p in info.profiles:
-    if p.status is not UNSET:
-        print(p.template_id, p.cpu, p.memory_size, p.status.state)
+if info.profiles is not UNSET:
+    for p in info.profiles:
+        if p.status is not UNSET:
+            print(p.template_id, p.cpu, p.memory_size, p.status.state)
 ```
 
 异步方法使用 `client.AsyncTemplate`、`client.AsyncSandbox`。分页用 `await pages.next_items()`。仓库中的完整示例创建模板、等待所选规格就绪、启动实例、执行命令并清理资源。[可运行示例](../examples/template_profiles.py)
@@ -1399,11 +1411,11 @@ for p in info.profiles:
 
 按创建回执或错误中的原 ID，在同一地域和 Team 的控制台或原生 POP `GetTemplate` 查询每个云模板。缺档时，SDK 的 `Template.get_info` 会返回整体失败。若缺少创建 ID 但取得了 `creation_marker`，用原生 `ListTemplates` 按标签 `abx-profile-set` 找到本次创建的候选，再核对云名和规格。列表暂未查到时稍后再查。只有能确认归属的资源才可单独清理。[控制台管理云模板](https://help.aliyun.com/zh/agent-sandbox/console-management-custom-templates)
 
-每个写请求只发一次。省略 `retries` 时，读取模板详情、模板列表或按模板筛选实例时，遇到 HTTP 429、502、503、504 或临时网络错误，各读请求最多发送三次。第二、三次分别等待 1 秒、2 秒，服务要求更长的 `Retry-After` 时按其等待。超过本次期限即停止。显式设置 `retries` 时，每个读取请求按该次数处理带有效 `Retry-After` 的 429，传 0 取消这些重试。[设置客户端默认值和单次覆盖](client-options.md#设置客户端默认值和单次覆盖)
+模板写入请求只发送一次。未指定 `retries` 时，模板详情、模板列表和按模板筛选时通过 Team Key 读取的实例列表，遇到 HTTP 429、502、503、504 或临时网络错误后最多尝试三次。第二、三次尝试前分别至少等待 1 秒和 2 秒，并遵守服务的 `Retry-After` 和调用期限。区域 POP 的实例列表查询或显式指定 `retries` 时，使用[客户端的限流重试设置](client-options.md#设置客户端默认值和单次覆盖)。
 
 ### RAM 权限
 
-下表各项的 RAM 资源范围均为 `"*"`，请求中填写目标 `team_id`。Sandbox 实例操作还需要所属 Team 的 API Key，可显式传入，也可用 RAM 凭据查询唯一有效且可读取完整值的既有 Key。[Sandbox API 授权元数据](https://api.aliyun.com/meta/v1/products/Sandbox/versions/2026-08-20/api-docs.json)
+下表中的模板和 Key 管理操作的 RAM 资源范围均为 `"*"`，请求中填写目标 `team_id`。启动实例还需要所属 Team 的 API Key，可显式传入，也可用 RAM 凭据查询唯一有效且可读取完整值的既有 Key。[Sandbox API 授权元数据](https://api.aliyun.com/meta/v1/products/Sandbox/versions/2026-08-20/api-docs.json)
 
 | 功能 | RAM Action |
 | --- | --- |
@@ -1411,15 +1423,16 @@ for p in info.profiles:
 | 创建部分失败后清理已确认创建的档 | `sandbox:DeleteTemplate` |
 | 列出模板、按共同标签筛选 | `sandbox:ListTemplates` |
 | 按公开名称识别受管模板或选择规格 | `sandbox:ListTemplates`。指定规格且列表缺少 CPU 或内存时，还需 `sandbox:GetTemplate` |
-| 按多规格模板公开名筛选实例 | 使用区域 POP 查询，并用 `sandbox:ListTemplates`、`sandbox:GetTemplate` 确认各档 ID。与实例 metadata 同传时还需 Team Key |
-| 按 ID 查询、选规格或筛选实例，模板只有一档（含用 `[]` 创建的默认档） | `sandbox:GetTemplate` |
+| 按 ID 查询或选规格，模板只有一档（含用 `[]` 创建的默认档） | `sandbox:GetTemplate` |
 | 用默认档 ID 并指定默认规格启动 | `sandbox:GetTemplate` |
-| 直接传真实模板 ID 并省略规格 | 无须模板读取权限，使用该 ID 对应的规格 |
-| 两档及以上，按 ID 查询所有档、从非默认档 ID 选档、从默认档 ID 启动另一档或筛选实例 | `sandbox:GetTemplate`、`sandbox:ListTemplates` |
+| 传真实模板 ID 或带构建标签的名称，省略规格直接启动 | 使用所属 Team 的 API Key，无须模板读取权限 |
+| 两档及以上，按 ID 查询所有档、从非默认档 ID 选档或从默认档 ID 启动另一档 | `sandbox:GetTemplate`、`sandbox:ListTemplates` |
 | 指定 `physical_only=True` 更新或删除单个云模板 ID | `sandbox:UpdateTemplate` 或 `sandbox:DeleteTemplate` |
 | 按 ID 更新或删除整个模板 | `sandbox:GetTemplate`，以及 `sandbox:UpdateTemplate` 或 `sandbox:DeleteTemplate`。两档及以上还需 `sandbox:ListTemplates` |
 | 按实例 ID 查询、重连、更新、暂停或终止 | 使用所属 Team 的 API Key，无须模板权限 |
 | 通过 RAM 查找既有 Team API Key | `sandbox:ListApiKeys`、`sandbox:DescribeApiKey` |
+
+按多规格模板筛选实例时，确认成员需要 `sandbox:GetTemplate`，按公开名查找或有多个档位时还需 `sandbox:ListTemplates`。按成员 ID 且不带资源标签时，用 Team Key 读取实例列表。按公开名或非空资源标签时，通过 RAM 查询区域 POP。若同时指定非空 `metadata`，只能配合模板筛选，并用 Team Key 读取实例列表。具体要求见[查询实例所需的凭据](configuration.md#配置-team-api-key)和[实例列表权限](configuration.md#配置-ram-凭据)。
 
 已配置 Team Key、仅需选档启动时，RAM 管理员可在「权限管理 → 权限策略」创建下列自定义策略，再授予实际运行应用的 RAM 用户或角色。
 

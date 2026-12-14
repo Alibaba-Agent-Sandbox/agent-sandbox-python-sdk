@@ -3,6 +3,7 @@
 import re
 from copy import copy
 from dataclasses import dataclass, replace
+from functools import wraps
 from ipaddress import ip_address
 from types import SimpleNamespace
 from typing import Generic, Optional, TypeVar
@@ -15,6 +16,7 @@ from e2b.api import client_async, client_sync
 from e2b.connection_config import READ_TIMEOUT
 from e2b.envd import client_async as async_rpc
 from e2b.envd import client_sync as sync_rpc
+from e2b.envd.versions import ENVD_OCTET_STREAM_UPLOAD
 from e2b.sandbox_async.commands.command import Commands as AsyncCommands
 from e2b.sandbox_async.commands.pty import Pty as AsyncPty
 from e2b.sandbox_async.filesystem.filesystem import Filesystem as AsyncFilesystem
@@ -157,6 +159,36 @@ class _DiagnosticsTransport:
         response = await self.pool.execute(request)
         log_http(self.settings, request.method, urlsplit(request.url).hostname, response.status)
         return response
+
+
+def _preserve_upload_paths(filesystem, version: Version) -> None:
+    # In a multipart batch envd only has the MIME filename. HTTPX turns a
+    # quote into literal %22 (and similarly for controls), colliding with
+    # real percent names. Single uploads carry an unambiguous path query.
+    write = filesystem.write_files
+
+    def split(files, user=None, request_timeout=None, gzip=False, use_octet_stream=None, metadata=None):
+        if len(files) < 2 or not any(re.search(r'["\x00-\x1f]', item["path"]) for item in files):
+            return False
+        if version < ENVD_OCTET_STREAM_UPLOAD:
+            return True
+        if use_octet_stream is None:
+            use_octet_stream = any(not isinstance(item["data"], (str, bytes)) for item in files)
+        return not (gzip or use_octet_stream)
+
+    @wraps(write)
+    def sync_write(files, *args, **kwargs):
+        if not split(files, *args, **kwargs):
+            return write(files, *args, **kwargs)
+        return [row for item in files for row in write([item], *args, **kwargs)]
+
+    @wraps(write)
+    async def async_write(files, *args, **kwargs):
+        if not split(files, *args, **kwargs):
+            return await write(files, *args, **kwargs)
+        return [row for item in files for row in await write([item], *args, **kwargs)]
+
+    filesystem.write_files = async_write if isinstance(filesystem, AsyncFilesystem) else sync_write
 
 
 def _configure_envd_transports(native: _Native, origin: str, settings: ConnectionOptions) -> None:
@@ -304,6 +336,7 @@ class _DataMethods(Generic[_Native]):
                 connection_config=config,
             )
             native._git = AsyncGit(native.commands) if isinstance(native, NativeAsyncSandbox) else Git(native.commands)
+            _preserve_upload_paths(native.files, version)
             _configure_envd_transports(native, origin, settings)
 
         self._binding = _Binding(

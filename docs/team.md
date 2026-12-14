@@ -172,10 +172,15 @@ print([{"name": item.name, "status": item.status} for item in items])
 用已查到的 Team 套餐筛选，下面打印 HTTP 状态码、本页条数、返回的套餐是否匹配、服务是否给出请求 ID。
 
 ```python
+from agent_sandbox_sdk import UNSET
+
 qos = client.Team.get_info(team_id=team_id).team.qos
+if qos is UNSET:
+    raise ValueError("Team 未返回套餐")
 pages = client.Team.list(qos=qos, max_results=1)
 items = pages.next_items()
-print(pages.last_metadata.status_code, len(items), items[0].qos == qos,
+match = len(items) == 1 and items[0].qos == qos
+print(pages.last_metadata.status_code, len(items), match,
       isinstance(pages.last_metadata.request_id, str))
 ```
 

@@ -530,7 +530,7 @@ async def _sandbox(ctx, action, options):
         raw["body"]["metadata"] = {_PHYSICAL: member.template_id, **body.get("metadata", {})}
     result = await ctx.native(action, raw)
     item = result.result.sandbox
-    if (family or item.template_id is not UNSET) and item.template_id not in (member.template_id, member.name):
+    if (family or item.template_id not in (UNSET, "")) and item.template_id not in (member.template_id, member.name):
         error = CloudResponseContractError("$.templateID", result.result.api_metadata)
         error.sandbox_id = result.sandbox_id
         error.template_id = member.template_id

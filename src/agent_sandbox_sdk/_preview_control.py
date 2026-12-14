@@ -441,7 +441,7 @@ class CurrentSandboxApi:
             page = {"sandboxes": [
                 _sandbox_fields(row, meta, expected_id=None, team=path["teamId"]) for row in payload
             ]}
-            if headers.get("x-next-token"):
+            if "x-next-token" in headers:
                 page["nextToken"] = headers["x-next-token"]
             result = preview_model(models.SandboxPage, page, meta)
             return replace(result, sandboxes=[

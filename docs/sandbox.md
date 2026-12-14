@@ -143,7 +143,7 @@ finally:
 | `s.sandbox_id` | `str` | 必返 | 实例 ID。 |
 | `s.state` | `str` | 可缺 | 实例状态。 |
 | `s.team_id` | `str` | 可缺 | 实例所属的 Team ID。 |
-| `s.template_id` | `str` | 可缺 | 从多规格模板直接启动且来源已确认时返回默认档 ID。其他实例沿用服务返回的标识，可能是 `base` 等别名。 |
+| `s.template_id` | `str` | 可缺 | 从多规格模板直接启动且来源已确认时返回默认档 ID。其他实例沿用服务返回的标识，可能是 `base` 等别名。普通模板的回执保留服务返回的空字符串。 |
 | `s.template_name` | `str` | 多规格来源已确认时返回 | 创建模板时填写的公开名称。 |
 | `s.snapshot_id` | `str` | 可缺 | 服务返回的源快照 ID。 |
 | `s.started_at` | `str` | 可缺 | 启动时间。 |
@@ -177,7 +177,7 @@ finally:
 | `s.traffic_access_token` | `str` | 可缺 | 用于受保护业务端口的流量令牌。 |
 | `s.extra_fields` | `dict[str, Any]` | 必返 | 含服务版本 `envdVersion`，也可含 `accountID`、`userID`、`secure`、`clientID`、`alias`、`memoryMB`、`diskSizeMB`。容量原值单位为 MiB。 |
 
-如果创建已返回 HTTP 201，但 SDK 无法用回包建立数据连接，捕获 `CloudResponseContractError`，用 `getattr(exc, "sandbox_id", None)` 读取已核实的实例 ID，用 `exc.request_id` 查看本次请求 ID。先用 `client.Sandbox.get_info` 核对实例，再决定重连或调用 `client.Sandbox.kill` 释放。没有 ID 时，先在对应 Team 列表中按创建时间和自定义元数据查找，避免重复创建。
+如果创建返回 HTTP 201，但 SDK 无法建立数据连接（例如服务返回的 envd 版本无法解析），捕获 `CloudResponseContractError`。通过 `exc.request_id` 查本次请求 ID，`getattr(exc, "sandbox_id", None)` 取已确认的实例 ID，`getattr(exc, "template_id", None)` 取回包中的模板标识，可能是别名或空字符串。先用实例 ID 调用 `client.Sandbox.get_info` 核对，再决定重连或释放。没有实例 ID 时，先在同一 Team 的实例列表中核对创建时间和自定义元数据，避免重复创建。
 
 实例及嵌套的网络对象也可读取 `api_metadata`（同一次响应）和 `extra_fields`（附加字段）。
 
@@ -204,7 +204,7 @@ print({"sandbox_id": sb.sandbox_id, "template_id": sb.result.sandbox.template_id
 | `template_id` | `str` | 非必填 | 固定规格模板 ID 或多规格模板任一档 ID，返回从该模板直接启动的可见实例。本页为空时仍可有下一页。多规格模板缺少成员 ID 时，取页抛出 `TemplateOperationError`。无法确认某台候选实例的来源时，取页抛出 `PreviewUnsupportedError` |
 | `template_name` | `str` | 非必填 | 精确模板名，区分大小写。与 `template_id` 只选一项。普通云模板名通过 RAM 查询实例记录，模板已删除时仍可能查到历史实例。受管多规格模板也支持公开名。 |
 | `resource_tags` | `list[ResourceTagOptions]` | 非必填 | 按云资源标签筛选。每项传 `tag_key` 和 `tag_value`（均为字符串）。可与状态、模板名或模板 ID 同传。本版无法同时按实例元数据和资源标签筛选。 |
-| `next_token` | `str / None` | 非必填 | 上一页的续页标记，查第一页时省略 |
+| `next_token` | `str / None` | 非必填 | 上一页的续页标记。查第一页时省略，显式空字符串按原值发送 |
 | `max_results` | `int` | 非必填 | 请求的每页条数，省略时 SDK 使用 `20`。可用范围由服务决定 |
 | `metadata` | `dict[str, str]` | 非必填 | 按实例元数据键值筛选。续页沿用相同条件 |
 | `state` | `list[str]` | 非必填 | 可用状态由服务决定。省略时实例网关按服务默认范围查询，区域 POP 查询 `running`、`paused`。查历史终态请显式传 `["terminated"]` |
@@ -214,9 +214,9 @@ print({"sandbox_id": sb.sandbox_id, "template_id": sb.result.sandbox.template_id
 | `api_headers` | `dict[str, str] / None` | 非必填 | 附加请求头 |
 
 
-按普通云模板名或资源标签查询使用 RAM 签名的区域 POP。云端精确名称优先。如果历史物理模板名与后来受管模板的公开名重名，命中的物理模板页只包含该云名称的实例。首个 POP 页为空且可读取模板时，SDK 会查找同名的受管多规格模板，按已确认的物理 ID 汇总成员。若同时指定非空的实例元数据，SDK 会先用 RAM 确认当前 Team 的唯一模板 ID，再用 Team Key 分页。找不到或重名会报错。游标用于同一组筛选条件。
+未指定非空实例元数据时，按普通云模板名或非空资源标签查询使用 RAM 签名的区域 POP。云端精确名称优先。如果历史物理模板名与后来受管模板的公开名重名，命中的物理模板页只包含该云名称的实例。首个 POP 页为空且可读取模板时，SDK 会查找同名的受管多规格模板，按已确认的物理 ID 汇总成员。同时按模板名和非空实例元数据筛选时，SDK 先用 RAM 确认当前 Team 的唯一模板 ID，再用 Team Key 分页。找不到或重名会报错。游标用于同一组筛选条件。
 
-按 `template_id` 筛选时，SDK 先通过 `sandbox:GetTemplate` 识别多规格模板。对普通模板或返回 `TemplateNotFound` 的历史模板，未指定非空 `metadata` 时，用 RAM 签名直接按原物理 ID 查询实例，无需读取 Team Key。查询历史实例请显式选择 `terminated`。服务可能省略实例元数据。模板读取被拒时返回对应错误。多规格模板按已核实的成员筛选。
+按 `template_id` 筛选时，SDK 先通过 `sandbox:GetTemplate` 识别多规格模板。对普通模板或返回 `TemplateNotFound` 的历史模板，未指定非空 `metadata` 时，用 RAM 签名直接按原物理 ID 查询实例，无需读取 Team Key。查询历史实例请显式选择 `terminated`。服务可能省略实例元数据。模板读取被拒时返回对应错误。按多规格模板成员 ID 查询时，不带资源标签用 Team Key 读取实例列表，带非空资源标签用 RAM 查询。[按筛选条件选择凭据](configuration.md#配置-team-api-key)
 
 **出参**　同步返回 `CloudPaginator[SandboxInfo, SandboxPage]`，异步返回 `AsyncCloudPaginator[SandboxInfo, SandboxPage]`。
 
@@ -447,7 +447,20 @@ print({"response_type": type(info).__name__,
 
 暂停后刚重连时，更新网络可能收到 HTTP 409。请先查看这次请求的错误信息和实例状态，确认实例可用后按需重新提交完整策略。SDK 不自动重发更新。
 
-**出参**　`SandboxInfo`。更新成功时，以下实例属性均为 `UNSET`。
+**出参**　`SandboxInfo`。HTTP 204 表示更新成功，响应没有实例详情。`info.network` 为 `UNSET`，直接访问它的子字段会触发 `AttributeError`。如需读取当前网络设置，另调 [Sandbox.get_info](#sandboxget_info)，先判断详情中的网络对象是否存在。
+
+```python
+from agent_sandbox_sdk import UNSET
+
+detail = client.Sandbox.get_info(sandbox_id, team_id=team_id)
+if detail.network is not UNSET:
+    print(detail.network.https_ports)
+    proxy = detail.network.egress_proxy
+    if proxy is not UNSET and proxy is not None:
+        print(proxy.address)
+```
+
+以下字段描述更新回执 `info`。
 
 <a id="preview-control-sandbox-update"></a>
 
@@ -469,10 +482,10 @@ print({"response_type": type(info).__name__,
 | `info.disk_size` | `int` | 始终为 `UNSET` | 磁盘容量，单位 MB。 |
 | `info.metadata` | `dict[str, str]` | 始终为 `UNSET` | 自定义元数据，键和值均为字符串。 |
 | `info.network` | `SandboxNetworkInfo` | 始终为 `UNSET` | 实例网络设置。 |
-| `info.network.https_ports` | `list[int] / None` | HTTP 204 时为 `UNSET` | 此响应未提供网络设置。 |
-| `info.network.egress_proxy` | `SandboxNetworkInfoEgressProxy / None` | HTTP 204 时为 `UNSET` | 此响应未提供网络设置。 |
-| `info.network.egress_proxy.address` | `str / None` | HTTP 204 时为 `UNSET` | 此响应未提供网络设置。 |
-| `info.network.egress_proxy.username` | `str / None` | HTTP 204 时为 `UNSET` | 此响应未提供网络设置。 |
+| `info.network.https_ports` | `list[int] / None` | 此入口不提供 | 从实例详情中读取。 |
+| `info.network.egress_proxy` | `SandboxNetworkInfoEgressProxy / None` | 此入口不提供 | 从实例详情中读取。 |
+| `info.network.egress_proxy.address` | `str / None` | 此入口不提供 | 从实例详情中读取。 |
+| `info.network.egress_proxy.username` | `str / None` | 此入口不提供 | 从实例详情中读取。 |
 | `info.volume_mounts` | `list[SandboxVolumeMountInfo]` | HTTP 204 时为 `UNSET` | 实例挂载的卷与目录。此响应没有卷条目，需查询 `Sandbox.get_info` 读取卷名和实例内的路径。 |
 | `info.resource_tags` | `list[ResourceTagInfo]` | 始终为 `UNSET` | 云资源标签。 |
 | `info.on_timeout` | `str` | 始终为 `UNSET` | 达到超时限制时执行的操作，如 `kill`（终止）或 `pause`（暂停）。 |
@@ -679,7 +692,7 @@ print(result)
 | `s.traffic_access_token` | `str` | 可缺 | 用于受保护业务端口的流量令牌。 |
 | `s.extra_fields` | `dict[str, Any]` | 必返 | 含服务版本 `envdVersion`，也可含 `accountID`、`userID`、`secure`、`clientID`、`alias`、`memoryMB`、`diskSizeMB`。容量原值单位为 MiB。 |
 
-如果创建已返回 HTTP 201，但 SDK 无法用回包建立数据连接，捕获 `CloudResponseContractError`，用 `getattr(exc, "sandbox_id", None)` 读取已核实的实例 ID，用 `exc.request_id` 查看本次请求 ID。先用 `client.Sandbox.get_info` 核对实例，再决定重连或调用 `client.Sandbox.kill` 释放。没有 ID 时，先在对应 Team 列表中按创建时间和自定义元数据查找，避免重复创建。
+重连已知实例时，如果服务返回 HTTP 200 但 SDK 无法建立数据连接，从 `CloudResponseContractError` 的 `request_id` 和 `field_path` 读取请求 ID 和出错字段。用传给 `connect` 的原实例 ID 调用 [Sandbox.get_info](#sandboxget_info) 查询状态。
 
 实例及嵌套的网络对象也可读取 `api_metadata`（同一次响应）和 `extra_fields`（附加字段）。
 
@@ -1053,7 +1066,7 @@ def should_stop_polling(client, team_id, sandbox_id):
 
 ### 列出终止记录
 
-省略 `state` 时，SDK 沿用服务的默认查询范围。只查看已终止的实例时，传 `state=["terminated"]` 并逐页读取。新删除的实例可能过一段时间才出现在列表里。实例到期时，服务会按照创建时的配置暂停或终止它。
+未指定状态时，Team Key 网关使用服务默认范围，区域 POP 查询 `running` 和 `paused`。只查看已终止的实例时，传 `state=["terminated"]` 并逐页读取。新删除的实例可能过一段时间才出现在列表里。实例到期时，服务会按照创建时的配置暂停或终止它。
 
 ```python
 pages = client.Sandbox.list(team_id=team_id, state=["terminated"])

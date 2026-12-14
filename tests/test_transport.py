@@ -194,6 +194,23 @@ def test_unfiltered_template_list_keeps_native_pagination(listener, use_async, f
 
 
 @pytest.mark.parametrize("use_async", [False, True], ids=["sync", "async"])
+@pytest.mark.parametrize("resource", ["Template", "Sandbox"])
+def test_empty_service_cursor_ends_the_original_page(listener, use_async, resource):
+    endpoint, replies, captures = listener
+    client = AgentSandbox(endpoint=endpoint, sandbox_endpoint=endpoint, credential=credential(),
+                          api_key="fixture", api_key_team_id="t")
+    if resource == "Template":
+        replies.append((200, {}, b'{"templates":[],"nextToken":""}'))
+    else:
+        replies.append((200, {"X-Next-Token": ""}, b'[]'))
+    pager = getattr(client, ("Async" if use_async else "") + resource).list(team_id="t", next_token="")
+    assert (asyncio.run(pager.next_items()) if use_async else pager.next_items()) == []
+    assert pager.last_result.next_token == "" and pager.next_token is None and not pager.has_next
+    assert len(captures) == 1
+    assert parse_qs(urlsplit(captures[0][1]).query, keep_blank_values=True)["nextToken"] == [""]
+
+
+@pytest.mark.parametrize("use_async", [False, True], ids=["sync", "async"])
 def test_template_enterprise_registry_preserves_explicit_id(listener, use_async):
     endpoint, replies, calls = listener
     client = AgentSandbox(endpoint=endpoint, credential=credential())
@@ -432,7 +449,7 @@ def test_native_sandbox_name_and_tag_requests_are_signed_and_scoped(listener, us
     reply(200, "s-2", {"sandboxes": [], "maxResults": 2, "nextToken": ""})
     start = "2026-12-10T00:00:00.123+08:00"
     named = sandbox.list(team_id="t", template_name="demo", state=["running", "terminated"],
-                         resource_tags=tags, max_results=2, order="desc", started_after=start)
+                         resource_tags=tags, max_results=2, order="desc", started_after=start, next_token="")
     assert not captured and named.query["template_name"] == "demo" and named.limit == 2
     row, = take(named)
     assert named.last_result.code == "200" and named.last_metadata.envelope_fields["code"] == 200
@@ -448,11 +465,13 @@ def test_native_sandbox_name_and_tag_requests_are_signed_and_scoped(listener, us
         assert query["teamID"] == ["t"] and query["templateName"] == ["demo"] and query["state"] == ["running,terminated"]
         assert query["order"] == ["desc"] and query["startedAfter"] == [start]
         assert json.loads(query["resourceTags"][0]) == [{"key": "purpose", "value": "qa"}]
+    assert parse_qs(urlsplit(captured[0][1]).query, keep_blank_values=True)["nextToken"] == [""]
     assert named.last_result.next_token == ""
     assert len(captured) == 2 and parse_qs(urlsplit(captured[-1][1]).query)["nextToken"] == ["s-next"]
     reply(200, "tags", {"sandboxes": []})
     tagged = sandbox.list(team_id="t", resource_tags=tags, metadata={})
     assert take(tagged) == [] and tagged.last_metadata.request_id == "tags"
+    assert "nextToken" not in parse_qs(urlsplit(captured[-1][1]).query, keep_blank_values=True)
     assert parse_qs(urlsplit(captured[-1][1]).query)["state"] == ["running,paused"]
     # A RAM-only operation keeps the requested Team even when the client also has a Team key.
     independent = AgentSandbox(endpoint=endpoint, sandbox_endpoint=endpoint, credential=credential(),

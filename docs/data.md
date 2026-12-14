@@ -78,7 +78,7 @@ except FileNotFoundException as exc:
 | --- | --- |
 | `sb.files.read(path, format="text")` | `text` 返回 `str`，`bytes` 返回 `bytearray`，`stream` 返回读取流。同步用 `with` 或 `close()`，异步先 `await read(...)`，再用 `async with` 或 `aclose()` 释放。 |
 | `sb.files.write(path, data)` | 向实例内的 `path` 写入文本、字节或已打开的文件对象，返回 `WriteInfo`。普通字符串会原样写入文件。 |
-| `sb.files.write_files(files)` | 接受每项有 `path`、`data` 的列表，返回写入结果列表。一次 multipart 请求返回服务实际给出的回执列表。逐文件上传时，同步在首个错误处停止，异步可能已提交其他文件。异常发生后可分别读取各目标路径核对结果。 |
+| `sb.files.write_files(files)` | 接受每项有 `path`、`data` 的列表，返回写入结果列表。multipart 通常整批提交。路径含双引号、制表符、回车或换行等字符时，整批按顺序逐项提交，遇错停止。异步 octet-stream 上传出错时，其他文件仍可能写入。[分批和错误处理](files.md#sb-files-write_files) |
 | `sb.files.list(path, depth=1)`、`sb.files.get_info(path)` | 返回目录条目的 `EntryInfo` 列表，或指定路径的单个 `EntryInfo`。 |
 | `sb.files.exists(path)`、`sb.files.make_dir(path)` | `exists` 查询路径是否存在。`make_dir` 递归创建目录。在杭州的 envd 0.6.1 实例上，首次创建返回 `True`、重复创建同一目录返回 `False`，同步和异步一致。若仍使用旧实例，envd 0.5.2 对已有目录也可能返回 `True`。 |
 | `sb.files.rename(old_path, new_path)`、`sb.files.remove(path)` | 移动／重命名返回目的条目，删除成功返回 `None`。 |
@@ -91,7 +91,7 @@ except FileNotFoundException as exc:
 
 对 `format="stream"` 的下载，显式的 `request_timeout` 限制整次传输。异步接口还可用 `stream_idle_timeout` 限制等待响应头或下一块数据的时间，每收到一块重新计时，传 `0` 关闭此空闲超时。同步接口由传输层管理空闲读取超时，忽略单次调用传入的 `stream_idle_timeout`。
 
-上传普通文本、字节或本地文件时，可直接调用 `files.write`。envd 0.5.7 起支持 `octet-stream` 和 gzip 上传。打开的文件对象默认优先使用 `octet-stream`，较早版本会使用未压缩的 `multipart`。下载时 `gzip=True` 表示接受压缩，服务仍可能返回未压缩的内容。
+上传普通文本、字节或本地文件时，可直接调用 `files.write`。envd 0.5.7 起支持 `octet-stream` 和 gzip 上传。打开的文件对象默认优先使用 `octet-stream`，较早版本会使用未压缩的 `multipart`。下载时 `gzip=True` 表示接受 gzip 响应，服务仍可能返回未压缩内容。`gzip=False` 沿用 HTTP 客户端的压缩协商，仍可能收到 gzip 响应。
 
 `files.write` 和 `files.write_files` 的 `request_timeout` 对缓冲上传的请求生效。流式上传文件时没有客户端总时限。
 
@@ -164,21 +164,19 @@ bytearray(b'A\x00\xff\r\npreview\n')
 
 ### 为文件操作生成签名
 
-`get_signature(path, operation, user, envd_access_token, expiration_in_seconds=None)` 在本地生成指定路径的读写签名。`operation` 可填 `"read"` 或 `"write"`，`user=None` 使用空用户名。指定有效秒数时，返回的 `expiration` 是到期的 Unix 时间戳。下例使用演示令牌，可以直接运行。
+`get_signature(path, operation, user, envd_access_token, expiration_in_seconds=None)` 在本地生成指定路径的读写签名。`operation` 可填 `"read"` 或 `"write"`，`user=None` 使用空用户名。指定有效秒数时，返回的 `expiration` 是到期的 Unix 时间戳。下例用演示令牌生成 60 秒有效的签名，只打印是否取得签名和过期时间。请勿将真实令牌或签名写入日志。
 
 ```python
 from agent_sandbox_sdk import get_signature
 
-result = get_signature("/tmp/report.txt", "read", None, "example-token")
-print(result["signature"])
-print(result["expiration"])
+result = get_signature("/tmp/report.txt", "read", None, "example-token", 60)
+print(bool(result["signature"]), result["expiration"] is not None)
 ```
 
 本地运行输出如下。
 
 ```text
-v1_PsUEQnDSiCXHAJ+791AYo3hej5/0eDDdD8XL35zgrsI
-None
+True True
 ```
 
 访问真实实例时，使用该实例的非空 envd 令牌。若只需生成可供外部请求的文件 URL，可直接调用实例的下载或上传 URL 方法。访问受保护实例的文件时，请求还需携带该实例的 `X-Access-Token`。[sb.download_url](sandbox.md#sbdownload_url) · [sb.upload_url](sandbox.md#sbupload_url)

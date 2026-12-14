@@ -144,11 +144,14 @@ print(len(page.items), page.api_metadata.status_code)
 **调用**
 
 ```python
+from agent_sandbox_sdk import UNSET
+
 oss_config = {"bucket_name": bucket_name, "bucket_path": "/input/",
               "read_only": True, "endpoint": "oss-cn-hangzhou.aliyuncs.com"}
 result = await client.AsyncVolume.create(name=volume_name, team_id=team_id, oss_volume_config=oss_config)
-print({'type': type(result).__name__,
-       'bucket_path': result.volume.oss_volume_config.bucket_path, 'read_only': result.volume.oss_volume_config.read_only})
+oss = result.volume.oss_volume_config
+if oss is not UNSET:
+    print({'type': type(result).__name__, 'bucket_path': oss.bucket_path, 'read_only': oss.read_only})
 ```
 
 **实际输出**
@@ -344,9 +347,12 @@ print([{"name": item.name, "storage_class": item.storage_class} for item in item
 **调用**
 
 ```python
+from agent_sandbox_sdk import UNSET
+
 result = await client.AsyncVolume.get_info(team_id=team_id, volume_id=volume_id)
-print({'type': type(result).__name__,
-       'bucket_path': result.volume.oss_volume_config.bucket_path, 'read_only': result.volume.oss_volume_config.read_only})
+oss = result.volume.oss_volume_config
+if oss is not UNSET:
+    print({'type': type(result).__name__, 'bucket_path': oss.bucket_path, 'read_only': oss.read_only})
 ```
 
 **实际输出**
@@ -448,11 +454,14 @@ print({'type': type(result).__name__,
 **调用**
 
 ```python
+from agent_sandbox_sdk import UNSET
+
 oss_config = {"bucket_name": bucket_name, "bucket_path": "/output/",
               "read_only": True, "endpoint": "oss-cn-hangzhou.aliyuncs.com"}
 result = await client.AsyncVolume.update(team_id=team_id, volume_id=volume_id, oss_volume_config=oss_config)
-print({'type': type(result).__name__,
-       'bucket_path': result.volume.oss_volume_config.bucket_path, 'read_only': result.volume.oss_volume_config.read_only})
+oss = result.volume.oss_volume_config
+if oss is not UNSET:
+    print({'type': type(result).__name__, 'bucket_path': oss.bucket_path, 'read_only': oss.read_only})
 ```
 
 **实际输出**

@@ -712,10 +712,23 @@ def test_cloud_permission_failure_after_identifying_multi_size_never_falls_back(
     assert cloud.launches == [default] * 3
 
 
-def test_receipt_mismatch_keeps_created_instance_id(cloud):
+@pytest.mark.parametrize("selector", ["template_name", "template_id"])
+def test_fixed_template_preserves_empty_launch_receipt_id(cloud, selector):
+    tpl, sb = cloud.make_client()
+    physical = run(tpl.create("fixed", build_config={"image": "base"}, **AUTH)).template.template_id
+    cloud.templates[physical]["runtimeConfig"].update(cpu=2, memorySize=2048)
+    cloud.launch_override["templateID"] = ""
+    source = {selector: "fixed" if selector == "template_name" else physical}
+    handle = run(sb.create(**source, cpu=2, memory_size=2048, **AUTH))
+    assert handle.sandbox_id == "s-1" and handle.result.sandbox.template_id == ""
+    assert cloud.launches == [physical]
+
+
+@pytest.mark.parametrize("actual", ["other-cloud-template", ""])
+def test_receipt_mismatch_keeps_created_instance_id(cloud, actual):
     tpl, sb = cloud.make_client()
     default = run(tpl.create("different", **CREATE)).template.template_id
-    cloud.launch_override["templateID"] = "other-cloud-template"
+    cloud.launch_override["templateID"] = actual
     from agent_sandbox_sdk import CloudResponseContractError
     with pytest.raises(CloudResponseContractError) as failure:
         run(sb.create(default, cpu=4, memory_size=8192, **AUTH))

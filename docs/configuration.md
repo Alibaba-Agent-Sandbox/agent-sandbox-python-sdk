@@ -65,8 +65,9 @@ SDK 使用运行程序的 RAM 用户或角色。若用临时 STS 凭据，在导
 | `Quota.get_info` | `sandbox:DescribeQuota` | `*` |
 | `Quota.list` | `sandbox:ListQuota` | `*` |
 | `Quota.update` | `sandbox:UpdateQuota` | `*` |
-| `Sandbox.list` 按普通云模板名、普通模板 ID 或资源标签筛选（无元数据条件） | 使用地域 POP 的实例列表读取权限。官方控制台权限表列为 `sandbox:ListSandboxesInner` | 官方控制台列出的 Team 范围为 `acs:sandbox:<region>:<account-id>:teams/<team-id>/templates/*/*` |
-| `Sandbox.list` 按多规格模板的公开名查找当前成员 | `sandbox:ListTemplates`，读取成员详情时还需 `sandbox:GetTemplate` | 两个模板操作的授权资源均为 `*` |
+| `Sandbox.list` 按云模板名、普通模板 ID 或非空资源标签筛选（无元数据条件） | 使用地域 POP 的实例列表读取权限。官方控制台权限表列为 `sandbox:ListSandboxesInner` | 官方控制台列出的 Team 范围为 `acs:sandbox:<region>:<account-id>:teams/<team-id>/templates/*/*` |
+| `Sandbox.list` 按模板 ID 识别模板 | `sandbox:GetTemplate`。多规格模板有两档及以上时还需 `sandbox:ListTemplates` | `*` |
+| `Sandbox.list` 按公开名查找多规格模板成员，或同时按模板名称和非空实例元数据筛选 | `sandbox:ListTemplates`、`sandbox:GetTemplate` | `*` |
 | `Snapshot.create` | `sandbox:CreateSnapshot` | `*` |
 | `Snapshot.delete` | `sandbox:DeleteSnapshot` | `*` |
 | `Snapshot.get_info` | `sandbox:GetSnapshot` | `*` |
@@ -89,7 +90,7 @@ SDK 使用运行程序的 RAM 用户或角色。若用临时 STS 凭据，在导
 
 将 Team ARN 中的地域和账号替换为实际值。[阿里云 Sandbox 操作授权定义](https://api.aliyun.com/product/Sandbox)
 
-按普通模板 ID 筛选时需要 `sandbox:GetTemplate`（资源范围 `*`）来识别多规格成员。未指定非空元数据时，按普通模板 ID、普通模板名或资源标签筛选，SDK 向所选地域发送 RAM 签名的 `ListSandboxes`。请在 RAM 控制台为运行程序的用户或角色授予实例列表读取权限。上表的 Action 和 ARN 来自阿里云的控制台授权说明。该版公开 POP 目录未单列此调用的授权条款。[实例列表的 RAM 授权](https://help.aliyun.com/en/agent-sandbox/authorize-ram-users-to-access-the-console)
+未指定非空元数据时，按普通模板 ID、模板名或非空资源标签筛选，SDK 向所选地域发送 RAM 签名的 `ListSandboxes`。请在 RAM 控制台为运行程序的用户或角色授予实例列表读取权限。上表的 Action 和 ARN 来自阿里云的控制台授权说明。该版公开 POP 目录未单列此调用的授权条款。[实例列表的 RAM 授权](https://help.aliyun.com/en/agent-sandbox/authorize-ram-users-to-access-the-console)
 
 ## 配置 Team API Key
 
@@ -103,8 +104,18 @@ SDK 使用运行程序的 RAM 用户或角色。若用临时 STS 凭据，在导
 | 按标签列模板与卷、管理多规格模板 `Template.list`、查看卷配置 `Volume.list` | RAM，所需模板或卷 Action 及范围见上表 |
 | 调用 Team、Quota、API Key 管理、域名或资源组方法 | 有相应 Action 权限的 RAM 用户或角色，见上表 |
 
+创建、查询详情、更新、暂停、重连、释放实例，以及分配 TCP 端点和追加挂载都使用所属 Team 的 API Key。按模板 ID 启动并省略规格时，无须读取模板。指定规格时还需[模板读取权限](template.md#ram-权限)。
 
-不带模板名和资源标签的 `Sandbox.list`、`Sandbox.create`、`get_info`、`update`、`pause`、`connect`、`kill`、`allocate_l4_endpoint` 和 `append_mounts` 使用所选 Team 的 API Key。同时按模板名和非空实例元数据查询时，SDK 用 RAM 确认模板后也用该 Team 的 API Key 读取实例。已有 Key 时，把它的明文和对应的 Team ID 一起交给客户端。Team ID 可以从 `client.Team.list()` 的结果取得，Key 明文由 Team 管理员提供，或来自创建时保存的结果。
+[查询实例列表](sandbox.md#sandboxlist)时，根据筛选条件准备凭据。
+
+| `Sandbox.list` 的筛选条件 | 所需凭据 |
+| --- | --- |
+| 不按模板或资源标签筛选，如只指定实例状态 | Team Key |
+| 普通模板 ID、模板名称或非空资源标签，且没有非空的 `metadata` | RAM 签名查询实例。按 ID 查询还需读取模板详情 |
+| 受管多规格模板的成员 ID，不带非空资源标签 | RAM 核对各档模板，Team Key 读取实例列表 |
+| 非空 `metadata` | Team Key 读取实例列表。若同时按模板筛选，还需 RAM 确认模板。非空的实例元数据与非空的资源标签不能同时筛选 |
+
+将已有 Key 的明文和所属 Team ID 一起传给客户端。Team ID 可向管理员索取或通过 [Team 列表](team.md#查询云资源)取得。Key 由 Team 管理员提供，也可使用创建时安全保存的值。
 
 ```python
 import os

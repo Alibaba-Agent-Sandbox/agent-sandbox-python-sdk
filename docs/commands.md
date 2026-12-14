@@ -33,6 +33,8 @@
 | `timeout` | `float / None` | 非必填 | 最长运行时间，单位为秒。默认 `60` |
 | `request_timeout` | `float / None` | 非必填 | 异步等待首个事件的超时秒数。同步命令或终端流使用 `timeout`。默认 `None` |
 
+异步调用的 `request_timeout` 限制等待启动确认（含 PID）的时间。命令可以稍后才输出第一行。同步调用使用 `timeout` 控制命令流。客户端超时后，进程可能仍在运行。
+
 同步前台命令在 `run` 中传入回调。同步后台命令设置 `background=True` 时，两个回调只能在 [`handle.wait(on_stdout=..., on_stderr=...)`](#命令句柄) 中传入。异步命令在 `run` 中传入同步或异步回调，后台运行时可在 `await handle.wait()` 前收到输出。
 
 **出参**　前台运行返回 `CommandResult`。传 `background=True` 时，同步返回 `CommandHandle`，异步返回 `AsyncCommandHandle`。

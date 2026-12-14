@@ -159,8 +159,8 @@ def _page(request, response):
     data = {**_receipt(payload), "templates": items}
     if "maxResults" in payload:
         data["maxResults"] = payload["maxResults"]
-    if token := payload.get("nextToken"):
-        data["nextToken"] = token
+    if payload.get("nextToken") is not None:
+        data["nextToken"] = payload["nextToken"]
     return preview_model(models.TemplatePage, data, metadata)
 
 
