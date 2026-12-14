@@ -107,8 +107,10 @@ def norm(shape, field=None):
 
 
 def output_view(shape):
-    """Reject write-only fields anywhere they occur in a success response."""
+    """Accept response extensions while keeping write-only fields private."""
     value = dict(shape)
+    if value.get("additionalProperties") is False:
+        del value["additionalProperties"]
     properties = value.get("properties", {})
     if properties:
         value["properties"] = {key: output_view(field) for key, field in properties.items()}
@@ -399,9 +401,9 @@ def compile_sdk(contract):
     # The preview Team gateway accepts the E2B rule array and reports invalid
     # combinations itself. Preserve even an empty rule or transform on the wire.
     original["HTTPHeaderRule"].pop("required")
+    # Regional sandbox tags can omit fields in both filters and results.
+    original["Tag"].pop("required")
     input_schemas = deepcopy(original)
-    # ListSandboxes distinguishes a key-only filter from an explicit empty value.
-    input_schemas["Tag"].pop("required")
     # Dispatch requires known actions on input. Preserve new actions on read.
     original["LifecycleOnTimeout"].pop("enum")
     # These optional response fields are readable if the hosted service supplies them.
@@ -508,7 +510,7 @@ def compile_sdk(contract):
                 else:
                     model = resource + typeof + "Result"
                 writer.declare(model, full, True)
-                successes[int(status)] = (model, norm(shape))
+                successes[int(status)] = (model, output_view(norm(shape)))
                 if method == "list":
                     (array,) = [key for key, value in full["properties"].items() if value.get("type") == "array"]
                     items = snake(array)

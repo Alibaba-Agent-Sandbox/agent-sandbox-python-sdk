@@ -446,7 +446,12 @@ async def _find_template(ctx, name, *, managed_only=False):
                 if item.template_type == "layer" or (item.name != name and not (
                         _matches_logical_name(item, name) and item.name.endswith("_d"))):
                     continue
-                family = _marked(item)
+                try:
+                    family = _marked(item)
+                except CloudResponseContractError:
+                    if managed_only:
+                        continue
+                    raise
                 if family is None:
                     if managed_only or item.name != name:
                         continue

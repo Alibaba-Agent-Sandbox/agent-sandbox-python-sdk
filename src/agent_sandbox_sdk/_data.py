@@ -108,7 +108,8 @@ def _check_routing(origin: Optional[str], direct: Optional[str], sandbox_id: str
     for name, url in (("envd_url", origin), ("envd_direct_url", direct)):
         if url is None:
             continue
-        label, _, suffix = urlsplit(url).hostname.rstrip(".").partition(".")
+        parsed = urlsplit(url)
+        label, _, suffix = parsed.hostname.rstrip(".").partition(".")
         regional = _REGIONAL_DOMAIN.fullmatch(suffix)
         if regional:
             location = regional[1].removesuffix("-vpc")
@@ -118,7 +119,7 @@ def _check_routing(origin: Optional[str], direct: Optional[str], sandbox_id: str
         if not suffix or (suffix != host and not regional):
             continue
         if label == expected:
-            matched = matched or suffix == domain
+            matched = matched or suffix == domain or parsed.netloc.lower() == f"{expected}.{domain}"
         elif re.fullmatch(r"[0-9]+-[^.]+", label):
             raise _RouteConflict(f"{name} identifies a different instance or service port")
         elif name == "envd_direct_url" and label == "sandbox":

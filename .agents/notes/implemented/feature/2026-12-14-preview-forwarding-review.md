@@ -28,6 +28,8 @@ Input tag keys and values are individually optional. An omitted value matches a 
 
 Resolve OAuth references after serializing header replacements. Accept successful delete acknowledgements without a business code. Preserve unfamiliar build log levels.
 
+Keep response objects open to additional fields while retaining typed maps and write-only exclusions. Omitted output tag fields remain UNSET. In a read-only name lookup, an incomplete profile marker cannot establish membership. Keep the original page when no managed template matches. Offline receipt binding can use an explicit direct URL on its own. Match an explicit instance origin including its port when the receipt specifies one.
+
 ## Test strategy
 
 Exercise the generated schemas and public HTTP calls, including a rejected write with a request ID. Check normalized page numbers, terminal and repeated cursors, inconsistent credential discovery, empty statuses, data origin overrides and offline file signing. Run hosted profile tests separately.

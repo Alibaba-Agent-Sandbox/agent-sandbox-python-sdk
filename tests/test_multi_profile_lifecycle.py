@@ -418,6 +418,22 @@ def test_native_sandbox_filter_consumes_one_service_page_per_call(cloud):
     assert not pages.has_next and not pages.next_token and not cloud.gateway_pages
 
 
+def test_named_sandbox_list_keeps_empty_pop_page_for_incomplete_size_tags(cloud):
+    _, sb = cloud.make_client()
+    cloud.templates["t-1"] = {
+        "teamID": TEAM, "templateID": "t-1", "name": "abx_reports_1_2048_d",
+        "resourceTags": [{"tagKey": "abx-profile-set", "tagValue": "a" * 32}],
+        "runtimeConfig": {"cpu": 1, "memorySize": 2048},
+    }
+    pages = sb.list(template_name="reports", **AUTH)
+    assert run(pages.next_items()) == [] and not pages.has_next
+    assert pages.last_metadata.request_id == "sandbox-pop"
+    assert [action for action, _ in cloud.reads] == ["ListSandboxes", "ListTemplates"]
+    with pytest.raises(CloudResponseContractError):
+        run(sb.create(template_name="reports", **SIZE, **AUTH))
+    assert not cloud.launches
+
+
 def test_name_lookup_skips_other_templates_with_damaged_metadata(cloud):
     tpl, sb = cloud.make_client()
     run(tpl.create("other", **CREATE))

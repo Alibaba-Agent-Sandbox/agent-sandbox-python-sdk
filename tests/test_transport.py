@@ -1119,3 +1119,39 @@ def test_template_build_cached_file_reaches_real_trigger_error(listener, tmp_pat
             asyncio.run(value)
     assert len(calls) == before + 2 and calls[-1][0] == "GET"
     assert (invalid.value.template_id, invalid.value.build_id, invalid.value.request_id) == ("t", "b", "missing-url")
+
+
+@pytest.mark.parametrize("use_async", [False, True], ids=["sync", "async"])
+def test_native_sandbox_list_accepts_sparse_tags_and_new_response_fields(listener, use_async):
+    endpoint, replies, calls = listener
+    cloud = AgentSandbox(endpoint=endpoint, credential=credential())
+    sandbox = cloud.AsyncSandbox if use_async else cloud.Sandbox
+    row = {"teamID": "t", "sandboxID": "one", "futureItem": "item",
+           "network": {"allowPublicTraffic": False, "futureNetwork": "network",
+                       "egressProxy": {"address": "proxy", "password": "private"}},
+           "resourceTags": [{"tagKey": "owner", "futureTag": "tag"}, {"tagValue": ""}]}
+    replies.append((200, {"X-Acs-Request-Id": "list"}, json.dumps({"sandboxes": [row]}).encode()))
+    page = sandbox.list(team_id="t", template_name="demo")
+    (item,) = asyncio.run(page.next_items()) if use_async else page.next_items()
+    assert len(calls) == 1 and page.last_metadata.request_id == "list"
+    assert item.extra_fields["futureItem"] == "item" and item.network.allow_public_traffic is False
+    assert item.network.extra_fields["futureNetwork"] == "network"
+    assert "password" not in item.network.egress_proxy.extra_fields
+    first, second = item.resource_tags
+    assert first.tag_key == "owner" and first.tag_value is UNSET and first.extra_fields["futureTag"] == "tag"
+    assert second.tag_key is UNSET and second.tag_value == ""
+
+
+@pytest.mark.parametrize("use_async", [False, True], ids=["sync", "async"])
+def test_template_detail_accepts_new_nested_response_fields(listener, use_async):
+    endpoint, replies, calls = listener
+    cloud = AgentSandbox(endpoint=endpoint, credential=credential())
+    templates = cloud.AsyncTemplate if use_async else cloud.Template
+    body = {"teamID": "t", "templateID": "tpl", "name": "demo",
+            "buildConfig": {"envdInject": {"enabled": True, "futureMode": "auto"}}}
+    replies.append((200, {"X-Acs-Request-Id": "detail"}, json.dumps(body).encode()))
+    call = templates.get_info("tpl", team_id="t")
+    result = asyncio.run(call) if use_async else call
+    assert len(calls) == 1 and result.request_id == "detail"
+    inject = result.template.build_config.envd_inject
+    assert inject.enabled is True and inject.extra_fields["futureMode"] == "auto"

@@ -304,8 +304,8 @@ while pages.has_next:
 | `item.network.egress_proxy.address` | `str / None` | 可缺 | 回包中的代理地址。 |
 | `item.network.egress_proxy.username` | `str / None` | 可缺 | 回包中的代理用户名。 |
 | `item.resource_tags` | `list[ResourceTagInfo]` | POP 返回时可读 | 实例的云资源标签。 |
-| `item.resource_tags[i].tag_key` | `str` | 含条目时必返 | 标签键。 |
-| `item.resource_tags[i].tag_value` | `str` | 含条目时必返 | 标签值。 |
+| `item.resource_tags[i].tag_key` | `str` | 可缺 | 标签键。省略时为 `UNSET`。 |
+| `item.resource_tags[i].tag_value` | `str` | 可缺 | 标签值。省略时为 `UNSET`。 |
 | `item.on_timeout` | `str` | 可缺 | 达到超时限制时执行的操作，如 `kill`（终止）或 `pause`（暂停）。 |
 | `item.auto_resume` | `bool` | 可缺 | 是否允许访问流量自动恢复已完整暂停的实例。 |
 | `item.pause_mode` | `str` | POP 返回时可读 | 最近一次暂停保存的内容。 |
@@ -982,7 +982,7 @@ print(repr(host.replace(sb.sandbox_id, "<sandbox-id>")))
 
 ### 已有实例的连接信息
 
-在标准地域使用创建或连接返回的实例。已有实例回执和自定义网关时，可用 `client.Sandbox(connection=sb.result, envd_version=version, envd_url=url)` 或异步的 `client.AsyncSandbox(...)` 绑定本机句柄。[设置实例地址](data.md#手动指定实例地址)
+在标准地域使用创建或连接返回的实例。已有实例回执和自定义网关时，可用 `client.Sandbox(connection=sb.result, envd_version=version, envd_url=url)` 或异步的 `client.AsyncSandbox(...)` 绑定本机句柄。仅生成文件签名链接时，可只传 `envd_direct_url` 作为文件地址，省略 `envd_url`。[设置实例地址](data.md#手动指定实例地址)
 
 ## 实例指标与 MCP 网关
 
