@@ -21,7 +21,7 @@ python -c "import agent_sandbox_sdk; print(agent_sandbox_sdk.__version__)"
 
 ## Create a sandbox from a template and run a command
 
-Use a ready second-generation Linux template with Python 3 and a RAM identity allowed to create and delete sandboxes in its team. Set `SANDBOX_POP_ENDPOINT`, `SANDBOX_TEAM_ID`, and `SANDBOX_TEMPLATE_ID` to the regional service endpoint, team ID, and template ID. [Configure Python credentials](https://help.aliyun.com/zh/sdk/developer-reference/v2-manage-python-access-credentials)
+Use a ready second-generation Linux template with Python 3 and a RAM identity allowed to create and delete sandboxes in its team. Set `SANDBOX_POP_ENDPOINT`, `SANDBOX_TEAM_ID`, and `SANDBOX_TEMPLATE_ID` to the regional service endpoint, team ID, and template ID. If your app already has an AccessKey pair, [create a credential and pass `credential=cred` (Chinese)](docs/configuration.md#配置-ram-凭据) without setting credential environment variables.
 
 ```python
 import os

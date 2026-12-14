@@ -46,6 +46,8 @@ def gateway(monkeypatch):
                 raise state.health
             status, headers = state.health
             return httpx.Response(status, headers=headers)
+        if request.url.path.endswith("/metrics"):
+            return httpx.Response(200, json=[])
         assert request.url.path == "/files" and request.headers["X-Access-Token"] == state.token
         return httpx.Response(200, content=b"from-instance")
 
@@ -66,6 +68,50 @@ def resource(mode, endpoint=ENDPOINT):
 async def call(method, *args, **kwargs):
     result = method(*args, **kwargs)
     return await result if inspect.isawaitable(result) else result
+
+
+@pytest.mark.parametrize("mode", ["sync", "async"])
+@pytest.mark.parametrize("use_both", [False, True])
+def test_public_endpoint_alias_preserves_service_routes(gateway, mode, use_both):
+    options = {"endpoint": ENDPOINT} if use_both else {}
+    client = AgentSandbox(api_url=f"https://{ENDPOINT.upper()}:443/", credential=TestCredentials(), **options)
+    if use_both:
+        gateway.domain = "cn-hangzhou-vpc.sandbox.aliyuncs.com"
+    sandboxes = client.AsyncSandbox if mode == "async" else client.Sandbox
+
+    async def run():
+        sb = await call(sandboxes.connect, gateway.sandbox_id, team_id="team")
+        assert sb.envd_api_url == f"https://49983-instance-1.{gateway.domain}"
+        assert await call(sandboxes.get_metrics, gateway.sandbox_id, api_key="team-key") == []
+
+    asyncio.run(run())
+    control, probe, metrics = (request for request, _ in gateway.calls)
+    assert control.url.host == ENDPOINT and "Authorization" in control.headers
+    assert probe.url.host == f"49983-instance-1.{gateway.domain}"
+    assert metrics.url.host == "api.cn-hangzhou.e2b.fc.aliyuncs.com"
+    assert metrics.headers["X-API-Key"] == "team-key" and "Authorization" not in metrics.headers
+
+
+@pytest.mark.parametrize("other", [
+    "sandbox-vpc.cn-hangzhou.aliyuncs.com", "sandbox.cn-beijing.aliyuncs.com", ENDPOINT + ":8443",
+])
+def test_conflicting_pop_aliases_are_rejected(other):
+    with pytest.raises(ValueError, match="endpoint and api_url"):
+        AgentSandbox(endpoint=ENDPOINT, api_url=other, credential=TestCredentials())
+
+
+def test_private_pop_origin_does_not_select_a_public_route(gateway, monkeypatch):
+    monkeypatch.delenv("E2B_API_URL", raising=False)
+    monkeypatch.delenv("E2B_DOMAIN", raising=False)
+    endpoint = "sandbox-vpc.cn-hangzhou.aliyuncs.com"
+    client = AgentSandbox(api_url=endpoint, credential=TestCredentials())
+    sb = client.Sandbox.connect(gateway.sandbox_id, team_id="team")
+    with pytest.raises(DataConnectionUnavailable):
+        _ = sb.files
+    with pytest.raises(ValueError, match="regional Team-key API URL"):
+        client.Sandbox.get_metrics(gateway.sandbox_id, api_key="team-key")
+    (control, _), = gateway.calls
+    assert control.url.host == endpoint and "Authorization" in control.headers
 
 
 @pytest.mark.parametrize("mode", ["sync", "async"])
@@ -141,6 +187,7 @@ def test_unusable_health_result_preserves_control_and_manual_binding(gateway, mo
     ("sandbox.cn-hangzhou.example.org", REGION_DOMAIN, "instance", "token"),
     (ENDPOINT + ":9443", REGION_DOMAIN, "instance", "token"),
     (ENDPOINT, "cn-beijing.e2b.fc.aliyuncs.com", "instance", "token"),
+    (ENDPOINT.upper() + ":443", "cn-beijing-vpc.sandbox.aliyuncs.com", "instance", "token"),
     (ENDPOINT, REGION_DOMAIN + ".example.org", "instance", "token"),
     (ENDPOINT, REGION_DOMAIN, "sibling.other", "token"),
     (ENDPOINT, REGION_DOMAIN, "a" * 58, "token"),

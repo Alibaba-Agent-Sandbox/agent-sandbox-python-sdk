@@ -14,7 +14,7 @@ from packaging.version import Version
 from typing_extensions import Unpack
 
 from ._metrics_http_client import read_metrics, read_metrics_async
-from ._transport import _endpoint_url, _headers
+from ._transport import _endpoint_url, _headers, _same_origin
 
 
 def _routing(client):
@@ -23,15 +23,9 @@ def _routing(client):
         return current.endpoint, current._key, current._team_id
     pop = client._transport._endpoint
     region = re.fullmatch(r"sandbox\.([a-z0-9-]+)\.aliyuncs\.com", pop.host)
-    if region and pop.scheme == "https" and pop.port is None:
+    if region and not region[1].endswith("-vpc") and pop.scheme == "https" and pop.port is None:
         return _endpoint_url(f"https://api.{region[1]}.e2b.fc.aliyuncs.com"), None, None
     return None, None, None
-
-
-def _same_origin(first, second):
-    if first is None or second is None:
-        return False
-    return (first.scheme, first.host, first.port) == (second.scheme, second.host, second.port)
 
 
 def _options(client, instance, opts):

@@ -55,6 +55,33 @@ def template_payload():
                               "status": {"state": "ready"}})
 
 
+@pytest.mark.parametrize("asynchronous", [False, True], ids=["sync", "async"])
+def test_template_records_default_only_an_omitted_type(asynchronous):
+    def run(value):
+        return asyncio.run(value) if asynchronous else value
+
+    row = template_payload()["template"]
+    layer = {**row, "templateId": "lib", "templateType": "layer"}
+    del layer["qos"]
+    invalid_types = (None, "", "future")
+    client, _ = client_with(
+        ok(template_payload()), ok(template_payload()), ok(template_payload()),
+        ok(envelope(templates=[row, layer], maxResults=2)),
+        *(ok(envelope(template={**row, "templateType": value})) for value in invalid_types),
+    )
+    templates = client.AsyncTemplate if asynchronous else client.Template
+    created = run(templates.create("demo", team_id="t", build_config={"image": "registry/demo"}))
+    updated = run(templates.update("tpl", team_id="t", runtime_config={"memory_size": 2048}))
+    detail = run(templates.get_info("tpl", team_id="t"))
+    for result in (created, updated, detail):
+        assert result.template.template_type == "default"
+    items = run(templates.list(team_id="t").next_items())
+    assert [item.template_type for item in items] == ["default", "layer"]
+    for _ in invalid_types:
+        with pytest.raises(CloudResponseContractError):
+            run(templates.get_info("tpl", team_id="t"))
+
+
 def test_team_and_template_use_service_field_names_and_nesting():
     client, transport = client_with(ok(envelope(team={"name": "sales", "teamId": "id"})))
     result = client.Team.create(name="sales", qos="economy")

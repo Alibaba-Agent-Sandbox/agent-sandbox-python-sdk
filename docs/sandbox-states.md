@@ -36,6 +36,8 @@ def should_stop_polling(client, team_id, sandbox_id):
 
 ## 按状态列出实例
 
+省略状态时，列表包括仍可见的 `terminated` 记录。只查询运行中和已暂停的实例时，传 `state=["running", "paused"]`。服务新增的状态按原值返回，遇到未知状态时可再次查询。
+
 ```python
 pages = client.Sandbox.list(team_id=team_id, state=["pausing", "paused", "pause_fail"])
 while pages.has_next:

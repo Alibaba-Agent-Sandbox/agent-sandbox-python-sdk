@@ -139,13 +139,14 @@ class AgentSandbox:
     AsyncSnapshot: type[resources.AsyncSnapshot]
 
     def __init__(
-        self, *, endpoint: str, credential: Optional[CredentialClient] = None,
+        self, *, endpoint: Optional[str] = None, api_url: Optional[str] = None,
+        credential: Optional[CredentialClient] = None,
         request_timeout: Optional[float] = None,
         api_headers: Optional[dict[str, str]] = None, api_client: Optional[ApiClient] = None,
         proxy: Optional[str] = None, logger: Optional[Logger] = None, retries: int = 0,
     ) -> None:
         self._connection_defaults = ConnectionOptions().override(locals())
-        self._transport = Transport(endpoint, credential)
+        self._transport = Transport(endpoint, credential, api_url=api_url)
         self._transport.connection_options = self._connection_defaults
         self._transport.api_client = api_client
         self._request_timeout = request_timeout
