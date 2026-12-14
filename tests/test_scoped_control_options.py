@@ -291,7 +291,7 @@ def test_bound_metrics_read_only_ram_lookup_never_creates_or_crosses_origins(asy
 
     with listener(pop) as (native, signed), listener(current) as (gateway, keyed), listener(error_response) as (other, foreign):
         sdk = AgentSandbox(api_url=native, sandbox_endpoint=gateway, credential=credential("ram"),
-                           create_api_key_if_missing=True, proxy="")
+                           proxy="")
         family = sdk.AsyncSandbox if asynchronous else sdk.Sandbox
         handle = run(family.connect("s", team_id="t", envd_url=gateway if source == "with-envd" else None))
         if source == "receipt":

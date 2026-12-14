@@ -323,8 +323,6 @@ async def _template(ctx, action, options):
         body = _preview_templates._write_body(action, options["body"], ctx.team)
         options = {**options, "body": body}
     template_id = options["path"]["templateId"]
-    if options.get("physical_only"):
-        return await ctx.write(action, template_id, options["body"])
     anchor = await ctx.native("GetTemplate", ctx.options(template_id=template_id))
     family = _marked(anchor.template)
     if family is None:

@@ -81,7 +81,7 @@ def _bound_read(instance, start, end, opts):
     client = instance._client
     params = _options(client, instance, opts)
     if not params["api_key"]:
-        keys = client._current_sandboxes._keys.for_client(client, read_only=True)
+        keys = client._current_sandboxes._keys
         params["api_key"] = keys.get(instance.team_id, request_timeout=params.get("request_timeout"))
     return read_metrics(client, instance.sandbox_id, start, end, params)
 
@@ -90,7 +90,7 @@ async def _bound_read_async(instance, start, end, opts):
     client = instance._client
     params = _options(client, instance, opts)
     if not params["api_key"]:
-        keys = client._current_sandboxes._keys.for_client(client, read_only=True)
+        keys = client._current_sandboxes._keys
         params["api_key"] = await keys.get_async(instance.team_id, request_timeout=params.get("request_timeout"))
     return await read_metrics_async(client, instance.sandbox_id, start, end, params)
 

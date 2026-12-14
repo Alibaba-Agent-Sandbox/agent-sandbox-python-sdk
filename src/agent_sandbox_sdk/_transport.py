@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-import asyncio
 import ipaddress
 import json
 import logging
@@ -119,24 +118,6 @@ class _CredentialLookupFailed(CredentialException):
 
 class _MissingSigningCredential(ValueError):
     """A credential provider returned no usable signing key."""
-
-
-# Only the automatic creator owns this callback. Consume it at the first
-# matching transport entry so an unrelated failure inside send cannot release it.
-_release_unsent_key = ContextVar("agent_sandbox_release_unsent_key", default=None)
-
-
-@contextmanager
-def _before_pop_send(operation_id):
-    release = _release_unsent_key.get() if operation_id == "CreateApiKey" else None
-    if release is not None:
-        _release_unsent_key.set(None)
-    try:
-        yield
-    except (_CredentialLookupFailed, _MissingSigningCredential, asyncio.CancelledError):
-        if release is not None:
-            release()
-        raise
 
 
 _credential_lookup_active = ContextVar("agent_sandbox_credential_lookup", default=False)
@@ -276,10 +257,9 @@ class Transport:
             request, query_params = self._prepare(operation_id, path, query, body, headers)
             timeout = _client_timeout(limit)
             client = self._configured_client(request, limit)
-            with _before_pop_send(operation_id):
-                with _credential_lookup():
-                    credential = self._credential.get_credential()
-                _authorize(request, query_params, credential)
+            with _credential_lookup():
+                credential = self._credential.get_credential()
+            _authorize(request, query_params, credential)
             if client is not None:
                 return self._configured_result(client.send(request, auth=None, follow_redirects=False))
             with httpx.Client(timeout=timeout, follow_redirects=False, **http_options(self.connection_options)) as client:
@@ -297,12 +277,11 @@ class Transport:
             client = self._configured_client(request, limit, asynchronous=True)
             send_options = {} if client is None else {"auth": None, "follow_redirects": False}
             async with AsyncExitStack() as stack:
-                with _before_pop_send(operation_id):
-                    with _credential_lookup():
-                        credential = await self._credential.get_credential_async()
-                    _authorize(request, query_params, credential)
-                    if client is None:
-                        client = await stack.enter_async_context(httpx.AsyncClient(timeout=timeout, follow_redirects=False, **http_options(self.connection_options, asynchronous=True)))
+                with _credential_lookup():
+                    credential = await self._credential.get_credential_async()
+                _authorize(request, query_params, credential)
+                if client is None:
+                    client = await stack.enter_async_context(httpx.AsyncClient(timeout=timeout, follow_redirects=False, **http_options(self.connection_options, asynchronous=True)))
                 response = await client.send(request, **send_options)
                 return self._configured_result(response) if send_options else self._direct_result(response, asynchronous=True)
 

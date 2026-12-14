@@ -2,6 +2,7 @@
 
 | Task | Current entry |
 | --- | --- |
+| Multi-size template writes and service parameters | [Decision](notes/implemented/feature/2026-12-14-preview-sdk-parameters.md) |
 | Template reads with a custom HTTP timeout | [Decision](notes/implemented/feature/2026-12-14-preview-retry-timeout.md) |
 | Injected HTTP clients in the configuration guide | [Decision](notes/implemented/process/2026-12-14-preview-http-guide.md) |
 | Preview gateway parameters, metrics and build results | [Decision](notes/implemented/feature/2026-12-14-preview-gateway-values.md) |

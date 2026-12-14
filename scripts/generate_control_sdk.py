@@ -465,9 +465,6 @@ def compile_sdk(contract):
                     if action == "CreateTemplate" and wire == "buildConfig":
                         typ = union(typ, "FinalTemplateRecipe")
                     args[python] = typ
-            if action in ("GetMetricData", "GetResourceUsage"):
-                args["qos"] = args["sandbox_plan"]
-                params["qos"] = params["sandbox_plan"]
             for python, (_, _, _, required) in params.items():
                 if not required:
                     args[python] = union(args[python], "UnsetType") + " = UNSET"
@@ -476,8 +473,6 @@ def compile_sdk(contract):
                 # options do not become parameters of the POP operation.
                 args["cpu"] = "Union[float, UnsetType] = UNSET"
                 args["memory_size"] = "Union[int, UnsetType] = UNSET"
-            if action in ("UpdateTemplate", "DeleteTemplate"):
-                args["physical_only"] = "bool = False"
             if action in ("CreateSandbox", "ConnectSandbox"):
                 args.update(
                     envd_url="Optional[str] = None", envd_direct_url="Optional[str] = None",
@@ -489,8 +484,6 @@ def compile_sdk(contract):
             if action == "ListSandboxes":
                 args["started_after"] = "Union[datetime, str, UnsetType] = UNSET"
                 args["template_name"] = "Union[str, UnsetType] = UNSET"
-            if action == "UpdateApiKey":
-                args["empty_body"] = "bool = False"
 
             successes, returns, items = {}, [], None
             for status, response in op["responses"].items():

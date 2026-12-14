@@ -72,15 +72,20 @@ def test_read_requires_all_lists():
 
 
 def test_keys_require_workload_and_cleanup():
-    methods = ["ApiKey.create", "ApiKey.update", "ApiKey.reset", "ApiKey.delete", "ApiKey.list",
-               "Sandbox.files (automatic key)", "Sandbox.kill (automatic key)", "Template.delete",
-               "ApiKey.delete", "Team.delete", "Team.delete"]
-    rows = [dict(mode="sync", method=k, observation="SDK return") for k in methods]
+    methods = ["Sandbox.list (empty Team)", "ApiKey.create", "Sandbox.list", "Sandbox.files (RAM lookup)",
+               "Sandbox.kill (RAM lookup)", "Template.delete", "ApiKey.list", "ApiKey.update", "ApiKey.reset",
+               "ApiKey.update", "ApiKey.delete"]
+    operations = {"ApiKey.create", "ApiKey.update", "ApiKey.reset", "ApiKey.delete"}
+    rows = [dict(mode="sync", method=k, observation="SDK return" if k in operations else "verified")
+            for k in methods]
+    rows.append(dict(mode="sync", method="Team.delete", observation="delete acknowledgement"))
+    rows.append(dict(mode="sync", method="Team.delete", observation="Team detail 404 and exact-name list empty"))
     rows.append(dict(mode="sync", method="test", observation="complete"))
     gate.check_keys(rows, "sync")
-    for k in set(methods):
-        with pytest.raises(AssertionError):
-            gate.check_keys([r for r in rows if r["method"] != k], "sync")
+    for index, event in enumerate(rows):
+        if event["observation"] != "delete acknowledgement":
+            with pytest.raises(AssertionError):
+                gate.check_keys(rows[:index] + rows[index + 1:], "sync")
 
 
 def test_selected_failures_are_retained_and_propagated(tmp_path, monkeypatch):

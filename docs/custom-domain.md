@@ -21,7 +21,13 @@
 | `domain_name` | `str` | 非必填 | 自定义域名。 |
 | `description` | `str` | 非必填 | 自定义域名的描述信息。 |
 | `cert_config` | `RegionalCertConfigOptions` | 非必填 | 域名使用的 HTTPS 证书配置。 |
+| `cert_config.cert_name` | `str` | 非必填 | 证书名称。创建绑定时填写非空名称 |
+| `cert_config.certificate` | `str` | 非必填 | 覆盖通配符域名的完整 PEM 证书链。传入证书文本 |
+| `cert_config.private_key` | `str` | 非必填 | 与证书匹配的未加密 RSA 私钥，传入 PEM 文本 |
 | `tls_config` | `RegionalTLSConfigOptions` | 非必填 | 域名使用的 TLS 协议配置。 |
+| `tls_config.min_version` | `str` | 非必填 | 允许的最低 TLS 版本，例如 `TLSv1.2` |
+| `tls_config.max_version` | `str` | 非必填 | 允许的最高 TLS 版本，例如 `TLSv1.2` |
+| `tls_config.cipher_suites` | `list[str]` | 非必填 | 允许的加密套件名称列表。请按所选 TLS 版本填写 |
 | `request_timeout` | `float / None` | 非必填 | 本次请求的超时秒数。省略时沿用客户端设置。 |
 | `api_headers` | `dict[str, str] / None` | 非必填 | 本次调用要附加的 HTTP 请求头。 |
 
@@ -212,7 +218,13 @@ api.sandbox.example.com sandbox-entry
 | `domain_name` | `str` | 必填 | 域名。 |
 | `description` | `str` | 非必填 | 自定义域名的新描述信息。 |
 | `cert_config` | `RegionalCertConfigOptions` | 非必填 | 域名使用的新 HTTPS 证书配置。传入后整体覆盖原有配置。 |
+| `cert_config.cert_name` | `str` | 非必填 | 证书名称。创建绑定时填写非空名称 |
+| `cert_config.certificate` | `str` | 非必填 | 覆盖通配符域名的完整 PEM 证书链。传入证书文本 |
+| `cert_config.private_key` | `str` | 非必填 | 与证书匹配的未加密 RSA 私钥，传入 PEM 文本 |
 | `tls_config` | `RegionalTLSConfigOptions` | 非必填 | 域名使用的新 TLS 协议配置。传入后整体覆盖原有配置。 |
+| `tls_config.min_version` | `str` | 非必填 | 允许的最低 TLS 版本，例如 `TLSv1.2` |
+| `tls_config.max_version` | `str` | 非必填 | 允许的最高 TLS 版本，例如 `TLSv1.2` |
+| `tls_config.cipher_suites` | `list[str]` | 非必填 | 允许的加密套件名称列表。请按所选 TLS 版本填写 |
 | `request_timeout` | `float / None` | 非必填 | 本次请求的超时秒数。省略时沿用客户端设置。 |
 | `api_headers` | `dict[str, str] / None` | 非必填 | 本次调用要附加的 HTTP 请求头。 |
 

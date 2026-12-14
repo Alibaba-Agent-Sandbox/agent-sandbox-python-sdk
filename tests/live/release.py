@@ -120,11 +120,13 @@ def check_extended(row, suite, mode):
 def check_keys(events, mode):
     assert events[-1]["observation"] == "complete" and all(e["mode"] == mode for e in events)
     returns = [e["method"] for e in events if e["observation"] == "SDK return"]
-    assert {"ApiKey.create", "ApiKey.update", "ApiKey.reset", "ApiKey.delete"} <= set(returns)
-    assert returns.count("ApiKey.delete") == 2 and any(e["method"] == "ApiKey.list" for e in events)
-    methods = [e["method"] for e in events]
-    assert {"Sandbox.files (automatic key)", "Sandbox.kill (automatic key)", "Template.delete"} <= set(methods)
-    assert methods.count("Team.delete") == 2
+    assert returns == ["ApiKey.create", "ApiKey.update", "ApiKey.reset", "ApiKey.update", "ApiKey.delete"]
+    methods = {e["method"] for e in events}
+    assert {"Sandbox.list (empty Team)", "Sandbox.list", "ApiKey.list", "Sandbox.files (RAM lookup)",
+            "Sandbox.kill (RAM lookup)", "Template.delete"} <= methods
+    assert any(e["method"] == "Team.delete" and e["observation"] in (
+        "Team detail 404 and exact-name list empty", "detail 404 and exact-name list empty before retry"
+    ) for e in events)
 
 
 def run(root, suite, mode, region):

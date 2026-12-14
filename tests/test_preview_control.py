@@ -506,7 +506,7 @@ def test_current_connection_never_infers_data_origin_from_another_host(wire):
 def test_direct_key_configuration_requires_its_team_and_single_destination(wire):
     for settings in ({"api_key_team_id": None}, {"api_key": None}, {"api_key": "bad\nkey"},
                      {"sandbox_endpoint": "https://api.cn-beijing.sandbox.aliyuncs.com"},
-                     {"create_api_key_if_missing": True}, {"endpoint": "https://custom.example.test"}):
+                     {"endpoint": "https://custom.example.test"}):
         with pytest.raises(ValueError):
             client(**settings)
     with pytest.raises(ValueError):

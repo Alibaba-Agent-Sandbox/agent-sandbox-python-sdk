@@ -194,7 +194,7 @@ print([{"name": r.name, "status": r.status} for r in items])
 | 入参 | Python 类型 | 填写条件 | 含义和取值 |
 | --- | --- | --- | --- |
 | `api_key_id` | `str` | 必填 | API Key ID |
-| `team_id` | `str` | 非必填 | 提供时核对 Team 归属。省略时直接使用 Key ID。 |
+| `team_id` | `str` | 非必填 | 按 Key ID 查询。指定 Team 时，若回包带 Team ID 则核对归属，不一致时报错。回包缺少 Team ID 时仍返回详情。 |
 | `request_timeout` | `float / None` | 非必填 | 本次请求的超时秒数 |
 | `api_headers` | `dict[str, str] / None` | 非必填 | 附加请求头 |
 
@@ -268,9 +268,10 @@ ApiKeyGetResult {'name': 'guide-key', 'status': 'active'}
 | `ip_whitelist` | `list[ApiKeyIpRuleOptions] / None` | 非必填 | IP 白名单。白名单和黑名单只能有一组非空。传列表时，省略黑名单或传 `None` 会清空黑名单 |
 | `ip_blacklist` | `list[ApiKeyIpRuleOptions] / None` | 非必填 | IP 黑名单。传列表时，省略白名单或传 `None` 会清空白名单。两项都未传列表时保留原名单 |
 | `allowed_vpcs` | `list[str] / None` | 非必填 | 来源 VPC ID 列表。省略或 `None` 保留原设置，`[]` 移除 VPC 限制 |
-| `empty_body` | `bool` | 非必填 | 只传 `True` 会同时清空 IP 和 VPC 限制 |
 | `request_timeout` | `float / None` | 非必填 | 本次请求的超时秒数 |
 | `api_headers` | `dict[str, str] / None` | 非必填 | 附加请求头 |
+
+省略所有更新字段时不发请求体。要清空全部来源限制，显式传 `ip_whitelist=[]`、`ip_blacklist=[]` 和 `allowed_vpcs=[]`。
 
 配置字典中带 `*` 的键在传入该字典时必填。
 

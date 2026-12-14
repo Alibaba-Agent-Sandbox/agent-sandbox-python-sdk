@@ -49,7 +49,7 @@ def main():
         finally:
             sb.kill()
     finally:
-        client.Template.delete(template_id, team_id=team, physical_only=True)
+        client.Template.delete(template_id, team_id=team)
 
 
 if __name__ == "__main__":
