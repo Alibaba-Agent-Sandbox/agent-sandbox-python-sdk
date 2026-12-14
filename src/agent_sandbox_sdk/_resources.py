@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 from logging import Logger
-from typing import Any, Dict, List, Literal, Optional, Union
+from typing import Any, Dict, List, Optional, Union
 from typing_extensions import Self
 
 from ._common import UNSET, UnsetType
@@ -360,7 +360,7 @@ class Team:
         name: Union[str, UnsetType] = UNSET,
         description: Union[str, UnsetType] = UNSET,
         resource_group_id: Union[str, UnsetType] = UNSET,
-        qos: Union[Literal['economy', 'default', 'performance'], UnsetType] = UNSET,
+        qos: Union[str, UnsetType] = UNSET,
         request_timeout: Optional[float] = None,
         api_headers: Optional[Dict[str, str]] = None,
     ) -> TeamCreateResult:
@@ -374,7 +374,7 @@ class Team:
         resource_group_id: Union[str, UnsetType] = UNSET,
         max_results: Union[int, UnsetType] = UNSET,
         next_token: Union[str, None, UnsetType] = UNSET,
-        qos: Union[Literal['economy', 'default', 'performance'], UnsetType] = UNSET,
+        qos: Union[str, UnsetType] = UNSET,
         request_timeout: Optional[float] = None,
         api_headers: Optional[Dict[str, str]] = None,
     ) -> CloudPaginator[TeamInfo, TeamPage]:
@@ -408,7 +408,7 @@ class Team:
         description: Union[str, UnsetType] = UNSET,
         name: Union[str, UnsetType] = UNSET,
         resource_group_id: Union[str, UnsetType] = UNSET,
-        qos: Union[Literal['economy', 'default', 'performance'], UnsetType] = UNSET,
+        qos: Union[str, UnsetType] = UNSET,
         request_timeout: Optional[float] = None,
         api_headers: Optional[Dict[str, str]] = None,
     ) -> TeamUpdateResult:
@@ -423,7 +423,7 @@ class AsyncTeam:
         name: Union[str, UnsetType] = UNSET,
         description: Union[str, UnsetType] = UNSET,
         resource_group_id: Union[str, UnsetType] = UNSET,
-        qos: Union[Literal['economy', 'default', 'performance'], UnsetType] = UNSET,
+        qos: Union[str, UnsetType] = UNSET,
         request_timeout: Optional[float] = None,
         api_headers: Optional[Dict[str, str]] = None,
     ) -> TeamCreateResult:
@@ -437,7 +437,7 @@ class AsyncTeam:
         resource_group_id: Union[str, UnsetType] = UNSET,
         max_results: Union[int, UnsetType] = UNSET,
         next_token: Union[str, None, UnsetType] = UNSET,
-        qos: Union[Literal['economy', 'default', 'performance'], UnsetType] = UNSET,
+        qos: Union[str, UnsetType] = UNSET,
         request_timeout: Optional[float] = None,
         api_headers: Optional[Dict[str, str]] = None,
     ) -> AsyncCloudPaginator[TeamInfo, TeamPage]:
@@ -471,7 +471,7 @@ class AsyncTeam:
         description: Union[str, UnsetType] = UNSET,
         name: Union[str, UnsetType] = UNSET,
         resource_group_id: Union[str, UnsetType] = UNSET,
-        qos: Union[Literal['economy', 'default', 'performance'], UnsetType] = UNSET,
+        qos: Union[str, UnsetType] = UNSET,
         request_timeout: Optional[float] = None,
         api_headers: Optional[Dict[str, str]] = None,
     ) -> TeamUpdateResult:
@@ -490,7 +490,7 @@ class Sandbox:
         snapshot_id: Union[str, UnsetType] = UNSET,
         snapshot_name: Union[str, UnsetType] = UNSET,
         timeout: Union[int, UnsetType] = UNSET,
-        on_timeout: Union[Literal['kill', 'pause', 'pause_filesystem'], UnsetType] = UNSET,
+        on_timeout: Union[str, UnsetType] = UNSET,
         auto_resume: Union[bool, UnsetType] = UNSET,
         idle_timeout: Union[int, UnsetType] = UNSET,
         paused_retention: Union[int, UnsetType] = UNSET,
@@ -522,7 +522,7 @@ class Sandbox:
         next_token: Union[str, None, UnsetType] = UNSET,
         template_id: Union[str, UnsetType] = UNSET,
         max_results: Union[int, UnsetType] = UNSET,
-        state: Union[List[Literal['running', 'pausing', 'paused', 'resuming', 'snapshotting', 'pause_fail', 'resume_fail', 'snapshot_failed', 'terminated']], UnsetType] = UNSET,
+        state: Union[List[str], UnsetType] = UNSET,
         resource_tags: Union[List[ResourceTagOptions], UnsetType] = UNSET,
         template_name: Union[str, UnsetType] = UNSET,
         request_timeout: Optional[float] = None,
@@ -624,7 +624,7 @@ class AsyncSandbox:
         snapshot_id: Union[str, UnsetType] = UNSET,
         snapshot_name: Union[str, UnsetType] = UNSET,
         timeout: Union[int, UnsetType] = UNSET,
-        on_timeout: Union[Literal['kill', 'pause', 'pause_filesystem'], UnsetType] = UNSET,
+        on_timeout: Union[str, UnsetType] = UNSET,
         auto_resume: Union[bool, UnsetType] = UNSET,
         idle_timeout: Union[int, UnsetType] = UNSET,
         paused_retention: Union[int, UnsetType] = UNSET,
@@ -656,7 +656,7 @@ class AsyncSandbox:
         next_token: Union[str, None, UnsetType] = UNSET,
         template_id: Union[str, UnsetType] = UNSET,
         max_results: Union[int, UnsetType] = UNSET,
-        state: Union[List[Literal['running', 'pausing', 'paused', 'resuming', 'snapshotting', 'pause_fail', 'resume_fail', 'snapshot_failed', 'terminated']], UnsetType] = UNSET,
+        state: Union[List[str], UnsetType] = UNSET,
         resource_tags: Union[List[ResourceTagOptions], UnsetType] = UNSET,
         template_name: Union[str, UnsetType] = UNSET,
         request_timeout: Optional[float] = None,
@@ -757,7 +757,7 @@ class Template:
         runtime_config: Union[TemplateRuntimeConfig, None, UnsetType] = UNSET,
         build_config: Union[TemplateBuildConfig, LayerTemplateBuildConfig, FinalTemplateRecipe],
         resource_tags: Union[List[CreateTemplateResourceTagsItem], UnsetType] = UNSET,
-        template_type: Union[Literal['default'], Literal['layer'], UnsetType] = UNSET,
+        template_type: Union[str, UnsetType] = UNSET,
         qos: Union[None, UnsetType] = UNSET,
         request_timeout: Optional[float] = None,
         api_headers: Optional[Dict[str, str]] = None,
@@ -808,7 +808,7 @@ class Template:
         team_id: str,
         runtime_config: Union[TemplateRuntimeUpdateConfig, None, UnsetType] = UNSET,
         build_config: Union[TemplateBuildUpdateConfig, None, UnsetType] = UNSET,
-        qos: Union[Literal['economy', 'default', 'performance'], None, UnsetType] = UNSET,
+        qos: Union[str, None, UnsetType] = UNSET,
         request_timeout: Optional[float] = None,
         api_headers: Optional[Dict[str, str]] = None,
     ) -> TemplateUpdateResult:
@@ -826,7 +826,7 @@ class AsyncTemplate:
         runtime_config: Union[TemplateRuntimeConfig, None, UnsetType] = UNSET,
         build_config: Union[TemplateBuildConfig, LayerTemplateBuildConfig, FinalTemplateRecipe],
         resource_tags: Union[List[CreateTemplateResourceTagsItem], UnsetType] = UNSET,
-        template_type: Union[Literal['default'], Literal['layer'], UnsetType] = UNSET,
+        template_type: Union[str, UnsetType] = UNSET,
         qos: Union[None, UnsetType] = UNSET,
         request_timeout: Optional[float] = None,
         api_headers: Optional[Dict[str, str]] = None,
@@ -877,7 +877,7 @@ class AsyncTemplate:
         team_id: str,
         runtime_config: Union[TemplateRuntimeUpdateConfig, None, UnsetType] = UNSET,
         build_config: Union[TemplateBuildUpdateConfig, None, UnsetType] = UNSET,
-        qos: Union[Literal['economy', 'default', 'performance'], None, UnsetType] = UNSET,
+        qos: Union[str, None, UnsetType] = UNSET,
         request_timeout: Optional[float] = None,
         api_headers: Optional[Dict[str, str]] = None,
     ) -> TemplateUpdateResult:
@@ -1018,12 +1018,12 @@ class Volume:
         *,
         team_id: str,
         name: Union[str, UnsetType] = UNSET,
-        status: Union[Literal['CREATING', 'AVAILABLE', 'ERROR', 'DELETING'], UnsetType] = UNSET,
+        status: Union[str, UnsetType] = UNSET,
         resource_group_id: Union[str, UnsetType] = UNSET,
         user_id: Union[str, UnsetType] = UNSET,
         max_results: Union[int, UnsetType] = UNSET,
         next_token: Union[str, None, UnsetType] = UNSET,
-        storage_class: Union[Literal['OSS', 'AGENTIC_BUCKET', 'AGENTIC_FS', 'JUICE_FS'], UnsetType] = UNSET,
+        storage_class: Union[str, UnsetType] = UNSET,
         request_timeout: Optional[float] = None,
         api_headers: Optional[Dict[str, str]] = None,
     ) -> CloudPaginator[VolumeInfo, VolumePage]:
@@ -1093,12 +1093,12 @@ class AsyncVolume:
         *,
         team_id: str,
         name: Union[str, UnsetType] = UNSET,
-        status: Union[Literal['CREATING', 'AVAILABLE', 'ERROR', 'DELETING'], UnsetType] = UNSET,
+        status: Union[str, UnsetType] = UNSET,
         resource_group_id: Union[str, UnsetType] = UNSET,
         user_id: Union[str, UnsetType] = UNSET,
         max_results: Union[int, UnsetType] = UNSET,
         next_token: Union[str, None, UnsetType] = UNSET,
-        storage_class: Union[Literal['OSS', 'AGENTIC_BUCKET', 'AGENTIC_FS', 'JUICE_FS'], UnsetType] = UNSET,
+        storage_class: Union[str, UnsetType] = UNSET,
         request_timeout: Optional[float] = None,
         api_headers: Optional[Dict[str, str]] = None,
     ) -> AsyncCloudPaginator[VolumeInfo, VolumePage]:
@@ -1309,6 +1309,7 @@ class Metrics:
         time: Union[str, UnsetType] = UNSET,
         start_time: Union[str, UnsetType] = UNSET,
         end_time: Union[str, UnsetType] = UNSET,
+        qos: Union[str, UnsetType] = UNSET,
         request_timeout: Optional[float] = None,
         api_headers: Optional[Dict[str, str]] = None,
     ) -> MetricsGetResult:
@@ -1330,6 +1331,7 @@ class AsyncMetrics:
         time: Union[str, UnsetType] = UNSET,
         start_time: Union[str, UnsetType] = UNSET,
         end_time: Union[str, UnsetType] = UNSET,
+        qos: Union[str, UnsetType] = UNSET,
         request_timeout: Optional[float] = None,
         api_headers: Optional[Dict[str, str]] = None,
     ) -> MetricsGetResult:
@@ -1350,6 +1352,7 @@ class ResourceUsage:
         start_time: str,
         end_time: str,
         granularity: str,
+        qos: Union[str, UnsetType] = UNSET,
         request_timeout: Optional[float] = None,
         api_headers: Optional[Dict[str, str]] = None,
     ) -> ResourceUsageGetResult:
@@ -1370,6 +1373,7 @@ class AsyncResourceUsage:
         start_time: str,
         end_time: str,
         granularity: str,
+        qos: Union[str, UnsetType] = UNSET,
         request_timeout: Optional[float] = None,
         api_headers: Optional[Dict[str, str]] = None,
     ) -> ResourceUsageGetResult:

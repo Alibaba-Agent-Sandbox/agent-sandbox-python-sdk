@@ -15,7 +15,7 @@ from alibabacloud_tea_openapi.utils import Utils, get_canonicalized_headers, sig
 from darabonba.request import DaraRequest
 
 from ._common import UNSET
-from ._connection_options import http_options, send_control, send_control_async
+from ._connection_options import active, http_options, log_response, send_control, send_control_async
 from ._schema_data import OPERATIONS
 
 
@@ -164,7 +164,7 @@ def _result(response: httpx.Response) -> tuple[int, dict[str, str], Any]:
             # Preserve status and headers for non-JSON gateway errors. The public
             # decoder rejects non-JSON successful envelopes as a contract error.
             payload = response.content
-    return response.status_code, dict(response.headers), payload
+    return response.status_code, response.headers, payload
 
 
 class Transport:
@@ -192,8 +192,28 @@ class Transport:
 
     def _configured_client(self, request, limit, *, asynchronous=False):
         if self.api_client is not None:
-            return self.api_client._prepare(request, limit, asynchronous=asynchronous)
+            client = self.api_client._prepare(request, limit, asynchronous=asynchronous)
+            if active(self.connection_options).proxy is None:
+                return client
         return None
+
+    def _retry_window(self, origin, timeout, *, asynchronous=False):
+        if (timeout is not None or not active(self.connection_options).retries
+                or self.api_client is None or not self.api_client._matches(origin)):
+            return None
+        limits = self.api_client._get(asynchronous).timeout.as_dict().values()
+        return min((limit for limit in limits if limit is not None), default=60.0)
+
+    def _direct_result(self, response, *, asynchronous=False):
+        if self.api_client is not None and self.api_client._matches(response.request.url):
+            # The proxy override owns the connection. The originating API client's
+            # session still receives same-origin Set-Cookie updates.
+            self.api_client._get(asynchronous).cookies.extract_cookies(response)
+        return _result(response)
+
+    def _configured_result(self, response):
+        log_response(active(self.connection_options), response)
+        return _result(response)
 
     def request(self, operation_id, *, path, query, body, headers, request_timeout):
         def send(limit):
@@ -202,11 +222,14 @@ class Transport:
             client = self._configured_client(request, limit)
             _authorize(request, pairs, self._credential.get_credential())
             if client is not None:
-                return _result(client.send(request, auth=None, follow_redirects=False))
+                return self._configured_result(client.send(request, auth=None, follow_redirects=False))
             with httpx.Client(timeout=timeout, follow_redirects=False, **http_options(self.connection_options)) as client:
-                return _result(client.send(request))
+                return self._direct_result(client.send(request))
 
-        return send_control(operation_id, request_timeout, send)
+        return send_control(
+            operation_id, request_timeout, send, method=OPERATIONS[operation_id]["method"],
+            settings=self.connection_options, retry_window=self._retry_window(self._endpoint, request_timeout),
+        )
 
     async def request_async(self, operation_id, *, path, query, body, headers, request_timeout):
         async def send(limit):
@@ -215,8 +238,11 @@ class Transport:
             client = self._configured_client(request, limit, asynchronous=True)
             _authorize(request, pairs, await self._credential.get_credential_async())
             if client is not None:
-                return _result(await client.send(request, auth=None, follow_redirects=False))
+                return self._configured_result(await client.send(request, auth=None, follow_redirects=False))
             async with httpx.AsyncClient(timeout=timeout, follow_redirects=False, **http_options(self.connection_options, asynchronous=True)) as client:
-                return _result(await client.send(request))
+                return self._direct_result(await client.send(request), asynchronous=True)
 
-        return await send_control_async(operation_id, request_timeout, send)
+        return await send_control_async(
+            operation_id, request_timeout, send, method=OPERATIONS[operation_id]["method"],
+            settings=self.connection_options, retry_window=self._retry_window(self._endpoint, request_timeout, asynchronous=True),
+        )

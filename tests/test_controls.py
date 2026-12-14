@@ -13,7 +13,6 @@ from agent_sandbox_sdk._control import CloudApiError, CloudResponseContractError
 from agent_sandbox_sdk._pagination import PaginationContractError
 from agent_sandbox_sdk._recipe import TemplateBuilder
 from agent_sandbox_sdk._resources import RESOURCE_CLASSES
-from e2b import InvalidArgumentException
 
 
 class RecordingTransport:
@@ -56,17 +55,18 @@ def template_payload():
 
 
 @pytest.mark.parametrize("asynchronous", [False, True], ids=["sync", "async"])
-def test_template_records_default_only_an_omitted_type(asynchronous):
+def test_template_records_preserve_future_types_and_default_an_empty_type(asynchronous):
     def run(value):
         return asyncio.run(value) if asynchronous else value
 
     row = template_payload()["template"]
     layer = {**row, "templateId": "lib", "templateType": "layer"}
     del layer["qos"]
-    invalid_types = (None, "", "future")
+    invalid_types = (None, 123)
     client, _ = client_with(
         ok(template_payload()), ok(template_payload()), ok(template_payload()),
-        ok(envelope(templates=[row, layer], maxResults=2)),
+        ok(envelope(templates=[row, layer, {**row, "templateType": ""},
+                               {**row, "templateType": "future", "status": {"state": "queued"}}], maxResults=4)),
         *(ok(envelope(template={**row, "templateType": value})) for value in invalid_types),
     )
     templates = client.AsyncTemplate if asynchronous else client.Template
@@ -76,7 +76,8 @@ def test_template_records_default_only_an_omitted_type(asynchronous):
     for result in (created, updated, detail):
         assert result.template.template_type == "default"
     items = run(templates.list(team_id="t").next_items())
-    assert [item.template_type for item in items] == ["default", "layer"]
+    assert [item.template_type for item in items] == ["default", "layer", "default", "future"]
+    assert items[-1].status.state == "queued"
     for _ in invalid_types:
         with pytest.raises(CloudResponseContractError):
             run(templates.get_info("tpl", team_id="t"))
@@ -130,34 +131,38 @@ def test_api_key_omission_null_empty_and_empty_body_are_distinct():
 
 def test_sandbox_source_and_update_contracts_are_checked_before_io():
     client, transport = client_with()
-    for values in ({}, {"template_id": "t", "snapshot_id": "s"}, {"template_id": "t", "timeout": -1},
-                   {"template_id": "t", "auto_resume": True, "on_timeout": "pause_filesystem"}):
+    for values in ({}, {"template_id": "t", "snapshot_id": "s"}):
         with pytest.raises(ValueError):
             client.Sandbox.create(team_id="t", **values)
-    with pytest.raises(ValueError):
-        client.Sandbox.update("s", team_id="t")
     with pytest.raises(ValueError):
         client.Sandbox.update("s", team_id="t", network={"allow_public_traffic": False})
     assert transport.calls == []
 
 
 @pytest.mark.parametrize("asynchronous", [False, True], ids=["sync", "async"])
-def test_service_documented_invalid_combinations_fail_before_a_write(asynchronous):
-    client, transport = client_with()
+def test_service_validates_business_values(asynchronous):
+    client, transport = client_with(*[(400, {}, {"code": "Invalid", "requestId": "service-id"})] * 6)
     def call(resource, operation, *args, **fields):
         bound = getattr(client, ("Async" if asynchronous else "") + resource)
         result = getattr(bound, operation)(*args, **fields)
         return asyncio.run(result) if asynchronous else result
 
-    with pytest.raises(ValueError, match="49983"):
-        call("Sandbox", "allocate_l4_endpoint", "s", team_id="t", internal_port=49983)
-    with pytest.raises(ValueError, match="ip_blacklist"):
-        call("ApiKey", "update", "k", team_id="t",
-             ip_whitelist=[{"ip_address": "192.0.2.1"}], ip_blacklist=[{"ip_address": "192.0.2.2"}])
-    for fields in ({"cpu": -1}, {"memory_size": -1}, {"cpu": -1, "memory_size": 512}):
-        with pytest.raises(ValueError, match="memory_size"):
-            call("Quota", "update", team_id="t", **fields)
-    assert not transport.calls
+    for resource, operation, args, fields, expected in [
+        ("Sandbox", "allocate_l4_endpoint", ["s"], {"internal_port": 49983}, {"internalPort": 49983}),
+        ("ApiKey", "update", ["k"], {"ip_whitelist": [{"ip_address": "192.0.2.1"}],
+                                      "ip_blacklist": [{"ip_address": "192.0.2.2"}]},
+         {"ipWhitelist": [{"ipAddress": "192.0.2.1"}], "ipBlacklist": [{"ipAddress": "192.0.2.2"}]}),
+        ("Quota", "update", [], {"cpu": -1}, {"cpu": -1}),
+        ("Quota", "update", [], {"memory_size": -1}, {"memorySize": -1}),
+        ("Quota", "update", [], {"cpu": -1, "memory_size": 512}, {"cpu": -1, "memorySize": 512}),
+        ("Sandbox", "create", ["tpl"], {"auto_resume": True, "on_timeout": "pause_filesystem", "timeout": -1},
+         {"templateId": "tpl", "autoResume": True, "onTimeout": "pause_filesystem", "timeout": -1}),
+    ]:
+        with pytest.raises(CloudApiError) as error:
+            call(resource, operation, *args, team_id="t", **fields)
+        assert error.value.request_id == "service-id"
+        assert transport.calls[-1][1]["body"] == expected
+    assert len(transport.calls) == 6
 
     client, transport = client_with(ok(envelope(quota={}, usage={})))
     call("Quota", "update", team_id="t", cpu=-1, memory_size=-1)
@@ -351,9 +356,10 @@ def test_template_null_sparse_and_build_contract():
     client, tr = client_with(ok(template_payload()))
     client.Template.update("tpl", team_id="t", runtime_config={"allowed_vpcs": []}, build_config=None)
     assert tr.calls[0][1]["body"] == {"runtimeConfig": {"allowedVpcs": []}, "buildConfig": None}
-    with pytest.raises(ValueError):
-        client.Template.create("tpl", team_id="t", build_config={"image": "x", "steps": [{"type": "COPY", "args": []}]})
-    assert len(tr.calls) == 1
+    client, tr = client_with(ok(template_payload()))
+    config = {"image": "x", "steps": [{"type": "COPY", "args": []}]}
+    client.Template.create("tpl", team_id="t", build_config=config)
+    assert tr.calls[-1][1]["body"]["buildConfig"] == config
 
 
 def test_allof_template_and_sandbox_vpc_fields_follow_new_wire_names():
@@ -377,15 +383,16 @@ def test_allof_template_and_sandbox_vpc_fields_follow_new_wire_names():
     }
 
 
-def test_layer_builder_and_conditional_config_require_supported_inputs():
-    client, tr = client_with()
+def test_layer_builder_and_step_options_are_submitted_unchanged():
+    client, tr = client_with(ok(template_payload()), ok(template_payload()))
     recipe = TemplateBuilder().from_image("image")
-    with pytest.raises(InvalidArgumentException):
-        client.Template.create("layer", team_id="t", template_type="layer", build_config=recipe)
-    with pytest.raises(ValueError):
-        client.Template.create("layer", team_id="t", template_type="layer",
-                               build_config={"image": "image", "steps": [{"type": "RUN", "args": ["true"]}]})
-    assert tr.calls == []
+    client.Template.create("layer", team_id="t", template_type="layer", build_config=recipe)
+    config = {"image": "image", "steps": [{"type": "RUN", "args": ["true"]}]}
+    client.Template.create("layer", team_id="t", template_type="layer", build_config=config)
+    assert [request["body"] for _, request in tr.calls] == [
+        {"name": "layer", "templateType": "layer", "buildConfig": item}
+        for item in ({"image": "image"}, config)
+    ]
 
 
 def test_service_error_http_status_is_preserved():
@@ -512,3 +519,15 @@ def test_named_cursor_resumes_the_same_template_and_rejects_a_different_query(as
     assert [a for a, _ in wire.calls] == ["ListTemplates", "ListSandboxes", "GetTemplate", "ListSandboxes"]
     assert wire.calls[-2][1]["path"] == {"teamId": "t", "templateId": "tpl"}
     assert wire.calls[-1][1]["query"] == {"templateId": "tpl", "nextToken": "service-cursor", "maxResults": 1}
+
+
+def test_layer_registry_auth_distinguishes_empty_and_complete_credentials():
+    client, tr = client_with(ok(template_payload()), ok(template_payload()))
+    for auth in ({}, {"user_name": "builder", "password": "fixture"}):
+        client.Template.create("demo", team_id="t", template_type="layer", runtime_config=None,
+                               build_config={"image": "custom", "registry_config": {"auth_config": auth}})
+        request = tr.calls[-1][1]["body"]
+        assert request["runtimeConfig"] is None
+        assert request["buildConfig"]["registryConfig"]["authConfig"] == (
+            {"userName": "builder", "password": "fixture"} if auth else {}
+        )

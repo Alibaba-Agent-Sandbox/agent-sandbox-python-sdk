@@ -4,6 +4,7 @@
 
 | Task | Current entry |
 | --- | --- |
+| Target POP options, parameter forwarding and migration | [Decision](notes/implemented/feature/2026-12-14-pop-client-parity.md) |
 | Regional clients and resource results | [Decision](notes/implemented/feature/2026-12-14-sdk-migration.md) |
 | Preview field changes in the upgrade guide | [Decision](notes/implemented/feature/2026-12-12-preview-field-migration.md) |
 | Sandbox list selectors and observable response fields | [Decision](notes/implemented/feature/2026-12-12-sandbox-list-and-response-fields.md) |

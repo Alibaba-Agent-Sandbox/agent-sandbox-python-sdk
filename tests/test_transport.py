@@ -10,7 +10,7 @@ import pytest
 from alibabacloud_credentials.client import Client as CredentialClient
 from alibabacloud_credentials.models import Config
 
-from agent_sandbox_sdk import AgentSandbox
+from agent_sandbox_sdk import AgentSandbox, CloudApiError
 from agent_sandbox_sdk._common import UNSET
 from agent_sandbox_sdk._transport import Transport
 
@@ -246,3 +246,30 @@ def test_invalid_endpoint_and_header_diagnostics_do_not_echo_secret(listener):
         invoke(Transport(endpoint, object()), "CreateTeam", headers={"x-trace": "secret-value\r\n"})
     assert "secret-value" not in str(exc.value)
     assert not captures
+
+
+@pytest.mark.parametrize("async_mode", [False, True])
+def test_stats_qos_alias_and_conflicts_on_wire(listener, async_mode):
+    origin, replies, calls = listener
+    sdk = AgentSandbox(endpoint=origin, credential=credential())
+    metrics = sdk.AsyncMetrics if async_mode else sdk.Metrics
+    usage = sdk.AsyncResourceUsage if async_mode else sdk.ResourceUsage
+    base = {"start_time": "2026-12-01T00:00:00Z", "end_time": "2026-12-01T01:00:00Z"}
+    for resource, required in ((metrics, {"metric_names": ["cpuUsedCores"], "period": 60}),
+                               (usage, {"usage_names": ["vCpuSeconds"], "granularity": "Hour", **base})):
+        for kwargs, expected in (({}, None), ({"qos": "eco"}, "eco"), ({"sandbox_plan": "legacy"}, "legacy"),
+                                 ({"qos": "std", "sandbox_plan": "std"}, "std")):
+            replies.append((403, {"X-Acs-Request-Id": "stats-id"}, b'{"code":"Forbidden"}'))
+            with pytest.raises(CloudApiError) as error:
+                result = resource.get_info(**required, **kwargs)
+                if async_mode:
+                    asyncio.run(result)
+            values = parse_qs(urlsplit(calls[-1][1]).query)
+            assert values.get("sandboxPlan") == ([expected] if expected is not None else None)
+            assert "qos" not in values and error.value.request_id == "stats-id"
+        before = len(calls)
+        with pytest.raises(ValueError, match="qos"):
+            result = resource.get_info(**required, qos="std", sandbox_plan="eco")
+            if async_mode:
+                asyncio.run(result)
+        assert len(calls) == before

@@ -25,6 +25,16 @@ def _run_options(params):
     return {name: params[name] for name in _RUN}
 
 
+def _init(owner, params):
+    args = ["init"]
+    if params["initial_branch"]:
+        args.extend(["--initial-branch", params["initial_branch"]])
+    if params["bare"]:
+        args.append("--bare")
+    args.extend(["--", params["path"]])
+    return owner._run_git(args, None, **_run_options(params))
+
+
 def _validate_fields(*values):
     if any(any(char in value for char in "\x00\r\n") for value in values):
         raise InvalidArgumentException("Git credential fields cannot contain NUL or a line break.")
@@ -196,6 +206,10 @@ class Git(NativeGit):
     push = _sync_transfer("push")
     pull = _sync_transfer("pull")
 
+    @wraps(NativeGit.init)
+    def init(self, *args, **kwargs):
+        return _init(self, _bind(NativeGit.init, self, args, kwargs))
+
     @wraps(NativeGit.remote_add)
     def remote_add(self, *args, **kwargs):
         return _remote_add(NativeGit, self, _bind(NativeGit.remote_add, self, args, kwargs))
@@ -217,6 +231,10 @@ class Git(NativeGit):
 class AsyncGit(NativeAsyncGit):
     push = _async_transfer("push")
     pull = _async_transfer("pull")
+
+    @wraps(NativeAsyncGit.init)
+    async def init(self, *args, **kwargs):
+        return await _init(self, _bind(NativeAsyncGit.init, self, args, kwargs))
 
     @wraps(NativeAsyncGit.remote_add)
     async def remote_add(self, *args, **kwargs):

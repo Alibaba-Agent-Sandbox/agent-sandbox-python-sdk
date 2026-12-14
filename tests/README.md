@@ -2,7 +2,7 @@
 
 Install locked dependencies with `uv sync --locked --group dev`. Run `uv run --locked pytest` for offline contracts and `python scripts/check_docs.py` for documentation and regeneration checks. CI builds a wheel, installs it over the editable installation and executes the suite outside the checkout on Python 3.10 and 3.12.
 
-The control route fixtures cover the 37 operations exposed by the SDK for the 2026-12-15 contract. Requests travel over signed local HTTP in both sync and async modes. The checks compare business arguments, path, query and body, parsed objects, bound handles, paging and errors. The scope test verifies that SDK resource bindings and type declarations omit custom domains, resource group and tag management, metrics and resource usage. E2B data checks use local HTTP and Connect protocol fixtures.
+The control route fixtures cover the 37 operations exposed by the SDK for the 2026-12-15 contract. Requests travel over signed local HTTP in both sync and async modes. The checks compare business arguments, path, query and body, parsed objects, bound handles, paging and errors. Eight additional regional operations use 2026-08-20 for custom domains, resource group changes, metrics and resource usage. Standalone tag management uses its own POP API. E2B data checks use local HTTP and Connect protocol fixtures.
 
 To check method availability, argument names, locations and required fields directly against the original service file, run
 `SDK_TEST_OPENAPI="/path/to/openapi (3).json" python -m pytest tests/test_target_contract.py`.

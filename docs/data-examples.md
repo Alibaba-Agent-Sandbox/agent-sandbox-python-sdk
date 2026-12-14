@@ -2,6 +2,8 @@
 
 以下实例方法的输入和输出来自同一次调用。示例在杭州一个已有的二代实例上运行，使用 SDK 0.0.1、E2B Python 2.51.0 和 envd 0.6.1。尖括号代替实际的实例 ID、域名、签名、到期值和内存地址。模板配方和文件转换示例在本机运行。[连接到自己的实例](data.md)
 
+本页的实例调用展示已获得连接信息后的操作。创建和连接实例还需所选地域支持对应的控制接口。[检查地域版本](README.md#判断地域是否提供此版本)
+
 ## Sandbox 数据方法
 
 示例中的 `sb` 是已连接的实例。在 `AsyncSandbox` 上用 `await` 执行命令、操作终端和读写文件。两种实例上的 `get_host`、`download_url`、`upload_url` 都直接返回字符串。
@@ -848,6 +850,8 @@ None
 **调用示例**
 
 ```python
+from agent_sandbox_sdk import WriteInfo
+
 result = WriteInfo.from_dict({"name": "plan.txt", "path": "/work/plan.txt", "type": "file"})
 print(result)
 ```
@@ -940,6 +944,8 @@ True
 **调用示例**
 
 ```python
+from pathlib import Path
+
 recipe = client.Template().from_image("python:3.12-slim")
 result = recipe.set_workdir(Path("/opt/app"))
 print(result)
@@ -1130,7 +1136,7 @@ print(url == f"https://{sb.get_host(50005)}/mcp")
 
 从已连接的实例直接调用，无需参数。异步调用使用 `await sb.get_mcp_token()`。
 
-**出参**　通过 envd 以 root 读取网关的 `/etc/mcp-gateway/.token`，保留文件内容。实例会缓存非空值。缺少该文件时会抛出 `FileNotFoundException`。模型凭据和 Team API Key 各有自己的认证用途。
+**出参**　通过 envd 以 root 读取网关的 `/etc/mcp-gateway/.token`，保留文件内容。每次调用都会重新读取文件。缺少该文件时会抛出 `FileNotFoundException`。模型凭据和 Team API Key 各有自己的认证用途。
 
 ```python
 token = sb.get_mcp_token()
@@ -1153,6 +1159,8 @@ print(bool(token))
 | `debug`、`validate_api_key` | `bool` | 非必填 | debug 模式返回空列表。上游已停用 API Key 格式校验，保留该选项。 |
 | `proxy`、`sandbox_url` | HTTPX 代理配置、`str` | 非必填 | 代理用于指标请求，`sandbox_url` 是实例数据地址选项。指标由 Team 服务返回。 |
 
+使用标准公网 POP 地址时，SDK 可推导对应地域的实例指标入口。其他地址请在调用时指定指标 API 地址或设置 `E2B_API_URL`。以下调用从环境变量 `E2B_API_KEY` 读取对应地址和 Team 的有效 Key。也可在调用时直接传入 `api_key`。
+
 **出参**　返回 `list[SandboxMetrics]`。每项含 `timestamp`、`cpu_count`、`cpu_used_pct`、`mem_used`、`mem_total`、`mem_cache`、`disk_used`、`disk_total`。内存和磁盘数值以字节计。服务可能返回空列表，分钟采样的磁盘和页缓存字段以地域服务提供的值为准。
 
 ```python
@@ -1162,7 +1170,7 @@ samples = sb.get_metrics(start=now - timedelta(minutes=20), end=now)
 print(any(point.cpu_count > 0 and point.mem_total > 0 for point in samples))
 ```
 
-杭州已有采样的实例实际输出为 `True`。查询已终止实例可用 `client.Sandbox.get_metrics(sandbox_id, start=..., end=...)`，异步入口为 `client.AsyncSandbox.get_metrics`。此操作使用实例所在地域的 Team API Key。可以显式传 `api_key` 或为该地域设置 `E2B_API_KEY`。实例入口要求已确认 envd 0.1.5 或更高版本。
+杭州已有采样的实例实际输出为 `True`。查询已终止实例可用 `client.Sandbox.get_metrics(sandbox_id, start=..., end=...)`，异步入口为 `client.AsyncSandbox.get_metrics`。此操作使用实例所在地域的 Team API Key。两种调用都访问 Team 网关，无需实例在线，也不要求 envd 版本。
 
 指标请求失败时，可以继续捕获 E2B 的 `SandboxException`，404 对应 `SandboxNotFoundException`。从异常的 `status_code`、`request_id`、`message` 和 `headers` 可读取 HTTP 状态、请求 ID、服务消息和公开响应头。`code` 是业务码的文本，`raw_code` 保留服务返回的原类型，`details` 和 `access_denied_detail` 保留服务提供的错误详情。未提供的业务码和详情为 `UNSET`。
 
@@ -1178,3 +1186,43 @@ print(entry.size, ReadyCmd("test -f /a").get_cmd())
 ```
 
 输出为 `3 test -f /a`。
+
+### 生成模板就绪检查命令
+
+这些函数在本地返回 `ReadyCmd`。创建模板时可将命令用于启动后的就绪检查。检查端口需要镜像提供 `ss`，检查进程需要 `pgrep`，检查 URL 需要 `curl` 和 `grep`。
+
+从 `agent_sandbox_sdk` 导入所需函数，用 `get_cmd()` 读取命令文本。配方方法也可直接接收 `ReadyCmd`。
+
+```python
+from agent_sandbox_sdk import wait_for_port
+
+recipe = client.Template().from_image(image)
+build = recipe.set_start_cmd("python3 -m http.server 8080", wait_for_port(8080))
+```
+
+| 就绪条件 | 调用 |
+| --- | --- |
+| 文件存在 | `wait_for_file("/srv/ready")` |
+| 监听指定端口 | `wait_for_port(8080)` |
+| 进程匹配名称 | `wait_for_process("worker")` |
+| 等待一段时间 | `wait_for_timeout(2500)`，毫秒向下取整到秒，最短一秒 |
+| URL 返回指定 HTTP 状态 | `wait_for_url("http://localhost:8080/health", status_code=204)`，省略状态码时为 200 |
+
+### 为文件操作生成签名
+
+`get_signature(path, operation, user, envd_access_token, expiration_in_seconds=None)` 在本地生成指定路径的读写签名。`operation` 可填 `"read"` 或 `"write"`，`user=None` 使用空用户名。指定有效秒数时，返回的 `expiration` 是到期的 Unix 时间戳。下例用演示令牌生成 60 秒有效的签名，只打印是否取得签名和过期时间。请勿将真实令牌或签名写入日志。
+
+```python
+from agent_sandbox_sdk import get_signature
+
+result = get_signature("/tmp/report.txt", "read", None, "example-token", 60)
+print(bool(result["signature"]), result["expiration"] is not None)
+```
+
+本地运行输出如下。
+
+```text
+True True
+```
+
+使用真实实例的 envd 令牌即可在本地签名。若只需文件 URL，请使用实例的[下载](#sbdownload_url)或[上传](#sbupload_url)方法。受保护实例可能还要求请求携带 `X-Access-Token`。

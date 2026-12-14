@@ -7,7 +7,7 @@ import json
 import re
 from pathlib import Path
 
-from check_user_guide_parity import guide_files, normalize, resources, sections
+from check_user_guide_parity import guide_files, normalize, resources, resource_page, sections
 
 # These declared controls have no corresponding operation/parameter on the current service.
 # Preview guide tables list inputs a user can actually send. The target edition accepts these fields.
@@ -184,8 +184,12 @@ def target_required(python):
 
 def compare(python, go):
     methods = resources(python, go)
-    reference = {lang: sections(guide_files(repo)['control.md'].read_text(), methods)
-                 for lang, repo in [('python', python), ('go', go)]}
+    reference = {}
+    for lang, repo in [('python', python), ('go', go)]:
+        docs = guide_files(repo)
+        reference[lang] = {}
+        for name in {method.split('.')[0] for method in methods}:
+            reference[lang].update(sections(resource_page(docs, name).read_text(), methods))
     errors = []
     preview = (python / 'specs/preview-control-extensions.json').is_file()
     models = model_fields(python)

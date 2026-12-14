@@ -13,7 +13,7 @@ from types import SimpleNamespace
 from urllib.parse import parse_qs, urlsplit
 
 import pytest
-from e2b import InvalidArgumentException, SandboxException, wait_for_port
+from e2b import SandboxException, wait_for_port
 
 from agent_sandbox_sdk import (
     AgentSandbox, CloudApiError, CloudResponseContractError, DataConnectionUnavailable, FileContent,
@@ -161,8 +161,11 @@ def test_template_builder_preserves_order_and_snapshot(service):
     config["steps"].clear()
     assert len(final._to_config()["steps"]) == 3
     assert client.AsyncTemplate().from_image("base")._to_config() == {"image":"base"}
-    with pytest.raises(InvalidArgumentException):
-        client.Template().from_image("base", password="only")
+    empty = client.Template().from_image("", username="", password="").run_cmd("", user="")
+    assert empty._to_config() == {
+        "image": "", "registry_config": {"auth_config": {"user_name": "", "password": ""}},
+        "steps": [{"type": "RUN", "args": ["", ""]}],
+    }
 
 
 @pytest.mark.parametrize("async_resource", [False, True], ids=["sync", "async"])
@@ -303,3 +306,65 @@ def test_async_target_handle(service):
         assert bytes(await bound.files.read("/async", format="bytes")) == b"data"
         await sb.kill()
     asyncio.run(use())
+
+
+@pytest.mark.parametrize("async_resource", [False, True], ids=["sync", "async"])
+def test_image_and_run_helpers_match_upstream_and_reach_template_create(service, async_resource):
+    from e2b import Template as FixedTemplate
+
+    server, _, client = service
+    template = client.AsyncTemplate if async_resource else client.Template
+    native = FixedTemplate(file_context_path=".")
+    local = template()
+    images = ("debian", "ubuntu", "fedora", "alpine", "arch", "python", "node", "bun", "base")
+    for name in images:
+        for variant in ([()] if name == "base" else [(), ("chosen-tag",)]):
+            method = "from_" + name + "_image"
+            actual = getattr(local, method)(*variant)
+            fixed = getattr(native, method)(*variant)
+            assert actual._to_config()["image"] == json.loads(FixedTemplate.to_json(fixed))["fromImage"]
+
+    def build(builder):
+        recipe = builder.from_image("registry.example/image", username="test", password="fixture")
+        recipe.remove(["/with space", "/second"], force=True, recursive=True, user="app")
+        recipe.rename("/a'b", "/new file", force=True, user="app")
+        recipe.make_dir(Path("/opt/app"), mode=0o750, user="root")
+        recipe.make_symlink("/opt/app", "/app", user="root", force=True)
+        recipe.set_user("app").set_workdir("/app").set_envs({"LANG": "C", "VALUE": "has spaces"})
+        recipe.pip_install(g=False).pip_install(["pandas", "click"])
+        recipe.npm_install(["a", "b"], g=True, dev=True).npm_install()
+        recipe.bun_install("c", dev=True).bun_install(g=True)
+        recipe.apt_install("git", no_install_recommends=True, fix_missing=True)
+        recipe.git_clone("https://repo.example/path", Path("/app/src"), branch="release branch", depth=2, user="app")
+        return recipe.set_start_cmd("serve", "test -f /ready")
+
+    ours = build(local)
+    reference = build(FixedTemplate(file_context_path="."))
+    rendered = FixedTemplate.to_json(reference)
+    assert server.calls == []
+    result = template.create("helpers", team_id="team", build_config=ours)
+    result = asyncio.run(result) if async_resource else result
+    assert result.template.template_id == "tpl"
+    signed = server.calls[0][2]["buildConfig"]
+    expected = json.loads(rendered)
+    assert signed["steps"] == [{"type": item["type"], "args": item["args"]} for item in expected["steps"]]
+    assert signed["image"] == expected["fromImage"]
+    assert (signed["startCommand"], signed["readyCommand"]) == (expected["startCmd"], expected["readyCmd"])
+
+
+@pytest.mark.parametrize("async_resource", [False, True], ids=["sync", "async"])
+def test_mcp_and_devcontainer_commands_use_selected_image(service, async_resource):
+    server, _, client = service
+    template = client.AsyncTemplate if async_resource else client.Template
+    recipe = template().from_python_image("3.12").add_mcp_server(["db", "file helper"])
+    config = recipe.beta_dev_container_prebuild("/user space").beta_set_dev_container_start("/user space")
+    result = template.create("helpers", team_id="team", build_config=config)
+    assert (asyncio.run(result) if async_resource else result).template.template_id == "tpl"
+    build = server.calls[0][2]["buildConfig"]
+    assert build["image"] == "python:3.12"
+    assert build["steps"] == [
+        {"type": "RUN", "args": ["mcp-gateway pull db 'file helper'", "root"]},
+        {"type": "RUN", "args": ["devcontainer build --workspace-folder '/user space'", "root"]},
+    ]
+    assert "sudo devcontainer up --workspace-folder '/user space'" in build["startCommand"]
+    assert build["readyCommand"] == "[ -f /devcontainer.up ]"

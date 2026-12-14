@@ -54,7 +54,8 @@ def bind(resource, origin):
                                  sandbox_id="instance", team_id="team", access_token="instance-only",
                                  domain="cn-hangzhou.e2b.fc.aliyuncs.com", traffic_access_token="traffic-only")
     receipt = SandboxConnectionResult(api_metadata=meta, sandbox=info, code="OK", message="", request_id="test")
-    return resource(connection=receipt, envd_url=origin, envd_version="0.6.1", envd_direct_url=origin)
+    return resource(connection=receipt, envd_url=origin, envd_version="0.6.1",
+                    envd_direct_url="https://49983-instance.cn-hangzhou.e2b.fc.aliyuncs.com")
 
 
 @pytest.mark.parametrize("asynchronous", [False, True])
@@ -92,7 +93,8 @@ def test_metrics_and_gateway(asynchronous, http_endpoint, monkeypatch):
     assert handle.get_mcp_url() == "https://50005-instance.cn-hangzhou.e2b.fc.aliyuncs.com/mcp"
     assert invoke(handle.get_mcp_token()) == invoke(handle.get_mcp_token()) == "gateway-fixture\n"
     file_requests = [(p, h) for p, h in calls if p.path == "/files"]
-    (path, headers), = file_requests
+    assert len(file_requests) == 2
+    path, headers = file_requests[-1]
     assert parse_qs(path.query)["path"] == ["/etc/mcp-gateway/.token"]
     assert headers.get("X-Access-Token") == "instance-only" and headers.get("X-API-Key") is None
 
@@ -130,3 +132,23 @@ def test_metric_endpoint_options_preserve_matching_defaults(monkeypatch):
     options = _options(cli, None, {"api_url": origin + "/"})
     assert options["api_key"] == "bound-test-key" and options["retries"] == 1
     assert _options(cli, None, {"api_url": origin, "retries": 0})["retries"] == 0
+
+
+def test_ready_commands_and_signature_through_package():
+    from agent_sandbox_sdk import (
+        get_signature, wait_for_file, wait_for_port, wait_for_process, wait_for_timeout, wait_for_url,
+    )
+    base = AgentSandbox(endpoint="https://sandbox.example.test").Template().from_image("image")
+    for command, expected in (
+        (wait_for_file("/data/ready"), "[ -f /data/ready ]"),
+        (wait_for_port(8080), '[ -n "$(ss -Htuln sport = :8080)" ]'),
+        (wait_for_process("worker server"), "pgrep 'worker server' > /dev/null"),
+        (wait_for_timeout(2500), "sleep 2"),
+        (wait_for_url("http://localhost:8080/ready", 204), 'curl -s -o /dev/null -w "%{http_code}" http://localhost:8080/ready | grep -q "204"'),
+    ):
+        assert command.get_cmd() == base.set_ready_cmd(command)._to_config()["ready_command"] == expected
+    assert get_signature("/reports/a b", "read", None, "unit-token") == {
+        "signature": "v1_275Y9lFLPvtwGmbOMXjcai/X8FBDa7pNodp6+qgeiNU", "expiration": None,
+    }
+    with pytest.raises(ValueError):
+        get_signature("/reports/a b", "read", None, None)

@@ -75,7 +75,7 @@ def data_methods(go):
             elif family == "git":
                 git.add(normalize(f"git.{py_name}"))
             else:
-                helpers.append((py_name, go_name.split(".")[-1]))
+                helpers.append((family, py_name, go_name.split(".")[-1]))
     return data, helpers, git
 
 
@@ -123,7 +123,13 @@ def guide_topics(path, title):
 def migration_rows(path):
     aliases = {"sdk-new-client": "sdk-client", "sdk-agentsandbox": "sdk-client"}
     identifiers = re.findall(r'<a id="(sdk-[^"]+)"', path.read_text())
+    if not identifiers or len(set(identifiers)) != len(identifiers):
+        raise ValueError(f"{path}: missing or duplicate migration rows")
     return [aliases.get(key, key) for key in identifiers]
+
+
+def resource_page(docs, resource):
+    return next(path for name, path in docs.items() if name.replace("-", "") == resource + ".md")
 
 
 def audit(python, go):
@@ -151,18 +157,14 @@ def audit(python, go):
             errors.append(f"{language}: missing control reference")
             continue
         control = docs["control.md"]
-        documented = set()
-        resource = None
-        for depth, title, _ in headings(control.read_text()):
-            if depth == 2:
-                resource = normalize(title)
-            elif depth == 3 and "." in title:
-                name = normalize(title)
-                if name.split(".", 1)[0] == resource:
-                    documented.add(name)
-        if documented != controls:
-            errors.append(f"{control}: missing or outdated resource methods: {sorted(documented ^ controls)}")
-        errors.extend(check_methods(control, controls, set(), language))
+        for resource in {method.split(".")[0] for method in controls}:
+            page = resource_page(docs, resource)
+            expected = {method for method in controls if method.startswith(resource + ".")}
+            observed = {normalize(title) for depth, title, _ in headings(page.read_text())
+                        if depth == 2 and "." in title}
+            if observed != expected:
+                errors.append(f"{page}: missing or outdated methods: {sorted(observed ^ expected)}")
+            errors.extend(check_methods(page, expected, set(), language))
         if git:
             if "git.md" in docs:
                 errors.extend(check_methods(docs["git.md"], set(), git, language))
@@ -173,13 +175,14 @@ def audit(python, go):
                           for depth, title, _ in headings(reference.read_text())
                           if normalize(title.removeprefix("sb.")) in data])
         errors.extend(check_methods(reference, set(), data, language))
-        # Some local helpers share a receiver section and some have individual entries.
-        # A paginator lives in the control reference in the target edition.
-        pages = reference.read_text() + control.read_text()
-        for python_name, go_name in helpers:
+        # A file method such as remove should not satisfy the check for a recipe step.
+        pages = reference.read_text() + "\n" + control.read_text()
+        recipes = docs["recipes.md"].read_text()
+        for family, python_name, go_name in helpers:
+            guide = recipes if family in {"template", "recipe"} else pages
             name = python_name if language == "python" else go_name
-            if not re.search(rf"\b{re.escape(name)}(?:\b|\()", pages):
-                errors.append(f"{reference}: missing helper {name}")
+            if not re.search(rf"\b{re.escape(name)}(?:\b|\()", guide):
+                errors.append(f"{reference.parent}: missing helper {name}")
         public = control.read_text()
         if language == "python":
             error_type, id_accessors = "CloudApiError", ("exc.request_id", "error.request_id")

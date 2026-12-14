@@ -2,6 +2,12 @@
 from e2b import ReadyCmd as ReadyCmd
 from e2b import SandboxMetrics as SandboxMetrics
 from e2b import WriteInfo as WriteInfo
+from e2b import get_signature as get_signature
+from e2b import wait_for_file as wait_for_file
+from e2b import wait_for_port as wait_for_port
+from e2b import wait_for_process as wait_for_process
+from e2b import wait_for_timeout as wait_for_timeout
+from e2b import wait_for_url as wait_for_url
 from . import models as models
 from ._file_info import EntryInfo as EntryInfo
 from ._common import UNSET as UNSET

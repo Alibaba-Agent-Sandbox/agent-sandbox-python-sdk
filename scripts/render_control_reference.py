@@ -8,13 +8,13 @@ import json
 from pathlib import Path
 import re
 
+from render_request_parameters import resolve
 from generate_control_sdk import ModelWriter, PROJECTIONS, pascal, response_definitions
 
 
 ROOT = Path(__file__).resolve().parents[1]
 SPEC = ROOT / "specs/control-2026-12-15.json"
 RESOURCES = ROOT / "src/agent_sandbox_sdk/_resources.py"
-OUTPUT = ROOT / "docs/control.md"
 
 CUSTOM_DOMAIN_INTRO = '这五个方法通过所选地域的 Sandbox/2026-08-20 接口管理域名，使用客户端配置的 RAM 身份。以下 Python 示例使用新加坡（`ap-southeast-1`），域名、描述、证书名称和请求 ID 均已脱敏。异步调用使用 `client.AsyncCustomDomain` 并等待各方法的结果。异步列表先调用 `list()` 取得分页器，再用 `await pages.next_items()` 取页。'
 
@@ -272,6 +272,71 @@ INPUT_GROUPS = {
     "CreateVolume": "四种存储配置任选一项。",
 }
 
+INPUT_MEANING = {
+    "transform": "访问该目标时对 HTTP 请求应用的转换",
+    "tls_skip_verify": "是否跳过上游 TLS 证书校验",
+    "headers": "要写入的请求头，按名称给出值",
+    "header_value_replacements": "请求头值中的占位符替换规则",
+    "placeholder": "待替换的占位符",
+    "value": "填入占位符位置的请求头值",
+    "fail_strategy": "托管身份处理失败时阻断或放行请求",
+    "client_token": "同一次创建重试时复用的幂等标识",
+    "volume_mounts": "按顺序指定的全部卷挂载项",
+    "env_vars": "实例环境变量",
+    "resource_tags": "资源标签",
+    "iam": "实例身份设置",
+    "template_id": "模板 ID",
+    "template_name": "模板名称",
+    "qos": "套餐",
+    "ip_whitelist": "允许访问的 IP 范围",
+    "ip_blacklist": "拒绝访问的 IP 范围",
+    "managed_identity": "托管身份配置",
+    "session_policy": "限制当前会话权限的策略",
+    "role_domains": "角色适用域名列表",
+    "m2m": "应用间授权配置",
+    "user_federation": "用户联合授权配置",
+    "custom_parameters": "授权请求使用的自定义参数",
+    "authorization_state": "授权回调时核对的状态值",
+    "callback_url": "授权完成后回调的地址",
+    "user_assertion_ref": "用户身份断言的引用",
+    "user_id": "用户 ID",
+    "provider": "授权提供方",
+    "scopes": "请求的授权范围",
+    "credential_ref": "凭据引用",
+    "ingress_vpc_config": "访问实例的入站 VPC 配置",
+    "layer_template_mounts": "实例需要挂载的 Layer 模板和目标目录",
+    "mount_dir": "实例内的挂载目录",
+    "layer_templates": "需要挂载的 Layer 列表",
+    "layer_template_id": "Layer 模板 ID",
+    "registry_config": "镜像仓库连接设置",
+    "auth_config": "镜像仓库认证信息",
+    "user_name": "镜像仓库用户名",
+    "password": "镜像仓库密码",
+    "insecure": "是否跳过镜像仓库的证书验证",
+    "token": "访问 JuiceFS 卷的令牌",
+    "envd_inject": "是否注入 envd",
+    "oauth": "OAuth 授权设置",
+    "cert_config": "证书配置",
+    "state": "状态筛选条件",
+    "next_token": "上一页返回的游标",
+    "volume_id": "卷 ID",
+    "domain_name": "域名",
+    "name": "名称",
+    "description": "资源描述",
+    "api_key_id": "API Key ID",
+    "auto_resume": "是否允许通过访问自动恢复暂停的实例",
+    "on_timeout": "超时后的处理方式",
+    "ip_address": "IP 地址或网段",
+    "expire_time": "到期时间",
+    "args": "参数列表",
+    "base_url": "挂载服务地址",
+    "timeout": "超时秒数",
+    "snapshot_id": "快照 ID",
+    "snapshot_name": "快照名称",
+    "sandbox_id": "实例 ID",
+    "team_id": "团队 ID"
+}
+
 INPUT_FIELDS = {
     ("ListCustomDomains", "max_results"): '每页最多返回的记录数。',
     ("ListCustomDomains", "next_token"): '下一页分页标记，供后续查询使用。',
@@ -316,7 +381,7 @@ INPUT_FIELDS = {
     ("UpdateTeamQuota", "cpu"): "单位 vCPU。与 memory_size 同时传 -1 可清除两项配额",
     ("UpdateTeamQuota", "memory_size"): "单位 MB",
     ("UpdateTeamQuota", "scaling_cpu_per_minute"): "每分钟可新增的 vCPU 核数。0 禁止增加，-1 使用账号共享额度，省略或传 None 保留",
-    ("CreateSandbox", "snapshot_name"): "格式 `TeamName/name[:tag]`",
+    ("CreateSandbox", "snapshot_name"): "用于创建实例的快照名称，格式 `TeamName/name[:tag]`",
     ("CreateSandbox", "sandbox_id"): "自定义实例 ID",
     ("CreateSandbox", "timeout"): "总时长（秒）。省略或传 0 时使用地域默认值，1 至 59 按 60 秒计算",
     ("CreateSandbox", "idle_timeout"): "空闲时长（秒），须小于实际总时长",
@@ -334,6 +399,9 @@ INPUT_FIELDS = {
     ("AllocateSandboxL4Endpoint", "sandbox_id"): "创建时已设置 ingress_vpc_config 的运行中实例 ID",
     ("AllocateSandboxL4Endpoint", "internal_port"): "不能映射管理端口 49983",
     ("AllocateSandboxL4Endpoint", "protocol"): "仅支持 TCP，大小写均可",
+    ("CreateTemplate", "qos"): "Layer 模板可传 None，普通模板省略",
+    ("CreateTemplate", "build_config.vpc_config"): "构建时访问镜像仓库的网络。Layer 填写此项时需提供以下三个字段",
+    ("CreateTemplate", "build_config.registry_config.auth_config"): "Layer 使用认证时同时传入用户名和密码。无需认证时可省略或传空字典",
     ("CreateTemplate", "name"): "团队内唯一的模板名称",
     ("CreateTemplate", "build_config"): "image 必填。普通模板也可传 `client.Template().from_image(image)` 返回的配方",
     ("CreateTemplate", "runtime_config"): "Layer 模板只可省略或传 None",
@@ -395,25 +463,17 @@ def accepts_null(schema, definitions):
 
 
 def shape_type(schema, definitions):
-    if "$ref" in schema:
-        kind = ref_name(schema)
-        if kind in {"RegionalCertConfig", "RegionalTLSConfig"}:
-            kind += "Options"
-    elif schema.get("enum"):
-        kind = " / ".join(repr(v) for v in schema["enum"])
-    elif "allOf" in schema:
-        kind = " & ".join(shape_type(v, definitions) for v in schema["allOf"] if "$ref" in v or v.get("type") != "object" or v.get("properties")) or "dict"
-    elif "oneOf" in schema and not schema.get("properties") and all("$ref" in x for x in schema["oneOf"]):
-        kind = " / ".join(shape_type(v, definitions) for v in schema["oneOf"])
-    elif schema.get("type") == "array":
-        kind = "list[" + shape_type(schema.get("items", {}), definitions) + "]"
+    schema = resolve(schema, definitions)
+    if schema.get("enum") == [None]:
+        return "None"
+    if schema.get("type") == "array":
+        kind = "list[" + shape_type(schema["items"], definitions) + "]"
     elif schema.get("type") == "object" or "properties" in schema:
-        kind = "dict"
-        if isinstance(schema.get("additionalProperties"), dict):
-            kind = "dict[str, " + shape_type(schema["additionalProperties"], definitions) + "]"
+        extra = schema.get("additionalProperties")
+        kind = "dict[str, " + shape_type(extra, definitions) + "]" if isinstance(extra, dict) else "dict"
     else:
         kind = {"string": "str", "integer": "int", "number": "int 或 float", "boolean": "bool"}.get(schema.get("type"), "JSON")
-    return kind + (" / None" if accepts_null(schema, definitions) and "None" not in kind.split(" / ") else "")
+    return kind + (" / None" if accepts_null(schema, definitions) else "")
 
 
 def rules(schema):
@@ -421,6 +481,8 @@ def rules(schema):
               "maxLength":"最多字符", "minItems":"最少项", "maxItems":"最多项", "minProperties":"最少字段",
               "maxProperties":"最多字段", "pattern":"正则", "format":"格式"}
     values = [f"{label} `{str(schema[k]).replace('|', '&#124;')}`" for k, label in labels.items() if k in schema]
+    if schema.get("enum") and schema["enum"] != [None]:
+        values.append("服务列出的值 " + "、".join(f"`{v}`" for v in schema["enum"] if v is not None))
     if "multipleOf" in schema:
         values.append(f"须为 `{schema['multipleOf']}` 的整数倍")
     if schema.get("uniqueItems"):
@@ -433,24 +495,18 @@ def rules(schema):
     return "，".join(values) or "—"
 
 
-def parameter_rows(schema, definitions, prefix=""):
-    schema = resolved(schema, definitions)
+def children(schema, definitions, prefix):
+    """Describe input dictionaries at their call site, including arrays and keyed rules."""
+    schema = resolve(schema, definitions)
+    if "items" in schema:
+        yield from children(schema["items"], definitions, prefix + "[]")
+    if isinstance(schema.get("additionalProperties"), dict):
+        yield from children(schema["additionalProperties"], definitions, prefix + "[host]")
     for wire, value in schema.get("properties", {}).items():
-        key = prefix + snake(wire)
-        requirement = "必填" if wire in schema.get("required", []) else "非必填"
-        if value.get("writeOnly"):
-            requirement += "，仅输入"
-        if value.get("readOnly"):
-            requirement += "，仅读取"
-        kind = shape_type(value, definitions)
-        if schema is definitions.get("CreateApiKeyInput") and wire in NULL_INPUTS["CreateApiKey"]:
-            kind += " / None"
-        if schema is definitions.get("UpdateApiKeyInput") and wire in NULL_INPUTS["UpdateApiKey"]:
-            kind += " / None"
-        yield key, wire, kind, requirement, rules(value)
-        inline = value.get("items", {}) if value.get("type") == "array" else value
-        if inline.get("properties"):
-            yield from parameter_rows(inline, definitions, key + ("[]." if inline is not value else "."))
+        key = prefix + "." + snake(wire)
+        required = "必填" if wire in schema.get("required", []) else "非必填"
+        yield key, wire, "", shape_type(value, definitions), required, rules(resolve(value, definitions))
+        yield from children(value, definitions, key)
 
 
 def method_map():
@@ -481,10 +537,8 @@ def root_parameters(path_item, operation, components):
         shape = param.get("schema", param.get("content", {}).get("application/json", {}).get("schema", {}))
         code = rules(shape)
         parameters[wire] = (snake(wire), wire, location, shape_type(shape, definitions), "必填" if param.get("required") or location == "path" else "非必填", code)
-        items = shape.get("items", {})
-        if location == "query" and items.get("properties"):
-            for child, child_wire, typ, condition, limits in parameter_rows(items, definitions, snake(wire) + "[]."):
-                parameters[child] = (child, child_wire, "query JSON 数组项", typ, condition, limits)
+        for row in children(shape, definitions, snake(wire)):
+            parameters[row[0]] = row
     body = operation.get("requestBody", {}).get("content", {}).get("application/json", {}).get("schema", {})
     obj = resolved(body, definitions)
     branches = [resolved(x, definitions) for x in obj.get("oneOf", []) if "$ref" in x] or [obj]
@@ -502,32 +556,23 @@ def root_parameters(path_item, operation, components):
         elif any(require) and not all(require):
             presence = "，".join(branch_name(b) + ("必填" if r else "非必填") for b, r in zip(declared, require))
         types = " / ".join(dict.fromkeys(shape_type(shape, definitions) for shape in shapes))
-        limits = [rules(shape) for shape in shapes]
+        limits = [rules(resolve(shape, definitions)) for shape in shapes]
         limit = limits[0]
         if len(set(limits)) > 1:
             limit = "，".join(branch_name(b) + " " + rule for b, rule in zip(declared, limits) if rule != "—")
         parameters[wire] = (snake(wire), wire, "JSON", types, presence, limit)
+        nested = {}
+        for branch, shape in zip(declared, shapes):
+            for row in children(shape, definitions, snake(wire)):
+                nested.setdefault(row[0], []).append((branch, row))
+        for key, entries in nested.items():
+            _, field, location, kind, needed, limits = entries[0][1]
+            if len(entries) < len(branches):
+                needed = "仅适用于 " + "、".join(branch_name(b) for b, _ in entries) + "，" + needed
+            elif any(row[4] != needed for _, row in entries):
+                needed = "，".join(branch_name(b) + row[4] for b, row in entries)
+            parameters[key] = (key, field, location, kind, needed, limits)
     return list(parameters.values())
-
-
-def used_schemas(value):
-    if isinstance(value, list):
-        for item in value:
-            yield from used_schemas(item)
-    if isinstance(value, dict):
-        if value.get("$ref", "").startswith("#/components/schemas/"):
-            yield ref_name(value)
-        for item in value.values():
-            yield from used_schemas(item)
-
-
-def field_table(rows):
-    return [
-        "| Python 字段 | 类型或子结构 | 填写条件 | 取值限制 |",
-        "| --- | --- | --- | --- |",
-        *[f"| `{key}` | `{kind}` | {condition} | {limits} |"
-          for key, _, kind, condition, limits in rows],
-    ]
 
 
 def output_object(shape, schemas):
@@ -584,12 +629,12 @@ def result_fields(shape, model, prefix, writer, *, page=False):
             presence = "普通模板必返，Layer 模板省略"
         if model == "TemplateInfo" and key == "template_type":
             presence = "必返"
-            meaning = "模板类型，服务省略时按 `default` 读取"
+            meaning = "模板类型，例如 `default`、`layer`。服务省略该字段或返回空字符串时按 `default` 读取，其他字符串原样保留"
         if model == "QuotaUsageInfo" and key == "scaling_cpu_per_minute":
             meaning = "团队独占 CPU 创建额度中已消耗、尚未回补的核数"
         if model == "PublicTemplateRuntimeConfigInfo" and key == "allowed_vpcs":
             meaning = "允许入站访问模板所建实例的来源 VPC ID"
-        if child.get("enum"):
+        if child.get("enum") and key != "template_type":
             values = "、".join(f"`{value}`" for value in child["enum"])
             if field.get("$ref", "").endswith("/SandboxState"):
                 meaning += "。已知状态包括 " + values + "，也可返回其他状态"
@@ -610,6 +655,7 @@ def metadata_fields(prefix, required_id, projected):
     return [
         (prefix + ".api_metadata", "ApiMetadata", "必返", "本次调用的响应信息"),
         (prefix + ".api_metadata.status_code", "int", "必返", "HTTP 状态码"),
+        (prefix + ".api_metadata.header_values", "dict[str, list[str]]", "必返", "按头名称保留多个值，过滤敏感头"),
         (prefix + ".api_metadata.headers", "dict[str, str]", "必返", "已过滤敏感头的响应头字典"),
         (prefix + ".api_metadata.request_id", "str", "必返" if required_id else "可缺", "服务返回的请求 ID"),
         (prefix + ".api_metadata.envelope_fields", "Mapping[str, Any]", "必返", "资源之外的响应字段" if projected else "空映射"),
@@ -680,6 +726,41 @@ def return_table(action, returns, schema, writer):
     ]
 
 
+RESOURCE_FILES = {
+    "Sandbox": "sandbox", "Template": "template", "Team": "team", "ApiKey": "api-key",
+    "Quota": "quota", "Volume": "volume", "Snapshot": "snapshot", "CustomDomain": "custom-domain",
+    "ResourceGroup": "resource-group", "Metrics": "metrics", "ResourceUsage": "resource-usage",
+}
+
+
+def resource_header(resource):
+    lines = [f"# {resource}", "",
+             "[控制方法与请求 ID](control.md) · [配置与权限](configuration.md) · [分页](pagination.md)", ""]
+    if resource in ("Sandbox", "Template"):
+        lines.extend(["[完整示例：从镜像创建模板、等待就绪、运行命令并清理](template-to-sandbox.md)", ""])
+    if resource == "Template":
+        lines.extend(["[镜像、构建步骤和就绪检查的配方写法](recipes.md)", ""])
+    version = "2026-08-20" if resource in ("CustomDomain", "ResourceGroup", "Metrics", "ResourceUsage") else "2026-12-15"
+    lines.extend([f"使用所选地域的 `{version}` 接口。表中业务取值和范围由服务端判定，嵌套字段的必填条件在填写父对象时生效。"
+                  "示例中的 ID 和资源名称请换成自己的值。未附实际输出的示例仅展示调用和取值方式。", ""])
+    return lines
+
+
+def reference_pages(index, resources):
+    """Keep old method links usable while distributing the reference by resource."""
+    files = {}
+    for name, lines in resources.items():
+        filename = RESOURCE_FILES[name] + ".md"
+        index.extend(["", f"## {name}", ""])
+        for line in lines:
+            if line.startswith("## "):
+                method = line[3:].strip("`")
+                anchor = method.lower().replace(".", "")
+                index.extend([f'<a id="{anchor}"></a>', f'- [`{method}`]({filename}#{anchor})', ""])
+        files[filename] = "\n".join(lines).strip() + "\n"
+    files["control.md"] = "\n".join(index).strip() + "\n"
+    return files
+
 def render():
     spec = json.loads(SPEC.read_text())
     regional = json.loads((ROOT / "specs/regional-operations-2026-08-20.json").read_text())
@@ -734,7 +815,7 @@ client = AgentSandbox(endpoint=os.environ["SANDBOX_POP_ENDPOINT"])
 
 各方法还可传 `request_timeout`（请求超时秒数）和 `api_headers`（请求头字典）。支持 `client_token` 的地域允许在 24 小时内对同一次创建使用相同值和参数重试。
 
-嵌套输入用字典填写，字段见页末。`env_vars` 和 `metadata` 中自定义的键保持原样。
+嵌套输入用字典填写，字段随各个方法列出。`[]` 表示列表项，`[host]` 表示按目标主机填写的规则。`env_vars` 和 `metadata` 中自定义的键保持原样。
 
 Team、ApiKey、Template、Sandbox、Volume 和 Snapshot 列表都可以用 `max_results` 指定每页条数，用 `next_token` 续读。手动续读时保留原来的地域、Team、筛选条件和每页条数，原样传回上一页的非空游标。不要解析游标或在不同接口之间复用。CustomDomain 另支持按页码和每页条数查询。
 
@@ -756,10 +837,10 @@ except CloudApiError as error:
 参数绑定时产生的本地异常没有云端请求 ID。服务已响应但必需字段缺失时，可从 `CloudResponseContractError` 读取 `field_path` 和当次请求 ID。实例内命令、文件和终端的错误使用相应的数据接口。[实例方法](data-examples.md)
 
 出参表使用 Python 属性名。`可缺` 表示缺少该字段时读取为 `UNSET`，标明“缺值时为 None”的字段直接返回 `None`。嵌套字段的返回情况以父对象有值为前提，`[]` 表示列表中的一项。资源和列表项也可通过 `api_metadata`、`extra_fields` 读取响应信息和其他字段。"""]
-    used = set()
+    index, resources = lines, {}
     groups = ["Sandbox", "Template", "Team", "ApiKey", "Quota", "Volume", "Snapshot", "CustomDomain", "ResourceGroup", "Metrics", "ResourceUsage"]
     for resource in groups:
-        lines.extend(["", f"## {resource}"])
+        lines = resources[resource] = resource_header(resource)
         if resource == "CustomDomain":
             lines.extend(["", CUSTOM_DOMAIN_INTRO])
         for action, args in EXAMPLES.items():
@@ -767,20 +848,21 @@ except CloudApiError as error:
             if group != resource:
                 continue
             _, _, path_item, op = operations[action]
-            used.update(used_schemas(op.get("requestBody", {})))
-            for parameter in [*path_item.get("parameters", []), *op.get("parameters", [])]:
-                used.update(used_schemas(resolved(parameter, components["parameters"])))
-            lines.extend(["", f"### `{group}.{method}`", "", ("**入参**　" + INPUT_GROUPS.get(action, "")).rstrip()])
+            lines.extend([f"## `{group}.{method}`", "", ("**入参**　" + INPUT_GROUPS.get(action, "")).rstrip()])
             lines.extend(["", "| 入参 | Python 类型 | 填写条件 | 含义和取值 |", "| --- | --- | --- | --- |"])
             for name, wire, _, typ, required, limits in root_parameters(path_item, op, components):
                 if wire in NULL_INPUTS.get(action, set()) and "None" not in typ:
                     typ += " / None"
                 if action == "CreateTemplate" and name == "build_config":
                     typ += " / FinalTemplateRecipe"
-                meaning = INPUT_FIELDS.get((action, name))
+                meaning = INPUT_FIELDS.get((action, name)) or INPUT_MEANING.get(snake(wire)) or OUTPUT_MEANING.get(snake(wire))
                 if meaning:
-                    limits = meaning if limits == "—" else f"{meaning}。{limits}"
+                    limits = meaning if limits == "—" else f"{meaning.rstrip('。')}。{limits}"
                 lines.append(f"| `{name}` | `{typ}` | {required} | {limits} |")
+            lines.extend([
+                "| `request_timeout` | `float` | 非必填 | 本次控制请求的超时秒数 |",
+                "| `api_headers` | `dict[str, str]` | 非必填 | 本次控制请求的附加请求头 |",
+            ])
             if action in {"CreateSandbox", "ConnectSandbox"}:
                 lines.extend([
                     "| `envd_url` | `str` | 非必填 | 该实例用于健康检查、文件 HTTP 和 RPC 的 envd 地址 |",
@@ -791,6 +873,8 @@ except CloudApiError as error:
                 ])
             if action == "ConnectSandbox":
                 lines.append("| `retries` | `int` | 非必填 | 同一实例连接收到 HTTP 429 时允许的重试次数。服务须提供有效的 Retry-After 秒数且等待不超出期限。默认 0 |")
+            if action in {"GetMetricData", "GetResourceUsage"}:
+                lines.append("| `qos` | `str` | 非必填 | `sandbox_plan` 的同义参数。二选一，同时提供时取值须一致 |")
             if action == "ListSandboxes":
                 lines.append("| `template_name` | `str` | 非必填 | 按当前 Team 中可见的普通模板公开名精确筛选，区分大小写。和 `template_id` 只选一项。首次取页需读取模板列表；找不到或有多个不同 ID 时分别报错，匹配后续页使用同一模板 ID |")
             if action == "ListTemplates":
@@ -798,6 +882,9 @@ except CloudApiError as error:
             if action == "UpdateApiKey":
                 lines.append("| `empty_body` | `bool` | 非必填 | 单独传 True 清空全部 IP 和 VPC 来源限制 |")
 
+            for model in {"CreateSandbox": ["SandboxVolumeMount"], "UpdateSandbox": ["SandboxVolumeMount"],
+                          "CreateTemplate": ["TemplateBuildStep"], "UpdateTemplate": ["TemplateBuildStep"]}.get(action, []):
+                lines.extend(["", MODEL_NOTES[model]])
             example = f"client.{group}.{method}({args})"
             if method == "list":
                 sample = f"pages = {example}\nitems = pages.next_items()\nprint([item.{ROW[group]} for item in items])"
@@ -822,33 +909,18 @@ except CloudApiError as error:
                 lines.extend(["", "本操作的业务成功码为字符串 `\"200\"`。服务在 HTTP 200 正文中返回其他非空字符串业务码时，会抛出 `CloudApiError`，可读取 `error.status_code`、`error.code` 和 `error.request_id`。", ""])
             if action in REGIONAL_OBSERVATIONS:
                 lines.extend(["", "**实际输出**", "", REGIONAL_OBSERVATIONS[action]])
-    lines.extend(["", "## 嵌套输入字段", "", "表中“必填”表示使用这项配置时需要提供该字段。"])
-    pending = sorted(used)
-    while pending:
-        name = pending.pop()
-        more = set(used_schemas(definitions[name])) - used
-        used.update(more)
-        pending.extend(more)
-    for name in sorted(used):
-        schema = definitions[name]
-        lines.extend(["", f"### `{name}`", ""])
-        rows = list(parameter_rows(schema, definitions))
-        if rows:
-            lines.extend(field_table(rows))
-        else:
-            lines.append(f"`{shape_type(schema, definitions)}`。{rules(schema) if rules(schema) != '—' else ''}")
-        if name in MODEL_NOTES:
-            lines.extend(["", MODEL_NOTES[name]])
-    return "\n".join(lines).rstrip() + "\n"
+            lines.append("")
+    return reference_pages(index, resources)
 
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser()
     parser.add_argument("--check", action="store_true")
     args = parser.parse_args()
-    rendered = render()
-    if args.check:
-        if not OUTPUT.exists() or OUTPUT.read_text() != rendered:
-            raise SystemExit("docs/control.md is out of date")
-    else:
-        OUTPUT.write_text(rendered)
+    for filename, content in render().items():
+        path = ROOT / "docs" / filename
+        if args.check:
+            if not path.exists() or path.read_text() != content:
+                raise SystemExit(f"docs/{filename} is out of date")
+        else:
+            path.write_text(content)

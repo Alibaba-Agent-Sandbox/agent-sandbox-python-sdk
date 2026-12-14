@@ -2,7 +2,7 @@
 
 客户端的 `request_timeout` 可设为秒数，创建或连接时覆盖后会成为新句柄的数据默认值。对已有句柄调用 `sb.connect(request_timeout=...)`，该值只限制本次控制请求。可用 `proxy` 配置 HTTP 或 SOCKS5 代理、用 `logger` 接收日志。实例 HTTP 使用 `api_headers` 的 `User-Agent`，RPC 保留协议客户端的标识。控制面使用自己的凭据。
 
-在支持此版本的标准地域，用 `Sandbox.create(...)` 或 `Sandbox.connect(...)` 取得实例后，就可以在上面运行命令、传文件和打开终端。SDK 自动使用该实例的访问令牌。
+通过 `Sandbox.create(...)` 或 `Sandbox.connect(...)` 取得实例后，SDK 使用该实例的访问令牌与服务返回的 envd 版本建立数据连接。如果仅缺版本且已有可信地址，SDK 会请求实例的 `/health`。未取得版本时仍可管理实例。运行命令、传文件和打开终端需要可用的数据连接。
 
 ## 在已有实例中执行命令
 
@@ -153,3 +153,16 @@ print(data.commands.run("pwd").stdout, end="")
 ```
 
 异步使用 `client.AsyncSandbox(...)` 及 `await data.commands.run(...)`。手动配置时如需生成给其他程序使用的上传或下载链接，还应传入可直达该实例的 `envd_direct_url`。
+
+配置 `sandbox_url` 后可省略每次调用的 `envd_url`。共享网关如需实例 ID 请求头，不能单独用作文件链接。此时请另外提供专用于本实例的文件直连地址。只有回执、实际版本和文件直连地址时，也可在本地生成链接。
+
+```python
+files = client.Sandbox(
+    connection=receipt, envd_version=envd_version, envd_direct_url=file_origin,
+)
+download = files.download_url("/tmp/report.txt", use_signature_expiration=60)
+```
+
+生成链接不会发起下载，也无法验证地址是否可达。不要记录签名 URL 或访问令牌。只有文件地址且没有命令服务地址时，可生成文件链接，不能执行命令或直接调用文件服务。[签名参数和本地示例](data-examples.md#为文件操作生成签名)
+
+私网 POP 地址只用于管理请求。请确认实例数据地址和客户端网络均可访问对应的私网服务。自定义地址只填写可信的主机和协议，需要时带上端口。手动核对实例域名时，HTTPS 默认端口和显式 `:443` 等价。若回执域名包含 `:8443`，实例地址也需包含相同端口，才能据此确定业务端口和 MCP 的地址。控制请求使用的端口不会代替实例地址中的端口。

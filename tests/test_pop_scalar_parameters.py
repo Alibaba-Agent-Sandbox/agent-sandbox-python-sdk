@@ -22,6 +22,7 @@ def captured_requests():
             body = self.rfile.read(int(self.headers.get("Content-Length", 0)))
             requests.append((self.path, json.loads(body) if body else None))
             self.send_response(403)
+            self.send_header("X-Acs-Request-Id", "recorded-id")
             self.end_headers()
             self.wfile.write(b'{"code":"Recorded"}')
 
@@ -57,30 +58,35 @@ def call(client, prefix, resource, method, **arguments):
 @pytest.mark.parametrize("prefix", ["", "Async"])
 def test_pop_numeric_boundaries(captured_requests, prefix):
     client, requests = captured_requests
-    for bad_page_size in (1.0, True, 2**31, -(2**31) - 1):
+    for bad_page_size in (1.0, True):
         with pytest.raises(ValueError, match="maxResults"):
             call(client, prefix, "Quota", "list", max_results=bad_page_size)
-    for bad_rate in (1.0, False, 2**63, -(2**63) - 1):
+    for bad_rate in (1.0, False):
         with pytest.raises(ValueError, match="scalingCpuPerMinute"):
             call(client, prefix, "Quota", "update", team_id="t", scaling_cpu_per_minute=bad_rate)
-    for cpu in (10**40, 10**360, float("inf"), float("nan"), 1.5):
-        with pytest.raises(ValueError, match="cpu"):
+    for cpu in (float("inf"), float("nan")):
+        with pytest.raises(ValueError):
             call(client, prefix, "Quota", "update", team_id="t", cpu=cpu)
     assert requests == []
+
+    for size in (2**31, -(2**31) - 1):
+        with pytest.raises(CloudApiError):
+            call(client, prefix, "Quota", "list", max_results=size)
+        assert requests[-1] == (f"/pop/2026-12-15/quotas?maxResults={size}", None)
 
     with pytest.raises(CloudApiError) as page:
         call(client, prefix, "Quota", "list", max_results=20)
     assert page.value.code == "Recorded"
     assert requests[-1] == ("/pop/2026-12-15/quotas?maxResults=20", None)
 
-    for rate in (-1, 0, 2**63 - 1, None):
+    for rate in (-1, 0, 2**63 - 1, None, 2**63, -(2**63) - 1):
         with pytest.raises(CloudApiError) as quota:
             call(client, prefix, "Quota", "update", team_id="t", scaling_cpu_per_minute=rate)
         assert quota.value.code == "Recorded"
         assert requests[-1] == ("/pop/2026-12-15/teams/t/quota", {"scalingCpuPerMinute": rate})
 
     largest = (2**24 - 1) * 2**104
-    for cpu in (2**24 + 1, largest):
+    for cpu in (2**24 + 1, largest, 10**40, 10**360, 1.5):
         with pytest.raises(CloudApiError) as quota:
             call(client, prefix, "Quota", "update", team_id="t", cpu=cpu)
         assert quota.value.code == "Recorded"
@@ -88,20 +94,15 @@ def test_pop_numeric_boundaries(captured_requests, prefix):
 
     for method, resource_args in (("create", {"name": "new", "build_config": {"image": "image"}}),
                                   ("update", {"template_id": "template"})):
-        before = len(requests)
-        with pytest.raises(ValueError):
-            call(client, prefix, "Template", method, team_id="t", **resource_args,
-                 runtime_config={"cpu": largest + 1})
-        assert len(requests) == before
-        with pytest.raises(CloudApiError) as template:
-            call(client, prefix, "Template", method, team_id="t", **resource_args,
-                 runtime_config={"cpu": largest})
-        assert template.value.code == "Recorded"
-        assert requests[-1][1]["runtimeConfig"] == {"cpu": largest}
+        for cpu in (largest, largest + 1, 0.5, 1.5, -0.25):
+            with pytest.raises(CloudApiError) as template:
+                call(client, prefix, "Template", method, team_id="t", **resource_args, runtime_config={"cpu": cpu})
+            assert template.value.code == "Recorded"
+            assert requests[-1][1]["runtimeConfig"] == {"cpu": cpu}
 
 
 @pytest.mark.parametrize("prefix", ["", "Async"])
-def test_only_declared_uuid_and_uri_inputs_are_checked(captured_requests, prefix):
+def test_uuid_and_uri_inputs_are_forwarded(captured_requests, prefix):
     client, requests = captured_requests
 
     def create_with_callback(uri):
@@ -111,13 +112,14 @@ def test_only_declared_uuid_and_uri_inputs_are_checked(captured_requests, prefix
 
     for uri in ("/relative/callback", "http://example.test/invalid percent%", "https://a.test/%GG",
                 "my-app:/login\n"):
-        with pytest.raises(ValueError, match="callbackUrl"):
+        with pytest.raises(CloudApiError):
             create_with_callback(uri)
+        assert requests[-1][1]["iam"]["managedIdentity"]["oauth"]["callbackUrl"] == uri
     snapshot = "49E39933-5776-49B3-B0CA-23128AD90ACD"
     for invalid in ("not-a-uuid", snapshot + "-"):
-        with pytest.raises(ValueError, match="snapshotId"):
+        with pytest.raises(CloudApiError):
             call(client, prefix, "Sandbox", "create", team_id="t", snapshot_id=invalid)
-    assert requests == []
+        assert requests[-1][1] == {"snapshotId": invalid}
 
     for uri in ("urn:example:callback", "my-app:/login", "https://example.test/cb?a=one%20two"):
         with pytest.raises(CloudApiError) as create:
@@ -132,3 +134,37 @@ def test_only_declared_uuid_and_uri_inputs_are_checked(captured_requests, prefix
     with pytest.raises(CloudApiError):
         call(client, prefix, "Snapshot", "get_info", team_id="t", snapshot_id="old-id")
     assert requests[-1] == ("/pop/2026-12-15/teams/t/snapshots/old-id", None)
+
+
+@pytest.mark.parametrize("prefix", ["", "Async"])
+def test_api_decides_field_combinations(captured_requests, prefix):
+    client, requests = captured_requests
+    template = getattr(client, prefix + "Template")
+    for kwargs, auth in [
+        ({"username": "reader"}, {"userName": "reader"}),
+        ({"password": "fixture"}, {"password": "fixture"}),
+        ({"username": "", "password": ""}, {"userName": "", "password": ""}),
+    ]:
+        config = template().from_image("im", **kwargs)
+        with pytest.raises(CloudApiError) as exc:
+            call(client, prefix, "Template", "create", name="layer", team_id="t",
+                 template_type="layer", runtime_config=None, build_config=config)
+        assert exc.value.request_id == "recorded-id"
+        assert requests[-1][1] == {"name": "layer", "templateType": "layer", "runtimeConfig": None,
+                                   "buildConfig": {"image": "im", "registryConfig": {"authConfig": auth}}}
+
+    stores = {"oss_volume_config": {"bucket_name": "b", "endpoint": "ep"},
+              "agentic_fs_volume_config": {"server_addr": "s"}}
+    wire = {"ossVolumeConfig": {"bucketName": "b", "endpoint": "ep"},
+            "agenticFsVolumeConfig": {"serverAddr": "s"}}
+    for resource, operation, fields, body in [
+        ("Volume", "create", {"name": "v"}, {"name": "v"}),
+        ("Volume", "create", {"name": "v", **stores}, {"name": "v", **wire}),
+        ("Volume", "update", {"volume_id": "v", **stores}, wire),
+        ("Sandbox", "update", {"sandbox_id": "s"}, {}),
+    ]:
+        with pytest.raises(CloudApiError) as exc:
+            call(client, prefix, resource, operation, team_id="t", **fields)
+        assert (exc.value.status_code, exc.value.code, exc.value.request_id) == (403, "Recorded", "recorded-id")
+        assert requests[-1][1] == body
+    assert len(requests) == 7

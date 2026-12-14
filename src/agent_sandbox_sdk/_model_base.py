@@ -12,6 +12,7 @@ class ApiMetadata:
     status_code: int
     headers: Dict[str, str]
     request_id: Union[str, UnsetType] = UNSET
+    header_values: Dict[str, list[str]] = field(default_factory=dict)
     envelope_fields: Mapping[str, Any] = field(default_factory=lambda: MappingProxyType({}))
 
 

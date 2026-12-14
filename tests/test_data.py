@@ -9,9 +9,11 @@ import json
 import struct
 import threading
 from collections import deque
+from dataclasses import replace
 from email import policy
 from email.parser import BytesParser
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from io import BytesIO
 from pathlib import Path
 from urllib.parse import parse_qs, urlsplit
 
@@ -65,6 +67,8 @@ class _EnvdFixture(BaseHTTPRequestHandler):
         if not isinstance(payload, bytes):
             payload = json.dumps(payload).encode()
         self.send_response(status)
+        if status == 307:
+            self.send_header("Location", f"http://localhost:{self.server.server_port}/redirected")
         self.send_header("Content-Type", content_type)
         self.send_header("Content-Length", str(len(payload)))
         self.end_headers()
@@ -144,10 +148,16 @@ class _EnvdFixture(BaseHTTPRequestHandler):
                 message = BytesParser(policy=policy.default).parsebytes(
                     f"Content-Type: {mime_type}\r\n\r\n".encode() + body
                 )
-                entries = [(part.get_filename(), part.get_payload(decode=True)) for part in message.iter_parts()]
+                # envd takes the single-file path from the query when present.
+                path = parse_qs(url.query).get("path")
+                entries = [(path[0] if path else part.get_filename(), part.get_payload(decode=True))
+                           for part in message.iter_parts()]
             else:
                 assert mime_type == "application/octet-stream"
                 entries = [(parse_qs(url.query)["path"][0], body)]
+            if any(path == getattr(self.server, "denied_path", None) for path, _ in entries):
+                self._reply({"message": "file denied"}, status=400)
+                return
             self.server.files.update(entries)
             self._reply([{"name": Path(path).name, "path": path, "type": "file"} for path, _ in entries])
         else:
@@ -240,6 +250,56 @@ def test_local_upload_multipart_batch_and_download_stream(envd, tmp_path):
     assert len(envd.calls) == calls
 
 
+@pytest.mark.parametrize("cls", [Sandbox, AsyncSandbox], ids=["sync", "async"])
+@pytest.mark.parametrize(("version", "octet"), [("0.5.2", True), ("0.6.1", None), ("0.6.2", False)])
+def test_multipart_batch_preserves_paths_and_literal_percent_names(envd, cls, version, octet):
+    files = _handle(cls, envd.url, version=version).files
+    native = type(files).write_files.__get__(files)
+    assert inspect.signature(files.write_files) == inspect.signature(native)
+    assert inspect.iscoroutinefunction(files.write_files) == inspect.iscoroutinefunction(native)
+    paths = ['/a"b', '/a%22b', '/a\tb', '/a%09b', '/a\rb', '/a\nb', '/a\\b', '/normal']
+    expected = {path: bytes([i, 255]) for i, path in enumerate(paths)}
+    items = [{"path": path, "data": data} for path, data in expected.items()]
+    metadata = {"kind": "batch"} if version == "0.6.2" else None
+    rows = asyncio.run(_call(files.write_files, items, "guest", 3, False, octet, metadata))
+    assert [entry.path for entry in rows] == paths
+    assert envd.files == expected
+    assert len(envd.calls) == len(paths)
+    for path, (url, headers) in zip(paths, envd.calls):
+        assert parse_qs(urlsplit(url).query) == {"path": [path], "username": ["guest"]}
+        assert httpx.Headers(headers)["Content-Type"].startswith("multipart/form-data")
+        if metadata:
+            assert httpx.Headers(headers)["X-Metadata-kind"] == "batch"
+
+
+@pytest.mark.parametrize("cls", [Sandbox, AsyncSandbox], ids=["sync", "async"])
+def test_batch_paths_keep_native_transport_and_errors(envd, cls):
+    files = _handle(cls, envd.url).files
+    entries = [{"path": r"/a\b", "data": "text"}, {"path": "/a%22b", "data": b"bytes"}]
+    asyncio.run(_call(files.write_files, files=entries))
+    assert len(envd.calls) == 1 and "path" not in parse_qs(urlsplit(envd.calls[0][0]).query)
+    entries[0] = {"path": '/a"b', "data": BytesIO(b"stream")}
+    with pytest.raises(TemplateException):
+        asyncio.run(_call(files.write_files, entries, metadata={"kind": "blocked"}))
+    assert len(envd.calls) == 1
+    rows = asyncio.run(_call(files.write_files, files=entries))
+    assert [entry.path for entry in rows] == ['/a"b', '/a%22b']
+    assert len(envd.calls) == 3
+    assert all(httpx.Headers(headers)["Content-Type"] == "application/octet-stream" for _, headers in envd.calls[1:])
+    assert envd.files == {r"/a\b": b"text", '/a"b': b"stream", "/a%22b": b"bytes"}
+
+
+@pytest.mark.parametrize("cls", [Sandbox, AsyncSandbox], ids=["sync", "async"])
+def test_split_multipart_stops_on_server_error(envd, cls):
+    files = _handle(cls, envd.url).files
+    envd.denied_path = '/a"b'
+    items = [{"path": path, "data": path} for path in ("/first", envd.denied_path, "/third")]
+    with pytest.raises(SandboxException, match="file denied"):
+        asyncio.run(_call(files.write_files, items, use_octet_stream=False))
+    assert envd.files == {"/first": b"/first"}
+    assert len(envd.calls) == 2
+
+
 def test_async_files_and_native_process(envd, tmp_path):
     async def run():
         sb = _handle(AsyncSandbox, envd.url)
@@ -298,6 +358,103 @@ def test_legacy_response_cannot_supply_a_target_data_handle(envd):
             cls(connection=legacy, envd_url=envd.url, envd_version="0.6.1")
 
 
+@pytest.mark.parametrize("cls", [Sandbox, AsyncSandbox], ids=["sync", "async"])
+@pytest.mark.parametrize("version", ["0.6.1", "0.6.1-microsandbox-20260602"])
+def test_offline_file_signing_without_rpc(cls, version):
+    bind = getattr(AgentSandbox(endpoint="sandbox.example"), cls.__name__)
+    result = _connection()
+    direct = "https://files.sandbox.example"
+    sb = bind(connection=result, envd_version=version, envd_direct_url=direct)
+    assert str(sb._binding.version) == "0.6.1"
+    for link in (sb.download_url("/demo"), sb.upload_url("/demo")):
+        assert link.startswith(direct + "/files?") and "signature" in parse_qs(urlsplit(link).query)
+    with pytest.raises(DataConnectionUnavailable, match="envd_url"):
+        _ = sb.commands
+    empty = bind(connection=result, envd_version="0.6.1")
+    with pytest.raises(DataConnectionUnavailable, match="envd_direct_url"):
+        empty.download_url("/demo")
+    with pytest.raises(DataConnectionUnavailable, match="envd_url"):
+        _ = empty.files
+    with pytest.raises(ValueError, match="instance-specific"):
+        bind(connection=result, envd_version="0.6.1", envd_direct_url="https://sandbox.sandbox.example")
+
+
+@pytest.mark.parametrize("cls", [Sandbox, AsyncSandbox], ids=["sync", "async"])
+@pytest.mark.parametrize("source", ["envd_url", "envd_direct_url"])
+@pytest.mark.parametrize(("receipt_port", "data_port", "matches"), [
+    (":443", "", True), ("", ":443", True), (":8443", ":8443", True),
+    ("", ":8443", False), (":8443", "", False), (":8443", ":9443", False),
+])
+def test_offline_instance_origin_matches_receipt_port(cls, source, receipt_port, data_port, matches):
+    bind = getattr(AgentSandbox(endpoint="sandbox.example"), cls.__name__)
+    result = _connection()
+    domain = "customer.test" + receipt_port
+    result = replace(result, sandbox=replace(result.sandbox, domain=domain))
+    origin = "https://49983-test-instance.customer.test" + data_port
+    sb = bind(connection=result, envd_version="0.6.1", **{source: origin})
+    assert (sb.envd_api_url if source == "envd_url" else sb.envd_direct_url) == origin
+    if matches:
+        assert sb.get_host(8080) == f"8080-test-instance.{domain}"
+        assert sb.get_mcp_url() == f"https://50005-test-instance.{domain}/mcp"
+    else:
+        with pytest.raises(DataConnectionUnavailable):
+            sb.get_host(8080)
+
+
+@pytest.mark.parametrize("cls", [Sandbox, AsyncSandbox], ids=["sync", "async"])
+def test_offline_loopback_http_preserves_origin_without_confirming_https(cls):
+    bind = getattr(AgentSandbox(endpoint="sandbox.example"), cls.__name__)
+    result = _connection()
+    result = replace(result, sandbox=replace(result.sandbox, domain="localhost:443"))
+    sb = bind(connection=result, envd_version="0.6.1", envd_url="http://localhost", envd_direct_url="http://127.0.0.1")
+    assert sb.envd_api_url == "http://localhost"
+    assert sb.envd_direct_url == "http://127.0.0.1"
+    with pytest.raises(DataConnectionUnavailable):
+        sb.get_host(8080)
+
+
+@pytest.mark.parametrize("cls", [Sandbox, AsyncSandbox], ids=["sync", "async"])
+def test_explicit_envd_without_domain(envd, cls, monkeypatch):
+    result = _connection()
+    result = replace(result, sandbox=replace(result.sandbox, domain=""))
+    monkeypatch.setenv("E2B_DOMAIN", "unrelated.invalid")
+    bind = getattr(AgentSandbox(endpoint="sandbox.example"), cls.__name__)
+    sb = bind(connection=result, envd_version="0.6.1", envd_url=envd.url)
+    with pytest.raises(DataConnectionUnavailable):
+        sb.get_host(8080)
+    with pytest.raises(DataConnectionUnavailable):
+        sb.upload_url("/demo")
+    with pytest.raises(DataConnectionUnavailable):
+        sb.download_url("/demo")
+    direct = bind(connection=result, envd_version="0.6.1", envd_url=envd.url, envd_direct_url=envd.url)
+    assert direct.upload_url("/demo").startswith(envd.url + "/files?")
+    assert direct.download_url("/demo").startswith(envd.url + "/files?")
+    for url in ("https://49983-other.cn-test.e2b.fc.aliyuncs.com",
+                "https://8080-test-instance.cn-test.sandbox.aliyuncs.com"):
+        with pytest.raises(ValueError, match="different instance or service port"):
+            bind(connection=result, envd_version="0.6.1", envd_url=url)
+    with pytest.raises(ValueError, match="instance-specific"):
+        bind(connection=result, envd_version="0.6.1", envd_url=envd.url,
+             envd_direct_url="https://sandbox.cn-test.e2b.fc.aliyuncs.com")
+    no_token = replace(result, sandbox=replace(result.sandbox, access_token=""))
+    unavailable = bind(connection=no_token, envd_version="0.6.1", envd_url=envd.url)
+    with pytest.raises(DataConnectionUnavailable, match="access_token"):
+        _ = unavailable.commands
+    assert envd.calls == []
+
+    async def exercise():
+        assert await _call(sb.is_running)
+        assert (await _call(sb.commands.run, "printf ready")).stdout == "ready"
+        await _call(sb.pty.resize, 17, PtySize(cols=80, rows=24))
+        await _call(sb.files.write, "/demo", b"data")
+        assert await _call(sb.files.read, "/demo", format="bytes") == b"data"
+        envd.health_status = 307
+        with pytest.raises(SandboxException):
+            await _call(sb.is_running)
+    asyncio.run(exercise())
+    assert "/redirected" not in [path for path, _ in envd.calls]
+
+
 @pytest.mark.parametrize("cls,native", [(Sandbox, Upstream), (AsyncSandbox, UpstreamAsync)])
 def test_base_method_signatures(cls, native):
     for name in ("is_running", "get_host", "download_url", "upload_url"):
@@ -341,6 +498,35 @@ def test_e2b_port_route_must_match_the_bound_instance_and_envd_service():
         _handle(Sandbox, "https://49983-sibling.sandbox.example")
     with pytest.raises(ValueError, match="instance-specific"):
         _handle(Sandbox, "https://sandbox.sandbox.example", direct="https://sandbox.sandbox.example")
+
+
+@pytest.mark.parametrize("cls", [Sandbox, AsyncSandbox], ids=["sync", "async"])
+def test_explicit_regional_envd_and_file_origins_match_the_receipt(cls):
+    result = _connection()
+    result = replace(result, sandbox=replace(result.sandbox, domain="cn-hangzhou.e2b.fc.aliyuncs.com"))
+    bind = getattr(AgentSandbox(endpoint="sandbox.example"), cls.__name__)
+    current = "https://49983-test-instance.cn-hangzhou.sandbox.aliyuncs.com"
+    foreign = "https://49983-test-instance.cn-shanghai.e2b.fc.aliyuncs.com"
+    for api, direct in ((current, foreign), (foreign, current)):
+        with pytest.raises(ValueError, match="different region"):
+            bind(connection=result, envd_version="0.6.1", envd_url=api, envd_direct_url=direct)
+    local = bind(connection=result, envd_version="0.6.1",
+                 envd_url="https://custom.example.test", envd_direct_url=current)
+    assert local.envd_api_url == "https://custom.example.test"
+    assert local.download_url("/file").startswith(current + "/files?")
+    with pytest.raises(DataConnectionUnavailable):
+        _ = local.with_options(sandbox_url="").envd_api_url
+    regional = getattr(AgentSandbox(endpoint="sandbox.cn-hangzhou.aliyuncs.com"), cls.__name__)
+    bound = regional(connection=result, envd_version="0.6.1",
+                     envd_url="https://custom.example.test", envd_direct_url=current)
+    reset = bound.with_options(sandbox_url="")
+    expected = "https://49983-test-instance.cn-hangzhou.e2b.fc.aliyuncs.com"
+    assert reset.envd_api_url == reset.envd_direct_url == expected
+    assert reset.download_url("/file").startswith(expected + "/files?")
+    assert bound.envd_api_url == "https://custom.example.test" and bound.envd_direct_url == current
+    sparse = replace(result, sandbox=replace(result.sandbox, domain=""))
+    with pytest.raises(ValueError, match="different region"):
+        bind(connection=sparse, envd_version="0.6.1", envd_url=current, envd_direct_url=foreign)
 
 
 # Connect examples exercise the genuine pinned E2B client and its public handles.
@@ -574,6 +760,11 @@ def test_native_filesystem_rpc(envd, cls):
         _rpc(envd, "filesystem.Filesystem/ListDir", {"path": "/typed", "depth": 2}, {"entries": [entry]})
         found, = await _call(files.list, "/typed", depth=2)
         assert (found.path, found.name, found.type, found.size, found.mode) == (path, "entry.txt", FileType.FILE, 11, 420)
+        _rpc(envd, "filesystem.Filesystem/ListDir", {"path": "/typed", "depth": 1}, {"entries": [entry]})
+        assert await _call(files.list, "/typed") == [found]
+        for args, kwargs in (((0,), {}), ((), {"depth": 0}), ((None,), {})):
+            _rpc(envd, "filesystem.Filesystem/ListDir", {"path": "/typed"}, {"entries": [entry]})
+            assert await _call(files.list, "/typed", *args, **kwargs) == [found]
         _rpc(envd, "filesystem.Filesystem/Stat", {"path": path}, row)
         assert await _call(files.exists, path) is True
         _rpc(envd, "filesystem.Filesystem/Stat", {"path": "/absent"}, {"code": "not_found", "message": "absent"}, 404)

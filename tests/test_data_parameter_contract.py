@@ -64,6 +64,27 @@ EXPECTED = {
     "file_stream.close": "/-",
     "write_info.from_dict": "payload",
     "paginator.next_items": "request_timeout,api_headers",
+    "template.from_debian_image": "variant",
+    "template.from_ubuntu_image": "variant",
+    "template.from_fedora_image": "variant",
+    "template.from_alpine_image": "variant",
+    "template.from_arch_image": "variant",
+    "template.from_python_image": "version",
+    "template.from_node_image": "variant",
+    "template.from_bun_image": "variant",
+    "template.from_base_image": "",
+    "recipe.add_mcp_server": "servers",
+    "recipe.beta_dev_container_prebuild": "devcontainer_directory",
+    "recipe.beta_set_dev_container_start": "devcontainer_directory",
+    "recipe.remove": "path,force,recursive,user",
+    "recipe.rename": "src,dest,force,user",
+    "recipe.make_dir": "path,mode,user",
+    "recipe.make_symlink": "src,dest,user,force",
+    "recipe.pip_install": "packages,g",
+    "recipe.npm_install": "packages,g,dev",
+    "recipe.bun_install": "packages,g,dev",
+    "recipe.apt_install": "packages,no_install_recommends,fix_missing",
+    "recipe.git_clone": "url,path,branch,depth,user",
     "template.from_image": "image,username,password",
     "recipe.run_cmd": "command,user",
     "recipe.set_envs": "envs",
@@ -92,3 +113,17 @@ def test_installed_e2b_public_parameter_inventory():
             a, b = sync.get(method, "-"), async_.get(method, "-")
             observed[f"{family}.{method}"] = a if a == b else f"{a}/{b}"
     assert observed == EXPECTED
+
+
+def test_pop_recipe_helpers_match_upstream_arguments_but_return_local_type():
+    from typing import get_type_hints
+    from e2b.template.main import TemplateBuilder
+
+    for method in ("remove", "rename", "make_dir", "make_symlink", "pip_install", "npm_install",
+                   "bun_install", "apt_install", "git_clone"):
+        native = getattr(TemplateBuilder, method)
+        local = getattr(_recipe.TemplateRecipe, method)
+        def parameters(fn):
+            return [(name, p.kind, p.default) for name, p in inspect.signature(fn).parameters.items()]
+        assert parameters(local) == parameters(native)
+        assert get_type_hints(local) == {**get_type_hints(native), "return": _recipe.TemplateRecipe}

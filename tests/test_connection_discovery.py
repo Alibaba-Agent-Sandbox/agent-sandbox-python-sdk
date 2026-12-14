@@ -40,6 +40,8 @@ def gateway(monkeypatch):
                     "onTimeout": "kill", "autoResume": False, "accessToken": state.token,
                     "trafficAccessToken": "traffic-only", "domain": state.domain,
                 }
+                if hasattr(state, "envd_version"):
+                    envelope["sandbox"]["envdVersion"] = state.envd_version
             return httpx.Response(200, json=envelope)
         if request.url.path == "/health":
             if isinstance(state.health, Exception):
@@ -216,3 +218,73 @@ def test_identity_mismatch_fails_before_health(gateway, mode, expected_team, exp
             await call(resource(mode).connect, expected_sandbox_id, team_id=expected_team)
     asyncio.run(run())
     assert len(gateway.calls) == 1
+
+
+@pytest.mark.parametrize("mode", ["sync", "async"])
+@pytest.mark.parametrize("endpoint", ["sandbox-vpc.cn-hangzhou.aliyuncs.com", "sandbox.cn-hangzhou-vpc.aliyuncs.com"])
+def test_private_pop_requires_private_receipt_for_automatic_data_and_ports(gateway, mode, endpoint):
+    async def run():
+        family = resource(mode, endpoint)
+        public = await call(family.connect, gateway.sandbox_id, team_id="team",
+                            envd_url="https://sandbox.cn-hangzhou-vpc.e2b.fc.aliyuncs.com")
+        assert public.envd_api_url.startswith("https://sandbox.cn-hangzhou-vpc.")
+        with pytest.raises(DataConnectionUnavailable):
+            public.get_host(8080)
+        with pytest.raises(DataConnectionUnavailable):
+            public.with_options(sandbox_url="").get_mcp_url()
+        gateway.domain = "cn-hangzhou-vpc.e2b.fc.aliyuncs.com"
+        private = await call(family.connect, gateway.sandbox_id, team_id="team")
+        assert private.get_host(8080) == f"8080-{gateway.sandbox_id}.{gateway.domain}"
+        assert private.envd_api_url == f"https://49983-{gateway.sandbox_id}.{gateway.domain}"
+    asyncio.run(run())
+
+
+@pytest.mark.parametrize("mode", ["sync", "async"])
+def test_route_conflict_after_create_keeps_receipt_identity(gateway, mode):
+    async def run():
+        with pytest.raises(CloudResponseContractError) as caught:
+            await call(resource(mode).create, "tpl", team_id="team",
+                       envd_url=f"https://49983-different.{gateway.domain}")
+        assert caught.value.sandbox_id == gateway.sandbox_id
+        assert caught.value.request_id == "test"
+        assert "different instance" in caught.value.message
+        assert len(gateway.calls) == 1
+    asyncio.run(run())
+
+
+@pytest.mark.parametrize("mode", ["sync", "async"])
+@pytest.mark.parametrize("endpoint,override,discover", [
+    ("sandbox.custom.example", None, False), (ENDPOINT, None, True), (ENDPOINT, "0.6.1", False),
+])
+def test_unknown_envd_build_preserves_receipt_and_control(gateway, mode, endpoint, override, discover):
+    gateway.envd_version = "unrecognized-build"
+
+    async def run():
+        sb = await call(resource(mode, endpoint).create, "tpl", team_id="team", envd_version=override)
+        assert sb.result.sandbox.envd_version == gateway.envd_version
+        assert sb.sandbox_id == gateway.sandbox_id and sb.result.api_metadata.request_id == "test"
+        if discover or override is not None:
+            assert sb.commands is not None
+        else:
+            with pytest.raises(DataConnectionUnavailable):
+                _ = sb.commands
+        await call(sb.kill)
+
+    asyncio.run(run())
+    actions = [req.headers.get("X-Acs-Action", req.url.path) for req, _ in gateway.calls]
+    assert actions == ["CreateSandbox", *(["/health"] if discover else []), "DeleteSandbox"]
+
+
+@pytest.mark.parametrize("mode", ["sync", "async"])
+def test_known_build_on_receipt_needs_no_health_probe(gateway, mode):
+    gateway.envd_version = "0.6.1-microsandbox-20260602"
+
+    async def run():
+        sb = await call(resource(mode, ENDPOINT).create, "tpl", team_id="team")
+        assert sb.result.sandbox.envd_version == gateway.envd_version
+        assert str(sb._binding.version) == "0.6.1"
+        assert sb.commands is not None
+        await call(sb.kill)
+
+    asyncio.run(run())
+    assert [req.headers.get("X-Acs-Action") for req, _ in gateway.calls] == ["CreateSandbox", "DeleteSandbox"]
