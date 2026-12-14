@@ -1,5 +1,6 @@
 """The installed-wheel extensions must detect failed verification and cleanup."""
 import asyncio
+import json
 from pathlib import Path
 from runpy import run_path
 import signal
@@ -8,7 +9,7 @@ from types import SimpleNamespace
 
 import pytest
 
-from agent_sandbox_sdk import CloudApiError
+from agent_sandbox_sdk import CloudApiError, UNSET
 
 
 probe = SimpleNamespace(**run_path(str(Path(__file__).with_name("extended.py"))))
@@ -116,3 +117,55 @@ def test_extension_failure_or_missing_fixture_cannot_pass(monkeypatch, capsys):
     output = capsys.readouterr().out
     assert '"status": "FAIL"' in output and '"http": 403' in output and '"code": "Forbidden"' in output
     assert "private input" not in output
+
+
+@pytest.mark.parametrize("status, rid, expected", [
+    (UNSET, UNSET, False), (503, UNSET, False), (503, "  ", False), (503, "server-id", True),
+])
+def test_extension_failure_reports_only_observed_metadata(monkeypatch, capsys, status, rid, expected):
+    async def failed(*_):
+        raise CloudApiError(status_code=status, request_id=rid, message="private detail")
+
+    monkeypatch.setenv("SDK_TEST_DOMAIN_ENDPOINT", "sandbox.example.invalid")
+    monkeypatch.setitem(probe.SUITES, "domain", failed)
+    assert asyncio.run(probe.run("sync", "domain")) == 1
+    output = capsys.readouterr().out
+    row = json.loads(output)
+    assert row["status"] == "FAIL" and row["http"] == (None if status is UNSET else status)
+    assert row["request_id"] is expected and "server-id" not in output and "private detail" not in output
+
+
+@pytest.mark.parametrize("rid", [UNSET, None, "", " "])
+def test_live_receipt_needs_an_observed_request_id(rid):
+    with pytest.raises(AssertionError):
+        probe.receipt(SimpleNamespace(api_metadata=SimpleNamespace(status_code=200, request_id=rid)))
+
+
+@pytest.mark.parametrize("owned", [True, False])
+def test_missing_request_id_fails_but_cleanup_checks_ownership(monkeypatch, owned):
+    monkeypatch.setenv("SDK_TEST_RESOURCE_GROUP_ID", "target")
+    removed = []
+    meta = SimpleNamespace(status_code=200, request_id=UNSET)
+
+    class Teams:
+        def list(self, **kwargs):
+            return SimpleNamespace(next_items=lambda: [])
+
+        def create(self, *, name, description):
+            self.record = SimpleNamespace(team_id="tid", name=name, description=description, resource_group_id="old")
+            return SimpleNamespace(api_metadata=meta, team=self.record)
+
+        def get_info(self, tid):
+            if removed:
+                raise CloudApiError(status_code=404, code="TeamNotFound")
+            if not owned:
+                self.record.name = "unrelated"
+            return SimpleNamespace(api_metadata=meta, team=self.record)
+
+        def delete(self, tid):
+            removed.append(tid)
+            return SimpleNamespace(api_metadata=SimpleNamespace(status_code=200, request_id="id"))
+
+    with pytest.raises(AssertionError):
+        asyncio.run(probe.group(lambda _: Teams(), None, {}))
+    assert removed == (["tid"] if owned else [])
