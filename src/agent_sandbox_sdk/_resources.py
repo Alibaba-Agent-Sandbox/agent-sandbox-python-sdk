@@ -250,7 +250,6 @@ class ApiKey:
         ip_whitelist: Union[List[ApiKeyIpRuleOptions], None, UnsetType] = UNSET,
         ip_blacklist: Union[List[ApiKeyIpRuleOptions], None, UnsetType] = UNSET,
         allowed_vpcs: Union[List[str], None, UnsetType] = UNSET,
-        empty_body: bool = False,
         request_timeout: Optional[float] = None,
         api_headers: Optional[Dict[str, str]] = None,
     ) -> ApiKeyUpdateResult:
@@ -334,7 +333,6 @@ class AsyncApiKey:
         ip_whitelist: Union[List[ApiKeyIpRuleOptions], None, UnsetType] = UNSET,
         ip_blacklist: Union[List[ApiKeyIpRuleOptions], None, UnsetType] = UNSET,
         allowed_vpcs: Union[List[str], None, UnsetType] = UNSET,
-        empty_body: bool = False,
         request_timeout: Optional[float] = None,
         api_headers: Optional[Dict[str, str]] = None,
     ) -> ApiKeyUpdateResult:
@@ -524,7 +522,6 @@ class Sandbox:
         max_results: Union[int, UnsetType] = UNSET,
         state: Union[List[str], UnsetType] = UNSET,
         resource_tags: Union[List[ResourceTagOptions], UnsetType] = UNSET,
-        template_name: Union[str, UnsetType] = UNSET,
         request_timeout: Optional[float] = None,
         api_headers: Optional[Dict[str, str]] = None,
     ) -> CloudPaginator[SandboxInfo, SandboxPage]:
@@ -658,7 +655,6 @@ class AsyncSandbox:
         max_results: Union[int, UnsetType] = UNSET,
         state: Union[List[str], UnsetType] = UNSET,
         resource_tags: Union[List[ResourceTagOptions], UnsetType] = UNSET,
-        template_name: Union[str, UnsetType] = UNSET,
         request_timeout: Optional[float] = None,
         api_headers: Optional[Dict[str, str]] = None,
     ) -> AsyncCloudPaginator[SandboxInfo, SandboxPage]:
@@ -1309,7 +1305,6 @@ class Metrics:
         time: Union[str, UnsetType] = UNSET,
         start_time: Union[str, UnsetType] = UNSET,
         end_time: Union[str, UnsetType] = UNSET,
-        qos: Union[str, UnsetType] = UNSET,
         request_timeout: Optional[float] = None,
         api_headers: Optional[Dict[str, str]] = None,
     ) -> MetricsGetResult:
@@ -1331,7 +1326,6 @@ class AsyncMetrics:
         time: Union[str, UnsetType] = UNSET,
         start_time: Union[str, UnsetType] = UNSET,
         end_time: Union[str, UnsetType] = UNSET,
-        qos: Union[str, UnsetType] = UNSET,
         request_timeout: Optional[float] = None,
         api_headers: Optional[Dict[str, str]] = None,
     ) -> MetricsGetResult:
@@ -1352,7 +1346,6 @@ class ResourceUsage:
         start_time: str,
         end_time: str,
         granularity: str,
-        qos: Union[str, UnsetType] = UNSET,
         request_timeout: Optional[float] = None,
         api_headers: Optional[Dict[str, str]] = None,
     ) -> ResourceUsageGetResult:
@@ -1373,7 +1366,6 @@ class AsyncResourceUsage:
         start_time: str,
         end_time: str,
         granularity: str,
-        qos: Union[str, UnsetType] = UNSET,
         request_timeout: Optional[float] = None,
         api_headers: Optional[Dict[str, str]] = None,
     ) -> ResourceUsageGetResult:

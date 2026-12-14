@@ -4,6 +4,7 @@
 
 | Task | Current entry |
 | --- | --- |
+| Service parameters and sandbox list filters | [Decision](notes/implemented/feature/2026-12-14-target-sdk-parameters.md) |
 | Target POP options, parameter forwarding and migration | [Decision](notes/implemented/feature/2026-12-14-pop-client-parity.md) |
 | Regional clients and resource results | [Decision](notes/implemented/feature/2026-12-14-sdk-migration.md) |
 | Preview field changes in the upgrade guide | [Decision](notes/implemented/feature/2026-12-12-preview-field-migration.md) |

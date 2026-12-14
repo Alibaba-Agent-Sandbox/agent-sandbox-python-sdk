@@ -363,9 +363,6 @@ def compile_sdk(contract):
             for python, (_, _, _, required) in params.items():
                 if not required:
                     args[python] = union(args[python], "UnsetType") + " = UNSET"
-            if action in ("GetMetricData", "GetResourceUsage"):
-                args["qos"] = args["sandbox_plan"]
-                params["qos"] = params["sandbox_plan"]
             if action in ("CreateSandbox", "ConnectSandbox"):
                 args.update(
                     envd_url="Optional[str] = None", envd_direct_url="Optional[str] = None",
@@ -376,10 +373,6 @@ def compile_sdk(contract):
                     args["retries"] = "Optional[int] = None"
             if action == "ListTemplates":
                 args["prefix"] = "Union[str, UnsetType] = UNSET"
-            if action == "ListSandboxes":
-                args["template_name"] = "Union[str, UnsetType] = UNSET"
-            if action == "UpdateApiKey":
-                args["empty_body"] = "bool = False"
 
             successes, returns, items = {}, [], None
             for status, response in op["responses"].items():

@@ -222,7 +222,8 @@ print(result.api_metadata.status_code, result.api_metadata.request_id)
 | `allowed_vpcs` | `list[str] / None` | 非必填 | 省略或传 None 保留，[] 清空 |
 | `request_timeout` | `float` | 非必填 | 本次控制请求的超时秒数 |
 | `api_headers` | `dict[str, str]` | 非必填 | 本次控制请求的附加请求头 |
-| `empty_body` | `bool` | 非必填 | 单独传 True 清空全部 IP 和 VPC 来源限制 |
+
+省略所有更新字段时不发请求体。要清空全部来源限制，显式传 `ip_whitelist=[]`、`ip_blacklist=[]` 和 `allowed_vpcs=[]`。
 
 **出参**　`ApiKeyUpdateResult`。
 

@@ -20,7 +20,6 @@
 - 删除
   - **`api_key`（原非必填，`str | None`）0.0.1 的 Sandbox 管控调用改用 RAM 签名。** 实例指标 `get_metrics` 仍使用 Team API Key，可在调用时传 `api_key` 或为对应的指标地址配置 `E2B_API_KEY`。
   - **`api_key_team_id`（原非必填，`str | None`）原用于绑定 Team API Key 所属的 Team。** 各方法要求的 `team_id` 仍需填写。
-  - **`create_api_key_if_missing`（原非必填，`bool`）preview 仅在明确开启且没有有效 Key 时尝试创建。0.0.1 管控调用无需查找或创建 Team Key。**
   - **`sandbox_endpoint`（原非必填，`str | None`）preview 的 Team Key 网关地址。**
   - **`domain`（原非必填，`str | None`）preview 的 Team Key 网关基础域名。**
 - 调整
@@ -299,12 +298,12 @@
 - 删除
   - **`order`（原非必填，`str`，取 `asc` 或 `desc`）与 `started_after`（原非必填，`datetime | str`，ISO 8601）在 preview 的实例网关查询中提交。杭州网关接受两项，实测未改变排序或排除早于给定时间的实例。0.0.1 列表未定义这两项。**
   - **`metadata`（原非必填，`dict[str, str]`）**。0.0.1 的列表合同按模板、状态和资源标签筛选。
+  - **`template_name`（原非必填，`str`）在 0.0.1 移除。** 按模板筛选实例时请使用 `template_id`。
 - 调整
   - **`template_id`（非必填，`str`）在 0.0.1 直接按单个实际 ID 查询。** preview 单传 ID 会先读取模板，普通模板或 `TemplateNotFound` 的历史模板按原 ID 查询，多规格模板通过区域 POP 合并各档。迁移后如需所有规格，请逐个查询各档 ID。
-  - **`template_name`（非必填，`str`）在 0.0.1 与 `template_id` 二选一。** preview 在区域 POP 可按历史名称查询，也可以同时提供 ID。0.0.1 会遍历当前 Team 可见的普通模板，按完整名称精确匹配唯一 ID，要求 `sandbox:ListTemplates`。另起分页器按名称续查还需 `sandbox:GetTemplate`。已删除的模板请按已保存的 ID 查询。
   - **`resource_tags`（非必填，`list[dict]`）的每项在 0.0.1 要求同时提供 `tag_key` 和 `tag_value`（字符串）。** preview 可只按键筛选，非空元数据不能与模板或非空标签同查。
   - `state`（非必填，`list[str]`）省略时由服务决定。preview 实例网关与区域 POP 的默认结果可以不同。0.0.1 合同包含仍可见的 `terminated` 记录。只需活跃实例时请显式选择 `running`、`paused`。
-  - `next_token`（非必填，`str | None`）跨版本从第一页开始。按名称续查请原样传回 SDK 给出的游标。
+  - `next_token`（非必填，`str | None`）跨版本从第一页开始。0.0.1 续页时原样传回服务返回的游标。
 
 出参
 
@@ -677,7 +676,6 @@
 入参
 
 - 删除
-  - **`physical_only`（preview 选填，`bool`）在 0.0.1 移除。0.0.1 直接向传入的物理模板 ID 发出写请求。**
   - **`runtime_config["sandbox_config"]["generation"]`（原非必填，`int`）是 preview 的运行代际写入参数。0.0.1 的创建和更新合同均省略此输入。**
   - **`build_config["envd_inject"]["enabled"]`（原非必填，`bool`）是 preview 的 envd 注入开关。0.0.1 的创建和更新合同均省略此输入。**
   - **`build_config["registry_type"]`（原非必填，`str`）0.0.1 的源镜像配置移除此字段。**
@@ -692,7 +690,7 @@
 - 调整
   - **普通模板 `build_config.steps` 的步骤在 preview 可独立省略 `type`、`args`，也可传空步骤。0.0.1 每个步骤须提供类型和字符串参数数组，并按 USER、WORKDIR、ENV、RUN 的各自格式填写。非空步骤适用于 linux-amd64，归一化步骤总长度最多 16 KiB。**
   - **`qos`（非必填，`str` → `str | None`）preview 可传 `eco`、`std`、`pro`，可与运行或构建配置同时更新。0.0.1 普通模板单独更新该字段，取 `economy`、`default` 或 `performance`，传 `None` 恢复继承 Team 套餐。**
-  - `template_id`（必填，`str`）preview 默认需要 `sandbox:GetTemplate` 和 `sandbox:UpdateTemplate`，操作多规格模板还需 `sandbox:ListTemplates`。指定 `physical_only=True` 对单个云模板 ID 写入时只需 `sandbox:UpdateTemplate`。0.0.1 只需 `sandbox:UpdateTemplate`，按传入的 ID 操作单个模板。**按 0.0.1 接口约定，仅可更新符合条件的二代普通模板。对一代、代际无法确认的普通模板或 Layer，即使只改 `qos` 也会返回 400。**
+  - `template_id`（必填，`str`）preview 需要 `sandbox:GetTemplate` 和 `sandbox:UpdateTemplate`，操作多规格模板还需 `sandbox:ListTemplates`。0.0.1 只需 `sandbox:UpdateTemplate`，按传入的 ID 操作单个模板。**按 0.0.1 接口约定，仅可更新符合条件的二代普通模板。对一代、代际无法确认的普通模板或 Layer，即使只改 `qos` 也会返回 400。**
   - `runtime_config`（非必填，`dict | None`）可传 `None` 恢复整组默认配置，也可单独清除下列字段。
     - `cpu`（非必填，`int | float | None`）vCPU 核数，SDK 可提交小数，由服务按规格判断。
     - `memory_size`（非必填，`int | None`）内存容量，至少 1 MB。
@@ -790,10 +788,8 @@
 
 入参
 
-- 删除
-  - **`physical_only`（preview 选填，`bool`）在 0.0.1 移除。0.0.1 直接向传入的物理模板 ID 发出写请求。**
 - 调整
-  - `template_id`（必填，`str`）preview 默认需要 `sandbox:GetTemplate` 和 `sandbox:DeleteTemplate`，操作多规格模板还需 `sandbox:ListTemplates`。指定 `physical_only=True` 对单个云模板 ID 写入时只需 `sandbox:DeleteTemplate`。0.0.1 只需 `sandbox:DeleteTemplate`，按传入的 ID 删除单个模板。按接口约定，删除 Layer 须通过权限和引用检查。**删除一代或代际无法确认的普通模板时返回 404。**
+  - `template_id`（必填，`str`）preview 需要 `sandbox:GetTemplate` 和 `sandbox:DeleteTemplate`，操作多规格模板还需 `sandbox:ListTemplates`。0.0.1 只需 `sandbox:DeleteTemplate`，按传入的 ID 删除单个模板。按接口约定，删除 Layer 须通过权限和引用检查。**删除一代或代际无法确认的普通模板时返回 404。**
 
 出参
 
@@ -1561,7 +1557,7 @@
 
 - 调整
   - **`team_id`（`str`）从可省略改为必填，用于目标 POP 路径。**
-  - `api_key_id`（必填，`str`）preview 需要 `sandbox:DescribeApiKey` 和 `sandbox:UpdateApiKey`。0.0.1 只需后者。
+  - `api_key_id`（必填，`str`）两版都需要 `sandbox:UpdateApiKey`。preview 另传 `team_id` 时还需 `sandbox:DescribeApiKey`。0.0.1 由服务按路径校验归属。
 
 出参
 
@@ -1583,7 +1579,7 @@
 
 - 调整
   - **`team_id`（`str`）从可省略改为必填，用于目标 POP 路径。**
-  - `api_key_id`（必填，`str`）preview 需要 `sandbox:DescribeApiKey` 和 `sandbox:ResetApiKey`。0.0.1 只需后者。
+  - `api_key_id`（必填，`str`）两版都需要 `sandbox:ResetApiKey`。preview 另传 `team_id` 时还需 `sandbox:DescribeApiKey`。0.0.1 由服务按路径校验归属。
 
 出参
 
@@ -1605,7 +1601,7 @@
 
 - 调整
   - **`team_id`（`str`）从可省略改为必填，用于目标 POP 路径。**
-  - `api_key_id`（必填，`str`）preview 需要 `sandbox:DescribeApiKey` 和 `sandbox:DeleteApiKey`。0.0.1 只需后者。
+  - `api_key_id`（必填，`str`）两版都需要 `sandbox:DeleteApiKey`。preview 另传 `team_id` 时还需 `sandbox:DescribeApiKey`。0.0.1 由服务按路径校验归属。
 
 出参
 
