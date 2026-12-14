@@ -43,7 +43,12 @@
 入参
 
 - 删除
-  - **`api_key`、`api_key_team_id`、`sandbox_endpoint`、`domain`（原非必填，`str | None`）。** 使用 [RAM 身份、POP 地址及本次请求选项](client-options.md)。仍可覆盖代理、重试、超时、调试及默认实例地址。
+  - `api_key`（`str | None`，原非必填）。
+  - `api_key_team_id`（`str | None`，原非必填）。
+  - `sandbox_endpoint`（`str | None`，原非必填）。
+  - `domain`（`str | None`，原非必填）。
+
+使用 [RAM 身份、POP 地址及本次请求选项](client-options.md)。仍可覆盖代理、重试、超时、调试及默认实例地址。
 
 </td>
 </tr>
@@ -54,7 +59,12 @@
 入参
 
 - 删除
-  - **`api_key`、`api_key_team_id`、`sandbox_endpoint`、`domain`（原非必填，`str | None`）。** 使用 [RAM 身份、POP 地址及本次请求选项](client-options.md)。仍可覆盖代理、重试、超时、调试及默认实例地址。
+  - `api_key`（`str | None`，原非必填）。
+  - `api_key_team_id`（`str | None`，原非必填）。
+  - `sandbox_endpoint`（`str | None`，原非必填）。
+  - `domain`（`str | None`，原非必填）。
+
+使用 [RAM 身份、POP 地址及本次请求选项](client-options.md)。仍可覆盖代理、重试、超时、调试及默认实例地址。
 
 </td>
 </tr>
@@ -145,6 +155,45 @@
 </td>
 </tr>
 <tr>
+<td valign="top"><a id="sdk-secret-fill" name="sdk-secret-fill"></a><code>Secret.fill</code><br><strong>【可能不兼容变更】</strong></td>
+<td>
+
+入参
+
+- 删除
+  - `secret`（`str`，必填）。
+
+出参
+
+- 删除
+  - **`str`，用于引用密钥的占位符。**
+
+0.0.1 没有对应的占位符生成方法。
+
+</td>
+</tr>
+<tr>
+<td valign="top"><a id="sdk-secret-iam-token" name="sdk-secret-iam-token"></a><code>Secret.iam_token</code><br><strong>【可能不兼容变更】</strong></td>
+<td>
+
+入参
+
+- 删除
+  - `audience`（`str`，必填）。
+  - `token_type`（`str`，必填）。
+
+出参
+
+- 删除
+  - **`SandboxIamTokenOptions`。**
+  - `audience`（`str`，必返）。
+  - `token_type`（`str`，必返）。
+
+0.0.1 的实例创建接口不再接收具名令牌定义。
+
+</td>
+</tr>
+<tr>
 <td valign="top"><a id="sdk-sandbox-connect" name="sdk-sandbox-connect"></a><a href="sandbox.md#sandboxconnect"><code>client.Sandbox.connect</code></a><br><strong>【可能不兼容变更】</strong></td>
 <td>
 
@@ -195,7 +244,7 @@
 入参
 
 - 调整
-  - `envd_version`（`str`）手动绑定时填写实例实际版本。preview 可从回执 `connection.sandbox.extra_fields["envdVersion"]` 取值。0.0.1 在服务提供该扩展字段时用 `connection.sandbox.envd_version` 读取，服务省略时须从实例取得。两版的 `create()` 和 `connect()` 也能用可选的 `envd_version` 覆盖新句柄的连接设置。
+  - `envd_version`（`str`）手动绑定时填写实例实际版本。preview 可从回执 `connection.sandbox.extra_fields["envdVersion"]` 取值。0.0.1 在服务提供该扩展字段时用 `connection.sandbox.envd_version` 读取，服务省略时须从实例取得。在 `create` 和 `connect` 中，preview 要求显式传入的 `envd_version` 与回执一致。0.0.1 优先使用回执中的有效版本，仅在版本缺失或无法识别时采用调用者提供的版本。
 
 出参
 
@@ -355,12 +404,67 @@
 </td>
 </tr>
 <tr>
-<td valign="top"><a id="sdk-sandbox-append-mounts" name="sdk-sandbox-append-mounts"></a><code>client.Sandbox.append_mounts</code><br><strong>【可能不兼容变更】</strong></td>
+<td valign="top"><a id="sdk-sandbox-append-mounts" name="sdk-sandbox-append-mounts"></a><code>client.Sandbox.append_mounts</code><br><code>sb.append_mounts</code><br><strong>【可能不兼容变更】</strong></td>
 <td>
 
+入参
+
 - 删除
-  - **preview 独立追加方法及其本次追加回执**。按需接收 `named_volume_mounts`（`list[SandboxVolumeMountOptions]`）与 `inline_volume_mounts`（`InlineVolumeMountsOptions`）。成功的空正文可以取得追加请求自己的 HTTP 状态和请求 ID。
-  - 迁移已注册卷时使用 `Sandbox.update` 的 `volume_mounts`，传入完整的有序目标列表，原有挂载需保留为前缀。目标合同没有 OSS、AgenticFS、AgenticBucket、JuiceFS 的独立运行时内联追加入口。
+  - `sandbox_id`（`str`，资源方法必填，实例句柄自动提供）。
+  - `team_id`（`str`，资源方法必填，实例句柄自动提供）。
+  - `named_volume_mounts`（`list[SandboxVolumeMountOptions]`，非必填）。
+  - `named_volume_mounts[].name`（`str`，每项必填）。
+  - `named_volume_mounts[].path`（`str`，每项必填）。
+  - `inline_volume_mounts`（`InlineVolumeMountsOptions`，非必填）。
+  - `inline_volume_mounts.oss`（`InlineOSSMountsOptions`，非必填）。
+  - `inline_volume_mounts.oss.mount_points`（`list[InlineOSSPointOptions]`，非必填）。
+  - `inline_volume_mounts.oss.mount_points[].bucket_name`（`str`，非必填）。
+  - `inline_volume_mounts.oss.mount_points[].bucket_path`（`str`，非必填）。
+  - `inline_volume_mounts.oss.mount_points[].endpoint`（`str`，非必填）。
+  - `inline_volume_mounts.oss.mount_points[].mount_dir`（`str`，非必填）。
+  - `inline_volume_mounts.oss.mount_points[].read_only`（`bool`，非必填）。
+  - `inline_volume_mounts.agentic_fs`（`InlineAgenticFSMountsOptions`，非必填）。
+  - `inline_volume_mounts.agentic_fs.user_id`（`int`，非必填）。
+  - `inline_volume_mounts.agentic_fs.group_id`（`int`，非必填）。
+  - `inline_volume_mounts.agentic_fs.mount_points`（`list[InlineAgenticFSPointOptions]`，非必填）。
+  - `inline_volume_mounts.agentic_fs.mount_points[].server_addr`（`str`，非必填）。
+  - `inline_volume_mounts.agentic_fs.mount_points[].mount_dir`（`str`，非必填）。
+  - `inline_volume_mounts.agentic_bucket`（`InlineAgenticBucketMountsOptions`，非必填）。
+  - `inline_volume_mounts.agentic_bucket.mount_points`（`list[InlineAgenticBucketPointOptions]`，非必填）。
+  - `inline_volume_mounts.agentic_bucket.mount_points[].agentic_bucket`（`str`，非必填）。
+  - `inline_volume_mounts.agentic_bucket.mount_points[].bucket_name`（`str`，非必填）。
+  - `inline_volume_mounts.agentic_bucket.mount_points[].bucket_path`（`str`，非必填）。
+  - `inline_volume_mounts.agentic_bucket.mount_points[].endpoint`（`str`，非必填）。
+  - `inline_volume_mounts.agentic_bucket.mount_points[].mount_dir`（`str`，非必填）。
+  - `inline_volume_mounts.agentic_bucket.mount_points[].read_only`（`bool`，非必填）。
+  - `inline_volume_mounts.juice_fs`（`InlineJuiceFSMountsOptions`，非必填）。
+  - `inline_volume_mounts.juice_fs.envs`（`dict[str, str]`，非必填）。
+  - `inline_volume_mounts.juice_fs.mount_points`（`list[InlineJuiceFSPointOptions]`，非必填）。
+  - `inline_volume_mounts.juice_fs.mount_points[].volume_name`（`str`，非必填）。
+  - `inline_volume_mounts.juice_fs.mount_points[].mount_dir`（`str`，非必填）。
+  - `inline_volume_mounts.juice_fs.mount_points[].remote_dir`（`str`，非必填）。
+  - `inline_volume_mounts.juice_fs.mount_points[].token`（`str`，非必填）。
+  - `inline_volume_mounts.juice_fs.mount_points[].args`（`list[str]`，非必填）。
+  - `request_timeout`（`float | None`，非必填）。
+  - `api_headers`（`dict[str, str] | None`，非必填）。
+
+出参
+
+- 删除
+  - **`OperationSuccessResult`。**
+  - `result.code`（`str | None`，缺失时为 None）。
+  - `result.message`（`str | None`，缺失时为 None）。
+  - `result.request_id`（`str | None`，缺失时为 None）。
+  - `result.extra_fields`（`dict[str, Any]`，必返）。
+  - `result.api_metadata`（`ApiMetadata`，必返）。
+  - `result.api_metadata.status_code`（`int`，必返）。
+  - `result.api_metadata.request_id`（`str`，可缺）。
+  - `result.api_metadata.headers`（`dict[str, str]`，必返）。
+  - `result.api_metadata.header_values`（`dict[str, list[str]]`，必返）。
+  - `result.api_metadata.envelope_fields`（`Mapping[str, Any]`，必返）。
+  - `result.api_metadata.template_writes`（`tuple[TemplateWriteReceipt, ...]`，必返）。
+
+已注册卷改用 `Sandbox.update(volume_mounts=...)`，提交完整的有序挂载列表，保留原有项和顺序，将新项加在末尾。0.0.1 未提供运行中追加内联挂载的接口。
 
 </td>
 </tr>
@@ -424,9 +528,9 @@
 - 调整
   - **Layer 模板的 `build_config` 仅保留 `image`、`registry_config.auth_config` 和 `vpc_config`。** 不再接收 `registry_config.cert_config.insecure`（`bool`）、`os_type`、`start_command`、`ready_command`（`str`）、`steps`（`list[dict]`）或 `install_storage_clients`（`bool`）。传 VPC 配置时，`vpc_id`、`v_switch_id` 和 `security_group_id` 从非必填改为必填字符串。
   - **`runtime_config.cpu`（非必填，`int | float`）、`runtime_config.memory_size`（非必填，`int`，MB） 在 0.0.1 指定单个模板的规格。** preview 可按这两个参数和 `AGENT_SANDBOX_TEMPLATE_PROFILES` 创建多档。0.0.1 不读取该变量。需要多个规格时，为每个规格指定不同名称，分别创建并保存各自的模板 ID。
-  - `qos`（非必填，`None`） 仅适用于 Layer 模板的空值，创建普通模板时省略。
 
 - 新增
+  - `qos`（非必填，`None`）仅适用于 Layer 模板的空值，创建普通模板时省略。
   - `client_token`（非必填，非空 `str`）创建请求的去重标识。服务支持时，有效期为首次受理后 24 小时。
 - 删除
   - **`runtime_config["sandbox_config"]["generation"]`（原非必填，`int`）是 preview 的运行代际写入参数。按 0.0.1 接口约定，创建普通模板时固定使用二代，Layer 使用独立的创建规则。**
@@ -703,18 +807,54 @@
 </td>
 </tr>
 <tr>
+<td valign="top"><a id="sdk-template-operation-error" name="sdk-template-operation-error"></a><code>TemplateOperationError</code><br><strong>【可能不兼容变更】</strong></td>
+<td>
+
+出参
+
+- 删除
+  - **多规格操作异常及其逐档结果。**
+  - `template_id`（`str | None`，异常属性）。
+  - `failed_template_id`（`str | None`，异常属性）。
+  - `remaining_template_ids`（`tuple[str, ...]`，异常属性）。
+  - `missing_sizes`（`tuple[tuple[int | float, int], ...]`，异常属性）。
+  - `creation_marker`（`str | None`，异常属性）。
+  - `causes`（`tuple[BaseException, ...]`，异常属性）。
+  - `template_writes`（`tuple[TemplateWriteReceipt, ...]`，异常属性）。
+  - `request_ids`（`tuple[str, ...]`，异常属性）。
+
+0.0.1 每次只操作一个模板。服务拒绝时从 `CloudApiError.request_id` 读取请求 ID。
+
+</td>
+</tr>
+<tr>
 <td valign="top"><a id="sdk-template-list-available" name="sdk-template-list-available"></a><code>client.Template.list_available</code><br><strong>【可能不兼容变更】</strong></td>
 <td>
 
 入参
 
 - 删除
-  - **`team_id`（`str`，必填）、`limit`（`int / None`，非必填）、`next_token`（`str / None`，非必填）、`request_timeout`（`float / None`，非必填）、`api_headers`（`dict[str, str] / None`，非必填）。**
+  - `team_id`（`str`，必填）。
+  - `limit`（`int / None`，非必填）。
+  - `next_token`（`str / None`，非必填）。
+  - `request_timeout`（`float / None`，非必填）。
+  - `api_headers`（`dict[str, str] / None`，非必填）。
 
 出参
 
 - 删除
-  - **`AvailableResourcePage`，含 `items`（`list[dict[str, Any]]`）、`next_token`（`str | None`）与 `api_metadata`（`ApiMetadata`）。** 用 [Template 列表](template.md#templatelist) 查询 Team 中可见的云模板。原网关目录中的别名、构建历史和统计信息没有完整对应字段。
+  - **`AvailableResourcePage`。**
+  - `result.items`（`list[dict[str, Any]]`，必返）。
+  - `result.next_token`（`str | None`，必返）。
+  - `result.api_metadata`（`ApiMetadata`，必返）。
+  - `result.api_metadata.status_code`（`int`，必返）。
+  - `result.api_metadata.request_id`（`str`，可缺）。
+  - `result.api_metadata.headers`（`dict[str, str]`，必返）。
+  - `result.api_metadata.header_values`（`dict[str, list[str]]`，必返）。
+  - `result.api_metadata.envelope_fields`（`Mapping[str, Any]`，必返）。
+  - `result.api_metadata.template_writes`（`tuple[TemplateWriteReceipt, ...]`，必返）。
+
+用 [Template 列表](template.md#templatelist) 查询 Team 中可见的云模板。原网关目录中的别名、构建历史和统计信息没有完整对应字段。
 
 </td>
 </tr>
@@ -725,12 +865,17 @@
 入参
 
 - 删除
-  - **`name`（`str`，必填）、`team_id`（`str`，必填）、`request_timeout`（`float / None`，非必填）、`api_headers`（`dict[str, str] / None`，非必填）。**
+  - `name`（`str`，必填）。
+  - `team_id`（`str`，必填）。
+  - `request_timeout`（`float / None`，非必填）。
+  - `api_headers`（`dict[str, str] / None`，非必填）。
 
 出参
 
 - 删除
-  - **`bool`。** 按实际模板 ID 查询详情。若只有名称，可遍历模板列表并逐个核对完整名称。没有别名存在性接口。
+  - **`bool`，存在性判断结果。**
+
+按实际模板 ID 查询详情。若只有名称，可遍历模板列表并逐个核对完整名称。没有别名存在性接口。
 
 </td>
 </tr>
@@ -741,12 +886,17 @@
 入参
 
 - 删除
-  - **`alias`（`str`，必填）、`team_id`（`str`，必填）、`request_timeout`（`float / None`，非必填）、`api_headers`（`dict[str, str] / None`，非必填）。**
+  - `alias`（`str`，必填）。
+  - `team_id`（`str`，必填）。
+  - `request_timeout`（`float / None`，非必填）。
+  - `api_headers`（`dict[str, str] / None`，非必填）。
 
 出参
 
 - 删除
-  - **`bool`。** 目标接口只提供云模板名和 ID。不要将查无同名模板视作别名可用。
+  - **`bool`，存在性判断结果。**
+
+目标接口只提供云模板名和 ID。不要将查无同名模板视作别名可用。
 
 </td>
 </tr>
@@ -757,12 +907,45 @@
 入参
 
 - 删除
-  - **`template`（`FinalTemplateRecipe / e2b 模板配方`，必填）、`name`（`str / None`，非必填）、`alias`（`str / None`，非必填）、`tags`（`list[str] / None`，非必填）、`cpu_count`（`int`、`float` 或 `None`，非必填）、`memory_mb`（`int / None`，非必填）、`min_free_disk_mb`（`int / None`，非必填）、`skip_cache`（`bool`，非必填）、`on_build_logs`（`Callable[[LogEntry], None] / None`，非必填）、`team_id`（`str`，必填）、`request_timeout`（`float / None`，非必填）、`api_headers`（`dict[str, str] / None`，非必填）。**
+  - `template`（`FinalTemplateRecipe | e2b.template.main.TemplateFinal | e2b.template.main.TemplateBuilder`，必填）。
+  - `name`（`str / None`，非必填）。
+  - `alias`（`str / None`，非必填）。
+  - `tags`（`list[str] / None`，非必填）。
+  - `cpu_count`（`int`、`float` 或 `None`，非必填）。
+  - `memory_mb`（`int / None`，非必填）。
+  - `min_free_disk_mb`（`int / None`，非必填）。
+  - `skip_cache`（`bool`，非必填）。
+  - `on_build_logs`（`Callable[[LogEntry], None] / None`，非必填）。
+  - `team_id`（`str`，必填）。
+  - `request_timeout`（`float / None`，非必填）。
+  - `api_headers`（`dict[str, str] / None`，非必填）。
 
 出参
 
 - 删除
-  - **`TemplateBuildResult`，包括 `result.template_id`（`str`，必返）、`result.build_id`（`str`，必返）、`result.name`（`str`，必返）、`result.alias`（`str`，必返）、`result.tags`（`list[str]`，必返）、`result.extra_fields`（`dict[str, Any]`，必返）、`result.request_metadata`（`ApiMetadata`，必返）、`result.api_metadata`（`ApiMetadata`，必返）、`result.api_metadata.status_code`（`int`，必返）、`result.api_metadata.request_id`（`str`，可缺）、`result.api_metadata.headers`（`dict[str, str]`，必返）、`result.api_metadata.envelope_fields`（`Mapping[str, Any]`，必返）。** 改用 [创建模板](template.md#templatecreate) 提交镜像和构建步骤，再按模板 ID 查询状态。创建成功仅表示已受理。
+  - **`TemplateBuildResult`。**
+  - `result.template_id`（`str`，必返）。
+  - `result.build_id`（`str`，必返）。
+  - `result.name`（`str`，必返）。
+  - `result.alias`（`str`，必返）。
+  - `result.tags`（`list[str]`，必返）。
+  - `result.extra_fields`（`dict[str, Any]`，必返）。
+  - `result.request_metadata`（`ApiMetadata`，必返）。
+  - `result.api_metadata`（`ApiMetadata`，必返）。
+  - `result.api_metadata.status_code`（`int`，必返）。
+  - `result.api_metadata.request_id`（`str`，可缺）。
+  - `result.api_metadata.headers`（`dict[str, str]`，必返）。
+  - `result.api_metadata.header_values`（`dict[str, list[str]]`，必返）。
+  - `result.api_metadata.envelope_fields`（`Mapping[str, Any]`，必返）。
+  - `result.api_metadata.template_writes`（`tuple[TemplateWriteReceipt, ...]`，必返）。
+  - `result.request_metadata.status_code`（`int`，必返）。
+  - `result.request_metadata.request_id`（`str`，可缺）。
+  - `result.request_metadata.headers`（`dict[str, str]`，必返）。
+  - `result.request_metadata.header_values`（`dict[str, list[str]]`，必返）。
+  - `result.request_metadata.envelope_fields`（`Mapping[str, Any]`，必返）。
+  - `result.request_metadata.template_writes`（`tuple[TemplateWriteReceipt, ...]`，必返）。
+
+改用 [创建模板](template.md#templatecreate) 提交镜像和构建步骤，再按模板 ID 查询状态。创建成功仅表示已受理。
 
 </td>
 </tr>
@@ -773,12 +956,45 @@
 入参
 
 - 删除
-  - **`template`（`FinalTemplateRecipe / e2b 模板配方`，必填）、`name`（`str / None`，非必填）、`alias`（`str / None`，非必填）、`tags`（`list[str] / None`，非必填）、`cpu_count`（`int`、`float` 或 `None`，非必填）、`memory_mb`（`int / None`，非必填）、`min_free_disk_mb`（`int / None`，非必填）、`skip_cache`（`bool`，非必填）、`on_build_logs`（`Callable[[LogEntry], None] / None`，非必填）、`team_id`（`str`，必填）、`request_timeout`（`float / None`，非必填）、`api_headers`（`dict[str, str] / None`，非必填）。**
+  - `template`（`FinalTemplateRecipe | e2b.template.main.TemplateFinal | e2b.template.main.TemplateBuilder`，必填）。
+  - `name`（`str / None`，非必填）。
+  - `alias`（`str / None`，非必填）。
+  - `tags`（`list[str] / None`，非必填）。
+  - `cpu_count`（`int`、`float` 或 `None`，非必填）。
+  - `memory_mb`（`int / None`，非必填）。
+  - `min_free_disk_mb`（`int / None`，非必填）。
+  - `skip_cache`（`bool`，非必填）。
+  - `on_build_logs`（`Callable[[LogEntry], None] / None`，非必填）。
+  - `team_id`（`str`，必填）。
+  - `request_timeout`（`float / None`，非必填）。
+  - `api_headers`（`dict[str, str] / None`，非必填）。
 
 出参
 
 - 删除
-  - **`TemplateBuildResult`，包括 `result.template_id`（`str`，必返）、`result.build_id`（`str`，必返）、`result.name`（`str`，必返）、`result.alias`（`str`，必返）、`result.tags`（`list[str]`，必返）、`result.extra_fields`（`dict[str, Any]`，必返）、`result.request_metadata`（`ApiMetadata`，必返）、`result.api_metadata`（`ApiMetadata`，必返）、`result.api_metadata.status_code`（`int`，必返）、`result.api_metadata.request_id`（`str`，可缺）、`result.api_metadata.headers`（`dict[str, str]`，必返）、`result.api_metadata.envelope_fields`（`Mapping[str, Any]`，必返）。** 目标创建请求受理后会返回模板信息。保存模板 ID，后续按该 ID 查询构建状态。
+  - **`TemplateBuildResult`。**
+  - `result.template_id`（`str`，必返）。
+  - `result.build_id`（`str`，必返）。
+  - `result.name`（`str`，必返）。
+  - `result.alias`（`str`，必返）。
+  - `result.tags`（`list[str]`，必返）。
+  - `result.extra_fields`（`dict[str, Any]`，必返）。
+  - `result.request_metadata`（`ApiMetadata`，必返）。
+  - `result.api_metadata`（`ApiMetadata`，必返）。
+  - `result.api_metadata.status_code`（`int`，必返）。
+  - `result.api_metadata.request_id`（`str`，可缺）。
+  - `result.api_metadata.headers`（`dict[str, str]`，必返）。
+  - `result.api_metadata.header_values`（`dict[str, list[str]]`，必返）。
+  - `result.api_metadata.envelope_fields`（`Mapping[str, Any]`，必返）。
+  - `result.api_metadata.template_writes`（`tuple[TemplateWriteReceipt, ...]`，必返）。
+  - `result.request_metadata.status_code`（`int`，必返）。
+  - `result.request_metadata.request_id`（`str`，可缺）。
+  - `result.request_metadata.headers`（`dict[str, str]`，必返）。
+  - `result.request_metadata.header_values`（`dict[str, list[str]]`，必返）。
+  - `result.request_metadata.envelope_fields`（`Mapping[str, Any]`，必返）。
+  - `result.request_metadata.template_writes`（`tuple[TemplateWriteReceipt, ...]`，必返）。
+
+目标创建请求受理后会返回模板信息。保存模板 ID，后续按该 ID 查询构建状态。
 
 </td>
 </tr>
@@ -789,12 +1005,56 @@
 入参
 
 - 删除
-  - **`template_id`（`str`，必填）、`build_id`（`str`，必填）、`logs_offset`（`int / None`，非必填）、`team_id`（`str`，必填）、`request_timeout`（`float / None`，非必填）、`api_headers`（`dict[str, str] / None`，非必填）。**
+  - `template_id`（`str`，必填）。
+  - `build_id`（`str`，必填）。
+  - `logs_offset`（`int / None`，非必填）。
+  - `team_id`（`str`，必填）。
+  - `request_timeout`（`float / None`，非必填）。
+  - `api_headers`（`dict[str, str] / None`，非必填）。
 
 出参
 
 - 删除
-  - **`TemplateBuildStatusResult`，包括 `result.template_id`（`str`，必返）、`result.build_id`（`str`，必返）、`result.status`（`str`，必返）、`result.logs`（`list[str]`，必返）、`result.log_entries`（`list[dict[str, Any]]`，必返）、`result.reason`（`dict[str, Any] / None`，可缺）、`result.extra_fields`（`dict[str, Any]`，必返）、`result.api_metadata`（`ApiMetadata`，必返）、`result.api_metadata.status_code`（`int`，必返）、`result.api_metadata.request_id`（`str`，可缺）、`result.api_metadata.headers`（`dict[str, str]`，必返）、`result.api_metadata.envelope_fields`（`Mapping[str, Any]`，必返）。** 用模板详情中的 `result.template.status.state` 查看当前状态。目标接口没有按构建 ID 查询某次日志的等价方法。
+  - **`TemplateBuildStatusResult`。**
+  - `result.template_id`（`str`，必返）。
+  - `result.build_id`（`str`，必返）。
+  - `result.status`（`str`，必返）。
+  - `result.logs`（`list[str]`，必返）。
+  - `result.log_entries`（`list[dict[str, Any]]`，必返）。
+  - `result.reason`（`dict[str, Any] | None`，可缺）。
+  - `result.extra_fields`（`dict[str, Any]`，必返）。
+  - `result.api_metadata`（`ApiMetadata`，必返）。
+  - `result.api_metadata.status_code`（`int`，必返）。
+  - `result.api_metadata.request_id`（`str`，可缺）。
+  - `result.api_metadata.headers`（`dict[str, str]`，必返）。
+  - `result.api_metadata.header_values`（`dict[str, list[str]]`，必返）。
+  - `result.api_metadata.envelope_fields`（`Mapping[str, Any]`，必返）。
+  - `result.api_metadata.template_writes`（`tuple[TemplateWriteReceipt, ...]`，必返）。
+
+用模板详情中的 `result.template.status.state` 查看当前状态。目标接口没有按构建 ID 查询某次日志的等价方法。
+
+</td>
+</tr>
+<tr>
+<td valign="top"><a id="sdk-template-build-logger" name="sdk-template-build-logger"></a><code>default_build_logger</code><br><strong>【可能不兼容变更】</strong></td>
+<td>
+
+入参
+
+- 删除
+  - `min_level`（`LogEntryLevel | None`，非必填）。
+
+出参
+
+- 删除
+  - **`Callable[[LogEntry], None]`，构建日志回调。**
+
+下列类型也不再由 `agent_sandbox_sdk` 导出，请移除相应导入。
+
+  - `LogEntry`，含 `timestamp`（`datetime`）、`level`（`LogEntryLevel`）和 `message`（`str`）。
+  - `LogEntryLevel`，原日志级别为 `debug`、`info`、`warn` 或 `error`。
+  - `LogEntryStart`，日志开始标记。
+  - `LogEntryEnd`，日志结束标记。
 
 </td>
 </tr>
@@ -805,12 +1065,28 @@
 入参
 
 - 删除
-  - **`template_id`（`str`，必填）、`team_id`（`str`，必填）、`request_timeout`（`float / None`，非必填）、`api_headers`（`dict[str, str] / None`，非必填）。**
+  - `template_id`（`str`，必填）。
+  - `team_id`（`str`，必填）。
+  - `request_timeout`（`float / None`，非必填）。
+  - `api_headers`（`dict[str, str] / None`，非必填）。
 
 出参
 
 - 删除
-  - **`TemplateTagsResult`，包括 `result.items`（`list[dict[str, Any]]`，必返）、`result.items[i]["tag"]`（`str`，必返）、`result.items[i]["buildID"]`（`str`，必返）、`result.items[i]["createdAt"]`（`str`，必返）、`result.api_metadata`（`ApiMetadata`，必返）、`result.api_metadata.status_code`（`int`，必返）、`result.api_metadata.request_id`（`str`，可缺）、`result.api_metadata.headers`（`dict[str, str]`，必返）、`result.api_metadata.envelope_fields`（`Mapping[str, Any]`，必返）。** 构建标签与资源标签用途不同。资源标签无法还原某次构建的别名。
+  - **`TemplateTagsResult`。**
+  - `result.items`（`list[dict[str, Any]]`，必返）。
+  - `result.items[i]["tag"]`（`str`，必返）。
+  - `result.items[i]["buildID"]`（`str`，必返）。
+  - `result.items[i]["createdAt"]`（`str`，必返）。
+  - `result.api_metadata`（`ApiMetadata`，必返）。
+  - `result.api_metadata.status_code`（`int`，必返）。
+  - `result.api_metadata.request_id`（`str`，可缺）。
+  - `result.api_metadata.headers`（`dict[str, str]`，必返）。
+  - `result.api_metadata.header_values`（`dict[str, list[str]]`，必返）。
+  - `result.api_metadata.envelope_fields`（`Mapping[str, Any]`，必返）。
+  - `result.api_metadata.template_writes`（`tuple[TemplateWriteReceipt, ...]`，必返）。
+
+构建标签与资源标签用途不同。资源标签无法还原某次构建的别名。
 
 </td>
 </tr>
@@ -821,12 +1097,28 @@
 入参
 
 - 删除
-  - **`target_name`（`str`，必填）、`tags`（`str / list[str]`，必填）、`team_id`（`str`，必填）、`request_timeout`（`float / None`，非必填）、`api_headers`（`dict[str, str] / None`，非必填）。**
+  - `target_name`（`str`，必填）。
+  - `tags`（`str / list[str]`，必填）。
+  - `team_id`（`str`，必填）。
+  - `request_timeout`（`float / None`，非必填）。
+  - `api_headers`（`dict[str, str] / None`，非必填）。
 
 出参
 
 - 删除
-  - **`AssignedTemplateTags`，包括 `result.build_id`（`str`，必返）、`result.tags`（`list[str]`，必返）、`result.extra_fields`（`dict[str, Any]`，必返）、`result.api_metadata`（`ApiMetadata`，必返）、`result.api_metadata.status_code`（`int`，必返）、`result.api_metadata.request_id`（`str`，可缺）、`result.api_metadata.headers`（`dict[str, str]`，必返）、`result.api_metadata.envelope_fields`（`Mapping[str, Any]`，必返）。** 需要固定版本时保存实际的模板 ID。资源标签不指向构建 ID。
+  - **`AssignedTemplateTags`。**
+  - `result.build_id`（`str`，必返）。
+  - `result.tags`（`list[str]`，必返）。
+  - `result.extra_fields`（`dict[str, Any]`，必返）。
+  - `result.api_metadata`（`ApiMetadata`，必返）。
+  - `result.api_metadata.status_code`（`int`，必返）。
+  - `result.api_metadata.request_id`（`str`，可缺）。
+  - `result.api_metadata.headers`（`dict[str, str]`，必返）。
+  - `result.api_metadata.header_values`（`dict[str, list[str]]`，必返）。
+  - `result.api_metadata.envelope_fields`（`Mapping[str, Any]`，必返）。
+  - `result.api_metadata.template_writes`（`tuple[TemplateWriteReceipt, ...]`，必返）。
+
+需要固定版本时保存实际的模板 ID。资源标签不指向构建 ID。
 
 </td>
 </tr>
@@ -837,12 +1129,29 @@
 入参
 
 - 删除
-  - **`name`（`str`，必填）、`tags`（`str / list[str]`，必填）、`team_id`（`str`，必填）、`request_timeout`（`float / None`，非必填）、`api_headers`（`dict[str, str] / None`，非必填）。**
+  - `name`（`str`，必填）。
+  - `tags`（`str / list[str]`，必填）。
+  - `team_id`（`str`，必填）。
+  - `request_timeout`（`float / None`，非必填）。
+  - `api_headers`（`dict[str, str] / None`，非必填）。
 
 出参
 
 - 删除
-  - **`OperationSuccessResult`，包括 `result.code`（`str / None`，可缺）、`result.message`（`str / None`，可缺）、`result.request_id`（`str / None`，可缺）、`result.extra_fields`（`dict[str, Any]`，必返）、`result.api_metadata`（`ApiMetadata`，必返）、`result.api_metadata.status_code`（`int`，必返）、`result.api_metadata.request_id`（`str`，可缺）、`result.api_metadata.headers`（`dict[str, str]`，必返）、`result.api_metadata.envelope_fields`（`Mapping[str, Any]`，必返）。** 目标接口没有移除构建别名的操作。不要用删除模板来代替。
+  - **`OperationSuccessResult`。**
+  - `result.code`（`str | None`，缺失时为 None）。
+  - `result.message`（`str | None`，缺失时为 None）。
+  - `result.request_id`（`str | None`，缺失时为 None）。
+  - `result.extra_fields`（`dict[str, Any]`，必返）。
+  - `result.api_metadata`（`ApiMetadata`，必返）。
+  - `result.api_metadata.status_code`（`int`，必返）。
+  - `result.api_metadata.request_id`（`str`，可缺）。
+  - `result.api_metadata.headers`（`dict[str, str]`，必返）。
+  - `result.api_metadata.header_values`（`dict[str, list[str]]`，必返）。
+  - `result.api_metadata.envelope_fields`（`Mapping[str, Any]`，必返）。
+  - `result.api_metadata.template_writes`（`tuple[TemplateWriteReceipt, ...]`，必返）。
+
+目标接口没有移除构建别名的操作。不要用删除模板来代替。
 
 </td>
 </tr>
@@ -853,12 +1162,15 @@
 入参
 
 - 删除
-  - **`file_context_path`（选填，路径）、`file_ignore_patterns`（选填，字符串列表）。** 仍可以用 `client.Template()` 开始构造配方。
+  - `file_context_path`（`str | Path | None`，非必填）。
+  - `file_ignore_patterns`（`list[str] | None`，非必填）。
 
 出参
 
-- 调整
-  - `TemplateBuilder` 只为云端模板构造配方。 先在构建环境中生成目标地域可拉取的镜像，随后按[镜像配方](recipes.md)创建模板。
+- 删除
+  - **指定本机上下文的构建器配置。**
+
+仍可用 `client.Template()` 开始构造[镜像配方](recipes.md)。
 
 </td>
 </tr>
@@ -869,12 +1181,14 @@
 入参
 
 - 删除
-  - **`template`（必填，字符串，模板 ID 或别名）。**
+  - `template`（`str`，必填）。
 
 出参
 
 - 删除
-  - **以另一模板为基础的配方。** 先在构建环境中生成目标地域可拉取的镜像，随后按[镜像配方](recipes.md)创建模板。
+  - **`TemplateRecipe`，以另一模板为基础的配方。**
+
+先在构建环境中生成目标地域可拉取的镜像，随后按[镜像配方](recipes.md)创建模板。
 
 </td>
 </tr>
@@ -885,12 +1199,14 @@
 入参
 
 - 删除
-  - **`dockerfile_content_or_path`（必填，Dockerfile 文本或路径）。**
+  - `dockerfile_content_or_path`（`str`，必填）。
 
 出参
 
 - 删除
-  - **从 Dockerfile 解析的配方。** 先在构建环境中生成目标地域可拉取的镜像，随后按[镜像配方](recipes.md)创建模板。
+  - **`TemplateRecipe`，从 Dockerfile 解析的配方。**
+
+先在构建环境中生成目标地域可拉取的镜像，随后按[镜像配方](recipes.md)创建模板。
 
 </td>
 </tr>
@@ -901,12 +1217,17 @@
 入参
 
 - 删除
-  - **`image`、`access_key_id`、`secret_access_key`、`region`（均为必填字符串）。**
+  - `image`（`str`，必填）。
+  - `access_key_id`（`str`，必填）。
+  - `secret_access_key`（`str`，必填）。
+  - `region`（`str`，必填）。
 
 出参
 
 - 删除
-  - **含 AWS 仓库配置的配方。** 先在构建环境中生成目标地域可拉取的镜像，随后按[镜像配方](recipes.md)创建模板。
+  - **`TemplateRecipe`，含 AWS 仓库配置的配方。**
+
+先在构建环境中生成目标地域可拉取的镜像，随后按[镜像配方](recipes.md)创建模板。
 
 </td>
 </tr>
@@ -917,12 +1238,15 @@
 入参
 
 - 删除
-  - **`image`（必填，字符串）和 `service_account_json`（必填，服务账号对象或路径）。**
+  - `image`（`str`，必填）。
+  - `service_account_json`（`str | dict`，必填）。
 
 出参
 
 - 删除
-  - **含 GCP 仓库配置的配方。** 先在构建环境中生成目标地域可拉取的镜像，随后按[镜像配方](recipes.md)创建模板。
+  - **`TemplateRecipe`，含 GCP 仓库配置的配方。**
+
+先在构建环境中生成目标地域可拉取的镜像，随后按[镜像配方](recipes.md)创建模板。
 
 </td>
 </tr>
@@ -933,12 +1257,14 @@
 入参
 
 - 删除
-  - **无参的基础层缓存开关。**
+  - 无入参。
 
 出参
 
 - 删除
-  - **带缓存设置的构建器。** 目标创建请求没有跳过缓存的字段。
+  - **`TemplateBuilder`，带缓存设置的构建器。**
+
+目标创建请求没有跳过缓存的字段。
 
 </td>
 </tr>
@@ -949,12 +1275,14 @@
 入参
 
 - 删除
-  - **无参的后续步骤缓存开关。**
+  - 无入参。
 
 出参
 
 - 删除
-  - **带缓存设置的配方。** 目标创建请求没有逐步骤的缓存开关。
+  - **`TemplateRecipe`，带缓存设置的配方。**
+
+目标创建请求没有逐步骤的缓存开关。
 
 </td>
 </tr>
@@ -965,12 +1293,20 @@
 入参
 
 - 删除
-  - **`src`（必填，路径或路径列表）、`dest`（必填，字符串），选填 `force_upload`、`user`、`mode`、`resolve_symlinks`、`gzip`。**
+  - `src`（`str | Path | list[str | Path]`，必填）。
+  - `dest`（`str | Path`，必填）。
+  - `force_upload`（`Literal[True] | None`，非必填）。
+  - `user`（`str | None`，非必填）。
+  - `mode`（`int | None`，非必填）。
+  - `resolve_symlinks`（`bool | None`，非必填）。
+  - `gzip`（`bool | None`，非必填）。
 
 出参
 
 - 删除
-  - **本机文件 COPY 步骤。** 先在构建环境中生成目标地域可拉取的镜像，随后按[镜像配方](recipes.md)创建模板。
+  - **`TemplateRecipe`，本机文件 COPY 步骤。**
+
+先在构建环境中生成目标地域可拉取的镜像，随后按[镜像配方](recipes.md)创建模板。
 
 </td>
 </tr>
@@ -981,12 +1317,21 @@
 入参
 
 - 删除
-  - **`items`（必填，含源路径、目标及复制选项的列表）。**
+  - `items`（`list[CopyItem]`，必填）。
+  - `items[].src`（`str | Path | list[str | Path]`，必填）。
+  - `items[].dest`（`str | Path`，必填）。
+  - `items[].forceUpload`（`Literal[True] | None`，非必填）。
+  - `items[].user`（`str | None`，非必填）。
+  - `items[].mode`（`int | None`，非必填）。
+  - `items[].resolveSymlinks`（`bool | None`，非必填）。
+  - `items[].gzip`（`bool | None`，非必填）。
 
 出参
 
 - 删除
-  - **批量 COPY 步骤。** 先在构建环境中生成目标地域可拉取的镜像，随后按[镜像配方](recipes.md)创建模板。
+  - **`TemplateRecipe`，批量 COPY 步骤。**
+
+先在构建环境中生成目标地域可拉取的镜像，随后按[镜像配方](recipes.md)创建模板。
 
 </td>
 </tr>
@@ -997,12 +1342,14 @@
 入参
 
 - 删除
-  - **待导出的 `template` 配方。**
+  - `template`（`FinalTemplateRecipe`，必填）。
 
 出参
 
 - 删除
-  - **网关配方的 JSON 文本。** 可在应用中保存创建模板用的镜像和步骤。
+  - **`str`，网关配方的 JSON 文本。**
+
+可在应用中保存创建模板用的镜像和步骤。
 
 </td>
 </tr>
@@ -1013,12 +1360,14 @@
 入参
 
 - 删除
-  - **待导出的 `template` 配方。**
+  - `template`（`FinalTemplateRecipe`，必填）。
 
 出参
 
 - 删除
-  - **Dockerfile 文本。** 需要 Dockerfile 时请维护原始构建文件。
+  - **`str`，Dockerfile 文本。**
+
+需要 Dockerfile 时请维护原始构建文件。
 
 </td>
 </tr>
@@ -1484,12 +1833,25 @@
 入参
 
 - 删除
-  - **`team_id`（`str`，必填）、`request_timeout`（`float / None`，非必填）、`api_headers`（`dict[str, str] / None`，非必填）。**
+  - `team_id`（`str`，必填）。
+  - `request_timeout`（`float / None`，非必填）。
+  - `api_headers`（`dict[str, str] / None`，非必填）。
 
 出参
 
 - 删除
-  - **`AvailableResourcePage`，含 `items`（`list[dict[str, Any]]`）、`next_token`（`str | None`）与 `api_metadata`（`ApiMetadata`）。** 用 [Volume 列表](volume.md#volumelist) 按 Team 查询已注册的卷。它使用 RAM 签名，返回结构和可见范围与网关目录不同。
+  - **`AvailableResourcePage`。**
+  - `result.items`（`list[dict[str, Any]]`，必返）。
+  - `result.next_token`（`str | None`，必返）。
+  - `result.api_metadata`（`ApiMetadata`，必返）。
+  - `result.api_metadata.status_code`（`int`，必返）。
+  - `result.api_metadata.request_id`（`str`，可缺）。
+  - `result.api_metadata.headers`（`dict[str, str]`，必返）。
+  - `result.api_metadata.header_values`（`dict[str, list[str]]`，必返）。
+  - `result.api_metadata.envelope_fields`（`Mapping[str, Any]`，必返）。
+  - `result.api_metadata.template_writes`（`tuple[TemplateWriteReceipt, ...]`，必返）。
+
+用 [Volume 列表](volume.md#volumelist) 按 Team 查询已注册的卷。它使用 RAM 签名，返回结构和可见范围与网关目录不同。
 
 </td>
 </tr>

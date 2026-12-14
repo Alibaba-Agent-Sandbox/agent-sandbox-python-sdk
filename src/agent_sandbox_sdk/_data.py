@@ -29,7 +29,7 @@ from packaging.version import InvalidVersion, Version
 from pyqwest import Client as AsyncHTTPClient, SyncClient as SyncHTTPClient
 
 from .api_client import ConnectionConfig
-from ._connection_options import ConnectionOptions, active, http_options, log_http, log_response
+from ._connection_options import ConnectionOptions, active, envd_release, http_options, log_http, log_response
 from ._metrics import AsyncSandboxMetricsMethods, SandboxMetricsMethods
 from ._git import AsyncGit, Git
 from ._proxy import DIRECT_CONNECTION
@@ -120,10 +120,7 @@ def _health_version(response: httpx.Response) -> Optional[str]:
     versions = response.headers.get_list("X-Envd-Version")
     if not response.is_success or len(versions) != 1:
         return None
-    reported = versions[0]
-    # The same hosted instance reports this build in /health and 0.6.1 at creation.
-    if reported == "0.6.1-microsandbox-20260602":
-        return "0.6.1"
+    reported = envd_release(versions[0])
     if len(reported) > 128:
         return None
     try:
@@ -364,7 +361,7 @@ class _DataMethods(Generic[_Native]):
         origin = _origin(envd_url, "envd_url")
         direct = _origin(envd_direct_url, "envd_direct_url")
         try:
-            version = Version(envd_version) if envd_version is not None else None
+            version = Version(envd_release(envd_version)) if envd_version is not None else None
         except InvalidVersion:
             # An unfamiliar server build string remains on the receipt. Use
             # the caller's validated override or discover the version as usual.

@@ -359,11 +359,13 @@ def test_legacy_response_cannot_supply_a_target_data_handle(envd):
 
 
 @pytest.mark.parametrize("cls", [Sandbox, AsyncSandbox], ids=["sync", "async"])
-def test_offline_file_signing_without_rpc(cls):
+@pytest.mark.parametrize("version", ["0.6.1", "0.6.1-microsandbox-20260602"])
+def test_offline_file_signing_without_rpc(cls, version):
     bind = getattr(AgentSandbox(endpoint="sandbox.example"), cls.__name__)
     result = _connection()
     direct = "https://files.sandbox.example"
-    sb = bind(connection=result, envd_version="0.6.1", envd_direct_url=direct)
+    sb = bind(connection=result, envd_version=version, envd_direct_url=direct)
+    assert str(sb._binding.version) == "0.6.1"
     for link in (sb.download_url("/demo"), sb.upload_url("/demo")):
         assert link.startswith(direct + "/files?") and "signature" in parse_qs(urlsplit(link).query)
     with pytest.raises(DataConnectionUnavailable, match="envd_url"):

@@ -14,6 +14,11 @@ from e2b.retry import parse_retry_after, resolve_max_retries
 from packaging.version import InvalidVersion, Version
 
 
+def envd_release(value: str) -> str:
+    # The same instance reports this build in /health and 0.6.1 at creation.
+    return "0.6.1" if value == "0.6.1-microsandbox-20260602" else value
+
+
 @dataclass(frozen=True, repr=False)
 class ConnectionOptions:
     request_timeout: float | None = None
@@ -42,6 +47,7 @@ class ConnectionOptions:
             changes["retries_explicit"] = True
         if changes.get("envd_version"):
             try:
+                changes["envd_version"] = envd_release(changes["envd_version"])
                 Version(changes["envd_version"])
             except (InvalidVersion, TypeError):
                 raise ValueError("envd_version must be a valid version") from None

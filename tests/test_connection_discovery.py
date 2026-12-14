@@ -273,3 +273,18 @@ def test_unknown_envd_build_preserves_receipt_and_control(gateway, mode, endpoin
     asyncio.run(run())
     actions = [req.headers.get("X-Acs-Action", req.url.path) for req, _ in gateway.calls]
     assert actions == ["CreateSandbox", *(["/health"] if discover else []), "DeleteSandbox"]
+
+
+@pytest.mark.parametrize("mode", ["sync", "async"])
+def test_known_build_on_receipt_needs_no_health_probe(gateway, mode):
+    gateway.envd_version = "0.6.1-microsandbox-20260602"
+
+    async def run():
+        sb = await call(resource(mode, ENDPOINT).create, "tpl", team_id="team")
+        assert sb.result.sandbox.envd_version == gateway.envd_version
+        assert str(sb._binding.version) == "0.6.1"
+        assert sb.commands is not None
+        await call(sb.kill)
+
+    asyncio.run(run())
+    assert [req.headers.get("X-Acs-Action") for req, _ in gateway.calls] == ["CreateSandbox", "DeleteSandbox"]
