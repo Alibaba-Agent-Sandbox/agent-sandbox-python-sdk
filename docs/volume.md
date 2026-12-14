@@ -367,14 +367,14 @@ if oss is not UNSET:
 
 **入参**
 
-按需提交要修改的字段。挂载配置中的 `role` 和 `vpc_config` 可以分别传入，云服务会校验配置组合。
+按需提交要修改的字段。挂载配置中的 `role` 和 `vpc_config` 可以分别传入。省略 `role` 时请求不带该字段，传 `role=""` 会发送空字符串，传 `role=None` 会发送 JSON `null`。云服务决定是否接受以及如何处理这些值。
 
 | 入参 | Python 类型 | 填写条件 | 含义和取值 |
 | --- | --- | --- | --- |
 | `volume_id` | `str` | 必填 | 卷 ID |
 | `team_id` | `str` | 必填 | Team ID |
 | `oss_volume_config` | `OSSVolumeConfig` | 非必填 | OSS 卷配置 |
-| `role` | `str` | 非必填 | 挂载卷使用的角色 |
+| `role` | `str / None` | 非必填 | 挂载卷使用的角色 |
 | `vpc_config` | `UpdateVolumeVpcConfig` | 非必填 | 挂载卷使用的网络 |
 | `agentic_bucket_volume_config` | `AgenticBucketVolumeConfig` | 非必填 | Agentic Bucket 卷配置 |
 | `juice_fs_volume_config` | `JuiceFSVolumeConfig` | 非必填 | JuiceFS 卷配置。可以只填本次要提交的字段；服务按配置决定能否建立挂载。 |

@@ -2,6 +2,7 @@
 
 import argparse
 import asyncio
+from contextlib import contextmanager
 from datetime import datetime, timedelta, timezone
 import inspect
 import json
@@ -9,6 +10,7 @@ import os
 from pathlib import Path
 import secrets
 import shlex
+import signal
 import sys
 import time
 import traceback
@@ -247,6 +249,31 @@ async def tags(template, team, name, tid, build_id, result):
         result["tag_removed"] = True
 
 
+def build_ready(status, *, background):
+    assert status != "error", "template build failed"
+    assert background or status == "ready", "foreground build returned before ready"
+    return status == "ready"
+
+
+@contextmanager
+def build_deadline(seconds=240):
+    """Bound the live runner's blocking and async builds, leaving cleanup outside."""
+    if not hasattr(signal, "setitimer"):
+        yield
+        return
+
+    def expired(*_):
+        raise TimeoutError("live template build timed out")
+
+    before = signal.signal(signal.SIGALRM, expired)
+    try:
+        signal.setitimer(signal.ITIMER_REAL, seconds)
+        yield
+    finally:
+        signal.setitimer(signal.ITIMER_REAL, 0)
+        signal.signal(signal.SIGALRM, before)
+
+
 async def build(resource, team, result):
     template = resource("Template")
     image = os.environ.get("SDK_ACCEPTANCE_TEMPLATE_IMAGE")
@@ -262,7 +289,8 @@ async def build(resource, team, result):
         tid = None
         try:
             try:
-                created = await resolve(getattr(template, method)(template().from_image(image), name, team_id=team))
+                with build_deadline():
+                    created = await resolve(getattr(template, method)(template().from_image(image), name, team_id=team))
                 tid = created.template_id
             except Exception as exc:
                 tid = getattr(exc, "template_id", None)
@@ -277,10 +305,9 @@ async def build(resource, team, result):
                     tid, created.build_id, team_id=team, logs_offset=0)))
                 assert (status.template_id, status.build_id) == (tid, created.build_id)
                 row["statuses"].append(status.status)
-                if status.status == "ready":
+                if build_ready(status.status, background=method == "build_in_background"):
                     row["logs"] = len(status.log_entries)
                     return True
-                assert method == "build_in_background" and status.status in ("waiting", "building")
                 return False
 
             await eventually(ready, timeout=120)

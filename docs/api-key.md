@@ -103,7 +103,7 @@ print(result.api_metadata.status_code, result.request_id, key.status, has_value)
 | `status` | `str` | 非必填 | 按 Key 状态筛选，如 `active`、`inactive`。可用值由服务决定 |
 | `max_results` | `int` | 非必填 | 请求的每页条数。省略时使用服务默认值，当前为 10 |
 | `page_number` | `int` | 非必填 | 页码，从 1 开始。与 `next_token` 选填一项 |
-| `next_token` | `str / None` | 非必填 | 下一页的十进制页码字符串，如 `"2"`。分页器自动沿用本次筛选和请求的每页条数 |
+| `next_token` | `str / None` | 非必填 | 续页字符串，如 `"2"`。原样作为 `pageNumber` 发送，由服务判断格式和范围。自动翻页时沿用原筛选条件和每页条数 |
 | `resource_group_id` | `str` | 非必填 | 资源组 ID |
 | `user_id` | `str` | 非必填 | 用户 ID |
 | `request_timeout` | `float / None` | 非必填 | 本次请求的超时秒数 |
@@ -133,7 +133,7 @@ print(result.api_metadata.status_code, result.request_id, key.status, has_value)
 | `page.message` | `str` 或 `None` | 未返回时为 `None` | 业务结果说明。 |
 | `page.api_keys` | `list[ApiKeyInfo]` | 必返 | 本页条目列表，可以为空。 |
 | `page.max_results` | `int` | 必返 | 服务返回的每页条数。 |
-| `page.next_token` | `str` | 可缺 | 下一页的游标。 |
+| `page.next_token` | `str` | 可缺 | 有下一页时为下一页的十进制页码，如 `"2"`。末页为 `UNSET` |
 | `page.api_metadata` | `ApiMetadata` | 必返 | 本次请求的响应信息。 |
 | `page.api_metadata.status_code` | `int` | 必返 | HTTP 响应状态码。 |
 | `page.api_metadata.headers` | `dict[str, str]` | 必返 | 响应头，可为空。认证和令牌相关的头已过滤。 |

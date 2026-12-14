@@ -2,6 +2,7 @@
 import asyncio
 from pathlib import Path
 from runpy import run_path
+import signal
 from types import SimpleNamespace
 
 import pytest
@@ -10,6 +11,32 @@ from agent_sandbox_sdk import CloudApiError
 
 
 probe = SimpleNamespace(**run_path(str(Path(__file__).with_name("extended.py"))))
+
+
+@pytest.mark.skipif(not hasattr(signal, "setitimer"), reason="POSIX live runner")
+def test_live_build_deadline_stops_waiting_and_restores_handler():
+    previous = signal.getsignal(signal.SIGALRM)
+    with pytest.raises(TimeoutError, match="live template build"):
+        with probe.build_deadline(0.01):
+            asyncio.run(asyncio.sleep(1))
+    assert signal.getsignal(signal.SIGALRM) == previous
+    assert signal.getitimer(signal.ITIMER_REAL) == (0, 0)
+
+
+def test_build_readiness_requires_ready_and_bounds_background_waits():
+    assert probe.build_ready("ready", background=False)
+    assert not probe.build_ready("queued", background=True)
+    assert probe.build_ready("ready", background=True)
+    with pytest.raises(AssertionError, match="foreground"):
+        probe.build_ready("queued", background=False)
+    with pytest.raises(AssertionError, match="failed"):
+        probe.build_ready("error", background=True)
+
+    async def pending():
+        return probe.build_ready("queued", background=True)
+
+    with pytest.raises(AssertionError, match="pending"):
+        asyncio.run(probe.eventually(pending, timeout=0))
 
 
 @pytest.mark.parametrize("asynchronous", [False, True])

@@ -692,15 +692,17 @@ True
 
 ### `Template.build`
 
-提交配方并等待构建。服务返回 ready 且日志已读取完时返回结果。回调接收提交阶段的消息和服务的结构化日志。若服务报告 error，异常保留原因及该次状态查询的请求 ID。
+提交配方并等待构建。回调按顺序接收提交消息和构建日志。当服务报告 `ready` 或 `error` 时，SDK 读完剩余日志，再返回结果或抛出异常。异常保留构建失败原因及该次状态查询的请求 ID。收到其他状态字符串时，SDK 继续轮询。
+
+`request_timeout` 限制单次 HTTP 请求。要自行控制轮询间隔或总等待时间，请用 [`build_in_background`](#templatebuild_in_background) 提交，再调用 [`get_build_status`](#templateget_build_status) 查询。停止轮询不会取消云端构建。
 
 **入参**
 
 | 入参 | Python 类型 | 填写条件 | 含义和取值 |
 | --- | --- | --- | --- |
 | `template` | `FinalTemplateRecipe / e2b 模板配方` | 必填 | 用 `client.Template()` 构造配方，也可传入固定版 E2B 配方。提交配方中的镜像、步骤、启动命令和就绪命令 |
-| `name` | `str / None` | 非必填 | 模板名称，支持 name:tag。与 alias 至少填写一项 |
-| `alias` | `str / None` | 非必填 | 旧名称参数。两项都有值时使用 name |
+| `name` | `str / None` | 非必填 | 模板名称，支持 `name:tag`。省略、传 `None` 或空字符串时改用 `alias` |
+| `alias` | `str / None` | 非必填 | 兼容名称。两项都没有提供非空名称时，提交空字符串，由服务决定是否接受 |
 | `tags` | `list[str] / None` | 非必填 | 要指定的构建标签。空列表按原值提交 |
 | `cpu_count` | `int`、`float` 或 `None` | 非必填 | 构建模板的 vCPU 核数，可含小数。服务决定可用规格 |
 | `memory_mb` | `int / None` | 非必填 | 内存大小，单位 MiB |
@@ -747,15 +749,15 @@ print(result.request_metadata.status_code, result.api_metadata.status_code,
 
 ### `Template.build_in_background`
 
-依次申请构建并提交配方。服务接受启动请求后立即返回两个 ID。需要后续状态时调用 get_build_status。后台模式的日志回调接收提交阶段的消息。
+服务接受启动请求后立即返回模板 ID 和构建 ID。后台模式的回调只接收提交阶段的消息。用这两个 ID 调用 [`get_build_status`](#templateget_build_status) 查询状态和日志。
 
 **入参**
 
 | 入参 | Python 类型 | 填写条件 | 含义和取值 |
 | --- | --- | --- | --- |
 | `template` | `FinalTemplateRecipe / e2b 模板配方` | 必填 | 用 `client.Template()` 构造配方，也可传入固定版 E2B 配方。提交配方中的镜像、步骤、启动命令和就绪命令 |
-| `name` | `str / None` | 非必填 | 模板名称，支持 name:tag。与 alias 至少填写一项 |
-| `alias` | `str / None` | 非必填 | 旧名称参数。两项都有值时使用 name |
+| `name` | `str / None` | 非必填 | 模板名称，支持 `name:tag`。省略、传 `None` 或空字符串时改用 `alias` |
+| `alias` | `str / None` | 非必填 | 兼容名称。两项都没有提供非空名称时，提交空字符串，由服务决定是否接受 |
 | `tags` | `list[str] / None` | 非必填 | 要指定的构建标签。空列表按原值提交 |
 | `cpu_count` | `int`、`float` 或 `None` | 非必填 | 构建模板的 vCPU 核数，可含小数。服务决定可用规格 |
 | `memory_mb` | `int / None` | 非必填 | 内存大小，单位 MiB |
@@ -802,7 +804,7 @@ print(result.request_metadata.status_code, result.api_metadata.status_code,
 
 ### `Template.get_build_status`
 
-用模板与构建的两个 ID 读取对应构建。两个值可以从 `Template.list_available(...).items` 的 `templateID`、`buildID` 取得。
+每次调用查询一次构建状态和日志，按原值返回状态字符串。可直接使用 `build_in_background` 返回的 `template_id` 和 `build_id`，也可以从 `Template.list_available(...).items` 读取 `templateID` 和 `buildID`。
 
 **入参**
 
@@ -998,10 +1000,10 @@ print(result.api_metadata.status_code, bool(result.api_metadata.request_id))
 | `builder.from_aws_registry(image, access_key_id, secret_access_key, region)` | 使用指定镜像与 AWS ECR 的区域和身份。 |
 | `builder.from_gcp_registry(image, service_account_json)` | 服务账号可传字典，字符串按本机 JSON 文件路径读取。镜像仓库凭据会出现在导出 JSON 中。 |
 | `builder.skip_cache()`、`recipe.skip_cache()` | 在选择来源前调用会同时跳过基础层缓存。在步骤之间调用只影响其后的步骤。 |
-| `recipe.copy(src, dest, force_upload=None, user=None, mode=None, resolve_symlinks=None, gzip=None)` | `src` 接受上下文中的相对路径、通配符或路径列表，`dest` 是模板内路径。可强制上传、指定属主和八进制权限，缺省保留符号链接并压缩上传。 |
-| `recipe.copy_items(items)` | 按顺序追加复制。每项含 `src`、`dest`，可含 `forceUpload`、`user`、`mode`、`resolveSymlinks`、`gzip`。 |
-| `recipe.add_mcp_server(servers)` | 在 `from_template("mcp-gateway")` 的配方中添加一个或多个服务器名。 |
-| `recipe.beta_dev_container_prebuild(devcontainer_directory)`、`recipe.beta_set_dev_container_start(devcontainer_directory)` | 在 `from_template("devcontainer")` 的配方中预构建目录，或设置启动和就绪命令。 |
+| `recipe.copy(src, dest, force_upload=None, user=None, mode=None, resolve_symlinks=None, gzip=None)` | `src` 接受上下文中的相对路径、通配符或路径列表，`dest` 是模板内路径。可强制上传、指定属主和八进制权限。省略 `mode` 或传 `None` 时不指定权限，`mode=0` 提交 `0000`。缺省保留符号链接并压缩上传。 |
+| `recipe.copy_items(items)` | 按顺序追加复制。每项含 `src`、`dest`，可含 `forceUpload`、`user`、`mode`、`resolveSymlinks`、`gzip`。`mode` 与 `copy` 含义相同。 |
+| `recipe.add_mcp_server(servers)` | 添加一个或多个 MCP 服务器名。可使用装有 `mcp-gateway` 命令的自定义镜像或模板。 |
+| `recipe.beta_dev_container_prebuild(devcontainer_directory)`、`recipe.beta_set_dev_container_start(devcontainer_directory)` | 为装有 `devcontainer` 的镜像或模板预构建目录，或设置启动和就绪命令。启动需要 `sudo` 和 `/prepare-exec.sh`，并会写入 `/devcontainer.sh` 和 `/devcontainer.up`。 |
 
 复制符号链接时，`resolve_symlinks=True` 会读取目标内容，包括当前用户有权限读取的上下文外文件。省略或传 `False` 会保留链接本身。选中指向目录的链接时，两种设置都会将目录子项加入归档。悬空链接可保留，要求读取其目标时会在准备上传归档时报文件不存在。
 
@@ -1022,6 +1024,8 @@ print(result.api_metadata.status_code, bool(result.api_metadata.request_id))
 | `builder.from_base_image()` | 无 | `e2bdev/base` 容器镜像 |
 
 以下方法按调用顺序在配方中追加 `RUN` 步骤，均返回当前配方。`path`、`src` 和 `dest` 接受容器内路径的字符串或 `pathlib.Path`。`packages` 接受单个字符串或字符串列表。`user` 是可选的构建用户。镜像应提供对应命令及访问软件源或仓库所需的网络。
+
+配方的 `make_dir(mode=0)` 省略权限选项，`git_clone` 省略为零的 `depth` 和空的分支或路径。要明确指定目录权限 `0000`，可写 `recipe.run_cmd("mkdir -p -m 0000 /app")`。
 
 | 方法 | 入参与默认值 | 构建时执行的操作 |
 | --- | --- | --- |
@@ -1083,7 +1087,7 @@ WORKDIR /app
 | 入参 | Python 类型 | 填写条件 | 含义和取值 |
 | --- | --- | --- | --- |
 | `image` | `str` | 必填 | 镜像地址 |
-| `username` | `str / None` | 非必填 | 私有仓库用户名，与 `password` 一起填写。两项均须为非空字符串。默认 `None` |
+| `username` | `str / None` | 非必填 | 私有仓库用户名，与 `password` 成对提供。两项的空字符串均随配方提交。默认 `None` |
 | `password` | `str / None` | 非必填 | 镜像仓库密码，保留原文中的空格。默认 `None` |
 
 **出参**　`TemplateRecipe`。可继续添加步骤，也可作为 `build_config` 传给 `Template.create` 创建普通模板或 Layer。
@@ -1110,7 +1114,7 @@ TemplateRecipe
 | 入参 | Python 类型 | 填写条件 | 含义和取值 |
 | --- | --- | --- | --- |
 | `command` | `str / list[str]` | 必填 | 一条命令或按顺序执行的命令列表 |
-| `user` | `str / None` | 非必填 | 执行这一步命令的用户。传 `"app:staff"` 时按原值写入构建配方。默认 `None`。 |
+| `user` | `str / None` | 非必填 | 执行这一步命令的用户。默认 `None`，只提交命令。显式传入 `"app:staff"` 或 `""` 时，原值作为 `RUN` 步骤的第二个参数提交 |
 
 **出参**　当前 `TemplateRecipe` 对象，可继续添加步骤。
 

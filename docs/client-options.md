@@ -75,6 +75,8 @@ finally:
 
 ### 配置代理
 
+`ApiClient(ConnectionConfig(proxy=""))` 可忽略环境代理并直连，仍使用配置的证书验证服务端。省略代理设置时沿用默认网络配置。
+
 `ConnectionConfig`、`VolumeConnectionConfig` 和指标查询的 `proxy` 可传 URL 字符串、`httpx.URL` 或 `httpx.Proxy`。需要独立的代理认证或请求头时可按下例配置。将 `proxy` 传给一次 `get_metrics` 可以为该次查询选用另一代理。
 
 ```python
@@ -88,7 +90,7 @@ proxy = httpx.Proxy("http://proxy.example:8080",
 config = ConnectionConfig(proxy=proxy)
 ```
 
-对于 HTTPS 目标，HTTP 代理在 CONNECT 握手收到代理认证和请求头，业务端在隧道内收到自己的请求头。对于明文 HTTP，合规的转发代理会移除代理专属头。源请求与代理配置有同名普通头时，源请求的值会送达业务端。指标查询同样保留业务请求头的值。SOCKS5/SOCKS5H 使用协议自身的用户名密码认证，握手没有 HTTP 请求头。E2B 的代理选项不支持为 `httpx.Proxy` 单独提供 `ssl_context`。显式注入自定义 HTTP 传输时，该传输自行管理代理和请求头。
+对于 HTTPS 目标，HTTP 代理在 CONNECT 握手收到代理认证和请求头，业务端在隧道内收到自己的请求头。对于明文 HTTP，合规的转发代理会移除代理专属头。源请求与代理配置有同名普通头时，源请求的值会送达业务端。指标查询同样保留业务请求头的值。SOCKS5/SOCKS5H 使用协议自身的用户名密码认证，握手没有 HTTP 请求头。`ApiClient` 和指标查询支持用 `httpx.Proxy("https://proxy.example.com", ssl_context=ctx)` 指定 HTTPS 代理的信任证书。envd 和模板构建的文件上传使用 E2B 传输，无法单独设置代理的 `ssl_context`。显式注入自定义 HTTP 传输时，该传输自行管理代理和请求头。
 
 ## 读取实例的连接配置
 

@@ -2,15 +2,13 @@
 from __future__ import annotations
 
 from datetime import datetime
-import logging
 import os
 import re
 from typing import Optional, overload
 
-from e2b import SandboxMetrics, TemplateException
+from e2b import SandboxMetrics
 from e2b.connection_config import ApiParams
 from e2b.sandbox.utils import class_method_variant
-from packaging.version import Version
 from typing_extensions import Unpack
 
 from ._metrics_http_client import read_metrics, read_metrics_async
@@ -49,10 +47,11 @@ def _options(client, instance, opts):
         raise ValueError("get_metrics requires the regional Team-key API URL or domain")
     same = _same_origin(url, base)
     wrong_team_key = None
-    if same and key and instance is not None:
+    scope = None
+    if instance is not None:
         scope = instance._binding.control_team_id or instance._binding.sandbox.team_id
-        if isinstance(scope, str) and scope != team:
-            wrong_team_key, key = key, None
+    if same and key and isinstance(scope, str) and scope != team:
+        wrong_team_key, key = key, None
     chosen = opts.get("api_key")
     if not chosen and same:
         chosen = key
@@ -60,8 +59,7 @@ def _options(client, instance, opts):
         candidate = os.getenv("E2B_API_KEY")
         if candidate != wrong_team_key:
             chosen = candidate
-    lookup_team = instance._binding.control_team_id if instance is not None else None
-    if not chosen and (not same or not isinstance(lookup_team, str) or not lookup_team or wrong_team_key):
+    if not chosen and (not same or not isinstance(scope, str) or not scope or wrong_team_key):
         raise ValueError("get_metrics requires a Team API key for the selected endpoint")
     defaults = instance._binding.options if instance is not None else client._connection_defaults
     headers = dict(defaults.api_headers) if same else {}
@@ -84,7 +82,7 @@ def _bound_read(instance, start, end, opts):
     params = _options(client, instance, opts)
     if not params["api_key"]:
         keys = client._current_sandboxes._keys.for_client(client, read_only=True)
-        params["api_key"] = keys.get(instance._binding.control_team_id, request_timeout=params.get("request_timeout"))
+        params["api_key"] = keys.get(instance.team_id, request_timeout=params.get("request_timeout"))
     return read_metrics(client, instance.sandbox_id, start, end, params)
 
 
@@ -93,24 +91,13 @@ async def _bound_read_async(instance, start, end, opts):
     params = _options(client, instance, opts)
     if not params["api_key"]:
         keys = client._current_sandboxes._keys.for_client(client, read_only=True)
-        params["api_key"] = await keys.get_async(instance._binding.control_team_id, request_timeout=params.get("request_timeout"))
+        params["api_key"] = await keys.get_async(instance.team_id, request_timeout=params.get("request_timeout"))
     return await read_metrics_async(client, instance.sandbox_id, start, end, params)
 
 
 def _debug(opts):
     debug = opts.get("debug")
     return debug if debug is not None else os.getenv("E2B_DEBUG", "false").lower() == "true"
-
-
-def _check_instance(instance):
-    version = instance._binding.version
-    if version is None:
-        # The ID form can read historical samples without a runtime version.
-        raise TemplateException("The instance has no confirmed envd version; query metrics by sandbox ID")
-    if version < Version("0.1.5"):
-        raise TemplateException("You need to update the template to use the new SDK.")
-    if version < Version("0.2.4"):
-        logging.getLogger(__name__).warning("This envd version does not provide disk metrics")
 
 
 class SandboxMetricsMethods:
@@ -125,7 +112,6 @@ class SandboxMetricsMethods:
     @class_method_variant("_metrics_by_id")
     def get_metrics(self, start: Optional[datetime] = None, end: Optional[datetime] = None,
                     **opts: Unpack[ApiParams]) -> list[SandboxMetrics]:
-        _check_instance(self)
         if _debug(opts):
             return []
         return _bound_read(self, start, end, opts)
@@ -149,7 +135,6 @@ class AsyncSandboxMetricsMethods:
     @class_method_variant("_metrics_by_id")
     async def get_metrics(self, start: Optional[datetime] = None, end: Optional[datetime] = None,
                           **opts: Unpack[ApiParams]) -> list[SandboxMetrics]:
-        _check_instance(self)
         if _debug(opts):
             return []
         return await _bound_read_async(self, start, end, opts)

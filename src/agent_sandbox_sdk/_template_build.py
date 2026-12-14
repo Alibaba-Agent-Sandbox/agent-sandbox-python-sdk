@@ -20,7 +20,7 @@ from e2b.template.consts import FILE_UPLOAD_TIMEOUT_SECONDS, GZIP, RESOLVE_SYMLI
 from e2b.template.main import TemplateBuilder as E2BRecipe, TemplateFinal as E2BFinal
 from e2b.template.types import InstructionType
 from e2b.template.logger import LogEntry, LogEntryEnd, LogEntryLevel, LogEntryStart, default_build_logger as _logger
-from e2b.template.utils import normalize_build_arguments, read_dockerignore, tar_file_stream
+from e2b.template.utils import read_dockerignore, tar_file_stream
 
 from ._control import CloudApiError, CloudResponseContractError, _metadata, _service_error
 from ._connection_options import active
@@ -155,8 +155,6 @@ async def _wait_for_build(call, result, on_log, asynchronous):
             raise CloudApiError(status_code=terminal.api_metadata.status_code, code=terminal.status,
                                 message=reason.get("message", "Build failed"), details=reason,
                                 request_id=terminal.api_metadata.request_id, headers=terminal.api_metadata.headers)
-        if status.status not in ("building", "waiting"):
-            raise CloudResponseContractError("$.status", status.api_metadata)
         if asynchronous:
             await asyncio.sleep(0.2)
         else:
@@ -165,7 +163,10 @@ async def _wait_for_build(call, result, on_log, asynchronous):
 
 async def _build(cls, *, template, name, alias, tags, cpu_count, memory_mb, min_free_disk_mb, skip_cache,
                  on_build_logs, team_id, request_timeout, api_headers, wait, asynchronous):
-    name = normalize_build_arguments(name, alias)
+    if name is None or name == "":
+        name = alias if alias is not None else ""
+    if not isinstance(name, str):
+        raise TypeError("template name must be a string")
     if isinstance(template, FinalTemplateRecipe):
         template = template._for_export()
     if not isinstance(template, (E2BRecipe, E2BFinal)):

@@ -145,6 +145,40 @@ def test_layer_update_returns_native_write_receipt(listener, use_async, physical
 
 
 @pytest.mark.parametrize("use_async", [False, True], ids=["sync", "async"])
+def test_numbered_list_omits_unspecified_page_and_uses_service_cursor(listener, use_async):
+    endpoint, replies, calls = listener
+    client = AgentSandbox(endpoint=endpoint, credential=credential())
+    for resource, field in (("Team", "teams"), ("ApiKey", "apiKeys")):
+        pages = getattr(client, ("Async" if use_async else "") + resource).list(max_results=1)
+        for number in (1, 2):
+            payload = {field: [], "pageNumber": number, "pageSize": 1, "total": 2}
+            replies.append((200, {}, json.dumps(payload).encode()))
+            assert (asyncio.run(pages.next_items()) if use_async else pages.next_items()) == []
+            query = parse_qs(urlsplit(calls[-1][1]).query, keep_blank_values=True)
+            assert query == ({"pageSize": ["1"]} if number == 1 else {"pageSize": ["1"], "pageNumber": ["2"]})
+            assert pages.next_token == ("2" if number == 1 else None)
+            check_signature(calls[-1])
+        assert not pages.has_next
+
+
+@pytest.mark.parametrize("use_async", [False, True], ids=["sync", "async"])
+def test_numbered_lists_forward_tokens_as_page_number(listener, use_async):
+    endpoint, replies, calls = listener
+    client = AgentSandbox(endpoint=endpoint, credential=credential())
+    for resource in ("Team", "ApiKey"):
+        api = getattr(client, ("Async" if use_async else "") + resource)
+        for token in ("01", "+1", " 1 ", "２", "一页", "1.5", "word", ""):
+            replies.append((400, {"x-acs-request-id": "page-error"}, b'{"Code":"InvalidPage"}'))
+            with pytest.raises(CloudApiError) as caught:
+                result = api.list(next_token=token).next_items()
+                if use_async:
+                    asyncio.run(result)
+            assert (caught.value.status_code, caught.value.code, caught.value.request_id) == (400, "InvalidPage", "page-error")
+            assert parse_qs(urlsplit(calls[-1][1]).query, keep_blank_values=True) == {"pageNumber": [token]}
+            check_signature(calls[-1])
+
+
+@pytest.mark.parametrize("use_async", [False, True], ids=["sync", "async"])
 @pytest.mark.parametrize("size, number", [(0, 0), (-2, -3), (101, 10001)])
 def test_signed_list_pagination_limits_are_decided_by_the_service(listener, use_async, size, number):
     endpoint, replies, calls = listener
@@ -715,6 +749,22 @@ def test_team_key_catalog_and_snapshot_routes(listener, async_mode):
 
 
 @pytest.mark.parametrize("asynchronous", [False, True])
+def test_volume_update_distinguishes_omitted_empty_and_null_role(listener, asynchronous):
+    origin, replies, calls = listener
+    client = AgentSandbox(endpoint=origin, credential=credential())
+    volume = client.AsyncVolume if asynchronous else client.Volume
+    for args in ({}, {"role": ""}, {"role": None}):
+        replies.append((400, {"x-acs-request-id": "volume-role"}, b'{"Code":"InvalidParameter"}'))
+        with pytest.raises(CloudApiError) as failure:
+            result = volume.update("id", team_id="team", vpc_config={}, **args)
+            if asynchronous:
+                asyncio.run(result)
+        assert (failure.value.status_code, failure.value.request_id) == (400, "volume-role")
+        assert json.loads(calls[-1][3]) == {"mountConfig": {"vpcConfig": {}, **args}}
+        check_signature(calls[-1])
+
+
+@pytest.mark.parametrize("asynchronous", [False, True])
 def test_sparse_volume_uses_service_error_and_repeated_public_headers(listener, asynchronous):
     origin, responses, calls = listener
     client = AgentSandbox(endpoint=origin, credential=credential())
@@ -952,16 +1002,33 @@ def test_template_build_routes(listener, async_mode):
     # A foreground build reads through the terminal page until its entries are exhausted.
     reply(202,"r2",reserved)
     reply(202,"t2",None)
+    reply(200,"queued",poll("queued", []))
     reply(200,"waiting",poll("waiting", [{**record, "level": "notice"}]))
     reply(200,"ready",poll("ready", [record]))
     reply(200,"tail",poll("ready", []))
     logs.clear()
-    done = call(resource.build, recipe, alias="fallback", cpu_count=0.5, min_free_disk_mb=1536, on_build_logs=logs.append)
+    done = call(resource.build, recipe, name="", alias="fallback", cpu_count=0.5, min_free_disk_mb=1536, on_build_logs=logs.append)
     assert (done.name,done.api_metadata.request_id,done.request_metadata.request_id)==("fallback","t2","r2")
-    assert [parse_qs(urlsplit(item[1]).query)["logsOffset"] for item in calls[-3:]] == [["0"],["1"],["2"]]
+    assert [parse_qs(urlsplit(item[1]).query)["logsOffset"] for item in calls[-4:]] == [["0"],["0"],["1"],["2"]]
     assert [entry.level for entry in logs if entry.message == "one log"] == ["notice", "info"]
     assert logs[0].message == "Build started" and logs[-1].message == "Build finished"
     assert json.loads(calls[2][-1]) == {"name":"fallback","cpuCount":0.5,"minFreeDiskMb":1536} and json.loads(calls[3][-1])["force"] is False
+    for method, args in ((resource.build, {"name": ""}), (resource.build_in_background, {})):
+        reply(400, "name-error", {"code": "InvalidName", "message": "empty name"})
+        with pytest.raises(CloudApiError) as invalid:
+            call(method, recipe, **args)
+        assert calls[-1][:2] == ("POST", "/v3/templates") and json.loads(calls[-1][-1]) == {"name": ""}
+        assert (invalid.value.status_code, invalid.value.code, invalid.value.request_id) == (400, "InvalidName", "name-error")
+    for state in (UNSET, None, 1):
+        body = poll(state, [])
+        if state is UNSET:
+            del body["status"]
+        reply(202, "reserved", reserved)
+        reply(202, "trigger", None)
+        reply(200, "invalid-status", body)
+        with pytest.raises(CloudResponseContractError) as malformed:
+            call(resource.build, recipe, name="demo")
+        assert (malformed.value.field_path, malformed.value.request_id) == ("$.status", "invalid-status")
     reply(400, "cpu-error", {"code":"InvalidParameter","message":"CPU refused by the gateway"})
     with pytest.raises(CloudApiError) as rejected:
         call(resource.build_in_background, recipe, name="demo", cpu_count=-0.5)
@@ -1209,3 +1276,25 @@ def test_template_detail_accepts_new_nested_response_fields(listener, use_async)
     assert len(calls) == 1 and result.request_id == "detail"
     inject = result.template.build_config.envd_inject
     assert inject.enabled is True and inject.extra_fields["futureMode"] == "auto"
+
+
+@pytest.mark.parametrize("async_mode", [False, True])
+def test_gateway_ids_are_one_escaped_segment(listener, async_mode):
+    origin, replies, calls = listener
+    client = AgentSandbox(endpoint=origin, sandbox_endpoint=origin, api_key="sample", api_key_team_id="team")
+    sandbox = client.AsyncSandbox if async_mode else client.Sandbox
+    snapshot = client.AsyncSnapshot if async_mode else client.Snapshot
+    template = client.AsyncTemplate if async_mode else client.Template
+    for method, value, path in (
+        (sandbox.get_info, "..", "/sandboxes/%2E%2E"),
+        (snapshot.create, ".", "/sandboxes/%2E/snapshots"),
+        (snapshot.delete, "..", "/templates/%2E%2E"),
+        (template.get_tags, ".", "/templates/%2E/tags"),
+    ):
+        replies.append((400, {"X-Request-Id": "escaped"}, b'{"code":"InvalidId"}'))
+        with pytest.raises(CloudApiError) as failure:
+            result = method(value, team_id="team")
+            if async_mode:
+                asyncio.run(result)
+        assert failure.value.request_id == "escaped"
+        assert calls[-1][1] == path

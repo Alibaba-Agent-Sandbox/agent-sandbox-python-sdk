@@ -203,8 +203,8 @@ def test_recipe_submission_and_terminal_branches(service, async_resource):
 def test_recipe_string_values_reach_template_service(service, async_resource):
     server, _, client = service
     template = client.AsyncTemplate if async_resource else client.Template
-    recipe = (template().from_image("").set_user("").set_workdir(" ")
-              .run_cmd(["echo", "\0"], user=" ").set_start_cmd("", "  "))
+    recipe = (template().from_image("", username="", password="").set_user("").set_workdir(" ")
+              .run_cmd(["echo", "\0"], user=" ").run_cmd("explicit", user="").run_cmd("omitted").set_start_cmd("", "  "))
     exported = json.loads(template.to_json(recipe))
     assert (exported["fromImage"], exported["startCmd"], exported["readyCmd"]) == ("", "", "  ")
     with pytest.raises(CloudApiError) as caught:
@@ -216,10 +216,13 @@ def test_recipe_string_values_reach_template_service(service, async_resource):
     assert action == "CreateTemplate"
     config = body["runtimeConfig"]["sandboxConfig"]
     assert (config["image"], config["startCommand"], config["readyCommand"]) == ("", "", "  ")
+    assert config["registryConfig"]["authConfig"] == {"userName": "", "password": ""}
     assert config["steps"] == [
         {"type": "USER", "args": [""]},
         {"type": "WORKDIR", "args": [" "]},
         {"type": "RUN", "args": ["echo && \0", " "]},
+        {"type": "RUN", "args": ["explicit", ""]},
+        {"type": "RUN", "args": ["omitted"]},
     ]
 
 

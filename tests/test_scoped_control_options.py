@@ -64,7 +64,7 @@ def error_response(*args):
 @pytest.mark.parametrize("asynchronous", [False, True], ids=["sync", "async"])
 def test_signed_pagers_keep_independent_views_and_precedence(asynchronous):
     def respond(method, path, headers, count):
-        page = int(parse_qs(urlsplit(path).query)["pageNumber"][0])
+        page = int(parse_qs(urlsplit(path).query).get("pageNumber", ["1"])[0])
         return 200, {}, {"pageNumber": page, "pageSize": 1, "total": 2,
                          "teams": [{"teamID": str(page), "teamName": headers["X-View"]}]}
 
@@ -87,6 +87,8 @@ def test_signed_pagers_keep_independent_views_and_precedence(asynchronous):
             assert [(items[0].team_id, items[0].name) for items in result] == [(str(page), n) for n in names]
         family = base.AsyncTeam if asynchronous else base.Team
         assert run(family.list(max_results=1).next_items())[0].name == "root"
+        assert [parse_qs(urlsplit(path).query).get("pageNumber") for _, path, _ in calls] == [
+            None, None, ["2"], ["2"], None]
         assert all(h["X-Once"] == h["X-View"] and "root-id" in h["Authorization"] for _, _, h in calls[:-1])
         assert calls[-1][2]["X-Once"] is None
 
@@ -266,8 +268,8 @@ def test_custom_http_timeout_limits_a_throttle_wait_and_proxy_view_keeps_session
 
 
 @pytest.mark.parametrize("asynchronous", [False, True], ids=["sync", "async"])
-@pytest.mark.parametrize("data_url", [True, False])
-def test_bound_metrics_read_only_ram_lookup_never_creates_or_crosses_origins(asynchronous, monkeypatch, data_url):
+@pytest.mark.parametrize("source", ["with-envd", "control", "receipt"])
+def test_bound_metrics_read_only_ram_lookup_never_creates_or_crosses_origins(asynchronous, monkeypatch, source):
     for key in ("E2B_API_KEY", "E2B_DOMAIN", "E2B_API_URL"):
         monkeypatch.delenv(key, raising=False)
     row = {"apiKeyID": "kid", "teamID": "t", "status": "active"}
@@ -291,7 +293,9 @@ def test_bound_metrics_read_only_ram_lookup_never_creates_or_crosses_origins(asy
         sdk = AgentSandbox(api_url=native, sandbox_endpoint=gateway, credential=credential("ram"),
                            create_api_key_if_missing=True, proxy="")
         family = sdk.AsyncSandbox if asynchronous else sdk.Sandbox
-        handle = run(family.connect("s", team_id="t", envd_url=gateway if data_url else None))
+        handle = run(family.connect("s", team_id="t", envd_url=gateway if source == "with-envd" else None))
+        if source == "receipt":
+            handle = family(connection=handle.result, envd_version="0.6.1")
         assert run(handle.get_metrics()) == []
         assert [h["X-Acs-Action"] for _, _, h in signed] == ["ListApiKeys", "DescribeApiKey"] * 2
         assert len(keyed) == 2

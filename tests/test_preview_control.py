@@ -468,7 +468,7 @@ def test_current_l4_uses_team_key_and_validates_returned_endpoint(wire, asynchro
     wire.add(403, {"code": "Forbidden", "message": "missing allocation permission"})
     with pytest.raises(CloudApiError) as error:
         resolve(resource.allocate_l4_endpoint("owned", team_id=TEAM, internal_port=5900))
-    assert json.loads(wire.sent[-1].content)["protocol"] == "tcp"
+    assert json.loads(wire.sent[-1].content) == {"internalPort": 5900}
     assert error.value.status_code == 403 and error.value.code == "Forbidden"
 
 

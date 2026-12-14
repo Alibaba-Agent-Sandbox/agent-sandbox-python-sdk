@@ -70,28 +70,22 @@ def _fields(action, actual, supported):
         raise PreviewUnsupportedError(action, "unsupported Team Key fields: " + ", ".join(sorted(other)))
 
 
-def _id(value):
-    if value in (".", ".."):
-        raise ValueError("invalid resource ID")
-    return _path_segment(value)
-
-
 def request(action, path, query, body):
     if action == "RequestTemplateBuild":
         return "POST", "/v3/templates", {}, body
     if action == "TriggerTemplateBuild":
-        target = "/v2/templates/" + _id(path["templateID"]) + "/builds/" + _id(path["buildID"])
+        target = "/v2/templates/" + _path_segment(path["templateID"]) + "/builds/" + _path_segment(path["buildID"])
         return "POST", target, {}, body
     if action in TAG_WRITES:
         return ("POST" if action == "AssignTemplateTags" else "DELETE"), "/templates/tags", {}, body
     if action == "CheckTemplateAlias":
-        return "GET", "/templates/aliases/" + _id(path["alias"]), {}, None
+        return "GET", "/templates/aliases/" + _path_segment(path["alias"]), {}, None
     if action == "GetTemplateUploadLink":
-        return "GET", "/templates/" + _id(path["templateID"]) + "/files/" + _id(path["hash"]), {}, None
+        return "GET", "/templates/" + _path_segment(path["templateID"]) + "/files/" + _path_segment(path["hash"]), {}, None
     if action == "GetTemplateTags":
-        return "GET", "/templates/" + _id(path["templateID"]) + "/tags", {}, None
+        return "GET", "/templates/" + _path_segment(path["templateID"]) + "/tags", {}, None
     if action == "GetTemplateBuildStatus":
-        return "GET", "/templates/" + _id(path["templateID"]) + "/builds/" + _id(path["buildID"]) + "/status", query, None
+        return "GET", "/templates/" + _path_segment(path["templateID"]) + "/builds/" + _path_segment(path["buildID"]) + "/status", query, None
     if action in CATALOGS:
         if action == "ListAvailableVolumes":
             return "GET", "/volumes", {}, None
@@ -102,8 +96,8 @@ def request(action, path, query, body):
         return "GET", "/snapshots", {aliases[k]: v for k, v in query.items() if v is not None}, None
     if action == "CreateSnapshot":
         _fields(action, body, {"sandboxId", "name"})
-        return "POST", "/sandboxes/" + _id(body["sandboxId"]) + "/snapshots", {}, {k: v for k, v in body.items() if k == "name"}
-    return "DELETE", "/templates/" + _id(path["snapshotId"]), {}, None
+        return "POST", "/sandboxes/" + _path_segment(body["sandboxId"]) + "/snapshots", {}, {k: v for k, v in body.items() if k == "name"}
+    return "DELETE", "/templates/" + _path_segment(path["snapshotId"]), {}, None
 
 
 def _snapshot(row, meta):

@@ -73,7 +73,7 @@ def _endpoint_url(endpoint: str) -> httpx.URL:
 
 def _path_segment(value: str) -> str:
     if not isinstance(value, str) or not value:
-        raise ValueError("POP path identifiers must be nonempty strings")
+        raise ValueError("Path identifiers must be nonempty strings")
     if value in (".", ".."):
         return "%2E" * len(value)
     return quote(value, safe="")

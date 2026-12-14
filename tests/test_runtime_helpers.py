@@ -67,6 +67,48 @@ def test_template_build_recipe_matches_fixed_upstream(tmp_path, async_mode):
         ours._to_config()
 
 
+@pytest.mark.parametrize("async_mode", [False, True])
+def test_copy_recipe_preserves_zero_mode(tmp_path, async_mode):
+    client = AgentSandbox(endpoint="https://sandbox.example.test")
+    template = client.AsyncTemplate if async_mode else client.Template
+    for name in ("a", "b"):
+        (tmp_path / name).write_text("content")
+    recipe = template(file_context_path=tmp_path).from_image("custom")
+    recipe.copy("a", "/app").copy(["a", "b"], "/app", mode=0)
+    recipe.copy_items([
+        {"src": "a", "dest": "/app", "mode": 0o640},
+        {"src": "a", "dest": "/app", "mode": 0, "user": "app"},
+        {"src": "a", "dest": "/app"},
+    ])
+    steps = json.loads(template.to_json(recipe))["steps"]
+    assert [step["args"] for step in steps] == [
+        ["a", "/app", "", ""],
+        ["a", "/app", "", "0000"],
+        ["b", "/app", "", "0000"],
+        ["a", "/app", "", "0640"],
+        ["a", "/app", "app", "0000"],
+        ["a", "/app", "", ""],
+    ]
+    assert steps[0]["filesHash"] == steps[1]["filesHash"] == steps[4]["filesHash"]
+
+
+@pytest.mark.parametrize("async_mode", [False, True])
+def test_recipe_tools_keep_custom_sources(async_mode):
+    client = AgentSandbox(endpoint="https://sandbox.example.test")
+    template = client.AsyncTemplate if async_mode else client.Template
+    for source, field in ((template().from_image, "fromImage"), (template().from_template, "fromTemplate")):
+        recipe = source("custom").add_mcp_server(["first", "second server"])
+        final = recipe.beta_dev_container_prebuild("/app x").beta_set_dev_container_start("/app x")
+        exported = json.loads(template.to_json(final))
+        assert exported[field] == "custom"
+        assert [step["args"] for step in exported["steps"]] == [
+            ["mcp-gateway pull first 'second server'", "root"],
+            ["devcontainer build --workspace-folder '/app x'", "root"],
+        ]
+        assert "sudo /prepare-exec.sh '/app x'" in exported["startCmd"]
+        assert exported["readyCmd"] == "[ -f /devcontainer.up ]"
+
+
 def test_secret_placeholders_and_token_declarations():
     from agent_sandbox_sdk import Secret
     from e2b.exceptions import InvalidArgumentException
@@ -139,14 +181,45 @@ def http_endpoint():
             thread.join()
 
 
-def bind(resource, origin):
+def receipt():
     meta = ApiMetadata(status_code=200, headers={})
     info = SandboxConnectionInfo(api_metadata=meta, state="running", on_timeout="kill", auto_resume=False,
                                  sandbox_id="instance", team_id="team", access_token="instance-only",
                                  domain="cn-hangzhou.e2b.fc.aliyuncs.com", traffic_access_token="traffic-only")
-    receipt = SandboxConnectionResult(api_metadata=meta, sandbox=info, code="OK", message="", request_id="test")
-    return resource(connection=receipt, envd_url=origin, envd_version="0.6.1",
-                    envd_direct_url="https://49983-instance." + info.domain)
+    return SandboxConnectionResult(api_metadata=meta, sandbox=info, code="OK", message="", request_id="test")
+
+
+def bind(resource, origin):
+    result = receipt()
+    return resource(connection=result, envd_url=origin, envd_version="0.6.1",
+                    envd_direct_url="https://49983-instance." + result.sandbox.domain)
+
+
+@pytest.mark.parametrize("asynchronous", [False, True])
+def test_metrics_use_team_gateway_without_envd(asynchronous, http_endpoint):
+    origin, calls = http_endpoint
+    client = AgentSandbox(endpoint=origin, sandbox_endpoint=origin, api_key="metrics-only", api_key_team_id="team")
+    resource = client.AsyncSandbox if asynchronous else client.Sandbox
+    handle = resource(connection=receipt(), envd_version="0.1.4")
+
+    def invoke(result):
+        return asyncio.run(result) if asynchronous else result
+
+    assert invoke(handle.get_metrics(debug=True)) == []
+    assert invoke(handle.get_metrics(debug=False))[0].cpu_count == 2
+    assert invoke(resource.get_metrics("a/b?c#d%20", debug=False))[0].cpu_count == 2
+    for segment in (".", "..", "%2E"):
+        assert invoke(resource.get_metrics(segment, debug=False))[0].cpu_count == 2
+    assert invoke(resource.get_metrics("..", debug=False, proxy=""))[0].cpu_count == 2
+    with pytest.raises(ValueError, match="nonempty"):
+        invoke(resource.get_metrics("", debug=False))
+    assert [path.geturl() for path, _ in calls] == [
+        "/sandboxes/instance/metrics", "/sandboxes/a%2Fb%3Fc%23d%2520/metrics",
+        "/sandboxes/%2E/metrics", "/sandboxes/%2E%2E/metrics",
+        "/sandboxes/%252E/metrics", "/sandboxes/%2E%2E/metrics",
+    ]
+    for _, headers in calls:
+        assert headers.get("X-API-Key") == "metrics-only" and "X-Access-Token" not in headers
 
 
 @pytest.mark.parametrize("asynchronous", [False, True])
