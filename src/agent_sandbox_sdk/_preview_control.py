@@ -19,6 +19,7 @@ from ._connection_options import active, http_options, send_control, send_contro
 from ._transport import PreviewUnsupportedError, _client_timeout, _endpoint_url, _headers, _path_segment, _result
 
 
+_REPLACEMENTS_HEADER = "fc.sandbox.network.header-value-replacements"
 _ACTIONS = {
     "CreateSandbox", "GetSandbox", "DeleteSandbox", "UpdateSandbox",
     "ListSandboxes", "PauseSandbox", "ConnectSandbox", "AllocateSandboxL4Endpoint", "AppendSandboxMounts",
@@ -38,7 +39,7 @@ def _sandbox_fields(data, meta, *, expected_id, team, connection=False, require_
             if data[spelling] != team:
                 raise CloudResponseContractError("$." + spelling, meta)
             result["teamId"] = data[spelling]
-    if not connection and (not isinstance(data.get("state"), str) or not data["state"]):
+    if not connection and not isinstance(data.get("state"), str):
         raise CloudResponseContractError("$.state", meta)
     for name in ("state", "startedAt", "endAt"):
         if data.get(name) is not None:
@@ -49,9 +50,10 @@ def _sandbox_fields(data, meta, *, expected_id, team, connection=False, require_
     elif not connection and template is not None:
         raise CloudResponseContractError("$.templateID", meta)
 
-    snapshot_id = data.get("snapshotID") or data.get("snapshotId")
-    if isinstance(snapshot_id, str) and snapshot_id:
-        result["snapshotId"] = snapshot_id
+    for key in ("snapshotID", "snapshotId"):
+        if isinstance(data.get(key), str):
+            result["snapshotId"] = data[key]
+            break
 
     metadata = data.get("metadata")
     if metadata is not None:
@@ -60,17 +62,15 @@ def _sandbox_fields(data, meta, *, expected_id, team, connection=False, require_
         result["metadata"] = dict(metadata)
 
     if data.get("cpuCount") is not None:
-        if type(data["cpuCount"]) is not int:
-            raise CloudResponseContractError("$.cpuCount", meta)
         result["cpu"] = data["cpuCount"]
     for old, new in (("memoryMB", "memorySize"), ("diskSizeMB", "diskSize")):
         if data.get(old) is None:
             continue
         size = data[old]
-        if type(size) is not int or size < 0:
+        if type(size) is not int:
             raise CloudResponseContractError("$." + old, meta)
         # The hosted gateway and POP report the same allocation in MB.
-        if size < 2**31:
+        if _int32(size):
             result[new] = size
 
     if not connection and "volumeMounts" in data:
@@ -148,8 +148,10 @@ def _oauth_rules(oauth, network):
     for entry in oauth.get("userFederation", []):
         # The gateway selects the provider at the actual business host/header.
         reference = "${fc.sandbox.identity.oauth.userFederation:" + entry["provider"] + "}"
-        if not any(reference in text for host, items in rules.items() if host != "@fc.sandbox.identity"
-                   for rule in items for text in rule.get("transform", {}).get("headers", {}).values()):
+        escaped = json.dumps(reference)[1:-1]
+        if not any(reference in text or (key == _REPLACEMENTS_HEADER and escaped in text)
+                   for host, items in rules.items() if host != "@fc.sandbox.identity"
+                   for rule in items for key, text in rule.get("transform", {}).get("headers", {}).items()):
             raise ValueError("user_federation requires the provider reference in a destination network rule")
     for field, suffix in (("userId", "userId"), ("jwt", "jwt"), ("authorizationState", "state"),
                           ("callbackUrl", "callbackUrl")):
@@ -185,6 +187,11 @@ def _create_body(body):
             metadata["fc.sandbox.network." + key] = json.dumps(body.pop(field), separators=(",", ":"))
     if "sandboxId" in body:
         metadata["fc.sandbox.id"] = body.pop("sandboxId")
+    if "network" in body:
+        network = _network(body["network"])
+        if "allow_internet_access" in network:
+            body["allow_internet_access"] = network.pop("allow_internet_access")
+        body["network"] = network
     if "managedIdentity" in body.get("iam", {}):
         identity = body["iam"].pop("managedIdentity")
         if not body["iam"]:
@@ -199,11 +206,6 @@ def _create_body(body):
                                                              if field in {"sessionPolicy", "roleDomains"} else value)
     if metadata:
         body["metadata"] = metadata
-    if "network" in body:
-        network = _network(body["network"])
-        if "allow_internet_access" in network:
-            body["allow_internet_access"] = network.pop("allow_internet_access")
-        body["network"] = network
     return body
 
 
@@ -214,7 +216,7 @@ def _network(values):
             transform = rule.get("transform", {})
             headers = transform.get("headers", {})
             if "headerValueReplacements" in transform:
-                headers["fc.sandbox.network.header-value-replacements"] = json.dumps(
+                headers[_REPLACEMENTS_HEADER] = json.dumps(
                     transform.pop("headerValueReplacements"), separators=(",", ":"))
             if "tlsSkipVerify" in transform:
                 headers["fc.sandbox.network.tls-skip-verify"] = "true" if transform.pop("tlsSkipVerify") else "false"
@@ -236,9 +238,12 @@ def _request(action, path, query, body):
             raise ValueError("invalid sandbox_id")
         suffix += "/" + _path_segment(sid)
     if action == "ListSandboxes":
+        if query.get("resourceTags") == []:
+            del query["resourceTags"]
         _only(action, query, {"nextToken", "state", "maxResults", "metadata", "order", "startedAfter"})
         params = {key: query[key] for key in ("order", "startedAfter") if key in query}
-        params["limit"] = query.get("maxResults", 20)
+        if "maxResults" in query:
+            params["limit"] = query["maxResults"]
         if "state" in query:
             params["state"] = ",".join(query["state"])
         if "metadata" in query:
@@ -303,7 +308,7 @@ class CurrentSandboxApi:
         domain = sandbox.domain
         if self.endpoint is None or not _header_text(domain) or not _INSTANCE_ID.fullmatch(sandbox.sandbox_id):
             return None
-        issued = _REGIONAL_DOMAIN.fullmatch(domain)
+        issued = _REGIONAL_DOMAIN.fullmatch(domain.lower())
         same_custom = (self._region is None and self.endpoint.scheme == "https" and self.endpoint.port is None
                        and self.endpoint.host == "api." + domain.lower())
         # A private gateway must not implicitly select a public instance route.

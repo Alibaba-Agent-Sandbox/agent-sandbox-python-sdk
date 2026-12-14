@@ -87,7 +87,7 @@ def norm(shape, field=None):
     # Keep wire structure. Only SDK dispatch needs a closed set of business values.
     result = {k: v for k, v in shape.items() if k not in (
         "nullable", "pattern", "minimum", "maximum", "maxLength", "maxItems",
-        "minItems", "uniqueItems", "minProperties",
+        "minItems", "uniqueItems", "minProperties", "maxProperties",
     )}
     if field != "path":
         result.pop("minLength", None)
@@ -400,6 +400,8 @@ def compile_sdk(contract):
     # combinations itself. Preserve even an empty rule or transform on the wire.
     original["HTTPHeaderRule"].pop("required")
     input_schemas = deepcopy(original)
+    # ListSandboxes distinguishes a key-only filter from an explicit empty value.
+    input_schemas["Tag"].pop("required")
     # Dispatch requires known actions on input. Preserve new actions on read.
     original["LifecycleOnTimeout"].pop("enum")
     # These optional response fields are readable if the hosted service supplies them.

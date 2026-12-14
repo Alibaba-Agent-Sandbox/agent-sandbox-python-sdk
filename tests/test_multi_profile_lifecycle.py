@@ -80,9 +80,10 @@ class Services:
             if query.get("resourceTags"):
                 rows = [v for v in rows if all({"tagKey": tag["key"], "tagValue": tag["value"]}
                                                 in v.get("resourceTags", ()) for tag in query["resourceTags"])]
-            page, token = self.page(rows, query.get("nextToken"), query["maxResults"])
+            limit = query.get("maxResults", 20)
+            page, token = self.page(rows, query.get("nextToken"), limit)
             return 200, {"x-acs-request-id": "sandbox-pop"}, {
-                "sandboxes": page, "maxResults": query["maxResults"], **({"nextToken": token} if token else {})}
+                "sandboxes": page, "maxResults": limit, **({"nextToken": token} if token else {})}
         validate_native_request(action, path, query, body)
         key = path.get("templateID") or (body["name"] if action == "CreateTemplate" else "")
         if action in ("CreateTemplate", "UpdateTemplate", "DeleteTemplate"):
@@ -126,7 +127,7 @@ class Services:
             return 200, meta, {**receipt, "templateID": key}
         assert action == "DeleteTemplate"
         del self.templates[key]
-        return 200, meta, {**receipt, "success": True, "httpStatusCode": 200}
+        return 200, meta, {"requestId": "req-fixture", "success": True, "httpStatusCode": 200}
 
     @staticmethod
     def page(rows, token, limit):
@@ -139,7 +140,7 @@ class Services:
         if req.url.path == "/v2/sandboxes":
             self.gateway_pages += 1
             rows, token = self.page(list(self.instances.values()), req.url.params.get("nextToken"),
-                                    int(req.url.params["limit"]))
+                                    int(req.url.params.get("limit", "20")))
             return httpx.Response(200, json=rows, headers={"x-next-token": token} if token else {})
         if req.url.path == "/sandboxes":
             data = json.loads(req.content)
@@ -271,6 +272,28 @@ def test_existing_name_is_unchanged_after_reconfiguring_sizes(cloud, monkeypatch
     assert after.template_id != before.template_id
 
 
+def test_template_list_preserves_drifted_physical_rows(cloud):
+    templates, _ = cloud.make_client()
+    tags = [{"tag_key": "business", "tag_value": "reports"}]
+    created = run(templates.create("reports", resource_tags=tags, **CREATE)).template
+    drifted = created.profiles[-1].template_id
+    row = cloud.templates[drifted]
+    row["runtimeConfig"]["cpu"] = 16
+    assert [(item.template_id, item.name) for item in items(templates.list(**AUTH))] == [
+        (created.template_id, "reports"), (drifted, row["name"])]
+    del row["runtimeConfig"]["cpu"]
+    for query in ({"prefix": "abx_reports_"}, {"resource_tags": tags}):
+        (item,) = items(templates.list(**query, **AUTH))
+        assert (item.template_id, item.name) == (drifted, row["name"])
+        assert len(item.resource_tags) == len(row["resourceTags"])
+    row["templateType"] = "system"
+    (item,) = items(templates.list(resource_tags=tags, **AUTH))
+    assert (item.template_id, item.template_type) == (drifted, "system")
+    row["teamID"] = "wrong"
+    with pytest.raises(CloudResponseContractError):
+        items(templates.list(**AUTH))
+
+
 def test_unselected_size_drift_does_not_block_an_instance(cloud):
     templates, sandboxes = cloud.make_client()
     created = run(templates.create("reports", **CREATE)).template
@@ -390,6 +413,8 @@ def test_native_sandbox_filter_consumes_one_service_page_per_call(cloud):
     assert sum(action == "ListSandboxes" for action, _ in cloud.reads) == 1
     selected, = run(pages.next_items())
     assert (selected.sandbox_id, selected.template_id, selected.template_name) == (sid, "t-1", "pages")
+    assert selected.extra_fields["templateID"] == "t-3"
+    assert selected.extra_fields["templateName"] == cloud.templates["t-3"]["name"]
     assert not pages.has_next and not pages.next_token and not cloud.gateway_pages
 
 
@@ -456,6 +481,7 @@ def test_create_list_get_select_update_delete(cloud):
     run(reader.update(chosen.template_id, runtime_config={"disk_size": 7168}, **AUTH))
     assert all(row["runtimeConfig"]["diskSize"] == 7168 for row in cloud.templates.values())
     deleted = run(reader.delete(chosen.template_id, **AUTH))
+    assert deleted.code is None and deleted.request_id == "req-fixture"
     assert deleted.extra_fields == {"success": True, "httpStatusCode": 200}
     assert len(deleted.api_metadata.template_writes) == len(default.profiles)
     assert not cloud.templates

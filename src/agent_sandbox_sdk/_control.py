@@ -436,9 +436,6 @@ def _arguments(client, action, arguments):
     options = {**_prepare(action, arguments), "request_timeout": timeout, "headers": headers}
     if action in ("CreateSandbox", "ConnectSandbox"):
         options["expected_envd_version"] = arguments.get("envd_version")
-    if action == "ListSandboxes" and options["query"].get("resourceTags") == []:
-        # An empty tag list leaves the existing Team-key list route unfiltered.
-        del options["query"]["resourceTags"]
     if action in ("UpdateTemplate", "DeleteTemplate"):
         if not isinstance(arguments["physical_only"], bool):
             raise TypeError("physical_only must be bool")

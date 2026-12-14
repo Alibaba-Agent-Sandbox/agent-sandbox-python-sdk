@@ -6,7 +6,6 @@ from e2b import LogEntryStart as LogEntryStart
 from e2b import ReadyCmd as ReadyCmd
 from e2b import SandboxMetrics as SandboxMetrics
 from e2b import WriteInfo as WriteInfo
-from e2b import default_build_logger as default_build_logger
 from e2b import get_signature as get_signature
 from e2b import wait_for_file as wait_for_file
 from e2b import wait_for_port as wait_for_port
@@ -23,6 +22,7 @@ from ._pagination import PaginationContractError as PaginationContractError
 from ._preview_keys import PreviewTeamKeyError as PreviewTeamKeyError
 from ._profile_operations import TemplateOperationError as TemplateOperationError
 from ._secret import Secret as Secret
+from ._template_build import default_build_logger as default_build_logger
 from ._transport import PreviewUnsupportedError as PreviewUnsupportedError
 from ._version import __version__ as __version__
 from .api_client import ApiClient as ApiClient

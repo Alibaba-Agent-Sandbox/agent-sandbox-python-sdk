@@ -1,10 +1,19 @@
-"""Carry a resolved template identity when resuming a named sandbox query."""
+"""Template prefix and named sandbox continuations."""
 import base64
 from binascii import Error as Base64Error
 import json
 
 
 _TOKEN_PREFIX = "asbx-name-v1."
+
+
+def _prefix_parts(token):
+    # A native cursor resumes the ordinary range. Only managed has a phase-start marker.
+    if token.startswith("tpl:managed:"):
+        return "managed", token.removeprefix("tpl:managed:")
+    if token.startswith("tpl:ordinary:") and token != "tpl:ordinary:":
+        return "ordinary", token.removeprefix("tpl:ordinary:")
+    return "ordinary", token
 
 
 def _cursor(team, name, anchor, token):

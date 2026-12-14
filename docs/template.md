@@ -37,6 +37,8 @@ print([{"template_id": t.template_id, "name": t.name} for t in items])
 [{'template_id': '<template-id-1>', 'name': '<template-name-1>'}, {'template_id': '<template-id-2>', 'name': '<template-name-2>'}]
 ```
 
+如果某一档的规格或标签信息不足以确认它所属的多规格模板，列表会按该档在云端的原名和 ID 单独显示。
+
 要查看以 `e2` 开头的模板及其构建状态，可遍历分页器。下例中的模板名已脱敏。
 
 ```python
@@ -60,7 +62,7 @@ while pages.has_next:
 | `team_id` | `str` | 必填 | 要查询普通模板和 Layer 的 Team ID。需要 `sandbox:ListTemplates` 权限 |
 | `prefix` | `str` | 非必填 | 按创建模板时填写的名称前缀筛选，区分大小写。省略或传 `""` 时保留符合其他条件的全部模板。手动翻页时沿用相同的前缀、标签和每页条数 |
 | `max_results` | `int` | 非必填 | 请求的每页物理模板数，省略时采用服务默认值。多规格模板按可见的默认档占一项，显示创建时的名称。合并后本页条数可能少于 `max_results`，也可能为空 |
-| `next_token` | `str / None` | 非必填 | 上一页的续页标记 |
+| `next_token` | `str / None` | 非必填 | 上一页的续页标记。按前缀查询时，可用普通模板的原生游标。`tpl:ordinary:` 和 `tpl:managed:` 开头的标记用于区分查询阶段，完整遍历时请原样沿用 SDK 返回的标记 |
 | `resource_tags` | `list[ListTemplatesResourceTagsItem]` | 非必填 | 标签筛选，例如 `[{"tag_key": "stage", "tag_value": "dev"}]`。多规格模板须各档均可见且都匹配。每项的 `tag_key`、`tag_value` 均非必填 |
 | `request_timeout` | `float / None` | 非必填 | 本次请求的超时秒数 |
 | `api_headers` | `dict[str, str] / None` | 非必填 | 附加请求头 |
@@ -1256,7 +1258,7 @@ False
 ## 打印模板构建日志
 
 
-`default_build_logger(min_level=None)` 返回本机回调，默认显示 `info` 及以上级别。级别从低到高依次为 `debug`、`info`、`warn`、`error`。每条普通日志提供时间、级别和消息，调用回调后显示在标准输出。
+`default_build_logger(min_level=None)` 返回本机回调，默认显示 `info` 及以上级别。未识别的级别按 `info` 展示，并在消息中保留原级别。自定义回调可直接读取原级别。级别从低到高依次为 `debug`、`info`、`warn`、`error`。每条普通日志提供时间、级别和消息，调用回调后显示在标准输出。
 
 ```python
 from datetime import datetime, timezone

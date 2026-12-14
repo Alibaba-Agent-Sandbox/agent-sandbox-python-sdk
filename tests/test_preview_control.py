@@ -2,7 +2,7 @@
 import asyncio
 import json
 from types import SimpleNamespace
-from unittest.mock import Mock
+from unittest.mock import AsyncMock, Mock
 
 import httpx
 import pytest
@@ -68,21 +68,35 @@ def test_private_pop_requires_an_explicit_gateway(endpoint):
 @pytest.mark.parametrize("asynchronous", [False, True], ids=["sync", "async"])
 @pytest.mark.parametrize("gateway,domain,bind", [
     ("cn-hangzhou-vpc.sandbox.aliyuncs.com", DOMAIN, False),
+    ("cn-hangzhou-vpc.sandbox.aliyuncs.com", DOMAIN.upper(), False),
+    ("cn-hangzhou-vpc.sandbox.aliyuncs.com", "CN-HANGZHOU-VPC.e2b.fc.aliyuncs.com", True),
+    ("cn-hangzhou-vpc.sandbox.aliyuncs.com", "CN-BEIJING-VPC.e2b.fc.aliyuncs.com", False),
     ("cn-hangzhou-vpc.sandbox.aliyuncs.com", "cn-hangzhou.sandbox.aliyuncs.com", False),
     ("cn-hangzhou-vpc.sandbox.aliyuncs.com", "cn-hangzhou-vpc.sandbox.aliyuncs.com", True),
     (DOMAIN, "cn-hangzhou-vpc.sandbox.aliyuncs.com", True),
     ("custom.example.test", "custom.example.test", True),
     ("CUSTOM.EXAMPLE.TEST:443", "custom.example.test", True),
     ("custom.example.test:8443", "custom.example.test", False),
+    ("custom.example.test:8443", "custom.example.test:8443", False),
 ])
 def test_private_gateway_does_not_bind_a_public_instance(wire, asynchronous, gateway, domain, bind):
-    cloud = client(endpoint="https://SANDBOX-VPC.CN-HANGZHOU.ALIYUNCS.COM:443/", sandbox_endpoint="https://api." + gateway)
+    address = {"domain": gateway} if ":" in gateway else {"sandbox_endpoint": "https://api." + gateway}
+    cloud = client(endpoint="https://SANDBOX-VPC.CN-HANGZHOU.ALIYUNCS.COM:443/", **address)
     sandboxes = cloud.AsyncSandbox if asynchronous else cloud.Sandbox
     wire.add(200, {**CONNECTED, "domain": domain})
     value = sandboxes.connect("owned", team_id=TEAM)
     sb = asyncio.run(value) if asynchronous else value
     assert sb.result.sandbox.domain == domain
     assert [request.url.host for request in wire.sent] == ["api." + gateway.split(":")[0].lower()]
+    assert wire.sent[0].url.port == httpx.URL("https://api." + gateway).port
+    if ":" in domain:
+        with pytest.raises(ValueError, match="different instance"):
+            sb.with_options(sandbox_url="https://49983-other." + domain)
+        shared = sb.with_options(sandbox_url="https://sandbox." + domain)
+        assert shared.envd_api_url == "https://sandbox." + domain
+        with pytest.raises(DataConnectionUnavailable):
+            _ = shared.envd_direct_url
+        assert sb.with_options(sandbox_url="https://49983-owned." + domain).envd_api_url == "https://49983-owned." + domain
     if bind:
         assert sb.envd_api_url == sb.envd_direct_url == "https://49983-owned." + domain
         assert sb.get_host(8080) == "8080-owned." + domain
@@ -151,8 +165,13 @@ def test_private_envd_and_file_origins_are_independent(wire, asynchronous):
     assert files.envd_direct_url == direct
     with pytest.raises(DataConnectionUnavailable):
         _ = files.envd_api_url
+    with pytest.raises(DataConnectionUnavailable):
+        _ = files.commands
     both = create(envd_url=shared, envd_direct_url=direct)
-    assert both.download_url("/demo").startswith(direct + "/files?")
+    for sign in ("download_url", "upload_url"):
+        link = getattr(files, sign)("/demo")
+        assert link == getattr(both, sign)("/demo")
+        assert link.startswith(direct + "/files?") and "signature=" in link
     for handle in (sb, files, both):
         with pytest.raises(DataConnectionUnavailable):
             handle.get_host(8080)
@@ -169,6 +188,41 @@ def test_private_envd_and_file_origins_are_independent(wire, asynchronous):
         assert error.request_id == "created" and error.status_code == 201
         assert url not in str(error) and "contract" not in str(error)
     assert len(wire.sent) == 7
+
+
+@pytest.mark.parametrize("asynchronous", [False, True], ids=["sync", "async"])
+def test_shared_sandbox_url_routes_envd_without_inventing_a_direct_url(wire, monkeypatch, asynchronous):
+    private = "cn-hangzhou-vpc.e2b.fc.aliyuncs.com"
+    shared, direct = "https://sandbox." + private, "https://49983-owned." + private
+    cloud = client(sandbox_endpoint="https://api." + private, sandbox_url=shared)
+    service = cloud.AsyncSandbox if asynchronous else cloud.Sandbox
+
+    def create(override):
+        wire.add(201, CONNECTED)
+        call = service.create("base", team_id=TEAM, envd_direct_url=override)
+        return asyncio.run(call) if asynchronous else call
+
+    with pytest.raises(CloudResponseContractError, match="instance-specific"):
+        create(shared)
+    assert create(direct).envd_direct_url == direct
+    sb = create(None)
+    assert sb.envd_api_url == shared
+    with pytest.raises(DataConnectionUnavailable):
+        _ = sb.envd_direct_url
+    with pytest.raises(DataConnectionUnavailable):
+        sb.download_url("/demo")
+    with pytest.raises(DataConnectionUnavailable):
+        sb.get_host(8080)
+
+    send = (AsyncMock if asynchronous else Mock)(side_effect=lambda request, **kw: httpx.Response(204, request=request))
+    monkeypatch.setattr(httpx.AsyncClient if asynchronous else httpx.Client, "send", send)
+    assert asyncio.run(sb.is_running()) if asynchronous else sb.is_running()
+    send.assert_called_once()
+    request = send.call_args.args[0]
+    assert str(request.url) == shared + "/health"
+    assert request.headers["x-access-token"] == CONNECTED["envdAccessToken"]
+    assert request.headers["e2b-sandbox-id"] == "owned" and "x-api-key" not in request.headers
+    assert len(wire.sent) == 3
 
 
 @pytest.mark.parametrize("asynchronous", [False, True], ids=["sync", "async"])
@@ -505,7 +559,7 @@ def test_current_receipt_projects_the_canonical_fields(wire, asynchronous):
         pages = resource.list(team_id=TEAM, next_token=None)
         wire.add(200, [row])
         (listed,) = await run(pages.next_items())
-        assert wire.sent[-1].url.params["limit"] == "20"
+        assert "limit" not in wire.sent[-1].url.params
         assert "state" not in wire.sent[-1].url.params
         assert "nextToken" not in wire.sent[-1].url.params
         assert pages.last_result.max_results is UNSET
@@ -998,3 +1052,81 @@ def test_opaque_control_id_is_not_used_to_synthesize_dns(wire, asynchronous):
     wire.add(204)
     take(sandbox.kill(error.sandbox_id, team_id=TEAM))
     assert wire.sent[-1].url.raw_path == b"/sandboxes/instance.with%2Fslash"
+
+
+@pytest.mark.parametrize("asynchronous", [False, True])
+@pytest.mark.parametrize("updating", [False, True])
+def test_service_decides_network_header_count(wire, asynchronous, updating):
+    resource = client().AsyncSandbox if asynchronous else client().Sandbox
+    headers = {f"X-Test-{i}": str(i) for i in range(21)}
+    network = {"rules": {"example.test": [{"transform": {"headers": headers}}]}}
+    wire.add(400, {"code": "InvalidInput"}, **{"X-Request-Id": "header-count"})
+    with pytest.raises(CloudApiError) as rejected:
+        if updating:
+            result = resource.update("owned", team_id=TEAM, network=network)
+        else:
+            result = resource.create("base", team_id=TEAM, network=network)
+        if asynchronous:
+            asyncio.run(result)
+    request, = wire.sent
+    body = json.loads(request.content)
+    assert (body if updating else body["network"]) == network
+    error = rejected.value
+    assert (error.status_code, error.code, error.request_id) == (400, "InvalidInput", "header-count")
+
+
+@pytest.mark.parametrize("asynchronous", [False, True])
+def test_gateway_preserves_instance_values(wire, asynchronous):
+    resource = client().AsyncSandbox if asynchronous else client().Sandbox
+
+    def take(value):
+        return asyncio.run(value) if asynchronous else value
+
+    wire.add(201, {**CONNECTED, "cpuCount": 1.5})
+    handle = take(resource.create("base", team_id=TEAM))
+    assert handle.result.sandbox.cpu == 1.5
+    wire.add(200, {**CONNECTED, "cpuCount": 1.0})
+    assert take(resource.connect("owned", team_id=TEAM)).result.sandbox.cpu == 1
+    detail = {"sandboxID": "owned", "state": "", "snapshotID": ""}
+    wire.add(200, {**detail, "cpuCount": 0.5, "memoryMB": 2**31, "diskSizeMB": -(2**31)-1})
+    info = take(handle.get_info())
+    assert (info.state, info.snapshot_id) == ("", "")
+    assert info.cpu == 0.5 and info.memory_size is info.disk_size is UNSET
+    assert (info.extra_fields["memoryMB"], info.extra_fields["diskSizeMB"]) == (2**31, -(2**31)-1)
+    wire.add(200, [{**detail, "cpuCount": 2.75, "memoryMB": -1, "diskSizeMB": -(2**31)}])
+    item, = take(resource.list(team_id=TEAM).next_items())
+    assert (item.state, item.snapshot_id) == ("", "")
+    assert (item.cpu, item.memory_size, item.disk_size) == (2.75, -1, -(2**31))
+    for invalid in (True, "1.5"):
+        wire.add(200, {**detail, "cpuCount": invalid}, **{"X-Request-Id": "bad-cpu"})
+        with pytest.raises(CloudResponseContractError) as rejected:
+            take(handle.get_info())
+        assert rejected.value.request_id == "bad-cpu"
+
+
+@pytest.mark.parametrize("asynchronous", [False, True])
+def test_delegated_provider_in_replacements_and_metadata_priority(wire, asynchronous):
+    resource = client().AsyncSandbox if asynchronous else client().Sandbox
+    raw = {"fc.sandbox.id": "raw-id", "fc.sandbox.identity.name": "raw-name", "fc.sandbox.custom": "keep"}
+    rows = [{"placeholder": "REF", "value": "${fc.sandbox.identity.oauth.userFederation:委托&external}"}]
+    rules = {"service.example": [{"transform": {"header_value_replacements": rows}}]}
+
+    def create(**oauth):
+        call = resource.create("base", team_id=TEAM, sandbox_id="owned", metadata=raw, network={"rules": rules},
+                               iam={"managed_identity": {"name": "configured", "oauth": oauth}})
+        return asyncio.run(call) if asynchronous else call
+
+    with pytest.raises(ValueError, match="provider reference"):
+        create(user_federation=[{"provider": "missing"}])
+    with pytest.raises(ValueError, match="duplicate OAuth"):
+        create(m2m=[{"provider": "same"}, {"provider": "same"}])
+    assert not wire.sent
+    wire.add(201, CONNECTED)
+    create(user_federation=[{"provider": "委托&external"}], jwt="fixture")
+    body = json.loads(wire.sent[0].content)
+    assert body["metadata"] == {"fc.sandbox.id": "owned", "fc.sandbox.identity.name": "configured",
+                                "fc.sandbox.custom": "keep"}
+    routed = body["network"]["rules"]
+    headers = routed["service.example"][0]["transform"]["headers"]
+    assert json.loads(headers["fc.sandbox.network.header-value-replacements"]) == rows
+    assert routed["@fc.sandbox.identity"][0]["transform"]["headers"]["fc.sandbox.identity.oauth.userFederation.jwt"] == "fixture"

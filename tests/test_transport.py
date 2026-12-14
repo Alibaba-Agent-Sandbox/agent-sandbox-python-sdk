@@ -204,6 +204,19 @@ def test_template_prefix_and_native_cursors_reach_signed_pop_requests(listener, 
         check_signature(captures[-1])
     assert len(captures) == 4
 
+    for token in ("", "raw:+/=", "tpl:ordinary:", native_cursor):
+        pages = resource.list(team_id="t", prefix=prefix, next_token=token)
+        replies.append((200, {"x-acs-request-id": "native"}, json.dumps({"templates": [], "nextToken": native_cursor}).encode()))
+        if token == native_cursor:
+            with pytest.raises(PaginationContractError, match="cursor") as failure:
+                read()
+            assert failure.value.request_id == "native"
+        else:
+            assert read() == [] and pages.next_token == "tpl:ordinary:" + native_cursor
+        assert parse_qs(urlsplit(captures[-1][1]).query, keep_blank_values=True) == {
+            "teamID": ["t"], "prefix": [prefix], "nextToken": [token]}
+        check_signature(captures[-1])
+
 
 @pytest.mark.parametrize("use_async", [False, True], ids=["sync", "async"])
 @pytest.mark.parametrize("filters", [{}, {"prefix": ""}], ids=["omitted", "empty"])
@@ -231,11 +244,15 @@ def test_empty_service_cursor_ends_the_original_page(listener, use_async, resour
         replies.append((200, {}, b'{"templates":[],"nextToken":""}'))
     else:
         replies.append((200, {"X-Next-Token": ""}, b'[]'))
-    pager = getattr(client, ("Async" if use_async else "") + resource).list(team_id="t", next_token="")
+    filters = {"resource_tags": []} if resource == "Sandbox" else {}
+    pager = getattr(client, ("Async" if use_async else "") + resource).list(team_id="t", next_token="", **filters)
     assert (asyncio.run(pager.next_items()) if use_async else pager.next_items()) == []
     assert pager.last_result.next_token == "" and pager.next_token is None and not pager.has_next
     assert len(captures) == 1
-    assert parse_qs(urlsplit(captures[0][1]).query, keep_blank_values=True)["nextToken"] == [""]
+    query = parse_qs(urlsplit(captures[0][1]).query, keep_blank_values=True)
+    assert query["nextToken"] == [""]
+    if resource == "Sandbox":
+        assert urlsplit(captures[0][1]).path == "/v2/sandboxes" and query == {"nextToken": [""]}
 
 
 @pytest.mark.parametrize("use_async", [False, True], ids=["sync", "async"])
@@ -457,6 +474,35 @@ def test_uri_credential_failure_protects_diagnostics(listener, caplog, capfd, mo
 
 
 @pytest.mark.parametrize("use_async", [False, True], ids=["sync", "async"])
+@pytest.mark.parametrize("tag, expected, status", [
+    ({"tag_key": "owner"}, {"key": "owner"}, 200),
+    ({"tag_key": "owner", "tag_value": ""}, {"key": "owner", "value": ""}, 200),
+    ({"tag_value": "team"}, {"value": "team"}, 400),
+    ({}, {}, 400),
+])
+def test_sandbox_tag_filter_preserves_omissions(listener, use_async, tag, expected, status):
+    endpoint, replies, captured = listener
+    client = AgentSandbox(endpoint=endpoint, credential=credential())
+    sandbox = client.AsyncSandbox if use_async else client.Sandbox
+    payload = {"sandboxes": []} if status == 200 else {"code": "InvalidParameter", "message": "missing key"}
+    replies.append((status, {"x-acs-request-id": "tag-filter"}, json.dumps(payload).encode()))
+    pages = sandbox.list(team_id="t", resource_tags=[tag])
+
+    def read():
+        return asyncio.run(pages.next_items()) if use_async else pages.next_items()
+
+    if status == 200:
+        assert read() == [] and pages.last_metadata.request_id == "tag-filter"
+    else:
+        with pytest.raises(CloudApiError) as caught:
+            read()
+        assert (caught.value.status_code, caught.value.code, caught.value.request_id) == (400, "InvalidParameter", "tag-filter")
+    (_, path, headers, _), = captured
+    assert headers["x-acs-action"] == "ListSandboxes"
+    assert json.loads(parse_qs(urlsplit(path).query)["resourceTags"][0]) == [expected]
+
+
+@pytest.mark.parametrize("use_async", [False, True], ids=["sync", "async"])
 def test_native_sandbox_name_and_tag_requests_are_signed_and_scoped(listener, use_async):
     endpoint, replies, captured = listener
     cloud = AgentSandbox(endpoint=endpoint, credential=credential())
@@ -530,7 +576,7 @@ def test_combined_template_filters_use_only_native_sandbox_pages(listener, async
         return asyncio.run(page.next_items()) if async_mode else page.next_items()
 
     first, following = "asbx-name-v1.initial/+", "asbx-name-v1.next/="
-    req = dict(team_id="team", template_id="Id-1", template_name="App Test", next_token=first)
+    req = dict(team_id="team", template_id="Id-1", template_name="App Test", next_token=first, resource_tags=[])
     page = sandbox.list(**req)
     for index, token in enumerate((first, following)):
         body = {"sandboxes": [{"teamID": "team", "sandboxID": "s", "templateID": "returned",
@@ -541,7 +587,7 @@ def test_combined_template_filters_use_only_native_sandbox_pages(listener, async
         assert len(calls) == index + 1 and calls[-1][2]["x-acs-action"] == "ListSandboxes"
         assert parse_qs(urlsplit(calls[-1][1]).query, keep_blank_values=True) == {
             "teamID": ["team"], "templateID": ["Id-1"], "templateName": ["App Test"],
-            "nextToken": [token], "maxResults": ["20"]}
+            "nextToken": [token], "resourceTags": ["[]"]}
         assert page.query == req and page.last_metadata.request_id == f"page-{index}"
         assert (item.template_id, item.template_name, item.snapshot_id) == ("returned", "APP TEST", "snap")
         assert page.next_token == (following if index == 0 else None)
@@ -554,7 +600,7 @@ def test_combined_template_filters_use_only_native_sandbox_pages(listener, async
         assert failure.value.request_id == "refused"
         assert calls[-1][2]["x-acs-action"] == "ListSandboxes"
         assert parse_qs(urlsplit(calls[-1][1]).query, keep_blank_values=True) == {
-            "teamID": ["team"], wire: [""], "state": [""], "maxResults": ["20"]}
+            "teamID": ["team"], wire: [""], "state": [""]}
 
 
 @pytest.mark.parametrize("async_mode", [False, True])
@@ -741,6 +787,11 @@ def test_template_alias_tags_and_build_reads(listener, async_mode):
     assert (result.template_id, result.build_id, result.status, result.log_entries, result.logs, result.reason,
             result.extra_fields, result.api_metadata.request_id) == ("t", "b", "ready", [{"custom": 1}], [], None,
                                                                        {"extra": False}, "this-read")
+    reply(200, {**body, "status": ""})
+    assert call(family.get_build_status, "t", "b").status == ""
+    reply(200, {**body, "status": None})
+    with pytest.raises(CloudResponseContractError):
+        call(family.get_build_status, "t", "b")
     reply(200, {key: body[key] for key in ("templateID", "buildID", "status")})
     with pytest.raises(CloudResponseContractError) as missing_logs:
         call(family.get_build_status, "t", "b")
@@ -852,14 +903,14 @@ def test_template_build_routes(listener, async_mode):
     # A foreground build reads through the terminal page until its entries are exhausted.
     reply(202,"r2",reserved)
     reply(202,"t2",None)
-    reply(200,"waiting",poll("waiting", [record]))
+    reply(200,"waiting",poll("waiting", [{**record, "level": "notice"}]))
     reply(200,"ready",poll("ready", [record]))
     reply(200,"tail",poll("ready", []))
     logs.clear()
     done = call(resource.build, recipe, alias="fallback", min_free_disk_mb=1536, on_build_logs=logs.append)
     assert (done.name,done.api_metadata.request_id,done.request_metadata.request_id)==("fallback","t2","r2")
     assert [parse_qs(urlsplit(item[1]).query)["logsOffset"] for item in calls[-3:]] == [["0"],["1"],["2"]]
-    assert [entry.message for entry in logs].count("one log") == 2
+    assert [entry.level for entry in logs if entry.message == "one log"] == ["notice", "info"]
     assert logs[0].message == "Build started" and logs[-1].message == "Build finished"
     assert json.loads(calls[2][-1]) == {"name":"fallback","minFreeDiskMb":1536} and json.loads(calls[3][-1])["force"] is False
     reply(202, "reserved-error", reserved)

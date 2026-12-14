@@ -17,6 +17,7 @@ from e2b.connection_config import READ_TIMEOUT
 from e2b.envd import client_async as async_rpc
 from e2b.envd import client_sync as sync_rpc
 from e2b.envd.versions import ENVD_OCTET_STREAM_UPLOAD
+from e2b.sandbox.main import SandboxBase
 from e2b.sandbox_async.commands.command import Commands as AsyncCommands
 from e2b.sandbox_async.commands.pty import Pty as AsyncPty
 from e2b.sandbox_async.filesystem.filesystem import Filesystem as AsyncFilesystem
@@ -93,13 +94,15 @@ class _RouteConflict(ValueError):
     """A configured data address conflicts with the receipt. Never include the URL."""
 
 
-def _check_routing(origin: Optional[str], direct: Optional[str], sandbox_id: str, domain: str) -> bool:
+def _check_routing(origin: Optional[str], direct: Optional[str], sandbox_id: str, domain: str,
+                   *, inherited_direct: bool) -> tuple[bool, Optional[str]]:
     """Recognize E2B port routes while permitting an explicitly trusted custom gateway."""
     if not _header_text(sandbox_id):
-        return False
+        return False, direct
     expected = f"{ConnectionConfig.envd_port}-{sandbox_id.lower()}"
     domain = domain.lower().rstrip(".")
-    issued_domain = _REGIONAL_DOMAIN.fullmatch(domain)
+    host = domain.partition(":")[0].rstrip(".")
+    issued_domain = _REGIONAL_DOMAIN.fullmatch(host)
     region = issued_domain[1].removesuffix("-vpc") if issued_domain else None
     matched = False
     for name, url in (("envd_url", origin), ("envd_direct_url", direct)):
@@ -112,7 +115,7 @@ def _check_routing(origin: Optional[str], direct: Optional[str], sandbox_id: str
             if region and region != location:
                 raise _RouteConflict(f"{name} identifies a different region")
             region = location
-        if not suffix or (suffix != domain and not regional):
+        if not suffix or (suffix != host and not regional):
             continue
         if label == expected:
             matched = matched or suffix == domain
@@ -121,8 +124,10 @@ def _check_routing(origin: Optional[str], direct: Optional[str], sandbox_id: str
         elif name == "envd_direct_url" and label == "sandbox":
             # Signed files are consumed by external clients without the
             # sandbox routing headers. A shared E2B gateway cannot route them.
-            raise _RouteConflict("envd_direct_url requires an instance-specific file origin")
-    return matched
+            if not inherited_direct:
+                raise _RouteConflict("envd_direct_url requires an instance-specific file origin")
+            direct = None
+    return matched, direct
 
 
 class _DataConfig(ConnectionConfig):
@@ -311,7 +316,10 @@ class _DataMethods(Generic[_Native]):
         if not isinstance(sandbox_id, str) or not sandbox_id or (control_team_id is None and not _INSTANCE_ID.fullmatch(sandbox_id)):
             raise ValueError("connection contains an invalid sandbox_id")
         domain = sandbox.domain if _header_text(sandbox.domain) else ""
-        matched = _check_routing(origin, direct, sandbox_id, domain)
+        matched, direct = _check_routing(
+            origin, direct, sandbox_id, domain,
+            inherited_direct=bool(settings.sandbox_url and not settings.envd_direct_url),
+        )
         # Only an offline receipt needs to establish its route from the supplied origins.
         if port_route_confirmed is None:
             port_route_confirmed = matched
@@ -403,12 +411,24 @@ class _DataMethods(Generic[_Native]):
     def _native(self) -> _Native:
         return self._binding.require_native()
 
-    def _file_client(self) -> _Native:
+    def _file_client(self) -> SandboxBase:
         binding = self._binding
-        if binding.direct_url is None or binding.native is None:
-            missing = binding.missing + (("envd_direct_url",) if binding.direct_url is None else ())
-            raise DataConnectionUnavailable(binding.sandbox.sandbox_id, missing)
-        return binding.native
+        direct = binding.direct_url
+        if direct is None:
+            raise DataConnectionUnavailable(self.sandbox_id, ("envd_direct_url",))
+        if binding.native is not None:
+            return binding.native
+        missing = tuple(key for key in binding.missing if key != "envd_url")
+        if missing:
+            raise DataConnectionUnavailable(self.sandbox_id, missing)
+        # SandboxBase signs locally without creating command or filesystem clients.
+        token = binding.sandbox.access_token
+        return SandboxBase(
+            sandbox_id=self.sandbox_id, sandbox_domain=self.sandbox_domain,
+            envd_version=binding.version, envd_access_token=token if _header_text(token) else None,
+            connection_config=_DataConfig(origin=direct, direct=direct, domain=urlsplit(direct).hostname,
+                                          headers={}, options=binding.options),
+        )
 
     def download_url(
         self, path: str, user: Optional[str] = None, use_signature_expiration: Optional[int] = None

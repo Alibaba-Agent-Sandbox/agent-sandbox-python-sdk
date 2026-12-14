@@ -48,7 +48,7 @@ def test_regeneration_requires_reviewed_catalog_bytes(tmp_path):
 def test_business_limits_stay_out_of_generated_validators(monkeypatch):
     monkeypatch.syspath_prepend(str(SCRIPTS))
     project = import_module("generate_control_sdk").norm
-    shape = {"type": "object", "properties": {
+    shape = {"type": "object", "minProperties": 1, "maxProperties": 20, "properties": {
         "plan": {"type": "string", "enum": ["std"], "pattern": "^std$", "minLength": 1, "maxLength": 3},
         "sizes": {"type": "array", "minItems": 1, "maxItems": 2, "uniqueItems": True,
                   "items": {"type": "integer", "minimum": 1, "maximum": 10}},

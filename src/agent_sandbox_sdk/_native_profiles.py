@@ -13,6 +13,7 @@ from ._common import UNSET
 from ._control import CloudApiError, CloudResponseContractError, validate_native_request
 from ._model_base import TemplateWriteReceipt
 from ._profile_operations import TemplateOperationError, _DeadlineExceeded, _profile, _run_sync, _was_rejected
+from ._template_cursor import _prefix_parts
 from ._template_sizes import Size, check_fixed_size, cpu_count, looks_managed, memory_mb, physical_names, profile_sizes, selected_size
 from ._transport import _CredentialLookupFailed, _MissingSigningCredential
 
@@ -122,7 +123,7 @@ async def _pages(ctx, query):
         request["query"]["nextToken"] = token
 
 
-async def _members(ctx, family, anchor, *, check_missing=False, selected_names=None):
+async def _members(ctx, family, anchor, *, check_missing=False, selected_names=None, display_only=False):
     rows = {anchor.name: anchor}
     if len(family.sizes) == 1:
         return rows, set()
@@ -144,7 +145,15 @@ async def _members(ctx, family, anchor, *, check_missing=False, selected_names=N
                     if inspect_names and item.name in family.names:
                         conflicts.add(item.name)
                     continue
-                if _marked(item, f"$.templates[{index}]") != family or item.team_id != ctx.team:
+                try:
+                    member = _marked(item, f"$.templates[{index}]")
+                except CloudResponseContractError:
+                    if display_only:
+                        continue
+                    raise
+                if display_only and member != family:
+                    continue
+                if member != family or item.team_id != ctx.team:
                     raise ValueError("template profile membership is inconsistent")
                 previous = rows.setdefault(item.name, item)
                 if previous.template_id != item.template_id:
@@ -302,13 +311,13 @@ async def _template(ctx, action, options):
         options = {**options, "body": body}
     template_id = options["path"]["templateId"]
     if options.get("physical_only"):
-        return await ctx.write(action, template_id, options["body"], verify_delete=False)
+        return await ctx.write(action, template_id, options["body"])
     anchor = await ctx.native("GetTemplate", ctx.options(template_id=template_id))
     family = _marked(anchor.template)
     if family is None:
         if action == "GetTemplate":
             return anchor
-        return await ctx.write(action, template_id, options["body"], verify_delete=False)
+        return await ctx.write(action, template_id, options["body"])
     detail, members = await _details(ctx, family, anchor, action=action)
     if action == "GetTemplate":
         return detail
@@ -364,18 +373,13 @@ def _matches_user_tags(row, filters):
 
 def _template_prefix_query(query, prefix):
     # Ordinary names and managed cloud names use separate native prefix queries.
-    token = query.pop("nextToken", None)
-    phase = "ordinary"
+    phase, token = _prefix_parts(query.get("nextToken") or "")
     if token:
-        parts = token.split(":", 2)
-        if (len(parts) != 3 or parts[0] != "tpl" or parts[1] not in {"ordinary", "managed"}
-                or (parts[1] == "ordinary" and not parts[2])):
-            raise ValueError("use a next_token returned by the template query with the same prefix")
-        _, phase, native_token = parts
-        if native_token:
-            query["nextToken"] = native_token
+        query["nextToken"] = token
     if phase == "managed":
         query["prefix"] = "abx_" + prefix
+        if not token:
+            del query["nextToken"]
     return phase
 
 
@@ -391,8 +395,12 @@ async def _list_templates(ctx, options):
         elif phase == "ordinary":
             token = "tpl:managed:"
     accepted = []
-    for index, item in enumerate(page.templates):
-        family = _marked(item, f"$.templates[{index}]")
+    for item in page.templates:
+        try:
+            family = _marked(item)
+        except CloudResponseContractError:
+            # The POP row is valid even if it can no longer be grouped.
+            family = None
         if phase:
             source, name = ("ordinary", item.name) if family is None else ("managed", family.name)
             if source != phase or not isinstance(name, str) or not name.startswith(prefix):
@@ -403,7 +411,7 @@ async def _list_templates(ctx, options):
         if item.name != family.names[0]:
             continue
         if requested := query.get("resourceTags"):
-            rows, _ = await _members(ctx, family, item)
+            rows, _ = await _members(ctx, family, item, display_only=True)
             if len(rows) != len(family.sizes) or not all(_matches_user_tags(row, requested) for row in rows.values()):
                 continue
         accepted.append(_public(item, family))

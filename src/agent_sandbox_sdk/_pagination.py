@@ -10,6 +10,7 @@ from typing import Dict, Generic, List, Optional, TypeVar
 from e2b import SandboxException
 
 from ._common import UNSET
+from ._template_cursor import _prefix_parts
 from ._transport import _headers
 
 
@@ -39,7 +40,14 @@ class _PageState(Generic[ItemT, PageT]):
         token = arguments.get("next_token", UNSET)
         self.next_token = None if token is UNSET else token
         if self.next_token is not None:
-            self._seen.add(self.next_token)
+            if items == "templates" and self._query.get("prefix") and token:
+                phase, cursor = _prefix_parts(token)
+                token = f"tpl:{phase}:{cursor}"
+            self._seen.add(token)
+        elif "page_number" in self._query:
+            number = self._query["page_number"]
+            # Only Team and API key pages expose their numbers as decimal cursors.
+            self._seen.add(str(number) if items in ("teams", "api_keys") else number)
         self.last_result = UNSET
         self.last_metadata = UNSET
         self.pagination_error = None
@@ -92,9 +100,9 @@ class _PageState(Generic[ItemT, PageT]):
                 number, size, total = result.page_number, result.page_size, result.total
                 numeric = all(type(x) is int for x in (number, size, total))
                 if numeric and number > 0 and size > 0 and number * size < total:
-                    expected = self._arguments.get("page_number", UNSET)
-                    if number != (1 if expected is UNSET else expected):
-                        self._fail("The service returned an unexpected domain page number")
+                    if number + 1 in self._seen:
+                        self._fail("The service returned a previously used domain page")
+                    self._seen.add(number + 1)
                     self._arguments.update(page_number=number + 1, page_size=size, next_token=UNSET)
                     self.next_token = None
                     return items
@@ -108,7 +116,7 @@ class _PageState(Generic[ItemT, PageT]):
             self._seen.add(token)
             self.next_token = token
             self._arguments["next_token"] = token
-            if self._items in ("teams", "api_keys"):
+            if self._items in ("teams", "api_keys", "custom_domains"):
                 self._arguments["page_number"] = UNSET
         return items
 

@@ -116,6 +116,13 @@ def test_quota_memory_conversion_keeps_unlimited_distinct(session):
     assert [call[3]["memoryGB"] for call in wire.calls] == [-1, -2]
 
 
+def test_quota_preserves_signed_service_values(session):
+    quota, _ = session("Quota", response({"quota": {"tagValue": "team", "memoryGB": -2},
+                                          "usage": {"memoryGB": -0.5}}))
+    result = run(quota.get_info(team_id="team"))
+    assert (result.quota.memory_size, result.usage.memory_size) == (-2048, -512)
+
+
 def test_quota_translates_exact_units_and_never_substitutes_usage(session):
     quota, wire = session("Quota", response({"quota": {"tagValue": "team", "cpuCores": 2, "memoryGB": 3}}),
                           response({"quota": {"tagValue": "team"}, "usage": {"cpuCores": 0.125, "memoryGB": 1.5,
@@ -179,12 +186,32 @@ def test_incomplete_resource_receipt_cannot_claim_a_successful_identity(session,
         run(service.create(**options))
 
 
-@pytest.mark.parametrize("total,count", [(0, 1), (5, 6), (40, 21)])
-def test_numbered_paginator_rejects_contradictory_totals(session, total, count):
-    service, _ = session("Team", response({"teams": [{"teamID": str(i)} for i in range(count)],
-                                         "pageNumber": 1, "pageSize": 20, "total": total}))
-    with pytest.raises(CloudResponseContractError, match="pagination"):
-        run(service.list().next_items())
+@pytest.mark.parametrize("family,field", [("Team", "teams"), ("ApiKey", "apiKeys")])
+@pytest.mark.parametrize("requested,number,total,count", [(8, 2, 22, 2), (1, 1, 0, 1), (1, 1, 5, 6), (1, 1, 40, 21)])
+def test_numbered_paginator_preserves_rows_and_uses_returned_page(session, family, field, requested, number, total, count):
+    rows = [{"teamID": str(i)} if family == "Team" else {"teamID": "t", "apiKeyID": str(i)} for i in range(count)]
+    payload = {field: rows, "pageNumber": number, "pageSize": 20, "total": total}
+    service, _ = session(family, response(payload), response(payload))
+    pages = service.list(page_number=requested)
+    assert len(run(pages.next_items())) == count
+    assert pages.last_metadata.envelope_fields["pageNumber"] == number
+    if total == 40:
+        assert pages.next_token == "2"
+        with pytest.raises(PaginationContractError, match="previously used cursor"):
+            run(pages.next_items())
+    else:
+        assert not pages.has_next and pages.next_token is None
+
+
+@pytest.mark.parametrize("family,field", [("Team", "teams"), ("ApiKey", "apiKeys")])
+@pytest.mark.parametrize("start", [{"page_number": 2}, {"next_token": "2"}])
+def test_numbered_repeated_start_stops_on_first_reply(session, family, field, start):
+    service, wire = session(family, response({field: [], "pageNumber": 1, "pageSize": 1, "total": 2}))
+    pages = service.list(**start)
+    with pytest.raises(PaginationContractError) as caught:
+        run(pages.next_items())
+    assert not pages.has_next and caught.value.last_result is pages.last_result
+    assert [call[2] for call in wire.calls] == [{"pageNumber": 2}]
 
 
 def test_numbered_pages_use_the_page_size_returned_by_the_service(session):
@@ -630,14 +657,17 @@ def test_physical_template_requests_and_sparse_first_generation_receipts(session
     assert listing.last_result.max_results is UNSET and "maxResults" not in wire.calls[-1][2]
 
 
-def test_template_list_reports_corrupt_group_tags_at_the_returned_item(session):
-    broken = native_template(name="abx_owned_1_2048_d",
+def test_template_list_keeps_physical_rows_with_incomplete_profile_tags(session):
+    broken = native_template("tagged", name="abx_owned_1_2048_d",
                              resourceTags=[{"tagKey": "abx-profile-set", "tagValue": "a" * 32}])
-    templates, _ = session("Template", response({"templates": [native_template(), broken]}))
+    templates, _ = session("Template", response({"templates": [native_template("plain"), broken]}), response(broken))
     pages = templates.list(team_id="team")
+    plain, tagged = run(pages.next_items())
+    assert (plain.template_id, tagged.template_id, tagged.name) == ("plain", "tagged", broken["name"])
+    assert tagged.resource_tags[0].tag_value == "a" * 32 and pages.last_result.request_id == "request"
     with pytest.raises(CloudResponseContractError) as invalid:
-        run(pages.next_items())
-    assert invalid.value.field_path == "$.templates[1].resourceTags"
+        run(templates.get_info("tagged", team_id="team"))
+    assert invalid.value.field_path == "$.template.resourceTags"
     assert invalid.value.request_id == "request"
 
 

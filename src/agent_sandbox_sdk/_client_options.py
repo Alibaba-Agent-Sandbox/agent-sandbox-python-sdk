@@ -16,7 +16,7 @@ def pop_endpoint(endpoint, api_url):
 
 def gateway_endpoint(pop, sandbox_endpoint, domain):
     if domain is not None:
-        if not isinstance(domain, str) or not domain or any(c in domain for c in "/\\@?#:"):
+        if not isinstance(domain, str) or not domain or any(c in domain for c in "/\\@?#"):
             raise ValueError("domain must be a domain name")
         from_domain = _endpoint_url("https://api." + domain)
         if sandbox_endpoint is not None and _origin(_endpoint_url(sandbox_endpoint)) != _origin(from_domain):

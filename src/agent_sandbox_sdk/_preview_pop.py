@@ -17,7 +17,7 @@ from ._transport import PreviewUnsupportedError
 _ACTIONS = {
     "GetTeamQuota": "DescribeQuota", "UpdateTeamQuota": "UpdateQuota", "DeleteTeamQuota": "DeleteQuota",
 }
-_NUMBERED = {"ListTeams": "teams", "ListApiKeys": "apiKeys"}
+_NUMBERED = {"ListTeams", "ListApiKeys"}
 _KEY_WRITES_BY_ID = {"UpdateApiKey", "ResetApiKey", "DeleteApiKey"}
 # These are wire spellings. Only use them for declared properties of the corresponding object.
 _NATIVE_NAMES = {
@@ -151,7 +151,7 @@ def _quota_memory(value, metadata):
         return -1
     # In particular, 1.5 GB of usage is 1536 MB. Never silently round a fractional result.
     mb = Decimal(str(value)) * 1024
-    if not mb.is_finite() or mb < 0:
+    if not mb.is_finite():
         raise CloudResponseContractError("$.memoryGB", metadata)
     return int(mb) if mb == mb.to_integral_value() else float(mb)
 
@@ -216,7 +216,7 @@ def _guard_scope(action, options, payload, metadata):
                 raise CloudResponseContractError(f"$.{name}[].teamID", metadata)
 
 
-def _finish(action, options, native, request, response):
+def _finish(action, options, native, response):
     metadata, payload = native_payload(native, response)
     response_type, shape = next(iter(OPERATIONS[action]["responses"].values()))
     if OPERATIONS[action].get("api_version"):
@@ -234,12 +234,8 @@ def _finish(action, options, native, request, response):
     if action in _NUMBERED:
         counters = {key: payload.get(key) for key in ("pageNumber", "pageSize", "total")}
         number, size, total = counters.values()
-        items = data.get(_NUMBERED[action])
-        requested = request["query"]["pageNumber"]
         if (not all(type(x) is int for x in (number, size, total))
-                or number <= 0 or (requested > 0 and number != requested)
-                or size <= 0 or total < 0 or not isinstance(items, list)
-                or len(items) > max(0, min(size, total - (number - 1) * size))):
+                or number <= 0 or size <= 0 or total < 0):
             raise CloudResponseContractError("$.pagination", metadata)
         metadata = replace(metadata, envelope_fields=MappingProxyType({**receipt, **counters}))
         data["maxResults"] = size
@@ -255,7 +251,7 @@ def call(cls, action, options):
     if action in _KEY_WRITES_BY_ID and "teamId" in options["path"]:
         _check_key_read(options, transport.request("DescribeApiKey", **_key_read_options(options)))
     response = transport.request(native, **request)
-    return _finish(action, options, native, request, response)
+    return _finish(action, options, native, response)
 
 
 async def call_async(cls, action, options):
@@ -264,4 +260,4 @@ async def call_async(cls, action, options):
     if action in _KEY_WRITES_BY_ID and "teamId" in options["path"]:
         _check_key_read(options, await transport.request_async("DescribeApiKey", **_key_read_options(options)))
     response = await transport.request_async(native, **request)
-    return _finish(action, options, native, request, response)
+    return _finish(action, options, native, response)

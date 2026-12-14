@@ -14,19 +14,22 @@ from agent_sandbox_sdk.models import ApiMetadata, SandboxConnectionInfo, Sandbox
 
 def test_default_build_logger_displays_entries_at_the_minimum_level(capsys):
     from agent_sandbox_sdk import LogEntry, default_build_logger
-    from e2b import default_build_logger as upstream_logger
 
-    assert default_build_logger is upstream_logger
     timestamp = datetime(2026, 12, 12, 9, 15, 7, tzinfo=timezone.utc)
     log = default_build_logger()
     log(LogEntry(timestamp, "debug", "skipped step"))
     log(LogEntry(timestamp, "info", "ready to run"))
+    future = LogEntry(timestamp, "notice", "waiting for build")
+    log(future)
+    assert (future.level, future.message) == ("notice", "waiting for build")
     log = default_build_logger(min_level="warn")
+    log(future)
     log(LogEntry(timestamp, "info", "below threshold"))
     log(LogEntry(timestamp, "error", "unavailable image"))
     output = capsys.readouterr().out
     assert "09:15:07" in output and "INFO" in output and "ready to run" in output
     assert "ERROR" in output and "unavailable image" in output
+    assert output.count("[notice] waiting for build") == 1
     assert "skipped step" not in output and "below threshold" not in output
 
 

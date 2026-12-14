@@ -10,6 +10,7 @@ import os
 import stat
 import tarfile
 import time
+from typing import Callable, get_args
 
 import httpx
 from dateutil.parser import isoparse
@@ -18,7 +19,7 @@ from e2b.io_utils import aiter_io_chunks, iter_io_chunks
 from e2b.template.consts import FILE_UPLOAD_TIMEOUT_SECONDS, GZIP, RESOLVE_SYMLINKS
 from e2b.template.main import TemplateBuilder as E2BRecipe, TemplateFinal as E2BFinal
 from e2b.template.types import InstructionType
-from e2b.template.logger import LogEntry, LogEntryEnd, LogEntryStart
+from e2b.template.logger import LogEntry, LogEntryEnd, LogEntryLevel, LogEntryStart, default_build_logger as _logger
 from e2b.template.utils import normalize_build_arguments, read_dockerignore, tar_file_stream
 
 from ._control import CloudApiError, CloudResponseContractError, _metadata, _service_error
@@ -28,6 +29,18 @@ from ._proxy import DIRECT_CONNECTION
 from ._recipe import FinalTemplateRecipe
 from ._transport import _result
 from ._team_key_resources import _catalog, _catalog_async
+
+
+def default_build_logger(min_level: LogEntryLevel | None = None) -> Callable[[LogEntry], None]:
+    """Display unknown service levels as info while preserving their label."""
+    display = _logger(min_level)
+
+    def log(entry: LogEntry) -> None:
+        if entry.level not in get_args(LogEntryLevel):
+            entry = replace(entry, level="info", message=f"[{entry.level}] {entry.message}")
+        display(entry)
+
+    return log
 
 
 def execute(cls, arguments, *, wait, asynchronous):

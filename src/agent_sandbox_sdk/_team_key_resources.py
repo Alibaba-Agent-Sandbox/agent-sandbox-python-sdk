@@ -170,7 +170,7 @@ def result(action, status, headers, payload, meta):
         if not isinstance(payload, dict):
             raise CloudResponseContractError("$", meta)
         for key in ("templateID", "buildID", "status"):
-            if not isinstance(payload.get(key), str) or not payload[key]:
+            if not isinstance(payload.get(key), str) or (key != "status" and not payload[key]):
                 raise CloudResponseContractError("$." + key, meta)
         for key, kind in (("logs", str), ("logEntries", dict)):
             if not isinstance(payload.get(key), list) or not all(isinstance(item, kind) for item in payload[key]):

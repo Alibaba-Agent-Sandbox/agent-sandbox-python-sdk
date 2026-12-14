@@ -153,12 +153,9 @@ class _Context:
                 else:
                     time.sleep(delay)
 
-    async def write(self, action, template_id, body, *, verify_delete=True):
+    async def write(self, action, template_id, body):
         options = self.options(template_id=template_id, body=body)
-        result = await self.native(action, options)
-        if verify_delete and action == "DeleteTemplate" and result.code != "200":
-            raise CloudResponseContractError("$.code", result.api_metadata)
-        return result
+        return await self.native(action, options)
 
 
 def handles(action, options):
