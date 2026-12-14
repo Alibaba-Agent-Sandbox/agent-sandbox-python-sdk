@@ -390,7 +390,7 @@ class CurrentSandboxApi:
                 raise CloudResponseContractError("$.status", meta)
             sid = payload.get("sandboxID") if isinstance(payload, dict) else None
             try:
-                requested_id = options["body"].get("sandboxId") if action == "CreateSandbox" else path["sandboxId"]
+                requested_id = (options["body"].get("sandboxId") or None) if action == "CreateSandbox" else path["sandboxId"]
                 requested_secure = active().require_envd_auth
                 if action == "CreateSandbox":
                     requested_secure = options["body"].get("secure", True)
@@ -419,7 +419,7 @@ class CurrentSandboxApi:
                     error.message = str(cause)
                     error.args = (error.message,)
                 if (action == "CreateSandbox" and isinstance(sid, str) and sid
-                        and options["body"].get("sandboxId", sid) == sid
+                        and requested_id in (None, sid)
                         and all(payload.get(key) in (None, path["teamId"]) for key in ("teamID", "teamId"))):
                     # Never identify another Team's resource as a cleanup candidate.
                     error.sandbox_id = sid

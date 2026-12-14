@@ -165,14 +165,18 @@ def test_cleanup_requires_ownership_even_if_the_template_list_lags(monkeypatch, 
 
 @pytest.mark.parametrize("selector", [{"snapshot_id": "4f83a406-d483-47bc-b664-a93852ee7c46"},
                                       {"snapshot_name": "my-team/test-snap"}], ids=["by-id", "by-name"])
-@pytest.mark.parametrize("case", ["matched-bytes", "different-bytes", "lost-receipt"])
-def test_snapshot_restore_requires_preserved_bytes_and_releases_only_its_copy(case, selector):
+@pytest.mark.parametrize("case,code", [
+    ("matched-bytes", probe.UNSET), ("matched-bytes", "404"), ("matched-bytes", 404),
+    ("matched-bytes", "SandboxNotFound"), ("different-bytes", ""), ("lost-receipt", None),
+    ("key-lookup", "ApiKeyNotFound"), ("key-lookup", "InvalidAction"),
+])
+def test_snapshot_restore_requires_preserved_bytes_and_releases_only_its_copy(case, code, selector):
     active, deleted = {}, []
     meta = SimpleNamespace(status_code=201, request_id="restore-request")
 
     def detail(sandbox_id, *, team_id):
         if sandbox_id not in active:
-            raise probe.CloudApiError(status_code=404)
+            raise probe.CloudApiError(status_code=404, code=code)
         return SimpleNamespace(sandbox_id=sandbox_id, metadata=active[sandbox_id])
 
     def create(**kwargs):
@@ -204,7 +208,12 @@ def test_snapshot_restore_requires_preserved_bytes_and_releases_only_its_copy(ca
     report = io.StringIO()
     calls = probe.Calls(SimpleNamespace(Team=teams, Sandbox=sandbox), "sync", report)
     workflow = probe.verify_restored_file(calls, "team", "source", selector, "/tmp/file", b"file\x00")
-    if case == "matched-bytes":
+    if case == "key-lookup":
+        with pytest.raises(probe.CloudApiError) as caught:
+            asyncio.run(workflow)
+        assert caught.value.code == code
+        assert "deleted-restored-copy" not in report.getvalue()
+    elif case == "matched-bytes":
         assert asyncio.run(workflow) == "copy"
         accepted, removed = map(json.loads, report.getvalue().splitlines())
         assert accepted["separate_instance"] and accepted["request_id_returned"]

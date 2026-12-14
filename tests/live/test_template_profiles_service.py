@@ -243,6 +243,7 @@ def test_hosted_template_profiles(profile_mode, monkeypatch, request):
             with pytest.raises(CloudApiError) as stopped:
                 call(read_sandbox.get_info(sandbox_id, team_id=team))
             assert stopped.value.status_code == 404
+            assert stopped.value.code in (UNSET, None, "", 404, "404", "SandboxNotFound")
 
     # Separate teardown reports cleanup even when a business assertion has also failed.
     request.addfinalizer(cleanup_templates)

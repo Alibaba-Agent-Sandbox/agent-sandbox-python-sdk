@@ -631,6 +631,23 @@ def test_invalid_present_fields_cannot_become_a_valid_public_sandbox(wire, wire_
     assert "private-value" not in str(caught.value)
 
 
+@pytest.mark.parametrize("resource", ["Sandbox", "AsyncSandbox"])
+def test_empty_sandbox_id_preserves_the_service_assigned_id(wire, resource):
+    def create():
+        result = getattr(client(), resource).create("base", team_id=TEAM, sandbox_id="")
+        return asyncio.run(result) if resource == "AsyncSandbox" else result
+
+    wire.add(201, CONNECTED)
+    assert create().sandbox_id == "owned"
+    assert json.loads(wire.sent[-1].content)["metadata"]["fc.sandbox.id"] == ""
+
+    wire.add(201, {"sandboxID": "owned"}, **{"x-request-id": "created"})
+    with pytest.raises(CloudResponseContractError) as caught:
+        create()
+    assert caught.value.sandbox_id == "owned"
+    assert caught.value.request_id == "created"
+
+
 @pytest.mark.parametrize("missing", ["domain", "envdVersion", "envdAccessToken"])
 def test_malformed_create_retains_the_service_id_for_cleanup(wire, missing):
     response = dict(CONNECTED)

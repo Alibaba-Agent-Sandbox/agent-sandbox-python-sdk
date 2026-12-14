@@ -13,7 +13,8 @@ probe = SimpleNamespace(**run_path(str(Path(__file__).with_name("extended.py")))
 
 
 @pytest.mark.parametrize("asynchronous", [False, True])
-def test_absence_requires_the_expected_404(asynchronous):
+@pytest.mark.parametrize("expected,missing", [("TeamNotFound", "TeamNotFound"), (None, "404")])
+def test_absence_requires_the_expected_404(asynchronous, expected, missing):
     def read():
         if error:
             raise error
@@ -23,13 +24,13 @@ def test_absence_requires_the_expected_404(asynchronous):
         return read()
 
     def check():
-        return asyncio.run(probe.absent(read_async if asynchronous else read, "TeamNotFound"))
+        return asyncio.run(probe.absent(read_async if asynchronous else read, expected))
 
     error = None
     assert not check()
-    error = CloudApiError(status_code=404, code="TeamNotFound")
+    error = CloudApiError(status_code=404, code=missing)
     assert check()
-    for status, code in [(404, "InvalidAction"), (403, "Forbidden"), (503, "Unavailable")]:
+    for status, code in [(404, "InvalidAction"), (404, "ApiKeyNotFound"), (403, "Forbidden"), (503, "Unavailable")]:
         error = CloudApiError(status_code=status, code=code)
         with pytest.raises(CloudApiError):
             check()

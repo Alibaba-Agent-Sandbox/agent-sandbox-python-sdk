@@ -193,7 +193,7 @@ class KeyProbe:
             try:
                 await resolve(get(template_id, query))
             except ResponseException as error:
-                if error.status_code == 404:
+                if error.status_code == 404 and error.code in ("TemplateNotFound", "ResourceNotFound.Template"):
                     return template_id not in await self.native_templates()
                 raise
             return False
