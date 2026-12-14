@@ -107,8 +107,16 @@ def test_repository_workflow(tmp_path, monkeypatch, async_mode):
     call(helper.push, repo, set_upstream=False)
     call(helper.pull, clone)
     assert (tmp_path / clone / filename).read_text() == "second\n"
-    # Git ignores --depth for a plain local path. Use the file transport after two pushes.
-    call(helper.clone, (tmp_path / bare).as_uri(), "shallow", branch="main", depth=1)
+    # Use file:// for depth and a branch with different contents from remote HEAD.
+    call(helper.create_branch, repo, "topic")
+    path.write_text("topic only\n")
+    call(helper.add, repo)
+    call(helper.commit, repo, "topic")
+    call(helper.push, repo, remote="origin", branch="topic")
+    call(helper.checkout_branch, repo, "main")
+    call(helper.clone, (tmp_path / bare).as_uri(), "shallow", branch="topic", depth=1)
+    assert (tmp_path / "shallow" / filename).read_text() == "topic only\n"
+    assert call(helper.status, "shallow").current_branch == "topic"
     count = subprocess.check_output(["git", "rev-list", "--count", "HEAD"], cwd=tmp_path / "shallow",
                                     env={"PATH": os.defpath, **fixture}, text=True)
     assert count.strip() == "1"

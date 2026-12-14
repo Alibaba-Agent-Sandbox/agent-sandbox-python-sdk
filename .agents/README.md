@@ -2,6 +2,7 @@
 
 | Task | Current entry |
 | --- | --- |
+| Preview release checks | [Decision](notes/implemented/process/2026-12-14-preview-live-checks.md) |
 | Preview upload paths, control values and onboarding | [Decision](notes/implemented/feature/2026-12-14-preview-inputs-and-guide.md) |
 | Preview request forwarding and build inputs | [Decision](notes/implemented/feature/2026-12-13-preview-request-simplification.md) |
 | Resource-based preview guides and method references | [Documentation decision](notes/implemented/process/2026-12-12-resource-guides.md) |

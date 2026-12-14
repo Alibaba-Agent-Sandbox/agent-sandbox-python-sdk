@@ -4,6 +4,28 @@ Run `uv sync --locked --group dev` and `uv run --locked pytest`. The default sui
 
 Build with `uv build --wheel`, then install the wheel and its locked dependencies into a fresh environment outside the source checkout to repeat the suite. Use the regional tests below for hosted-service calls.
 
+## Running the release suites
+
+Run from this repository with the installed wheel and pytest. Use a dedicated Team, RAM credentials, a ready Gen2 template and the Team’s existing API key. These checks create billable resources. Provide `SANDBOX_TEAM_ID`, `SANDBOX_TEMPLATE_ID`, `E2B_API_KEY`, `SANDBOX_ENDPOINT` and `SDK_ACCEPTANCE_TEMPLATE_IMAGE` through your test environment. The POP endpoint must match `--region` (default `cn-hangzhou`). Use a new private output directory for each invocation.
+
+```sh
+python -I tests/live/release.py --output ../control-checks control snapshot profiles
+python -I tests/live/release.py --output ../instance-checks data lifecycle git
+python -I tests/live/release.py --output ../regional-checks reads build volume group domain
+python -I tests/live/release.py --output ../storage-checks mount
+python -I tests/live/release.py --output ../private-network-checks l4
+```
+
+See the fixture tables below. The snapshot suite creates its own source instance. The volume suite runs both configuration and catalog tests. For mounting use a prepared read-only volume with a full endpoint such as `https://oss-cn-hangzhou.aliyuncs.com`. The private network test requires ingress VPC access on the account and a client on the private network. For domain checks reserve separate wildcard names and matching certificates for each mode. Use the listed variables for sync and `SDK_TEST_ASYNC_DOMAIN`, `SDK_TEST_ASYNC_CERT_FILE`, `SDK_TEST_ASYNC_KEY_FILE` for async. Both use the same `SDK_TEST_DOMAIN_ENDPOINT`.
+
+Run the following only with permission to issue, rotate and delete disposable long-lived keys in a temporary Team.
+
+```sh
+python -I tests/live/release.py --output ../key-checks --confirm-long-lived-key-changes keys
+```
+
+Use `all` in place of `keys` with that explicit confirmation to run every suite when all fixtures are available on the same host. Each selection requires a zero exit and a PASS for every entry in `results.json`. The lifecycle driver inventories unselected L4 and mount fixtures separately. Selecting either makes its checks mandatory. Keep reports private and review cleanup results before repeating a failed run.
+
 ## Method acceptance
 
 The offline route suite calls every public control method against a loopback HTTP server, checks its verb, path, query, body, credentials and result, then submits a denied request and verifies the service error and request ID. It also calls each instance-bound Sandbox method with the handle's identity. Native data tests drive the actual commands, PTY and filesystem objects against independent HTTP and Connect fixtures. Result bodies, callbacks, streams, filters, credential boundaries and error behavior have separate assertions.
@@ -37,6 +59,28 @@ python tests/live/control.py --endpoint sandbox.cn-hangzhou.aliyuncs.com \
 Check the assertion and resource identity recorded for each method. An empty page can verify pagination without exercising item fields. A service rejection records the error path. A POST acknowledgement confirms acceptance, while an independent detail read, file readback or business request verifies the reported effect.
 
 To compare supported operations and their request fields, download the official [Sandbox 2026-08-20 catalog](https://api.aliyun.com/meta/v1/products/Sandbox/versions/2026-08-20/api-docs.json) and run `python -I tests/live/check_pop_catalog.py /path/to/api-docs.json` with the preview wheel installed. It compares the catalog with both public receivers and the private operation table, without making cloud calls. It reports new operations and differences in field location, nested types, integer width, required fields and nullability. CI checks the catalog against its pinned digest and runs this comparison with the installed wheel. Adapter tests separately cover the SDK’s public names, conversions and requests.
+
+### Extended cloud checks
+
+Run from the checkout with the installed wheel. Choose an isolated test Team. The suites create short-lived resources that may incur charges. Run one client at a time against a shared domain. Keep credentials and report files outside the checkout.
+
+```sh
+python -I tests/live/extended.py --mode sync --suite all
+python -I tests/live/extended.py --mode async --suite all
+```
+
+For a focused check, replace `all` with one suite name below. The program emits one JSON line per selected suite. It exits 1 for a failed operation, assertion or cleanup, and 2 for missing configuration when there are no failures. Both modes require separate successful runs. Inspect the reported source lines and resource cleanup flags before rerunning a failed suite.
+
+Use RAM credentials with the [actions for the operations you select](../docs/configuration.md). Set `SANDBOX_ENDPOINT` to the regional POP endpoint for all suites except `domain`. The `reads`, `build`, `git` and `volume` suites also require `SANDBOX_TEAM_ID` and that Team's existing `E2B_API_KEY`. These suites do not create API keys.
+
+| Suite | Additional setup and observable checks |
+| --- | --- |
+| `reads` | Query CPU monitoring and the Team's active vCPU usage for the preceding two complete UTC hours. Use a Team with usage results and access to the `base` template. Check the available templates and both alias lookups against existing and unused names. |
+| `build` | Set `SDK_ACCEPTANCE_TEMPLATE_IMAGE` to an accessible Linux image or `SANDBOX_TEMPLATE_ID` to a source template whose image can be reused. Run foreground and background builds, verify readiness and logs, locate the new template by ID, assign and remove a tag and check its target build. Delete both temporary templates by physical ID. |
+| `git` | Set `SANDBOX_TEMPLATE_ID` to a ready Linux template with Git, Python 3, an unused port 50005 and no existing `/etc/mcp-gateway/.token`. The test creates a protected instance. It exercises all 19 Git methods using an in-guest repository, a non-default branch and synthetic credentials. It uses root to install a test token and an HTTP listener to check the generated MCP URL, rotation of the token file and a byte round trip. This checks the SDK helpers only. The template does not need a managed MCP gateway. The test waits up to three minutes for real instance metrics, then releases the instance. To use historical samples, set `SANDBOX_METRICS_ID`, `SANDBOX_METRICS_FROM` and `SANDBOX_METRICS_TO` in the same Team. Use RFC 3339 timestamps in UTC. |
+| `volume` | Set `SDK_ACCEPTANCE_OSS_BUCKET` and `SDK_ACCEPTANCE_OSS_ENDPOINT`. A temporary read-only volume configuration must appear by name and ID in the Team catalog and disappear after removal. The bucket and its objects remain unchanged. |
+| `group` | Set `SDK_TEST_RESOURCE_GROUP_ID` to an accessible group different from the initial one. The test moves a newly created Team, checks its group and deletes the Team. You retain the resource group. |
+| `domain` | Set `SDK_TEST_DOMAIN_ENDPOINT` to the POP endpoint for the domain's region, `SDK_TEST_DOMAIN` to an unused wildcard such as `*.sandbox.example.com`, and `SDK_TEST_CERT_FILE` and `SDK_TEST_KEY_FILE` to the matching local PEM files. Prepare both [CNAME records](../docs/custom-domain.md) first. The test creates, reads, lists, updates and deletes its own binding. You retain the DNS records and certificate files. |
 
 ### 多规格模板
 
