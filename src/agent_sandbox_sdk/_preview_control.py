@@ -270,7 +270,7 @@ def _request(action, path, query, body):
 
 
 class CurrentSandboxApi:
-    def __init__(self, owner, pop_endpoint, endpoint, api_key, team_id, create_if_missing):
+    def __init__(self, owner, pop_endpoint, endpoint, api_key, team_id):
         cloud = _endpoint_url(pop_endpoint)
         match = re.fullmatch(r"sandbox(?:-vpc)?\.([a-z0-9-]+)\.aliyuncs\.com", cloud.host)
         self._connection_defaults = owner._connection_defaults
@@ -289,13 +289,11 @@ class CurrentSandboxApi:
             raise ValueError("api_key and api_key_team_id must be configured together")
         if api_key is not None and (not _header_text(api_key) or not isinstance(team_id, str) or not team_id.strip()):
             raise ValueError("invalid preview API key or Team binding")
-        if not isinstance(create_if_missing, bool) or (create_if_missing and api_key is not None):
-            raise ValueError("create_api_key_if_missing requires automatic Team key selection")
-        if self.endpoint is None and (api_key is not None or create_if_missing):
+        if self.endpoint is None and api_key is not None:
             raise ValueError("an explicit sandbox_endpoint is required with a custom POP endpoint")
         self._key = api_key
         self._team_id = team_id
-        self._keys = PreviewTeamKeys(owner, create_if_missing=create_if_missing)
+        self._keys = PreviewTeamKeys(owner)
 
     def handles(self, action):
         return action in _ACTIONS or (self._owner._use_team_key_resources and action in resources.SNAPSHOTS)

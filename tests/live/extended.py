@@ -336,7 +336,7 @@ async def build(resource, team, result, *, timeout=240):
                 await tags(template, team, name, tid, created.build_id, row)
         finally:
             if tid:
-                receipt(await resolve(template.delete(tid, team_id=team, physical_only=True)))
+                receipt(await resolve(template.delete(tid, team_id=team)))
 
                 async def deleted():
                     return await absent(lambda: template.get_info(tid, team_id=team), "TemplateNotFound")

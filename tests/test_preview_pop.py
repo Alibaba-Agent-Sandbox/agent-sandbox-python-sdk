@@ -81,7 +81,7 @@ def test_foreign_key_never_reaches_caller_or_rotates(session):
 
 
 @pytest.mark.parametrize("options, entity", [
-    ({}, UNSET), ({"empty_body": True}, {}),
+    ({}, UNSET),
     ({"ip_whitelist": None, "allowed_vpcs": None}, {"ipWhitelist": None, "vpcBindings": None}),
     ({"ip_blacklist": [], "allowed_vpcs": []}, {"ipBlacklist": [], "vpcBindings": []}),
 ])
@@ -455,10 +455,11 @@ def test_template_limits_reject_unrepresentable_options_before_io(session):
                                                              "networkConfig": None}}}}),
 ])
 def test_template_update_preserves_explicit_nulls(session, options, expected):
-    templates, wire = session("Template", response({"code": "InvalidPatch"}, 400))
+    templates, wire = session("Template", response(native_template()), response({"code": "InvalidPatch"}, 400))
     with pytest.raises(CloudApiError) as caught:
-        run(templates.update("tpl", team_id="team", physical_only=True, **options))
-    assert wire.calls == [("UpdateTemplate", {"templateID": "tpl"}, {"teamID": "team"}, expected)]
+        run(templates.update("tpl", team_id="team", **options))
+    assert [call[0] for call in wire.calls] == ["GetTemplate", "UpdateTemplate"]
+    assert wire.calls[-1] == ("UpdateTemplate", {"templateID": "tpl"}, {"teamID": "team"}, expected)
     assert (caught.value.code, caught.value.request_id) == ("InvalidPatch", "request")
 
 
@@ -638,33 +639,34 @@ def test_template_delete_reads_returned_status_and_request_id(session, body_id):
                "unexpectedField": "outside-the-public-receipt"}
     if body_id is not UNSET:
         payload["requestId"] = body_id
-    templates, wire = session("Template", response(payload))
-    result = run(templates.delete("tpl", team_id="team", physical_only=True))
+    templates, wire = session("Template", response(native_template(requestId="detail-id")), response(payload))
+    result = run(templates.delete("tpl", team_id="team"))
     expected_id = "body-id" if body_id == "body-id" else "request"
     assert result.request_id == result.api_metadata.request_id == expected_id
     assert (result.code, result.message) == ("200", "ok")
     assert result.extra_fields == {"success": True, "httpStatusCode": 200}
-    assert [call[0] for call in wire.calls] == ["DeleteTemplate"]
+    assert [call[0] for call in wire.calls] == ["GetTemplate", "DeleteTemplate"]
 
 
 @pytest.mark.parametrize("failure_fields", [{"success": False}, {"httpStatusCode": 403}])
 def test_template_delete_rejects_explicit_business_failure_on_http_200(session, failure_fields):
     payload = {"code": "200", "message": "refused", "requestId": "delete-id", **failure_fields}
-    templates, wire = session("Template", response(payload))
+    templates, wire = session("Template", response(native_template()), response(payload))
     with pytest.raises(CloudApiError) as rejected:
-        run(templates.delete("tpl", team_id="team", physical_only=True))
+        run(templates.delete("tpl", team_id="team"))
     error = rejected.value
     assert type(error) is CloudApiError
     assert (error.status_code, error.request_id, error.message) == (200, "delete-id", "refused")
-    assert [call[0] for call in wire.calls] == ["DeleteTemplate"]
+    assert [call[0] for call in wire.calls] == ["GetTemplate", "DeleteTemplate"]
 
 
-def test_physical_template_requests_and_sparse_first_generation_receipts(session):
+def test_ordinary_template_requests_and_sparse_first_generation_receipts(session):
     row = native_template(generation=1, resourceTags=[{"tagKey": "abx-profile-set"}], status={},
                           buildConfig={"envdInject": {"enabled": False},
                                        "copy": {"enabled": True, "image": "r/destination", "registryType": "acr"}})
-    tpl, wire = session("Template", response({"templateID": "id"}), response({"templateID": "id"}),
-                        response({}), response(row), response({"templates": [row]}))
+    tpl, wire = session("Template", response({"templateID": "id"}), response(native_template("id")),
+                        response({"templateID": "id"}), response(native_template("id")), response({}),
+                        response(row), response({"templates": [row]}))
     made = run(tpl.create("plain", runtime_config={"sandbox_config": {"generation": 1}},
                           build_config={"image": "r/image", "envd_inject": {"enabled": False}},
                           resource_tags=[{"tag_key": "abx-profile-set", "tag_value": "customer"}]))
@@ -673,12 +675,13 @@ def test_physical_template_requests_and_sparse_first_generation_receipts(session
         "resourceTags": [{"key": "abx-profile-set", "value": "customer"}],
         "runtimeConfig": {"sandboxConfig": {"generation": 1, "image": "r/image"}},
         "buildConfig": {"envdInject": {"enabled": False}}})
-    updated = run(tpl.update("id", team_id="team", physical_only=True, qos="pro",
+    updated = run(tpl.update("id", team_id="team", qos="pro",
                              runtime_config={"allowed_vpcs": None, "sandbox_config": {"generation": 2}}))
     assert updated.template.template_type is UNSET
-    run(tpl.delete("id", team_id="team", physical_only=True))
-    assert [action for action, *_ in wire.calls] == ["CreateTemplate", "UpdateTemplate", "DeleteTemplate"]
-    assert wire.calls[1][3] == {"plan":"pro", "runtimeConfig":{"vpcBindings":None, "sandboxConfig":{"generation":2}}}
+    run(tpl.delete("id", team_id="team"))
+    assert [action for action, *_ in wire.calls] == [
+        "CreateTemplate", "GetTemplate", "UpdateTemplate", "GetTemplate", "DeleteTemplate"]
+    assert wire.calls[2][3] == {"plan": "pro", "runtimeConfig": {"vpcBindings": None, "sandboxConfig": {"generation": 2}}}
     detail = run(tpl.get_info("tpl", team_id="team")).template
     listing = tpl.list(team_id="team")
     for item in (detail, *run(listing.next_items())):

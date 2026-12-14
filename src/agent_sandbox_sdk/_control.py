@@ -257,18 +257,9 @@ def _prepare(action, arguments):
             json.dumps(value, allow_nan=False)
         if action == "CreateTemplate" and python == "build_config" and isinstance(value, FinalTemplateRecipe):
             value = value._to_config()
-        if action in ("GetMetricData", "GetResourceUsage") and python == "qos" and (
-            "sandboxPlan" in locations[location] and value != locations[location]["sandboxPlan"]
-        ):
-            raise ValueError("qos and sandbox_plan specify different values")
         locations[location][wire] = _input(value, shape, op["namespace"], python)
     body = locations["body"]
-    if "empty_body" in arguments:
-        if not isinstance(arguments["empty_body"], bool):
-            raise TypeError("empty_body must be bool")
-        if arguments["empty_body"] and body:
-            raise ValueError("empty_body=True cannot be combined with body fields")
-    if not body and not (op["required_body"] or arguments.get("empty_body", False)):
+    if not body and not op["required_body"]:
         locations["body"] = UNSET
     for position, value in locations.items():
         if value is UNSET:
@@ -428,10 +419,6 @@ def _arguments(client, action, arguments):
     options = {**_prepare(action, arguments), "request_timeout": timeout, "headers": headers}
     if action in ("CreateSandbox", "ConnectSandbox"):
         options["expected_envd_version"] = arguments.get("envd_version")
-    if action in ("UpdateTemplate", "DeleteTemplate"):
-        if not isinstance(arguments["physical_only"], bool):
-            raise TypeError("physical_only must be bool")
-        options["physical_only"] = arguments["physical_only"]
     if action == "CreateSandbox":
         cpu, memory = arguments.get("cpu", UNSET), arguments.get("memory_size", UNSET)
         if (cpu is UNSET) != (memory is UNSET):

@@ -91,7 +91,7 @@ Sandbox <sandbox-id> request <request-id>
 | --- | --- | --- |
 | 创建一个普通模板 | `sandbox:CreateTemplate` | `*` |
 | 轮询该模板的构建状态 | `sandbox:GetTemplate` | `*` |
-| 按真实 ID 删除本例新建的模板 | `sandbox:DeleteTemplate` | `*` |
+| 按真实 ID 删除本例新建的模板 | `sandbox:GetTemplate`、`sandbox:DeleteTemplate` | `*` |
 | 未显式提供 Team Key 时查找、读取已有 Key | `sandbox:ListApiKeys`、`sandbox:DescribeApiKey` | `*` |
 
 请管理员在 RAM 控制台的权限策略页面创建自定义策略，选用脚本编辑并粘贴下方 JSON。若已提供指定的 Team Key，删除第二条 Statement，保留前三个模板操作。表中的资源范围来自[服务授权定义](https://api.aliyun.com/product/Sandbox)。查询列表获取 Team ID 或使用多规格模板时，还需[相应的读取权限](configuration.md)。
@@ -179,7 +179,7 @@ def main():
         finally:
             sb.kill()
     finally:
-        client.Template.delete(template_id, team_id=team, physical_only=True)
+        client.Template.delete(template_id, team_id=team)
 
 
 if __name__ == "__main__":

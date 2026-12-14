@@ -109,18 +109,16 @@ def test_nested_properties_maps_and_false_values_use_their_real_wire_contract():
         client.Volume.create("report", team_id="t", oss_volume_config={"bucketName": "bucket"})
 
 
-def test_api_key_omission_null_empty_and_empty_body_are_distinct():
+def test_api_key_omission_null_and_explicit_clear_are_distinct():
     record = {"apiKey": {"apiKeyID": "key", "teamID": "t"}}
     client, transport = client_with(*(ok(record) for _ in range(8)))
     client.ApiKey.update("key", team_id="t")
     client.ApiKey.update("key", team_id="t", allowed_vpcs=None)
     client.ApiKey.update("key", team_id="t", allowed_vpcs=[])
-    client.ApiKey.update("key", team_id="t", empty_body=True)
+    client.ApiKey.update("key", team_id="t", ip_whitelist=[], ip_blacklist=[], allowed_vpcs=[])
     assert [req["body"] for action, req in transport.calls if action == "UpdateApiKey"] == [
-        UNSET, {"vpcBindings": None}, {"vpcBindings": []}, {},
+        UNSET, {"vpcBindings": None}, {"vpcBindings": []}, {"ipWhitelist": [], "ipBlacklist": [], "vpcBindings": []},
     ]
-    with pytest.raises(ValueError):
-        client.ApiKey.update("key", team_id="t", allowed_vpcs=None, empty_body=True)
     with pytest.raises(ValueError):
         client.ApiKey.update("key", team_id="t", name=None)
     assert len(transport.calls) == 8

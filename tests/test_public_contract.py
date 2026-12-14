@@ -85,8 +85,6 @@ def test_public_signature_wire_bindings_and_requiredness(path, verb, operation, 
         expected["metadata"] = ("query", "metadata", False)
         expected["order"] = ("query", "order", False)
         expected["started_after"] = ("query", "startedAfter", False)
-    if action in ("GetMetricData", "GetResourceUsage"):
-        expected["qos"] = ("query", "sandboxPlan", False)
     if action == "CreateSandbox":
         expected["secure"] = ("body", "secure", False)
         expected["mcp"] = ("body", "mcp", False)
@@ -121,15 +119,11 @@ def test_public_signature_wire_bindings_and_requiredness(path, verb, operation, 
             assert parameters.pop("memory_size").default is UNSET
         if action == "ListSandboxes":
             assert parameters.pop("template_name").default is UNSET
-        if action == "UpdateApiKey":
-            assert parameters.pop("empty_body").default is False
         if action in ("CreateSandbox", "ConnectSandbox"):
             for option in ("proxy", "logger", "envd_version", "envd_url", "envd_direct_url"):
                 assert parameters.pop(option).default is None
         if action == "ConnectSandbox":
             assert parameters.pop("retries").default is None
-        if action in ("UpdateTemplate", "DeleteTemplate"):
-            assert parameters.pop("physical_only").default is False
         assert set(parameters) == set(expected)
         assert get_type_hints(call)["return"]
         for name, (_, _, required) in expected.items():

@@ -254,7 +254,6 @@ class ApiKey:
         ip_whitelist: Union[List[ApiKeyIpRuleOptions], None, UnsetType] = UNSET,
         ip_blacklist: Union[List[ApiKeyIpRuleOptions], None, UnsetType] = UNSET,
         allowed_vpcs: Union[List[str], None, UnsetType] = UNSET,
-        empty_body: bool = False,
         request_timeout: Optional[float] = None,
         api_headers: Optional[Dict[str, str]] = None,
     ) -> ApiKeyUpdateResult:
@@ -339,7 +338,6 @@ class AsyncApiKey:
         ip_whitelist: Union[List[ApiKeyIpRuleOptions], None, UnsetType] = UNSET,
         ip_blacklist: Union[List[ApiKeyIpRuleOptions], None, UnsetType] = UNSET,
         allowed_vpcs: Union[List[str], None, UnsetType] = UNSET,
-        empty_body: bool = False,
         request_timeout: Optional[float] = None,
         api_headers: Optional[Dict[str, str]] = None,
     ) -> ApiKeyUpdateResult:
@@ -819,7 +817,6 @@ class Template(AvailableTemplates):
         template_id: str,
         *,
         team_id: str,
-        physical_only: bool = False,
         request_timeout: Optional[float] = None,
         api_headers: Optional[Dict[str, str]] = None,
     ) -> OperationSuccessResult:
@@ -845,7 +842,6 @@ class Template(AvailableTemplates):
         runtime_config: Union[TemplateRuntimeUpdateConfig, None, UnsetType] = UNSET,
         build_config: Union[TemplateBuildUpdateConfig, None, UnsetType] = UNSET,
         qos: Union[str, UnsetType] = UNSET,
-        physical_only: bool = False,
         request_timeout: Optional[float] = None,
         api_headers: Optional[Dict[str, str]] = None,
     ) -> TemplateUpdateResult:
@@ -888,7 +884,6 @@ class AsyncTemplate(AsyncAvailableTemplates):
         template_id: str,
         *,
         team_id: str,
-        physical_only: bool = False,
         request_timeout: Optional[float] = None,
         api_headers: Optional[Dict[str, str]] = None,
     ) -> OperationSuccessResult:
@@ -914,7 +909,6 @@ class AsyncTemplate(AsyncAvailableTemplates):
         runtime_config: Union[TemplateRuntimeUpdateConfig, None, UnsetType] = UNSET,
         build_config: Union[TemplateBuildUpdateConfig, None, UnsetType] = UNSET,
         qos: Union[str, UnsetType] = UNSET,
-        physical_only: bool = False,
         request_timeout: Optional[float] = None,
         api_headers: Optional[Dict[str, str]] = None,
     ) -> TemplateUpdateResult:
@@ -1342,7 +1336,6 @@ class Metrics:
         time: Union[str, UnsetType] = UNSET,
         start_time: Union[str, UnsetType] = UNSET,
         end_time: Union[str, UnsetType] = UNSET,
-        qos: Union[str, UnsetType] = UNSET,
         request_timeout: Optional[float] = None,
         api_headers: Optional[Dict[str, str]] = None,
     ) -> MetricsGetResult:
@@ -1364,7 +1357,6 @@ class AsyncMetrics:
         time: Union[str, UnsetType] = UNSET,
         start_time: Union[str, UnsetType] = UNSET,
         end_time: Union[str, UnsetType] = UNSET,
-        qos: Union[str, UnsetType] = UNSET,
         request_timeout: Optional[float] = None,
         api_headers: Optional[Dict[str, str]] = None,
     ) -> MetricsGetResult:
@@ -1385,7 +1377,6 @@ class ResourceUsage:
         start_time: str,
         end_time: str,
         granularity: str,
-        qos: Union[str, UnsetType] = UNSET,
         request_timeout: Optional[float] = None,
         api_headers: Optional[Dict[str, str]] = None,
     ) -> ResourceUsageGetResult:
@@ -1406,7 +1397,6 @@ class AsyncResourceUsage:
         start_time: str,
         end_time: str,
         granularity: str,
-        qos: Union[str, UnsetType] = UNSET,
         request_timeout: Optional[float] = None,
         api_headers: Optional[Dict[str, str]] = None,
     ) -> ResourceUsageGetResult:

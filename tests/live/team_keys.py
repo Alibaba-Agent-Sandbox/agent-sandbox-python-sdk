@@ -14,11 +14,10 @@ import uuid
 from datetime import datetime, timezone
 from pathlib import Path
 
-from agent_sandbox_sdk import UNSET, AgentSandbox, CloudApiError, __version__
+from agent_sandbox_sdk import UNSET, AgentSandbox, CloudApiError, PreviewTeamKeyError, __version__
 from darabonba.exceptions import ResponseException
 
 
-AUTO_KEY_NAME = "agent-sandbox-sdk-preview"
 PUBLIC_ERROR_CODES = {
     "AccessDenied", "Forbidden", "Forbidden.RAM", "NoPermission", "SignatureDoesNotMatch",
     "InvalidAccessKeyId.NotFound", "InvalidAccessKeyId", "InvalidSecurityToken.Expired",
@@ -288,7 +287,7 @@ class KeyProbe:
         if expect_empty:
             require(rows == [], "expected an empty page on the new Team")
         if show_page:
-            self.record("Sandbox.list", "page with create_api_key_if_missing=True",
+            self.record("Sandbox.list", "page using an existing Team key selected by RAM lookup",
                         input={"team_id": "<team-id>", "max_results": 1}, return_type=type(page).__name__,
                         page_type=type(page.last_result).__name__, output=rows,
                         http=status)
@@ -379,6 +378,7 @@ class KeyProbe:
         self.record("ApiKey.create", "matched independent POP identity and authenticated Sandbox query",
                     http=result.api_metadata.status_code, sandbox_http=first_http)
 
+        await self.lookup_existing_key(first)
         renamed = name + "-updated"
         self.stage = "ApiKey.update"
         self.key_names.add(renamed)
@@ -527,7 +527,7 @@ class KeyProbe:
             self.record(self.stage, "captured before sandbox creation", count=len(self.template_baseline))
         self.template_started = datetime.now(timezone.utc)
         self.sandbox_pending = True
-        self.stage = "Sandbox.create (automatic key)"
+        self.stage = "Sandbox.create (RAM lookup)"
         self.record(self.stage, "submitting one private instance", fixture_name=self.name, timeout=180,
                     template="base" if template_id == "base" else "owned-gen2")
         try:
@@ -543,7 +543,7 @@ class KeyProbe:
             confirmed_id, active = await wait_for(locate, "owned sandbox was not visible")
             require(active and confirmed_id == sid, "new sandbox could not be independently identified")
             identity_observed = True
-            self.stage = "Sandbox.files (automatic key)"
+            self.stage = "Sandbox.files (RAM lookup)"
             data = b"preview-Team-key\x00\xff\n" + uuid.uuid4().bytes
             path = "/tmp/preview-team-key-roundtrip.bin"
             written = await resolve(sb.files.write(path, data, request_timeout=20))
@@ -555,7 +555,7 @@ class KeyProbe:
             self.template_ended = datetime.now(timezone.utc)
             if self.sandbox_pending:
                 prior_stage = self.stage
-                self.stage = "Sandbox.kill (automatic key)"
+                self.stage = "Sandbox.kill (RAM lookup)"
                 owned_id, active = await wait_for(locate, "sandbox outcome unknown; retain Team and Key")
                 if active:
                     async def gone():
@@ -575,38 +575,25 @@ class KeyProbe:
                     self.record(self.stage, "independently identified instance already returned detail 404")
                 self.stage = prior_stage
 
-    async def automatic_key(self):
-        require(not await self.key_list(), "automatic creation requires an empty Team")
-        self.stage = "Sandbox.list (automatic key)"
-        client = AgentSandbox(endpoint=self.endpoint, create_api_key_if_missing=True, request_timeout=20)
-        # Observe the actual CreateApiKey response on this client's bound resource.
-        # A Key found by a later list alone might belong to another caller.
-        api = self.resource(client, "ApiKey")
-        create = api.create
-        issued = None
+    async def empty_team_lookup(self):
+        self.stage = "Sandbox.list (empty Team)"
+        try:
+            await self.sandbox_read(self.client)
+        except PreviewTeamKeyError as error:
+            require("No active Team API key" in str(error), "unexpected Team key lookup failure")
+        else:
+            raise RuntimeError("empty Team unexpectedly authenticated a Sandbox request")
+        require(not await self.key_list(), "RAM lookup created a Team key")
+        self.record(self.stage, "RAM lookup left the Team key list empty")
 
-        def capture(result):
-            nonlocal issued
-            self.identify_key(result.api_key)
-            issued = self.plaintext(result.api_key, self.key_id)
-            return result
-
-        def observe(**kwargs):
-            with self.creating_key(AUTO_KEY_NAME):
-                return capture(create(**kwargs))
-
-        async def observe_async(**kwargs):
-            with self.creating_key(AUTO_KEY_NAME):
-                return capture(await create(**kwargs))
-
-        api.create = staticmethod(observe_async if self.mode == "async" else observe)
+    async def lookup_existing_key(self, issued):
+        self.stage = "Sandbox.list (RAM lookup)"
+        client = self.client
         await self.sandbox_read(client, show_page=True)
-        require(issued, "automatic creation returned no independently attributable receipt")
-        await wait_for(self.owned_key, "automatic key did not match its create receipt in list and detail")
         repeated_status = await self.sandbox_read(client)
         again = await self.owned_key()
         require(again is not None and again.api_key_id == self.key_id, "repeat query changed the selected key")
-        self.record("Sandbox.list", "opt-in creation from empty Team; two authenticated reads with one Team key",
+        self.record("Sandbox.list", "two authenticated reads with one existing Team key",
                     sandbox_http=repeated_status)
         if self.workload != "keys":
             if self.workload == "gen2":
@@ -617,7 +604,6 @@ class KeyProbe:
             again = await self.owned_key()
             require(again is not None and again.api_key_id == self.key_id, "Sandbox workload changed the Team Key")
             self.record("ApiKey.list", "same single issued Key after the Sandbox workload")
-        await self.delete_key(issued)
 
     async def finish(self):
         require(not self.sandbox_pending, "sandbox cleanup unconfirmed; retain Team and Key for reconciliation")
@@ -715,8 +701,8 @@ class KeyProbe:
                 submitted = False
                 raise RuntimeError("Team create receipt conflicts with the independently located Team")
             require(not await self.key_list(), "could not confirm an empty newly created Team")
+            await self.empty_team_lookup()
             await self.explicit_key()
-            await self.automatic_key()
         except Exception as error:
             self.failed_stage = self.stage
             self.record(self.stage, "operation or business assertion failed", **error_fields(error))

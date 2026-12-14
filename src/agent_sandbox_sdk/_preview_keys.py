@@ -3,13 +3,9 @@
 from __future__ import annotations
 
 import re
-from copy import copy
-from contextlib import contextmanager
 from datetime import datetime, timezone
-from threading import Lock
 
 from ._common import UNSET
-from ._transport import _release_unsent_key
 
 
 _EXPIRY = re.compile(
@@ -78,6 +74,8 @@ class _Candidates:
     def result(self):
         if len(self.ids) != self.total:
             raise PreviewTeamKeyError("POP did not return the complete Team API key list")
+        if self.selected is None:
+            raise PreviewTeamKeyError("No active Team API key is available; supply an existing api_key or call ApiKey.create explicitly")
         return self.selected
 
 
@@ -88,54 +86,17 @@ def _plaintext(value, mask) -> bool:
 
 
 class PreviewTeamKeys:
-    def __init__(self, client, *, create_if_missing: bool = False):
-        if not isinstance(create_if_missing, bool):
-            raise TypeError("create_if_missing must be bool")
+    def __init__(self, client):
         self._client = client
-        self._create_if_missing = create_if_missing
-        self._read_only = False
-        self._creation_attempts = set()
-        self._lock = Lock()
-
-    def for_client(self, client, *, read_only=False):
-        scoped = copy(self)
-        scoped._client = client
-        if read_only:
-            scoped._create_if_missing = False
-            scoped._read_only = True
-        return scoped
 
     @staticmethod
-    def _value(response, team_id, expected_id=None):
+    def _value(response, team_id, expected_id):
         key = response.api_key
-        if not _usable(key, team_id) or expected_id is not None and key.api_key_id != expected_id:
+        if not _usable(key, team_id) or key.api_key_id != expected_id:
             raise PreviewTeamKeyError("POP did not confirm the selected Team API key identity and validity")
         if not _plaintext(key.api_key_value, key.api_key_mask):
             raise PreviewTeamKeyError("POP did not return a usable plaintext API key; pass api_key explicitly")
         return key.api_key_value
-
-    @contextmanager
-    def _claim_creation(self, team_id):
-        if self._read_only:
-            raise PreviewTeamKeyError("No active Team API key is available for metrics; supply an existing api_key")
-        if not self._create_if_missing:
-            raise PreviewTeamKeyError("No active Team API key is available; pass api_key or explicitly enable key creation")
-        # No I/O under the lock. An uncertain response must not cause a second
-        # create from another thread, event loop or subsequent call on this client.
-        with self._lock:
-            if team_id in self._creation_attempts:
-                raise PreviewTeamKeyError("API key creation was already requested; check the Team key list before retrying")
-            self._creation_attempts.add(team_id)
-
-        def release():
-            with self._lock:
-                self._creation_attempts.remove(team_id)
-
-        token = _release_unsent_key.set(release)
-        try:
-            yield
-        finally:
-            _release_unsent_key.reset(token)
 
     def get(self, team_id: str, *, request_timeout=None) -> str:
         if not isinstance(team_id, str) or not team_id.strip():
@@ -148,13 +109,8 @@ class PreviewTeamKeys:
             items = pages.next_items()
             candidates.add(items, pages.last_result)
         selected = candidates.result()
-        if selected is not None:
-            response = keys.get_info(selected, team_id=team_id, request_timeout=request_timeout)
-            return self._value(response, team_id, selected)
-        with self._claim_creation(team_id):
-            response = keys.create(team_id=team_id, name="agent-sandbox-sdk-preview",
-                                   request_timeout=request_timeout)
-        return self._value(response, team_id)
+        response = keys.get_info(selected, team_id=team_id, request_timeout=request_timeout)
+        return self._value(response, team_id, selected)
 
     async def get_async(self, team_id: str, *, request_timeout=None) -> str:
         if not isinstance(team_id, str) or not team_id.strip():
@@ -167,10 +123,5 @@ class PreviewTeamKeys:
             items = await pages.next_items()
             candidates.add(items, pages.last_result)
         selected = candidates.result()
-        if selected is not None:
-            response = await keys.get_info(selected, team_id=team_id, request_timeout=request_timeout)
-            return self._value(response, team_id, selected)
-        with self._claim_creation(team_id):
-            response = await keys.create(team_id=team_id, name="agent-sandbox-sdk-preview",
-                                         request_timeout=request_timeout)
-        return self._value(response, team_id)
+        response = await keys.get_info(selected, team_id=team_id, request_timeout=request_timeout)
+        return self._value(response, team_id, selected)

@@ -115,21 +115,35 @@ def invoke(transport, operation, *, path=None, query=None, body=UNSET, headers=N
 
 
 @pytest.mark.parametrize("use_async", [False, True], ids=["sync", "async"])
-@pytest.mark.parametrize("physical", [False, True])
-@pytest.mark.parametrize("accepted", [False, True])
-def test_layer_update_returns_native_write_receipt(listener, use_async, physical, accepted):
+@pytest.mark.parametrize("method", ["update", "delete"])
+def test_template_write_stops_when_lookup_is_denied(listener, use_async, method):
     endpoint, replies, calls = listener
     client = AgentSandbox(endpoint=endpoint, credential=credential())
     templates = client.AsyncTemplate if use_async else client.Template
-    if not physical:
-        replies.append((200, {"x-acs-request-id": "detail"}, b'{"templateID":"tpl","teamID":"team","templateType":"layer"}'))
+    replies.append((403, {"x-acs-request-id": "read-denied"}, b'{"Code":"Forbidden"}'))
+    options = {"runtime_config": {"disk_size": 3072}} if method == "update" else {}
+    with pytest.raises(CloudApiError) as caught:
+        result = getattr(templates, method)("tpl", team_id="team", **options)
+        if use_async:
+            asyncio.run(result)
+    assert (caught.value.status_code, caught.value.request_id) == (403, "read-denied")
+    assert [call[0] for call in calls] == ["GET"]
+
+
+@pytest.mark.parametrize("use_async", [False, True], ids=["sync", "async"])
+@pytest.mark.parametrize("accepted", [False, True])
+def test_layer_update_returns_native_write_receipt(listener, use_async, accepted):
+    endpoint, replies, calls = listener
+    client = AgentSandbox(endpoint=endpoint, credential=credential())
+    templates = client.AsyncTemplate if use_async else client.Template
+    replies.append((200, {"x-acs-request-id": "detail"}, b'{"templateID":"tpl","teamID":"team","templateType":"layer"}'))
     if accepted:
         replies.append((200, {"x-acs-request-id": "layer-write"}, b'{"templateID":"tpl"}'))
     else:
         replies.append((403, {"x-acs-request-id": "layer-write"}, b'{"Code":"Forbidden","Message":"denied"}'))
 
     def update():
-        result = templates.update("tpl", team_id="team", physical_only=physical, runtime_config={"memory_size": 3072})
+        result = templates.update("tpl", team_id="team", runtime_config={"memory_size": 3072})
         return asyncio.run(result) if use_async else result
 
     if accepted:
@@ -139,7 +153,7 @@ def test_layer_update_returns_native_write_receipt(listener, use_async, physical
         with pytest.raises(CloudApiError) as caught:
             update()
         assert (caught.value.status_code, caught.value.code, caught.value.request_id) == (403, "Forbidden", "layer-write")
-    assert [call[0] for call in calls] == ([] if physical else ["GET"]) + ["PUT"]
+    assert [call[0] for call in calls] == ["GET", "PUT"]
     assert urlsplit(calls[-1][1]).path == "/pop/2026-08-20/templates/tpl"
     assert json.loads(calls[-1][3]) == {"runtimeConfig": {"memorySize": 3072}}
 
@@ -911,7 +925,7 @@ def test_template_alias_tags_and_build_reads(listener, async_mode):
 
 
 @pytest.mark.parametrize("async_mode", [False, True])
-def test_stats_qos_alias_and_conflicts_on_wire(listener, async_mode):
+def test_stats_sandbox_plan_on_wire(listener, async_mode):
     origin, replies, calls = listener
     sdk = AgentSandbox(endpoint=origin, credential=credential())
     metrics = sdk.AsyncMetrics if async_mode else sdk.Metrics
@@ -919,8 +933,7 @@ def test_stats_qos_alias_and_conflicts_on_wire(listener, async_mode):
     base = {"start_time": "2026-12-01T00:00:00Z", "end_time": "2026-12-01T01:00:00Z"}
     for resource, required in ((metrics, {"metric_names": ["cpuUsedCores"], "period": 60}),
                                (usage, {"usage_names": ["vCpuSeconds"], "granularity": "Hour", **base})):
-        for kwargs, expected in (({}, None), ({"qos": "eco"}, "eco"), ({"sandbox_plan": "legacy"}, "legacy"),
-                                 ({"qos": "std", "sandbox_plan": "std"}, "std")):
+        for kwargs, expected in (({}, None), ({"sandbox_plan": "eco"}, "eco"), ({"sandbox_plan": "future"}, "future")):
             replies.append((403, {"X-Acs-Request-Id": "stats-id"}, b'{"code":"Forbidden"}'))
             with pytest.raises(CloudApiError) as error:
                 result = resource.get_info(**required, **kwargs)
@@ -930,7 +943,7 @@ def test_stats_qos_alias_and_conflicts_on_wire(listener, async_mode):
             assert values.get("sandboxPlan") == ([expected] if expected is not None else None)
             assert "qos" not in values and error.value.request_id == "stats-id"
         before = len(calls)
-        with pytest.raises(ValueError, match="qos"):
+        with pytest.raises(TypeError, match="qos"):
             result = resource.get_info(**required, qos="std", sandbox_plan="eco")
             if async_mode:
                 asyncio.run(result)

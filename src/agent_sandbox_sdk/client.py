@@ -183,7 +183,6 @@ class AgentSandbox:
         debug: bool = False, domain: Optional[str] = None,
         api_key: Optional[str] = None, api_key_team_id: Optional[str] = None,
         sandbox_endpoint: Optional[str] = None, sandbox_url: Optional[str] = None,
-        create_api_key_if_missing: bool = False,
     ) -> None:
         endpoint = pop_endpoint(endpoint, api_url)
         if sandbox_url is None and api_client is not None:
@@ -197,7 +196,7 @@ class AgentSandbox:
         gateway = gateway_endpoint(self._transport._endpoint, sandbox_endpoint, domain)
         self._use_team_key_resources = api_key is not None and credential is None
         self._current_sandboxes = CurrentSandboxApi(self, endpoint, str(gateway) if gateway is not None else None, api_key,
-                                                  api_key_team_id, create_api_key_if_missing)
+                                                  api_key_team_id)
         if api_client is not None and not any(api_client._matches(url) for url in (self._transport._endpoint, self._current_sandboxes.endpoint) if url is not None):
             raise ValueError("api_client must use one of this SDK client's control origins")
         resource_classes = {**resources.RESOURCE_CLASSES, "Sandbox": Sandbox, "AsyncSandbox": AsyncSandbox,

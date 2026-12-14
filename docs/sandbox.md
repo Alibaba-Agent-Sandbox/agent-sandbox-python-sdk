@@ -70,6 +70,9 @@ finally:
 | `mcp` | `dict[str, Any]` | 非必填 | 传入 MCP 服务配置的 JSON 对象，保留键名、嵌套值和显式空对象。MCP 网关进程与访问令牌由所选模板或应用准备。 |
 | `secure` | `bool` | 非必填 | 是否要求 envd 实例令牌，默认 `True`。业务端口访问由网络策略控制 |
 | `layer_template_mounts` | `list[LayerTemplateMountOptions]` | 非必填 | 每项填写实例内的 `mount_dir` 和 `layer_templates=[{"layer_template_id": layer_id}]`。同时传入 `metadata["layerTemplateMounts"]` 时，以结构化参数为准 |
+| `layer_template_mounts[].mount_dir` | `str` | 必填 | 实例内的挂载目录 |
+| `layer_template_mounts[].layer_templates` | `list[LayerTemplateRefOptions]` | 必填 | 挂载到该目录的 Layer 模板列表 |
+| `layer_template_mounts[].layer_templates[].layer_template_id` | `str` | 必填 | Layer 模板的 ID |
 | `env_vars` | `dict[str, str]` | 非必填 | 实例环境变量 |
 | `network` | `SandboxNetworkCreateConfig` | 非必填 | `allow_public_traffic=False` 可禁止匿名访问业务端口。杭州实测，只传 `https_ports` 时创建返回 400，同时明确填写 `allow_internet_access` 和 `allow_public_traffic` 后创建返回 201。SDK 按原值提交，实际转发协议取决于部署 |
 | `iam` | `SandboxIdentityConfig` | 非必填 | 工作负载身份。可提交具名 `tokens`，也可通过 `managed_identity` 配置托管身份 |
@@ -89,7 +92,7 @@ finally:
 
 | 配置类型 | 字段与类型 |
 | --- | --- |
-| `SandboxNetworkCreateConfig` | `https_ports: list[int]`、`allow_internet_access: bool`、`allow_public_traffic: bool`、`allow_out: list[str]`、`deny_out: list[str]`、`mask_request_host: str`、`rules: dict[str, list[HttpHeaderRuleOptions]]`、`egress_proxy: SandboxEgressProxyOptions / None` |
+| `SandboxNetworkCreateConfig` | `https_ports: list[int]`、`allow_internet_access: bool`、`allow_public_traffic: bool`、`allow_out: list[str]`、`deny_out: list[str]`、`mask_request_host: str`、`rules: dict[str, list[HttpHeaderRuleOptions]] / None`、`egress_proxy: SandboxEgressProxyOptions / None` |
 | `SandboxEgressProxyOptions` | `address: str`、`username: str`、`password: str`。发给实例网关的 SOCKS5 代理配置。杭州拒绝非空配置，返回 HTTP 400。 |
 | `HttpHeaderRuleOptions` | `transform: HttpHeaderTransformConfig`（非必填）。可省略 transform，也可传入空规则 `{}` 或空转换 `{"transform": {}}`。同一主机的多条规则按输入顺序发送，服务决定是否接受。 |
 | `HttpHeaderTransformConfig` | `tls_skip_verify: bool`、`headers: dict[str, str]`、`header_value_replacements: list[HeaderValueReplacementOptions]`（均非必填），可以传入空对象。 |
@@ -205,7 +208,9 @@ print({"sandbox_id": sb.sandbox_id, "template_id": sb.result.sandbox.template_id
 | `team_id` | `str` | 必填 | Team ID |
 | `template_id` | `str` | 非必填 | 固定规格模板 ID 或多规格模板任一档 ID。汇总多规格模板时，缺少成员 ID 会抛出 `TemplateOperationError` |
 | `template_name` | `str` | 非必填 | 云模板名称，保留大小写。单独按名称查询时也可用多规格模板的公开名。 |
-| `resource_tags` | `list[ResourceTagOptions]` | 非必填 | 按云资源标签筛选。`tag_key` 是标签键，`tag_value` 是标签值，均为字符串。可只传键。在杭州查询时，省略键会收到服务端的 `InvalidParameter`。省略值匹配该键下的所有值，显式 `""` 只匹配空值。可与状态、模板名或模板 ID 同传。省略 `metadata` 时，空列表 `[]` 也会发送到区域 POP。 |
+| `resource_tags` | `list[ResourceTagOptions]` | 非必填 | 按云资源标签筛选，可与状态、模板名或模板 ID 同传。省略 `metadata` 时，空列表 `[]` 也会发送到区域 POP |
+| `resource_tags[].tag_key` | `str` | 非必填 | 标签键。在杭州查询时，省略键会收到服务端的 `InvalidParameter` |
+| `resource_tags[].tag_value` | `str` | 非必填 | 标签值。省略时匹配该键下的所有值，显式 `""` 只匹配空值 |
 | `next_token` | `str / None` | 非必填 | 上一页的续页标记。查第一页时省略，显式空字符串按原值发送 |
 | `max_results` | `int` | 非必填 | 请求的每页条数。省略时使用服务默认值 |
 | `metadata` | `dict[str, str]` | 非必填 | 按实例元数据键值筛选。非空时不能与模板条件或非空资源标签同传。续页沿用相同条件 |
@@ -231,7 +236,7 @@ while pages.has_next:
 
 - 同时传 `template_id` 和 `template_name` 时，请使用云端的物理模板 ID 和名称。SDK 将两项原样提交给区域 POP，由服务决定筛选结果，无需读取模板或汇总其他规格。
 - 只按非空 `template_id` 查询时，SDK 用 `GetTemplate` 识别多规格模板。普通模板以及详情返回 `404 TemplateNotFound` 的历史模板按原 ID 查询，保留服务返回的快照恢复记录。读取权限不足时返回服务错误。
-- 只按非空 `template_name` 查询时，云模板名精确匹配优先，已删除的同名模板也可能命中。首页为空且没有后续游标时，SDK 再查找可见的同名多规格模板。
+- 只按非空 `template_name` 查询时，云模板名精确匹配优先，已删除的同名模板也可能命中。首页为空且没有后续游标时，SDK 再查找可见的同名多规格模板。如果这次补查模板列表收到 401 或 403，SDK 返回原来的空页。
 - 汇总多规格模板时，SDK 按各档真实 ID 匹配当前页，返回默认档 ID 和公开名，排除快照恢复的实例。可通过 `item.extra_fields["templateID"]` 读取实例对应的真实档位 ID。服务返回档位名称时，可通过 `item.extra_fields["templateName"]` 读取。空页仍可能有下一页，完整遍历可能读取 Team 内所有符合其他条件的实例。见[分页续读](pagination.md)。
 
 单独按 `metadata` 查询时，使用 Team Key。实例网关与区域 POP 没有同时按元数据和模板或资源标签筛选的接口。非空 `metadata` 与 `template_id`、`template_name` 或非空 `resource_tags` 同传时，SDK 在发请求前抛出 `PreviewUnsupportedError`。需要交集时，可用相同的 Team 和状态分别查完两组结果，按 `sandbox_id` 取交集。两次查询之间实例状态可能变化。
@@ -387,7 +392,7 @@ print([{"sandbox_id": s.sandbox_id, "state": s.state} for s in items])
 | `info.api_metadata.headers` | `dict[str, str]` | 必返 | 响应头，可为空。认证和令牌相关的头已过滤。 |
 | `info.api_metadata.request_id` | `str` | 可缺 | 请求 ID。 |
 | `info.api_metadata.envelope_fields` | `Mapping[str, Any]` | 必返 | 空映射。 |
-| `info.network.rules` | `dict` 或 `None` | 可缺 | 返回的目标主机、请求头转换和规则内容 |
+| `info.network.rules` | `dict[str, list[dict[str, Any]]] / None` | 可缺 | 返回的目标主机、请求头转换和规则内容 |
 | `info.network.https_ports` | `list[int] / None` | 可缺 | 回包中的 HTTPS 端口列表。 |
 | `info.network.egress_proxy` | `SandboxNetworkInfoEgressProxy / None` | 可缺 | 回包中的出站代理信息。 |
 | `info.network.egress_proxy.address` | `str / None` | 可缺 | 回包中的代理地址。 |
@@ -544,13 +549,44 @@ print({"response_type": type(result).__name__,
 | `sandbox_id` | `str` | 必填 | 运行中的实例 ID。用已绑定的实例调用时自动提供 |
 | `team_id` | `str` | 必填 | 实例所属的 Team。用已绑定的实例调用时自动提供 |
 | `named_volume_mounts` | `list[SandboxVolumeMountOptions]` | 非必填 | 新增的已注册卷，每项填写卷名 `name` 与实例内目录 `path` |
+| `named_volume_mounts[].name` | `str` | 必填 | 已注册卷的名称 |
+| `named_volume_mounts[].path` | `str` | 必填 | 卷在实例内的绝对挂载路径 |
 | `inline_volume_mounts` | `InlineVolumeMountsOptions` | 非必填 | 新增的内联挂载。按类型传 `oss`、`agentic_fs`、`agentic_bucket`、`juice_fs` |
+| `inline_volume_mounts.oss` | `InlineOSSMountsOptions` | 非必填 | 直接挂载 OSS 存储桶的配置 |
+| `inline_volume_mounts.oss.mount_points` | `list[InlineOSSPointOptions]` | 非必填 | 本次新增的挂载点列表 |
+| `inline_volume_mounts.oss.mount_points[].bucket_name` | `str` | 非必填 | 存储桶名称 |
+| `inline_volume_mounts.oss.mount_points[].bucket_path` | `str` | 非必填 | 存储桶内要挂载的路径 |
+| `inline_volume_mounts.oss.mount_points[].endpoint` | `str` | 非必填 | 存储桶所在地域的访问端点 |
+| `inline_volume_mounts.oss.mount_points[].mount_dir` | `str` | 非必填 | 实例内的挂载目录 |
+| `inline_volume_mounts.oss.mount_points[].read_only` | `bool` | 非必填 | 是否以只读方式挂载 |
+| `inline_volume_mounts.agentic_fs` | `InlineAgenticFSMountsOptions` | 非必填 | 直接挂载 AgenticFS 文件系统的配置 |
+| `inline_volume_mounts.agentic_fs.user_id` | `int` | 非必填 | 访问文件系统使用的用户 ID |
+| `inline_volume_mounts.agentic_fs.group_id` | `int` | 非必填 | 访问文件系统使用的用户组 ID |
+| `inline_volume_mounts.agentic_fs.mount_points` | `list[InlineAgenticFSPointOptions]` | 非必填 | 本次新增的挂载点列表 |
+| `inline_volume_mounts.agentic_fs.mount_points[].server_addr` | `str` | 非必填 | 文件系统挂载地址 |
+| `inline_volume_mounts.agentic_fs.mount_points[].mount_dir` | `str` | 非必填 | 实例内的挂载目录 |
+| `inline_volume_mounts.agentic_bucket` | `InlineAgenticBucketMountsOptions` | 非必填 | 直接挂载 AgenticBucket 的配置 |
+| `inline_volume_mounts.agentic_bucket.mount_points` | `list[InlineAgenticBucketPointOptions]` | 非必填 | 本次新增的挂载点列表 |
+| `inline_volume_mounts.agentic_bucket.mount_points[].agentic_bucket` | `str` | 非必填 | 关联的 Agentic Bucket 名称 |
+| `inline_volume_mounts.agentic_bucket.mount_points[].bucket_name` | `str` | 非必填 | 存储桶名称 |
+| `inline_volume_mounts.agentic_bucket.mount_points[].bucket_path` | `str` | 非必填 | 存储桶内要挂载的路径 |
+| `inline_volume_mounts.agentic_bucket.mount_points[].endpoint` | `str` | 非必填 | 存储桶所在地域的访问端点 |
+| `inline_volume_mounts.agentic_bucket.mount_points[].mount_dir` | `str` | 非必填 | 实例内的挂载目录 |
+| `inline_volume_mounts.agentic_bucket.mount_points[].read_only` | `bool` | 非必填 | 是否以只读方式挂载 |
+| `inline_volume_mounts.juice_fs` | `InlineJuiceFSMountsOptions` | 非必填 | 直接挂载 JuiceFS 文件系统的配置 |
+| `inline_volume_mounts.juice_fs.envs` | `dict[str, str]` | 非必填 | JuiceFS 环境变量。保留 `BASE_URL` 等变量名的原始拼写 |
+| `inline_volume_mounts.juice_fs.mount_points` | `list[InlineJuiceFSPointOptions]` | 非必填 | 本次新增的挂载点列表 |
+| `inline_volume_mounts.juice_fs.mount_points[].volume_name` | `str` | 非必填 | JuiceFS 卷名 |
+| `inline_volume_mounts.juice_fs.mount_points[].mount_dir` | `str` | 非必填 | 实例内的挂载目录 |
+| `inline_volume_mounts.juice_fs.mount_points[].remote_dir` | `str` | 非必填 | JuiceFS 卷内要挂载的目录 |
+| `inline_volume_mounts.juice_fs.mount_points[].token` | `str` | 非必填 | 访问 JuiceFS 卷的令牌 |
+| `inline_volume_mounts.juice_fs.mount_points[].args` | `list[str]` | 非必填 | 传给 JuiceFS 客户端的挂载参数列表 |
 | `request_timeout` | `float / None` | 非必填 | 此次追加请求的超时秒数 |
 | `api_headers` | `dict[str, str] / None` | 非必填 | 此次追加的控制请求头 |
 
 创建模板时用 `build_config={"install_storage_clients": True}` 安装存储客户端。给实例配置可访问目标 Bucket 的执行角色，启动实例后即可追加已注册的 OSS 卷。
 
-用 `sb.append_mounts(...)` 时省略实例和 Team ID，两者均由该句柄提供。每次只传本次新增的挂载。省略两类挂载时会发送 `{}`，由服务判断是否接受。重复提交同一处挂载时可收到服务错误。OSS 的 `mount_points` 项含 `bucket_name`、`bucket_path`、`endpoint`、`mount_dir`、`read_only`。AgenticFS 可含 `user_id`、`group_id`，挂载点含 `server_addr`、`mount_dir`。AgenticBucket 的挂载点除桶和目录字段外还可填 `agentic_bucket`。JuiceFS 的 `envs` 保留 `BASE_URL` 等环境变量的原始拼写，挂载点包括 `volume_name`、`mount_dir`、`remote_dir`、`token`、`args`。字段是否适用取决于所选后端和实例权限。[阿里云追加挂载说明](https://help.aliyun.com/zh/agent-sandbox/append-mount-volume)
+用 `sb.append_mounts(...)` 时省略实例和 Team ID，两者均由该句柄提供。每次只传本次新增的挂载。省略两类挂载时会发送 `{}`，由服务判断是否接受。重复提交同一处挂载时可收到服务错误。字段是否适用取决于所选后端和实例权限。[阿里云追加挂载说明](https://help.aliyun.com/zh/agent-sandbox/append-mount-volume)
 
 **出参**　`OperationSuccessResult`。成功的空正文响应可用 `dict(result)` 读取。用 `result.api_metadata.status_code`、`result.request_id` 读取本次追加的 HTTP 状态和请求 ID。服务错误使用 `exc.request_id`、`exc.details`。
 

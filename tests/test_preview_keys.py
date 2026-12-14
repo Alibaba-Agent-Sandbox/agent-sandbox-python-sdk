@@ -7,7 +7,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 import json
 from pathlib import Path
 from runpy import run_path
-from threading import Event, Thread
+from threading import Thread
 
 import httpx
 import pytest
@@ -108,16 +108,13 @@ def test_scoped_key_uses_all_pages_then_validates_detail(direction):
 ])
 def test_unusable_or_ambiguous_keys_raise_without_mutation(direction, responses, expected):
     client, calls = sdk(*responses)
-    # Even with permission to provision, invalid/masked/ambiguous existing keys
-    # cannot trigger a reset, creation or a try at a different identity.
-    allow_creation = expected != "No active"
     if expected.startswith("$."):
         with pytest.raises(CloudResponseContractError) as error:
-            resolve(PreviewTeamKeys(client, create_if_missing=allow_creation), direction)
+            resolve(PreviewTeamKeys(client), direction)
         assert error.value.field_path == expected
     else:
         with pytest.raises(PreviewTeamKeyError, match=expected) as error:
-            resolve(PreviewTeamKeys(client, create_if_missing=allow_creation), direction)
+            resolve(PreviewTeamKeys(client), direction)
     assert "e2b_" not in str(error.value)
     assert all(action in {"ListApiKeys", "DescribeApiKey"} for _, action, _ in calls)
 
@@ -130,12 +127,23 @@ def test_valid_rfc3339_precision_on_all_supported_python_versions(stamp):
 
 
 @pytest.mark.parametrize("direction", ["sync", "async"])
-def test_opt_in_create_only_with_confirmed_empty_list(direction):
-    client, calls = sdk(page(), detail())
-    resolver = PreviewTeamKeys(client, create_if_missing=True)
-    assert resolve(resolver, direction) == "e2b_local-test-only"
-    assert [a for _, a, _ in calls] == ["ListApiKeys", "CreateApiKey"]
-    assert calls[-1][2]["body"] == {"teamID": "team", "apiKeyName": "agent-sandbox-sdk-preview"}
+def test_empty_team_stays_read_only_across_calls(direction):
+    requests = []
+
+    def empty(request):
+        requests.append((request.command, request.headers.get("x-acs-action")))
+        return page()
+
+    credential = CredentialClient(Config(type="access_key", access_key_id="fixture-id", access_key_secret="fixture-secret"))
+    with local_origin(empty) as origin:
+        client = AgentSandbox(endpoint=origin, sandbox_endpoint=origin, credential=credential, proxy="")
+        for view in (client, client.with_options(request_timeout=2)):
+            resource = view.Sandbox if direction == "sync" else view.AsyncSandbox
+            with pytest.raises(PreviewTeamKeyError, match="No active Team API key"):
+                result = resource.list(team_id="team").next_items()
+                if direction == "async":
+                    asyncio.run(result)
+    assert requests == [("GET", "ListApiKeys")] * 2
 
 
 def test_example_with_empty_key_looks_up_team_keys(monkeypatch):
@@ -164,11 +172,9 @@ def test_lifecycle_example_stops_on_another_teams_create_receipt(monkeypatch):
 
 
 @pytest.mark.parametrize("direction", ["sync", "async"])
-@pytest.mark.parametrize("create", [False, True])
-def test_per_call_timeout_reaches_each_pop_key_request(direction, create):
-    candidates = page() if create else page(row())
-    client, calls = sdk(candidates, detail())
-    resolver = PreviewTeamKeys(client, create_if_missing=create)
+def test_per_call_timeout_reaches_each_pop_key_request(direction):
+    client, calls = sdk(page(row()), detail())
+    resolver = PreviewTeamKeys(client)
     if direction == "async":
         asyncio.run(resolver.get_async("team", request_timeout=0.25))
     else:
@@ -206,8 +212,7 @@ def local_origin(respond):
 
 
 @pytest.mark.parametrize("direction", ["sync", "async"])
-@pytest.mark.parametrize("create", [False, True], ids=["existing-key", "opt-in-key"])
-def test_timeout_and_credentials_reach_the_correct_http_transports(monkeypatch, direction, create):
+def test_timeout_and_credentials_reach_the_correct_http_transports(monkeypatch, direction):
     monkeypatch.setenv("NO_PROXY", "127.0.0.1")
     monkeypatch.setenv("no_proxy", "127.0.0.1")
     transported = []
@@ -237,8 +242,8 @@ def test_timeout_and_credentials_reach_the_correct_http_transports(monkeypatch, 
         assert request.headers.get("X-API-Key") is None
         assert request.headers.get("X-Sandbox-Trace") is None
         if action == "ListApiKeys":
-            return page() if create else page(row())
-        assert action == ("CreateApiKey" if create else "DescribeApiKey")
+            return page(row())
+        assert action == "DescribeApiKey"
         return detail(apiKeyValue="opaque-fixture")
 
     def current(request):
@@ -252,14 +257,14 @@ def test_timeout_and_credentials_reach_the_correct_http_transports(monkeypatch, 
     credential = CredentialClient(Config(type="access_key", access_key_id="fixture-id", access_key_secret="fixture-secret"))
     with local_origin(pop) as pop_url, local_origin(current) as sandbox_url:
         client = AgentSandbox(endpoint=pop_url, sandbox_endpoint=sandbox_url, credential=credential,
-                              request_timeout=12, create_api_key_if_missing=create)
+                              request_timeout=12)
         params = dict(team_id="team", request_timeout=2, api_headers={"X-Sandbox-Trace": "test"})
         if direction == "async":
             assert asyncio.run(client.AsyncSandbox.get_info("owned", **params)).state == "running"
         else:
             assert client.Sandbox.get_info("owned", **params).state == "running"
         ports = [httpx.URL(url).port for url in (pop_url, pop_url, sandbox_url)]
-    assert wire == ["ListApiKeys", "CreateApiKey" if create else "DescribeApiKey", "current"]
+    assert wire == ["ListApiKeys", "DescribeApiKey", "current"]
     assert [port for port, _ in transported] == ports
     assert all(timeouts == dict.fromkeys(("read", "write", "connect", "pool"), 2)
                for _, timeouts in transported)
@@ -268,16 +273,16 @@ def test_timeout_and_credentials_reach_the_correct_http_transports(monkeypatch, 
 @pytest.mark.parametrize("first,second", [("sync", "async"), ("async", "sync")])
 @pytest.mark.parametrize("fields", [{}, {"apiKeyMask": "e2b_loca****only"},
                                    {"apiKeyValue": "e2b_loca****only"}])
-def test_created_key_is_not_reused_after_masked_detail(first, second, fields):
-    client, calls = sdk(page(), detail(), page(row()), {"apiKey": row(**fields)})
-    resolver = PreviewTeamKeys(client, create_if_missing=True)
+def test_selected_key_is_not_reused_after_masked_detail(first, second, fields):
+    client, calls = sdk(page(row()), detail(), page(row()), {"apiKey": row(**fields)})
+    resolver = PreviewTeamKeys(client)
     value = resolve(resolver, first)
     with pytest.raises(PreviewTeamKeyError, match="usable plaintext"):
         resolve(resolver, second)
     assert value not in repr(resolver)
     assert value not in repr(calls)
     assert [(mode, action) for mode, action, _ in calls] == [
-        (first, "ListApiKeys"), (first, "CreateApiKey"),
+        (first, "ListApiKeys"), (first, "DescribeApiKey"),
         (second, "ListApiKeys"), (second, "DescribeApiKey"),
     ]
 
@@ -289,9 +294,9 @@ def test_created_key_is_not_reused_after_masked_detail(first, second, fields):
     (row(teamID="other"), "$.apiKey.teamID"),
     (row("replacement"), "$.apiKey.apiKeyID"),
 ])
-def test_created_key_still_requires_current_identity_and_status(details, reason):
-    client, calls = sdk(page(), detail(), page(row()), {"apiKey": details})
-    resolver = PreviewTeamKeys(client, create_if_missing=True)
+def test_selected_key_still_requires_current_identity_and_status(details, reason):
+    client, calls = sdk(page(row()), detail(), page(row()), {"apiKey": details})
+    resolver = PreviewTeamKeys(client)
     resolver.get("team")
     if reason.startswith("$."):
         with pytest.raises(CloudResponseContractError) as error:
@@ -300,45 +305,45 @@ def test_created_key_still_requires_current_identity_and_status(details, reason)
     else:
         with pytest.raises(PreviewTeamKeyError, match=reason):
             asyncio.run(resolver.get_async("team"))
-    assert [a for _, a, _ in calls] == ["ListApiKeys", "CreateApiKey", "ListApiKeys", "DescribeApiKey"]
+    assert [a for _, a, _ in calls] == ["ListApiKeys", "DescribeApiKey", "ListApiKeys", "DescribeApiKey"]
     assert calls[-1][2]["path"] == {"apiKeyID": "one"}
 
 
 @pytest.mark.parametrize("status", [403, 404])
-def test_unreadable_owned_key_is_never_replaced(status):
-    client, calls = sdk(page(), detail(), page(row()), CloudApiError(status_code=status, code="Unavailable"))
-    resolver = PreviewTeamKeys(client, create_if_missing=True)
+def test_unreadable_selected_key_is_never_replaced(status):
+    client, calls = sdk(page(row()), detail(), page(row()), CloudApiError(status_code=status, code="Unavailable"))
+    resolver = PreviewTeamKeys(client)
     asyncio.run(resolver.get_async("team"))
     with pytest.raises(CloudApiError) as error:
         resolver.get("team")
     assert error.value.status_code == status
-    assert [action for _, action, _ in calls] == ["ListApiKeys", "CreateApiKey", "ListApiKeys", "DescribeApiKey"]
+    assert [action for _, action, _ in calls] == ["ListApiKeys", "DescribeApiKey", "ListApiKeys", "DescribeApiKey"]
 
 
 @pytest.mark.parametrize("direction", ["sync", "async"])
-def test_created_key_is_reselected_on_each_call(direction):
-    client, calls = sdk(page(), detail(),
+def test_selected_key_is_reselected_on_each_call(direction):
+    client, calls = sdk(page(row()), detail(),
                         page(row()), detail(apiKeyValue="rotated-fixture"),
                         page(row("one"), row("two")),
                         page(row("two")), detail(apiKeyID="two", apiKeyValue="replacement-fixture"),
                         page())
-    resolver = PreviewTeamKeys(client, create_if_missing=True)
+    resolver = PreviewTeamKeys(client)
     assert resolve(resolver, direction) == "e2b_local-test-only"
     assert resolve(resolver, direction) == "rotated-fixture"
     with pytest.raises(PreviewTeamKeyError, match="Multiple active"):
         resolve(resolver, direction)
     assert resolve(resolver, direction) == "replacement-fixture"
-    with pytest.raises(PreviewTeamKeyError, match="already requested"):
+    with pytest.raises(PreviewTeamKeyError, match="No active Team API key"):
         resolve(resolver, direction)
     assert [action for _, action, _ in calls] == [
-        "ListApiKeys", "CreateApiKey", "ListApiKeys", "DescribeApiKey", "ListApiKeys",
+        "ListApiKeys", "DescribeApiKey", "ListApiKeys", "DescribeApiKey", "ListApiKeys",
         "ListApiKeys", "DescribeApiKey", "ListApiKeys"]
 
 
-def test_created_plaintext_cannot_substitute_for_another_key_lookup():
-    client, _ = sdk(page(), detail(), page(row(teamID="other")), {"apiKey": row(teamID="other")},
+def test_selected_plaintext_cannot_substitute_for_another_key_lookup():
+    client, _ = sdk(page(row()), detail(), page(row(teamID="other")), {"apiKey": row(teamID="other")},
                     page(row()), {"apiKey": row()})
-    resolver = PreviewTeamKeys(client, create_if_missing=True)
+    resolver = PreviewTeamKeys(client)
     resolver.get("team")
     with pytest.raises(PreviewTeamKeyError, match="usable plaintext"):
         resolver.get("other")
@@ -346,53 +351,18 @@ def test_created_plaintext_cannot_substitute_for_another_key_lookup():
         PreviewTeamKeys(client).get("team")
 
 
-def test_failed_discovery_never_provisions_and_uncertain_create_is_not_replayed():
+def test_failed_discovery_preserves_the_service_error():
     denied = CloudApiError(status_code=403, code="Forbidden")
     client, calls = sdk(denied)
-    resolver = PreviewTeamKeys(client, create_if_missing=True)
+    resolver = PreviewTeamKeys(client)
     with pytest.raises(CloudApiError) as error:
         resolver.get("team")
     assert error.value.code == "Forbidden" and [a for _, a, _ in calls] == ["ListApiKeys"]
 
-    client, calls = sdk(page(), TimeoutError(), page())
-    resolver = PreviewTeamKeys(client, create_if_missing=True)
-    with pytest.raises(TimeoutError):
-        resolver.get("team")
-    with pytest.raises(PreviewTeamKeyError, match="already requested"):
-        asyncio.run(resolver.get_async("team"))
-    assert [a for _, a, _ in calls] == ["ListApiKeys", "CreateApiKey", "ListApiKeys"]
-
-
-def test_sync_and_async_provisioning_on_one_client_do_not_create_twice():
-    entered = Event()
-    release = Event()
-    outcomes = []
-
-    def delayed():
-        entered.set()
-        assert release.wait(5)
-        return detail()
-
-    client, calls = sdk(page(), delayed, CredentialException("second caller lacks credentials"), page())
-    resolver = PreviewTeamKeys(client, create_if_missing=True)
-    worker = Thread(target=lambda: outcomes.append(resolver.get("team")))
-    worker.start()
-    try:
-        assert entered.wait(5)
-        with pytest.raises(CredentialException):
-            asyncio.run(resolver.get_async("team"))
-        with pytest.raises(PreviewTeamKeyError, match="already requested"):
-            asyncio.run(resolver.get_async("team"))
-    finally:
-        release.set()
-        worker.join(5)
-    assert outcomes == ["e2b_local-test-only"]
-    assert [a for _, a, _ in calls].count("CreateApiKey") == 1
-
 
 @pytest.mark.parametrize("direction", ["sync", "async"])
 @pytest.mark.parametrize("failure", ["provider-error", "missing-signing-key"])
-def test_failed_credentials_before_key_create_allow_one_later_create(direction, failure):
+def test_failed_credentials_before_key_detail_allow_later_lookup(direction, failure):
     actions = []
     attempts = 0
     valid = CredentialClient(Config(type="access_key", access_key_id="fixture-id", access_key_secret="fixture-secret"))
@@ -414,111 +384,15 @@ def test_failed_credentials_before_key_create_allow_one_later_create(direction, 
         action = request.headers["x-acs-action"]
         actions.append(action)
         if action == "ListApiKeys":
-            return page(row()) if "CreateApiKey" in actions else page()
+            return page(row())
         return detail()
 
     with local_origin(pop) as url:
         client = AgentSandbox(endpoint=url, sandbox_endpoint=url, credential=Credential())
-        resolver = PreviewTeamKeys(client, create_if_missing=True)
+        resolver = PreviewTeamKeys(client)
         with pytest.raises(CredentialException if failure == "provider-error" else ValueError):
             resolve(resolver, direction)
         assert actions == ["ListApiKeys"]
         assert resolve(resolver, direction) == "e2b_local-test-only"
         assert resolve(resolver, direction) == "e2b_local-test-only"
-    assert actions == ["ListApiKeys", "ListApiKeys", "CreateApiKey", "ListApiKeys", "DescribeApiKey"]
-
-
-def test_after_send_credential_error_cannot_release_creation_claim():
-    client, calls = sdk(page(), CredentialException("unknown write result"), page())
-    resolver = PreviewTeamKeys(client, create_if_missing=True)
-    with pytest.raises(CredentialException):
-        resolver.get("team")
-    with pytest.raises(PreviewTeamKeyError, match="already requested"):
-        asyncio.run(resolver.get_async("team"))
-    assert [a for _, a, _ in calls] == ["ListApiKeys", "CreateApiKey", "ListApiKeys"]
-
-
-def test_cancelled_key_creation_releases_only_an_unsubmitted_claim(monkeypatch):
-    valid = CredentialClient(Config(type="access_key", access_key_id="test-id", access_key_secret="test-secret"))
-
-    async def run(after_send):
-        entered = asyncio.Event()
-        actions = []
-        creds_calls = 0
-
-        class Credential:
-            async def get_credential_async(self):
-                nonlocal creds_calls
-                creds_calls += 1
-                if creds_calls == 2 and not after_send:
-                    entered.set()
-                    await asyncio.Future()
-                return valid.get_credential()
-
-        async def send(client, request):
-            action = request.headers["x-acs-action"]
-            actions.append(action)
-            if after_send and action == "CreateApiKey":
-                entered.set()
-                await asyncio.Future()
-            response = page() if action == "ListApiKeys" else detail()
-            return httpx.Response(200, json=response, request=request)
-
-        monkeypatch.setattr(httpx.AsyncClient, "send", send)
-        client = AgentSandbox(endpoint="http://127.0.0.1", credential=Credential())
-        resolver = PreviewTeamKeys(client, create_if_missing=True)
-        task = asyncio.create_task(resolver.get_async("team"))
-        await asyncio.wait_for(entered.wait(), 2)
-        task.cancel("cancelled by caller")
-        with pytest.raises(asyncio.CancelledError):
-            await task
-        assert task.cancelled()
-        if after_send:
-            with pytest.raises(PreviewTeamKeyError, match="already requested"):
-                await resolver.get_async("team")
-            assert actions == ["ListApiKeys", "CreateApiKey", "ListApiKeys"]
-        else:
-            assert await resolver.get_async("team") == "e2b_local-test-only"
-            assert actions == ["ListApiKeys", "ListApiKeys", "CreateApiKey"]
-
-    for after_send in (False, True):
-        asyncio.run(run(after_send))
-
-@pytest.mark.parametrize("direction", ["sync", "async"])
-def test_nested_credential_failure_after_key_submission_keeps_claim(monkeypatch, direction):
-    normal = CredentialClient(Config(type="access_key", access_key_id="test-id", access_key_secret="test-secret"))
-    class Unavailable:
-        def get_credential(self):
-            raise CredentialException("unavailable")
-
-        async def get_credential_async(self):
-            return self.get_credential()
-
-    other = AgentSandbox(endpoint="http://127.0.0.1", credential=Unavailable())
-    client = AgentSandbox(endpoint="http://127.0.0.1", credential=normal)
-    resolver = PreviewTeamKeys(client, create_if_missing=True)
-    actions = []
-
-    def response(request):
-        actions.append(request.headers["x-acs-action"])
-        return httpx.Response(200, json=page(), request=request)
-
-    def send(_, request):
-        result = response(request)
-        if actions[-1] == "CreateApiKey":
-            other.ApiKey.create(team_id="test")
-        return result
-
-    async def send_async(_, request):
-        result = response(request)
-        if actions[-1] == "CreateApiKey":
-            await other.AsyncApiKey.create(team_id="test")
-        return result
-
-    monkeypatch.setattr(httpx.Client, "send", send)
-    monkeypatch.setattr(httpx.AsyncClient, "send", send_async)
-    with pytest.raises(CredentialException):
-        resolve(resolver, direction)
-    with pytest.raises(PreviewTeamKeyError, match="already requested"):
-        resolve(resolver, direction)
-    assert actions == ["ListApiKeys", "CreateApiKey", "ListApiKeys"]
+    assert actions == ["ListApiKeys", "ListApiKeys", "DescribeApiKey", "ListApiKeys", "DescribeApiKey"]

@@ -91,7 +91,7 @@ while pages.has_next:
 | `pages.pagination_error.last_result` | `TemplatePage` | 发生分页错误时 | 发生错误的那一页。 |
 | `pages.pagination_error.request_id` | `str` | 可缺 | 发生分页错误的那一页的请求 ID |
 
-调用 `pages.next_items()`（异步加 `await`）返回 `list[TemplateInfo]`，本页无匹配项时为 `[]`。`page = pages.last_result`。每次取页只读取一页服务结果，不为凑满 `max_results` 额外补页。按前缀查询时，分页器先查普通模板，再查匹配公开名称的多规格模板。只要 `pages.has_next` 为 `True` 就继续读取，包括当前页为空的情况。
+调用 `pages.next_items()`（异步加 `await`）返回 `list[TemplateInfo]`，本页无匹配项时为 `[]`。`page = pages.last_result`。分页器不会为凑满 `max_results` 补读下一页。按用户标签筛选多规格模板时，SDK 会额外查询其他规格，确认每一档都匹配。按前缀查询时，分页器先查普通模板，再查匹配公开名称的多规格模板。只要 `pages.has_next` 为 `True` 就继续读取，包括当前页为空的情况。
 
 | 出参字段 | Python 类型 | 返回情况 | 含义 |
 | --- | --- | --- | --- |
@@ -431,13 +431,12 @@ template_id = result.template.template_id
 
 运行配置、构建配置和 `qos` 可以单独提交，也可合并更新。省略的字段不发送。运行和构建配置中，类型包含 `None` 的字段可显式提交 JSON `null`，例如 `build_config={"registry_config": None}`。服务决定是否接受该值以及是否清除已有设置。对 Layer 调用更新时，服务返回本次写入结果或错误。
 
-更新多规格模板时，各档保留原有规格。请省略 CPU 和内存，也不要将整个 `runtime_config` 设为 `None`。
+传入多规格模板中任一档的 ID 会更新所有档的共同配置。各档保留原有规格，即使使用 `[]` 只创建了默认档，也请省略 CPU 和内存，并避免将整个 `runtime_config` 设为 `None`。任一档更新失败时，SDK 停止提交后续档并抛出 `TemplateOperationError`。
 
 | 入参 | Python 类型 | 填写条件 | 含义和取值 |
 | --- | --- | --- | --- |
-| `template_id` | `str` | 必填 | 普通模板 ID。多规格可传其中任一档的 ID 更新所有档。固定规格需要 `sandbox:GetTemplate`、`sandbox:UpdateTemplate`，两档及以上还需 `sandbox:ListTemplates` |
+| `template_id` | `str` | 必填 | 要更新的模板 ID。需要 `sandbox:GetTemplate`、`sandbox:UpdateTemplate`，两档及以上还需 `sandbox:ListTemplates` |
 | `team_id` | `str` | 必填 | Team ID |
-| `physical_only` | `bool` | 非必填 | 默认 `False`，按多规格模板处理。传 `True` 直接对指定云模板 ID 执行一次 `sandbox:UpdateTemplate`，只需该写权限 |
 | `runtime_config` | `TemplateRuntimeUpdateConfig / None` | 非必填 | 只传要修改的字段。用 `allowed_vpcs=[]` 请求清除绑定，也可传 VPC ID 列表 |
 | `runtime_config["cpu"]` | `int / float / None` | 非必填 | 新的 vCPU 核数。对未使用规格清单创建的模板，`0.1` 或 `2.5` 等数值按原值提交，由服务决定可用规格 |
 | `runtime_config["memory_size"]` | `int / None` | 非必填 | 新的内存容量（MB），例如 `8192`。服务决定可用规格 |
@@ -549,11 +548,9 @@ print(updated.api_metadata.status_code, bool(updated.request_id))
 
 同一模板只更新 `os_type="linux-amd64"` 时也返回了 HTTP 200。单独提交 `copy={"enabled": False}` 时，杭州服务返回 HTTP 400、业务码 `InvalidParameter`；可从 `CloudApiError.request_id` 取得该请求的 ID。
 
-只操作已知的单个云模板 ID 时可用 `client.Template.update(template_id, team_id=team_id, physical_only=True, qos="std")`。
-
 ### `Template.delete`
 
-单规格只删除传入的 ID。多规格可传其中任一档的 ID，SDK 删除同一次创建的各档，默认档最后删。默认模式在读取 ID 失败时抛出查询错误。
+传入多规格模板中任一档的 ID 会删除同一次创建的所有档，最后删除默认档。普通模板只删除传入 ID 对应的模板。读取模板详情失败时，SDK 抛出查询错误，不发送删除请求。
 
 **入参**
 
@@ -561,7 +558,6 @@ print(updated.api_metadata.status_code, bool(updated.request_id))
 | --- | --- | --- | --- |
 | `template_id` | `str` | 必填 | 要删除的模板 ID。需要 `sandbox:GetTemplate`、`sandbox:DeleteTemplate`，两档及以上还需 `sandbox:ListTemplates`。仍被引用的 Layer 可能无法删除 |
 | `team_id` | `str` | 必填 | Team ID |
-| `physical_only` | `bool` | 非必填 | 默认 `False`，按多规格模板处理。传 `True` 直接对指定云模板 ID 执行一次 `sandbox:DeleteTemplate`，只需该写权限 |
 | `request_timeout` | `float / None` | 非必填 | 本次请求的超时秒数 |
 | `api_headers` | `dict[str, str] / None` | 非必填 | 附加请求头 |
 
@@ -592,8 +588,6 @@ print(type(result).__name__, {"code": result.code, "message": result.message})
 ```text
 OperationSuccessResult {'code': '200', 'message': 'success'}
 ```
-
-只操作已知的单个云模板 ID 时可用 `client.Template.delete(template_id, team_id=team_id, physical_only=True)`。
 
 ### `Template.list_available`
 
@@ -1433,7 +1427,7 @@ if info.profiles is not UNSET:
 | `exc.creation_marker` | 创建结果不明且没拿到 ID 时的本次创建标记 |
 | `exc.request_ids`、`exc.causes` | 服务实际给出的相关请求 ID 和底层错误，包含清理错误。第一个底层错误通常也可通过 `exc.__cause__` 取得 |
 
-按创建回执或错误中的原 ID，在同一地域和 Team 的控制台或原生 POP `GetTemplate` 查询每个云模板。缺档时，SDK 的 `Template.get_info` 会返回整体失败。若缺少创建 ID 但取得了 `creation_marker`，用原生 `ListTemplates` 按标签 `abx-profile-set` 找到本次创建的候选，再核对云名和规格。列表暂未查到时稍后再查。只有能确认归属的资源才可单独清理。[控制台管理云模板](https://help.aliyun.com/zh/agent-sandbox/console-management-custom-templates)
+按创建回执或错误中的原 ID，在同一地域和 Team 的控制台或原生 POP `GetTemplate` 查询每个云模板。缺档时，SDK 的 `Template.get_info` 会返回整体失败。若缺少创建 ID 但取得了 `creation_marker`，用原生 `ListTemplates` 按标签 `abx-profile-set` 找到本次创建的候选，再核对云名和规格。列表暂未查到时稍后再查。如需单独清理已核实归属的残留档，请使用控制台或原生 POP。[控制台管理云模板](https://help.aliyun.com/zh/agent-sandbox/console-management-custom-templates)
 
 模板写入请求只发送一次。未指定 `retries` 时，模板详情和模板列表，遇到 HTTP 429、502、503、504 或临时网络错误后最多尝试三次。第二、三次尝试前分别至少等待 1 秒和 2 秒，并遵守服务的 `Retry-After` 和调用期限。区域 POP 的实例列表查询或显式指定 `retries` 时，使用[客户端的限流重试设置](client-options.md#设置客户端默认值和单次覆盖)。
 
@@ -1451,7 +1445,6 @@ if info.profiles is not UNSET:
 | 用默认档 ID 并指定默认规格启动 | `sandbox:GetTemplate` |
 | 传真实模板 ID 或带构建标签的名称，省略规格直接启动 | 使用所属 Team 的 API Key，无须模板读取权限 |
 | 两档及以上，按 ID 查询所有档、从非默认档 ID 选档或从默认档 ID 启动另一档 | `sandbox:GetTemplate`、`sandbox:ListTemplates` |
-| 指定 `physical_only=True` 更新或删除单个云模板 ID | `sandbox:UpdateTemplate` 或 `sandbox:DeleteTemplate` |
 | 按 ID 更新或删除整个模板 | `sandbox:GetTemplate`，以及 `sandbox:UpdateTemplate` 或 `sandbox:DeleteTemplate`。两档及以上还需 `sandbox:ListTemplates` |
 | 按实例 ID 查询、重连、更新、暂停或终止 | 使用所属 Team 的 API Key，无须模板权限 |
 | 通过 RAM 查找既有 Team API Key | `sandbox:ListApiKeys`、`sandbox:DescribeApiKey` |

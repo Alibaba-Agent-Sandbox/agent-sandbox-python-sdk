@@ -71,8 +71,4 @@ def scoped_client(client, values, defaults=None):
         view._use_team_key_resources = explicit_key and not explicit_ram
     else:
         view._use_team_key_resources = bool(key and client._use_team_key_resources)
-    if safe_defaults:
-        # Share the lock and creation attempts across client views. Sign and send
-        # helper requests through the scoped client so its timeout and proxy also apply.
-        view._current_sandboxes._keys = client._current_sandboxes._keys.for_client(view)
     return view

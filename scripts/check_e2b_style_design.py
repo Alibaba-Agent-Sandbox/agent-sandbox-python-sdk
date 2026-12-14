@@ -161,8 +161,6 @@ def check():
         assert path in section, (action, path)
         aliases = {public_field(wire): needed for (_, wire), needed in fields.items()}
         public_names = set(aliases) | {"request_timeout", "api_headers"}
-        if action == "UpdateApiKey":
-            public_names.add("empty_body")
         block = re.search(r"```python\n(.*?)\n```", section, re.S).group(1)
         sync, asynchronous = ast.parse(block).body
         assert ast.dump(sync.args) == ast.dump(asynchronous.args), action
