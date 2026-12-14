@@ -17,7 +17,7 @@
 | `template_id` | `str` | 非必填 | 模板 ID。最少字符 `1` |
 | `template_name` | `str` | 非必填 | 模板名称。最少字符 `1` |
 | `snapshot_id` | `str` | 非必填 | 快照 ID。格式 `uuid` |
-| `snapshot_name` | `str` | 非必填 | 格式 `TeamName/name[:tag]`。最少字符 `1` |
+| `snapshot_name` | `str` | 非必填 | 用于创建实例的快照名称，格式 `TeamName/name[:tag]`。最少字符 `1` |
 | `timeout` | `int` | 非必填 | 总时长（秒）。省略或传 0 时使用地域默认值，1 至 59 按 60 秒计算。≥ `0`，≤ `604800`，格式 `int32` |
 | `on_timeout` | `str` | 非必填 | 超时后的处理方式。服务默认 `kill`，服务列出的值 `kill`、`pause`、`pause_filesystem` |
 | `auto_resume` | `bool` | 非必填 | 是否允许通过访问自动恢复暂停的实例。服务默认 `False` |

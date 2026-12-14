@@ -22,6 +22,7 @@ def captured_requests():
             body = self.rfile.read(int(self.headers.get("Content-Length", 0)))
             requests.append((self.path, json.loads(body) if body else None))
             self.send_response(403)
+            self.send_header("X-Acs-Request-Id", "recorded-id")
             self.end_headers()
             self.wfile.write(b'{"code":"Recorded"}')
 
@@ -133,3 +134,37 @@ def test_uuid_and_uri_inputs_are_forwarded(captured_requests, prefix):
     with pytest.raises(CloudApiError):
         call(client, prefix, "Snapshot", "get_info", team_id="t", snapshot_id="old-id")
     assert requests[-1] == ("/pop/2026-12-15/teams/t/snapshots/old-id", None)
+
+
+@pytest.mark.parametrize("prefix", ["", "Async"])
+def test_api_decides_field_combinations(captured_requests, prefix):
+    client, requests = captured_requests
+    template = getattr(client, prefix + "Template")
+    for kwargs, auth in [
+        ({"username": "reader"}, {"userName": "reader"}),
+        ({"password": "fixture"}, {"password": "fixture"}),
+        ({"username": "", "password": ""}, {"userName": "", "password": ""}),
+    ]:
+        config = template().from_image("im", **kwargs)
+        with pytest.raises(CloudApiError) as exc:
+            call(client, prefix, "Template", "create", name="layer", team_id="t",
+                 template_type="layer", runtime_config=None, build_config=config)
+        assert exc.value.request_id == "recorded-id"
+        assert requests[-1][1] == {"name": "layer", "templateType": "layer", "runtimeConfig": None,
+                                   "buildConfig": {"image": "im", "registryConfig": {"authConfig": auth}}}
+
+    stores = {"oss_volume_config": {"bucket_name": "b", "endpoint": "ep"},
+              "agentic_fs_volume_config": {"server_addr": "s"}}
+    wire = {"ossVolumeConfig": {"bucketName": "b", "endpoint": "ep"},
+            "agenticFsVolumeConfig": {"serverAddr": "s"}}
+    for resource, operation, fields, body in [
+        ("Volume", "create", {"name": "v"}, {"name": "v"}),
+        ("Volume", "create", {"name": "v", **stores}, {"name": "v", **wire}),
+        ("Volume", "update", {"volume_id": "v", **stores}, wire),
+        ("Sandbox", "update", {"sandbox_id": "s"}, {}),
+    ]:
+        with pytest.raises(CloudApiError) as exc:
+            call(client, prefix, resource, operation, team_id="t", **fields)
+        assert (exc.value.status_code, exc.value.code, exc.value.request_id) == (403, "Recorded", "recorded-id")
+        assert requests[-1][1] == body
+    assert len(requests) == 7

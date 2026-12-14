@@ -92,9 +92,6 @@ def norm(shape):
     if shape.get("format") in {"int32", "int64", "float", "double"}:
         # Preserve type widths for contract comparisons, never validate ranges here.
         result["format"] = shape["format"]
-    if shape.get("maxProperties") == 0:
-        # The empty-object branch distinguishes no credentials from a complete pair.
-        result["maxProperties"] = 0
     if shape.get("enum") != [None]:
         result.pop("enum", None)
     if "properties" in shape:
@@ -461,6 +458,11 @@ def compile_sdk(contract):
     # These predicates dispatch on specific business values. Without the
     # value enums both template variants can match an identical wire object.
     normalized["CreateSandboxRequest"].pop("not")
+    normalized["UpdateSandboxRequest"].pop("anyOf")
+    for key in ("CreateVolumeInput", "UpdateVolumeInput"):
+        normalized[key].pop("oneOf")
+    registry = normalized["CreateLayerTemplateBuildConfig"]["properties"]["registryConfig"]
+    registry["properties"]["authConfig"].pop("oneOf")
     normalized["PublicUpdateTemplateInput"].pop("anyOf")
     normalized["TemplateBuildStep"].pop("oneOf")
     normalized["PublicTemplate"].pop("oneOf")

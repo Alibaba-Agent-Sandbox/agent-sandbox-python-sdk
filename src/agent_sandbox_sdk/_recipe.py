@@ -134,8 +134,9 @@ class TemplateBuilder:
         config = {"image": _text(image, "image")}
         if username is not None or password is not None:
             config["registry_config"] = {"auth_config": {
-                "user_name": _text(username, "username"),
-                "password": _text(password, "password"),
+                name: _text(value, name)
+                for name, value in (("user_name", username), ("password", password))
+                if value is not None
             }}
         return TemplateRecipe(config)
 

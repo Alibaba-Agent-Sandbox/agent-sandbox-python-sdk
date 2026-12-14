@@ -161,8 +161,6 @@ def test_template_builder_preserves_order_and_snapshot(service):
     config["steps"].clear()
     assert len(final._to_config()["steps"]) == 3
     assert client.AsyncTemplate().from_image("base")._to_config() == {"image":"base"}
-    with pytest.raises(TypeError):
-        client.Template().from_image("base", password="only")
     empty = client.Template().from_image("", username="", password="").run_cmd("", user="")
     assert empty._to_config() == {
         "image": "", "registry_config": {"auth_config": {"user_name": "", "password": ""}},

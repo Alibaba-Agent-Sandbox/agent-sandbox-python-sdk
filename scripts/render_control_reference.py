@@ -381,7 +381,7 @@ INPUT_FIELDS = {
     ("UpdateTeamQuota", "cpu"): "单位 vCPU。与 memory_size 同时传 -1 可清除两项配额",
     ("UpdateTeamQuota", "memory_size"): "单位 MB",
     ("UpdateTeamQuota", "scaling_cpu_per_minute"): "每分钟可新增的 vCPU 核数。0 禁止增加，-1 使用账号共享额度，省略或传 None 保留",
-    ("CreateSandbox", "snapshot_name"): "格式 `TeamName/name[:tag]`",
+    ("CreateSandbox", "snapshot_name"): "用于创建实例的快照名称，格式 `TeamName/name[:tag]`",
     ("CreateSandbox", "sandbox_id"): "自定义实例 ID",
     ("CreateSandbox", "timeout"): "总时长（秒）。省略或传 0 时使用地域默认值，1 至 59 按 60 秒计算",
     ("CreateSandbox", "idle_timeout"): "空闲时长（秒），须小于实际总时长",

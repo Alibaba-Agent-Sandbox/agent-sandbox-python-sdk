@@ -135,8 +135,6 @@ def test_sandbox_source_and_update_contracts_are_checked_before_io():
         with pytest.raises(ValueError):
             client.Sandbox.create(team_id="t", **values)
     with pytest.raises(ValueError):
-        client.Sandbox.update("s", team_id="t")
-    with pytest.raises(ValueError):
         client.Sandbox.update("s", team_id="t", network={"allow_public_traffic": False})
     assert transport.calls == []
 

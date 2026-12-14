@@ -41,7 +41,7 @@ print(template_id, created.api_metadata.request_id)
 
 | 方法 | 镜像和入参 |
 | --- | --- |
-| `builder.from_image(image, username=None, password=None)` | 必填完整镜像名。私有仓库如需账号密码，可同时传两项认证信息。请从密钥管理服务读取 |
+| `builder.from_image(image, username=None, password=None)` | 必填完整镜像名。仓库用户名和密码按填写情况提交。Layer 使用仓库认证时应提供两项。请从密钥管理服务读取 |
 | `builder.from_debian_image(variant="stable")` | `debian:stable` |
 | `builder.from_ubuntu_image(variant="latest")` | `ubuntu:latest` |
 | `builder.from_fedora_image(variant="44")` | `fedora:44` |
