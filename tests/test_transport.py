@@ -244,8 +244,7 @@ def test_empty_service_cursor_ends_the_original_page(listener, use_async, resour
         replies.append((200, {}, b'{"templates":[],"nextToken":""}'))
     else:
         replies.append((200, {"X-Next-Token": ""}, b'[]'))
-    filters = {"resource_tags": []} if resource == "Sandbox" else {}
-    pager = getattr(client, ("Async" if use_async else "") + resource).list(team_id="t", next_token="", **filters)
+    pager = getattr(client, ("Async" if use_async else "") + resource).list(team_id="t", next_token="")
     assert (asyncio.run(pager.next_items()) if use_async else pager.next_items()) == []
     assert pager.last_result.next_token == "" and pager.next_token is None and not pager.has_next
     assert len(captures) == 1
@@ -302,6 +301,21 @@ def test_layer_creation_lets_the_service_select_the_default_team(listener, use_a
 
 
 @pytest.mark.parametrize("use_async", [False, True], ids=["sync", "async"])
+def test_template_size_without_team_is_one_native_request(listener, use_async, monkeypatch):
+    monkeypatch.setenv("AGENT_SANDBOX_TEMPLATE_PROFILES", '[{"cpu":4,"memory_size":8192}]')
+    endpoint, replies, calls = listener
+    client = AgentSandbox(endpoint=endpoint, credential=credential())
+    templates = client.AsyncTemplate if use_async else client.Template
+    replies.append((200, {}, b'{"templateID":"fixed"}'))
+    request = templates.create("ordinary", runtime_config={"cpu": 2, "memory_size": 4096})
+    result = asyncio.run(request) if use_async else request
+    assert result.template.template_id == "fixed" and len(calls) == 1
+    assert json.loads(calls[0][3]) == {"name": "ordinary", "runtimeConfig": {
+        "cpu": 2, "memorySize": 4096, "sandboxConfig": {"generation": 2}}}
+    check_signature(calls[0])
+
+
+@pytest.mark.parametrize("use_async", [False, True], ids=["sync", "async"])
 @pytest.mark.parametrize("action", ["create", "update"])
 def test_single_template_runtime_sizes_use_production_numeric_types(listener, use_async, action):
     endpoint, replies, calls = listener
@@ -324,15 +338,22 @@ def test_single_template_runtime_sizes_use_production_numeric_types(listener, us
         assert body == {wire: value, **({"sandboxConfig": {"generation": 2}} if action == "create" else {})}
         check_signature(calls[-1])
 
-    count = len(calls)
-    for invalid in ({"cpu": 2**128}, {"memory_size": -(2**31) - 1}, {"disk_size": 2**31}):
-        with pytest.raises(ValueError):
-            submit(invalid)
-    if action == "create":
-        for sizes in ({"cpu": 0.1, "memory_size": 2048}, {"cpu": 2, "memory_size": 0}):
-            with pytest.raises(ValueError):
-                submit(sizes)
-    assert len(calls) == count
+    for cpu, memory in ((0.5, 2048), (0.1, 2048), (0, 2048), (-2, 1024), (1, 0), (1, -1),
+                        (16777217, 2048), (2**128, 2048), (2, 2**31)):
+        count = len(calls)
+        if action == "update":
+            replies.append((200, {}, b'{"templateID":"tpl","teamID":"team","name":"ordinary"}'))
+        replies.append((400, {"X-Acs-Request-Id": "size-error"}, b'{"Code":"InvalidParameter"}'))
+        with pytest.raises(CloudApiError) as rejected:
+            submit({"cpu": cpu, "memory_size": memory})
+        assert (rejected.value.code, rejected.value.status_code, rejected.value.request_id) == (
+            "InvalidParameter", 400, "size-error")
+        assert len(calls) == count + (1 if action == "create" else 2)
+        body = json.loads(calls[-1][3])
+        if action == "create":
+            assert body["name"] == "tpl" and "resourceTags" not in body
+        assert (body["runtimeConfig"]["cpu"], body["runtimeConfig"]["memorySize"]) == (cpu, memory)
+        check_signature(calls[-1])
 
 
 @pytest.mark.parametrize("use_async", [False, True], ids=["sync", "async"])
@@ -500,6 +521,34 @@ def test_sandbox_tag_filter_preserves_omissions(listener, use_async, tag, expect
     (_, path, headers, _), = captured
     assert headers["x-acs-action"] == "ListSandboxes"
     assert json.loads(parse_qs(urlsplit(path).query)["resourceTags"][0]) == [expected]
+
+
+@pytest.mark.parametrize("use_async", [False, True], ids=["sync", "async"])
+def test_empty_sandbox_tags_use_pop_without_metadata(listener, use_async):
+    origin, replies, calls = listener
+    client = AgentSandbox(endpoint=origin, sandbox_endpoint=origin, credential=credential(),
+                          api_key="fixture", api_key_team_id="team")
+    sandbox = client.AsyncSandbox if use_async else client.Sandbox
+
+    def read(**filters):
+        items = sandbox.list(team_id="team", **filters).next_items()
+        return asyncio.run(items) if use_async else items
+
+    for filters in ({}, {"metadata": {}}, {"metadata": {}, "resource_tags": []}):
+        replies.append((200, {}, b'[]'))
+        assert read(**filters) == []
+        _, path, headers, _ = calls[-1]
+        assert path == ("/v2/sandboxes?metadata=" if filters else "/v2/sandboxes")
+        assert headers["X-API-Key"] == "fixture"
+
+    replies.append((400, {"x-acs-request-id": "empty-tags"}, b'{"code":"InvalidParameter"}'))
+    with pytest.raises(CloudApiError) as exc:
+        read(resource_tags=[])
+    assert (exc.value.code, exc.value.request_id) == ("InvalidParameter", "empty-tags")
+    _, path, headers, _ = calls[-1]
+    assert urlsplit(path).path == "/pop/2026-08-20/sandboxes"
+    assert parse_qs(urlsplit(path).query) == {"teamID": ["team"], "resourceTags": ["[]"]}
+    assert headers["x-acs-action"] == "ListSandboxes" and headers.get("X-API-Key") is None
 
 
 @pytest.mark.parametrize("use_async", [False, True], ids=["sync", "async"])

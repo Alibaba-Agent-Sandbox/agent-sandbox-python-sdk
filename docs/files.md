@@ -169,7 +169,7 @@ print(repr(sb.files.write_files(files, request_timeout=7)))
 | 入参 | Python 类型 | 填写条件 | 含义和取值 |
 | --- | --- | --- | --- |
 | `path` | `str` | 必填 | 实例中的路径 |
-| `depth` | `int / None` | 非必填 | 列举的目录层数。默认 `1` |
+| `depth` | `int / None` | 非必填 | 列举的目录层数，默认为 `1`。传 `0` 或 `None` 时使用协议默认值 0，遍历范围由 envd 决定 |
 | `user` | `str / None` | 非必填 | 实例中的用户名。默认 `None` |
 | `request_timeout` | `float / None` | 非必填 | 请求超时，单位为秒。默认 `None` |
 

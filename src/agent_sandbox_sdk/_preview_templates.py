@@ -12,10 +12,6 @@ _RUNTIME = {"cpu": "cpu", "memorySize": "memorySize", "diskSize": "diskSize",
 _BUILD = ("image", "osType", "steps", "startCommand", "readyCommand")
 
 
-def _has_null(value):
-    return value is None or isinstance(value, dict) and any(_has_null(v) for v in value.values())
-
-
 def _tags(tags):
     return [{wire: tag[key] for key, wire in (("tagKey", "key"), ("tagValue", "value")) if key in tag}
             for tag in tags]
@@ -25,10 +21,6 @@ def _write_body(action, public, team):
     create = action == "CreateTemplate"
     kind = public.get("templateType", "default")
     runtime_input = public.get("runtimeConfig") or {}
-    other_overrides = {key: value for key, value in public.items() if key != "runtimeConfig"}
-    if not create and (_has_null(other_overrides) or public.get("runtimeConfig", {}) is None
-                       or _has_null({k: v for k, v in runtime_input.items() if k != "allowedVpcs"})):
-        raise PreviewUnsupportedError(action, "the current template update cannot reset overrides with null")
     body = {}
     if create:
         body["name"] = public["name"]
@@ -41,24 +33,32 @@ def _write_body(action, public, team):
     if "resourceTags" in public:
         body["resourceTags"] = _tags(public["resourceTags"])
     runtime = {wire: runtime_input[key] for key, wire in _RUNTIME.items() if key in runtime_input}
-    build = public.get("buildConfig", {})
+    build = public.get("buildConfig") or {}
     sandbox = {key: build[key] for key in (*_BUILD, "registryType", "acrInstanceId") if key in build}
     sandbox.update(runtime_input.get("sandboxConfig", {}))
     if create and kind == "default":
         sandbox.setdefault("generation", 2)
-    registry = build.get("registryConfig", {}).copy()
+    registry = build.get("registryConfig", {})
     network_key = "vpcConfig" if create else "networkConfig"
     if network_key in build:
-        registry["networkConfig"] = build[network_key]
+        if registry is None:
+            raise PreviewUnsupportedError(action, "network_config cannot be combined with registry_config=None")
+        registry = {**registry, "networkConfig": build[network_key]}
     if registry or "registryConfig" in build:
         sandbox["registryConfig"] = registry
-    if sandbox:
+    if sandbox or "sandboxConfig" in runtime_input:
         runtime["sandboxConfig"] = sandbox
-    if runtime or isinstance(public.get("runtimeConfig"), dict):
+    if not create and public.get("runtimeConfig", UNSET) is None:
+        if runtime:
+            raise PreviewUnsupportedError(action, "source image fields cannot be combined with runtime_config=None")
+        body["runtimeConfig"] = None
+    elif runtime or isinstance(public.get("runtimeConfig"), dict):
         body["runtimeConfig"] = runtime
     actions = {key: build[key] for key in ("copy", "envdInject", "installStorageClients") if key in build}
-    if actions or ("buildConfig" in public and not build):
+    if actions:
         body["buildConfig"] = actions
+    elif "buildConfig" in public and not build:
+        body["buildConfig"] = public["buildConfig"]
     return body
 
 

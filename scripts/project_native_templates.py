@@ -113,9 +113,6 @@ def preview_extensions(document):
         copy_fields = fields(copy_name, *schemas[copy_name]["properties"])
         copy_fields["registryConfig"] = ref("TemplateCopyRegistryConfig")
         copy_config = {"type": "object", "properties": copy_fields, "additionalProperties": False}
-        if prefix == "Create":
-            # The native field description makes enabled mandatory on creation.
-            copy_config["required"] = ["enabled"]
         additions[copy_name] = copy_config
 
     # Source and destination have the same native auth, TLS and network fields.
@@ -148,8 +145,7 @@ def preview_extensions(document):
             sizes = {key: {**value, "nullable": True} for key, value in sizes.items()}
         additions[name] = {"properties": {**sizes, "sandboxConfig": ref("TemplateGenerationConfig")}}
     additions["TemplateEnvdInjectConfig"] = obj(fields("PublicUpdateTemplateEnvdInjectAction", "enabled"))
-    additions["TemplateEnvdInjectCreateConfig"] = {**obj(fields("CreateTemplateEnvdInjectAction", "enabled")),
-                                                   "required": ["enabled"]}
+    additions["TemplateEnvdInjectCreateConfig"] = obj(fields("CreateTemplateEnvdInjectAction", "enabled"))
     for name in ("CreateTemplateBuildConfig", "PublicUpdateTemplateBuildConfig", "PublicTemplateBuildConfig"):
         config = "TemplateEnvdInjectCreateConfig" if name == "CreateTemplateBuildConfig" else "TemplateEnvdInjectConfig"
         additions[name]["properties"]["envdInject"] = ref(config)

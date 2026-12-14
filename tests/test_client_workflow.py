@@ -71,6 +71,8 @@ class Service(BaseHTTPRequestHandler):
         data = json.loads(payload) if payload else None
         self.server.calls.append((action, parsed.path, data))
         if action == "CreateTemplate":
+            if data["name"] == "recipe-values":
+                return self.reply(400, {"code": "InvalidParameter", "requestId": "recipe-request"})
             return self.reply(200, {"code": "200", "message": "success", "templateID": "tpl"})
         if action == "ListSnapshots":
             query = parse_qs(parsed.query)
@@ -195,6 +197,30 @@ def test_recipe_submission_and_terminal_branches(service, async_resource):
     assert configs[1]["startCommand"] == "serve" and "8000" in configs[1]["readyCommand"]
     assert configs[0]["registryConfig"]["authConfig"] == {"userName": "reader", "password": " "}
     assert configs[2]["image"] == "repo/other"
+
+
+@pytest.mark.parametrize("async_resource", [False, True], ids=["sync", "async"])
+def test_recipe_string_values_reach_template_service(service, async_resource):
+    server, _, client = service
+    template = client.AsyncTemplate if async_resource else client.Template
+    recipe = (template().from_image("").set_user("").set_workdir(" ")
+              .run_cmd(["echo", "\0"], user=" ").set_start_cmd("", "  "))
+    exported = json.loads(template.to_json(recipe))
+    assert (exported["fromImage"], exported["startCmd"], exported["readyCmd"]) == ("", "", "  ")
+    with pytest.raises(CloudApiError) as caught:
+        result = template.create("recipe-values", team_id="team", template_type="layer", build_config=recipe)
+        if async_resource:
+            asyncio.run(result)
+    assert (caught.value.code, caught.value.request_id) == ("InvalidParameter", "recipe-request")
+    (action, _, body), = server.calls
+    assert action == "CreateTemplate"
+    config = body["runtimeConfig"]["sandboxConfig"]
+    assert (config["image"], config["startCommand"], config["readyCommand"]) == ("", "", "  ")
+    assert config["steps"] == [
+        {"type": "USER", "args": [""]},
+        {"type": "WORKDIR", "args": [" "]},
+        {"type": "RUN", "args": ["echo && \0", " "]},
+    ]
 
 
 def test_file_content_closes_stream_on_error(tmp_path):

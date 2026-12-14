@@ -8,7 +8,7 @@
 
 只要 `pages.has_next` 为 `True` 就继续读取。读完末页后，`pages.has_next` 为 `False`，`pages.next_token` 为 `None`。
 
-- Team 和 API Key 列表使用页码。首次查询可指定 `page_number` 或 `next_token`，两者只能选一项。SDK 根据服务返回的页码、每页条数和总数判断是否有下一页。有下一页时，`pages.next_token` 是下一页的页码字符串，例如 `"2"`。末页的 `pages.last_result.next_token` 为 `UNSET`。
+- Team 和 API Key 列表使用页码。首次查询可指定 `page_number` 或 `next_token`，两者只能选一项。续页时，SDK 将 `next_token` 中的十进制页码作为 `pageNumber` 发送，页码范围由服务判断。SDK 根据服务返回的页码、每页条数和总数判断是否有下一页。有下一页时，`pages.next_token` 是下一页的页码字符串，例如 `"2"`。末页的 `pages.last_result.next_token` 为 `UNSET`。
 - 自定义域名列表支持游标和数字分页。服务只返回数字分页信息时，`pages.next_token` 可能为 `None`，此时仍用 `pages.has_next` 判断是否继续。
 
 ### 分页续读

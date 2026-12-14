@@ -8,13 +8,13 @@ from dataclasses import MISSING, fields
 from datetime import datetime
 from functools import lru_cache
 import json
+import math
 import re
 from types import UnionType
 from typing import Union, get_args, get_origin, get_type_hints
 
 import httpx
-from e2b import InvalidArgumentException
-from jsonschema import Draft7Validator, FormatChecker, validators
+from jsonschema import Draft7Validator, validators
 
 from . import _models as models
 from . import _native_schema
@@ -23,7 +23,7 @@ from ._model_base import ApiMetadata, CloudInfo
 from ._pagination import AsyncCloudPaginator, CloudPaginator
 from ._recipe import FinalTemplateRecipe
 from ._schema_data import OPERATIONS, SCHEMAS, TARGET_INPUT_OVERRIDES, TARGET_OUTPUT_OVERRIDES
-from ._template_sizes import Size, cpu_count, memory_mb
+from ._template_sizes import Size
 
 
 class CloudApiError(Exception):
@@ -169,23 +169,8 @@ def _input(value, shape, namespace, path):
     return result
 
 
-_INPUT_FORMATS = FormatChecker(formats=())
-_MAX_FLOAT32 = (2**24 - 1) * 2**104
-
-
-@_INPUT_FORMATS.checks("int32")
 def _int32(value):
-    return not isinstance(value, int) or -(2 ** 31) <= value < 2 ** 31
-
-
-@_INPUT_FORMATS.checks("int64")
-def _int64(value):
-    return not isinstance(value, int) or -(2 ** 63) <= value < 2 ** 63
-
-
-@_INPUT_FORMATS.checks("float")
-def _float32(value):
-    return not isinstance(value, (int, float)) or -_MAX_FLOAT32 <= value <= _MAX_FLOAT32
+    return -(2 ** 31) <= value < 2 ** 31
 
 
 _InputValidator = validators.extend(
@@ -211,7 +196,7 @@ def _validator(action, position, native=False):
     schema = {**shape, "components": {"schemas": _definitions(op["namespace"], output)}}
     if output:
         return Draft7Validator(schema)
-    return _InputValidator(schema, format_checker=_INPUT_FORMATS)
+    return _InputValidator(schema)
 
 
 def _violation(action, position, data, native=False):
@@ -263,8 +248,6 @@ def _prepare(action, arguments):
                 raise TypeError("mcp must be a JSON object")
             json.dumps(value, allow_nan=False)
         if action == "CreateTemplate" and python == "build_config" and isinstance(value, FinalTemplateRecipe):
-            if arguments.get("template_type") == "layer":
-                raise InvalidArgumentException("A template recipe is supported only for a regular template")
             value = value._to_config()
         if action in ("GetMetricData", "GetResourceUsage") and python == "qos" and (
             "sandboxPlan" in locations[location] and value != locations[location]["sandboxPlan"]
@@ -372,7 +355,8 @@ def native_payload(action, response):
 
 def validate_native_request(action, path, query, body):
     for position, value in (("path", path), ("query", query), ("body", body)):
-        if value is UNSET:
+        # The public UpdateTemplate schema validates nullable patch fields before mapping.
+        if value is UNSET or (action == "UpdateTemplate" and position == "body"):
             continue
         failure = _violation(action, position, value, native=True)
         if failure:
@@ -447,7 +431,11 @@ def _arguments(client, action, arguments):
         if cpu is not UNSET:
             if options["body"].keys() & {"snapshotId", "snapshotName"}:
                 raise ValueError("snapshots preserve their original size; omit cpu and memory_size")
-            options["size"] = Size(cpu_count(cpu), memory_mb(memory))
+            if type(cpu) not in (int, float) or (isinstance(cpu, float) and not math.isfinite(cpu)):
+                raise TypeError("cpu must be a JSON number")
+            if type(memory) is not int:
+                raise TypeError("memory_size must be an integer in MB")
+            options["size"] = Size(cpu, memory)
     return options
 
 
@@ -508,7 +496,7 @@ def paginator(cls, action, arguments, *, asynchronous):
     name = filters.get("template_name", UNSET)
     tags = filters.get("resource_tags", UNSET)
     if action == "ListSandboxes" and (name is not UNSET or filters.get("template_id", UNSET) is not UNSET
-                                      or (tags is not UNSET and tags)):
+                                      or (tags is not UNSET and (tags or filters["metadata"] is UNSET))):
         from ._sandbox_list import PreviewSandboxList
         reader = PreviewSandboxList(cls, filters, asynchronous).read
     return page_type(OPERATIONS[action]["items"], reader, filters)

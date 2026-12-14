@@ -313,6 +313,21 @@ def test_unselected_size_drift_does_not_block_an_instance(cloud):
     assert cloud.writes == before
 
 
+@pytest.mark.parametrize("cpu,memory", [(0.5, 2048), (0.1, 2048), (0.50000001, 2048), (0, 0), (-1, -1)])
+def test_single_template_launch_matches_the_actual_size(cloud, monkeypatch, cpu, memory):
+    monkeypatch.setenv("AGENT_SANDBOX_TEMPLATE_PROFILES", "[]")
+    templates, sb = cloud.make_client()
+    size = {"cpu": cpu, "memory_size": memory}
+    created = run(templates.create("fixed", runtime_config=size, **AUTH))
+    physical = created.template.template_id
+    assert cloud.writes == [("CreateTemplate", "fixed")] and not cloud.reads
+    assert run(sb.create(physical, **size, **AUTH)).sandbox_id
+    assert cloud.reads == [("GetTemplate", physical)]
+    with pytest.raises(ValueError, match="no matching"):
+        run(sb.create(physical, cpu=cpu + 0.00000001, memory_size=memory, **AUTH))
+    assert cloud.launches == [physical]
+
+
 def test_invalid_size_selector_precedes_any_cloud_request(cloud):
     _, sandbox = cloud.make_client()
     for source in ({"template_id": "fixed"}, {"template_name": "by-name"}, {"snapshot_name": "team/snap"}):
@@ -432,6 +447,34 @@ def test_named_sandbox_list_keeps_empty_pop_page_for_incomplete_size_tags(cloud)
     with pytest.raises(CloudResponseContractError):
         run(sb.create(template_name="reports", **SIZE, **AUTH))
     assert not cloud.launches
+
+
+def test_named_selection_reads_missing_size_only_for_the_matching_template(cloud):
+    tpl, sb = cloud.make_client()
+    template = run(tpl.create("reports", **CREATE)).template
+    default, selected = template.template_id, template.profiles[1].template_id
+    listed = [{k: v for k, v in row.items() if k != "runtimeConfig"} for row in cloud.templates.values()]
+    original = cloud.pop
+
+    def sparse(action, **kwargs):
+        if action == "ListTemplates":
+            prefix = kwargs["query"].get("prefix", "")
+            return 200, {}, {"templates": [row for row in listed if row["name"].startswith(prefix)]}
+        return original(action, **kwargs)
+
+    cloud.pop = sparse
+    options = dict(template_name="reports", cpu=2, memory_size=4096, **AUTH)
+    result = run(sb.create(**options))
+    assert result.result.sandbox.template_id == default
+    assert [key for action, key in cloud.reads if action == "GetTemplate"] == [default, selected]
+    cloud.errors["GetTemplate", selected] = (403, {"x-acs-request-id": "denied-size"}, {"code": "Forbidden"})
+    with pytest.raises(CloudApiError) as refusal:
+        run(sb.create(**options))
+    assert (refusal.value.status_code, refusal.value.request_id) == (403, "denied-size")
+    cloud.templates[default]["name"] = "another"
+    with pytest.raises(CloudResponseContractError, match="name"):
+        run(sb.create(**options))
+    assert cloud.launches == [selected]
 
 
 def test_name_lookup_skips_other_templates_with_damaged_metadata(cloud):
@@ -797,9 +840,11 @@ def test_cloud_permission_failure_after_identifying_multi_size_never_falls_back(
 
 
 @pytest.mark.parametrize("selector", ["template_name", "template_id"])
-def test_fixed_template_preserves_empty_launch_receipt_id(cloud, selector):
+@pytest.mark.parametrize("kind", ["default", "layer"])
+def test_fixed_template_preserves_empty_launch_receipt_id(cloud, selector, kind):
     tpl, sb = cloud.make_client()
     physical = run(tpl.create("fixed", build_config={"image": "base"}, **AUTH)).template.template_id
+    cloud.templates[physical]["templateType"] = kind
     cloud.templates[physical]["runtimeConfig"].update(cpu=2, memorySize=2048)
     cloud.launch_override["templateID"] = ""
     source = {selector: "fixed" if selector == "template_name" else physical}

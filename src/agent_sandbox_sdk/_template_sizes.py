@@ -13,7 +13,7 @@ from ._common import UNSET
 
 
 class Size(NamedTuple):
-    cpu: int
+    cpu: int | float
     memory_size: int
 
 
@@ -33,14 +33,11 @@ def _unique_object(pairs):
 
 
 def cpu_count(value):
+    """Whole cores shared by the two SDKs' managed template names and tags."""
     if type(value) not in (float, int):
-        raise TypeError("cpu must be a whole number of vCPUs")
-    if value < 1 or (type(value) is float and not value.is_integer()):
-        raise ValueError("cpu must be a positive whole number of vCPUs")
-    if value > (2**24 - 1) * 2**104:
-        raise ValueError("cpu exceeds the template API's float32 range")
-    if struct.unpack("!f", struct.pack("!f", value))[0] != value:
-        raise ValueError("cpu must be representable in the template API without rounding")
+        raise TypeError("profile cpu must be a whole number of vCPUs")
+    if not 1 <= value < 2**63 or int(value) != value or struct.unpack("!f", struct.pack("!f", value))[0] != value:
+        raise ValueError("profile cpu must be a positive whole number representable without rounding")
     return int(value)
 
 
@@ -54,9 +51,11 @@ def memory_mb(value):
 
 def profile_sizes(cpu, memory_size):
     """Default first; remaining distinct sizes have a language-independent order."""
-    default = Size(cpu_count(cpu), memory_mb(memory_size))
-    if default.cpu >= 2**63:
-        raise ValueError("template CPU exceeds the signed 64-bit whole-number range")
+    # A size outside the managed naming format is an ordinary POP request.
+    try:
+        default = Size(cpu_count(cpu), memory_mb(memory_size))
+    except (TypeError, ValueError):
+        return ()
     value = os.environ.get(_PROFILES_ENV)
     if not value:
         sizes = set(BUILTIN_SIZES)
@@ -73,12 +72,10 @@ def profile_sizes(cpu, memory_size):
                 raise ValueError(f"each {_PROFILES_ENV} entry requires exactly cpu and memory_size")
             cpu = row["cpu"]
             if isinstance(cpu, Decimal):
-                if not cpu.is_finite() or cpu < 1 or cpu > (2**24 - 1) * 2**104 or cpu != cpu.to_integral_value():
-                    raise ValueError("cpu must be a positive whole number in the template API range")
+                if not cpu.is_finite() or cpu < 1 or cpu >= 2**63 or cpu != cpu.to_integral_value():
+                    raise ValueError("cpu must be a positive whole number in the managed profile format")
                 cpu = int(cpu)
             size = Size(cpu_count(cpu), memory_mb(row["memory_size"]))
-            if size.cpu >= 2**63:
-                raise ValueError("template CPU exceeds the signed 64-bit whole-number range")
             sizes.add(size)
     return (default, *sorted(sizes - {default}))
 
@@ -100,8 +97,6 @@ def selected_size(sizes, requested):
 
 
 def check_fixed_size(template, requested):
-    if template.template_type == "layer":
-        raise ValueError("only ordinary templates can start a sandbox")
     if requested is None:
         return
     runtime = template.runtime_config

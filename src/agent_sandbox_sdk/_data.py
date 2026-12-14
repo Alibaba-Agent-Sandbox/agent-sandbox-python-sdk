@@ -101,7 +101,8 @@ def _check_routing(origin: Optional[str], direct: Optional[str], sandbox_id: str
         return False, direct
     expected = f"{ConnectionConfig.envd_port}-{sandbox_id.lower()}"
     domain = domain.lower().rstrip(".")
-    host = domain.partition(":")[0].rstrip(".")
+    host, _, receipt_port = domain.partition(":")
+    host = host.rstrip(".")
     issued_domain = _REGIONAL_DOMAIN.fullmatch(host)
     region = issued_domain[1].removesuffix("-vpc") if issued_domain else None
     matched = False
@@ -119,7 +120,10 @@ def _check_routing(origin: Optional[str], direct: Optional[str], sandbox_id: str
         if not suffix or (suffix != host and not regional):
             continue
         if label == expected:
-            matched = matched or suffix == domain or parsed.netloc.lower() == f"{expected}.{domain}"
+            port = parsed.netloc.partition(":")[2]
+            matched = matched or (
+                parsed.scheme == "https" and suffix == host and (port or "443") == (receipt_port or "443")
+            )
         elif re.fullmatch(r"[0-9]+-[^.]+", label):
             raise _RouteConflict(f"{name} identifies a different instance or service port")
         elif name == "envd_direct_url" and label == "sandbox":
@@ -174,7 +178,20 @@ class _DiagnosticsTransport:
         return response
 
 
-def _preserve_upload_paths(filesystem, version: Version) -> None:
+def _configure_files(filesystem, version: Version) -> None:
+    # ListDir uses protobuf's uint32 default. E2B encodes it via depth=None.
+    list_dir = filesystem.list
+
+    @wraps(list_dir)
+    def list_entries(path, depth=1, *args, **kwargs):
+        return list_dir(path, None if type(depth) is int and depth == 0 else depth, *args, **kwargs)
+
+    @wraps(list_dir)
+    async def async_list_entries(*args, **kwargs):
+        return await list_entries(*args, **kwargs)
+
+    filesystem.list = async_list_entries if isinstance(filesystem, AsyncFilesystem) else list_entries
+
     # In a multipart batch envd only has the MIME filename. HTTPX turns a
     # quote into literal %22 (and similarly for controls), colliding with
     # real percent names. Single uploads carry an unambiguous path query.
@@ -354,7 +371,7 @@ class _DataMethods(Generic[_Native]):
                 connection_config=config,
             )
             native._git = AsyncGit(native.commands) if isinstance(native, NativeAsyncSandbox) else Git(native.commands)
-            _preserve_upload_paths(native.files, version)
+            _configure_files(native.files, version)
             _configure_envd_transports(native, origin, settings)
 
         self._binding = _Binding(

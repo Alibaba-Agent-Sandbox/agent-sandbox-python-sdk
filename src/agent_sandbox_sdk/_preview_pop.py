@@ -58,8 +58,8 @@ def _numbered_page(action, values):
             number = int(token)
         except ValueError:
             raise PreviewUnsupportedError(action, "next_token must be a decimal page number") from None
-        if str(number) != token or not -(2**31) <= number < 2**31:
-            raise PreviewUnsupportedError(action, "next_token must be a decimal int32 page number")
+        if str(number) != token:
+            raise PreviewUnsupportedError(action, "next_token must be a decimal page number")
         values["pageNumber"] = number
     values.setdefault("pageNumber", 1)
 

@@ -72,9 +72,8 @@ def test_raw_build_actions_preserve_omission_empty_and_each_boolean(template_wir
         body = captured(method, **options)
         assert "buildConfig" not in body
         assert body.get("runtimeConfig") == ({"sandboxConfig": {"generation": 2}} if kind == "default" else None)
-    else:
-        assert captured("update", build_config={"copy": {}}) == {"buildConfig": {"copy": {}}}
-        assert captured("update", build_config={"envd_inject": {}}) == {"buildConfig": {"envdInject": {}}}
+    body = captured(method, build_config={"copy": {}, "envd_inject": {}}, **options)
+    assert body["buildConfig"] == {"copy": {}, "envdInject": {}}
 
 
 @pytest.mark.parametrize("method,kind", (("create", "default"), ("create", "layer"), ("update", None)))
@@ -122,11 +121,18 @@ def test_layer_source_runtime_fields_share_the_regional_shape(template_wire):
 
 
 @pytest.mark.parametrize("method", ("create", "update"))
-def test_build_shape_and_creation_requirements_remain_local(template_wire, method):
+def test_explicit_empty_sandbox_config_is_preserved(template_wire, method):
+    _, captured, _ = template_wire
+    options = {"template_type": "layer"} if method == "create" else {}
+    assert captured(method, runtime_config={}, **options)["runtimeConfig"] == {}
+    body = captured(method, runtime_config={"sandbox_config": {}}, **options)
+    assert body["runtimeConfig"] == {"sandboxConfig": {}}
+
+
+@pytest.mark.parametrize("method", ("create", "update"))
+def test_build_argument_types(template_wire, method):
     submit, _, writes = template_wire
     invalid = [{"steps": [{"type": "RUN", "args": [1]}]}, {"install_storage_clients": "yes"}]
-    if method == "create":
-        invalid += [{"copy": {}}, {"envd_inject": {}}]
     for config in invalid:
         with pytest.raises((TypeError, ValueError)):
             submit(method, build_config=config)
