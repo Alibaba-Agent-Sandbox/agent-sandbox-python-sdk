@@ -207,6 +207,26 @@ def test_profile_name_and_tag_limits_are_decided_by_pop(cloud, monkeypatch):
     assert (refusal.value.code, refusal.value.request_id) == ("InvalidName", "rejected")
 
 
+def test_additional_sizes_reach_pop_and_select_the_returned_member_id(cloud, monkeypatch):
+    sizes = [(-0.5, -1), (0, 0), (0.1, 512), (0.5, 1024)]
+    rows = [{"cpu": cpu, "memory_size": memory} for cpu, memory in sizes]
+    monkeypatch.setenv("AGENT_SANDBOX_TEMPLATE_PROFILES", json.dumps(rows))
+    templates, _ = cloud.make_client()
+    created = run(templates.create("sizes", **CREATE)).template
+    assert [(p.cpu, p.memory_size) for p in created.profiles] == [(1, 2048), *sizes]
+    assert len(cloud.templates) == len(sizes) + 1
+    monkeypatch.delenv("AGENT_SANDBOX_TEMPLATE_PROFILES")
+    templates, sandboxes = cloud.make_client()
+    for p in created.profiles[1:]:
+        sent = cloud.templates[p.template_id]
+        assert (sent["runtimeConfig"]["cpu"], sent["runtimeConfig"]["memorySize"]) == (p.cpu, p.memory_size)
+        tags = {tag["tagKey"]: tag["tagValue"] for tag in sent["resourceTags"]}
+        assert tags["abx-profile-sizes"] == "1x2048.-0p5x-1.0x0.0p1x512.0p5x1024"
+        assert run(templates.get_info(p.template_id, **AUTH)).template.template_id == created.template_id
+        run(sandboxes.create(created.template_id, cpu=p.cpu, memory_size=p.memory_size, **AUTH))
+        assert cloud.launches[-1] == p.template_id
+
+
 def test_empty_profile_array_creates_only_the_requested_default(cloud, monkeypatch):
     monkeypatch.setenv("AGENT_SANDBOX_TEMPLATE_PROFILES", "[]")
     templates, sandboxes = cloud.make_client()
@@ -447,6 +467,21 @@ def test_named_sandbox_list_keeps_empty_pop_page_for_incomplete_size_tags(cloud)
     with pytest.raises(CloudResponseContractError):
         run(sb.create(template_name="reports", **SIZE, **AUTH))
     assert not cloud.launches
+
+
+def test_named_selection_ignores_unmarked_lookalikes_unless_named_exactly(cloud):
+    _, sb = cloud.make_client()
+    other = "abx_reports_1_2048_d"
+    cloud.templates["fixed"] = {"templateID": "fixed", "teamID": TEAM, "name": "reports",
+                                "runtimeConfig": {"cpu": 1, "memorySize": 2048}}
+    cloud.templates["other"] = {"templateID": "other", "teamID": TEAM, "name": other}
+    cloud.errors["GetTemplate", "other"] = (403, {"x-acs-request-id": "denied"}, {"code": "Forbidden"})
+    run(sb.create(template_name="reports", **SIZE, **AUTH))
+    assert not any(action == "GetTemplate" for action, _ in cloud.reads)
+    with pytest.raises(CloudApiError) as refusal:
+        run(sb.create(template_name=other, **SIZE, **AUTH))
+    assert (refusal.value.status_code, refusal.value.request_id) == (403, "denied")
+    assert cloud.launches == ["fixed"]
 
 
 def test_named_selection_reads_missing_size_only_for_the_matching_template(cloud):

@@ -1195,7 +1195,7 @@ class VpcConfig(TypedDict, total=False):
 
 @dataclass(frozen=True, kw_only=True)
 class TemplateProfileInfo:
-    cpu: int
+    cpu: int | float
     memory_size: int
     cloud_name: str
     template_id: Union[str, UnsetType] = UNSET

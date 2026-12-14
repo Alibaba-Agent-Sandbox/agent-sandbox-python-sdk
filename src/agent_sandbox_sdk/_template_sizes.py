@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import math
 import os
 from decimal import Decimal
 import re
@@ -16,13 +17,18 @@ class Size(NamedTuple):
     cpu: int | float
     memory_size: int
 
+    def label(self, separator="x"):
+        # A dot separates sizes in the cloud tag, so encode the decimal point as p.
+        cpu = str(int(self.cpu)) if self.cpu == int(self.cpu) else format(Decimal(str(self.cpu)), "f").replace(".", "p")
+        return f"{cpu}{separator}{self.memory_size}"
+
 
 BUILTIN_SIZES = (Size(2, 4096), Size(4, 8192), Size(8, 16384))
 _PROFILES_ENV = "AGENT_SANDBOX_TEMPLATE_PROFILES"
 
 
 def looks_managed(name):
-    return isinstance(name, str) and re.fullmatch(r"(?s)abx_.+_[1-9][0-9]*_[1-9][0-9]*(?:_d)?", name) is not None
+    return isinstance(name, str) and re.fullmatch(r"(?s)abx_.+_-?[0-9]+(?:p[0-9]+)?_-?[0-9]+(?:_d)?", name) is not None
 
 
 def _unique_object(pairs):
@@ -32,30 +38,46 @@ def _unique_object(pairs):
     return result
 
 
-def cpu_count(value):
-    """Whole cores shared by the two SDKs' managed template names and tags."""
-    if type(value) not in (float, int):
-        raise TypeError("profile cpu must be a whole number of vCPUs")
-    if not 1 <= value < 2**63 or int(value) != value or struct.unpack("!f", struct.pack("!f", value))[0] != value:
-        raise ValueError("profile cpu must be a positive whole number representable without rounding")
-    return int(value)
+def _profile_cpu(value):
+    if type(value) not in (int, Decimal, float):
+        raise TypeError("profile cpu must be a JSON number")
+    cpu = float(Decimal(value))
+    if not math.isfinite(cpu):
+        raise ValueError("profile cpu must be finite")
+    if cpu.is_integer():
+        cpu = int(cpu)
+    if Decimal(str(cpu)) != value:
+        raise ValueError("profile cpu cannot round-trip without changing the requested size")
+    return cpu
 
 
 def memory_mb(value):
     if type(value) is not int:
         raise TypeError("memory_size must be an integer in MB")
-    if not 1 <= value < 2**31:
-        raise ValueError("memory_size must be between 1 and 2147483647 MB")
+    if not -(2**31) <= value < 2**31:
+        raise ValueError("memory_size must fit an int32")
     return value
+
+
+def parse_size(label):
+    cpu, memory = label.split("x")
+    value = float(cpu.replace("p", "."))
+    if not math.isfinite(value):
+        raise ValueError("invalid profile cpu")
+    size = Size(int(value) if value.is_integer() else value, memory_mb(int(memory)))
+    if size.label() != label:
+        raise ValueError("invalid profile size")
+    return size
 
 
 def profile_sizes(cpu, memory_size):
     """Default first; remaining distinct sizes have a language-independent order."""
     # A size outside the managed naming format is an ordinary POP request.
-    try:
-        default = Size(cpu_count(cpu), memory_mb(memory_size))
-    except (TypeError, ValueError):
+    if (type(cpu) not in (int, float) or not 1 <= cpu < 2**63 or int(cpu) != cpu
+            or struct.unpack("!f", struct.pack("!f", cpu))[0] != cpu
+            or type(memory_size) is not int or not 1 <= memory_size < 2**31):
         return ()
+    default = Size(int(cpu), memory_size)
     value = os.environ.get(_PROFILES_ENV)
     if not value:
         sizes = set(BUILTIN_SIZES)
@@ -70,12 +92,7 @@ def profile_sizes(cpu, memory_size):
         for row in rows:
             if not isinstance(row, dict) or row.keys() != {"cpu", "memory_size"}:
                 raise ValueError(f"each {_PROFILES_ENV} entry requires exactly cpu and memory_size")
-            cpu = row["cpu"]
-            if isinstance(cpu, Decimal):
-                if not cpu.is_finite() or cpu < 1 or cpu >= 2**63 or cpu != cpu.to_integral_value():
-                    raise ValueError("cpu must be a positive whole number in the managed profile format")
-                cpu = int(cpu)
-            size = Size(cpu_count(cpu), memory_mb(row["memory_size"]))
+            size = Size(_profile_cpu(row["cpu"]), memory_mb(row["memory_size"]))
             sizes.add(size)
     return (default, *sorted(sizes - {default}))
 
@@ -83,7 +100,7 @@ def profile_sizes(cpu, memory_size):
 def physical_names(name, sizes):
     if not name:
         raise ValueError("multi-size templates require a nonempty name")
-    return tuple(f"abx_{name}_{s.cpu}_{s.memory_size}" + ("_d" if index == 0 else "")
+    return tuple(f"abx_{name}_{s.label('_')}" + ("_d" if index == 0 else "")
                  for index, s in enumerate(sizes))
 
 

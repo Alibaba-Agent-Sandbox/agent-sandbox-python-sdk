@@ -219,7 +219,7 @@ while pages.has_next:
 | `result.template.template_type` | `str` | 必返 | 普通模板为 `default`，Layer 为 `layer`。服务省略类型或返回空字符串时按 `default` 读取，其他非空字符串原样返回。 |
 | `result.template.profiles` | `list[TemplateProfileInfo]` | 多规格模板返回 | 第一项为创建时的默认档。创建时声明的某一档当前查不到时，本次查询抛出 `TemplateOperationError`，不返回不完整详情。 |
 | `result.template.profiles[i].cloud_name` | `str` | 必返 | 这一档在控制台显示的名称。 |
-| `result.template.profiles[i].cpu` | `int` | 必返 | vCPU 核数。 |
+| `result.template.profiles[i].cpu` | `int` 或 `float` | 必返 | vCPU 核数。 |
 | `result.template.profiles[i].memory_size` | `int` | 必返 | 内存容量，单位 MB。 |
 | `result.template.profiles[i].template_id` | `str` | 必返 | 该档自己的真实模板 ID。 |
 | `result.template.profiles[i].status` | `PublicTemplateStatusInfo` | 可缺 | 这一档的构建状态。服务未返回状态时为 `UNSET`。构建状态为 `error` 时，查询仍成功返回该状态。 |
@@ -374,7 +374,7 @@ TemplateGetResult {'template_id': '<template-id>', 'state': 'ready', 'memory_siz
 | `result.template.status` | `PublicTemplateStatusInfo` | 始终为 `UNSET` | 构建状态和失败原因。 |
 | `result.template.template_type` | `str` | 始终为 `UNSET` | 模板类型。 |
 | `result.template.profiles` | `list[TemplateProfileInfo]` | 多规格模板返回 | 本次成功创建的各档，默认档排第一。 |
-| `result.template.profiles[i].cpu` | `int` | 必返 | CPU 核数。 |
+| `result.template.profiles[i].cpu` | `int` 或 `float` | 必返 | CPU 核数。 |
 | `result.template.profiles[i].memory_size` | `int` | 必返 | 内存 MB。 |
 | `result.template.profiles[i].cloud_name` | `str` | 必返 | 该档的云模板名。 |
 | `result.template.profiles[i].template_id` | `str` | 必返 | 本次创建该档返回的真实 ID。 |
@@ -702,7 +702,7 @@ True
 | `name` | `str / None` | 非必填 | 模板名称，支持 name:tag。与 alias 至少填写一项 |
 | `alias` | `str / None` | 非必填 | 旧名称参数。两项都有值时使用 name |
 | `tags` | `list[str] / None` | 非必填 | 要指定的构建标签。空列表按原值提交 |
-| `cpu_count` | `int / None` | 非必填 | 构建模板的 CPU 核数 |
+| `cpu_count` | `int`、`float` 或 `None` | 非必填 | 构建模板的 vCPU 核数，可含小数。服务决定可用规格 |
 | `memory_mb` | `int / None` | 非必填 | 内存大小，单位 MiB |
 | `min_free_disk_mb` | `int / None` | 非必填 | 构建后请求的最小可用磁盘空间，单位 MiB。传 0 时向服务发送 0 |
 | `skip_cache` | `bool` | 非必填 | 跳过构建缓存，默认 False |
@@ -757,7 +757,7 @@ print(result.request_metadata.status_code, result.api_metadata.status_code,
 | `name` | `str / None` | 非必填 | 模板名称，支持 name:tag。与 alias 至少填写一项 |
 | `alias` | `str / None` | 非必填 | 旧名称参数。两项都有值时使用 name |
 | `tags` | `list[str] / None` | 非必填 | 要指定的构建标签。空列表按原值提交 |
-| `cpu_count` | `int / None` | 非必填 | 构建模板的 CPU 核数 |
+| `cpu_count` | `int`、`float` 或 `None` | 非必填 | 构建模板的 vCPU 核数，可含小数。服务决定可用规格 |
 | `memory_mb` | `int / None` | 非必填 | 内存大小，单位 MiB |
 | `min_free_disk_mb` | `int / None` | 非必填 | 构建后请求的最小可用磁盘空间，单位 MiB。传 0 时向服务发送 0 |
 | `skip_cache` | `bool` | 非必填 | 跳过构建缓存，默认 False |
@@ -1290,7 +1290,9 @@ log(LogEntry(timestamp=datetime.now(timezone.utc), level="warn", message="重试
 
 创建普通模板时，提供 `team_id` 和非空名称，并填写完整规格，例如 1 核、2048 MB。SDK 以这组规格为默认档，按下方清单创建其他档位。每次调用 `Sandbox.create` 只启动一台实例。
 
-多规格清单仅适用于整核。每档 CPU 核数为可用 `float32` 精确表示且小于 `2^63` 的正整数，内存为 1 至 2,147,483,647 MB 的整数。创建时指定的默认规格含小数核、超出清单范围或需要舍入时，SDK 跳过清单，按原值提交单个模板。启用多规格时，环境变量中的每个附加档都要符合清单格式，格式不符会报配置错误。
+默认档使用正整数核和正整数 MB。默认规格含小数核、零值或负值，或者无法用原有默认档格式精确表示时，SDK 以你填写的名称和规格只提交一个模板。
+
+附加档的 CPU 可以填小数，例如 `0.5`。每档的 CPU 和内存都原样提交。服务决定是否接受以及能否完成构建。拿到模板 ID 后，启动前请查询该档的构建状态。
 
 ### 自定义规格
 
@@ -1300,7 +1302,7 @@ log(LogEntry(timestamp=datetime.now(timezone.utc), level="warn", message="重试
 export AGENT_SANDBOX_TEMPLATE_PROFILES='[{"cpu":4,"memory_size":12288}]'
 ```
 
-变量值是 JSON 数组，每项填写 `cpu`（正整数，单位核）和 `memory_size`（正整数，单位 MB）。下面的示例用 1 核、2048 MB 创建模板，最终只有 1 核、2048 MB（默认）和 4 核、12288 MB 两档。设为 `[]` 只创建填写的默认档。未设置或空字符串时使用内置三档。更改变量只影响以后创建的模板。
+变量值是 JSON 数组，每项填写 `cpu`（数值，单位核）和 `memory_size`（整数，单位 MB）。下面的示例用 1 核、2048 MB 创建模板，最终只有 1 核、2048 MB（默认）和 4 核、12288 MB 两档。设为 `[]` 只创建填写的默认档。未设置或空字符串时使用内置三档。更改变量只影响以后创建的模板。
 
 ### 创建模板
 

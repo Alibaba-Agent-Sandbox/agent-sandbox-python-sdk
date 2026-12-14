@@ -14,7 +14,7 @@ from ._control import CloudApiError, CloudResponseContractError, validate_native
 from ._model_base import TemplateWriteReceipt
 from ._profile_operations import TemplateOperationError, _DeadlineExceeded, _profile, _run_sync, _was_rejected
 from ._template_cursor import _prefix_parts
-from ._template_sizes import Size, check_fixed_size, cpu_count, looks_managed, memory_mb, physical_names, profile_sizes, selected_size
+from ._template_sizes import Size, check_fixed_size, looks_managed, parse_size, physical_names, profile_sizes, selected_size
 from ._transport import _CredentialLookupFailed, _MissingSigningCredential
 
 SET_TAG = "abx-profile-set"
@@ -33,23 +33,23 @@ def _matches_logical_name(item, name):
     return looks_managed(item.name) and item.name.removesuffix("_d")[4:].rsplit("_", 2)[0] == name
 
 
+def _has_profile_marker(item):
+    return item.template_type == "default" and item.resource_tags is not UNSET and any(
+        t.tag_key == SET_TAG and isinstance(t.tag_value, str) and re.fullmatch("[0-9a-f]{32}", t.tag_value)
+        for t in item.resource_tags)
+
+
 def _marked(item, path="$.template"):
-    if item.template_type != "default":
+    if not looks_managed(item.name) or not _has_profile_marker(item):
         return None
-    tags = item.resource_tags if item.resource_tags is not UNSET else ()
-    markers = [(t.tag_key, t.tag_value) for t in tags if t.tag_key in (SET_TAG, SIZES_TAG)]
-    if not looks_managed(item.name) or not any(key == SET_TAG and isinstance(value, str)
-                                                and re.fullmatch("[0-9a-f]{32}", value) for key, value in markers):
-        return None
+    markers = [(t.tag_key, t.tag_value) for t in item.resource_tags if t.tag_key in (SET_TAG, SIZES_TAG)]
     values = dict(markers)
     key, plan = values.get(SET_TAG, ""), values.get(SIZES_TAG, "")
     if (len(markers) != 2 or not isinstance(key, str) or not isinstance(plan, str)
-            or not re.fullmatch("[0-9a-f]{32}", key)
-            or not re.fullmatch(r"[1-9][0-9]*x[1-9][0-9]*(?:\.[1-9][0-9]*x[1-9][0-9]*)*", plan)):
+            or not re.fullmatch("[0-9a-f]{32}", key)):
         raise CloudResponseContractError(path + ".resourceTags", item.api_metadata)
-    pairs = (pair.split("x") for pair in plan.split("."))
     try:
-        sizes = tuple(Size(cpu_count(int(cpu)), memory_mb(int(memory))) for cpu, memory in pairs)
+        sizes = tuple(parse_size(label) for label in plan.split("."))
     except ValueError as exc:
         raise CloudResponseContractError(path + ".resourceTags", item.api_metadata) from exc
     if len(sizes) != len(set(sizes)) or tuple(sorted(sizes[1:])) != sizes[1:]:
@@ -61,7 +61,7 @@ def _marked(item, path="$.template"):
     if size not in sizes:
         raise CloudResponseContractError(path + ".runtimeConfig", item.api_metadata)
     index = sizes.index(size)
-    suffix = f"_{sizes[index].cpu}_{sizes[index].memory_size}" + ("_d" if index == 0 else "")
+    suffix = f"_{sizes[index].label('_')}" + ("_d" if index == 0 else "")
     if not item.name.endswith(suffix):
         raise CloudResponseContractError(path + ".name", item.api_metadata)
     name = item.name[4:-len(suffix)]
@@ -184,7 +184,7 @@ async def _create(ctx, options, sizes):
     body = options["body"]
     names = physical_names(body["name"], sizes)
     family = _Family(uuid4().hex, body["name"], sizes, names)
-    plan = ".".join(f"{size.cpu}x{size.memory_size}" for size in sizes)
+    plan = ".".join(size.label() for size in sizes)
     tags = body.get("resourceTags", [])
     tags = [*tags, {"tagKey": SET_TAG, "tagValue": family.key}, {"tagKey": SIZES_TAG, "tagValue": plan}]
     # Convert the shared inputs once. Each request varies only in name and size.
@@ -459,7 +459,7 @@ async def _find_template(ctx, name, *, managed_only=False, selecting_size=False)
                 if not selecting_size and item.template_type == "layer":
                     continue
                 if item.name != name and not (
-                        _matches_logical_name(item, name) and item.name.endswith("_d")):
+                        _matches_logical_name(item, name) and item.name.endswith("_d") and _has_profile_marker(item)):
                     continue
                 if selecting_size:
                     item = await _selection_candidate(ctx, item)

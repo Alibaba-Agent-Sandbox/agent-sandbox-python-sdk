@@ -253,7 +253,7 @@ def _build_template(cls, arguments, *, wait, asynchronous):
 class AvailableTemplates:
     @classmethod
     def build(cls, template: FinalTemplateRecipe | TemplateClass, name: Optional[str] = None, *, team_id: str,
-                    alias: Optional[str] = None, tags: Optional[list[str]] = None, cpu_count: Optional[int] = None,
+                    alias: Optional[str] = None, tags: Optional[list[str]] = None, cpu_count: Optional[float] = None,
                     memory_mb: Optional[int] = None, min_free_disk_mb: Optional[int] = None, skip_cache: bool = False,
                     on_build_logs: Optional[Callable[[LogEntry], None]] = None, request_timeout: Optional[float] = None,
                     api_headers: Optional[dict[str, str]] = None) -> TemplateBuildResult:
@@ -261,7 +261,7 @@ class AvailableTemplates:
 
     @classmethod
     def build_in_background(cls, template: FinalTemplateRecipe | TemplateClass, name: Optional[str] = None, *, team_id: str,
-                    alias: Optional[str] = None, tags: Optional[list[str]] = None, cpu_count: Optional[int] = None,
+                    alias: Optional[str] = None, tags: Optional[list[str]] = None, cpu_count: Optional[float] = None,
                     memory_mb: Optional[int] = None, min_free_disk_mb: Optional[int] = None, skip_cache: bool = False,
                     on_build_logs: Optional[Callable[[LogEntry], None]] = None, request_timeout: Optional[float] = None,
                     api_headers: Optional[dict[str, str]] = None) -> TemplateBuildResult:
@@ -311,7 +311,7 @@ class AvailableTemplates:
 class AsyncAvailableTemplates:
     @classmethod
     async def build(cls, template: FinalTemplateRecipe | TemplateClass, name: Optional[str] = None, *, team_id: str,
-                    alias: Optional[str] = None, tags: Optional[list[str]] = None, cpu_count: Optional[int] = None,
+                    alias: Optional[str] = None, tags: Optional[list[str]] = None, cpu_count: Optional[float] = None,
                     memory_mb: Optional[int] = None, min_free_disk_mb: Optional[int] = None, skip_cache: bool = False,
                     on_build_logs: Optional[Callable[[LogEntry], None]] = None, request_timeout: Optional[float] = None,
                     api_headers: Optional[dict[str, str]] = None) -> TemplateBuildResult:
@@ -319,7 +319,7 @@ class AsyncAvailableTemplates:
 
     @classmethod
     async def build_in_background(cls, template: FinalTemplateRecipe | TemplateClass, name: Optional[str] = None, *, team_id: str,
-                    alias: Optional[str] = None, tags: Optional[list[str]] = None, cpu_count: Optional[int] = None,
+                    alias: Optional[str] = None, tags: Optional[list[str]] = None, cpu_count: Optional[float] = None,
                     memory_mb: Optional[int] = None, min_free_disk_mb: Optional[int] = None, skip_cache: bool = False,
                     on_build_logs: Optional[Callable[[LogEntry], None]] = None, request_timeout: Optional[float] = None,
                     api_headers: Optional[dict[str, str]] = None) -> TemplateBuildResult:

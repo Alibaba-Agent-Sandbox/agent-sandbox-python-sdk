@@ -956,12 +956,17 @@ def test_template_build_routes(listener, async_mode):
     reply(200,"ready",poll("ready", [record]))
     reply(200,"tail",poll("ready", []))
     logs.clear()
-    done = call(resource.build, recipe, alias="fallback", min_free_disk_mb=1536, on_build_logs=logs.append)
+    done = call(resource.build, recipe, alias="fallback", cpu_count=0.5, min_free_disk_mb=1536, on_build_logs=logs.append)
     assert (done.name,done.api_metadata.request_id,done.request_metadata.request_id)==("fallback","t2","r2")
     assert [parse_qs(urlsplit(item[1]).query)["logsOffset"] for item in calls[-3:]] == [["0"],["1"],["2"]]
     assert [entry.level for entry in logs if entry.message == "one log"] == ["notice", "info"]
     assert logs[0].message == "Build started" and logs[-1].message == "Build finished"
-    assert json.loads(calls[2][-1]) == {"name":"fallback","minFreeDiskMb":1536} and json.loads(calls[3][-1])["force"] is False
+    assert json.loads(calls[2][-1]) == {"name":"fallback","cpuCount":0.5,"minFreeDiskMb":1536} and json.loads(calls[3][-1])["force"] is False
+    reply(400, "cpu-error", {"code":"InvalidParameter","message":"CPU refused by the gateway"})
+    with pytest.raises(CloudApiError) as rejected:
+        call(resource.build_in_background, recipe, name="demo", cpu_count=-0.5)
+    assert json.loads(calls[-1][-1]) == {"name": "demo", "cpuCount": -0.5}
+    assert (rejected.value.status_code, rejected.value.request_id) == (400, "cpu-error")
     reply(202, "reserved-error", reserved)
     reply(400, "trigger-error", {"code":"InvalidStep","message":"regional refusal"})
     with pytest.raises(CloudApiError) as denied:
