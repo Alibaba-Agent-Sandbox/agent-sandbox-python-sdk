@@ -394,18 +394,37 @@ def test_offline_file_signing_without_rpc(cls):
 
 
 @pytest.mark.parametrize("cls", [Sandbox, AsyncSandbox], ids=["sync", "async"])
-def test_offline_instance_origin_matches_receipt_port(cls):
+@pytest.mark.parametrize("source", ["envd_url", "envd_direct_url"])
+@pytest.mark.parametrize(("receipt_port", "data_port", "matches"), [
+    (":443", "", True), ("", ":443", True), (":8443", ":8443", True),
+    ("", ":8443", False), (":8443", "", False), (":8443", ":9443", False),
+])
+def test_offline_instance_origin_matches_receipt_port(cls, source, receipt_port, data_port, matches):
     bind = getattr(AgentSandbox(endpoint="sandbox.example"), cls.__name__)
     result = _connection()
-    result = replace(result, sandbox=replace(result.sandbox, domain="customer.test:8443"))
-    origin = "https://49983-test-instance.customer.test"
-    sb = bind(connection=result, envd_version="0.6.1", envd_url=origin + ":8443")
-    assert sb.get_host(8080) == "8080-test-instance.customer.test:8443"
-    assert sb.get_mcp_url() == "https://50005-test-instance.customer.test:8443/mcp"
-    other = bind(connection=result, envd_version="0.6.1", envd_url=origin + ":9443")
-    assert other.envd_api_url == origin + ":9443"
+    domain = "customer.test" + receipt_port
+    result = replace(result, sandbox=replace(result.sandbox, domain=domain))
+    origin = "https://49983-test-instance.customer.test" + data_port
+    sb = bind(connection=result, envd_version="0.6.1", **{source: origin})
+    assert (sb.envd_api_url if source == "envd_url" else sb.envd_direct_url) == origin
+    if matches:
+        assert sb.get_host(8080) == f"8080-test-instance.{domain}"
+        assert sb.get_mcp_url() == f"https://50005-test-instance.{domain}/mcp"
+    else:
+        with pytest.raises(DataConnectionUnavailable):
+            sb.get_host(8080)
+
+
+@pytest.mark.parametrize("cls", [Sandbox, AsyncSandbox], ids=["sync", "async"])
+def test_offline_loopback_http_preserves_origin_without_confirming_https(cls):
+    bind = getattr(AgentSandbox(endpoint="sandbox.example"), cls.__name__)
+    result = _connection()
+    result = replace(result, sandbox=replace(result.sandbox, domain="localhost:443"))
+    sb = bind(connection=result, envd_version="0.6.1", envd_url="http://localhost", envd_direct_url="http://127.0.0.1")
+    assert sb.envd_api_url == "http://localhost"
+    assert sb.envd_direct_url == "http://127.0.0.1"
     with pytest.raises(DataConnectionUnavailable):
-        other.get_host(8080)
+        sb.get_host(8080)
 
 
 @pytest.mark.parametrize("cls", [Sandbox, AsyncSandbox], ids=["sync", "async"])
@@ -755,6 +774,11 @@ def test_native_filesystem_rpc(envd, cls):
         _rpc(envd, "filesystem.Filesystem/ListDir", {"path": "/typed", "depth": 2}, {"entries": [entry]})
         found, = await _call(files.list, "/typed", depth=2)
         assert (found.path, found.name, found.type, found.size, found.mode) == (path, "entry.txt", FileType.FILE, 11, 420)
+        _rpc(envd, "filesystem.Filesystem/ListDir", {"path": "/typed", "depth": 1}, {"entries": [entry]})
+        assert await _call(files.list, "/typed") == [found]
+        for args, kwargs in (((0,), {}), ((), {"depth": 0}), ((None,), {})):
+            _rpc(envd, "filesystem.Filesystem/ListDir", {"path": "/typed"}, {"entries": [entry]})
+            assert await _call(files.list, "/typed", *args, **kwargs) == [found]
         _rpc(envd, "filesystem.Filesystem/Stat", {"path": path}, row)
         assert await _call(files.exists, path) is True
         _rpc(envd, "filesystem.Filesystem/Stat", {"path": "/absent"}, {"code": "not_found", "message": "absent"}, 404)

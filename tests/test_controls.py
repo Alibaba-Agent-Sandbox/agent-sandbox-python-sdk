@@ -11,7 +11,6 @@ from agent_sandbox_sdk._common import UNSET
 from agent_sandbox_sdk._control import CloudApiError, CloudResponseContractError
 from agent_sandbox_sdk._pagination import PaginationContractError
 from agent_sandbox_sdk._recipe import TemplateBuilder
-from e2b import InvalidArgumentException
 
 
 class RecordingTransport:
@@ -239,12 +238,13 @@ def test_template_null_sparse_and_sandbox_vpc_shapes():
     assert values["envVars"] == {"MixedCase_UserKey": "value"}
 
 
-def test_ordinary_recipe_remains_separate_from_layer_build_dictionary():
-    client, tr = client_with()
+def test_layer_accepts_the_same_image_recipe_as_a_dictionary():
+    client, tr = client_with(ok({"templateID": "layer1"}))
     recipe = TemplateBuilder().from_image("image")
-    with pytest.raises(InvalidArgumentException):
-        client.Template.create("layer", team_id="t", template_type="layer", build_config=recipe)
-    assert tr.calls == []
+    client.Template.create("layer", team_id="t", template_type="layer", build_config=recipe)
+    body = tr.calls[0][1]["body"]
+    assert body["templateType"] == "layer"
+    assert body["runtimeConfig"] == {"sandboxConfig": {"image": "image"}}
 
 
 def test_input_reset_does_not_make_a_nonnullable_response_nullable():

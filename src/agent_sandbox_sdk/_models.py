@@ -1006,7 +1006,7 @@ class TemplateEnvdInjectConfigOptions(TypedDict, total=False):
 
 
 class TemplateEnvdInjectCreateConfigOptions(TypedDict, total=False):
-    enabled: Required['bool']
+    enabled: 'bool'
 
 
 @dataclass(frozen=True, kw_only=True, repr=False)
@@ -1028,7 +1028,7 @@ class TemplateGetResult(CloudInfo):
 
 class TemplateImageCopyConfig(TypedDict, total=False):
     acr_instance_id: 'str'
-    enabled: Required['bool']
+    enabled: 'bool'
     image: 'str'
     registry_config: 'TemplateCopyRegistryConfig'
     registry_type: 'str'
@@ -1195,7 +1195,7 @@ class VpcConfig(TypedDict, total=False):
 
 @dataclass(frozen=True, kw_only=True)
 class TemplateProfileInfo:
-    cpu: int
+    cpu: int | float
     memory_size: int
     cloud_name: str
     template_id: Union[str, UnsetType] = UNSET

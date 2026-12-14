@@ -434,7 +434,7 @@ def test_current_l4_uses_team_key_and_validates_returned_endpoint(wire, asynchro
     wire.add(200, CONNECTED)
     handle = resolve(resource.connect("owned", team_id=TEAM))
     endpoint = {"host": "172.16.0.10", "port": 30442, "internalPort": 5900, "protocol": "tcp"}
-    wire.add(200, endpoint, **{"x-request-id": "req-1"})
+    wire.add(200, {**endpoint, "extension": {"enabled": False}}, **{"x-request-id": "req-1"})
     result = resolve(handle.allocate_l4_endpoint(internal_port=5900, protocol="TCP"))
     args_sent(wire.sent[-1], method="POST", path="/sandboxes/owned/fc-l4-ip",
               json_value={"internalPort": 5900, "protocol": "TCP"})
@@ -442,6 +442,7 @@ def test_current_l4_uses_team_key_and_validates_returned_endpoint(wire, asynchro
     assert (result.host, result.port, result.internal_port, result.protocol) == (
         "172.16.0.10", 30442, 5900, "tcp")
     assert result.api_metadata.request_id == "req-1"
+    assert result.extra_fields == {"extension": {"enabled": False}}
     wire.add(200, {**endpoint, "host": "测试.example", "port": 0, "internalPort": 8080, "protocol": "gateway-v2"})
     result = resolve(handle.allocate_l4_endpoint(internal_port=5900, protocol="Future-V2"))
     assert json.loads(wire.sent[-1].content)["protocol"] == "Future-V2"

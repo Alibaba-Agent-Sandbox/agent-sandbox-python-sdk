@@ -219,7 +219,7 @@ while pages.has_next:
 | `result.template.template_type` | `str` | 必返 | 普通模板为 `default`，Layer 为 `layer`。服务省略类型或返回空字符串时按 `default` 读取，其他非空字符串原样返回。 |
 | `result.template.profiles` | `list[TemplateProfileInfo]` | 多规格模板返回 | 第一项为创建时的默认档。创建时声明的某一档当前查不到时，本次查询抛出 `TemplateOperationError`，不返回不完整详情。 |
 | `result.template.profiles[i].cloud_name` | `str` | 必返 | 这一档在控制台显示的名称。 |
-| `result.template.profiles[i].cpu` | `int` | 必返 | vCPU 核数。 |
+| `result.template.profiles[i].cpu` | `int` 或 `float` | 必返 | vCPU 核数。 |
 | `result.template.profiles[i].memory_size` | `int` | 必返 | 内存容量，单位 MB。 |
 | `result.template.profiles[i].template_id` | `str` | 必返 | 该档自己的真实模板 ID。 |
 | `result.template.profiles[i].status` | `PublicTemplateStatusInfo` | 可缺 | 这一档的构建状态。服务未返回状态时为 `UNSET`。构建状态为 `error` 时，查询仍成功返回该状态。 |
@@ -293,31 +293,38 @@ TemplateGetResult {'template_id': '<template-id>', 'state': 'ready', 'memory_siz
 
 **入参**
 
+创建普通模板时，如果指定了 `team_id` 和非空名称，且 CPU 核数和内存容量（MB）都是清单能精确表示的正整数，SDK 会按[规格清单](#用同一个模板启动不同规格的实例)创建模板。你填写的规格是默认档，每档占一个云模板配额。
+
+例如，`runtime_config={"cpu": 0.5, "memory_size": 2048}` 只提交一次创建请求，服务决定是否接受这组规格。省略 Team 或任一规格字段，设置零值、负数或无法按档位格式精确表示的规格，或创建 Layer 时，SDK 也只提交一次，并保留已填的规格值。
+
+创建时若提供 `copy` 或 `envd_inject`，服务文档要求同时填写该动作的 `enabled`。SDK 保留省略状态，是否接受由服务决定。
+
+创建成功表示已取得模板 ID。要确认构建结果，请读取 `Template.get_info` 的 `result.template.status.state` 和 `result.template.status.reason.message`（如有）。例如，杭州一次使用 0.5 核、2048 MB 的请求返回了模板 ID，随后构建状态为 `error`，原因是该运行时要求整数核。
+
 | 入参 | Python 类型 | 填写条件 | 含义和取值 |
 | --- | --- | --- | --- |
 | `name` | `str` | 必填 | Team 内唯一的模板名。多规格模板需填写非空名称，服务按各档完整名称校验 |
 | `team_id` | `str` | 非必填 | 单次创建普通模板或 Layer 时可省略，由服务选择账号的默认 Team。创建多规格模板需指定 Team。创建需要 `sandbox:CreateTemplate`，多规格还需 `sandbox:ListTemplates`，清理已建档需 `sandbox:DeleteTemplate` |
-| `runtime_config` | `TemplateRuntimeConfig / None` | 非必填 | 普通模板同时传 CPU 和内存时，该规格为默认档。两项都省略或只填一项时，SDK 只提交一次创建请求，只发送已填的规格字段。Layer 可省略运行配置，也可显式提交代际、VPC 绑定等已填的字段 |
-| `runtime_config["cpu"]` | `int` 或 `float` | 非必填 | vCPU 核数。单次创建可指定 `0.1` 或 `2.5` 等数值，由服务决定可用规格。创建普通多规格模板时须填写正整核 |
-| `runtime_config["memory_size"]` | `int` | 非必填 | 内存容量（MB），例如 `8192`。单次创建按 32 位整数提交，多规格模板的内存须为正整数 |
+| `runtime_config` | `TemplateRuntimeConfig / None` | 非必填 | 实例规格、网络和日志配置。创建 Layer 时传 `None` 与省略运行配置等价，仍会提交指定的源镜像等设置。也可提交代际、VPC 绑定等字段 |
+| `runtime_config["cpu"]` | `int` 或 `float` | 非必填 | vCPU 核数，可含小数。服务决定可用规格 |
+| `runtime_config["memory_size"]` | `int` | 非必填 | 内存容量（MB），例如 `8192` |
 | `runtime_config["sandbox_config"]["generation"]` | `int` | 非必填 | 实例代际，1 表示一代，2 表示二代。普通模板省略时 SDK 使用第二代。Layer 省略时不发送代际。 |
-| `build_config` | `TemplateBuildConfig / LayerTemplateBuildConfig / FinalTemplateRecipe` | 非必填 | 普通模板与 Layer 均可提交构建字典。可单独传源镜像设置、构建动作，或显式传空字典。普通模板也接受本地配方。 |
+| `build_config` | `TemplateBuildConfig / LayerTemplateBuildConfig / FinalTemplateRecipe` | 非必填 | 普通模板与 Layer 均可提交构建字典或[镜像配方](#模板构建配方)。可单独传源镜像设置、构建动作，或显式传空字典。 |
 | `build_config["registry_type"]` | `str` | 非必填 | 源镜像仓库类型，可取 `oci`、`acr`、`acree`。 |
 | `build_config["acr_instance_id"]` | `str` | 非必填 | 源 ACR 企业版实例 ID。创建时源类型为 `acree` 必填。SDK 原样提交显式传入的字符串，由服务校验实例 ID。 |
 | `build_config["copy"]` | `TemplateImageCopyConfig` | 非必填 | 镜像复制目标。目标镜像、仓库凭据、TLS 和网络均独立于源仓库。 |
-| `build_config["envd_inject"]["enabled"]` | `bool` | 必填 | 仅在填写 `envd_inject` 时必填。是否请求注入 envd，可显式传 `False` |
+| `build_config["copy"]["enabled"]` | `bool` | 非必填 | 是否启用镜像复制。传 `False` 明确关闭，省略时由服务判断 |
+| `build_config["envd_inject"]["enabled"]` | `bool` | 非必填 | 是否请求注入 envd。传 `False` 明确关闭，省略时由服务判断 |
 | `resource_tags` | `list[CreateTemplateResourceTagsItem]` | 非必填 | 自定义资源标签。多规格模板保留 `abx-profile-set`、`abx-profile-sizes` 两个标签键 |
 | `template_type` | `str` | 非必填 | 省略或传 `"default"` 创建普通模板。传 `"layer"` 创建 Layer 模板，账号未开通 Layer 时返回 403。其他字符串原样提交，由服务判断是否支持。仅普通模板启用多规格和默认代际 |
 | `request_timeout` | `float / None` | 非必填 | 本次请求的超时秒数 |
 | `api_headers` | `dict[str, str] / None` | 非必填 | 附加请求头 |
 
-配置字典中带 `*` 的键在传入该字典时必填。
-
 | 配置类型 | 字段与类型 |
 | --- | --- |
-| `TemplateRuntimeConfig` | `cpu: int / float`、`memory_size: int`（MB）、`disk_size: int`（MB，32 位整数）、`allow_internet_access: bool`、`egress_vpc_config: CreateTemplateVPCConfigOptions`、`allowed_vpcs: list[str] / None`、`sandbox_config: TemplateGenerationConfigOptions`、`log_config: CreateTemplateLogConfigOptions` |
+| `TemplateRuntimeConfig` | `cpu: int / float`、`memory_size: int`（MB）、`disk_size: int`（MB）、`allow_internet_access: bool`、`egress_vpc_config: CreateTemplateVPCConfigOptions`、`allowed_vpcs: list[str] / None`、`sandbox_config: TemplateGenerationConfigOptions`、`log_config: CreateTemplateLogConfigOptions` |
 | `TemplateGenerationConfigOptions` | `generation: int` |
-| `TemplateEnvdInjectCreateConfigOptions` | `enabled*: bool` |
+| `TemplateEnvdInjectCreateConfigOptions` | `enabled: bool` |
 | `CreateTemplateVPCConfigOptions` | `vpc_id: str`、`security_group_id: str`、`v_switch_ids: list[str]`、`role: str` |
 | `CreateTemplateLogConfigOptions` | `project: str`、`logstore: str` |
 | `TemplateBuildConfig` | `image: str`、`vpc_config: CreateTemplateBuildNetworkConfigOptions`、`registry_config: CreateTemplateRegistryConfigOptions`、`os_type: str`、`start_command: str`、`ready_command: str`、`steps: list[TemplateBuildStepOptions]`、`install_storage_clients: bool`、`registry_type: str`、`acr_instance_id: str`、`envd_inject: TemplateEnvdInjectCreateConfigOptions`、`copy: TemplateImageCopyConfig` |
@@ -326,7 +333,7 @@ TemplateGetResult {'template_id': '<template-id>', 'state': 'ready', 'memory_siz
 | `CreateTemplateRegistryAuthConfigOptions` | `user_name: str`、`password: str` |
 | `CreateTemplateRegistryCertConfigOptions` | `insecure: bool` |
 | `TemplateBuildStepOptions` | `type: str`、`args: list[str]`。常见指令有 `USER`、`WORKDIR`、`ENV` 和 `RUN`。省略 `type` 时不发送该字段，`{"type": ""}` 传空字符串。指令是否支持由服务判断。 |
-| `TemplateImageCopyConfig` | `enabled*: bool`（关闭复制传 `False`）、`image: str`（目标地址，省略时由服务派生标签）、`registry_type: str`（`oci`、`acr`、`acree`）、`acr_instance_id: str`（目标 ACR 企业版实例 ID）、`registry_config: TemplateCopyRegistryConfig` |
+| `TemplateImageCopyConfig` | `enabled: bool`（关闭复制传 `False`）、`image: str`（目标地址，省略时由服务派生标签）、`registry_type: str`（`oci`、`acr`、`acree`）、`acr_instance_id: str`（目标 ACR 企业版实例 ID）、`registry_config: TemplateCopyRegistryConfig` |
 | `TemplateCopyRegistryConfig` | `auth_config: CreateTemplateRegistryAuthConfigOptions`（目标仓库用户名和密码）、`cert_config: CreateTemplateRegistryCertConfigOptions`（TLS）、`network_config: CreateTemplateBuildNetworkConfigOptions`（目标 VPC、交换机和安全组） |
 | `LayerTemplateBuildConfig` | `image: str`、`vpc_config: LayerTemplateBuildConfigVpcConfig`、`registry_config: LayerTemplateBuildConfigRegistryConfig`、`os_type: str`、`start_command: str`、`ready_command: str`、`steps: list[TemplateBuildStepOptions]`、`install_storage_clients: bool`、`registry_type: str`、`acr_instance_id: str`、`envd_inject: TemplateEnvdInjectCreateConfigOptions`、`copy: TemplateImageCopyConfig` |
 | `LayerTemplateBuildConfigRegistryConfig` | `auth_config: LayerTemplateBuildConfigRegistryConfigAuthConfig`、`cert_config: CreateTemplateRegistryCertConfigOptions` |
@@ -367,7 +374,7 @@ TemplateGetResult {'template_id': '<template-id>', 'state': 'ready', 'memory_siz
 | `result.template.status` | `PublicTemplateStatusInfo` | 始终为 `UNSET` | 构建状态和失败原因。 |
 | `result.template.template_type` | `str` | 始终为 `UNSET` | 模板类型。 |
 | `result.template.profiles` | `list[TemplateProfileInfo]` | 多规格模板返回 | 本次成功创建的各档，默认档排第一。 |
-| `result.template.profiles[i].cpu` | `int` | 必返 | CPU 核数。 |
+| `result.template.profiles[i].cpu` | `int` 或 `float` | 必返 | CPU 核数。 |
 | `result.template.profiles[i].memory_size` | `int` | 必返 | 内存 MB。 |
 | `result.template.profiles[i].cloud_name` | `str` | 必返 | 该档的云模板名。 |
 | `result.template.profiles[i].template_id` | `str` | 必返 | 本次创建该档返回的真实 ID。 |
@@ -422,18 +429,20 @@ template_id = result.template.template_id
 
 **入参**
 
-运行配置、构建配置和 `qos` 可以单独提交，也可合并更新。对 Layer 调用更新时，服务返回本次写入结果或错误。
+运行配置、构建配置和 `qos` 可以单独提交，也可合并更新。省略的字段不发送。运行和构建配置中，类型包含 `None` 的字段可显式提交 JSON `null`，例如 `build_config={"registry_config": None}`。服务决定是否接受该值以及是否清除已有设置。对 Layer 调用更新时，服务返回本次写入结果或错误。
+
+更新多规格模板时，各档保留原有规格。请省略 CPU 和内存，也不要将整个 `runtime_config` 设为 `None`。
 
 | 入参 | Python 类型 | 填写条件 | 含义和取值 |
 | --- | --- | --- | --- |
 | `template_id` | `str` | 必填 | 普通模板 ID。多规格可传其中任一档的 ID 更新所有档。固定规格需要 `sandbox:GetTemplate`、`sandbox:UpdateTemplate`，两档及以上还需 `sandbox:ListTemplates` |
 | `team_id` | `str` | 必填 | Team ID |
 | `physical_only` | `bool` | 非必填 | 默认 `False`，按多规格模板处理。传 `True` 直接对指定云模板 ID 执行一次 `sandbox:UpdateTemplate`，只需该写权限 |
-| `runtime_config` | `TemplateRuntimeUpdateConfig` | 非必填 | 只传要修改的字段，其余保留原值。`allowed_vpcs=None` 或省略时保留原有绑定，空列表清除绑定，也可传 VPC ID 列表 |
-| `runtime_config["cpu"]` | `int` 或 `float` | 非必填 | 新的 vCPU 核数。对未使用规格清单创建的模板，`0.1` 或 `2.5` 等数值按原值提交，由服务决定可用规格 |
-| `runtime_config["memory_size"]` | `int` | 非必填 | 新的内存容量（MB），例如 `8192`。对未使用规格清单创建的模板，按 32 位整数提交 |
+| `runtime_config` | `TemplateRuntimeUpdateConfig / None` | 非必填 | 只传要修改的字段。用 `allowed_vpcs=[]` 请求清除绑定，也可传 VPC ID 列表 |
+| `runtime_config["cpu"]` | `int / float / None` | 非必填 | 新的 vCPU 核数。对未使用规格清单创建的模板，`0.1` 或 `2.5` 等数值按原值提交，由服务决定可用规格 |
+| `runtime_config["memory_size"]` | `int / None` | 非必填 | 新的内存容量（MB），例如 `8192`。服务决定可用规格 |
 | `runtime_config["sandbox_config"]["generation"]` | `int` | 非必填 | 普通模板的实例代际，1 表示一代，2 表示二代。省略时保持原有代际。 |
-| `build_config` | `TemplateBuildUpdateConfig` | 非必填 | 可单独或组合提交源镜像设置和各构建动作。显式 `{}`、`copy={}`、`envd_inject={}` 和布尔 `False` 均按原值提交。整项和内部字段均不接受 `None` |
+| `build_config` | `TemplateBuildUpdateConfig / None` | 非必填 | 可单独或组合提交源镜像设置和各构建动作。`None` 发送 `null`，`{}` 发送空对象。显式 `copy={}`、`envd_inject={}` 和布尔 `False` 均按原值提交 |
 | `build_config["registry_type"]` | `str` | 非必填 | 源镜像仓库类型，可取 `oci`、`acr`、`acree`。 |
 | `build_config["acr_instance_id"]` | `str` | 非必填 | 要更新的源 ACR 企业版实例 ID。可以单独更新仓库类型或实例 ID。 |
 | `build_config["os_type"]` | `str` | 非必填 | 要更新的操作系统类型，例如 `linux-amd64`。 |
@@ -443,20 +452,18 @@ template_id = result.template.template_id
 | `request_timeout` | `float / None` | 非必填 | 本次请求的超时秒数 |
 | `api_headers` | `dict[str, str] / None` | 非必填 | 附加请求头 |
 
-配置字典中带 `*` 的键在传入该字典时必填。
-
 | 配置类型 | 字段与类型 |
 | --- | --- |
-| `TemplateRuntimeUpdateConfig` | `cpu: int / float`、`memory_size: int`（MB）、`disk_size: int`（MB，32 位整数）、`allow_internet_access: bool`、`egress_vpc_config: PublicUpdateTemplateVPCConfigOptions`、`allowed_vpcs: list[str] / None`、`sandbox_config: TemplateGenerationConfigOptions`、`log_config: PublicUpdateTemplateLogConfigOptions` |
+| `TemplateRuntimeUpdateConfig` | `cpu: int / float / None`、`memory_size: int / None`（MB）、`disk_size: int / None`（MB）、`allow_internet_access: bool / None`、`egress_vpc_config: PublicUpdateTemplateVPCConfigOptions / None`、`allowed_vpcs: list[str] / None`、`sandbox_config: TemplateGenerationConfigOptions`、`log_config: PublicUpdateTemplateLogConfigOptions / None` |
 | `TemplateGenerationConfigOptions` | `generation: int` |
 | `TemplateEnvdInjectConfigOptions` | `enabled: bool` |
-| `PublicUpdateTemplateVPCConfigOptions` | `vpc_id: str`、`security_group_id: str`、`v_switch_ids: list[str]`、`role: str` |
-| `PublicUpdateTemplateLogConfigOptions` | `project: str`、`logstore: str` |
-| `TemplateBuildUpdateConfig` | `image: str`、`network_config: PublicUpdateTemplateBuildNetworkConfigOptions`、`registry_config: PublicUpdateTemplateRegistryConfigOptions`、`start_command: str`、`ready_command: str`、`steps: list[TemplateBuildStepOptions]`、`install_storage_clients: bool`、`registry_type: str`、`acr_instance_id: str`、`os_type: str`、`envd_inject: TemplateEnvdInjectConfigOptions`、`copy: TemplateImageCopyUpdateConfig` |
-| `PublicUpdateTemplateBuildNetworkConfigOptions` | `vpc_id: str`、`v_switch_id: str`、`security_group_id: str` |
-| `PublicUpdateTemplateRegistryConfigOptions` | `auth_config: PublicUpdateTemplateRegistryAuthConfigOptions`、`cert_config: PublicUpdateTemplateRegistryCertConfigOptions` |
-| `PublicUpdateTemplateRegistryAuthConfigOptions` | `user_name: str`、`password: str` |
-| `PublicUpdateTemplateRegistryCertConfigOptions` | `insecure: bool` |
+| `PublicUpdateTemplateVPCConfigOptions` | `vpc_id: str / None`、`security_group_id: str / None`、`v_switch_ids: list[str] / None`、`role: str / None` |
+| `PublicUpdateTemplateLogConfigOptions` | `project: str / None`、`logstore: str / None` |
+| `TemplateBuildUpdateConfig` | `image: str / None`、`network_config: PublicUpdateTemplateBuildNetworkConfigOptions / None`、`registry_config: PublicUpdateTemplateRegistryConfigOptions / None`、`start_command: str / None`、`ready_command: str / None`、`steps: list[TemplateBuildStepOptions] / None`、`install_storage_clients: bool / None`、`registry_type: str`、`acr_instance_id: str`、`os_type: str`、`envd_inject: TemplateEnvdInjectConfigOptions`、`copy: TemplateImageCopyUpdateConfig` |
+| `PublicUpdateTemplateBuildNetworkConfigOptions` | `vpc_id: str / None`、`v_switch_id: str / None`、`security_group_id: str / None` |
+| `PublicUpdateTemplateRegistryConfigOptions` | `auth_config: PublicUpdateTemplateRegistryAuthConfigOptions / None`、`cert_config: PublicUpdateTemplateRegistryCertConfigOptions / None` |
+| `PublicUpdateTemplateRegistryAuthConfigOptions` | `user_name: str / None`、`password: str / None` |
+| `PublicUpdateTemplateRegistryCertConfigOptions` | `insecure: bool / None` |
 | `TemplateBuildStepOptions` | `type: str`、`args: list[str]`。常见指令有 `USER`、`WORKDIR`、`ENV` 和 `RUN`。省略 `type` 时不发送该字段，`{"type": ""}` 传空字符串。指令是否支持由服务判断。 |
 | `TemplateImageCopyUpdateConfig` | `enabled: bool`（关闭复制传 `False`）、`image: str`（要更新的目标地址）、`registry_type: str`（`oci`、`acr`、`acree`）、`acr_instance_id: str`（目标 ACR 企业版实例 ID）、`registry_config: TemplateCopyRegistryConfig` |
 | `TemplateCopyRegistryConfig` | `auth_config: CreateTemplateRegistryAuthConfigOptions`（目标仓库用户名和密码）、`cert_config: CreateTemplateRegistryCertConfigOptions`（TLS）、`network_config: CreateTemplateBuildNetworkConfigOptions`（目标 VPC、交换机和安全组） |
@@ -464,6 +471,11 @@ template_id = result.template.template_id
 | `CreateTemplateRegistryCertConfigOptions` | `insecure: bool` |
 | `CreateTemplateBuildNetworkConfigOptions` | `vpc_id: str`、`v_switch_id: str`、`security_group_id: str` |
 
+
+同一请求无法同时将对象设为 `null` 并设置其子字段。以下两种组合会在发送请求前抛出 `PreviewUnsupportedError`。
+
+- 传入 `runtime_config=None`，同时设置源镜像、仓库、构建网络、操作系统、启动命令、就绪命令或步骤。这些设置都写入 `runtimeConfig.sandboxConfig`。
+- 在 `build_config` 中传入 `registry_config=None`，同时填写 `network_config`。构建网络属于源仓库配置。
 
 **出参**　`TemplateUpdateResult`。
 
@@ -690,7 +702,7 @@ True
 | `name` | `str / None` | 非必填 | 模板名称，支持 name:tag。与 alias 至少填写一项 |
 | `alias` | `str / None` | 非必填 | 旧名称参数。两项都有值时使用 name |
 | `tags` | `list[str] / None` | 非必填 | 要指定的构建标签。空列表按原值提交 |
-| `cpu_count` | `int / None` | 非必填 | 构建模板的 CPU 核数 |
+| `cpu_count` | `int`、`float` 或 `None` | 非必填 | 构建模板的 vCPU 核数，可含小数。服务决定可用规格 |
 | `memory_mb` | `int / None` | 非必填 | 内存大小，单位 MiB |
 | `min_free_disk_mb` | `int / None` | 非必填 | 构建后请求的最小可用磁盘空间，单位 MiB。传 0 时向服务发送 0 |
 | `skip_cache` | `bool` | 非必填 | 跳过构建缓存，默认 False |
@@ -745,7 +757,7 @@ print(result.request_metadata.status_code, result.api_metadata.status_code,
 | `name` | `str / None` | 非必填 | 模板名称，支持 name:tag。与 alias 至少填写一项 |
 | `alias` | `str / None` | 非必填 | 旧名称参数。两项都有值时使用 name |
 | `tags` | `list[str] / None` | 非必填 | 要指定的构建标签。空列表按原值提交 |
-| `cpu_count` | `int / None` | 非必填 | 构建模板的 CPU 核数 |
+| `cpu_count` | `int`、`float` 或 `None` | 非必填 | 构建模板的 vCPU 核数，可含小数。服务决定可用规格 |
 | `memory_mb` | `int / None` | 非必填 | 内存大小，单位 MiB |
 | `min_free_disk_mb` | `int / None` | 非必填 | 构建后请求的最小可用磁盘空间，单位 MiB。传 0 时向服务发送 0 |
 | `skip_cache` | `bool` | 非必填 | 跳过构建缓存，默认 False |
@@ -1039,6 +1051,8 @@ print(result.api_metadata.status_code, bool(result.api_metadata.request_id))
 
 `client.Template.to_json(template)` 和 `client.Template.to_dockerfile(template)` 分别将本 SDK 的镜像配方或最终配方导出为 E2B 配方 JSON 字符串和 Dockerfile 字符串。JSON 包含配置过的镜像仓库用户名与密码，只在可信位置保存。Dockerfile 包含镜像、普通构建指令和启动命令。就绪检查、私有仓库认证以及单条 RUN 的执行用户在 JSON 中可见。使用 POP 创建模板时，可以将只含适用镜像和步骤的配方交给 `build_config`。指定模板来源、云仓库身份、跳过缓存或本地文件复制时，使用地域 `Template.build` 或 `build_in_background`。
 
+JSON 配方会保留镜像名、`set_user` 指定的用户、工作目录和命令中的空字符串、空白和 NUL。服务决定能否用于构建。
+
 ```python
 from agent_sandbox_sdk import AgentSandbox
 
@@ -1072,7 +1086,7 @@ WORKDIR /app
 | `username` | `str / None` | 非必填 | 私有仓库用户名，与 `password` 一起填写。两项均须为非空字符串。默认 `None` |
 | `password` | `str / None` | 非必填 | 镜像仓库密码，保留原文中的空格。默认 `None` |
 
-**出参**　`TemplateRecipe`。可继续添加步骤，也可作为 `build_config` 传给 `Template.create` 创建普通模板。
+**出参**　`TemplateRecipe`。可继续添加步骤，也可作为 `build_config` 传给 `Template.create` 创建普通模板或 Layer。
 
 **调用**
 
@@ -1211,7 +1225,7 @@ True
 | `start_cmd` | `str` | 必填 | 实例启动命令 |
 | `ready_cmd` | `str / ReadyCmd` | 必填 | 就绪检查命令 |
 
-**出参**　`FinalTemplateRecipe`，包含给定的启动命令和就绪检查命令。创建普通模板时使用 `client.Template.create(..., build_config=result)`。
+**出参**　`FinalTemplateRecipe`，包含给定的启动命令和就绪检查命令。创建普通模板或 Layer 时使用 `client.Template.create(..., build_config=result)`。
 
 **调用**
 
@@ -1239,7 +1253,7 @@ False
 | --- | --- | --- | --- |
 | `ready_cmd` | `str / ReadyCmd` | 必填 | 就绪检查命令 |
 
-**出参**　`FinalTemplateRecipe`，包含给定的就绪检查命令。创建普通模板时使用 `client.Template.create(..., build_config=result)`。
+**出参**　`FinalTemplateRecipe`，包含给定的就绪检查命令。创建普通模板或 Layer 时使用 `client.Template.create(..., build_config=result)`。
 
 **调用**
 
@@ -1274,7 +1288,11 @@ log(LogEntry(timestamp=datetime.now(timezone.utc), level="warn", message="重试
 
 ## 用同一个模板启动不同规格的实例
 
-创建普通模板时同时填写 CPU 和内存，SDK 会准备多个规格。模板有一个公开名称，默认档使用你填写的 CPU 和内存，即使其他档更小。每次调用 `Sandbox.create` 只启动一台实例。
+创建普通模板时，提供 `team_id` 和非空名称，并填写完整规格，例如 1 核、2048 MB。SDK 以这组规格为默认档，按下方清单创建其他档位。每次调用 `Sandbox.create` 只启动一台实例。
+
+默认档使用正整数核和正整数 MB。默认规格含小数核、零值或负值，或者无法用原有默认档格式精确表示时，SDK 以你填写的名称和规格只提交一个模板。
+
+附加档的 CPU 可以填小数，例如 `0.5`。每档的 CPU 和内存都原样提交。服务决定是否接受以及能否完成构建。拿到模板 ID 后，启动前请查询该档的构建状态。
 
 ### 自定义规格
 
@@ -1284,7 +1302,7 @@ log(LogEntry(timestamp=datetime.now(timezone.utc), level="warn", message="重试
 export AGENT_SANDBOX_TEMPLATE_PROFILES='[{"cpu":4,"memory_size":12288}]'
 ```
 
-变量值是 JSON 数组，每项填写 `cpu`（正整数，单位核）和 `memory_size`（正整数，单位 MB）。下面的示例用 1 核、2048 MB 创建模板，最终只有 1 核、2048 MB（默认）和 4 核、12288 MB 两档。设为 `[]` 只创建填写的默认档。未设置或空字符串时使用内置三档。更改变量只影响以后创建的模板。
+变量值是 JSON 数组，每项填写 `cpu`（数值，单位核）和 `memory_size`（有符号 32 位整数，单位 MB）。下面的示例用 1 核、2048 MB 创建模板，最终只有 1 核、2048 MB（默认）和 4 核、12288 MB 两档。设为 `[]` 只创建填写的默认档。未设置或空字符串时使用内置三档。更改变量只影响以后创建的模板。
 
 ### 创建模板
 
@@ -1313,8 +1331,6 @@ for p in result.template.profiles:
 
 未配置自定义规格时，本例会创建四档。默认档为 1 核、2048 MB，内置三档为 2 核、4096 MB，4 核、8192 MB 和 8 核、16384 MB。相同规格只创建一次。如果去重后一共有 10 档，SDK 先创建默认档，取得它的真实 ID 后并发提交其余 9 档。若另外配置 10 个不同的附加档，SDK 就在同一次调用中提交全部 10 个附加请求。每档各占一个云模板配额，分别构建。
 
-只填 CPU、只填内存或都不填时，SDK 只提交一次普通模板创建请求，只发送已填的规格字段。服务拒绝时返回原错误。要明确只建指定的一档，填齐 CPU 和内存，并将 `AGENT_SANDBOX_TEMPLATE_PROFILES` 设为 `[]`。Layer 模板单独创建。
-
 使用上面的自定义清单时，控制台显示 `abx_reports_1_2048_d`（默认档）和 `abx_reports_4_12288`。SDK 为每档添加两个资源标签。`abx-profile-set` 标识同一次创建的模板，`abx-profile-sizes` 记录规格，例如 `1x2048.4x12288`。服务按各档的完整云模板名和全部标签校验名称、标签数量及长度。
 
 杭州实际返回的规格和 ID 如下。示例用 `<T1>`、`<T2>` 代替本次创建的模板 ID。
@@ -1340,7 +1356,7 @@ finally:
 | 输入 | 结果 |
 | --- | --- |
 | 省略 `cpu` 和 `memory_size` | 传物理模板 ID 时直接启动该档。按受管公开名称启动时使用经云端核实的默认档 |
-| 两项都传 | 按 CPU 和内存查找同一档，使用该档的真实模板 ID。没有这个组合时抛出 `ValueError` |
+| 两项都传 | 按 ID 或名称查询云模板。单规格和多规格都按 CPU 和内存精确匹配，包括服务返回的小数核。用匹配的真实模板 ID 启动实例。没有匹配档时抛出 `ValueError`，不创建实例 |
 | 只传一项 | 立即抛出 `ValueError`，不会查询模板或创建实例 |
 | 按快照 ID 恢复传 `snapshot_id`，按快照名恢复传 `snapshot_name` | 两种方式均沿用快照原规格。指定 CPU 或内存会抛出 `ValueError` |
 

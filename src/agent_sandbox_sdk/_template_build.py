@@ -53,8 +53,10 @@ def _reservation(name, tags, cpu_count, memory_mb, min_free_disk_mb):
     if tags is not None and (not isinstance(tags, list) or any(not isinstance(tag, str) for tag in tags)):
         raise TypeError("tags must be a list of strings")
     sizes = {"cpuCount": cpu_count, "memoryMB": memory_mb, "minFreeDiskMb": min_free_disk_mb}
-    if any(value is not None and type(value) is not int for value in sizes.values()):
-        raise TypeError("cpu_count, memory_mb and min_free_disk_mb must be integers")
+    if cpu_count is not None and type(cpu_count) not in (int, float):
+        raise TypeError("cpu_count must be a number")
+    if any(value is not None and type(value) is not int for value in (memory_mb, min_free_disk_mb)):
+        raise TypeError("memory_mb and min_free_disk_mb must be integers")
     body = {"name": name, **{key: value for key, value in sizes.items() if value is not None}}
     if tags is not None:
         body["tags"] = tags

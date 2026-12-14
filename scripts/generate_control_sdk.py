@@ -299,7 +299,7 @@ class ModelWriter:
         exports.extend(["TemplateProfileInfo", "TemplateWriteReceipt"])
         lines.extend([
             "", "", "@dataclass(frozen=True, kw_only=True)", "class TemplateProfileInfo:",
-            "    cpu: int", "    memory_size: int", "    cloud_name: str", "    template_id: Union[str, UnsetType] = UNSET",
+            "    cpu: int | float", "    memory_size: int", "    cloud_name: str", "    template_id: Union[str, UnsetType] = UNSET",
             "    status: Union[PublicTemplateStatusInfo, UnsetType] = UNSET",
         ])
         lines.extend(["", "", "_WIRE_FIELDS = " + fmt(self.wires), "", "__all__ = " + fmt(sorted(exports)), ""])

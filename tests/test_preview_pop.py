@@ -423,12 +423,37 @@ def test_template_limits_reject_unrepresentable_options_before_io(session):
     templates, wire = session("Template")
     with pytest.raises(ValueError, match="qos"):
         run(templates.update("tpl", team_id="team", qos=None))
-    for options in ({"build_config": {"steps": None}}, {"runtime_config": None}):
+    for options in ({"runtime_config": None, "build_config": {"steps": None}},
+                    {"build_config": {"registry_config": None, "network_config": None}}):
         with pytest.raises(PreviewUnsupportedError):
             run(templates.update("tpl", team_id="team", **options))
     with pytest.raises(TypeError, match="client_token"):
         run(templates.create("test", team_id="team", build_config={"image": "base"}, client_token="retry"))
     assert wire.calls == []
+
+
+@pytest.mark.parametrize("options, expected", [
+    ({"runtime_config": None, "build_config": None}, {"runtimeConfig": None, "buildConfig": None}),
+    ({"runtime_config": {}, "build_config": {}}, {"runtimeConfig": {}, "buildConfig": {}}),
+    ({"runtime_config": None, "build_config": {"install_storage_clients": False}},
+     {"runtimeConfig": None, "buildConfig": {"installStorageClients": False}}),
+    ({"runtime_config": {"cpu": None, "memory_size": None, "egress_vpc_config": None,
+                         "log_config": {"project": None}, "allow_internet_access": False}},
+     {"runtimeConfig": {"cpu": None, "memorySize": None, "vpcConfig": None,
+                        "logConfig": {"project": None}, "internetAccess": False}}),
+    ({"build_config": {"steps": None, "registry_config": None, "install_storage_clients": None}},
+     {"runtimeConfig": {"sandboxConfig": {"steps": None, "registryConfig": None}},
+      "buildConfig": {"installStorageClients": None}}),
+    ({"build_config": {"registry_config": {"auth_config": {"password": None}}, "network_config": None}},
+     {"runtimeConfig": {"sandboxConfig": {"registryConfig": {"authConfig": {"password": None},
+                                                             "networkConfig": None}}}}),
+])
+def test_template_update_preserves_explicit_nulls(session, options, expected):
+    templates, wire = session("Template", response({"code": "InvalidPatch"}, 400))
+    with pytest.raises(CloudApiError) as caught:
+        run(templates.update("tpl", team_id="team", physical_only=True, **options))
+    assert wire.calls == [("UpdateTemplate", {"templateID": "tpl"}, {"teamID": "team"}, expected)]
+    assert (caught.value.code, caught.value.request_id) == ("InvalidPatch", "request")
 
 
 def test_template_type_read_accepts_new_strings_and_preserves_page(session):
@@ -556,11 +581,10 @@ def test_quota_and_key_rules_are_evaluated_by_the_service(session):
     assert wire.calls[0][3] == {"ipWhitelist": expected, "ipBlacklist": expected}
 
 
-def test_empty_copy_and_source_registry_preconditions(session):
-    templates, wire = session("Template")
-    with pytest.raises(ValueError):
-        run(templates.create("demo", team_id="team", build_config={"image": "img", "copy": {}}))
-    assert wire.calls == []
+def test_empty_copy_and_source_registry_reach_pop(session):
+    templates, wire = session("Template", response({"templateID": "tpl"}))
+    run(templates.create("demo", team_id="team", build_config={"image": "img", "copy": {}}))
+    assert wire.calls[0][3]["buildConfig"] == {"copy": {}}
     templates, wire = session("Template", response({"templateID": "tpl"}))
     run(templates.create("demo", team_id="team", build_config={"image": "img", "registry_type": "acree"}))
     sandbox = wire.calls[0][3]["runtimeConfig"]["sandboxConfig"]
@@ -574,11 +598,13 @@ def test_current_native_model_fields_survive_projection(session):
     assert run(volumes.get_info("v", team_id="t")).volume.user_id == "owner"
 
 
-def test_current_quota_integer_width_is_checked_before_submit(session):
-    quota, wire = session("Quota")
-    with pytest.raises(ValueError):
-        run(quota.update(team_id="t", cpu=float(2**32)))
-    assert wire.calls == []
+def test_service_decides_quota_integer_range(session):
+    quota, wire = session("Quota", response({"Code": "InvalidParameter"}, 400))
+    with pytest.raises(CloudApiError) as rejected:
+        run(quota.update(team_id="t", cpu=2**32, memory_size=2**41))
+    assert wire.calls[0][3]["memoryGB"] == 2**31
+    assert wire.calls[0][3]["cpuCores"] == 2**32
+    assert rejected.value.request_id == "request"
 
 
 def test_snapshot_response_fields_and_list_count(session):
@@ -764,12 +790,18 @@ def test_numbered_lists_read_numeric_cursors_and_keep_pager_filters(session, fam
     assert pager.query["page_number"] == 2 and pager.query["name"] == "first"
     assert run(service.list(next_token="1", name="other", max_results=1).next_items()) == []
     assert [req[2]["pageNumber"] for req in wire.calls] == [2, 3, 1]
-    for token in ("01", "+1", "２", "2147483648", "-2147483649", "1.5", "foreign"):
+    for token in ("01", "+1", "２", "1.5", "foreign"):
         with pytest.raises(PreviewUnsupportedError):
             run(service.list(next_token=token).next_items())
     with pytest.raises(ValueError, match="page_number and next_token"):
         run(service.list(next_token="2", page_number=2).next_items())
     assert len(wire.calls) == 3
+    for number in (2**31, -2**31 - 1):
+        service, wire = session(family, response({"Code": "InvalidPage"}, 400))
+        with pytest.raises(CloudApiError) as error:
+            run(service.list(next_token=str(number)).next_items())
+        assert wire.calls[0][2]["pageNumber"] == number
+        assert error.value.request_id == "request"
 
 
 def test_juicefs_accepts_sparse_requests_preserves_absence_and_masks_tokens(session):

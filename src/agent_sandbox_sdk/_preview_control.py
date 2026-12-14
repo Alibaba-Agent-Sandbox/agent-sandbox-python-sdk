@@ -436,8 +436,7 @@ class CurrentSandboxApi:
                     raise CloudResponseContractError("$." + field, meta)
             if not isinstance(payload.get("protocol"), str):
                 raise CloudResponseContractError("$.protocol", meta)
-            return models.L4EndpointInfo(api_metadata=meta, host=payload["host"], port=payload["port"],
-                                         internal_port=payload["internalPort"], protocol=payload["protocol"])
+            return preview_model(models.L4EndpointAllocateResult, {"endpoint": payload}, meta).endpoint
         if action in ("GetSandbox", "ListSandboxes"):
             if status != 200:
                 raise CloudResponseContractError("$.status", meta)

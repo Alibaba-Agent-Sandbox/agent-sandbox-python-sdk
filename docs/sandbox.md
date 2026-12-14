@@ -51,6 +51,8 @@ finally:
 
 分别用 `template_id`、`template_name`、`snapshot_id`、`snapshot_name` 选择启动来源，每次填写其中一项。
 
+`cpu` 和 `memory_size` 用来选择已有的云模板。例如，指定 `cpu=0.5, memory_size=2048` 时，SDK 会查找两项都匹配的模板，用该模板的真实 ID 启动实例。找不到匹配规格时不会创建实例。要设置新规格，请先[创建模板](template.md#templatecreate)。
+
 | 入参 | Python 类型 | 填写条件 | 含义和取值 |
 | --- | --- | --- | --- |
 | `template_id` | `str` | 非必填 | 已就绪模板的 ID。按 ID 选规格需 `sandbox:GetTemplate`。用默认档 ID 启动默认档只查该 ID。需要查其他档时还需 `sandbox:ListTemplates`。省略规格时直接按填写的 ID 启动 |
@@ -58,8 +60,8 @@ finally:
 | `template_name` | `str` | 非必填 | 普通模板名称或 `名称:构建标签`。按受管多规格模板的公开名称选档需要模板列表权限。按名指定规格且列表缺少 CPU 或内存时还需读取详情 |
 | `snapshot_id` | `str` | 非必填 | 快照 ID，按原值提交，由当前 Team 的实例服务解析 |
 | `snapshot_name` | `str` | 非必填 | 使用 `TeamName/name[:tag]` 选择快照 |
-| `cpu` | `int` 或 `float` | 非必填 | 本次实例的 vCPU 核数，正整数或表示整核的浮点数。与 `memory_size` 同时填写或同时省略，只填一项会抛出 `ValueError` |
-| `memory_size` | `int` | 非必填 | 本次实例的内存（MB），1 至 2,147,483,647。与 `cpu` 同时填写时须匹配模板的同一档。按快照创建时两项都应省略 |
+| `cpu` | `int` 或 `float` | 非必填 | 要匹配的 vCPU 核数，可含小数。与 `memory_size` 同时填写或同时省略，只填一项会抛出 `ValueError` |
+| `memory_size` | `int` | 非必填 | 要匹配的内存容量（MB）。按快照创建时与 `cpu` 一起省略 |
 | `timeout` | `int` | 非必填 | 实例运行时限，0 至 604800 秒。显式的 0 和小于 60 的秒数均按原值提交 |
 | `on_timeout` | `'kill' / 'pause' / 'pause_filesystem'` | 非必填 | 到期动作。`"kill"` 终止实例，`"pause"` 请求完整暂停，`"pause_filesystem"` 请求只保存文件系统。实际暂停和恢复方式取决于服务和模板。 |
 | `auto_pause_memory` | `bool` | 非必填 | 显式指定到期暂停时是否保存内存。传 `on_timeout="pause"` 并省略此项时使用服务默认行为。`on_timeout="pause_filesystem"` 会请求 `False`，与显式的 `True` 冲突。 |
@@ -203,7 +205,7 @@ print({"sandbox_id": sb.sandbox_id, "template_id": sb.result.sandbox.template_id
 | `team_id` | `str` | 必填 | Team ID |
 | `template_id` | `str` | 非必填 | 固定规格模板 ID 或多规格模板任一档 ID。汇总多规格模板时，缺少成员 ID 会抛出 `TemplateOperationError` |
 | `template_name` | `str` | 非必填 | 云模板名称，保留大小写。单独按名称查询时也可用多规格模板的公开名。 |
-| `resource_tags` | `list[ResourceTagOptions]` | 非必填 | 按云资源标签筛选。`tag_key` 是标签键，`tag_value` 是标签值，均为字符串。可只传键。在杭州查询时，省略键会收到服务端的 `InvalidParameter`。省略值匹配该键下的所有值，显式 `""` 只匹配空值。可与状态、模板名或模板 ID 同传。传空列表表示不按标签筛选。与模板条件同传时，区域 POP 会收到空列表。 |
+| `resource_tags` | `list[ResourceTagOptions]` | 非必填 | 按云资源标签筛选。`tag_key` 是标签键，`tag_value` 是标签值，均为字符串。可只传键。在杭州查询时，省略键会收到服务端的 `InvalidParameter`。省略值匹配该键下的所有值，显式 `""` 只匹配空值。可与状态、模板名或模板 ID 同传。省略 `metadata` 时，空列表 `[]` 也会发送到区域 POP。 |
 | `next_token` | `str / None` | 非必填 | 上一页的续页标记。查第一页时省略，显式空字符串按原值发送 |
 | `max_results` | `int` | 非必填 | 请求的每页条数。省略时使用服务默认值 |
 | `metadata` | `dict[str, str]` | 非必填 | 按实例元数据键值筛选。非空时不能与模板条件或非空资源标签同传。续页沿用相同条件 |
@@ -225,7 +227,7 @@ while pages.has_next:
         print(item.sandbox_id)
 ```
 
-按模板或非空资源标签查询时，SDK 用 RAM 签名访问区域 POP。列表可能不含实例元数据。[按筛选条件选择凭据](configuration.md#配置-team-api-key)
+按模板或资源标签查询时，SDK 用 RAM 签名访问区域 POP。省略 `metadata` 且显式传入 `resource_tags=[]` 也会向区域 POP 发送 `[]`。若只有 Team Key，且无需按模板或标签筛选，请省略 `resource_tags`。区域 POP 列表可能不含实例元数据。[按筛选条件选择凭据](configuration.md#配置-team-api-key)
 
 - 同时传 `template_id` 和 `template_name` 时，请使用云端的物理模板 ID 和名称。SDK 将两项原样提交给区域 POP，由服务决定筛选结果，无需读取模板或汇总其他规格。
 - 只按非空 `template_id` 查询时，SDK 用 `GetTemplate` 识别多规格模板。普通模板以及详情返回 `404 TemplateNotFound` 的历史模板按原 ID 查询，保留服务返回的快照恢复记录。读取权限不足时返回服务错误。
@@ -1035,7 +1037,7 @@ print(bool(token))
 | 出参字段 | Python 类型 | 含义 |
 | --- | --- | --- |
 | `timestamp` | `datetime` | 采样时间 |
-| `cpu_count` | `int` | CPU 核数 |
+| `cpu_count` | `int` 或 `float` | vCPU 核数，保留服务返回的小数 |
 | `cpu_used_pct` | `float` | CPU 使用率，单位为百分比 |
 | `mem_used`、`mem_total`、`mem_cache` | `int` | 已用内存、内存总量和页缓存，单位为字节 |
 | `disk_used`、`disk_total` | `int` | 已用磁盘空间和磁盘总量，单位为字节 |

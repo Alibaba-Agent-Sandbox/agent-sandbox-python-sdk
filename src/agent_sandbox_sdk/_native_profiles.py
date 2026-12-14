@@ -14,7 +14,7 @@ from ._control import CloudApiError, CloudResponseContractError, validate_native
 from ._model_base import TemplateWriteReceipt
 from ._profile_operations import TemplateOperationError, _DeadlineExceeded, _profile, _run_sync, _was_rejected
 from ._template_cursor import _prefix_parts
-from ._template_sizes import Size, check_fixed_size, cpu_count, looks_managed, memory_mb, physical_names, profile_sizes, selected_size
+from ._template_sizes import Size, check_fixed_size, looks_managed, parse_size, physical_names, profile_sizes, selected_size
 from ._transport import _CredentialLookupFailed, _MissingSigningCredential
 
 SET_TAG = "abx-profile-set"
@@ -33,27 +33,26 @@ def _matches_logical_name(item, name):
     return looks_managed(item.name) and item.name.removesuffix("_d")[4:].rsplit("_", 2)[0] == name
 
 
+def _has_profile_marker(item):
+    return item.template_type == "default" and item.resource_tags is not UNSET and any(
+        t.tag_key == SET_TAG and isinstance(t.tag_value, str) and re.fullmatch("[0-9a-f]{32}", t.tag_value)
+        for t in item.resource_tags)
+
+
 def _marked(item, path="$.template"):
-    if item.template_type != "default":
+    if not looks_managed(item.name) or not _has_profile_marker(item):
         return None
-    tags = item.resource_tags if item.resource_tags is not UNSET else ()
-    markers = [(t.tag_key, t.tag_value) for t in tags if t.tag_key in (SET_TAG, SIZES_TAG)]
-    if not looks_managed(item.name) or not any(key == SET_TAG and isinstance(value, str)
-                                                and re.fullmatch("[0-9a-f]{32}", value) for key, value in markers):
-        return None
+    markers = [(t.tag_key, t.tag_value) for t in item.resource_tags if t.tag_key in (SET_TAG, SIZES_TAG)]
     values = dict(markers)
     key, plan = values.get(SET_TAG, ""), values.get(SIZES_TAG, "")
     if (len(markers) != 2 or not isinstance(key, str) or not isinstance(plan, str)
-            or not re.fullmatch("[0-9a-f]{32}", key)
-            or not re.fullmatch(r"[1-9][0-9]*x[1-9][0-9]*(?:\.[1-9][0-9]*x[1-9][0-9]*)*", plan)):
+            or not re.fullmatch("[0-9a-f]{32}", key)):
         raise CloudResponseContractError(path + ".resourceTags", item.api_metadata)
-    pairs = (pair.split("x") for pair in plan.split("."))
     try:
-        sizes = tuple(Size(cpu_count(int(cpu)), memory_mb(int(memory))) for cpu, memory in pairs)
+        sizes = tuple(parse_size(label) for label in plan.split("."))
     except ValueError as exc:
         raise CloudResponseContractError(path + ".resourceTags", item.api_metadata) from exc
-    if (len(sizes) != len(set(sizes)) or tuple(sorted(sizes[1:])) != sizes[1:]
-            or any(s.cpu >= 2**63 for s in sizes)):
+    if len(sizes) != len(set(sizes)) or tuple(sorted(sizes[1:])) != sizes[1:]:
         raise CloudResponseContractError(path + ".resourceTags", item.api_metadata)
     rt = item.runtime_config
     if rt is UNSET or rt.cpu is UNSET or rt.memory_size is UNSET:
@@ -62,7 +61,7 @@ def _marked(item, path="$.template"):
     if size not in sizes:
         raise CloudResponseContractError(path + ".runtimeConfig", item.api_metadata)
     index = sizes.index(size)
-    suffix = f"_{sizes[index].cpu}_{sizes[index].memory_size}" + ("_d" if index == 0 else "")
+    suffix = f"_{sizes[index].label('_')}" + ("_d" if index == 0 else "")
     if not item.name.endswith(suffix):
         raise CloudResponseContractError(path + ".name", item.api_metadata)
     name = item.name[4:-len(suffix)]
@@ -123,6 +122,18 @@ async def _pages(ctx, query):
         request["query"]["nextToken"] = token
 
 
+async def _selection_candidate(ctx, item, known=None):
+    runtime = item.runtime_config
+    if runtime is not UNSET and runtime.cpu is not UNSET and runtime.memory_size is not UNSET:
+        return item
+    if known is not None and known.template_id == item.template_id:
+        return replace(item, runtime_config=known.runtime_config)
+    detail = (await ctx.native("GetTemplate", ctx.options(template_id=item.template_id))).template
+    if detail.name != item.name:
+        raise CloudResponseContractError("$.template.name", detail.api_metadata)
+    return detail
+
+
 async def _members(ctx, family, anchor, *, check_missing=False, selected_names=None, display_only=False):
     rows = {anchor.name: anchor}
     if len(family.sizes) == 1:
@@ -145,6 +156,8 @@ async def _members(ctx, family, anchor, *, check_missing=False, selected_names=N
                     if inspect_names and item.name in family.names:
                         conflicts.add(item.name)
                     continue
+                if selected_names is not None and item.name in selected_names:
+                    item = await _selection_candidate(ctx, item, rows.get(item.name))
                 try:
                     member = _marked(item, f"$.templates[{index}]")
                 except CloudResponseContractError:
@@ -167,13 +180,11 @@ async def _members(ctx, family, anchor, *, check_missing=False, selected_names=N
     return rows, conflicts
 
 
-async def _create(ctx, options):
+async def _create(ctx, options, sizes):
     body = options["body"]
-    rt = body["runtimeConfig"]
-    sizes = profile_sizes(rt["cpu"], rt["memorySize"])
     names = physical_names(body["name"], sizes)
     family = _Family(uuid4().hex, body["name"], sizes, names)
-    plan = ".".join(f"{size.cpu}x{size.memory_size}" for size in sizes)
+    plan = ".".join(size.label() for size in sizes)
     tags = body.get("resourceTags", [])
     tags = [*tags, {"tagKey": SET_TAG, "tagValue": family.key}, {"tagKey": SIZES_TAG, "tagValue": plan}]
     # Convert the shared inputs once. Each request varies only in name and size.
@@ -296,14 +307,16 @@ async def _template(ctx, action, options):
     if action == "CreateTemplate":
         body = options["body"]
         runtime = body.get("runtimeConfig") or {}
-        if body.get("templateType", "default") != "default" or not {"cpu", "memorySize"}.issubset(runtime):
+        sizes = ()
+        if (body.get("templateType", "default") == "default" and ctx.team is not UNSET
+                and body.get("name") and "cpu" in runtime and "memorySize" in runtime):
+            sizes = profile_sizes(runtime["cpu"], runtime["memorySize"])
+        if not sizes:
             wire = _preview_templates._write_body(action, body, ctx.team)
             return await ctx.native(action, {**options, "body": wire})
-        if ctx.team is UNSET:
-            raise ValueError("Multi-size templates require team_id")
         if any(t.get("tagKey") in (SET_TAG, SIZES_TAG) for t in body.get("resourceTags", [])):
             raise ValueError(f"{SET_TAG} and {SIZES_TAG} are reserved multi-size tags")
-        return await _create(ctx, options)
+        return await _create(ctx, options, sizes)
     if action == "ListTemplates":
         return await _list_templates(ctx, options)
     if action == "UpdateTemplate":
@@ -437,15 +450,19 @@ async def _sandbox_sources(ctx, match_id, *, allow_exact=False):
     return members[0]["template_id"], family.name, {m["template_id"]: m["cloud_name"] for m in members}
 
 
-async def _find_template(ctx, name, *, managed_only=False):
+async def _find_template(ctx, name, *, managed_only=False, selecting_size=False):
     managed = "abx_" + name + "_"
     found = None
     for prefix in ([managed] if managed_only else [name, managed]):
         async for page in _pages(ctx, {"prefix": prefix, "maxResults": 100}):
             for item in page.templates:
-                if item.template_type == "layer" or (item.name != name and not (
-                        _matches_logical_name(item, name) and item.name.endswith("_d"))):
+                if not selecting_size and item.template_type == "layer":
                     continue
+                if item.name != name and not (
+                        _matches_logical_name(item, name) and item.name.endswith("_d") and _has_profile_marker(item)):
+                    continue
+                if selecting_size:
+                    item = await _selection_candidate(ctx, item)
                 try:
                     family = _marked(item)
                 except CloudResponseContractError:
@@ -470,7 +487,7 @@ async def _sandbox(ctx, action, options):
     ctx.client._current_sandboxes._prepare(action, options)
     if "templateName" in body:
         try:
-            source = await _find_template(ctx, body["templateName"])
+            source = await _find_template(ctx, body["templateName"], selecting_size="size" in options)
         except (CloudApiError, _CredentialLookupFailed, _MissingSigningCredential) as exc:
             denied = isinstance(exc, (_CredentialLookupFailed, _MissingSigningCredential)) or exc.status_code in (401, 403)
             if "size" not in options and denied:
@@ -479,13 +496,9 @@ async def _sandbox(ctx, action, options):
         if source is None:
             if "size" not in options:
                 return await ctx.native(action, options)
-            raise ValueError("template_name must match exactly one ordinary template in the specified Team")
+            raise ValueError("template_name must match exactly one template in the specified Team")
         if "size" not in options and _marked(source) is None:
             return await ctx.native(action, options)
-        # A template list item can already provide the size needed to launch.
-        runtime = source.runtime_config
-        if "size" in options and (runtime is UNSET or runtime.cpu is UNSET or runtime.memory_size is UNSET):
-            source = (await ctx.native("GetTemplate", ctx.options(template_id=source.template_id))).template
     elif "templateId" in body:
         source = (await ctx.native("GetTemplate", ctx.options(template_id=body["templateId"]))).template
     else:

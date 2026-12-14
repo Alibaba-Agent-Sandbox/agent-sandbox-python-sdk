@@ -159,8 +159,8 @@ QuotaGetResult {'cpu': 0, 'memory_size': 0, 'instance_count': 0, 'usage_present'
 | `team_id` | `str` | 必填 | Team ID |
 | `cpu` | `int` | 非必填 | vCPU 核数，整数。取消限额时与 `memory_size` 一起传 `-1` |
 | `memory_size` | `int` | 非必填 | MB，按 1024 MB 换算为整数 GB。不能传 `-1024`，换算后会误取消限额。取消限额时与 `cpu` 一起传 `-1` |
-| `instance_count` | `int` | 非必填 | 实例数量配额，取值须在 32 位整数范围内 |
-| `scaling_cpu_per_minute` | `int / None` | 非必填 | 每分钟允许扩充的 vCPU 核数，最小值为 `-1` |
+| `instance_count` | `int` | 非必填 | 实例数量配额，可用范围由服务决定 |
+| `scaling_cpu_per_minute` | `int / None` | 非必填 | 每分钟允许扩充的 vCPU 核数，可用范围由服务决定 |
 | `create_snapshot_concurrency` | `int / None` | 非必填 | 创建快照并发数 |
 | `pause_concurrency` | `int / None` | 非必填 | 暂停并发数 |
 | `resume_concurrency` | `int / None` | 非必填 | 恢复并发数 |

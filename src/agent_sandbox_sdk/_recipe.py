@@ -15,8 +15,8 @@ from e2b.template.main import TemplateFinal as E2BFinal
 
 
 def _text(value: str, field: str) -> str:
-    if not isinstance(value, str) or not value.strip() or "\0" in value:
-        raise InvalidArgumentException(f"{field} requires a nonempty string")
+    if not isinstance(value, str):
+        raise InvalidArgumentException(f"{field} requires a string")
     return value
 
 
@@ -66,7 +66,7 @@ class TemplateRecipe(E2BRecipe, FinalTemplateRecipe):
     def set_workdir(self, workdir: Union[str, Path]) -> TemplateRecipe:
         if not isinstance(workdir, (str, Path)):
             raise TypeError("workdir must be a string or Path")
-        return super().set_workdir(_text(str(workdir), "workdir"))
+        return super().set_workdir(workdir)
 
     def set_envs(self, envs: Dict[str, str]) -> TemplateRecipe:
         if any(not isinstance(key, str) or not isinstance(value, str) for key, value in envs.items()):
