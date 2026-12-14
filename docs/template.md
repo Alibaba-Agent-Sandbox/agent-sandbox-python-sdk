@@ -120,7 +120,7 @@ while pages.has_next:
 | `item.resource_tags` | `list[TemplateInfoResourceTagsItem]` | 可缺 | 资源标签。 |
 | `item.resource_tags[i].tag_key` | `str` | 可缺 | 标签键。 |
 | `item.resource_tags[i].tag_value` | `str` | 可缺 | 标签值。 |
-| `item.runtime_config` | `PublicTemplateRuntimeConfigInfo` | 普通模板可返回，Layer 始终为 `UNSET` | 模板的资源与网络配置。 |
+| `item.runtime_config` | `PublicTemplateRuntimeConfigInfo` | 可缺 | 模板的资源与网络配置。服务省略时为 `UNSET`。 |
 | `item.build_config` | `PublicTemplateBuildConfigInfo` | 可缺 | 镜像及构建配置。 |
 | `item.created_time` | `str` | 可缺 | 创建时间。 |
 | `item.status` | `PublicTemplateStatusInfo` | 可缺 | 构建状态和失败原因。 |
@@ -129,8 +129,9 @@ while pages.has_next:
 | `item.runtime_config.cpu` | `int` 或 `float` | 可缺 | 模板配置的 vCPU 核数。 |
 | `item.runtime_config.memory_size` | `int` | 可缺 | 内存容量，单位 MB。 |
 | `item.runtime_config.disk_size` | `int` | 可缺 | 磁盘容量，单位 MB。 |
+| `item.runtime_config.sandbox_config` | `TemplateGenerationConfigInfo` | 可缺 | 实例代际配置。服务省略时为 `UNSET`。 |
 | `item.runtime_config.sandbox_config.generation` | `int` | 可缺 | 服务返回的实例代际 |
-| `item.runtime_config.allow_internet_access` | `bool / None` | 可缺 | 服务返回的出网开关。显式 null 读作 `None`，字段省略读作 `UNSET`。 |
+| `item.runtime_config.allow_internet_access` | `bool` | 可缺 | 默认是否允许实例访问互联网。服务省略时为 `UNSET`，明确关闭时为 `False`。 |
 | `item.runtime_config.egress_vpc_config` | `PublicTemplateVPCConfigInfo` | 可缺 | 实例的出站 VPC 配置。 |
 | `item.runtime_config.allowed_vpcs` | `list[str]` | 可缺 | 允许的入站来源 VPC ID。 |
 | `item.runtime_config.log_config` | `PublicTemplateLogConfigInfo` | 可缺 | 日志投递位置。 |
@@ -211,7 +212,7 @@ while pages.has_next:
 | `result.template.resource_tags` | `list[TemplateInfoResourceTagsItem]` | 可缺 | 资源标签。 |
 | `result.template.resource_tags[i].tag_key` | `str` | 可缺 | 标签键。 |
 | `result.template.resource_tags[i].tag_value` | `str` | 可缺 | 标签值。 |
-| `result.template.runtime_config` | `PublicTemplateRuntimeConfigInfo` | 普通模板可返回，Layer 始终为 `UNSET` | 模板的资源与网络配置。 |
+| `result.template.runtime_config` | `PublicTemplateRuntimeConfigInfo` | 可缺 | 模板的资源与网络配置。服务省略时为 `UNSET`。 |
 | `result.template.build_config` | `PublicTemplateBuildConfigInfo` | 可缺 | 镜像及构建配置。 |
 | `result.template.created_time` | `str` | 可缺 | 创建时间。 |
 | `result.template.status` | `PublicTemplateStatusInfo` | 可缺 | 构建状态和失败原因。 |
@@ -230,8 +231,9 @@ while pages.has_next:
 | `result.template.runtime_config.cpu` | `int` 或 `float` | 可缺 | 模板配置的 vCPU 核数。 |
 | `result.template.runtime_config.memory_size` | `int` | 可缺 | 内存容量，单位 MB。 |
 | `result.template.runtime_config.disk_size` | `int` | 可缺 | 磁盘容量，单位 MB。 |
+| `result.template.runtime_config.sandbox_config` | `TemplateGenerationConfigInfo` | 可缺 | 实例代际配置。服务省略时为 `UNSET`。 |
 | `result.template.runtime_config.sandbox_config.generation` | `int` | 可缺 | 服务返回的实例代际 |
-| `result.template.runtime_config.allow_internet_access` | `bool / None` | 可缺 | 服务返回的出网开关。显式 null 读作 `None`，字段省略读作 `UNSET`。 |
+| `result.template.runtime_config.allow_internet_access` | `bool` | 可缺 | 默认是否允许实例访问互联网。服务省略时为 `UNSET`，明确关闭时为 `False`。 |
 | `result.template.runtime_config.egress_vpc_config` | `PublicTemplateVPCConfigInfo` | 可缺 | 实例的出站 VPC 配置。 |
 | `result.template.runtime_config.allowed_vpcs` | `list[str]` | 可缺 | 允许的入站来源 VPC ID。 |
 | `result.template.runtime_config.log_config` | `PublicTemplateLogConfigInfo` | 可缺 | 日志投递位置。 |

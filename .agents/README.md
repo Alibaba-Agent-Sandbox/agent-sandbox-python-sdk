@@ -2,6 +2,7 @@
 
 | Task | Current entry |
 | --- | --- |
+| Creation receipts and release checks | [Decision](notes/implemented/feature/2026-12-14-preview-release-review.md) |
 | Service values, pagination and file links | [Decision](notes/implemented/feature/2026-12-14-preview-forwarding-review.md) |
 | Regional sandbox lists, data addresses and open response values | [Decision](notes/implemented/feature/2026-12-14-preview-instance-list.md) |
 | Regional clients and resource results | [Decision](notes/implemented/feature/2026-12-14-sdk-migration.md) |

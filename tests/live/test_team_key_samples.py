@@ -148,6 +148,39 @@ def test_gen2_key_workload_uses_tagged_physical_template_and_checks_cleanup(conf
     assert deleted == ["physical"] and agent.removed_gen2_template and not agent.gen2_template_pending
 
 
+@pytest.mark.parametrize("direction", ["sync", "async"])
+@pytest.mark.parametrize("fail_at", [2, 3])
+def test_workload_rejects_an_unrelated_404_during_cleanup(monkeypatch, direction, fail_at):
+    agent = probe.KeyProbe(SimpleNamespace(region="cn-hangzhou", direction=direction), io.StringIO())
+    agent.team_id = "test-team"
+    row = SimpleNamespace(sandbox_id="test-id", metadata={"sdkKeyProbe": agent.name})
+    reads, deletes, content = [], [], {}
+
+    def detail(sid, *, team_id):
+        reads.append(sid)
+        if len(reads) == fail_at:
+            raise probe.CloudApiError(status_code=404, code="InvalidAction")
+        return row
+
+    def write(path, data, **kwargs):
+        content[path] = data
+        return SimpleNamespace(path=path)
+
+    row.files = SimpleNamespace(write=write, read=lambda path, **kwargs: content[path])
+
+    def kill(sid, *, team_id):
+        deletes.append(sid)
+        return SimpleNamespace(api_metadata=SimpleNamespace(status_code=204))
+
+    sandbox = SimpleNamespace(create=lambda **kwargs: row, get_info=detail, kill=kill)
+    caller = SimpleNamespace(Sandbox=sandbox, AsyncSandbox=sandbox)
+    monkeypatch.setattr(probe, "AgentSandbox", lambda **_: caller)
+    with pytest.raises(probe.CloudApiError) as caught:
+        asyncio.run(agent.sandbox_workload(caller, "synthetic-key", "owned-template"))
+    assert caught.value.code == "InvalidAction" and agent.sandbox_pending
+    assert deletes == ([row.sandbox_id] if fail_at == 3 else [])
+
+
 @pytest.mark.parametrize("uncertain", [True, False], ids=["lost-create-receipt", "foreign-metadata"])
 def test_workload_reconciles_one_owned_sandbox_and_preserves_foreign_resources(monkeypatch, uncertain):
     agent = probe.KeyProbe(SimpleNamespace(region="cn-hangzhou", direction="sync"), io.StringIO())
@@ -236,7 +269,7 @@ def test_delete_requires_visible_inactive_status_and_revocation_before_sending_d
     assert agent.key_id is None and not agent.key_names
 
 
-@pytest.mark.parametrize("case", ["owned", "already-in-baseline", "alias", "multiple-new", "foreign-team",
+@pytest.mark.parametrize("case", ["owned", "wrong-action", "already-in-baseline", "alias", "multiple-new", "foreign-team",
                                   "out-of-window", "fraction-before-submit", "no-confirmed-sandbox"])
 def test_native_template_cleanup_only_removes_verifiable_new_base(case):
     agent = probe.KeyProbe(SimpleNamespace(region="cn-hangzhou", direction="sync"), io.StringIO())
@@ -265,7 +298,7 @@ def test_native_template_cleanup_only_removes_verifiable_new_base(case):
     def get(sid, request):
         assert sid == template_id and request.team_id == agent.team_id
         if sid not in available:
-            raise probe.ResponseException(status_code=404)
+            raise probe.ResponseException(status_code=404, code="InvalidAction" if case == "wrong-action" else "TemplateNotFound")
         detail = SimpleNamespace(**vars(row))
         if case == "foreign-team":
             detail.team_id = "another-team"
@@ -280,12 +313,16 @@ def test_native_template_cleanup_only_removes_verifiable_new_base(case):
     agent.native_templates, agent.owned_team = listing, owned
     agent.native_models = SimpleNamespace(GetTemplateRequest=SimpleNamespace, DeleteTemplateRequest=SimpleNamespace)
     agent.native = SimpleNamespace(get_template=get, delete_template=delete)
-    if case in ("owned", "already-in-baseline"):
+    if case == "wrong-action":
+        with pytest.raises(probe.ResponseException) as caught:
+            asyncio.run(agent.remove_generated_base())
+        assert caught.value.code == "InvalidAction"
+    elif case in ("owned", "already-in-baseline"):
         assert asyncio.run(agent.remove_generated_base()) is (case == "owned")
     else:
         with pytest.raises(RuntimeError):
             asyncio.run(agent.remove_generated_base())
-    assert deletes == ([template_id] if case == "owned" else [])
+    assert deletes == ([template_id] if case in ("owned", "wrong-action") else [])
 
 
 @pytest.mark.parametrize("case", ["owned-removal", "unknown-outcome", "without-removal", "inventory-changed"])

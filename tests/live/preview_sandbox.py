@@ -79,7 +79,7 @@ def safe_error(error):
 ASSERTIONS = {"Team key match", "current bound handle", "owned identity and metadata", "running detail",
               "list state and ownership", "list search exhausted", "envd ready", "command output",
               "current empty mutation result", "egress policy effect", "egress baseline", "timeout reflected",
-              "expected 404", "paused detail", "reconnected handle", "own resource cleanup", "mount receipt", "mounted file contents",
+              "paused detail", "reconnected handle", "own resource cleanup", "mount receipt", "mounted file contents",
               "owned ready template", "assigned TCP endpoint", "private TCP response", "file contents after reconnect",
               "file write result", "stopped instance", "mount source identity", "running and healthy mount source"}
 
@@ -417,7 +417,8 @@ async def scenario(mode, pop, team, template, ingress_vpc, ref_key, raw, steps, 
         try:
             info = await resolve(cls.get_info(sid, team_id=team))
         except CloudApiError as exc:
-            require(exc.status_code == 404, "expected 404")
+            if exc.status_code != 404 or exc.code not in (UNSET, None, "", 404, "404", "SandboxNotFound"):
+                raise
             return {"http": exc.status_code}
         require(info.sandbox_id == sid and info.state == "terminated", "stopped instance")
         return {"http": info.api_metadata.status_code, "state": info.state}
@@ -550,6 +551,9 @@ async def scenario(mode, pop, team, template, ingress_vpc, ref_key, raw, steps, 
                     steps.record("independent_cleanup_delete", "OBSERVED", http=deleted.status_code)
                 final = raw.get(path)
                 require(final.status_code == 404, "own resource cleanup")
+                body = final.json() if final.content else {}
+                require(body.get("code", body.get("Code")) in (None, "", 404, "404", "SandboxNotFound"),
+                        "own resource cleanup")
                 steps.record("independent_final_get", "PASS", http=404)
         except Exception as exc:
             steps.record("independent_cleanup", "FAIL", **safe_error(exc))

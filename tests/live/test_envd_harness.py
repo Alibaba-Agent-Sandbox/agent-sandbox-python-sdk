@@ -21,12 +21,13 @@ def test_invalid_or_inapplicable_selection_fails_before_reading_credentials(tmp_
     assert result.returncode == 2 and not output.exists()
 
 
-@pytest.mark.parametrize(("options", "expected_template"), [
-    ([], "configured-gen2-template"),
-    (["--template-id", "team-approved-generation-two"], "team-approved-generation-two"),
+@pytest.mark.parametrize(("options", "expected_template", "missing"), [
+    ([], "configured-gen2-template", None),
+    (["--template-id", "team-approved-generation-two"], "team-approved-generation-two", {"code": 404}),
+    ([], "configured-gen2-template", {"Code": "InvalidAction"}),
 ])
 def test_malformed_successful_create_is_reconciled_by_unique_marker(
-    monkeypatch, tmp_path, options, expected_template
+    monkeypatch, tmp_path, options, expected_template, missing
 ):
     spec = importlib.util.spec_from_file_location("envd_current", PROGRAM_DIR / "envd_current.py")
     module = importlib.util.module_from_spec(spec)
@@ -50,7 +51,7 @@ def test_malformed_successful_create_is_reconciled_by_unique_marker(
         if request.url.path == "/sandboxes":
             return httpx.Response(200, json=[{"sandboxID": "borrowed", "metadata": {}}, *allocated])
         assert request.url.path == "/sandboxes/owned"
-        return httpx.Response(204 if request.method == "DELETE" else 404)
+        return httpx.Response(204) if request.method == "DELETE" else httpx.Response(404, json=missing)
 
     def client(**kwargs):
         return client_type(transport=httpx.MockTransport(service), base_url=kwargs["base_url"])
@@ -60,7 +61,8 @@ def test_malformed_successful_create_is_reconciled_by_unique_marker(
     monkeypatch.setattr(sys, "argv", ["envd_current.py", "--output-dir", str(output), *options])
     assert module.main() == 1
     report = json.loads((output / "control.json").read_text())
-    assert report["error"] == "KeyError" and "workers" not in report
+    assert report["error"] == ("RuntimeError" if missing == {"Code": "InvalidAction"} else "KeyError")
+    assert "workers" not in report
     assert seen == [("GET", "/sandboxes"), ("POST", "/sandboxes"), ("GET", "/sandboxes"),
                     ("DELETE", "/sandboxes/owned"), ("GET", "/sandboxes/owned")]
     assert report["uncertain_create_matches"] == 1 and report["independent_final_get"] == 404

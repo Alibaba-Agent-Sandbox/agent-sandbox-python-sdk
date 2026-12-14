@@ -384,7 +384,8 @@ async def verify_restored_file(calls, team, source_id, selector, filename, expec
             try:
                 await resolve(resource.get_info(owned_id, team_id=team))
             except CloudApiError as error:
-                if error.status_code != 404:
+                # RAM key lookup can fail before the sandbox gateway receives the GET.
+                if error.status_code != 404 or error.code not in (UNSET, None, "", 404, "404", "SandboxNotFound"):
                     raise
             else:
                 raise RuntimeError("restored copy remains visible after deletion")

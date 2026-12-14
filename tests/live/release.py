@@ -164,7 +164,7 @@ def run(root, suite, mode, region):
         control("Team", "--owned-team")
         control("Template", "--owned-template")
     elif suite == "snapshot":
-        from agent_sandbox_sdk import AgentSandbox, CloudApiError
+        from agent_sandbox_sdk import AgentSandbox, CloudApiError, UNSET
         client = AgentSandbox(endpoint=endpoint, api_key=env["E2B_API_KEY"], api_key_team_id=env["SANDBOX_TEAM_ID"])
         team = env["SANDBOX_TEAM_ID"]
         marker = "sdk-" + secrets.token_hex(9)
@@ -182,7 +182,8 @@ def run(root, suite, mode, region):
             try:
                 client.Sandbox.get_info(source.sandbox_id, team_id=team)
             except CloudApiError as exc:
-                assert exc.status_code == 404
+                if exc.status_code != 404 or exc.code not in (UNSET, None, "", 404, "404", "SandboxNotFound"):
+                    raise
             else:
                 raise AssertionError("snapshot source still present")
     elif suite == "keys":

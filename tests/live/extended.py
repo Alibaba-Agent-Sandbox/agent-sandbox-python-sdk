@@ -15,7 +15,7 @@ import traceback
 
 import httpx
 
-from agent_sandbox_sdk import AgentSandbox, CloudApiError
+from agent_sandbox_sdk import AgentSandbox, CloudApiError, UNSET
 
 
 async def resolve(value):
@@ -39,10 +39,12 @@ def receipt(result, status=200):
 
 
 async def absent(request, code=None):
+    """Match the expected POP resource code, or a sandbox gateway 404."""
     try:
         await resolve(request())
     except CloudApiError as exc:
-        if exc.status_code != 404 or (code and exc.code != code):
+        expected = (code,) if code is not None else (UNSET, None, "", 404, "404", "SandboxNotFound")
+        if exc.status_code != 404 or exc.code not in expected:
             raise
         return True
     return False
@@ -61,7 +63,7 @@ async def reads(resource, team, result):
         team_id=team, metric_names=["cpuUsedCores"], period=60))).metric_data
     assert metrics.period == 60 and [m.metric_name for m in metrics.results] == ["cpuUsedCores"]
     end = datetime.now(timezone.utc).replace(minute=0, second=0, microsecond=0)
-    start_time, end_time = (t.strftime("%Y-%m-%dT%H:%M:%SZ") for t in (end - timedelta(hours=2), end))
+    start_time, end_time = (t.strftime("%Y-%m-%dT%H:%M:%SZ") for t in (end - timedelta(hours=24), end))
     usage = receipt(await resolve(resource("ResourceUsage").get_info(
         team_id=team, usage_names=["activeVCPU"], start_time=start_time, end_time=end_time,
         granularity="Hour"))).resource_usage
