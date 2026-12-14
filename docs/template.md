@@ -605,11 +605,11 @@ OperationSuccessResult {'code': '200', 'message': 'success'}
 
 **出参**　`AvailableResourcePage`。
 
-| 出参字段 | 类型 | 含义 |
-| --- | --- | --- |
-| `page.items` | `list[dict[str, Any]]` | 网关返回的每条记录，保留原字段名及值 |
-| `page.next_token` | `str / None` | 响应中的续页游标。缺省或空串表示已结束 |
-| `page.api_metadata` | `ApiMetadata` | 本次 HTTP 状态、请求 ID 和公共响应头 |
+| 出参字段 | Python 类型 | 返回情况 | 含义 |
+| --- | --- | --- | --- |
+| `page.items` | `list[dict[str, Any]]` | 必返 | 可为空列表。每项都包含非空的 `templateID` 字符串，其他字段按服务返回读取 |
+| `page.next_token` | `str / None` | 可缺 | 取自响应头 `X-Next-Token`。缺省为 `None`。缺省或空字符串表示已结束 |
+| `page.api_metadata` | `ApiMetadata` | 必返 | 本次 HTTP 状态和公共响应头。服务提供请求 ID 时可从这里读取 |
 
 从 `page.api_metadata.request_id` 取得本次请求 ID。每项的 `templateID` 可用于启动实例。杭州回包还提供了 `aliases`、`names`、`public`、`cpuCount`、`memoryMB`、`diskSizeMB`、`buildID`、`buildStatus`、`buildCount`、`spawnCount`、`envdVersion`、`createdAt`、`updatedAt`、`lastSpawnedAt`、`createdBy`、`accountID`、`userID`。请按字段是否存在读取。
 
