@@ -473,7 +473,7 @@ def test_native_sandbox_name_and_tag_requests_are_signed_and_scoped(listener, us
     item = {"sandboxID": "i", "teamID": "t", "templateID": "old", "templateName": "demo",
             "state": "terminated", "memorySize": 256, "teamName": "test",
             "resourceTags": [{"tagKey": "purpose", "tagValue": "qa"}]}
-    reply(200, "s-1", {"code": 200, "sandboxes": [item], "maxResults": 2, "nextToken": "s-next"})
+    reply(200, "s-1", {"code": 200, "sandboxes": [item], "maxResults": 2, "nextToken": "asbx-name-v1.next/="})
     reply(200, "s-2", {"sandboxes": [], "maxResults": 2, "nextToken": ""})
     start = "2026-12-10T00:00:00.123+08:00"
     named = sandbox.list(team_id="t", template_name="demo", state=["running", "terminated"],
@@ -483,7 +483,7 @@ def test_native_sandbox_name_and_tag_requests_are_signed_and_scoped(listener, us
     assert named.last_result.code == "200" and named.last_metadata.envelope_fields["code"] == 200
     assert (row.memory_size, row.template_id, row.template_name, row.resource_tags[0].tag_key) == (256, "old", "demo", "purpose")
     assert row.extra_fields["teamName"] == "test"
-    assert named.next_token == "s-next" and take(named) == [] and named.last_metadata.request_id == "s-2"
+    assert named.next_token == "asbx-name-v1.next/=" and take(named) == [] and named.last_metadata.request_id == "s-2"
     for verb, path, headers, body in captured:
         url = urlsplit(path)
         query = parse_qs(url.query)
@@ -495,12 +495,15 @@ def test_native_sandbox_name_and_tag_requests_are_signed_and_scoped(listener, us
         assert json.loads(query["resourceTags"][0]) == [{"key": "purpose", "value": "qa"}]
     assert parse_qs(urlsplit(captured[0][1]).query, keep_blank_values=True)["nextToken"] == [""]
     assert named.last_result.next_token == ""
-    assert len(captured) == 2 and parse_qs(urlsplit(captured[-1][1]).query)["nextToken"] == ["s-next"]
+    assert len(captured) == 2 and parse_qs(urlsplit(captured[-1][1]).query)["nextToken"] == ["asbx-name-v1.next/="]
+    reply(200, "resumed", {"sandboxes": []})
+    assert take(sandbox.list(**{**named.query, "next_token": "asbx-name-v1.next/="})) == []
+    assert parse_qs(urlsplit(captured[-1][1]).query)["nextToken"] == ["asbx-name-v1.next/="]
     reply(200, "tags", {"sandboxes": []})
     tagged = sandbox.list(team_id="t", resource_tags=tags, metadata={})
     assert take(tagged) == [] and tagged.last_metadata.request_id == "tags"
     assert "nextToken" not in parse_qs(urlsplit(captured[-1][1]).query, keep_blank_values=True)
-    assert parse_qs(urlsplit(captured[-1][1]).query)["state"] == ["running,paused"]
+    assert "state" not in parse_qs(urlsplit(captured[-1][1]).query, keep_blank_values=True)
     # A RAM-only operation keeps the requested Team even when the client also has a Team key.
     independent = AgentSandbox(endpoint=endpoint, sandbox_endpoint=endpoint, credential=credential(),
                                api_key="other-team-value", api_key_team_id="other-team")
@@ -516,6 +519,42 @@ def test_native_sandbox_name_and_tag_requests_are_signed_and_scoped(listener, us
     with pytest.raises(CloudResponseContractError, match="teamID") as cross_team:
         take(sandbox.list(team_id="t", template_name="demo", state=["terminated"]))
     assert cross_team.value.request_id == "wrong-team" and not replies
+
+
+@pytest.mark.parametrize("async_mode", [False, True])
+def test_combined_template_filters_use_only_native_sandbox_pages(listener, async_mode):
+    origin, replies, calls = listener
+    cloud = AgentSandbox(endpoint=origin, credential=credential())
+    sandbox = cloud.AsyncSandbox if async_mode else cloud.Sandbox
+    def take(page):
+        return asyncio.run(page.next_items()) if async_mode else page.next_items()
+
+    first, following = "asbx-name-v1.initial/+", "asbx-name-v1.next/="
+    req = dict(team_id="team", template_id="Id-1", template_name="App Test", next_token=first)
+    page = sandbox.list(**req)
+    for index, token in enumerate((first, following)):
+        body = {"sandboxes": [{"teamID": "team", "sandboxID": "s", "templateID": "returned",
+                               "templateName": "APP TEST", "snapshotID": "snap", "state": "terminated"}],
+                "nextToken": following if index == 0 else ""}
+        replies.append((200, {"X-Acs-Request-Id": f"page-{index}"}, json.dumps(body).encode()))
+        item, = take(page)
+        assert len(calls) == index + 1 and calls[-1][2]["x-acs-action"] == "ListSandboxes"
+        assert parse_qs(urlsplit(calls[-1][1]).query, keep_blank_values=True) == {
+            "teamID": ["team"], "templateID": ["Id-1"], "templateName": ["App Test"],
+            "nextToken": [token], "maxResults": ["20"]}
+        assert page.query == req and page.last_metadata.request_id == f"page-{index}"
+        assert (item.template_id, item.template_name, item.snapshot_id) == ("returned", "APP TEST", "snap")
+        assert page.next_token == (following if index == 0 else None)
+    assert not page.has_next
+
+    for key, wire in (("template_name", "templateName"), ("template_id", "templateID")):
+        replies.append((400, {"X-Acs-Request-Id": "refused"}, b'{"code":"InvalidParameter"}'))
+        with pytest.raises(CloudApiError) as failure:
+            take(sandbox.list(team_id="team", state=[], **{key: ""}))
+        assert failure.value.request_id == "refused"
+        assert calls[-1][2]["x-acs-action"] == "ListSandboxes"
+        assert parse_qs(urlsplit(calls[-1][1]).query, keep_blank_values=True) == {
+            "teamID": ["team"], wire: [""], "state": [""], "maxResults": ["20"]}
 
 
 @pytest.mark.parametrize("async_mode", [False, True])
@@ -661,10 +700,10 @@ def test_list_physical_template_uses_signed_list_and_page_receipt(listener, asyn
         take(sandbox.list(template_id="unreadable", team_id="team"))
     assert len(calls) == count + 1 and failure.value.request_id == "permission"
     reply(404, "retired", {"code": "TemplateNotFound"})
-    reply(200, "wrong-result", {"sandboxes": [{**row, "templateID": "other"}]})
-    with pytest.raises(CloudResponseContractError) as wrong:
-        take(sandbox.list(template_id="retired-id", team_id="team", resource_tags=[{"tag_key": "key", "tag_value": "value"}]))
-    assert wrong.value.request_id == "wrong-result"
+    reply(200, "native", {"sandboxes": [{**row, "templateID": "other", "snapshotID": "snapshot"}]})
+    page = sandbox.list(template_id="retired-id", team_id="team", resource_tags=[{"tag_key": "key", "tag_value": "value"}])
+    item, = take(page)
+    assert (item.template_id, item.snapshot_id, page.last_metadata.request_id) == ("other", "snapshot", "native")
 
 
 @pytest.mark.parametrize("async_mode", [False, True])

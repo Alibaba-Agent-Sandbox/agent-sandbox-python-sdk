@@ -333,13 +333,13 @@ def test_hosted_template_profiles(profile_mode, monkeypatch, request):
     observed = call(fresh.get_info())
     # The instance response reports MiB. Verify the allocated size independently of template selection.
     assert (observed.sandbox_id, observed.cpu, observed.extra_fields["memoryMB"]) == (sandbox_id, 4, 12288)
-    assert observed.metadata[tag_key] == marker
+    assert observed.metadata[tag_key] == marker and "abx:profile-physical" not in observed.metadata
     command = call(fresh.commands.run("printf ready"))
     assert (command.stdout, command.exit_code) == ("ready", 0)
 
     deadline = time.monotonic() + 30
     while True:
-        pages = read_sandbox.list(team_id=team, template_id=chosen, state=["running"], max_results=10)
+        pages = read_sandbox.list(team_id=team, template_id=default_id, state=["running"], max_results=10)
         matching = []
         while pages.has_next:
             page = call(pages.next_items())

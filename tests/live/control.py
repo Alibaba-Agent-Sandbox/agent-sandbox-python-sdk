@@ -62,7 +62,7 @@ class Calls:
                           "action": self.actions[method], "method": method, "stage": stage,
                           "verdict": verdict, **fields}, sort_keys=True), file=self.report, flush=True)
 
-    async def call(self, method, *, check=None, stage="read", want_missing=False, **params):
+    async def call(self, method, *, check=None, stage="read", want_missing=False, require_item=False, **params):
         self.absent = False
         group, name = method.split(".")
         if self.direction == "async":
@@ -72,14 +72,23 @@ class Calls:
             result = await resolve(getattr(getattr(self.client, group), name)(**params))
             if name == "list":
                 page = result
-                result = await resolve(page.next_items())
-                metadata = page.last_metadata
-                require(isinstance(result, list))
-                if getattr(page.last_result, "next_token", UNSET) is None:
-                    require(page.next_token is None and page.has_next is False)
+                while True:
+                    result = await resolve(page.next_items())
+                    metadata = page.last_metadata
+                    require(200 <= metadata.status_code < 300)
+                    require(isinstance(result, list))
+                    if getattr(page.last_result, "next_token", UNSET) is None:
+                        require(page.next_token is None and page.has_next is False)
+                    if result or not require_item:
+                        break
+                    # A page containing only non-default sizes may have no public templates.
+                    self.record(method, "EMPTY_PAGE", stage, http=metadata.status_code)
+                    if not page.has_next:
+                        self.failed = True
+                        return []
             else:
                 metadata = result.api_metadata
-            require(200 <= metadata.status_code < 300)
+                require(200 <= metadata.status_code < 300)
             if check is not None:
                 check(result)
             verdict = "EMPTY_PAGE" if name == "list" and not result else "PASS"
@@ -141,7 +150,7 @@ async def reads(calls):
     ):
         if group != "Quota" and not team_id:
             continue
-        items = await calls.call(f"{group}.list", check=valid_items(key), **list_args)
+        items = await calls.call(f"{group}.list", check=valid_items(key), require_item=group == "Template", **list_args)
         if items == [] and team_id and group in {"Volume", "Snapshot"}:
             negative_args = {key: uuid.uuid4().hex, "team_id": team_id}
             await calls.call(f"{group}.get_info", stage="absent-fixture", want_missing=True, **negative_args)

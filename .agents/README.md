@@ -2,6 +2,7 @@
 
 | Task | Current entry |
 | --- | --- |
+| Regional sandbox lists, data addresses and open response values | [Decision](notes/implemented/feature/2026-12-14-preview-instance-list.md) |
 | Regional clients and resource results | [Decision](notes/implemented/feature/2026-12-14-sdk-migration.md) |
 | Preview release checks | [Decision](notes/implemented/process/2026-12-14-preview-live-checks.md) |
 | Preview upload paths, control values and onboarding | [Decision](notes/implemented/feature/2026-12-14-preview-inputs-and-guide.md) |

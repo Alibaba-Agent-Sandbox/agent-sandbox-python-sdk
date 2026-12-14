@@ -45,7 +45,7 @@ class PreviewUnsupportedError(ValueError):
     def __init__(self, operation_id: str, reason: str | None = None):
         self.operation_id = operation_id
         self.reason = reason or "the current service cannot represent this operation"
-        super().__init__(f"{operation_id} is unavailable in preview: {self.reason}.")
+        super().__init__(f"{operation_id}: {self.reason}.")
 
 
 def _endpoint_url(endpoint: str) -> httpx.URL:

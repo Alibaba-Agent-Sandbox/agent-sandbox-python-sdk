@@ -38,6 +38,8 @@ class Services:
         self.reads = []
         self.templates = {}
         self.instances = {}
+        self.instance_templates = {}
+        self.gateway_pages = 0
         self.writes = []
         self.launches = []
         self.errors = {}
@@ -64,8 +66,15 @@ class Services:
     def pop(self, action, *, path, query, body, **unused):
         if action == "ListSandboxes":
             self.reads.append((action, deepcopy(query)))
-            rows = [dict(teamID=TEAM, templateName=self.templates.get(v.get("templateID"), {}).get("name", ""),
-                         **deepcopy(v)) for v in self.instances.values()]
+            rows = []
+            for sid, instance in self.instances.items():
+                row = deepcopy(instance)
+                row.pop("metadata", None)
+                physical = self.instance_templates.get(sid, row.get("templateID"))
+                if query.get("templateID") and physical != query["templateID"]:
+                    continue
+                name = row["templateID"] if sid in self.instance_templates else self.templates.get(physical, {}).get("name", "")
+                rows.append(dict(row, teamID=TEAM, templateID=physical, templateName=name))
             if query.get("templateName"):
                 rows = [v for v in rows if v["templateName"] == query["templateName"]]
             if query.get("resourceTags"):
@@ -128,6 +137,7 @@ class Services:
     def sandbox_http(self, req):
         assert req.headers["X-API-Key"] == "fixture-key"
         if req.url.path == "/v2/sandboxes":
+            self.gateway_pages += 1
             rows, token = self.page(list(self.instances.values()), req.url.params.get("nextToken"),
                                     int(req.url.params["limit"]))
             return httpx.Response(200, json=rows, headers={"x-next-token": token} if token else {})
@@ -140,6 +150,7 @@ class Services:
                 return self.launch_response
             sid = f"s-{len(self.launches)}"
             rt = self.templates[physical]["runtimeConfig"]
+            self.instance_templates[sid] = physical
             self.instances[sid] = {"sandboxID": sid, "templateID": self.templates[physical]["name"],
                                    "metadata": data.get("metadata", {}),
                                    "state": "running", "cpuCount": rt["cpu"], "memoryMB": rt["memorySize"]}
@@ -174,20 +185,25 @@ def test_invalid_profile_env_precedes_cloud_requests(cloud, monkeypatch, value):
     assert not cloud.reads and not cloud.writes
 
 
-def test_profile_size_tag_length_is_checked_before_any_request(cloud, monkeypatch):
+def test_profile_name_and_tag_limits_are_decided_by_pop(cloud, monkeypatch):
     templates, _ = cloud.make_client()
-    # The default "1x2048" plus these 17 distinct pairs fits the 128-character tag.
-    rows = [{"cpu": 2, "memory_size": mb} for mb in [*range(1024, 1038), *range(10240, 10243)]]
+    name = "_group.实验_" + "x" * 37 + "_1_2048_d"
+    rows = [{"cpu": 2, "memory_size": mb} for mb in range(1024, 1042)]
     monkeypatch.setenv("AGENT_SANDBOX_TEMPLATE_PROFILES", json.dumps(rows))
-    created = run(templates.create("boundary", **CREATE)).template
-    assert len(created.profiles) == 18
-    cloud.reads.clear()
-    cloud.writes.clear()
-    rows[0]["memory_size"] = 10300  # Now 129 characters.
-    monkeypatch.setenv("AGENT_SANDBOX_TEMPLATE_PROFILES", json.dumps(rows))
-    with pytest.raises(ValueError, match="128-character"):
-        run(templates.create("overlong", **CREATE))
-    assert not cloud.reads and not cloud.writes
+    tags = [{"tag_key": f"k{i}", "tag_value": "v"} for i in range(19)]
+    created = run(templates.create(name, resource_tags=tags, **CREATE)).template
+    raw = cloud.templates[created.template_id]
+    assert raw["name"] == f"abx_{name}_1_2048_d"
+    sent = {t["tagKey"]: t["tagValue"] for t in raw["resourceTags"]}
+    assert len(sent) == 21 and len(sent["abx-profile-sizes"]) > 128
+    read = run(templates.get_info(created.profiles[-1].template_id, **AUTH)).template
+    assert read.name == name and len(read.profiles) == 19 and len(read.resource_tags) == 19
+    assert [item.name for item in items(templates.list(**AUTH))] == [name]
+    cloud.errors["CreateTemplate", f"abx_{name}x_1_2048_d"] = (
+        400, {"x-acs-request-id": "rejected"}, {"code": "InvalidName"})
+    with pytest.raises(CloudApiError) as refusal:
+        run(templates.create(name + "x", resource_tags=tags, **CREATE))
+    assert (refusal.value.code, refusal.value.request_id) == ("InvalidName", "rejected")
 
 
 def test_empty_profile_array_creates_only_the_requested_default(cloud, monkeypatch):
@@ -206,7 +222,8 @@ def test_empty_profile_array_creates_only_the_requested_default(cloud, monkeypat
     assert [item.sandbox_id for item in items(sandboxes.list(template_id=created.template_id, **AUTH))] == [sb.sandbox_id]
     run(templates.update(created.template_id, runtime_config={"disk_size": 3072}, **AUTH))
     run(templates.delete(created.template_id, **AUTH))
-    assert all(action == "GetTemplate" for action, _ in cloud.reads)
+    assert all(action in ("GetTemplate", "ListSandboxes") for action, _ in cloud.reads)
+    assert sum(action == "ListSandboxes" for action, _ in cloud.reads) == 1
     assert not cloud.templates
 
 
@@ -365,12 +382,15 @@ def test_native_sandbox_filter_consumes_one_service_page_per_call(cloud):
     tpl, sb = cloud.make_client()
     run(tpl.create("pages", **CREATE))
     cloud.instances["other"] = {"sandboxID": "other", "templateID": "base", "state": "running"}
-    sid = run(sb.create("t-1", cpu=4, memory_size=8192, **AUTH)).sandbox_id
+    sid = run(sb.create("t-3", **AUTH)).sandbox_id
     pages = sb.list(template_id="t-1", max_results=1, **AUTH)
     assert run(pages.next_items()) == []
     assert pages.has_next and pages.next_token == "1"
-    assert [s.sandbox_id for s in run(pages.next_items())] == [sid]
-    assert not pages.has_next
+    assert pages.last_metadata.request_id == "sandbox-pop" and not cloud.gateway_pages
+    assert sum(action == "ListSandboxes" for action, _ in cloud.reads) == 1
+    selected, = run(pages.next_items())
+    assert (selected.sandbox_id, selected.template_id, selected.template_name) == (sid, "t-1", "pages")
+    assert not pages.has_next and not pages.next_token and not cloud.gateway_pages
 
 
 def test_name_lookup_skips_other_templates_with_damaged_metadata(cloud):
@@ -420,15 +440,13 @@ def test_create_list_get_select_update_delete(cloud):
     preferred = run(sb.create(chosen.template_id, cpu=1, memory_size=2048, **AUTH))
     assert cloud.launches == [chosen.template_id, small.template_id]
     assert other.result.sandbox.template_id == preferred.result.sandbox.template_id == small.template_id
-    assert other.result.sandbox.metadata == {"user": "yes", "abx:profile-name": "user label",
-                                           "abx:profile-physical": chosen.template_id}
-    raw_metadata = cloud.instances[other.sandbox_id]["metadata"]
-    assert raw_metadata["abx:profile-physical"] == chosen.template_id and "abx:profile-default" not in raw_metadata
-    raw_metadata["abx:profile-default"] = "old-non-authoritative-default"
+    assert other.result.sandbox.metadata == {"user": "yes", "abx:profile-name": "user label"}
+    assert cloud.instances[other.sandbox_id]["metadata"] == other.result.sandbox.metadata
+    assert not cloud.instances[preferred.sandbox_id]["metadata"]
     cloud.reads.clear()
     assert run(sb.connect(other.sandbox_id, **AUTH)).result.sandbox.template_id == chosen.cloud_name
     found = run(sb.get_info(other.sandbox_id, **AUTH))
-    assert found.template_id == chosen.cloud_name and found.metadata == {**other.result.sandbox.metadata, "abx:profile-default": "old-non-authoritative-default"}
+    assert found.template_id == chosen.cloud_name and found.metadata == other.result.sandbox.metadata
     assert len(items(sb.list(**AUTH))) == 2
     assert not cloud.reads
     assert {s.sandbox_id for s in items(sb.list(template_id=chosen.template_id, **AUTH))} == {
@@ -601,7 +619,7 @@ def test_unknown_create_and_rejected_cleanup_retain_only_recovery_details(cloud)
     assert error.__cause__ is error.causes[0] and error.causes[1].status_code == 403
     assert error.request_ids == ("req-fixture", "accepted-no-id", "clean-403")
     assert {r.action for r in error.template_writes} == {"CreateTemplate", "DeleteTemplate"}
-    assert str(error) == "template operation failed"
+    assert "missing_sizes" in str(error) and "template_writes" in str(error)
 
 
 @pytest.mark.parametrize("method,index", [
@@ -662,7 +680,7 @@ def test_name_collision_missing_default_and_identity_conflict(cloud):
     assert [s.name for s in items(tpl.list(**AUTH))] == [foreign["name"]]
 
 
-def test_fixed_template_is_filterable_and_ambiguous_cloud_names_are_identified(cloud):
+def test_fixed_template_matches_physical_id_and_retains_snapshots(cloud):
     tpl, sb = cloud.make_client()
     default = run(tpl.create("base", build_config={"image": "base"}, **AUTH)).template.template_id
     cloud.templates[default]["runtimeConfig"].update(cpu=2, memorySize=2048)
@@ -677,13 +695,37 @@ def test_fixed_template_is_filterable_and_ambiguous_cloud_names_are_identified(c
     cloud.instances["id-source"] = {"sandboxID": "id-source", "state": "running", "templateID": default}
     cloud.instances["from-snapshot"] = {"sandboxID": "from-snapshot", "state": "running",
                                         "templateID": default, "snapshotID": "8e0e7b03-465d-447a-85c5-03f3793bb306"}
-    assert [s.sandbox_id for s in items(sb.list(template_id=default, metadata={"owner": "qa"}, **AUTH))] == [actual.sandbox_id, "id-source"]
-    cloud.instances["ambiguous"] = {"sandboxID": "ambiguous", "state": "running", "templateID": "base"}
-    with pytest.raises(PreviewUnsupportedError, match=f"sandbox_id='ambiguous'.*template_id='{default}'.*'base'"):
-        items(sb.list(template_id=default, metadata={"owner": "qa"}, **AUTH))
-    del cloud.instances["ambiguous"]["templateID"]
-    with pytest.raises(PreviewUnsupportedError, match="sandbox_id='ambiguous'.*<missing>"):
-        items(sb.list(template_id=default, metadata={"owner": "qa"}, **AUTH))
+    assert not cloud.instances[actual.sandbox_id]["metadata"]
+    rows = items(sb.list(template_id=default, metadata={}, **AUTH))
+    assert [s.sandbox_id for s in rows] == [actual.sandbox_id, "id-source", "from-snapshot"]
+    assert rows[-1].snapshot_id == cloud.instances["from-snapshot"]["snapshotID"]
+    assert cloud.reads[-1][1]["templateID"] == default and not cloud.gateway_pages
+
+
+@pytest.mark.parametrize("filters", [
+    {"template_id": "t-1"},
+    {"template_name": "reports"},
+    {"resource_tags": [{"tag_key": "owner", "tag_value": "qa"}]},
+])
+def test_unsupported_metadata_combinations_make_no_requests(cloud, filters):
+    _, sb = cloud.make_client()
+    with pytest.raises(PreviewUnsupportedError, match="metadata cannot be combined") as error:
+        items(sb.list(metadata={"owner": "qa"}, **filters, **AUTH))
+    assert error.value.operation_id == "ListSandboxes"
+    assert not cloud.reads and not cloud.gateway_pages
+    assert items(sb.list(metadata={"owner": "qa"}, resource_tags=[], **AUTH)) == []
+    assert cloud.gateway_pages == 1 and not cloud.reads
+
+
+def test_explicit_metadata_cannot_change_template_identity(cloud):
+    template, sb = cloud.make_client()
+    first = run(template.create("first", **CREATE)).template
+    second = run(template.create("second", **CREATE)).template
+    metadata = {"abx:profile-physical": second.template_id}
+    sandbox = run(sb.create(first.template_id, **SIZE, metadata=metadata, **AUTH))
+    assert cloud.instances[sandbox.sandbox_id]["metadata"] == {"abx:profile-physical": second.template_id}
+    assert items(sb.list(template_id=second.template_id, **AUTH)) == []
+    assert [item.sandbox_id for item in items(sb.list(template_id=first.template_id, **AUTH))] == [sandbox.sandbox_id]
 
 
 def test_cloud_permission_failure_after_identifying_multi_size_never_falls_back(cloud):
@@ -887,7 +929,6 @@ def test_filter_requires_all_profile_ids_and_never_claims_a_recreated_name(cloud
     old_instance = run(sb.create(original.template_id, cpu=4, memory_size=8192, **AUTH))
     old_member = original.profiles[2]
     disappeared = cloud.templates.pop(old_member.template_id)
-    cloud.instances[old_instance.sandbox_id]["templateID"] = "another-opaque-id"
     with pytest.raises(TemplateOperationError) as missing:
         items(sb.list(template_id=original.template_id, **AUTH))
     assert missing.value.template_id == original.template_id
@@ -896,13 +937,10 @@ def test_filter_requires_all_profile_ids_and_never_claims_a_recreated_name(cloud
     run(tpl.delete(original.template_id, **AUTH))
     recreated = run(tpl.create("again", **CREATE)).template
     assert original.template_id != recreated.template_id
-    # A raw old identity can't match any new member, even when cloud names are reused.
-    cloud.instances[old_instance.sandbox_id]["templateID"] = old_member.template_id
+    # POP retains the old ID even when the name and caller metadata match the new template.
+    assert cloud.instances[old_instance.sandbox_id]["templateID"] == old_member.cloud_name
+    cloud.instances[old_instance.sandbox_id]["metadata"]["abx:profile-physical"] = recreated.profiles[2].template_id
     assert items(sb.list(template_id=recreated.template_id, **AUTH)) == []
-    # An identical cloud name with metadata from the previous creation is insufficient.
-    cloud.instances[old_instance.sandbox_id]["templateID"] = old_member.cloud_name
-    with pytest.raises(PreviewUnsupportedError, match=old_instance.sandbox_id):
-        items(sb.list(template_id=recreated.template_id, **AUTH))
 
 
 def test_transport_credential_error_is_not_a_confirmed_template_rejection(cloud):
@@ -1010,17 +1048,11 @@ def test_template_name_listing_binds_current_family_across_empty_pages(cloud):
     cloud.templates["duplicate"] = {"templateID": "duplicate", "teamID": TEAM, "name": "family", "status": {"state": "ready"}}
     assert [s.sandbox_id for s in run(pages.next_items())] == ["selected"]
     assert [s.sandbox_id for s in run(resumed.next_items())] == ["selected"]
-    with pytest.raises(ValueError, match="multiple"):
-        run(sb.list(template_name="family", metadata={"client": "a"}, **AUTH).next_items())
     missing = sb.list(template_name="Family", **AUTH)
     assert run(missing.next_items()) == [] and missing.last_metadata.request_id == "sandbox-pop"
-    with pytest.raises(ValueError, match="only one"):
-        sb.list(template_id="some-id", template_name="family", **AUTH)
-    with pytest.raises(ValueError, match="nonempty"):
-        sb.list(template_name="", **AUTH)
     cloud.reads.clear()
     with pytest.raises(ValueError, match="api_key_team_id"):
-        run(sb.list(template_name="family", team_id="different", metadata={"app": "x"}).next_items())
+        run(sb.list(team_id="different", metadata={"app": "x"}).next_items())
     assert cloud.reads == []
 
 

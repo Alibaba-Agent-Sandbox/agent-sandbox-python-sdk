@@ -44,7 +44,9 @@ class DataConnectionUnavailable(Exception):
     def __init__(self, sandbox_id: str, missing_fields: tuple[str, ...]):
         self.sandbox_id = sandbox_id
         self.missing_fields = missing_fields
-        super().__init__(f"Sandbox {sandbox_id}: missing {', '.join(missing_fields)}")
+        detail = ("no confirmed domain for business ports" if missing_fields == ("port_route",)
+                  else f"missing {', '.join(missing_fields)}")
+        super().__init__(f"Sandbox {sandbox_id}: {detail}")
 
 
 def _loopback(host: str) -> bool:
@@ -87,6 +89,10 @@ def _header_text(value: object) -> bool:
     )
 
 
+class _RouteConflict(ValueError):
+    """A configured data address conflicts with the receipt. Never include the URL."""
+
+
 def _check_routing(origin: Optional[str], direct: Optional[str], sandbox_id: str, domain: str) -> bool:
     """Recognize E2B port routes while permitting an explicitly trusted custom gateway."""
     if not _header_text(sandbox_id):
@@ -94,7 +100,7 @@ def _check_routing(origin: Optional[str], direct: Optional[str], sandbox_id: str
     expected = f"{ConnectionConfig.envd_port}-{sandbox_id.lower()}"
     domain = domain.lower().rstrip(".")
     issued_domain = _REGIONAL_DOMAIN.fullmatch(domain)
-    region = issued_domain[1] if issued_domain else None
+    region = issued_domain[1].removesuffix("-vpc") if issued_domain else None
     matched = False
     for name, url in (("envd_url", origin), ("envd_direct_url", direct)):
         if url is None:
@@ -102,19 +108,20 @@ def _check_routing(origin: Optional[str], direct: Optional[str], sandbox_id: str
         label, _, suffix = urlsplit(url).hostname.rstrip(".").partition(".")
         regional = _REGIONAL_DOMAIN.fullmatch(suffix)
         if regional:
-            if region and region != regional[1]:
-                raise ValueError(f"{name} identifies a different region")
-            region = regional[1]
+            location = regional[1].removesuffix("-vpc")
+            if region and region != location:
+                raise _RouteConflict(f"{name} identifies a different region")
+            region = location
         if not suffix or (suffix != domain and not regional):
             continue
         if label == expected:
             matched = matched or suffix == domain
         elif re.fullmatch(r"[0-9]+-[^.]+", label):
-            raise ValueError(f"{name} identifies a different instance or service port")
+            raise _RouteConflict(f"{name} identifies a different instance or service port")
         elif name == "envd_direct_url" and label == "sandbox":
             # Signed files are consumed by external clients without the
             # sandbox routing headers. A shared E2B gateway cannot route them.
-            raise ValueError("envd_direct_url requires an instance-specific file origin")
+            raise _RouteConflict("envd_direct_url requires an instance-specific file origin")
     return matched
 
 
@@ -270,6 +277,7 @@ class _DataMethods(Generic[_Native]):
         connection: SandboxConnectionResult,
         *,
         control_team_id: Optional[str] = None,
+        port_route_confirmed: Optional[bool] = None,
         envd_version: Optional[str] = None,
         envd_url: Optional[str] = None,
         envd_direct_url: Optional[str] = None,
@@ -303,10 +311,10 @@ class _DataMethods(Generic[_Native]):
         if not isinstance(sandbox_id, str) or not sandbox_id or (control_team_id is None and not _INSTANCE_ID.fullmatch(sandbox_id)):
             raise ValueError("connection contains an invalid sandbox_id")
         domain = sandbox.domain if _header_text(sandbox.domain) else ""
-        port_route_confirmed = _check_routing(origin, direct, sandbox_id, domain)
-        # A regional domain alone must not restore a route rejected by the control gateway.
-        if origin and _INSTANCE_ID.fullmatch(sandbox_id) and _REGIONAL_DOMAIN.fullmatch(domain.lower()):
-            port_route_confirmed = True
+        matched = _check_routing(origin, direct, sandbox_id, domain)
+        # Only an offline receipt needs to establish its route from the supplied origins.
+        if port_route_confirmed is None:
+            port_route_confirmed = matched
         missing = tuple(
             key for key, available in (
                 ("sandbox_id", _header_text(sandbox_id)),

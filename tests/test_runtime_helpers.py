@@ -142,7 +142,8 @@ def bind(resource, origin):
                                  sandbox_id="instance", team_id="team", access_token="instance-only",
                                  domain="cn-hangzhou.e2b.fc.aliyuncs.com", traffic_access_token="traffic-only")
     receipt = SandboxConnectionResult(api_metadata=meta, sandbox=info, code="OK", message="", request_id="test")
-    return resource(connection=receipt, envd_url=origin, envd_version="0.6.1", envd_direct_url=origin)
+    return resource(connection=receipt, envd_url=origin, envd_version="0.6.1",
+                    envd_direct_url="https://49983-instance." + info.domain)
 
 
 @pytest.mark.parametrize("asynchronous", [False, True])

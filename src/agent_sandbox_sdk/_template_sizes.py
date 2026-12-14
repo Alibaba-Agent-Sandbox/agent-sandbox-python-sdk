@@ -19,11 +19,10 @@ class Size(NamedTuple):
 
 BUILTIN_SIZES = (Size(2, 4096), Size(4, 8192), Size(8, 16384))
 _PROFILES_ENV = "AGENT_SANDBOX_TEMPLATE_PROFILES"
-_TEMPLATE_NAME = re.compile(r"[A-Za-z0-9][A-Za-z0-9_-]{0,35}")
 
 
 def looks_managed(name):
-    return isinstance(name, str) and re.fullmatch(r"abx_[A-Za-z0-9][A-Za-z0-9_-]*_[1-9][0-9]*_[1-9][0-9]*(?:_d)?", name) is not None
+    return isinstance(name, str) and re.fullmatch(r"(?s)abx_.+_[1-9][0-9]*_[1-9][0-9]*(?:_d)?", name) is not None
 
 
 def _unique_object(pairs):
@@ -85,13 +84,10 @@ def profile_sizes(cpu, memory_size):
 
 
 def physical_names(name, sizes):
-    if not isinstance(name, str) or not _TEMPLATE_NAME.fullmatch(name):
-        raise ValueError("name must start with a letter or digit and contain up to 36 ASCII letters, digits, '-' or '_'")
-    names = tuple(f"abx_{name}_{s.cpu}_{s.memory_size}" + ("_d" if index == 0 else "")
-                  for index, s in enumerate(sizes))
-    if any(len(value) > 36 for value in names):
-        raise ValueError("a generated template name exceeds 36 characters; shorten the template name")
-    return names
+    if not name:
+        raise ValueError("multi-size templates require a nonempty name")
+    return tuple(f"abx_{name}_{s.cpu}_{s.memory_size}" + ("_d" if index == 0 else "")
+                 for index, s in enumerate(sizes))
 
 
 def selected_size(sizes, requested):
