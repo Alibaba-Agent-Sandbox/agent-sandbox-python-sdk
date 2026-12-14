@@ -25,7 +25,7 @@ def gateway_endpoint(pop, sandbox_endpoint, domain):
     if sandbox_endpoint is not None:
         return _endpoint_url(sandbox_endpoint)
     match = re.fullmatch(r"sandbox\.([a-z0-9-]+)\.aliyuncs\.com", pop.host)
-    if match and pop.scheme == "https" and pop.port is None:
+    if match and not match[1].endswith("-vpc") and pop.scheme == "https" and pop.port is None:
         return _endpoint_url(f"https://api.{match[1]}.e2b.fc.aliyuncs.com")
     return None
 

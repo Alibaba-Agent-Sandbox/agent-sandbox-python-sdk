@@ -57,6 +57,42 @@ def args_sent(req, *, method, path, json_value=None, query=None):
         assert json.loads(req.content) == json_value
 
 
+@pytest.mark.parametrize("endpoint", ["sandbox-vpc.cn-hangzhou.aliyuncs.com", "sandbox.cn-hangzhou-vpc.aliyuncs.com"])
+def test_private_pop_requires_an_explicit_gateway(endpoint):
+    with pytest.raises(ValueError, match="sandbox_endpoint"):
+        client(endpoint=endpoint)
+    with pytest.raises(ValueError, match="region"):
+        client(endpoint=endpoint, domain="cn-beijing.e2b.fc.aliyuncs.com")
+
+
+@pytest.mark.parametrize("asynchronous", [False, True], ids=["sync", "async"])
+@pytest.mark.parametrize("gateway,domain,bind", [
+    ("cn-hangzhou-vpc.sandbox.aliyuncs.com", DOMAIN, False),
+    ("cn-hangzhou-vpc.sandbox.aliyuncs.com", "cn-hangzhou.sandbox.aliyuncs.com", False),
+    ("cn-hangzhou-vpc.sandbox.aliyuncs.com", "cn-hangzhou-vpc.sandbox.aliyuncs.com", True),
+    (DOMAIN, "cn-hangzhou-vpc.sandbox.aliyuncs.com", True),
+    ("custom.example.test", "custom.example.test", True),
+])
+def test_private_gateway_does_not_bind_a_public_instance(wire, asynchronous, gateway, domain, bind):
+    cloud = client(endpoint="https://SANDBOX-VPC.CN-HANGZHOU.ALIYUNCS.COM:443/", sandbox_endpoint="https://api." + gateway)
+    sandboxes = cloud.AsyncSandbox if asynchronous else cloud.Sandbox
+    wire.add(200, {**CONNECTED, "domain": domain})
+    value = sandboxes.connect("owned", team_id=TEAM)
+    sb = asyncio.run(value) if asynchronous else value
+    assert sb.result.sandbox.domain == domain
+    assert [request.url.host for request in wire.sent] == ["api." + gateway]
+    if bind:
+        assert sb.envd_api_url == sb.envd_direct_url == "https://49983-owned." + domain
+        assert sb.get_host(8080) == "8080-owned." + domain
+        return
+    with pytest.raises(DataConnectionUnavailable):
+        _ = sb.envd_api_url
+    with pytest.raises(DataConnectionUnavailable):
+        _ = sb.envd_direct_url
+    with pytest.raises(DataConnectionUnavailable):
+        sb.get_host(8080)
+
+
 @pytest.mark.parametrize("asynchronous", [False, True], ids=["sync", "async"])
 def test_current_sandbox_lifecycle_uses_only_team_key_and_actual_responses(wire, asynchronous):
     async def workflow():
@@ -383,7 +419,7 @@ def test_current_receipt_projects_the_canonical_fields(wire, asynchronous):
         for item in (info, listed):
             assert type(item) is models.SandboxInfo
             assert (item.sandbox_id, item.team_id, item.template_id, item.state) == ("owned", TEAM, "returned", "running")
-            assert item.cpu == 2 and item.disk_size == 16_384 and item.memory_size is UNSET
+            assert item.cpu == 2 and item.disk_size == 15_625 and item.memory_size == 2_048
             assert item.extra_fields["memoryMB"] == 2048
             assert not hasattr(item, "cpu_count") and not hasattr(item, "memory_mb")
             assert item.network.allow_public_traffic is item.network.allow_internet_access is False

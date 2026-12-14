@@ -4,7 +4,7 @@
 
 ## 分页器
 
-页码和每页条数按传入值提交，服务决定可用范围。Team 和 API Key 的分页器根据服务响应中的 `pageNumber`、`pageSize` 和 `total` 计算续页标记。
+Team、ApiKey、Template、Sandbox、Volume 和 Snapshot 列表都可以用 `max_results` 指定每页条数，用 `next_token` 续读。手动续读时保留原来的地域、Team、筛选条件和每页条数，原样传回上一页的非空游标。不要解析游标或在不同接口之间复用。Team 和 ApiKey 也支持从指定页码开始，页码与游标二选一。CustomDomain 另支持按页码和每页条数查询。
 
 Python 的 `list()` 返回分页器。用 `pages.next_items()` 读取首页及后续页，异步代码使用 `await pages.next_items()`。
 
@@ -49,8 +49,8 @@ Python 的 `list()` 返回分页器。用 `pages.next_items()` 读取首页及�
 | `item.created_at` | `str` | POP 返回时可读 | 创建时间。 |
 | `item.updated_at` | `str` | POP 返回时可读 | 最后更新时间。 |
 | `item.cpu` | `int`（类型注解为 `float`） | 可缺 | 分配的 vCPU 核数。 |
-| `item.memory_size` | `int` | 可缺 | POP 的内存容量以 MB 为单位。实例网关的 MiB 值可精确换算为 32 位整数 MB 时才返回。 |
-| `item.disk_size` | `int` | 可缺 | POP 的磁盘容量以 MB 为单位。实例网关的 MiB 值可精确换算为 32 位整数 MB 时才返回。 |
+| `item.memory_size` | `int` | 可缺 | 内存容量，单位 MB。 |
+| `item.disk_size` | `int` | 可缺 | 磁盘容量，单位 MB。 |
 | `item.metadata` | `dict[str, str]` | 可缺 | 自定义元数据，键和值均为字符串。 |
 | `item.volume_mounts` | `list[SandboxVolumeMountInfo]` | 可缺 | 实例当前挂载的卷。服务省略时为 `UNSET`，返回空数组时为 `[]`。 |
 | `item.volume_mounts[i].name` | `str` | 每项必返 | 卷名称。 |
@@ -75,7 +75,7 @@ Python 的 `list()` 返回分页器。用 `pages.next_items()` 读取首页及�
 | `item.timeout` | `int` | POP 返回时可读 | 实例总超时时长，单位秒。 |
 | `item.idle_timeout` | `int` | POP 返回时可读 | 空闲超时，单位秒。 |
 | `item.paused_retention` | `int` | POP 返回时可读 | 暂停后的保留时长，单位秒。 |
-| `item.extra_fields` | `dict[str, Any]` | 必返 | 按服务回包保留 `accountID`、`userID`、`sandboxIdleTimeoutInSeconds`、`secure`、`clientID`、`alias`、`envdVersion`、`memoryMB`、`diskSizeMB`。实例网关的容量原值单位为 MiB。POP 还可能返回 `teamName`、`resourceGroupID` 和 `autoPause`。 |
+| `item.extra_fields` | `dict[str, Any]` | 必返 | 按服务回包保留 `accountID`、`userID`、`sandboxIdleTimeoutInSeconds`、`secure`、`clientID`、`alias`、`envdVersion`、`memoryMB`、`diskSizeMB`。POP 还可能返回 `teamName`、`resourceGroupID` 和 `autoPause`。 |
 | `item.api_metadata` | `ApiMetadata` | 必返 | 本次请求的响应信息。 |
 | `item.api_metadata.status_code` | `int` | 必返 | HTTP 响应状态码。 |
 | `item.api_metadata.headers` | `dict[str, str]` | 必返 | 响应头，可为空。认证和令牌相关的头已过滤。 |

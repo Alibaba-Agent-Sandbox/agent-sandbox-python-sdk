@@ -122,7 +122,7 @@ while pages.has_next:
 | `item.build_config` | `PublicTemplateBuildConfigInfo` | 可缺 | 镜像及构建配置。 |
 | `item.created_time` | `str` | 可缺 | 创建时间。 |
 | `item.status` | `PublicTemplateStatusInfo` | 可缺 | 构建状态和失败原因。 |
-| `item.template_type` | `str` | 可缺 | 模板类型，`default` 表示普通模板，`layer` 表示 Layer。 |
+| `item.template_type` | `str` | 必返 | 普通模板为 `default`，Layer 为 `layer`。服务省略类型时按 `default` 读取。 |
 | `item.profiles` | `list[TemplateProfileInfo]` | 为 `UNSET` | 用 `Template.get_info` 查询所有规格。 |
 | `item.runtime_config.cpu` | `int` 或 `float` | 可缺 | 模板配置的 vCPU 核数。 |
 | `item.runtime_config.memory_size` | `int` | 可缺 | 内存容量，单位 MB。 |
@@ -213,7 +213,7 @@ while pages.has_next:
 | `result.template.build_config` | `PublicTemplateBuildConfigInfo` | 可缺 | 镜像及构建配置。 |
 | `result.template.created_time` | `str` | 可缺 | 创建时间。 |
 | `result.template.status` | `PublicTemplateStatusInfo` | 可缺 | 构建状态和失败原因。 |
-| `result.template.template_type` | `str` | 可缺 | 模板类型，`default` 表示普通模板，`layer` 表示 Layer。 |
+| `result.template.template_type` | `str` | 必返 | 普通模板为 `default`，Layer 为 `layer`。服务省略类型时按 `default` 读取。 |
 | `result.template.profiles` | `list[TemplateProfileInfo]` | 多规格模板返回 | 第一项为创建时的默认档。创建时声明的某一档当前查不到时，本次查询抛出 `TemplateOperationError`，不返回不完整详情。 |
 | `result.template.profiles[i].cloud_name` | `str` | 必返 | 这一档在控制台显示的名称。 |
 | `result.template.profiles[i].cpu` | `int` | 必返 | vCPU 核数。 |
