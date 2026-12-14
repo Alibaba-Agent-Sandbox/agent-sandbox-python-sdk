@@ -13,10 +13,10 @@ native	DescribeQuota	Quota.get_info	GET	quotas/tag	200	{"team_id":"t"}	-	{"tagVa
 native	GetSnapshot	Snapshot.get_info	GET	snapshots/snap	200	{"snapshot_id":"snap","team_id":"t"}	-	{"teamID":"t"}	Snapshot	SnapshotGetResult	GetSnapshot
 native	GetTeam	Team.get_info	GET	teams/t	200	{"team_id":"t"}	-	{}	Team	TeamGetResult	GetTeam
 native	GetVolume	Volume.get_info	GET	volumes/vol	200	{"volume_id":"vol","team_id":"t"}	-	{"teamID":"t"}	Volume	VolumeGetResult	GetVolume
-native	ListApiKeys	ApiKey.list	GET	api-keys	200	{"team_id":"t","max_results":10,"status":"active"}	-	{"teamID":"t","pageNumber":"1","pageSize":"10","status":"active"}	ListApiKeys	CloudPaginator[ApiKeyInfo, ApiKeyPage]	ListApiKeys
+native	ListApiKeys	ApiKey.list	GET	api-keys	200	{"team_id":"t","max_results":10,"page_number":1,"status":"active"}	-	{"teamID":"t","pageNumber":"1","pageSize":"10","status":"active"}	ListApiKeys	CloudPaginator[ApiKeyInfo, ApiKeyPage]	ListApiKeys
 native	ListQuota	Quota.list	GET	quotas	200	{"max_results":10,"next_token":"t +/="}	-	{"maxResults":"10","nextToken":"t +/="}	ListQuota	CloudPaginator[QuotaInfo, QuotaPage]	ListQuota
 native	ListSnapshots	Snapshot.list	GET	snapshots	200	{"team_id":"t","max_results":10,"resource_tags":[{"tag_key":"label","tag_value":"blue & green"}],"resource_group_id":"rg-example"}	-	{"teamID":"t","maxResults":"10","resourceTags":"[{\"key\":\"label\",\"value\":\"blue & green\"}]","resourceGroupID":"rg-example"}	ListSnapshots	CloudPaginator[SnapshotInfo, SnapshotPage]	ListSnapshots
-native	ListTeams	Team.list	GET	teams	200	{"name":"acceptance","max_results":10}	-	{"teamName":"acceptance","pageNumber":"1","pageSize":"10"}	ListTeams	CloudPaginator[TeamInfo, TeamPage]	ListTeams
+native	ListTeams	Team.list	GET	teams	200	{"name":"acceptance","max_results":10,"page_number":1}	-	{"teamName":"acceptance","pageNumber":"1","pageSize":"10"}	ListTeams	CloudPaginator[TeamInfo, TeamPage]	ListTeams
 native	ListVolumes	Volume.list	GET	volumes	200	{"team_id":"t","max_results":10,"name":"work","storage_class":"OSS"}	-	{"teamID":"t","maxResults":"10","volumeName":"work","storageClass":"OSS"}	ListVolumes	CloudPaginator[VolumeInfo, VolumePage]	ListVolumes
 native	ResetApiKey	ApiKey.reset	PUT	api-keys/key/reset	200	{"api_key_id":"key","team_id":"t"}	-	{}	ApiKey	ApiKeyResetResult	ResetApiKey
 native	UpdateApiKey	ApiKey.update	PUT	api-keys/key	200	{"api_key_id":"key","name":"rotated-name","allowed_vpcs":null,"ip_blacklist":[],"team_id":"t"}	{"apiKeyName":"rotated-name","vpcBindings":null,"ipBlacklist":[]}	{}	ApiKey	ApiKeyUpdateResult	UpdateApiKey

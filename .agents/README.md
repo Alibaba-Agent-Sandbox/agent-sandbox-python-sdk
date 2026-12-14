@@ -2,6 +2,7 @@
 
 | Task | Current entry |
 | --- | --- |
+| Preview gateway parameters, metrics and build results | [Decision](notes/implemented/feature/2026-12-14-preview-gateway-values.md) |
 | Template inputs, service values and instance ports | [Decision](notes/implemented/feature/2026-12-14-preview-service-values.md) |
 | Creation receipts and release checks | [Decision](notes/implemented/feature/2026-12-14-preview-release-review.md) |
 | Service values, pagination and file links | [Decision](notes/implemented/feature/2026-12-14-preview-forwarding-review.md) |

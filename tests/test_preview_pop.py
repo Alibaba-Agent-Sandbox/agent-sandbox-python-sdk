@@ -59,8 +59,8 @@ def test_team_cursor_retains_filters_and_supports_explicit_resume(session):
     assert run(second.next_items())[0].name == "shared-name"
     assert not second.has_next
     assert [c[2] for c in wire.calls] == [
-        {"teamName": "shared-name", "pageSize": 1, "pageNumber": 1},
-        {"teamName": "shared-name", "pageSize": 1, "pageNumber": 2},
+        {"teamName": "shared-name", "pageSize": 1},
+        {"teamName": "shared-name", "pageSize": 1, "pageNumber": "2"},
     ]
 
 
@@ -104,7 +104,7 @@ def test_api_key_list_rejects_wrong_team(session):
     keys, wire = session("ApiKey", page)
     with pytest.raises(CloudResponseContractError):
         run(keys.list(team_id="ours").next_items())
-    assert wire.calls[0][2] == {"teamID": "ours", "pageNumber": 1}
+    assert wire.calls[0][2] == {"teamID": "ours"}
 
 
 def test_quota_memory_conversion_keeps_unlimited_distinct(session):
@@ -153,6 +153,12 @@ def test_snapshot_tags_preserve_optional_parts_and_embedded_errors(session):
         with pytest.raises(TypeError, match=key):
             run(snapshots.create(team_id="ours", sandbox_id="s", **{key: value}))
     assert len(wire.calls) == 2
+
+
+def test_nullable_volume_role_preserves_other_wire_types():
+    invalid = {"mountConfig": {"role": None}, "ossVolumeConfig": {"readOnly": "invalid"}}
+    with pytest.raises(ValueError, match="ossVolumeConfig.readOnly"):
+        validate_native_request("UpdateVolume", {"volumeID": "v"}, {"teamID": "t"}, invalid)
 
 
 def test_volume_restructuring_and_returned_juicefs_token(session):
@@ -211,7 +217,7 @@ def test_numbered_repeated_start_stops_on_first_reply(session, family, field, st
     with pytest.raises(PaginationContractError) as caught:
         run(pages.next_items())
     assert not pages.has_next and caught.value.last_result is pages.last_result
-    assert [call[2] for call in wire.calls] == [{"pageNumber": 2}]
+    assert [call[2] for call in wire.calls] == [{"pageNumber": start.get("page_number", "2")}]
 
 
 def test_numbered_pages_use_the_page_size_returned_by_the_service(session):
@@ -221,7 +227,7 @@ def test_numbered_pages_use_the_page_size_returned_by_the_service(session):
     assert pages.next_token == "2" and pages.last_result.max_results == 1
     assert run(pages.next_items())[0].name == "two" and not pages.has_next
     assert [call[2] for call in wire.calls] == [
-        {"pageNumber": 0, "pageSize": 0}, {"pageNumber": 2, "pageSize": 0}]
+        {"pageNumber": 0, "pageSize": 0}, {"pageNumber": "2", "pageSize": 0}]
 
 
 @pytest.mark.parametrize("total", [10_000, 10_001])
@@ -253,7 +259,7 @@ def test_numbered_pages_use_service_totals_past_page_10000(session, family, tota
     assert not pages.has_next and pages.next_token is None
     assert pages.last_result.next_token is UNSET
     assert pages.last_metadata.envelope_fields["total"] == total
-    assert [c[2]["pageNumber"] for c in wire.calls] == [1, *range(9999, total + 1)]
+    assert [c[2].get("pageNumber") for c in wire.calls] == [None, *map(str, range(9999, total + 1))]
 
 
 def test_receipt_uses_header_id_without_inventing_body_fields(session):
@@ -532,7 +538,7 @@ def test_native_team_qos_is_typed_and_preserved_on_page_changes(session):
     assert wire.calls[0][3] == {"teamName": "name", "plan": "ent"}
     assert wire.calls[1][3] == {"plan": "ent"}
     assert [c[2] for c in wire.calls[2:]] == [
-        {"plan": "pro", "pageSize": 1, "pageNumber": n} for n in (1, 2)
+        {"plan": "pro", "pageSize": 1}, {"plan": "pro", "pageSize": 1, "pageNumber": "2"},
     ]
 
 
@@ -789,10 +795,9 @@ def test_numbered_lists_read_numeric_cursors_and_keep_pager_filters(session, fam
     assert run(pager.next_items()) == [] and pager.next_token is None
     assert pager.query["page_number"] == 2 and pager.query["name"] == "first"
     assert run(service.list(next_token="1", name="other", max_results=1).next_items()) == []
-    assert [req[2]["pageNumber"] for req in wire.calls] == [2, 3, 1]
-    for token in ("01", "+1", "２", "1.5", "foreign"):
-        with pytest.raises(PreviewUnsupportedError):
-            run(service.list(next_token=token).next_items())
+    assert [req[2]["pageNumber"] for req in wire.calls] == [2, "3", "1"]
+    with pytest.raises(ValueError, match="pageNumber"):
+        run(service.list(page_number="2").next_items())
     with pytest.raises(ValueError, match="page_number and next_token"):
         run(service.list(next_token="2", page_number=2).next_items())
     assert len(wire.calls) == 3
@@ -800,7 +805,7 @@ def test_numbered_lists_read_numeric_cursors_and_keep_pager_filters(session, fam
         service, wire = session(family, response({"Code": "InvalidPage"}, 400))
         with pytest.raises(CloudApiError) as error:
             run(service.list(next_token=str(number)).next_items())
-        assert wire.calls[0][2]["pageNumber"] == number
+        assert wire.calls[0][2]["pageNumber"] == str(number)
         assert error.value.request_id == "request"
 
 

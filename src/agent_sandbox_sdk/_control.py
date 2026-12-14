@@ -189,8 +189,16 @@ def _validator(action, position, native=False):
         shape = op["responses"][position][1]
     elif position == "body":
         shape = op["body"]
+        if native and action == "UpdateVolume":
+            # The public nullable role moves under mountConfig on this route.
+            shape = deepcopy(_native_schema.SCHEMAS["UpdateVolumeInput"])
+            mount = shape["properties"]["mountConfig"]["properties"]
+            mount["role"] = SCHEMAS["Target"]["UpdateVolumeInput"]["properties"]["role"]
     else:
         props = {wire: field for loc, wire, field, _ in op["parameters"].values() if loc == position}
+        if native and position == "query" and action in ("ListTeams", "ListApiKeys"):
+            # Both the public page number and the unmodified cursor use this query parameter.
+            props["pageNumber"] = {"type": ["integer", "string"]}
         required = [wire for loc, wire, _, req in op["parameters"].values() if loc == position and req]
         shape = {"type": "object", "properties": props, "required": required, "additionalProperties": False}
     schema = {**shape, "components": {"schemas": _definitions(op["namespace"], output)}}

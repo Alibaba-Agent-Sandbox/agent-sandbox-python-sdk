@@ -75,7 +75,7 @@ def test_scoped_key_uses_all_pages_then_validates_detail(direction):
     assert [(mode, action) for mode, action, _ in calls] == [
         (direction, "ListApiKeys"), (direction, "ListApiKeys"), (direction, "DescribeApiKey")]
     assert calls[0][2]["query"] == {"teamID": "team", "status": "active", "pageNumber": 1, "pageSize": 100}
-    assert calls[1][2]["query"]["pageNumber"] == 2
+    assert calls[1][2]["query"]["pageNumber"] == "2"
     assert calls[2][2]["path"] == {"apiKeyID": "one"}
     assert value not in repr(calls)
 

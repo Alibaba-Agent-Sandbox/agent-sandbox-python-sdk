@@ -233,10 +233,7 @@ def _request(action, path, query, body):
     body = {} if body is UNSET else dict(body)
     suffix = "/sandboxes"
     if "sandboxId" in path:
-        sid = path["sandboxId"]
-        if sid in (".", ".."):
-            raise ValueError("invalid sandbox_id")
-        suffix += "/" + _path_segment(sid)
+        suffix += "/" + _path_segment(path["sandboxId"])
     if action == "ListSandboxes":
         if query.get("resourceTags") == []:
             del query["resourceTags"]
@@ -254,7 +251,6 @@ def _request(action, path, query, body):
     if action == "CreateSandbox":
         return "POST", suffix, {}, _create_body(body)
     if action == "AllocateSandboxL4Endpoint":
-        body.setdefault("protocol", "tcp")
         return "POST", suffix + "/fc-l4-ip", {}, body
     if action == "GetSandbox":
         return "GET", suffix, {}, None

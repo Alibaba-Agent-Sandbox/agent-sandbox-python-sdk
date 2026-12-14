@@ -9,7 +9,7 @@ from threading import Lock
 
 import httpx
 from e2b import ConnectionConfig as _UpstreamConnectionConfig, VolumeConnectionConfig
-from e2b.api import default_headers, proxy_to_config
+from e2b.api import default_headers
 from typing_extensions import Self
 
 from ._common import UNSET, UnsetType
@@ -80,9 +80,12 @@ class ApiClient:
                         cookies=httpx.Cookies(cookies), verify=verify_ssl, follow_redirects=follow_redirects,
                         timeout=httpx.Timeout(config.request_timeout) if timeout is UNSET else timeout)
         proxy = config.proxy
-        proxy_to_config(proxy)
         if transport is not None:
             settings["transport"] = _TransportRef(transport)
+        elif proxy == "":
+            settings["trust_env"] = False
+            if verify_ssl is True:
+                settings["verify"] = httpx.create_ssl_context(trust_env=True)
         elif proxy is not None:
             settings["proxy"] = proxy
         self.raise_on_unexpected_status = raise_on_unexpected_status

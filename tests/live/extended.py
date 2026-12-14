@@ -2,6 +2,7 @@
 
 import argparse
 import asyncio
+from contextlib import contextmanager
 from datetime import datetime, timedelta, timezone
 import inspect
 import json
@@ -9,6 +10,7 @@ import os
 from pathlib import Path
 import secrets
 import shlex
+import signal
 import sys
 import time
 import traceback
@@ -32,9 +34,14 @@ def required(name):
     return os.environ[name]
 
 
+def has_request_id(meta):
+    value = getattr(meta, "request_id", None)
+    return isinstance(value, str) and bool(value.strip())
+
+
 def receipt(result, status=200):
     meta = result.api_metadata
-    assert meta.status_code == status and meta.request_id
+    assert meta.status_code == status and has_request_id(meta)
     return result
 
 
@@ -89,8 +96,12 @@ async def group(resource, team, result):
     tid = created.team.team_id
     assert isinstance(tid, str) and tid and tid != team
 
-    async def detail():
-        current = receipt(await resolve(teams.get_info(tid))).team
+    async def detail(*, cleanup=False):
+        response = await resolve(teams.get_info(tid))
+        if not cleanup:
+            receipt(response)
+        assert response.api_metadata.status_code == 200
+        current = response.team
         assert current.team_id == tid and current.name == current.description == name
         return current.resource_group_id
 
@@ -109,7 +120,7 @@ async def group(resource, team, result):
         await eventually(moved)
         result["moved"] = True
     finally:
-        await detail()
+        await detail(cleanup=True)
         receipt(await resolve(teams.delete(tid)))
         await eventually(deleted, timeout=130)
         result["team_deleted"] = True
@@ -141,7 +152,9 @@ async def volume(resource, team, result):
         await eventually(listed)
         result["listed_by_name_and_id"] = True
     finally:
-        detail = receipt(await resolve(volumes.get_info(vid, team_id=team))).volume
+        response = await resolve(volumes.get_info(vid, team_id=team))
+        assert response.api_metadata.status_code == 200
+        detail = response.volume
         assert (detail.volume_id, detail.team_id, detail.name) == (vid, team, name)
         assert detail.oss_volume_config.bucket_name == config["bucket_name"]
         receipt(await resolve(volumes.delete(vid, team_id=team)))
@@ -163,7 +176,7 @@ async def domain(resource, team, result):
         page = domains.list(page_number=1, page_size=50)
         while page.has_next:
             items = await resolve(page.next_items())
-            assert page.last_metadata.status_code == 200 and page.last_metadata.request_id
+            assert page.last_metadata.status_code == 200 and has_request_id(page.last_metadata)
             for item in items:
                 if item.domain_name == host:
                     return item.description
@@ -190,7 +203,8 @@ async def domain(resource, team, result):
         result["updated"] = True
     finally:
         try:
-            current = receipt(await resolve(domains.get_info(domain_name=wildcard)))
+            current = await resolve(domains.get_info(domain_name=wildcard))
+            assert current.api_metadata.status_code == 200
         except CloudApiError as exc:
             if exc.status_code != 404 or exc.code != "NotFound" or result.get("listed"):
                 raise
@@ -247,7 +261,32 @@ async def tags(template, team, name, tid, build_id, result):
         result["tag_removed"] = True
 
 
-async def build(resource, team, result):
+def build_ready(status, *, background):
+    assert status != "error", "template build failed"
+    assert background or status == "ready", "foreground build returned before ready"
+    return status == "ready"
+
+
+@contextmanager
+def build_deadline(seconds):
+    """Interrupt a blocking build in the POSIX live runner."""
+    if not hasattr(signal, "setitimer"):
+        yield
+        return
+
+    def expired(*_):
+        raise TimeoutError("live template build timed out")
+
+    before = signal.signal(signal.SIGALRM, expired)
+    try:
+        signal.setitimer(signal.ITIMER_REAL, seconds)
+        yield
+    finally:
+        signal.setitimer(signal.ITIMER_REAL, 0)
+        signal.signal(signal.SIGALRM, before)
+
+
+async def build(resource, team, result, *, timeout=240):
     template = resource("Template")
     image = os.environ.get("SDK_ACCEPTANCE_TEMPLATE_IMAGE")
     if not image:
@@ -260,15 +299,24 @@ async def build(resource, team, result):
         assert not await resolve(template.exists(name, team_id=team))
         row = result[method] = {}
         tid = None
-        try:
+
+        async def create():
+            nonlocal tid
             try:
-                created = await resolve(getattr(template, method)(template().from_image(image), name, team_id=team))
-                tid = created.template_id
-            except Exception as exc:
+                with build_deadline(timeout):
+                    pending = getattr(template, method)(template().from_image(image), name, team_id=team)
+                created = await resolve(pending)
+            except (Exception, asyncio.CancelledError) as exc:
+                # Capture the reservation before wait_for converts cancellation to TimeoutError.
                 tid = getattr(exc, "template_id", None)
                 raise
+            tid = created.template_id
+            return created
+
+        try:
+            created = await asyncio.wait_for(create(), timeout)
             receipt(created, 202)
-            assert created.request_metadata.status_code == 202 and created.request_metadata.request_id
+            assert created.request_metadata.status_code == 202 and has_request_id(created.request_metadata)
             assert tid and created.build_id and created.name == name
             row["statuses"] = []
 
@@ -277,10 +325,9 @@ async def build(resource, team, result):
                     tid, created.build_id, team_id=team, logs_offset=0)))
                 assert (status.template_id, status.build_id) == (tid, created.build_id)
                 row["statuses"].append(status.status)
-                if status.status == "ready":
+                if build_ready(status.status, background=method == "build_in_background"):
                     row["logs"] = len(status.log_entries)
                     return True
-                assert method == "build_in_background" and status.status in ("waiting", "building")
                 return False
 
             await eventually(ready, timeout=120)
@@ -482,8 +529,9 @@ async def run(mode, suite):
     except MissingConfiguration as exc:
         result.update(status="NOT_RUN", missing=exc.args[0])
     except Exception as exc:
-        result.update(status="FAIL", error=type(exc).__name__, http=getattr(exc, "status_code", None),
-                      request_id=bool(getattr(exc, "request_id", None)),
+        status = getattr(exc, "status_code", None)
+        result.update(status="FAIL", error=type(exc).__name__, http=status if type(status) is int else None,
+                      request_id=has_request_id(exc),
                       lines=[f.lineno for f in traceback.extract_tb(exc.__traceback__) if f.filename == __file__])
         if isinstance(exc, CloudApiError):
             if exc.code in ("NotFound", "InvalidParameter", "InvalidAction", "Forbidden",

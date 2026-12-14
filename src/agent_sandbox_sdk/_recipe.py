@@ -5,12 +5,13 @@ from __future__ import annotations
 from copy import copy
 from pathlib import Path
 import re
+import shlex
 import sys
-from typing import Dict, List, Optional, Union
+from typing import Dict, List, Literal, Optional, Union
 
 from e2b import InvalidArgumentException
 from e2b.template.main import TemplateBase as E2BTemplate, TemplateBuilder as E2BRecipe
-from e2b.template.readycmd import ReadyCmd
+from e2b.template.readycmd import ReadyCmd, wait_for_file
 from e2b.template.main import TemplateFinal as E2BFinal
 
 
@@ -55,10 +56,52 @@ class TemplateRecipe(E2BRecipe, FinalTemplateRecipe):
     def __init__(self, native: E2BRecipe):
         super().__init__(native._template)
 
+    def copy(
+        self,
+        src: Union[Union[str, Path], List[Union[str, Path]]],
+        dest: Union[str, Path],
+        force_upload: Optional[Literal[True]] = None,
+        user: Optional[str] = None,
+        mode: Optional[int] = None,
+        resolve_symlinks: Optional[bool] = None,
+        gzip: Optional[bool] = None,
+    ) -> TemplateRecipe:
+        """Append one COPY per source, preserving an explicit permission mode of 0000."""
+        instructions = self._template._instructions
+        start = len(instructions)
+        super().copy(src, dest, force_upload, user, mode, resolve_symlinks, gzip)
+        # E2B 2.51.0 serializes mode zero as an omitted permission.
+        if mode == 0:
+            for step in instructions[start:]:
+                step["args"][3] = "0000"
+        return self
+
     def run_cmd(self, command: Union[str, List[str]], user: Optional[str] = None) -> TemplateRecipe:
         if isinstance(command, list):
             command = " && ".join(_text(item, "command") for item in command)
-        return super().run_cmd(_text(command, "command"), _text(user, "user") if user else None)
+        if user is not None:
+            user = _text(user, "user")
+        super().run_cmd(_text(command, "command"), user)
+        # E2B 2.51.0 treats an explicit empty user as an omitted argument.
+        if user == "":
+            self._template._instructions[-1]["args"].append(user)
+        return self
+
+    def add_mcp_server(self, servers: Union[str, List[str]]) -> TemplateRecipe:
+        names = [servers] if isinstance(servers, str) else servers
+        return self.run_cmd("mcp-gateway pull " + shlex.join(names), user="root")
+
+    def beta_dev_container_prebuild(self, devcontainer_directory: Union[str, Path]) -> TemplateRecipe:
+        directory = shlex.quote(str(devcontainer_directory))
+        return self.run_cmd(f"devcontainer build --workspace-folder {directory}", user="root")
+
+    def beta_set_dev_container_start(self, devcontainer_directory: Union[str, Path]) -> FinalTemplateRecipe:
+        directory = shlex.quote(str(devcontainer_directory))
+        return self.set_start_cmd(
+            f"sudo devcontainer up --workspace-folder {directory} && sudo /prepare-exec.sh {directory}"
+            " | sudo tee /devcontainer.sh > /dev/null && sudo chmod +x /devcontainer.sh && sudo touch /devcontainer.up",
+            wait_for_file("/devcontainer.up"),
+        )
 
     def set_user(self, user: str) -> TemplateRecipe:
         return super().set_user(_text(user, "user"))
@@ -103,7 +146,13 @@ class TemplateBuilder:
 
     def from_image(self, image: str, username: Optional[str] = None,
                    password: Optional[str] = None) -> TemplateRecipe:
-        return TemplateRecipe(self._base().from_image(_text(image, "image"), username, password))
+        base = self._base()
+        recipe = base.from_image(_text(image, "image"))
+        if username is not None or password is not None:
+            # The portable recipe has two string fields. E2B rejects empty ones.
+            base._registry_config = {"type": "registry", "username": _text(username, "username"),
+                                     "password": _text(password, "password")}
+        return TemplateRecipe(recipe)
 
     def from_template(self, template: str) -> TemplateRecipe:
         return TemplateRecipe(self._base().from_template(template))

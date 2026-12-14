@@ -1,4 +1,5 @@
 """Use the bound HTTP client for same-origin E2B metrics requests."""
+from contextlib import nullcontext
 from dataclasses import fields
 
 import httpx
@@ -7,27 +8,29 @@ from e2b.api import ApiClient, AsyncApiClient, api_exception_from_code
 from e2b.api.client.api.sandboxes import get_sandboxes_sandbox_id_metrics as metrics
 from e2b.api.client.models import Error
 from e2b.api.client.types import UNSET
-from e2b.api.client_async import get_transport as get_async_transport
-from e2b.api.client_sync import get_transport
 from e2b.exceptions import SandboxException, SandboxNotFoundException
 from e2b.retry import AsyncRetryableTransport, RetryableTransport
 
 from ._common import UNSET as SDK_UNSET
 from ._control import _metadata
-from ._connection_options import ConnectionOptions, log_response
-from ._proxy import DIRECT_CONNECTION, ForwardProxyTransport, is_forward_proxy
+from ._connection_options import ConnectionOptions, http_options, log_response
+from ._proxy import mark_forward_proxy_headers
+from ._transport import _path_segment
 
 
 class _MetricsTransport(httpx.BaseTransport, httpx.AsyncBaseTransport):
     """Forward authenticated requests through the client's selected pool and hooks."""
 
-    def __init__(self, raw):
+    def __init__(self, raw, proxy):
         self.raw = raw
+        self.proxy = proxy
 
     def handle_request(self, request):
+        mark_forward_proxy_headers(self.proxy, request.url, request.headers)
         return self.raw.send(request, stream=True, auth=None, follow_redirects=False)
 
     async def handle_async_request(self, request):
+        mark_forward_proxy_headers(self.proxy, request.url, request.headers)
         return await self.raw.send(request, stream=True, auth=None, follow_redirects=False)
 
 
@@ -71,15 +74,15 @@ def _scoped_client(scope, params, sandbox_id, *, asynchronous):
     timeout = params.get("request_timeout")
     # Set the effective limits before E2B calculates its 429 retry deadline.
     limit = raw.timeout if raw is not None and timeout is None else httpx.Timeout(config.request_timeout)
-    if config.proxy == "":
-        from e2b.api import client_async, client_sync
-        transport = (client_async if asynchronous else client_sync).get_httpx_transport(DIRECT_CONNECTION)
-    elif is_forward_proxy(config.proxy, config.api_url):
-        transport = ForwardProxyTransport(config)
-    elif raw is None or config.proxy is not None:
-        transport = get_async_transport(config) if asynchronous else get_transport(config)
+    # Use the same HTTPX path handling as other gateway requests. The upstream
+    # URL parser collapses percent-encoded dot segments before sending them.
+    if raw is not None and config.proxy is None:
+        pool = nullcontext()
+        transport = _MetricsTransport(raw, None)
     else:
-        transport = _MetricsTransport(raw)
+        factory = httpx.AsyncClient if asynchronous else httpx.Client
+        pool = factory(**http_options(ConnectionOptions(proxy=config.proxy)))
+        transport = _MetricsTransport(pool, config.proxy)
 
     def decorate(request):
         scope._decorate(request, raw, timeout)
@@ -105,7 +108,7 @@ def _scoped_client(scope, params, sandbox_id, *, asynchronous):
                 _raise_metrics_error(sandbox_id, response)
 
         client.event_hooks["response"].append(check_status)
-        return api, client
+        return api, client, pool
 
     api = ApiClient(config, RetryableTransport(transport, config.retries), timeout=limit)
     client = api.get_httpx_client()
@@ -122,7 +125,7 @@ def _scoped_client(scope, params, sandbox_id, *, asynchronous):
             _raise_metrics_error(sandbox_id, response)
 
     client.event_hooks["response"].append(check_status)
-    return api, client
+    return api, client, pool
 
 
 def _query(start, end):
@@ -146,15 +149,15 @@ def _scope(owner, params):
 
 def read_metrics(owner, sandbox_id, start, end, params):
     scope = _scope(owner, params)
-    api, client = _scoped_client(scope, params, sandbox_id, asynchronous=False)
-    with client:
-        result = metrics.sync_detailed(sandbox_id, client=api, **_query(start, end))
+    api, client, pool = _scoped_client(scope, params, sandbox_id, asynchronous=False)
+    with pool, client:
+        result = metrics.sync_detailed(_path_segment(sandbox_id), client=api, **_query(start, end))
     return _samples(result)
 
 
 async def read_metrics_async(owner, sandbox_id, start, end, params):
     scope = _scope(owner, params)
-    api, client = _scoped_client(scope, params, sandbox_id, asynchronous=True)
-    async with client:
-        result = await metrics.asyncio_detailed(sandbox_id, client=api, **_query(start, end))
+    api, client, pool = _scoped_client(scope, params, sandbox_id, asynchronous=True)
+    async with pool, client:
+        result = await metrics.asyncio_detailed(_path_segment(sandbox_id), client=api, **_query(start, end))
     return _samples(result)

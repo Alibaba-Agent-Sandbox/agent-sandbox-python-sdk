@@ -141,7 +141,7 @@ class PreviewTeamKeys:
         if not isinstance(team_id, str) or not team_id.strip():
             raise ValueError("team_id is required to resolve a preview API key")
         keys = self._client.ApiKey
-        pages = keys.list(team_id=team_id, status="active", max_results=100,
+        pages = keys.list(team_id=team_id, status="active", page_number=1, max_results=100,
                           request_timeout=request_timeout)
         candidates = _Candidates(team_id)
         while pages.has_next:
@@ -160,7 +160,7 @@ class PreviewTeamKeys:
         if not isinstance(team_id, str) or not team_id.strip():
             raise ValueError("team_id is required to resolve a preview API key")
         keys = self._client.AsyncApiKey
-        pages = keys.list(team_id=team_id, status="active", max_results=100,
+        pages = keys.list(team_id=team_id, status="active", page_number=1, max_results=100,
                           request_timeout=request_timeout)
         candidates = _Candidates(team_id)
         while pages.has_next:

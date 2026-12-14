@@ -47,21 +47,14 @@ def _storage_input(values, key, aliases):
         values[key] = _private_fields(values[key], aliases)
 
 
-def _numbered_page(action, values):
+def _numbered_page(values):
     if "maxResults" in values:
         values["pageSize"] = values.pop("maxResults")
     token = values.pop("nextToken", None)
-    if token is not None and "pageNumber" in values:
-        raise ValueError("supply only one of page_number and next_token")
     if token is not None:
-        try:
-            number = int(token)
-        except ValueError:
-            raise PreviewUnsupportedError(action, "next_token must be a decimal page number") from None
-        if str(number) != token:
-            raise PreviewUnsupportedError(action, "next_token must be a decimal page number")
-        values["pageNumber"] = number
-    values.setdefault("pageNumber", 1)
+        if "pageNumber" in values:
+            raise ValueError("supply only one of page_number and next_token")
+        values["pageNumber"] = token
 
 
 def _request_options(action, options):
@@ -105,7 +98,7 @@ def _request_options(action, options):
                                   for tag in values["resourceTags"]]
 
     if action in _NUMBERED:
-        _numbered_page(action, values)
+        _numbered_page(values)
     elif "items" in OPERATIONS[action]:
         if values.get("nextToken", UNSET) is None:
             del values["nextToken"]
