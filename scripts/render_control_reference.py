@@ -387,7 +387,7 @@ INPUT_FIELDS = {
     ("CreateSandbox", "idle_timeout"): "空闲时长（秒），须小于实际总时长",
     ("CreateSandbox", "paused_retention"): "暂停后的保留秒数",
     ("CreateSandbox", "metadata"): "自定义键值，不能使用平台保留键",
-    ("ListSandboxes", "state"): "按状态筛选。省略时包括仍可见的 `terminated` 记录",
+    ("ListSandboxes", "state"): "按状态筛选，每个值对应一个 `state` 查询参数。空列表和省略都不发送 `state`，结果可包含仍可见的 `terminated` 记录",
     ("UpdateSandbox", "sandbox_id"): "该团队中正在运行、创建来源明确为 `pop` 的实例 ID。可见且非终态的实例若来源为 `e2b`、缺失或未知，服务返回 403。实例代际和 SDK 版本都不能确定创建来源",
     ("UpdateSandbox", "timeout"): "总时长（秒）。1 至 59 按 60 秒计算",
     ("UpdateSandbox", "idle_timeout"): "空闲时长（秒），须小于实际总时长。None 取消空闲超时",
@@ -873,14 +873,10 @@ except CloudApiError as error:
                 ])
             if action == "ConnectSandbox":
                 lines.append("| `retries` | `int` | 非必填 | 同一实例连接收到 HTTP 429 时允许的重试次数。服务须提供有效的 Retry-After 秒数且等待不超出期限。默认 0 |")
-            if action in {"GetMetricData", "GetResourceUsage"}:
-                lines.append("| `qos` | `str` | 非必填 | `sandbox_plan` 的同义参数。二选一，同时提供时取值须一致 |")
-            if action == "ListSandboxes":
-                lines.append("| `template_name` | `str` | 非必填 | 按当前 Team 中可见的普通模板公开名精确筛选，区分大小写。和 `template_id` 只选一项。首次取页需读取模板列表；找不到或有多个不同 ID 时分别报错，匹配后续页使用同一模板 ID |")
             if action == "ListTemplates":
                 lines.append("| `prefix` | `str` | 非必填 | 按服务返回的模板名区分大小写筛选。省略或空字符串保留全部匹配项，空页仍可有下一页 |")
             if action == "UpdateApiKey":
-                lines.append("| `empty_body` | `bool` | 非必填 | 单独传 True 清空全部 IP 和 VPC 来源限制 |")
+                lines.extend(["", "省略所有更新字段时不发请求体。要清空全部来源限制，显式传 `ip_whitelist=[]`、`ip_blacklist=[]` 和 `allowed_vpcs=[]`。"])
 
             for model in {"CreateSandbox": ["SandboxVolumeMount"], "UpdateSandbox": ["SandboxVolumeMount"],
                           "CreateTemplate": ["TemplateBuildStep"], "UpdateTemplate": ["TemplateBuildStep"]}.get(action, []):

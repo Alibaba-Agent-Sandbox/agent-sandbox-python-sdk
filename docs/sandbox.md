@@ -177,13 +177,12 @@ print(sb.result.api_metadata.status_code, sb.result.api_metadata.request_id)
 | `next_token` | `str / None` | 非必填 | 上一页返回的游标。服务默认 `None`，最少字符 `1` |
 | `template_id` | `str` | 非必填 | 模板 ID。最少字符 `1` |
 | `max_results` | `int` | 非必填 | 每页最多返回的记录数。服务默认 `20`，≥ `1`，≤ `100` |
-| `state` | `list[str]` | 非必填 | 按状态筛选。省略时包括仍可见的 `terminated` 记录 |
+| `state` | `list[str]` | 非必填 | 按状态筛选，每个值对应一个 `state` 查询参数。空列表和省略都不发送 `state`，结果可包含仍可见的 `terminated` 记录 |
 | `resource_tags` | `list[dict]` | 非必填 | 资源标签 |
 | `resource_tags[].tag_key` | `str` | 必填 | 标签键。最少字符 `1` |
 | `resource_tags[].tag_value` | `str` | 必填 | 标签值 |
 | `request_timeout` | `float` | 非必填 | 本次控制请求的超时秒数 |
 | `api_headers` | `dict[str, str]` | 非必填 | 本次控制请求的附加请求头 |
-| `template_name` | `str` | 非必填 | 按当前 Team 中可见的普通模板公开名精确筛选，区分大小写。和 `template_id` 只选一项。首次取页需读取模板列表；找不到或有多个不同 ID 时分别报错，匹配后续页使用同一模板 ID |
 
 **出参**　`CloudPaginator[SandboxInfo, SandboxPage]`，异步返回 `AsyncCloudPaginator[SandboxInfo, SandboxPage]`。`pages.next_items()` 返回 `list[SandboxInfo]`。`page` 指 `pages.last_result`，`item` 指本页的一项。
 

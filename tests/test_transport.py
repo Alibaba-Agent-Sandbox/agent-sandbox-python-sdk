@@ -190,7 +190,8 @@ def test_public_key_update_preserves_each_source_representation_over_http(listen
         ({"ip_whitelist": None, "ip_blacklist": None}, {"ipWhitelist": None, "ipBlacklist": None}),
         ({"ip_blacklist": []}, {"ipBlacklist": []}),
         ({"allowed_vpcs": []}, {"allowedVpcs": []}),
-        ({"empty_body": True}, {}),
+        ({"ip_whitelist": [], "ip_blacklist": [], "allowed_vpcs": []},
+         {"ipWhitelist": [], "ipBlacklist": [], "allowedVpcs": []}),
     ]
     success = b'{"code":"OK","message":"ok","requestId":"r","apiKey":{"apiKeyId":"k"}}'
     for fields, expected in cases:
@@ -205,10 +206,6 @@ def test_public_key_update_preserves_each_source_representation_over_http(listen
         else:
             assert json.loads(content) == expected and headers.get_content_type() == "application/json"
         check_signature(captures[-1])
-    with pytest.raises(ValueError, match="empty_body"):
-        call = resource.update("k", team_id="t", empty_body=True, allowed_vpcs=None)
-        if use_async:
-            asyncio.run(call)
     assert len(captures) == len(cases)
 
 
@@ -249,7 +246,7 @@ def test_invalid_endpoint_and_header_diagnostics_do_not_echo_secret(listener):
 
 
 @pytest.mark.parametrize("async_mode", [False, True])
-def test_stats_qos_alias_and_conflicts_on_wire(listener, async_mode):
+def test_stats_sandbox_plan_on_wire(listener, async_mode):
     origin, replies, calls = listener
     sdk = AgentSandbox(endpoint=origin, credential=credential())
     metrics = sdk.AsyncMetrics if async_mode else sdk.Metrics
@@ -257,8 +254,7 @@ def test_stats_qos_alias_and_conflicts_on_wire(listener, async_mode):
     base = {"start_time": "2026-12-01T00:00:00Z", "end_time": "2026-12-01T01:00:00Z"}
     for resource, required in ((metrics, {"metric_names": ["cpuUsedCores"], "period": 60}),
                                (usage, {"usage_names": ["vCpuSeconds"], "granularity": "Hour", **base})):
-        for kwargs, expected in (({}, None), ({"qos": "eco"}, "eco"), ({"sandbox_plan": "legacy"}, "legacy"),
-                                 ({"qos": "std", "sandbox_plan": "std"}, "std")):
+        for kwargs, expected in (({}, None), ({"sandbox_plan": "eco"}, "eco"), ({"sandbox_plan": "future"}, "future")):
             replies.append((403, {"X-Acs-Request-Id": "stats-id"}, b'{"code":"Forbidden"}'))
             with pytest.raises(CloudApiError) as error:
                 result = resource.get_info(**required, **kwargs)
@@ -268,7 +264,7 @@ def test_stats_qos_alias_and_conflicts_on_wire(listener, async_mode):
             assert values.get("sandboxPlan") == ([expected] if expected is not None else None)
             assert "qos" not in values and error.value.request_id == "stats-id"
         before = len(calls)
-        with pytest.raises(ValueError, match="qos"):
+        with pytest.raises(TypeError, match="qos"):
             result = resource.get_info(**required, qos="std", sandbox_plan="eco")
             if async_mode:
                 asyncio.run(result)

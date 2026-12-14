@@ -21,7 +21,6 @@
 | `granularity` | `str` | 必填 | 选 All 可查看整个查询区间的累计用量。选 Hour 按小时查看。选 Day 从 startTime 起每 24 小时汇总，最后一段可不足 24 小时。 |
 | `request_timeout` | `float` | 非必填 | 本次控制请求的超时秒数 |
 | `api_headers` | `dict[str, str]` | 非必填 | 本次控制请求的附加请求头 |
-| `qos` | `str` | 非必填 | `sandbox_plan` 的同义参数。二选一，同时提供时取值须一致 |
 
 **出参**　`ResourceUsageGetResult`。
 

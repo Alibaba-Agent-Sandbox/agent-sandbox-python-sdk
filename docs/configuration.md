@@ -97,7 +97,7 @@ client = AgentSandbox(endpoint="sandbox.cn-hangzhou.aliyuncs.com", credential=cr
 | `Sandbox.create` | 本版接口未公布 Action 名 | 当前 Team |
 | `Sandbox.get_info` | 本版接口未公布 Action 名 | 当前 Team 的指定实例 |
 | `Sandbox.kill` | 本版接口未公布 Action 名 | 当前 Team 的指定实例 |
-| `Sandbox.list` | 本版实例列表未公布具体 RAM Action。按模板名查询还需 `sandbox:ListTemplates`，独立分页器续接已解析的模板名时还需 `sandbox:GetTemplate` | 实例列表限当前 Team，模板读取范围见 `Template.list` 和 `Template.get_info` |
+| `Sandbox.list` | 本版实例列表未公布具体 RAM Action | 当前 Team 的实例 |
 | `Sandbox.pause` | 本版接口未公布 Action 名 | 当前 Team 的指定实例 |
 | `Sandbox.update` | 本版接口未公布 Action 名 | 当前 Team 的指定实例 |
 | `Snapshot.create` | `sandbox:CreateSnapshot` | `teams/{teamId}/snapshots/*` |

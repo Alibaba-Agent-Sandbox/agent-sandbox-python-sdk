@@ -76,8 +76,6 @@ def test_public_signature_wire_bindings_and_requiredness(path, verb, operation, 
         for wire in branch.get("properties", {}):
             always_required = all(wire in b.get("required", []) for b in branches)
             expected[python_name(wire)] = ("body", wire, always_required)
-    if action in ("GetMetricData", "GetResourceUsage"):
-        expected["qos"] = expected["sandbox_plan"]
     transport = OPERATIONS[action]
     assert (transport["path"], transport["method"]) == (path, verb.upper())
     assert {name: (loc, wire, required) for name, (loc, wire, _, required) in
@@ -88,15 +86,11 @@ def test_public_signature_wire_bindings_and_requiredness(path, verb, operation, 
         parameters = dict(inspect.signature(call).parameters)
         assert parameters.pop("request_timeout").default is None
         assert parameters.pop("api_headers").default is None
-        if action == "UpdateApiKey":
-            assert parameters.pop("empty_body").default is False
         if action in ("CreateSandbox", "ConnectSandbox"):
             for option in ("proxy", "logger", "envd_version", "envd_url", "envd_direct_url"):
                 assert parameters.pop(option).default is None
         if action == "ConnectSandbox":
             assert parameters.pop("retries").default is None
-        if action == "ListSandboxes":
-            assert parameters.pop("template_name").default is UNSET
         if action == "ListTemplates":
             assert parameters.pop("prefix").default is UNSET
         assert set(parameters) == set(expected)

@@ -115,15 +115,13 @@ def test_nested_properties_maps_and_false_values_use_their_real_wire_contract():
         client.Volume.create("report", team_id="team", oss_volume_config={"bucketName": "bucket"})
 
 
-def test_api_key_omission_null_empty_and_empty_body_are_distinct():
+def test_api_key_omission_null_and_explicit_clear_are_distinct():
     client, transport = client_with(*(ok(envelope(apiKey={"apiKeyId": "key"})) for _ in range(4)))
     client.ApiKey.update("key", team_id="t")
     client.ApiKey.update("key", team_id="t", allowed_vpcs=None)
     client.ApiKey.update("key", team_id="t", allowed_vpcs=[])
-    client.ApiKey.update("key", team_id="t", empty_body=True)
-    assert [req["body"] for _, req in transport.calls] == [UNSET, {"allowedVpcs": None}, {"allowedVpcs": []}, {}]
-    with pytest.raises(ValueError):
-        client.ApiKey.update("key", team_id="t", allowed_vpcs=None, empty_body=True)
+    client.ApiKey.update("key", team_id="t", ip_whitelist=[], ip_blacklist=[], allowed_vpcs=[])
+    assert [req["body"] for _, req in transport.calls] == [UNSET, {"allowedVpcs": None}, {"allowedVpcs": []}, {"ipWhitelist": [], "ipBlacklist": [], "allowedVpcs": []}]
     with pytest.raises(ValueError):
         client.ApiKey.update("key", team_id="t", name=None)
     assert len(transport.calls) == 4
@@ -453,72 +451,53 @@ def test_instance_detail_extensions_and_confirmed_id_on_invalid_create(use_async
 
 
 @pytest.mark.parametrize("asynchronous", [False, True], ids=["sync", "async"])
-def test_name_filter_resolves_exactly_once_and_preserves_the_instance_cursor(asynchronous):
-    template = template_payload()["template"]
-    def templates(*rows, **cursor):
-        return ok(envelope(templates=list(rows), maxResults=1, **cursor))
+def test_sandbox_list_keeps_id_filters_and_passes_service_cursor_unchanged(asynchronous):
+    token = "asbx-name-v1.server+/="
+    row = {"sandboxId": "s", "teamId": "t", "state": "running", "onTimeout": "kill", "autoResume": False,
+           "templateId": "tpl", "templateName": "demo"}
     client, wire = client_with(
-        templates({**template, "name": "demo-extra"}, nextToken="template-page-2"),
-        templates(template), (503, {}, {"message": "later"}), ok(envelope(sandboxes=[], maxResults=1, nextToken="next")),
-        ok(envelope(sandboxes=[], maxResults=1)),
-        templates(template, {**template, "templateId": "different"}), templates({**template, "name": "Demo"}),
-        ok({"snapshots": [], "maxResults": 7}))
+        (503, {}, {"message": "later"}),
+        ok(envelope(sandboxes=[], maxResults=1, nextToken=token)),
+        ok(envelope(sandboxes=[row], maxResults=1)),
+        ok(envelope(sandboxes=[row], maxResults=1)),
+    )
     resource = client.AsyncSandbox if asynchronous else client.Sandbox
-    snapshot = client.AsyncSnapshot if asynchronous else client.Snapshot
+
     def take(pages):
         result = pages.next_items()
         return asyncio.run(result) if asynchronous else result
 
     states = ["running"]
     tags = [{"tag_key": "example", "tag_value": ""}]
-    pages = resource.list(team_id="t", template_name="demo", max_results=1, state=states, resource_tags=tags)
+    pages = resource.list(team_id="t", template_id="tpl", max_results=1, state=states, resource_tags=tags)
     states.clear()
     pages.query["resource_tags"].clear()
     assert pages.query["state"] == ["running"] and pages.limit == 1 and not wire.calls
     with pytest.raises(CloudApiError) as retry:
         take(pages)
     assert retry.value.status_code == 503
-    assert take(pages) == [] and pages.has_next and take(pages) == []
-    assert [action for action, _ in wire.calls] == ["ListTemplates"] * 2 + ["ListSandboxes"] * 3
-    for _, request in wire.calls[2:]:
-        assert request["query"]["templateId"] == "tpl" and "templateName" not in request["query"]
-        assert request["query"]["state"] == ["running"]
-        assert request["query"]["resourceTags"] == [{"tagKey": "example", "tagValue": ""}]
-    assert wire.calls[-1][1]["query"]["nextToken"] == "next"
-    assert "next_token" not in pages.query and wire.calls[1][1]["query"]["nextToken"] == "template-page-2"
-    assert pages.last_metadata.request_id == "request-1"
-    with pytest.raises(ValueError, match="multiple"):
-        take(resource.list(team_id="t", template_name="demo"))
-    with pytest.raises(ValueError, match="did not match"):
-        take(resource.list(team_id="t", template_name="demo"))
-    with pytest.raises(ValueError, match="only one"):
-        resource.list(team_id="t", template_name="demo", template_id="tpl")
-    snap_pages = snapshot.list(team_id="t", sandbox_id="source", name="backup", max_results=7)
-    assert take(snap_pages) == [] and (snap_pages.sandbox_id, snap_pages.name, snap_pages.limit) == ("source", "backup", 7)
+    assert take(pages) == [] and pages.has_next and pages.next_token == token
+    resumed = resource.list(**pages.query, next_token=pages.next_token)
+    for pager in (pages, resumed):
+        [item] = take(pager)
+        assert (item.template_id, item.template_name) == ("tpl", "demo")
+        assert not pager.has_next and pager.next_token is None
+        assert pager.last_metadata.request_id == "request-1"
+    assert "next_token" not in pages.query
+    assert [action for action, _ in wire.calls] == ["ListSandboxes"] * 4
+    query = {"templateId": "tpl", "state": ["running"], "maxResults": 1,
+             "resourceTags": [{"tagKey": "example", "tagValue": ""}]}
+    assert [request["query"] for _, request in wire.calls] == [query] * 2 + [{**query, "nextToken": token}] * 2
 
 
 @pytest.mark.parametrize("asynchronous", [False, True], ids=["sync", "async"])
-def test_named_cursor_resumes_the_same_template_and_rejects_a_different_query(asynchronous):
-    row = template_payload()["template"]
-    cloud, wire = client_with(ok(envelope(templates=[row], maxResults=1)),
-                              ok(envelope(sandboxes=[], maxResults=1, nextToken="service-cursor")),
-                              ok(template_payload()), ok(envelope(sandboxes=[], maxResults=1)))
-    resource = cloud.AsyncSandbox if asynchronous else cloud.Sandbox
-    def read(p):
-        result = p.next_items()
-        return asyncio.run(result) if asynchronous else result
-    pages = resource.list(team_id="t", template_name="demo", max_results=1)
-    assert read(pages) == []
-    token = pages.next_token
-    assert token.startswith("asbx-name-v1.")
-    for bad in ({"team_id": "another", "template_name": "demo"}, {"team_id": "t", "template_name": "else"}):
-        with pytest.raises(ValueError, match="does not match"):
-            read(resource.list(**bad, next_token=token))
-    resumed = resource.list(team_id="t", template_name="demo", max_results=1, next_token=token)
-    assert read(resumed) == [] and not resumed.has_next
-    assert [a for a, _ in wire.calls] == ["ListTemplates", "ListSandboxes", "GetTemplate", "ListSandboxes"]
-    assert wire.calls[-2][1]["path"] == {"teamId": "t", "templateId": "tpl"}
-    assert wire.calls[-1][1]["query"] == {"templateId": "tpl", "nextToken": "service-cursor", "maxResults": 1}
+def test_snapshot_list_preserves_query_for_empty_pages(asynchronous):
+    client, _ = client_with(ok({"snapshots": [], "maxResults": 7}))
+    snapshot = client.AsyncSnapshot if asynchronous else client.Snapshot
+    pages = snapshot.list(team_id="t", sandbox_id="source", name="backup", max_results=7)
+    result = pages.next_items()
+    assert (asyncio.run(result) if asynchronous else result) == []
+    assert (pages.sandbox_id, pages.name, pages.limit) == ("source", "backup", 7)
 
 
 def test_layer_registry_auth_distinguishes_empty_and_complete_credentials():
