@@ -46,6 +46,33 @@ def listener():
             thread.join()
 
 
+@pytest.mark.parametrize("asynchronous", [False, True])
+@pytest.mark.parametrize("token", [None, "test-session-value"])
+def test_explicit_credential_signs_snapshot_list(listener, monkeypatch, asynchronous, token):
+    endpoint, replies, calls = listener
+    monkeypatch.setenv("ALIBABA_CLOUD_ACCESS_KEY_ID", "other-id")
+    monkeypatch.setenv("ALIBABA_CLOUD_ACCESS_KEY_SECRET", "other-secret")
+    monkeypatch.setenv("ALIBABA_CLOUD_SECURITY_TOKEN", "other-token")
+    cred = CredentialClient(Config(
+        type="sts" if token else "access_key", access_key_id="TEST_ID",
+        access_key_secret="test-signature-key", security_token=token,
+    ))
+    client = AgentSandbox(
+        endpoint=endpoint, credential=cred,
+    )
+    replies.append((200, {"x-acs-request-id": "snapshot-list"}, b'{"snapshots":[]}'))
+    snapshots = client.AsyncSnapshot if asynchronous else client.Snapshot
+    page = snapshots.list(team_id="t")
+    assert (asyncio.run(page.next_items()) if asynchronous else page.next_items()) == []
+    assert page.last_result.api_metadata.request_id == "snapshot-list"
+    (call,) = calls
+    headers = call[2]
+    assert headers["x-acs-action"] == "ListSnapshots"
+    assert "Credential=TEST_ID," in headers["Authorization"]
+    assert headers.get("x-acs-security-token") == token
+    assert "X-API-Key" not in headers
+
+
 def credential():
     return CredentialClient(Config(
         type="sts", access_key_id="TEST_ID", access_key_secret="test-signature-key",

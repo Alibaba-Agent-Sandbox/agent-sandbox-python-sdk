@@ -340,6 +340,8 @@ def _typed(typ, value, metadata, *, top_level=False):
             attrs[name] = _typed(known[name], item, metadata)
         else:
             extra[wire] = deepcopy(item)
+    if typ is models.TemplateInfo:
+        attrs.setdefault("template_type", "default")
     if top_level and "request_id" in known and isinstance(metadata.request_id, str):
         attrs.setdefault("request_id", metadata.request_id)
     return typ(api_metadata=metadata, extra_fields=extra, **attrs)

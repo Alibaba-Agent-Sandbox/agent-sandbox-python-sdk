@@ -36,7 +36,7 @@ class PreviewUnsupportedError(ValueError):
     """A preview-only exception retained for clients that handle both SDK versions."""
 
 
-def _endpoint_url(endpoint: str) -> httpx.URL:
+def _endpoint_url(endpoint: str | None) -> httpx.URL:
     if not isinstance(endpoint, str) or not endpoint:
         raise ValueError("endpoint must be a nonempty POP endpoint")
     if not endpoint.isprintable() or any(ch in endpoint for ch in (" ", "?", "#", "\\")):
@@ -57,6 +57,12 @@ def _endpoint_url(endpoint: str) -> httpx.URL:
         if parsed.scheme != "http" or not loopback:
             raise ValueError("POP credentials require HTTPS outside loopback")
     return httpx.URL(parsed.geturl())
+
+
+def _same_origin(first, second):
+    if first is None or second is None:
+        return False
+    return (first.scheme, first.host, first.port) == (second.scheme, second.host, second.port)
 
 
 def _path_segment(value: str) -> str:
@@ -162,10 +168,12 @@ def _result(response: httpx.Response) -> tuple[int, dict[str, str], Any]:
 
 
 class Transport:
-    def __init__(self, endpoint: str, credential: CredentialClient | None = None):
+    def __init__(self, endpoint: str | None, credential: CredentialClient | None = None, *, api_url: str | None = None):
         self.connection_options = None
         self.api_client = None
-        self._endpoint = _endpoint_url(endpoint)
+        self._endpoint = _endpoint_url(endpoint if endpoint is not None else api_url)
+        if endpoint is not None and api_url is not None and not _same_origin(self._endpoint, _endpoint_url(api_url)):
+            raise ValueError("endpoint and api_url must identify the same POP origin")
         self._credential = CredentialClient() if credential is None else credential
 
     def _prepare(self, operation_id, path, query, body, headers):

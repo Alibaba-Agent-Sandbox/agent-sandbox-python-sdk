@@ -21,7 +21,7 @@ python -c "import agent_sandbox_sdk; print(agent_sandbox_sdk.__version__)"
 
 ## 从模板创建 Sandbox 并运行命令
 
-准备一个已就绪、安装了 Python 3 的二代 Linux 模板，并配置有权在该 Team 创建和删除实例的 RAM 身份。将地域服务端点、Team ID、模板 ID 分别设为 `SANDBOX_POP_ENDPOINT`、`SANDBOX_TEAM_ID`、`SANDBOX_TEMPLATE_ID`。[阿里云 Python 凭据配置](https://help.aliyun.com/zh/sdk/developer-reference/v2-manage-python-access-credentials)
+准备一个已就绪、安装了 Python 3 的二代 Linux 模板，并配置有权在该 Team 创建和删除实例的 RAM 身份。将地域服务端点、Team ID、模板 ID 分别设为 `SANDBOX_POP_ENDPOINT`、`SANDBOX_TEAM_ID`、`SANDBOX_TEMPLATE_ID`。如已在应用中取得 AK/SK，可[构造凭据并传入 `credential=cred`](docs/configuration.md#配置-ram-凭据)，无需设置凭据环境变量。
 
 ```python
 import os

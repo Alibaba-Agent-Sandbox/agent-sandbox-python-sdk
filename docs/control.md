@@ -38,6 +38,8 @@ client = AgentSandbox(endpoint=os.environ["SANDBOX_POP_ENDPOINT"])
 
 嵌套输入用字典填写，字段见页末。`env_vars` 和 `metadata` 中自定义的键保持原样。
 
+Team、ApiKey、Template、Sandbox、Volume 和 Snapshot 列表都可以用 `max_results` 指定每页条数，用 `next_token` 续读。手动续读时保留原来的地域、Team、筛选条件和每页条数，原样传回上一页的非空游标。不要解析游标或在不同接口之间复用。CustomDomain 另支持按页码和每页条数查询。
+
 ### 读取请求 ID 和公共响应信息
 
 创建或连接实例后读 `sb.result.api_metadata`。其他成功响应读 `result.api_metadata`，读取一页后用 `pages.last_metadata` 取得该页的信息。每次响应均可读取 `status_code` 和 `request_id`。
@@ -148,8 +150,8 @@ except CloudApiError as error:
 | `sb.result.sandbox.envd_version` | `str` 或 `None` | 可缺 | 实例服务的 envd 版本 |
 | `sb.result.sandbox.account_id` | `str` 或 `None` | 可缺 | 云账号 ID |
 | `sb.result.sandbox.user_id` | `str` 或 `None` | 可缺 | 用户 ID |
-| `sb.result.sandbox.memory_mb` | `int` 或 `None` | 可缺 | 实例网关返回的内存容量（MiB） |
-| `sb.result.sandbox.disk_size_mb` | `int` 或 `None` | 可缺 | 实例网关返回的磁盘容量（MiB） |
+| `sb.result.sandbox.memory_mb` | `int` 或 `None` | 可缺 | 实例网关的原始 `memoryMB` 值。分配的规格请读 `memory_size` |
+| `sb.result.sandbox.disk_size_mb` | `int` 或 `None` | 可缺 | 实例网关的原始 `diskSizeMB` 值。分配的规格请读 `disk_size` |
 | `sb.result.sandbox.sandbox_idle_timeout_in_seconds` | `int` 或 `None` | 可缺 | 实例空闲超时（秒） |
 | `sb.result.sandbox.secure` | `bool` 或 `None` | 可缺 | 实例是否启用安全模式 |
 | `sb.result.sandbox.volume_mounts` | `list[SandboxVolumeMountInfo]` | 可缺 | 服务返回的卷挂载列表 |
@@ -180,7 +182,7 @@ print(sb.result.api_metadata.status_code, sb.result.api_metadata.request_id)
 | `next_token` | `str / None` | 非必填 | 服务默认 `None`，最少字符 `1` |
 | `template_id` | `str` | 非必填 | 最少字符 `1` |
 | `max_results` | `int` | 非必填 | 服务默认 `20`，≥ `1`，≤ `100` |
-| `state` | `list[SandboxState]` | 非必填 | 按状态筛选，例如 `["terminated"]` |
+| `state` | `list[SandboxState]` | 非必填 | 按状态筛选。省略时包括仍可见的 `terminated` 记录 |
 | `resource_tags` | `list[Tag]` | 非必填 | — |
 | `template_name` | `str` | 非必填 | 按当前 Team 中可见的普通模板公开名精确筛选，区分大小写。和 `template_id` 只选一项。首次取页需读取模板列表；找不到或有多个不同 ID 时分别报错，匹配后续页使用同一模板 ID |
 
@@ -234,8 +236,8 @@ print(sb.result.api_metadata.status_code, sb.result.api_metadata.request_id)
 | `item.envd_version` | `str` 或 `None` | 可缺 | 实例服务的 envd 版本 |
 | `item.account_id` | `str` 或 `None` | 可缺 | 云账号 ID |
 | `item.user_id` | `str` 或 `None` | 可缺 | 用户 ID |
-| `item.memory_mb` | `int` 或 `None` | 可缺 | 实例网关返回的内存容量（MiB） |
-| `item.disk_size_mb` | `int` 或 `None` | 可缺 | 实例网关返回的磁盘容量（MiB） |
+| `item.memory_mb` | `int` 或 `None` | 可缺 | 实例网关的原始 `memoryMB` 值。分配的规格请读 `memory_size` |
+| `item.disk_size_mb` | `int` 或 `None` | 可缺 | 实例网关的原始 `diskSizeMB` 值。分配的规格请读 `disk_size` |
 | `item.sandbox_idle_timeout_in_seconds` | `int` 或 `None` | 可缺 | 实例空闲超时（秒） |
 | `item.secure` | `bool` 或 `None` | 可缺 | 实例是否启用安全模式 |
 | `item.volume_mounts` | `list[SandboxVolumeMountInfo]` | 可缺 | 服务返回的卷挂载列表 |
@@ -308,8 +310,8 @@ print(pages.last_metadata.status_code, pages.last_metadata.request_id)
 | `result.envd_version` | `str` 或 `None` | 可缺 | 实例服务的 envd 版本 |
 | `result.account_id` | `str` 或 `None` | 可缺 | 云账号 ID |
 | `result.user_id` | `str` 或 `None` | 可缺 | 用户 ID |
-| `result.memory_mb` | `int` 或 `None` | 可缺 | 实例网关返回的内存容量（MiB） |
-| `result.disk_size_mb` | `int` 或 `None` | 可缺 | 实例网关返回的磁盘容量（MiB） |
+| `result.memory_mb` | `int` 或 `None` | 可缺 | 实例网关的原始 `memoryMB` 值。分配的规格请读 `memory_size` |
+| `result.disk_size_mb` | `int` 或 `None` | 可缺 | 实例网关的原始 `diskSizeMB` 值。分配的规格请读 `disk_size` |
 | `result.sandbox_idle_timeout_in_seconds` | `int` 或 `None` | 可缺 | 实例空闲超时（秒） |
 | `result.secure` | `bool` 或 `None` | 可缺 | 实例是否启用安全模式 |
 | `result.volume_mounts` | `list[SandboxVolumeMountInfo]` | 可缺 | 服务返回的卷挂载列表 |
@@ -341,7 +343,7 @@ print(result.api_metadata.status_code, result.api_metadata.request_id)
 | 入参 | Python 类型 | 填写条件 | 含义和取值 |
 | --- | --- | --- | --- |
 | `team_id` | `str` | 必填 | 最少字符 `1` |
-| `sandbox_id` | `str` | 必填 | 该团队使用本版接口创建且正在运行的实例 ID。最少字符 `1` |
+| `sandbox_id` | `str` | 必填 | 该团队中正在运行、创建来源明确为 `pop` 的实例 ID。可见且非终态的实例若来源为 `e2b`、缺失或未知，服务返回 403。实例代际和 SDK 版本都不能确定创建来源。最少字符 `1` |
 | `timeout` | `int` | 非必填 | 总时长（秒）。1 至 59 按 60 秒计算。≥ `1`，≤ `604740` |
 | `idle_timeout` | `int / None` | 非必填 | 空闲时长（秒），须小于实际总时长。None 取消空闲超时。≥ `1`，格式 `int64` |
 | `network` | `UpdateNetworkRequest` | 非必填 | 完整的新网络规则 |
@@ -386,8 +388,8 @@ print(result.api_metadata.status_code, result.api_metadata.request_id)
 | `result.envd_version` | `str` 或 `None` | 可缺 | 实例服务的 envd 版本 |
 | `result.account_id` | `str` 或 `None` | 可缺 | 云账号 ID |
 | `result.user_id` | `str` 或 `None` | 可缺 | 用户 ID |
-| `result.memory_mb` | `int` 或 `None` | 可缺 | 实例网关返回的内存容量（MiB） |
-| `result.disk_size_mb` | `int` 或 `None` | 可缺 | 实例网关返回的磁盘容量（MiB） |
+| `result.memory_mb` | `int` 或 `None` | 可缺 | 实例网关的原始 `memoryMB` 值。分配的规格请读 `memory_size` |
+| `result.disk_size_mb` | `int` 或 `None` | 可缺 | 实例网关的原始 `diskSizeMB` 值。分配的规格请读 `disk_size` |
 | `result.sandbox_idle_timeout_in_seconds` | `int` 或 `None` | 可缺 | 实例空闲超时（秒） |
 | `result.secure` | `bool` 或 `None` | 可缺 | 实例是否启用安全模式 |
 | `result.volume_mounts` | `list[SandboxVolumeMountInfo]` | 可缺 | 服务返回的卷挂载列表 |
@@ -517,8 +519,8 @@ print(result.api_metadata.status_code, result.api_metadata.request_id)
 | `sb.result.sandbox.envd_version` | `str` 或 `None` | 可缺 | 实例服务的 envd 版本 |
 | `sb.result.sandbox.account_id` | `str` 或 `None` | 可缺 | 云账号 ID |
 | `sb.result.sandbox.user_id` | `str` 或 `None` | 可缺 | 用户 ID |
-| `sb.result.sandbox.memory_mb` | `int` 或 `None` | 可缺 | 实例网关返回的内存容量（MiB） |
-| `sb.result.sandbox.disk_size_mb` | `int` 或 `None` | 可缺 | 实例网关返回的磁盘容量（MiB） |
+| `sb.result.sandbox.memory_mb` | `int` 或 `None` | 可缺 | 实例网关的原始 `memoryMB` 值。分配的规格请读 `memory_size` |
+| `sb.result.sandbox.disk_size_mb` | `int` 或 `None` | 可缺 | 实例网关的原始 `diskSizeMB` 值。分配的规格请读 `disk_size` |
 | `sb.result.sandbox.sandbox_idle_timeout_in_seconds` | `int` 或 `None` | 可缺 | 实例空闲超时（秒） |
 | `sb.result.sandbox.secure` | `bool` 或 `None` | 可缺 | 实例是否启用安全模式 |
 | `sb.result.sandbox.volume_mounts` | `list[SandboxVolumeMountInfo]` | 可缺 | 服务返回的卷挂载列表 |
@@ -685,7 +687,7 @@ print(result.api_metadata.status_code, result.api_metadata.request_id)
 | `result.template.resource_tags` | `list[TemplateInfoResourceTagsItem]` | 必返 | 资源标签 |
 | `result.template.resource_tags[].tag_key` | `str` | 必返 | 标签键 |
 | `result.template.resource_tags[].tag_value` | `str` | 必返 | 标签值 |
-| `result.template.template_type` | `str` | Layer 模板必返，普通模板可缺 | 模板类型。取值为 `default`、`layer` |
+| `result.template.template_type` | `str` | 必返 | 模板类型，服务省略时按 `default` 读取。取值为 `default`、`layer` |
 | `result.api_metadata` | `ApiMetadata` | 必返 | 本次调用的响应信息 |
 | `result.api_metadata.status_code` | `int` | 必返 | HTTP 状态码 |
 | `result.api_metadata.headers` | `dict[str, str]` | 必返 | 已过滤敏感头的响应头字典 |
@@ -707,7 +709,7 @@ print(result.api_metadata.status_code, result.api_metadata.request_id)
 
 | 入参 | Python 类型 | 填写条件 | 含义和取值 |
 | --- | --- | --- | --- |
-| `team_id` | `str` | 必填 | 最少字符 `1` |
+| `team_id` | `str` | 必填 | 仅列出该 Team 中可见的二代普通模板和 Layer。最少字符 `1` |
 | `max_results` | `int` | 非必填 | 服务默认 `20`，≥ `1`，≤ `100`，格式 `int32` |
 | `next_token` | `str / None` | 非必填 | 服务默认 `None` |
 | `resource_tags` | `list[dict]` | 非必填 | — |
@@ -781,7 +783,7 @@ print(result.api_metadata.status_code, result.api_metadata.request_id)
 | `item.resource_tags` | `list[TemplateInfoResourceTagsItem]` | 必返 | 资源标签 |
 | `item.resource_tags[].tag_key` | `str` | 必返 | 标签键 |
 | `item.resource_tags[].tag_value` | `str` | 必返 | 标签值 |
-| `item.template_type` | `str` | Layer 模板必返，普通模板可缺 | 模板类型。取值为 `default`、`layer` |
+| `item.template_type` | `str` | 必返 | 模板类型，服务省略时按 `default` 读取。取值为 `default`、`layer` |
 | `page.next_token` | `str` | 可缺 | 下一页游标 |
 | `page.max_results` | `int` | 可缺 | 每页最多返回的记录数 |
 | `page.api_metadata` | `ApiMetadata` | 必返 | 本次调用的响应信息 |
@@ -807,7 +809,7 @@ print(pages.last_metadata.status_code, pages.last_metadata.request_id)
 | 入参 | Python 类型 | 填写条件 | 含义和取值 |
 | --- | --- | --- | --- |
 | `team_id` | `str` | 必填 | 最少字符 `1` |
-| `template_id` | `str` | 必填 | — |
+| `template_id` | `str` | 必填 | 二代普通模板或 Layer 的 ID。一代或代际不明的普通模板返回 404 |
 
 **出参**　`TemplateGetResult`。
 
@@ -870,7 +872,7 @@ print(pages.last_metadata.status_code, pages.last_metadata.request_id)
 | `result.template.resource_tags` | `list[TemplateInfoResourceTagsItem]` | 必返 | 资源标签 |
 | `result.template.resource_tags[].tag_key` | `str` | 必返 | 标签键 |
 | `result.template.resource_tags[].tag_value` | `str` | 必返 | 标签值 |
-| `result.template.template_type` | `str` | Layer 模板必返，普通模板可缺 | 模板类型。取值为 `default`、`layer` |
+| `result.template.template_type` | `str` | 必返 | 模板类型，服务省略时按 `default` 读取。取值为 `default`、`layer` |
 | `result.api_metadata` | `ApiMetadata` | 必返 | 本次调用的响应信息 |
 | `result.api_metadata.status_code` | `int` | 必返 | HTTP 状态码 |
 | `result.api_metadata.headers` | `dict[str, str]` | 必返 | 已过滤敏感头的响应头字典 |
@@ -893,7 +895,7 @@ print(result.api_metadata.status_code, result.api_metadata.request_id)
 | 入参 | Python 类型 | 填写条件 | 含义和取值 |
 | --- | --- | --- | --- |
 | `team_id` | `str` | 必填 | 最少字符 `1` |
-| `template_id` | `str` | 必填 | 二代普通模板 ID |
+| `template_id` | `str` | 必填 | 支持更新的二代普通模板 ID。一代、代际不明的普通模板和 Layer 返回 400，仅修改套餐也受此限制 |
 | `runtime_config` | `PublicUpdateTemplateRuntimeConfig / None` | 非必填 | 省略的字段保留原值。允许为空的字段传 None 恢复默认值，列表须完整填写 |
 | `build_config` | `PublicUpdateTemplateBuildConfig / None` | 非必填 | 省略的字段保留原值。允许为空的字段传 None 恢复默认值，列表须完整填写 |
 | `qos` | `'economy' / 'default' / 'performance' / None` | 非必填 | 普通模板套餐。单独传入，None 恢复默认值 |
@@ -959,7 +961,7 @@ print(result.api_metadata.status_code, result.api_metadata.request_id)
 | `result.template.resource_tags` | `list[TemplateInfoResourceTagsItem]` | 必返 | 资源标签 |
 | `result.template.resource_tags[].tag_key` | `str` | 必返 | 标签键 |
 | `result.template.resource_tags[].tag_value` | `str` | 必返 | 标签值 |
-| `result.template.template_type` | `str` | Layer 模板必返，普通模板可缺 | 模板类型。取值为 `default`、`layer` |
+| `result.template.template_type` | `str` | 必返 | 模板类型，服务省略时按 `default` 读取。取值为 `default`、`layer` |
 | `result.api_metadata` | `ApiMetadata` | 必返 | 本次调用的响应信息 |
 | `result.api_metadata.status_code` | `int` | 必返 | HTTP 状态码 |
 | `result.api_metadata.headers` | `dict[str, str]` | 必返 | 已过滤敏感头的响应头字典 |
@@ -982,7 +984,7 @@ print(result.api_metadata.status_code, result.api_metadata.request_id)
 | 入参 | Python 类型 | 填写条件 | 含义和取值 |
 | --- | --- | --- | --- |
 | `team_id` | `str` | 必填 | 最少字符 `1` |
-| `template_id` | `str` | 必填 | — |
+| `template_id` | `str` | 必填 | 二代普通模板或 Layer 的 ID。一代或代际不明的普通模板返回 404 |
 
 **出参**　`OperationSuccessResult`。可用 `result.code` 或 `result["code"]` 读取，同样适用于 `message`、`request_id`。
 
@@ -2103,7 +2105,7 @@ print(result.api_metadata.status_code, result.api_metadata.request_id)
 | --- | --- | --- | --- |
 | `team_id` | `str` | 必填 | 最少字符 `1` |
 | `client_token` | `str` | 非必填 | 最少字符 `1` |
-| `sandbox_id` | `str` | 必填 | 该团队使用本版接口创建的实例 ID |
+| `sandbox_id` | `str` | 必填 | 该团队中创建来源明确为 `pop` 的实例 ID。可见实例若来源为 `e2b`、缺失或未知，服务返回 403 |
 | `snapshot_retention` | `int` | 非必填 | 快照保留秒数，省略时使用地域默认值。格式 `int64` |
 | `name` | `str` | 非必填 | — |
 | `resource_tags` | `list[dict]` | 非必填 | — |

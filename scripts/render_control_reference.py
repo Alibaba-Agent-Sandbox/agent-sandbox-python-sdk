@@ -204,7 +204,7 @@ OUTPUT_MEANING = {
     "account_id": "云账号 ID",
     "alias": "模板别名",
     "client_id": "客户端 ID",
-    "disk_size_mb": "实例网关返回的磁盘容量（MiB）",
+    "disk_size_mb": "实例网关的原始 `diskSizeMB` 值。分配的规格请读 `disk_size`",
     "envd_access_token": "访问实例 envd 的令牌",
     "envd_version": "实例服务的 envd 版本",
     "last_modified_time": "最后修改时间",
@@ -254,7 +254,7 @@ OUTPUT_MEANING = {
     "start_command": "启动命令", "ready_command": "就绪检查命令", "steps": "按顺序执行的构建步骤",
     "type": "步骤类型", "args": "步骤参数", "install_storage_clients": "是否安装存储客户端",
     "reason": "状态原因", "step": "对应步骤", "finished_at": "构建完成时间（UTC）。只在就绪、更新失败或首次构建失败且已记录时间时返回", "template_type": "模板类型",
-    "tag": "快照标签", "cpu_count": "快照的 CPU 核数", "memory_mb": "实例网关返回的内存容量（MiB）", "source_sandbox_id": "源实例 ID",
+    "tag": "快照标签", "cpu_count": "快照的 CPU 核数", "memory_mb": "实例网关的原始 `memoryMB` 值。分配的规格请读 `memory_size`", "source_sandbox_id": "源实例 ID",
     "volume_id": "存储卷 ID", "storage_class": "存储类型", "oss_volume_config": "OSS 卷配置",
     "agentic_fs_volume_config": "AgenticFS 卷配置", "juice_fs_volume_config": "JuiceFS 卷配置",
     "agentic_bucket_volume_config": "Agentic Bucket 卷配置", "bucket_name": "存放数据的 OSS Bucket 名称",
@@ -322,8 +322,8 @@ INPUT_FIELDS = {
     ("CreateSandbox", "idle_timeout"): "空闲时长（秒），须小于实际总时长",
     ("CreateSandbox", "paused_retention"): "暂停后的保留秒数",
     ("CreateSandbox", "metadata"): "自定义键值，不能使用平台保留键",
-    ("ListSandboxes", "state"): "按状态筛选，例如 `[\"terminated\"]`",
-    ("UpdateSandbox", "sandbox_id"): "该团队使用本版接口创建且正在运行的实例 ID",
+    ("ListSandboxes", "state"): "按状态筛选。省略时包括仍可见的 `terminated` 记录",
+    ("UpdateSandbox", "sandbox_id"): "该团队中正在运行、创建来源明确为 `pop` 的实例 ID。可见且非终态的实例若来源为 `e2b`、缺失或未知，服务返回 403。实例代际和 SDK 版本都不能确定创建来源",
     ("UpdateSandbox", "timeout"): "总时长（秒）。1 至 59 按 60 秒计算",
     ("UpdateSandbox", "idle_timeout"): "空闲时长（秒），须小于实际总时长。None 取消空闲超时",
     ("UpdateSandbox", "network"): "完整的新网络规则",
@@ -338,11 +338,14 @@ INPUT_FIELDS = {
     ("CreateTemplate", "build_config"): "image 必填。普通模板也可传 `client.Template().from_image(image)` 返回的配方",
     ("CreateTemplate", "runtime_config"): "Layer 模板只可省略或传 None",
     ("CreateTemplate", "template_type"): "Layer 的 build_config 仅接受 image、vpc_config、registry_config",
-    ("UpdateTemplate", "template_id"): "二代普通模板 ID",
+    ("ListTemplates", "team_id"): "仅列出该 Team 中可见的二代普通模板和 Layer",
+    ("GetTemplate", "template_id"): "二代普通模板或 Layer 的 ID。一代或代际不明的普通模板返回 404",
+    ("UpdateTemplate", "template_id"): "支持更新的二代普通模板 ID。一代、代际不明的普通模板和 Layer 返回 400，仅修改套餐也受此限制",
+    ("DeleteTemplate", "template_id"): "二代普通模板或 Layer 的 ID。一代或代际不明的普通模板返回 404",
     ("UpdateTemplate", "runtime_config"): "省略的字段保留原值。允许为空的字段传 None 恢复默认值，列表须完整填写",
     ("UpdateTemplate", "build_config"): "省略的字段保留原值。允许为空的字段传 None 恢复默认值，列表须完整填写",
     ("UpdateTemplate", "qos"): "普通模板套餐。单独传入，None 恢复默认值",
-    ("CreateSnapshot", "sandbox_id"): "该团队使用本版接口创建的实例 ID",
+    ("CreateSnapshot", "sandbox_id"): "该团队中创建来源明确为 `pop` 的实例 ID。可见实例若来源为 `e2b`、缺失或未知，服务返回 403",
     ("CreateSnapshot", "snapshot_retention"): "快照保留秒数，省略时使用地域默认值",
     ("CreateVolume", "role"): "OSS、Agentic Bucket 或 AgenticFS 使用的角色 ARN",
     ("CreateVolume", "vpc_config"): "AgenticFS 或 JuiceFS 使用的 VPC 配置",
@@ -580,7 +583,8 @@ def result_fields(shape, model, prefix, writer, *, page=False):
         if model == "TemplateInfo" and key == "qos":
             presence = "普通模板必返，Layer 模板省略"
         if model == "TemplateInfo" and key == "template_type":
-            presence = "Layer 模板必返，普通模板可缺"
+            presence = "必返"
+            meaning = "模板类型，服务省略时按 `default` 读取"
         if model == "QuotaUsageInfo" and key == "scaling_cpu_per_minute":
             meaning = "团队独占 CPU 创建额度中已消耗、尚未回补的核数"
         if model == "PublicTemplateRuntimeConfigInfo" and key == "allowed_vpcs":
@@ -731,6 +735,8 @@ client = AgentSandbox(endpoint=os.environ["SANDBOX_POP_ENDPOINT"])
 各方法还可传 `request_timeout`（请求超时秒数）和 `api_headers`（请求头字典）。支持 `client_token` 的地域允许在 24 小时内对同一次创建使用相同值和参数重试。
 
 嵌套输入用字典填写，字段见页末。`env_vars` 和 `metadata` 中自定义的键保持原样。
+
+Team、ApiKey、Template、Sandbox、Volume 和 Snapshot 列表都可以用 `max_results` 指定每页条数，用 `next_token` 续读。手动续读时保留原来的地域、Team、筛选条件和每页条数，原样传回上一页的非空游标。不要解析游标或在不同接口之间复用。CustomDomain 另支持按页码和每页条数查询。
 
 ### 读取请求 ID 和公共响应信息
 
