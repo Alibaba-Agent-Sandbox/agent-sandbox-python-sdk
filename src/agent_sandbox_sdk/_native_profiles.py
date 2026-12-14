@@ -14,11 +14,10 @@ from ._control import CloudApiError, CloudResponseContractError, validate_native
 from ._model_base import TemplateWriteReceipt
 from ._profile_operations import TemplateOperationError, _DeadlineExceeded, _profile, _run_sync, _was_rejected
 from ._template_sizes import Size, check_fixed_size, cpu_count, looks_managed, memory_mb, physical_names, profile_sizes, selected_size
-from ._transport import PreviewUnsupportedError, _CredentialLookupFailed, _MissingSigningCredential
+from ._transport import _CredentialLookupFailed, _MissingSigningCredential
 
 SET_TAG = "abx-profile-set"
 SIZES_TAG = "abx-profile-sizes"
-_PHYSICAL = "abx:profile-physical"
 
 
 @dataclass(frozen=True)
@@ -34,6 +33,8 @@ def _matches_logical_name(item, name):
 
 
 def _marked(item, path="$.template"):
+    if item.template_type != "default":
+        return None
     tags = item.resource_tags if item.resource_tags is not UNSET else ()
     markers = [(t.tag_key, t.tag_value) for t in tags if t.tag_key in (SET_TAG, SIZES_TAG)]
     if not looks_managed(item.name) or not any(key == SET_TAG and isinstance(value, str)
@@ -54,8 +55,7 @@ def _marked(item, path="$.template"):
             or any(s.cpu >= 2**63 for s in sizes)):
         raise CloudResponseContractError(path + ".resourceTags", item.api_metadata)
     rt = item.runtime_config
-    if (item.template_type == "layer" or rt is UNSET
-            or rt.cpu is UNSET or rt.memory_size is UNSET):
+    if rt is UNSET or rt.cpu is UNSET or rt.memory_size is UNSET:
         raise CloudResponseContractError(path + ".runtimeConfig", item.api_metadata)
     size = Size(rt.cpu, rt.memory_size)
     if size not in sizes:
@@ -436,26 +436,6 @@ async def _sandbox_sources(ctx, match_id, *, allow_exact=False):
     return members[0]["template_id"], family.name, {m["template_id"]: m["cloud_name"] for m in members}
 
 
-async def _list_sandboxes(ctx, request, source):
-    default, public_name, names = source
-    candidate_names = set(names.values()) | {public_name}
-    page = await ctx.native("ListSandboxes", request)
-    items = []
-    for item in page.sandboxes:
-        raw = item.template_id
-        if (isinstance(item.snapshot_id, str) and item.snapshot_id) or (isinstance(raw, str) and "/" in raw):
-            continue
-        metadata = item.metadata if item.metadata is not UNSET else {}
-        physical = metadata.get(_PHYSICAL)
-        if raw in names or (physical in names and raw == names[physical]):
-            items.append(replace(item, template_id=default, template_name=public_name))
-        elif not isinstance(raw, str) or not raw or raw in candidate_names:
-            actual = "<missing>" if raw is UNSET else repr(raw)
-            raise PreviewUnsupportedError("ListSandboxes", f"cannot verify source for sandbox_id={item.sandbox_id!r}, "
-                                          f"template_id={default!r}: cloud templateID={actual}")
-    return replace(page, sandboxes=items, max_results=request["query"].get("maxResults", 20))
-
-
 async def _find_template(ctx, name, *, managed_only=False):
     managed = "abx_" + name + "_"
     found = None
@@ -526,8 +506,6 @@ async def _sandbox(ctx, action, options):
     raw = {k: v for k, v in options.items() if k != "size"}
     raw["body"] = {k: v for k, v in body.items() if k != "templateName"}
     raw["body"]["templateId"] = member.template_id
-    if isinstance(public_name, str) and public_name:
-        raw["body"]["metadata"] = {_PHYSICAL: member.template_id, **body.get("metadata", {})}
     result = await ctx.native(action, raw)
     item = result.result.sandbox
     if (family or item.template_id not in (UNSET, "")) and item.template_id not in (member.template_id, member.name):

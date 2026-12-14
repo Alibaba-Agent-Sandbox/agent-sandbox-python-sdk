@@ -109,6 +109,7 @@ class _SandboxHandle:
             origin = direct = view._current_sandboxes.automatic_route(previous.sandbox)
         result._bind_data(previous.result, control_team_id=previous.control_team_id, envd_version=version,
                           envd_url=origin, envd_direct_url=direct,
+                          port_route_confirmed=(origin is not None if sandbox_url == "" else previous.port_route_confirmed),
                           options=replace(view._connection_defaults, envd_url=previous.options.envd_url if sandbox_url is None else None,
                                           envd_direct_url=previous.options.envd_direct_url if sandbox_url is None else None,
                                           envd_version=previous.options.envd_version,

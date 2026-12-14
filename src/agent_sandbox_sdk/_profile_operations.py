@@ -34,7 +34,11 @@ class TemplateOperationError(Exception):
         ids = [w.request_id for w in self.template_writes]
         ids.extend(exc.request_id for exc in self.causes if isinstance(exc, CloudApiError))
         self.request_ids = tuple(dict.fromkeys(value for value in ids if isinstance(value, str) and value))
-        super().__init__("template operation failed")
+        super().__init__(
+            "could not confirm all template sizes. Check missing_sizes and template_writes"
+            if self.missing_sizes else
+            "template operation incomplete. Check failed_template_id, remaining_template_ids and causes"
+        )
 
 
 def _profile(member, status=UNSET):
@@ -113,7 +117,7 @@ class _Context:
 
     async def native(self, action, options):
         backend = native_template if action in native_template.ACTIONS else self.client._current_sandboxes
-        read = action in ("GetTemplate", "ListTemplates", "ListSandboxes")
+        read = action in ("GetTemplate", "ListTemplates")
         attempts = 3 if read and not active(self.client._connection_defaults).retries_explicit else 1
         deadline = self.deadline
         if deadline is None and self.read_timeout is not None:

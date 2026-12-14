@@ -10,6 +10,8 @@ Python 的 `list()` 返回分页器。用 `pages.next_items()` 读取首页及�
 
 ### 分页续读
 
+按多规格模板查询实例时，区域 POP 的一页可能只有其他模板的实例。此时当前页为空。只要 `pages.has_next` 仍为 `True`，就继续调用 `pages.next_items()`。如果已有按多规格 ID 查询时取得的实例网关游标，请从首页重新查询。
+
 <a id="cloudpaginator-next_items"></a>
 
 #### `CloudPaginator.next_items`
@@ -48,7 +50,7 @@ Python 的 `list()` 返回分页器。用 `pages.next_items()` 读取首页及�
 | `item.end_at` | `str` | 可缺 | 预计到期时间。 |
 | `item.created_at` | `str` | POP 返回时可读 | 创建时间。 |
 | `item.updated_at` | `str` | POP 返回时可读 | 最后更新时间。 |
-| `item.cpu` | `int`（类型注解为 `float`） | 可缺 | 分配的 vCPU 核数。 |
+| `item.cpu` | `int` 或 `float` | 可缺 | 分配的 vCPU 核数。实例网关返回整数，区域 POP 可返回小数。 |
 | `item.memory_size` | `int` | 可缺 | 内存容量，单位 MB。 |
 | `item.disk_size` | `int` | 可缺 | 磁盘容量，单位 MB。 |
 | `item.metadata` | `dict[str, str]` | 可缺 | 自定义元数据，键和值均为字符串。 |

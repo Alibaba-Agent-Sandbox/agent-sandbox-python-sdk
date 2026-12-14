@@ -13,7 +13,7 @@ from . import _models as models
 from . import _team_key_resources as resources
 from ._common import UNSET
 from ._control import CloudResponseContractError, _metadata, _service_error, _snake, preview_model
-from ._data import _INSTANCE_ID, _REGIONAL_DOMAIN, _header_text
+from ._data import _INSTANCE_ID, _REGIONAL_DOMAIN, _RouteConflict, _header_text
 from ._preview_keys import PreviewTeamKeys
 from ._connection_options import active, http_options, send_control, send_control_async
 from ._transport import PreviewUnsupportedError, _client_timeout, _endpoint_url, _headers, _path_segment, _result
@@ -265,7 +265,7 @@ def _request(action, path, query, body):
         return "POST", suffix + "/timeout", {}, body
     if set(body) == {"network"}:
         return "PUT", suffix + "/network", {}, _network(body["network"])
-    raise PreviewUnsupportedError(action, "use one timeout or one current network update per call")
+    raise PreviewUnsupportedError(action, "update timeout and network in separate calls")
 
 
 class CurrentSandboxApi:
@@ -304,7 +304,8 @@ class CurrentSandboxApi:
         if self.endpoint is None or not _header_text(domain) or not _INSTANCE_ID.fullmatch(sandbox.sandbox_id):
             return None
         issued = _REGIONAL_DOMAIN.fullmatch(domain)
-        same_custom = self._region is None and self.endpoint.scheme == "https" and self.endpoint.host == "api." + domain
+        same_custom = (self._region is None and self.endpoint.scheme == "https" and self.endpoint.port is None
+                       and self.endpoint.host == "api." + domain.lower())
         # A private gateway must not implicitly select a public instance route.
         if (issued and self._region in (issued[1], issued[1].removesuffix("-vpc"))) or same_custom:
             return f"https://49983-{sandbox.sandbox_id}.{domain}"
@@ -405,10 +406,13 @@ class CurrentSandboxApi:
                 return cls._from_control_result(
                     result, team_id=path["teamId"], sandbox_id=path.get("sandboxId"),
                     connection_data={"envd_version": version, "envd_url": origin, "envd_direct_url": origin,
-                                     "require_envd_auth": require_envd_auth},
+                                     "port_route_confirmed": origin is not None, "require_envd_auth": require_envd_auth},
                 )
             except (CloudResponseContractError, ValueError, TypeError) as cause:
                 error = cause if isinstance(cause, CloudResponseContractError) else CloudResponseContractError("$.connection", meta)
+                if isinstance(cause, _RouteConflict):
+                    error.message = str(cause)
+                    error.args = (error.message,)
                 if (action == "CreateSandbox" and isinstance(sid, str) and sid
                         and options["body"].get("sandboxId", sid) == sid
                         and all(payload.get(key) in (None, path["teamId"]) for key in ("teamID", "teamId"))):

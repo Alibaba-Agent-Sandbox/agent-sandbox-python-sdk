@@ -404,11 +404,38 @@ def test_template_limits_reject_unrepresentable_options_before_io(session):
     assert wire.calls == []
 
 
-@pytest.mark.parametrize("value", [None, "future", ""])
+def test_template_type_read_accepts_new_strings_and_preserves_page(session):
+    rows = [native_template("one"), native_template("two", templateType=""),
+            native_template("three", templateType="future"), native_template("four", templateType="layer")]
+    # Even matching profile names, tags and sizes do not make a non-runtime type a managed member.
+    for row in rows[2:]:
+        row.update(name=f"abx_{row['templateID']}_2_4096", runtimeConfig={"cpu": 2, "memorySize": 4096},
+                   resourceTags=[{"tagKey": "abx-profile-set", "tagValue": "a" * 32},
+                                 {"tagKey": "abx-profile-sizes", "tagValue": "1x2048.2x4096"}])
+    templates, wire = session("Template", response({"templates": rows, "nextToken": "more"}),
+                              *(response(row) for row in rows))
+    listing = templates.list(team_id="team")
+    expected = ["default", "default", "future", "layer"]
+    assert [item.template_type for item in run(listing.next_items())] == expected
+    assert listing.next_token == "more" and listing.last_result.request_id == "request"
+    for row, kind in zip(rows, expected):
+        item = run(templates.get_info(row["templateID"], team_id="team")).template
+        assert (item.template_type, item.name, item.profiles) == (kind, row["name"], UNSET)
+    with pytest.raises(ValueError):
+        run(templates.create("test", team_id="team", template_type="future", build_config={"image": "base"}))
+    assert len(wire.calls) == 1 + len(rows)
+
+
+@pytest.mark.parametrize("value", [None, 123])
 def test_invalid_template_type_is_not_defaulted(session, value):
-    templates, _ = session("Template", response(native_template(templateType=value)))
-    with pytest.raises(CloudResponseContractError):
+    row = native_template(templateType=value)
+    templates, _ = session("Template", response(row), response({"templates": [native_template("ok"), row]}))
+    with pytest.raises(CloudResponseContractError) as detail:
         run(templates.get_info("tpl", team_id="team"))
+    assert (detail.value.field_path, detail.value.request_id) == ("$.templateType", "request")
+    with pytest.raises(CloudResponseContractError) as page:
+        run(templates.list(team_id="team").next_items())
+    assert (page.value.field_path, page.value.request_id) == ("$.templates[1].templateType", "request")
 
 
 def test_layer_create_uses_image_registry_and_build_network_without_ordinary_generation(session):

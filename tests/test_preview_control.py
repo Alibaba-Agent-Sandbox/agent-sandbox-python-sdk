@@ -72,6 +72,8 @@ def test_private_pop_requires_an_explicit_gateway(endpoint):
     ("cn-hangzhou-vpc.sandbox.aliyuncs.com", "cn-hangzhou-vpc.sandbox.aliyuncs.com", True),
     (DOMAIN, "cn-hangzhou-vpc.sandbox.aliyuncs.com", True),
     ("custom.example.test", "custom.example.test", True),
+    ("CUSTOM.EXAMPLE.TEST:443", "custom.example.test", True),
+    ("custom.example.test:8443", "custom.example.test", False),
 ])
 def test_private_gateway_does_not_bind_a_public_instance(wire, asynchronous, gateway, domain, bind):
     cloud = client(endpoint="https://SANDBOX-VPC.CN-HANGZHOU.ALIYUNCS.COM:443/", sandbox_endpoint="https://api." + gateway)
@@ -80,7 +82,7 @@ def test_private_gateway_does_not_bind_a_public_instance(wire, asynchronous, gat
     value = sandboxes.connect("owned", team_id=TEAM)
     sb = asyncio.run(value) if asynchronous else value
     assert sb.result.sandbox.domain == domain
-    assert [request.url.host for request in wire.sent] == ["api." + gateway]
+    assert [request.url.host for request in wire.sent] == ["api." + gateway.split(":")[0].lower()]
     if bind:
         assert sb.envd_api_url == sb.envd_direct_url == "https://49983-owned." + domain
         assert sb.get_host(8080) == "8080-owned." + domain
@@ -91,6 +93,82 @@ def test_private_gateway_does_not_bind_a_public_instance(wire, asynchronous, gat
         _ = sb.envd_direct_url
     with pytest.raises(DataConnectionUnavailable):
         sb.get_host(8080)
+
+
+@pytest.mark.parametrize("asynchronous", [False, True], ids=["sync", "async"])
+@pytest.mark.parametrize("domain,confirmed", [
+    (DOMAIN, False), ("cn-beijing.e2b.fc.aliyuncs.com", False),
+    ("cn-hangzhou-vpc.sandbox.aliyuncs.com.", False),
+    ("cn-hangzhou-vpc.sandbox.aliyuncs.com", True),
+])
+def test_custom_envd_does_not_change_the_business_domain(wire, asynchronous, domain, confirmed):
+    gateway = "https://api.cn-hangzhou-vpc.sandbox.aliyuncs.com"
+    custom = "https://envd.example.test"
+    cloud = client(sandbox_endpoint=gateway, sandbox_url=custom)
+    resource = cloud.AsyncSandbox if asynchronous else cloud.Sandbox
+    wire.add(200, {**CONNECTED, "domain": domain})
+    call = resource.connect("owned", team_id=TEAM)
+    handle = asyncio.run(call) if asynchronous else call
+    assert handle.envd_api_url == handle.envd_direct_url == custom
+    override = handle.with_options(sandbox_url="https://49983-owned." + domain)
+    cleared = override.with_options(sandbox_url="")
+    for sb in (handle, override, cleared):
+        assert sb.sandbox_domain == domain
+        if confirmed:
+            assert sb.get_host(8080) == "8080-owned." + domain
+            assert sb.get_mcp_url() == "https://50005-owned." + domain + "/mcp"
+        else:
+            with pytest.raises(DataConnectionUnavailable, match="port"):
+                sb.get_host(8080)
+            with pytest.raises(DataConnectionUnavailable, match="port"):
+                sb.get_mcp_url()
+    if confirmed:
+        assert cleared.envd_api_url == cleared.envd_direct_url == "https://49983-owned." + domain
+    else:
+        with pytest.raises(DataConnectionUnavailable):
+            _ = cleared.envd_api_url
+    assert len(wire.sent) == 1
+
+
+@pytest.mark.parametrize("asynchronous", [False, True], ids=["sync", "async"])
+def test_private_envd_and_file_origins_are_independent(wire, asynchronous):
+    private = "cn-hangzhou-vpc.e2b.fc.aliyuncs.com"
+    cloud = client(sandbox_endpoint="https://api." + private)
+    resource = cloud.AsyncSandbox if asynchronous else cloud.Sandbox
+
+    def create(**options):
+        wire.add(201, {**CONNECTED, "templateID": "actual"}, **{"x-request-id": "created"})
+        call = resource.create("base", team_id=TEAM, **options)
+        return asyncio.run(call) if asynchronous else call
+
+    shared = "https://sandbox." + private
+    direct = "https://49983-owned." + private
+    sb = create(envd_url=shared)
+    assert sb.envd_api_url == shared
+    with pytest.raises(DataConnectionUnavailable):
+        _ = sb.envd_direct_url
+    files = create(envd_direct_url=direct)
+    assert files.envd_direct_url == direct
+    with pytest.raises(DataConnectionUnavailable):
+        _ = files.envd_api_url
+    both = create(envd_url=shared, envd_direct_url=direct)
+    assert both.download_url("/demo").startswith(direct + "/files?")
+    for handle in (sb, files, both):
+        with pytest.raises(DataConnectionUnavailable):
+            handle.get_host(8080)
+    for url, reason in (
+        ("https://49983-owned.cn-beijing-vpc.e2b.fc.aliyuncs.com", "region"),
+        ("https://49983-other." + private, "instance"),
+        ("https://8080-owned." + private, "port"),
+        (shared, "instance-specific"),
+    ):
+        with pytest.raises(CloudResponseContractError, match=reason) as caught:
+            create(envd_direct_url=url)
+        error = caught.value
+        assert error.sandbox_id == "owned" and error.template_id == "actual"
+        assert error.request_id == "created" and error.status_code == 201
+        assert url not in str(error) and "contract" not in str(error)
+    assert len(wire.sent) == 7
 
 
 @pytest.mark.parametrize("asynchronous", [False, True], ids=["sync", "async"])
@@ -185,7 +263,8 @@ def test_preview_invalid_or_unsupported_inputs_cannot_resolve_a_key_or_send(wire
         ("update", ("owned",), {"timeout": 200, "network": {"deny_out": []}}),
         ("list", (), {"metadata": {"region": "test"}, "resource_tags": [{"tag_key":"env","tag_value":"qa"}]}),
     ):
-        with pytest.raises((PreviewUnsupportedError, ValueError)):
+        reason = "timeout and network in separate calls" if name == "update" else "metadata cannot be combined"
+        with pytest.raises(PreviewUnsupportedError, match=reason):
             value = getattr(resource, name)(*positional, team_id=TEAM, **kwargs)
             if name == "list":
                 value = value.next_items()
@@ -447,6 +526,28 @@ def test_current_receipt_projects_the_canonical_fields(wire, asynchronous):
         assert partial.cpu == partial.memory_size == 0
 
     asyncio.run(exercise())
+
+
+@pytest.mark.parametrize("asynchronous", [False, True], ids=["sync", "async"])
+def test_future_timeout_action_is_read_without_changing_create_dispatch(wire, asynchronous):
+    cloud = client()
+    resource = cloud.AsyncSandbox if asynchronous else cloud.Sandbox
+
+    def run(value):
+        return asyncio.run(value) if asynchronous else value
+
+    row = {**CONNECTED, "state": "running", "lifecycle": {"onTimeout": "future"}}
+    wire.add(201, row)
+    assert run(resource.create("base", team_id=TEAM)).result.sandbox.on_timeout == "future"
+    wire.add(200, row)
+    assert run(resource.connect("owned", team_id=TEAM)).result.sandbox.on_timeout == "future"
+    wire.add(200, row)
+    assert run(resource.get_info("owned", team_id=TEAM)).on_timeout == "future"
+    wire.add(200, [row])
+    assert run(resource.list(team_id=TEAM).next_items())[0].on_timeout == "future"
+    with pytest.raises(ValueError):
+        run(resource.create("base", team_id=TEAM, on_timeout="future"))
+    assert len(wire.sent) == 4
 
 
 @pytest.mark.parametrize("wire_field,value", [

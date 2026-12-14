@@ -64,7 +64,7 @@ finally:
 | `on_timeout` | `'kill' / 'pause' / 'pause_filesystem'` | 非必填 | 到期动作。`"kill"` 终止实例，`"pause"` 请求完整暂停，`"pause_filesystem"` 请求只保存文件系统。实际暂停和恢复方式取决于服务和模板。 |
 | `auto_pause_memory` | `bool` | 非必填 | 显式指定到期暂停时是否保存内存。传 `on_timeout="pause"` 并省略此项时使用服务默认行为。`on_timeout="pause_filesystem"` 会请求 `False`，与显式的 `True` 冲突。 |
 | `auto_resume` | `bool` | 非必填 | 省略时不发送此项。设为 `True` 允许访问已暂停的实例时自动恢复。杭州服务在单独传 `True` 或同时传 `on_timeout="kill"` 时返回 HTTP 400，异常中可读请求 ID。使用自动恢复时请配置暂停类到期动作。 |
-| `metadata` | `dict[str, str]` | 非必填 | 字符串键值对。可传现网的 `fc.sandbox.storage.*` 挂载配置、`fc.sandbox.auth.role`、`layerTemplateMounts` 及调用方的 `abx:profile-*` 值 |
+| `metadata` | `dict[str, str]` | 非必填 | 字符串键值对。可传现网的 `fc.sandbox.storage.*` 挂载配置、`fc.sandbox.auth.role`、`layerTemplateMounts` 等值。选档不会向元数据添加字段 |
 | `mcp` | `dict[str, Any]` | 非必填 | 传入 MCP 服务配置的 JSON 对象，保留键名、嵌套值和显式空对象。MCP 网关进程与访问令牌由所选模板或应用准备。 |
 | `secure` | `bool` | 非必填 | 是否要求 envd 实例令牌，默认 `True`。业务端口访问由网络策略控制 |
 | `layer_template_mounts` | `list[LayerTemplateMountOptions]` | 非必填 | 每项填写实例内的 `mount_dir` 和 `layer_templates=[{"layer_template_id": layer_id}]`。同时传入 `metadata["layerTemplateMounts"]` 时，以结构化参数为准 |
@@ -201,12 +201,12 @@ print({"sandbox_id": sb.sandbox_id, "template_id": sb.result.sandbox.template_id
 | 入参 | Python 类型 | 填写条件 | 含义和取值 |
 | --- | --- | --- | --- |
 | `team_id` | `str` | 必填 | Team ID |
-| `template_id` | `str` | 非必填 | 固定规格模板 ID 或多规格模板任一档 ID，返回从该模板直接启动的可见实例。本页为空时仍可有下一页。多规格模板缺少成员 ID 时，取页抛出 `TemplateOperationError`。无法确认某台候选实例的来源时，取页抛出 `PreviewUnsupportedError` |
+| `template_id` | `str` | 非必填 | 固定规格模板 ID 或多规格模板任一档 ID，返回从该模板直接启动的可见实例。本页为空时仍可有下一页。多规格模板缺少成员 ID 时，取页抛出 `TemplateOperationError` |
 | `template_name` | `str` | 非必填 | 精确模板名，区分大小写。与 `template_id` 只选一项。普通云模板名通过 RAM 查询实例记录，模板已删除时仍可能查到历史实例。受管多规格模板也支持公开名。 |
 | `resource_tags` | `list[ResourceTagOptions]` | 非必填 | 按云资源标签筛选。每项传 `tag_key` 和 `tag_value`（均为字符串）。可与状态、模板名或模板 ID 同传。本版无法同时按实例元数据和资源标签筛选。 |
 | `next_token` | `str / None` | 非必填 | 上一页的续页标记。查第一页时省略，显式空字符串按原值发送 |
 | `max_results` | `int` | 非必填 | 请求的每页条数，省略时 SDK 使用 `20`。可用范围由服务决定 |
-| `metadata` | `dict[str, str]` | 非必填 | 按实例元数据键值筛选。续页沿用相同条件 |
+| `metadata` | `dict[str, str]` | 非必填 | 按实例元数据键值筛选。非空时不能与模板条件或非空资源标签同传。续页沿用相同条件 |
 | `state` | `list[str]` | 非必填 | 可用状态由服务决定。省略时实例网关按服务默认范围查询，区域 POP 查询 `running`、`paused`。查历史终态请显式传 `["terminated"]` |
 | `order` | `str` | 非必填 | 请求的排序方向，如 `asc`、`desc`。杭州服务接受这个字段，实测没有改变结果顺序。 |
 | `started_after` | `datetime / str` | 非必填 | 起始时间。可传带时区的时间或 ISO 8601 字符串。未带时区的 `datetime` 按本机时区解释。杭州服务接受这个字段，实测仍返回指定时间以前的记录。 |
@@ -214,9 +214,13 @@ print({"sandbox_id": sb.sandbox_id, "template_id": sb.result.sandbox.template_id
 | `api_headers` | `dict[str, str] / None` | 非必填 | 附加请求头 |
 
 
-未指定非空实例元数据时，按普通云模板名或非空资源标签查询使用 RAM 签名的区域 POP。云端精确名称优先。如果历史物理模板名与后来受管模板的公开名重名，命中的物理模板页只包含该云名称的实例。首个 POP 页为空且可读取模板时，SDK 会查找同名的受管多规格模板，按已确认的物理 ID 汇总成员。同时按模板名和非空实例元数据筛选时，SDK 先用 RAM 确认当前 Team 的唯一模板 ID，再用 Team Key 分页。找不到或重名会报错。游标用于同一组筛选条件。
+按模板或非空资源标签查询时，SDK 用 RAM 签名访问区域 POP。列表可能不含实例元数据。[按筛选条件选择凭据](configuration.md#配置-team-api-key)
 
-按 `template_id` 筛选时，SDK 先通过 `sandbox:GetTemplate` 识别多规格模板。对普通模板或返回 `TemplateNotFound` 的历史模板，未指定非空 `metadata` 时，用 RAM 签名直接按原物理 ID 查询实例，无需读取 Team Key。查询历史实例请显式选择 `terminated`。服务可能省略实例元数据。模板读取被拒时返回对应错误。按多规格模板成员 ID 查询时，不带资源标签用 Team Key 读取实例列表，带非空资源标签用 RAM 查询。[按筛选条件选择凭据](configuration.md#配置-team-api-key)
+- 按 `template_id` 查询时，SDK 用 `GetTemplate` 识别多规格模板。普通模板以及详情返回 `404 TemplateNotFound` 的历史模板按原 ID 查询。读取权限不足时返回服务错误。
+- 按 `template_name` 查询时，云模板名精确匹配优先，已删除的同名模板也可能命中。首页为空且没有后续游标时，SDK 再查找可见的同名多规格模板。
+- 多规格模板按各档真实 ID 匹配当前页，返回默认档 ID 和公开名，排除快照恢复的实例。空页仍可能有下一页，完整遍历可能读取 Team 内所有符合其他条件的实例。见[分页续读](pagination.md)。
+
+单独按 `metadata` 查询时，使用 Team Key。实例网关与区域 POP 没有同时按元数据和模板或资源标签筛选的接口。非空 `metadata` 与 `template_id`、`template_name` 或非空 `resource_tags` 同传时，SDK 在发请求前抛出 `PreviewUnsupportedError`。需要交集时，可用相同的 Team 和状态分别查完两组结果，按 `sandbox_id` 取交集。两次查询之间实例状态可能变化。
 
 **出参**　同步返回 `CloudPaginator[SandboxInfo, SandboxPage]`，异步返回 `AsyncCloudPaginator[SandboxInfo, SandboxPage]`。
 
@@ -245,7 +249,7 @@ print({"sandbox_id": sb.sandbox_id, "template_id": sb.result.sandbox.template_id
 | `page.message` | `str` 或 `None` | POP 可返回 | 原生 POP 的业务结果说明。实例网关页为 `None`。 |
 | `page.request_id` | `str` 或 `None` | 未返回时为 `None` | 请求 ID。正文省略时取响应头。 |
 | `page.sandboxes` | `list[SandboxInfo]` | 必返 | 本页条目列表，可以为空。 |
-| `page.max_results` | `int` | 按模板 ID 或使用 POP 查询时可返回 | 本页大小。初始传参可读 `pages.limit`。 |
+| `page.max_results` | `int` | 区域 POP 可返回 | 本页大小。初始传参可读 `pages.limit`。 |
 | `page.next_token` | `str / None` | 可缺 | 非空游标可用于续页。空字符串、null 和省略都表示本次查询结束。 |
 | `page.api_metadata` | `ApiMetadata` | 必返 | 本次实例列表请求的响应信息。 |
 | `page.api_metadata.status_code` | `int` | 必返 | HTTP 响应状态码。 |
@@ -269,7 +273,7 @@ print({"sandbox_id": sb.sandbox_id, "template_id": sb.result.sandbox.template_id
 | `item.end_at` | `str` | 可缺 | 预计到期时间。 |
 | `item.created_at` | `str` | POP 返回时可读 | 创建时间。 |
 | `item.updated_at` | `str` | POP 返回时可读 | 最后更新时间。 |
-| `item.cpu` | `int`（类型注解为 `float`） | 可缺 | 分配的 vCPU 核数。 |
+| `item.cpu` | `int` 或 `float` | 可缺 | 分配的 vCPU 核数。实例网关返回整数，区域 POP 可返回小数。 |
 | `item.memory_size` | `int` | 可缺 | 内存容量，单位 MB。 |
 | `item.disk_size` | `int` | 可缺 | 磁盘容量，单位 MB。 |
 | `item.metadata` | `dict[str, str]` | 可缺 | 自定义元数据，键和值均为字符串。 |

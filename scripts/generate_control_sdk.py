@@ -371,6 +371,7 @@ def compile_sdk(contract):
     del original["CreateLayerTemplateInput"]["properties"]["qos"]
     del original["PublicTemplate"]["properties"]["qos"]
     original["PublicTemplate"].pop("oneOf")
+    original["PublicTemplate"]["properties"]["templateType"].pop("enum")
     # Both native template kinds accept the same source and build action fields.
     # Keep the published Python names for Layer registry and VPC dictionaries.
     build = original["CreateTemplateBuildConfig"]
@@ -397,6 +398,8 @@ def compile_sdk(contract):
     # combinations itself. Preserve even an empty rule or transform on the wire.
     original["HTTPHeaderRule"].pop("required")
     input_schemas = deepcopy(original)
+    # Dispatch requires known actions on input. Preserve new actions on read.
+    original["LifecycleOnTimeout"].pop("enum")
     # These optional response fields are readable if the hosted service supplies them.
     # In particular, none of them configures a proxy, TLS routing or a content service.
     text_or_null = {"type": "string", "nullable": True}

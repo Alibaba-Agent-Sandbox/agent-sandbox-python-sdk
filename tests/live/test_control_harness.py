@@ -30,6 +30,63 @@ def test_inventory_distinguishes_an_unsupported_method_from_an_absent_resource(e
     assert calls.failed is failed and json.loads(report.getvalue())["verdict"] == verdict
 
 
+@pytest.mark.parametrize("mode", ["sync", "async"])
+@pytest.mark.parametrize("case", ["found", "exhausted", "bad-status", "delete-check"])
+def test_read_template_sample_follows_empty_pages_only_for_positive_reads(monkeypatch, mode, case):
+    from agent_sandbox_sdk._pagination import AsyncCloudPaginator, CloudPaginator
+
+    monkeypatch.setenv("SDK_ACCEPTANCE_READ_TEAM_ID", "team")
+    cursors, details = [], []
+    item = SimpleNamespace(template_id="sample", team_id="team")
+
+    def read(args):
+        token = args.get("next_token")
+        cursors.append(token)
+        assert args["max_results"] == 1
+        rows = [item] if token == "second" and case == "found" else []
+        status = 503 if case == "bad-status" and not token else 200
+        return SimpleNamespace(templates=rows, next_token="second" if not token else None,
+                               api_metadata=SimpleNamespace(status_code=status))
+
+    async def read_async(args):
+        return read(args)
+
+    def listing(**params):
+        args = dict(params, request_timeout=None, api_headers=None)
+        if mode == "async":
+            return AsyncCloudPaginator("templates", read_async, args)
+        return CloudPaginator("templates", read, args)
+
+    def detail(**params):
+        details.append(params)
+        return SimpleNamespace(template=item, api_metadata=SimpleNamespace(status_code=200))
+
+    resource = SimpleNamespace(list=listing, get_info=detail)
+    client = SimpleNamespace(**{("AsyncTemplate" if mode == "async" else "Template"): resource})
+    report = io.StringIO()
+    calls = probe.Calls(client, mode, report)
+    call = calls.call
+
+    async def templates_only(method, **kwargs):
+        if method.startswith("Template."):
+            return await call(method, **kwargs)
+
+    calls.call = templates_only
+    if case == "delete-check":
+        assert asyncio.run(calls.call("Template.list", max_results=1, stage="confirm-delete-list")) == []
+    else:
+        asyncio.run(probe.reads(calls))
+    assert cursors == ([None, "second"] if case in {"found", "exhausted"} else [None])
+    assert calls.failed is (case in {"exhausted", "bad-status"})
+    assert details == ([{"team_id": "team", "template_id": "sample"}] if case == "found" else [])
+    rows = [json.loads(line) for line in report.getvalue().splitlines()]
+    if case == "found":
+        assert [(r["method"], r["verdict"]) for r in rows] == [
+            ("Template.list", "EMPTY_PAGE"), ("Template.list", "PASS"), ("Template.get_info", "PASS")]
+    if case == "bad-status":
+        assert rows[0]["http"] == 503
+
+
 @pytest.mark.parametrize("case", ["active-despite-empty-list", "list-lags", "listed-after-detail-404"])
 def test_confirm_team_deleted_requires_independent_detail_and_filtered_list(monkeypatch, case):
     methods = []

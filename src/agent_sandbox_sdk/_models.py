@@ -1062,7 +1062,7 @@ class TemplateInfo(CloudInfo):
     created_time: 'Union[str, UnsetType]' = UNSET
     status: 'Union[PublicTemplateStatusInfo, UnsetType]' = UNSET
     resource_tags: 'Union[List[TemplateInfoResourceTagsItem], UnsetType]' = UNSET
-    template_type: "Union[Literal['default', 'layer'], UnsetType]" = UNSET
+    template_type: 'Union[str, UnsetType]' = UNSET
     profiles: 'Union[List[TemplateProfileInfo], UnsetType]' = UNSET
 
 

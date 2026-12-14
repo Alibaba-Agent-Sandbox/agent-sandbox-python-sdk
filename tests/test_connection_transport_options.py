@@ -12,7 +12,7 @@ import threading
 
 import pytest
 
-from agent_sandbox_sdk import AgentSandbox, ApiClient, ConnectionConfig
+from agent_sandbox_sdk import AgentSandbox, ApiClient, ConnectionConfig, DataConnectionUnavailable
 
 
 @pytest.mark.parametrize("asynchronous", [False, True], ids=["sync", "async"])
@@ -68,7 +68,9 @@ def test_connection_settings_survive_instance_reconnect(asynchronous, caplog):
         assert await call(handle.is_running()) is True
         assert await call(handle.connect(request_timeout=.8, api_headers={"X-Once": "yes"})) is handle
         assert await call(handle.is_running()) is True
-        assert handle.get_host(8080) == f"8080-{instance}.{domain}"
+        # The loopback control gateway cannot vouch for a regional business domain.
+        with pytest.raises(DataConnectionUnavailable):
+            handle.get_host(8080)
         assert handle.download_url("/report").startswith(url + "/files?")
         # The request I/O below is native E2B and the exact values of the inherited
         # deadlines are independently visible in the resulting handle.

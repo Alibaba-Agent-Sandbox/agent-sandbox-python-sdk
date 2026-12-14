@@ -9,7 +9,7 @@ import httpx
 from . import _models as models
 from ._common import UNSET
 from ._control import CloudApiError, CloudResponseContractError, _arguments, _metadata, preview_model
-from ._native_profiles import _find_template, _list_sandboxes, _sandbox_sources
+from ._native_profiles import _find_template, _sandbox_sources
 from ._preview_templates import _tags
 from ._profile_operations import _Context, _run_sync
 from ._template_cursor import _TOKEN_PREFIX, _cursor, _read_cursor
@@ -99,10 +99,12 @@ class PreviewSandboxList:
             if filters["template_id"] is not UNSET:
                 raise ValueError("supply only one of template_name and template_id")
         metadata = filters["metadata"]
-        self.gateway = metadata is not UNSET and bool(metadata)
-        tags = filters["resource_tags"]
-        if self.gateway and tags is not UNSET and tags:
-            raise PreviewUnsupportedError("ListSandboxes", "metadata and resource_tags cannot be combined")
+        if metadata is not UNSET and metadata:
+            raise PreviewUnsupportedError(
+                "ListSandboxes",
+                "metadata cannot be combined with template_id, template_name or resource_tags. "
+                "Query separately and match by sandbox_id",
+            )
         self.exact_id = None
         self.direct = False
         self.source = None
@@ -118,20 +120,12 @@ class PreviewSandboxList:
         ctx = _Context(self.cls, team, options["request_timeout"], options["headers"], self.asynchronous)
         query = dict(options["query"])
         token = query.get("nextToken")
-        mode = "gateway" if self.gateway else "pop"
         anchor = query.pop("templateId", None)
         if isinstance(token, str) and token.startswith(_TOKEN_PREFIX):
-            anchor, query["nextToken"] = _read_cursor(token, team, self.name, mode)
+            anchor, query["nextToken"] = _read_cursor(token, team, self.name)
         if self.exact_id is not None:
             return await _pop(ctx, query, template_id=self.exact_id)
-        if self.gateway:
-            client._current_sandboxes._prepare("ListSandboxes", {**options, "query": query})
-            if self.source is None and anchor is None:
-                template = await _find_template(ctx, self.name)
-                if template is None:
-                    raise ValueError("template_name did not match a visible template in the specified Team")
-                anchor = template.template_id
-        elif self.source is None and anchor is None:
+        if self.source is None and anchor is None:
             page = await _pop(ctx, query, self.name)
             if self.direct or self.name is UNSET or token or page.sandboxes or page.next_token not in (UNSET, None, ""):
                 self.direct = True
@@ -148,28 +142,25 @@ class PreviewSandboxList:
                 return page
 
         if self.source is None:
-            self.source = await _sandbox_sources(ctx, anchor, allow_exact=not self.gateway and self.name is UNSET)
+            self.source = await _sandbox_sources(ctx, anchor, allow_exact=self.name is UNSET)
             if self.source is None:
                 self.exact_id = anchor
                 return await _pop(ctx, query, template_id=anchor)
-            if self.name is not UNSET and self.source[1] != self.name:
+            if self.name is not UNSET and self.source[:2] != (anchor, self.name):
                 self.source = None
                 raise ValueError("next_token no longer identifies the requested template")
         default, public_name, members = self.source
-        if self.gateway or (self.name is UNSET and "resourceTags" not in query):
-            page = await _list_sandboxes(ctx, {**options, "query": query}, self.source)
-        else:
-            page = await _pop(ctx, query, UNSET)
-            names = set(members.values()) | {public_name}
-            selected = []
-            for index, item in enumerate(page.sandboxes):
-                if item.snapshot_id not in (UNSET, None, ""):
-                    continue
-                if item.template_id in members:
-                    selected.append(replace(item, template_id=default, template_name=public_name))
-                elif item.template_name in names and (not isinstance(item.template_id, str) or not item.template_id):
-                    raise CloudResponseContractError(f"$.sandboxes[{index}].templateID", page.api_metadata)
-            page = replace(page, sandboxes=selected)
+        page = await _pop(ctx, query, UNSET)
+        names = set(members.values()) | {public_name}
+        selected = []
+        for index, item in enumerate(page.sandboxes):
+            if item.snapshot_id not in (UNSET, None, ""):
+                continue
+            if item.template_id in members:
+                selected.append(replace(item, template_id=default, template_name=public_name))
+            elif item.template_name in names and (not isinstance(item.template_id, str) or not item.template_id):
+                raise CloudResponseContractError(f"$.sandboxes[{index}].templateID", page.api_metadata)
+        page = replace(page, sandboxes=selected)
         if self.name is not UNSET and isinstance(page.next_token, str) and page.next_token:
-            page = replace(page, next_token=_cursor(team, self.name, default, mode, page.next_token))
+            page = replace(page, next_token=_cursor(team, self.name, default, page.next_token))
         return page

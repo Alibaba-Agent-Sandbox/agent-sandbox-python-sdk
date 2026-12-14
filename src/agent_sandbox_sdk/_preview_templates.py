@@ -97,7 +97,8 @@ def _record(row):
                "name": "name", "teamName": "teamName", "createdTime": "createdTime", "status": "status",
                "resourceTags": "resourceTags", "templateType": "templateType"}
     data = {key: row[old] for key, old in aliases.items() if old in row}
-    data.setdefault("templateType", "default")
+    if data.get("templateType", "") == "":
+        data["templateType"] = "default"
     runtime = row.get("runtimeConfig", {})
     sandbox = runtime.get("sandboxConfig", {})
     if "runtimeConfig" in row:
