@@ -138,14 +138,16 @@ def test_current_sandbox_lifecycle_uses_only_team_key_and_actual_responses(wire,
 def test_preview_invalid_or_unsupported_inputs_cannot_resolve_a_key_or_send(wire, asynchronous):
     cloud = client(api_key=None, api_key_team_id=None)
     resource = cloud.AsyncSandbox if asynchronous else cloud.Sandbox
+    for method, args, fields in (
+        (resource.create, ("base",), ("client_token", "idle_timeout", "paused_retention", "resource_tags")),
+        (resource.update, ("owned",), ("idle_timeout", "volume_mounts")),
+    ):
+        for field in fields:
+            with pytest.raises(TypeError, match=field):
+                method(*args, team_id=TEAM, **{field: None})
     for name, positional, kwargs in (
-        ("create", ("base",), {"client_token": "once"}),
-        ("create", ("base",), {"network": {"rules": {"example.org": [{"transform": {"tls_skip_verify": True}}]}}}),
-        ("create", ("base",), {"network": {"rules": {"example.org": [{"transform": {"tls_skip_verify": False}}]}}}),
-        ("update", ("owned",), {"idle_timeout": None}),
         ("update", ("owned",), {"timeout": 200, "network": {"deny_out": []}}),
         ("list", (), {"metadata": {"region": "test"}, "resource_tags": [{"tag_key":"env","tag_value":"qa"}]}),
-        ("allocate_l4_endpoint", ("owned",), {"internal_port": 49983}),
     ):
         with pytest.raises((PreviewUnsupportedError, ValueError)):
             value = getattr(resource, name)(*positional, team_id=TEAM, **kwargs)
@@ -167,12 +169,14 @@ def test_create_gen2_sandbox_translates_source_and_settings_without_widening_sco
         result = resource.create(team_id=TEAM, **kwargs)
         return asyncio.run(result) if asynchronous else result
 
-    volume = [{"name": "work", "path": "/mnt/data"}]
+    volume = [{"name": "work", "path": "/mnt/.cache"}]
     ingress = {"vpc_id": "vpc", "security_group_id": "sg-in", "v_switch_ids": ["vsw-in"]}
     egress = {**ingress, "security_group_id": "sg-out"}
     identity = {"name": "workload", "session_policy": {"Version": "1"}, "role_domains": ["oss.example"]}
     replacements = [{"placeholder": "EXAMPLE_VALUE", "value": "test-value"}]
-    rules = {"files.example:8443": [{"transform": {
+    rules = {"example.org": [{"transform": {"tls_skip_verify": True}}],
+             "[2001:db8::1]:443": [{"transform": {"tls_skip_verify": False}}],
+             "files.example:8443": [{"transform": {
         "header_value_replacements": replacements, "tls_skip_verify": False, "headers": {"X-Trace": "abc"}}}]}
     sandbox_id = "sbx-c1-abcdefghijklm-work"
     wire.add(200, {**CONNECTED, "sandboxID": sandbox_id})
@@ -192,7 +196,10 @@ def test_create_gen2_sandbox_translates_source_and_settings_without_widening_sco
     assert metadata["fc.sandbox.identity.name"] == "workload"
     assert json.loads(metadata["fc.sandbox.identity.role.policy"]) == {"Version": "1"}
     assert json.loads(metadata["fc.sandbox.identity.role.domains"]) == ["oss.example"]
-    headers = data.pop("network")["rules"]["files.example:8443"][0]["transform"]["headers"]
+    sent_rules = data.pop("network")["rules"]
+    for host, expected in (("example.org", "true"), ("[2001:db8::1]:443", "false")):
+        assert sent_rules[host][0]["transform"]["headers"]["fc.sandbox.network.tls-skip-verify"] == expected
+    headers = sent_rules["files.example:8443"][0]["transform"]["headers"]
     assert headers["X-Trace"] == "abc" and headers["fc.sandbox.network.tls-skip-verify"] == "false"
     assert json.loads(headers["fc.sandbox.network.header-value-replacements"]) == replacements
     assert data == {"templateID": "gen2-work-id", "secure": True, "volumeMounts": volume,
@@ -223,6 +230,9 @@ def test_ordinary_template_names_reach_the_team_gateway(wire, monkeypatch, async
     replies = []
     def read(action, **kwargs):
         assert action == "ListTemplates" and kwargs["query"]["teamID"] == TEAM
+        if kwargs["query"]["prefix"] == "abx_" + name + "_":
+            return 200, {}, {"code": "200", "templates": []}
+        assert kwargs["query"]["prefix"] == name
         return 200, {}, {"code": "200", **replies.pop(0)}
     async def read_async(*args, **kwargs):
         return read(*args, **kwargs)
@@ -241,7 +251,7 @@ def test_ordinary_template_names_reach_the_team_gateway(wire, monkeypatch, async
         assert run(name).sandbox_id == "owned"
         assert json.loads(wire.sent[-1].content)["templateID"] == name
     replies.append({"templates": [row, {**row, "templateID": "duplicate"}]})
-    with pytest.raises(ValueError, match="exactly one"):
+    with pytest.raises(ValueError, match="multiple templates"):
         run(name)
     assert len(wire.sent) == 5 and not replies
 
@@ -267,6 +277,11 @@ def test_current_l4_uses_team_key_and_validates_returned_endpoint(wire, asynchro
         wire.add(200, {**endpoint, key: wrong})
         with pytest.raises(CloudResponseContractError, match=key):
             resolve(handle.allocate_l4_endpoint(internal_port=5900))
+    wire.add(400, {"code": "InvalidPort"}, **{"x-request-id": "rejected"})
+    with pytest.raises(CloudApiError) as rejected:
+        resolve(handle.allocate_l4_endpoint(internal_port=49983, protocol=""))
+    assert rejected.value.request_id == "rejected"
+    assert json.loads(wire.sent[-1].content) == {"internalPort": 49983, "protocol": ""}
     wire.add(403, {"code": "Forbidden", "message": "missing allocation permission"})
     with pytest.raises(CloudApiError) as error:
         resolve(resource.allocate_l4_endpoint("owned", team_id=TEAM, internal_port=5900))
@@ -505,9 +520,9 @@ def test_sandbox_gateway_preserves_independent_selectors_options_and_receipts(wi
         return asyncio.run(value) if use_async else value
 
     uuid = "77121e9d-88d4-4bae-aef4-6d6ec715262e"
-    for field, selector in (("snapshot_id", uuid), ("snapshot_name", "Team/name:tag"),
+    for field, selector in (("snapshot_id", uuid), ("snapshot_id", "opaque-id"), ("snapshot_name", "Team/name:tag"),
                             ("template_id", uuid), ("template_id", "looks/qualified"),
-                            ("template_name", "ordinary:tag")):
+                            ("template_name", "ordinary:tag"), ("template_id", ""), ("template_name", "")):
         wire.add(201, CONNECTED, **{"x-request-id": "create-id"})
         created = run(resource.create(team_id=TEAM, **{field: selector}, timeout=0))
         args_sent(wire.sent[-1], method="POST", path="/sandboxes",
@@ -811,3 +826,12 @@ def test_opaque_control_id_is_not_used_to_synthesize_dns(wire, asynchronous):
         linked.get_host(8080)
     with pytest.raises(ValueError, match="sandbox_id"):
         sandbox(connection=linked.result, envd_url="https://trusted.example.test", envd_version="0.5.2")
+
+    wire.add(201, {"sandboxID": oid, "teamID": TEAM}, **{"x-request-id": "created"})
+    with pytest.raises(CloudResponseContractError) as caught:
+        take(sandbox.create("base", team_id=TEAM))
+    error = caught.value
+    assert (error.sandbox_id, error.request_id, error.status_code) == (oid, "created", 201)
+    wire.add(204)
+    take(sandbox.kill(error.sandbox_id, team_id=TEAM))
+    assert wire.sent[-1].url.raw_path == b"/sandboxes/instance.with%2Fslash"

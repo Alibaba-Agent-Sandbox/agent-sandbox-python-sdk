@@ -2,8 +2,6 @@
 
 from __future__ import annotations
 
-import hashlib
-import json
 from dataclasses import replace
 from decimal import Decimal
 from types import MappingProxyType
@@ -19,7 +17,6 @@ from ._transport import PreviewUnsupportedError
 _ACTIONS = {
     "GetTeamQuota": "DescribeQuota", "UpdateTeamQuota": "UpdateQuota", "DeleteTeamQuota": "DeleteQuota",
 }
-_MAX_PAGE_NUMBER = 10_000
 _NUMBERED = {"ListTeams": "teams", "ListApiKeys": "apiKeys"}
 _KEY_WRITES_BY_ID = {"UpdateApiKey", "ResetApiKey", "DeleteApiKey"}
 # These are wire spellings. Only use them for declared properties of the corresponding object.
@@ -50,41 +47,24 @@ def _storage_input(values, key, aliases):
         values[key] = _private_fields(values[key], aliases)
 
 
-def _page_scope(action, options, size, endpoint):
-    # Reconstruct the original query signature only when reading a previously issued cursor.
-    filters = {key: value for key, value in options["query"].items() if key not in ("nextToken", "maxResults", "pageNumber")}
-    if "qos" in filters:
-        # Preserve scoped cursors issued with the regional spelling of this filter.
-        filters["plan"] = filters.pop("qos")
-    query = json.dumps([str(endpoint), action, options["path"], filters, size],
-                       ensure_ascii=True, sort_keys=True, separators=(",", ":"))
-    return "preview-page." + hashlib.sha256(query.encode("ascii")).hexdigest() + "."
-
-
-def _numbered_page(action, options, values, endpoint):
-    size = values.pop("maxResults", None)
-    if size is not None and not 1 <= size <= 100:
-        raise PreviewUnsupportedError(action, "the current service accepts max_results from 1 through 100")
+def _numbered_page(action, values):
+    if "maxResults" in values:
+        values["pageSize"] = values.pop("maxResults")
     token = values.pop("nextToken", None)
     if token is not None and "pageNumber" in values:
         raise ValueError("supply only one of page_number and next_token")
-    number = values.pop("pageNumber", 1)
     if token is not None:
-        scoped = token.startswith("preview-page.")
-        suffix = token.removeprefix(_page_scope(action, options, size, endpoint)) if scoped else token
-        if not (1 <= len(suffix) <= 5 and suffix.isascii() and suffix.isdecimal() and suffix[0] != "0"):
-            raise PreviewUnsupportedError(action, "next_token must be a page number or a cursor from the same preview query")
-        number = int(suffix)
-        minimum = 2 if scoped else 1
-        if not minimum <= number <= _MAX_PAGE_NUMBER:
-            raise PreviewUnsupportedError(action, "the page number is outside the current service range")
-    if number is not None:
+        try:
+            number = int(token)
+        except ValueError:
+            raise PreviewUnsupportedError(action, "next_token must be a decimal page number") from None
+        if str(number) != token or not -(2**31) <= number < 2**31:
+            raise PreviewUnsupportedError(action, "next_token must be a decimal int32 page number")
         values["pageNumber"] = number
-    if size is not None:
-        values["pageSize"] = size
+    values.setdefault("pageNumber", 1)
 
 
-def _request_options(action, options, endpoint):
+def _request_options(action, options):
     if OPERATIONS[action].get("api_version"):
         return action, options
     native = _ACTIONS.get(action, action)
@@ -96,8 +76,6 @@ def _request_options(action, options, endpoint):
     values = {**options["path"], **options["query"]}
     if supplied_body is not UNSET:
         values.update(supplied_body)
-    if action == "CreateSnapshot" and values.keys() & {"clientToken", "snapshotRetention"}:
-        raise PreviewUnsupportedError(action, "the current snapshot API has no client_token or snapshot_retention")
     if "name" in values:
         private = next((spelling for resource, spelling in (("Team", "teamName"), ("ApiKey", "apiKeyName"),
                        ("Volume", "volumeName")) if resource in action), "name")
@@ -106,6 +84,9 @@ def _request_options(action, options, endpoint):
         values["tagValue"] = values.pop("teamId")
         if "memorySize" in values:
             size = values.pop("memorySize")
+            # -1 GB is the wire sentinel for removing a quota.
+            if size == -1024:
+                raise PreviewUnsupportedError(action, "memory_size=-1024 would be sent as the unlimited marker -1")
             if size != -1 and size % 1024:
                 raise PreviewUnsupportedError(action, "memory_size must be expressible in whole GB (1024 MB each)")
             values["memoryGB"] = -1 if size == -1 else size // 1024
@@ -124,7 +105,7 @@ def _request_options(action, options, endpoint):
                                   for tag in values["resourceTags"]]
 
     if action in _NUMBERED:
-        _numbered_page(action, options, values, endpoint)
+        _numbered_page(action, values)
     elif "items" in OPERATIONS[action]:
         if values.get("nextToken", UNSET) is None:
             del values["nextToken"]
@@ -254,23 +235,23 @@ def _finish(action, options, native, request, response):
         counters = {key: payload.get(key) for key in ("pageNumber", "pageSize", "total")}
         number, size, total = counters.values()
         items = data.get(_NUMBERED[action])
+        requested = request["query"]["pageNumber"]
         if (not all(type(x) is int for x in (number, size, total))
-                or number != request["query"].get("pageNumber", 1)
-                or size != request["query"].get("pageSize", size)
+                or number <= 0 or (requested > 0 and number != requested)
                 or size <= 0 or total < 0 or not isinstance(items, list)
                 or len(items) > max(0, min(size, total - (number - 1) * size))):
             raise CloudResponseContractError("$.pagination", metadata)
         metadata = replace(metadata, envelope_fields=MappingProxyType({**receipt, **counters}))
         data["maxResults"] = size
         data.pop("nextToken", None)
-        if number * size < total and number < _MAX_PAGE_NUMBER:
+        if number * size < total:
             data["nextToken"] = str(number + 1)
     return preview_model(getattr(models, response_type), data, metadata)
 
 
 def call(cls, action, options):
     transport = cls._client._transport
-    native, request = _request_options(action, options, getattr(transport, "_endpoint", ""))
+    native, request = _request_options(action, options)
     if action in _KEY_WRITES_BY_ID and "teamId" in options["path"]:
         _check_key_read(options, transport.request("DescribeApiKey", **_key_read_options(options)))
     response = transport.request(native, **request)
@@ -279,7 +260,7 @@ def call(cls, action, options):
 
 async def call_async(cls, action, options):
     transport = cls._client._transport
-    native, request = _request_options(action, options, getattr(transport, "_endpoint", ""))
+    native, request = _request_options(action, options)
     if action in _KEY_WRITES_BY_ID and "teamId" in options["path"]:
         _check_key_read(options, await transport.request_async("DescribeApiKey", **_key_read_options(options)))
     response = await transport.request_async(native, **request)

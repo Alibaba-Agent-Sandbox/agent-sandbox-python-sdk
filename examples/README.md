@@ -4,6 +4,7 @@
 
 | 任务 | 命令 | 结果 |
 | --- | --- | --- |
+| [从镜像创建模板并运行沙箱](../docs/template-to-sandbox.md) | `python examples/template_to_sandbox.py` | 设置 `SANDBOX_TEAM_ID`、`SANDBOX_TEMPLATE_IMAGE` 并配置 RAM 凭据。等待模板就绪，运行 Python 打印 `42`，释放实例并删除新模板。 |
 | 列出 Team | `python examples/control_inventory.py teams --endpoint sandbox.cn-hangzhou.aliyuncs.com` | 打印可见团队的 ID、名称、套餐（如有）和数量。 |
 | 列出普通模板和 Layer | `python examples/control_inventory.py templates --endpoint sandbox.cn-hangzhou.aliyuncs.com --team-id "$SANDBOX_TEAM_ID"` | 打印模板 ID、名称和类型。 |
 | 查看 Team 配额 | `python examples/control_inventory.py quota --endpoint sandbox.cn-hangzhou.aliyuncs.com --team-id "$SANDBOX_TEAM_ID"` | 打印配额和已用量。该 Team 尚未配置配额时会给出提示。 |

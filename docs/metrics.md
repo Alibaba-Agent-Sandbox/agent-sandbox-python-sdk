@@ -58,8 +58,11 @@
 **调用**
 
 ```python
+from agent_sandbox_sdk import UNSET
+
 result = client.Metrics.get_info(team_id=team_id, metric_names=["cpuUsedCores"], period=60)
-print(len(result.metric_data.results))
+if result.metric_data is not UNSET:
+    print(len(result.metric_data.results))
 print(result.api_metadata.status_code, result.api_metadata.request_id)
 ```
 

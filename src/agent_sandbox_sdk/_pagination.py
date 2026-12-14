@@ -102,9 +102,6 @@ class _PageState(Generic[ItemT, PageT]):
                     self._fail("The service reported more domains without a usable next page")
             self.has_next = False
             self.next_token = None
-            counters = result.api_metadata.envelope_fields
-            if "pageNumber" in counters and counters["pageNumber"] * counters["pageSize"] < counters["total"]:
-                self._fail(f"The service page limit ({counters['pageNumber']}) was reached before all results were read")
         else:
             if token in self._seen:
                 self._fail("The service returned a previously used cursor")

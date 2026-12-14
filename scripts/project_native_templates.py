@@ -124,13 +124,9 @@ def preview_extensions(document):
     registry["networkConfig"] = ref("CreateTemplateBuildNetworkConfig")
     additions["TemplateCopyRegistryConfig"] = {"type": "object", "properties": registry,
                                                "additionalProperties": False}
-    # The regional catalog lists these values in the field descriptions. Expose
-    # the SDK's qos spelling and leave returned strings open to future values.
-    team_levels = ["eco", "std", "pro", "ent"]
+    # Use the regional plan type and let the service decide available tiers.
     for name in ("CreateTeamInput", "UpdateTeamInput", "PublicUpdateTemplateInput", "E2BTeam"):
         qos = fields(name, "plan")["plan"]
-        if name != "E2BTeam":
-            qos["enum"] = team_levels[:3] if name == "PublicUpdateTemplateInput" else team_levels
         additions[name] = {"properties": {"qos": qos}}
     additions["ApiKey"] = {"properties": {"teamQos": fields("ApiKey", "teamPlan")["teamPlan"]}}
     additions["E2BVolume"] = {"properties": {"userId": fields("E2BVolume", "userID")["userID"]}}
@@ -164,24 +160,20 @@ def preview_extensions(document):
     for action, key in (("ListTemplates", "prefix"), ("ListTeams", "plan")):
         params = document["apis"][action]["parameters"]
         field = next(p for p in params if p["in"] == "query" and p["name"] == key)
-        if key == "plan":
-            queries[action] = {"qos": {**shape(field["schema"]), "enum": team_levels}}
-        else:
-            queries[action] = {key: shape(field["schema"])}
-    # The production query descriptions specify the inclusive numeric bounds.
+        queries[action] = {"qos" if key == "plan" else key: shape(field["schema"])}
     for action in ("ListTeams", "ListApiKeys"):
         parameter = next(p for p in document["apis"][action]["parameters"] if p["name"] == "pageNumber")
-        queries.setdefault(action, {})["pageNumber"] = {**shape(parameter["schema"]), "minimum": 1, "maximum": 10000}
+        queries.setdefault(action, {})["pageNumber"] = shape(parameter["schema"])
     # Real Team and Key responses can include a timestamp string in addition to the catalog fields.
     for name in ("E2BTeam", "ApiKey"):
         additions[name]["properties"]["lastModifiedTime"] = {"type": "string"}
     # The public API expresses memory in MB. The native quota is an int32 in GB,
     # while measured usage can be a fractional GB.
-    memory = {"type": "integer", "format": "int64", "minimum": -1}
+    memory = {"type": "integer", "format": "int64"}
     additions["Quota"] = {"properties": {"memorySize": memory}}
-    additions["QuotaUsage"] = {"properties": {"memorySize": {"type": "number", "minimum": 0}}}
-    allocation = {**shape(document["components"]["schemas"]["Quota"]["properties"]["cpuCores"]), "minimum": -1}
-    usage = {**shape(document["components"]["schemas"]["QuotaUsage"]["properties"]["cpuCores"]), "minimum": 0}
+    additions["QuotaUsage"] = {"properties": {"memorySize": {"type": "number"}}}
+    allocation = shape(document["components"]["schemas"]["Quota"]["properties"]["cpuCores"])
+    usage = shape(document["components"]["schemas"]["QuotaUsage"]["properties"]["cpuCores"])
     additions["Quota"]["properties"]["cpu"] = allocation
     additions["QuotaUsage"]["properties"]["cpu"] = usage
     limits = {"memorySize": memory}

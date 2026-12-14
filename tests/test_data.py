@@ -13,6 +13,7 @@ from dataclasses import replace
 from email import policy
 from email.parser import BytesParser
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from io import BytesIO
 from pathlib import Path
 from urllib.parse import parse_qs, urlsplit
 
@@ -147,10 +148,16 @@ class _EnvdFixture(BaseHTTPRequestHandler):
                 message = BytesParser(policy=policy.default).parsebytes(
                     f"Content-Type: {mime_type}\r\n\r\n".encode() + body
                 )
-                entries = [(part.get_filename(), part.get_payload(decode=True)) for part in message.iter_parts()]
+                # envd takes the single-file path from the query when present.
+                path = parse_qs(url.query).get("path")
+                entries = [(path[0] if path else part.get_filename(), part.get_payload(decode=True))
+                           for part in message.iter_parts()]
             else:
                 assert mime_type == "application/octet-stream"
                 entries = [(parse_qs(url.query)["path"][0], body)]
+            if any(path == getattr(self.server, "denied_path", None) for path, _ in entries):
+                self._reply({"message": "file denied"}, status=400)
+                return
             self.server.files.update(entries)
             self._reply([{"name": Path(path).name, "path": path, "type": "file"} for path, _ in entries])
         else:
@@ -241,6 +248,56 @@ def test_local_upload_multipart_batch_and_download_stream(envd, tmp_path):
     with pytest.raises(TemplateException):
         sb.files.write("/work/new", b"no", metadata={"k": "v"})
     assert len(envd.calls) == calls
+
+
+@pytest.mark.parametrize("cls", [Sandbox, AsyncSandbox], ids=["sync", "async"])
+@pytest.mark.parametrize(("version", "octet"), [("0.5.2", True), ("0.6.1", None), ("0.6.2", False)])
+def test_multipart_batch_preserves_paths_and_literal_percent_names(envd, cls, version, octet):
+    files = _handle(cls, envd.url, version=version).files
+    native = type(files).write_files.__get__(files)
+    assert inspect.signature(files.write_files) == inspect.signature(native)
+    assert inspect.iscoroutinefunction(files.write_files) == inspect.iscoroutinefunction(native)
+    paths = ['/a"b', '/a%22b', '/a\tb', '/a%09b', '/a\rb', '/a\nb', '/a\\b', '/normal']
+    expected = {path: bytes([i, 255]) for i, path in enumerate(paths)}
+    items = [{"path": path, "data": data} for path, data in expected.items()]
+    metadata = {"kind": "batch"} if version == "0.6.2" else None
+    rows = asyncio.run(_call(files.write_files, items, "guest", 3, False, octet, metadata))
+    assert [entry.path for entry in rows] == paths
+    assert envd.files == expected
+    assert len(envd.calls) == len(paths)
+    for path, (url, headers) in zip(paths, envd.calls):
+        assert parse_qs(urlsplit(url).query) == {"path": [path], "username": ["guest"]}
+        assert httpx.Headers(headers)["Content-Type"].startswith("multipart/form-data")
+        if metadata:
+            assert httpx.Headers(headers)["X-Metadata-kind"] == "batch"
+
+
+@pytest.mark.parametrize("cls", [Sandbox, AsyncSandbox], ids=["sync", "async"])
+def test_batch_paths_keep_native_transport_and_errors(envd, cls):
+    files = _handle(cls, envd.url).files
+    entries = [{"path": r"/a\b", "data": "text"}, {"path": "/a%22b", "data": b"bytes"}]
+    asyncio.run(_call(files.write_files, files=entries))
+    assert len(envd.calls) == 1 and "path" not in parse_qs(urlsplit(envd.calls[0][0]).query)
+    entries[0] = {"path": '/a"b', "data": BytesIO(b"stream")}
+    with pytest.raises(TemplateException):
+        asyncio.run(_call(files.write_files, entries, metadata={"kind": "blocked"}))
+    assert len(envd.calls) == 1
+    rows = asyncio.run(_call(files.write_files, files=entries))
+    assert [entry.path for entry in rows] == ['/a"b', '/a%22b']
+    assert len(envd.calls) == 3
+    assert all(httpx.Headers(headers)["Content-Type"] == "application/octet-stream" for _, headers in envd.calls[1:])
+    assert envd.files == {r"/a\b": b"text", '/a"b': b"stream", "/a%22b": b"bytes"}
+
+
+@pytest.mark.parametrize("cls", [Sandbox, AsyncSandbox], ids=["sync", "async"])
+def test_split_multipart_stops_on_server_error(envd, cls):
+    files = _handle(cls, envd.url).files
+    envd.denied_path = '/a"b'
+    items = [{"path": path, "data": path} for path in ("/first", envd.denied_path, "/third")]
+    with pytest.raises(SandboxException, match="file denied"):
+        asyncio.run(_call(files.write_files, items, use_octet_stream=False))
+    assert envd.files == {"/first": b"/first"}
+    assert len(envd.calls) == 2
 
 
 def test_async_files_and_native_process(envd, tmp_path):
@@ -418,6 +475,16 @@ def test_explicit_regional_envd_and_file_origins_match_the_receipt(cls):
                  envd_url="https://custom.example.test", envd_direct_url=current)
     assert local.envd_api_url == "https://custom.example.test"
     assert local.download_url("/file").startswith(current + "/files?")
+    with pytest.raises(DataConnectionUnavailable):
+        _ = local.with_options(sandbox_url="").envd_api_url
+    regional = getattr(AgentSandbox(endpoint="sandbox.cn-hangzhou.aliyuncs.com"), cls.__name__)
+    bound = regional(connection=result, envd_version="0.6.1",
+                     envd_url="https://custom.example.test", envd_direct_url=current)
+    reset = bound.with_options(sandbox_url="")
+    expected = "https://49983-test-instance.cn-hangzhou.e2b.fc.aliyuncs.com"
+    assert reset.envd_api_url == reset.envd_direct_url == expected
+    assert reset.download_url("/file").startswith(expected + "/files?")
+    assert bound.envd_api_url == "https://custom.example.test" and bound.envd_direct_url == current
     sparse = replace(result, sandbox=replace(result.sandbox, domain=UNSET))
     with pytest.raises(ValueError, match="different region"):
         bind(connection=sparse, envd_version="0.6.1", envd_url=current, envd_direct_url=foreign)

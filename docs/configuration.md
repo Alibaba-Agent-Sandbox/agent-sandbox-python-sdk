@@ -20,6 +20,12 @@
 
 一次调用可临时覆盖客户端的选项。分页和已连接实例也可沿用临时设置。[设置客户端默认值和单次覆盖](client-options.md#设置客户端默认值和单次覆盖)
 
+## 参数校验和数据更新
+
+服务决定套餐、配额、每页条数和构建指令等业务取值是否可用。SDK 会传递接口能表达的值。服务拒绝时可读取错误码和请求 ID。缺少路径参数、字段类型无法编码或同一请求给出冲突的来源时，SDK 会在发送前报错。
+
+每次查询都向服务取数。要复用之前的结果，可在应用中自行保存。客户端会保留你提供的配置，已连接的实例会使用本次连接返回的访问令牌。需要获取新令牌时，按实例 ID 重新连接。
+
 ## 配置 RAM 凭据
 
 SDK 使用运行程序的 RAM 用户或角色。若用临时 STS 凭据，在导入 SDK 前设置 `ALIBABA_CLOUD_ACCESS_KEY_ID`、`ALIBABA_CLOUD_ACCESS_KEY_SECRET` 和 `ALIBABA_CLOUD_SECURITY_TOKEN`。使用实例角色时可直接使用默认凭据链。[阿里云 Python 凭据配置](https://help.aliyun.com/zh/sdk/developer-reference/v2-manage-python-access-credentials)
@@ -59,8 +65,9 @@ SDK 使用运行程序的 RAM 用户或角色。若用临时 STS 凭据，在导
 | `Quota.get_info` | `sandbox:DescribeQuota` | `*` |
 | `Quota.list` | `sandbox:ListQuota` | `*` |
 | `Quota.update` | `sandbox:UpdateQuota` | `*` |
-| `Sandbox.list` 按普通云模板名或资源标签筛选 | 使用地域 POP 的实例列表读取权限。官方控制台权限表列为 `sandbox:ListSandboxesInner` | 官方控制台列出的 Team 范围为 `acs:sandbox:<region>:<account-id>:teams/<team-id>/templates/*/*` |
-| `Sandbox.list` 按多规格模板的公开名查找当前成员 | `sandbox:ListTemplates`，读取成员详情时还需 `sandbox:GetTemplate` | 两个模板操作的授权资源均为 `*` |
+| `Sandbox.list` 按云模板名、普通模板 ID 或非空资源标签筛选（无元数据条件） | 使用地域 POP 的实例列表读取权限。官方控制台权限表列为 `sandbox:ListSandboxesInner` | 官方控制台列出的 Team 范围为 `acs:sandbox:<region>:<account-id>:teams/<team-id>/templates/*/*` |
+| `Sandbox.list` 按模板 ID 识别模板 | `sandbox:GetTemplate`。多规格模板有两档及以上时还需 `sandbox:ListTemplates` | `*` |
+| `Sandbox.list` 按公开名查找多规格模板成员，或同时按模板名称和非空实例元数据筛选 | `sandbox:ListTemplates`、`sandbox:GetTemplate` | `*` |
 | `Snapshot.create` | `sandbox:CreateSnapshot` | `*` |
 | `Snapshot.delete` | `sandbox:DeleteSnapshot` | `*` |
 | `Snapshot.get_info` | `sandbox:GetSnapshot` | `*` |
@@ -83,7 +90,7 @@ SDK 使用运行程序的 RAM 用户或角色。若用临时 STS 凭据，在导
 
 将 Team ARN 中的地域和账号替换为实际值。[阿里云 Sandbox 操作授权定义](https://api.aliyun.com/product/Sandbox)
 
-按普通模板名或资源标签筛选时，SDK 向所选地域发送 RAM 签名的 `ListSandboxes`。请在 RAM 控制台为运行程序的用户或角色授予实例列表读取权限。上表的 Action 和 ARN 来自阿里云的控制台授权说明。该版公开 POP 目录未单列此调用的授权条款。[实例列表的 RAM 授权](https://help.aliyun.com/en/agent-sandbox/authorize-ram-users-to-access-the-console)
+未指定非空元数据时，按普通模板 ID、模板名或非空资源标签筛选，SDK 向所选地域发送 RAM 签名的 `ListSandboxes`。请在 RAM 控制台为运行程序的用户或角色授予实例列表读取权限。上表的 Action 和 ARN 来自阿里云的控制台授权说明。该版公开 POP 目录未单列此调用的授权条款。[实例列表的 RAM 授权](https://help.aliyun.com/en/agent-sandbox/authorize-ram-users-to-access-the-console)
 
 ## 配置 Team API Key
 
@@ -97,8 +104,18 @@ SDK 使用运行程序的 RAM 用户或角色。若用临时 STS 凭据，在导
 | 按标签列模板与卷、管理多规格模板 `Template.list`、查看卷配置 `Volume.list` | RAM，所需模板或卷 Action 及范围见上表 |
 | 调用 Team、Quota、API Key 管理、域名或资源组方法 | 有相应 Action 权限的 RAM 用户或角色，见上表 |
 
+创建、查询详情、更新、暂停、重连、释放实例，以及分配 TCP 端点和追加挂载都使用所属 Team 的 API Key。按模板 ID 启动并省略规格时，无须读取模板。指定规格时还需[模板读取权限](template.md#ram-权限)。
 
-不带模板名和资源标签的 `Sandbox.list`、`Sandbox.create`、`get_info`、`update`、`pause`、`connect`、`kill`、`allocate_l4_endpoint` 和 `append_mounts` 使用所选 Team 的 API Key。同时按模板名和非空实例元数据查询时，SDK 用 RAM 确认模板后也用该 Team 的 API Key 读取实例。已有 Key 时，把它的明文和对应的 Team ID 一起交给客户端。Team ID 可以从 `client.Team.list()` 的结果取得，Key 明文由 Team 管理员提供，或来自创建时保存的结果。
+[查询实例列表](sandbox.md#sandboxlist)时，根据筛选条件准备凭据。
+
+| `Sandbox.list` 的筛选条件 | 所需凭据 |
+| --- | --- |
+| 不按模板或资源标签筛选，如只指定实例状态 | Team Key |
+| 普通模板 ID、模板名称或非空资源标签，且没有非空的 `metadata` | RAM 签名查询实例。按 ID 查询还需读取模板详情 |
+| 受管多规格模板的成员 ID，不带非空资源标签 | RAM 核对各档模板，Team Key 读取实例列表 |
+| 非空 `metadata` | Team Key 读取实例列表。若同时按模板筛选，还需 RAM 确认模板。非空的实例元数据与非空的资源标签不能同时筛选 |
+
+将已有 Key 的明文和所属 Team ID 一起传给客户端。Team ID 可向管理员索取或通过 [Team 列表](team.md#查询云资源)取得。Key 由 Team 管理员提供，也可使用创建时安全保存的值。
 
 ```python
 import os
@@ -114,11 +131,11 @@ client = AgentSandbox(
 
 `api_key_team_id` 填这把 Key 所属的 Team ID。通过显式 Key 创建实例时，`sb.team_id` 是你填写的值。
 
-首次用 RAM 凭据查找 Key 时，需要 `sandbox:ListApiKeys` 和 `sandbox:DescribeApiKey` 权限。若 Team 里只有一把已启用、未过期且可读取完整值的 Key，SDK 会使用它。若没有可用 Key、存在多把有效 Key 或只能读取掩码，请直接配置要使用的 Key。
+只配置 RAM 凭据时，每次需要 Team Key，SDK 都会调用 `sandbox:ListApiKeys` 查找目标 Team 已启用且未过期的 Key。若只有一把，SDK 再调用 `sandbox:DescribeApiKey` 获取当前明文。若有多把有效 Key，或详情只返回掩码，请显式配置要使用的 Key 明文和 Team ID。
 
-如果希望 Team 没有可用 Key 时自动创建，可设置 `create_api_key_if_missing=True`，并授予 `sandbox:CreateApiKey` 权限。创建的是长期 Key。多个进程共用一个 Team 时，可以预先配置同一把 Key，避免重复创建。
+若希望在没有有效 Key 时自动创建长期 Key，请设置 `create_api_key_if_missing=True` 并授予 `sandbox:CreateApiKey` 权限。此选项与显式 Key 互斥。创建回执中的明文只用于本次调用。SDK 不缓存自动获取的 Key ID 或明文，之后仍需上述两项查询权限。
 
-同一个客户端再次使用自己创建的 Key 时，按该 Key 的 ID 查询详情，只需要 `sandbox:DescribeApiKey` 权限。新客户端会重新查找。Key 失效、停用或已轮换时，请提供可用的 Key。
+同一客户端对同一 Team 最多发送一次自动创建请求。若创建结果不明，请先在控制台核对。多个进程共用一个 Team 时，可以预先配置同一把 Key，避免重复创建。
 
 更新、重置或删除 Key 时，只提供 Key ID 即可直接调用相应写操作。另传 `team_id` 时，SDK 先调用 `DescribeApiKey` 核对归属，核对成功后再提交写请求。删除前先用 `client.ApiKey.update(key_id, status="inactive")` 停用，再调用 `client.ApiKey.delete(key_id)`。直接删除活动 Key 会收到 `InvalidApiKeyStatus`。[Key 的调用与返回](api-key.md#apikey)
 

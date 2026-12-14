@@ -56,7 +56,7 @@ finally:
 | `template_id` | `str` | 非必填 | 已就绪模板的 ID。按 ID 选规格需 `sandbox:GetTemplate`。用默认档 ID 启动默认档只查该 ID。需要查其他档时还需 `sandbox:ListTemplates`。省略规格时直接按填写的 ID 启动 |
 | `team_id` | `str` | 必填 | Team ID |
 | `template_name` | `str` | 非必填 | 普通模板名称或 `名称:构建标签`。按受管多规格模板的公开名称选档需要模板列表权限。按名指定规格且列表缺少 CPU 或内存时还需读取详情 |
-| `snapshot_id` | `str` | 非必填 | 快照 UUID，由当前 Team 的实例服务解析 |
+| `snapshot_id` | `str` | 非必填 | 快照 ID，按原值提交，由当前 Team 的实例服务解析 |
 | `snapshot_name` | `str` | 非必填 | 使用 `TeamName/name[:tag]` 选择快照 |
 | `cpu` | `int` 或 `float` | 非必填 | 本次实例的 vCPU 核数，正整数或表示整核的浮点数。与 `memory_size` 同时填写或同时省略，只填一项会抛出 `ValueError` |
 | `memory_size` | `int` | 非必填 | 本次实例的内存（MB），1 至 2,147,483,647。与 `cpu` 同时填写时须匹配模板的同一档。按快照创建时两项都应省略 |
@@ -67,13 +67,13 @@ finally:
 | `metadata` | `dict[str, str]` | 非必填 | 字符串键值对。可传现网的 `fc.sandbox.storage.*` 挂载配置、`fc.sandbox.auth.role`、`layerTemplateMounts` 及调用方的 `abx:profile-*` 值 |
 | `mcp` | `dict[str, Any]` | 非必填 | 传入 MCP 服务配置的 JSON 对象，保留键名、嵌套值和显式空对象。MCP 网关进程与访问令牌由所选模板或应用准备。 |
 | `secure` | `bool` | 非必填 | 是否要求 envd 实例令牌，默认 `True`。业务端口访问由网络策略控制 |
-| `layer_template_mounts` | `list[LayerTemplateMountOptions]` | 非必填 | 每项填写实例内的 `mount_dir` 和 `layer_templates=[{"layer_template_id": layer_id}]` |
+| `layer_template_mounts` | `list[LayerTemplateMountOptions]` | 非必填 | 每项填写实例内的 `mount_dir` 和 `layer_templates=[{"layer_template_id": layer_id}]`。同时传入 `metadata["layerTemplateMounts"]` 时，以结构化参数为准 |
 | `env_vars` | `dict[str, str]` | 非必填 | 实例环境变量 |
 | `network` | `SandboxNetworkCreateConfig` | 非必填 | `allow_public_traffic=False` 可禁止匿名访问业务端口。杭州实测，只传 `https_ports` 时创建返回 400，同时明确填写 `allow_internet_access` 和 `allow_public_traffic` 后创建返回 201。SDK 按原值提交，实际转发协议取决于部署 |
 | `iam` | `SandboxIdentityConfig` | 非必填 | 工作负载身份。可提交具名 `tokens`，也可通过 `managed_identity` 配置托管身份 |
 | `ingress_vpc_config` | `VpcConfig` | 非必填 | 入站 VPC、交换机和安全组，须先开通入站 VPC |
 | `egress_vpc_config` | `VpcConfig` | 非必填 | 同地域的出口 VPC、交换机和安全组 |
-| `volume_mounts` | `list[SandboxVolumeMountOptions]` | 非必填 | 从模板创建时按卷名和实例内的绝对路径挂载。规范化后各挂载位置必须不同，不能取 `/`、`/bin`、`/opt`、`/var`、`/dev`，也不能含以点开头的目录名 |
+| `volume_mounts` | `list[SandboxVolumeMountOptions]` | 非必填 | 从模板创建时按卷名和实例内的绝对路径挂载。SDK 原样提交路径，由服务判断能否挂载到该位置 |
 | `sandbox_id` | `str` | 非必填 | 使用获准的自定义实例 ID |
 | `request_timeout` | `float / None` | 非必填 | 本次请求的超时秒数 |
 | `api_headers` | `dict[str, str] / None` | 非必填 | 附加请求头 |
@@ -94,16 +94,17 @@ finally:
 | `HeaderValueReplacementOptions` | `placeholder*: str`、`value*: str` |
 | `SandboxIdentityConfig` | `managed_identity: ManagedIdentityConfig`、`tokens: dict[str, SandboxIamTokenOptions]` |
 | `SandboxIamTokenOptions` | `audience*: str`、`token_type*: str`。按所需令牌名称填写，例如 `{"work": {"audience": "service.example", "token_type": "JWT-SVID"}}`。 |
-| `ManagedIdentityConfig` | `name*: str`、`session_policy: dict[str, Any]`、`role_domains: list[str]`、`fail_strategy: 'block' / 'allow'`、`oauth: OAuthConfig` |
-| `OAuthConfig` | `m2m: list[OAuthProviderOptions]`、`user_federation: list[OAuthProviderOptions]`、`jwt: str`、`user_id: str`、`authorization_state: str`、`callback_url: str` |
-| `OAuthProviderOptions` | `provider*: str`。仅 `m2m` 可另外填写 `scopes: list[str]`、`custom_parameters: dict[str, Any]`。在 `user_federation` 中只填 `provider`。 |
+| `ManagedIdentityConfig` | `name*: str`、`session_policy: dict[str, Any]`、`role_domains: list[str]`、`fail_strategy: str`、`oauth: OAuthConfig` |
+| `OAuthConfig` | `m2m: list[OAuthProviderOptions]`、`user_federation: list[OAuthFederationProviderOptions]`、`jwt: str`、`user_id: str`、`authorization_state: str`、`callback_url: str` |
+| `OAuthProviderOptions` | `provider*: str`、`scopes: list[str]`、`custom_parameters: dict[str, Any]` |
+| `OAuthFederationProviderOptions` | `provider*: str`，对应目标请求头中引用的提供商名称。 |
 | `VpcConfig` | `vpc_id: str`、`security_group_id: str`、`v_switch_ids: list[str]` |
 | `SandboxVolumeMountOptions` | `name*: str`、`path*: str` |
 
 
 应用 OAuth 的 `m2m` 按提供商配置，可传 `scopes` 和 `custom_parameters`。用户委托的 `user_federation` 按提供商名称引用，在访问目标的 `network.rules` 请求头里填写 `${fc.sandbox.identity.oauth.userFederation:提供商名}`。按用户标识配置时在 `user_id` 和 `jwt` 中选一项。授权回调同时提供 `authorization_state` 和 `callback_url`。
 
-可在 `network["rules"]` 提交服务身份规则 `@fc.sandbox.identity`，并保留规则里的原始请求头名称。指定 `tls_skip_verify` 时，主机键须带端口，如 `example.com:443`。
+可在 `network["rules"]` 提交服务身份规则 `@fc.sandbox.identity`，并保留规则里的原始请求头名称。设置 `tls_skip_verify` 时，SDK 原样提交主机键，如 `example.com` 或 `example.com:443`。
 
 **出参**　同步返回 `Sandbox`，异步返回 `AsyncSandbox`。
 
@@ -142,7 +143,7 @@ finally:
 | `s.sandbox_id` | `str` | 必返 | 实例 ID。 |
 | `s.state` | `str` | 可缺 | 实例状态。 |
 | `s.team_id` | `str` | 可缺 | 实例所属的 Team ID。 |
-| `s.template_id` | `str` | 可缺 | 从多规格模板直接启动且来源已确认时返回默认档 ID。其他实例沿用服务返回的标识，可能是 `base` 等别名。 |
+| `s.template_id` | `str` | 可缺 | 从多规格模板直接启动且来源已确认时返回默认档 ID。其他实例沿用服务返回的标识，可能是 `base` 等别名。普通模板的回执保留服务返回的空字符串。 |
 | `s.template_name` | `str` | 多规格来源已确认时返回 | 创建模板时填写的公开名称。 |
 | `s.snapshot_id` | `str` | 可缺 | 服务返回的源快照 ID。 |
 | `s.started_at` | `str` | 可缺 | 启动时间。 |
@@ -176,6 +177,8 @@ finally:
 | `s.traffic_access_token` | `str` | 可缺 | 用于受保护业务端口的流量令牌。 |
 | `s.extra_fields` | `dict[str, Any]` | 必返 | 含服务版本 `envdVersion`，也可含 `accountID`、`userID`、`secure`、`clientID`、`alias`、`memoryMB`、`diskSizeMB`。容量原值单位为 MiB。 |
 
+如果创建返回 HTTP 201，但 SDK 无法建立数据连接（例如服务返回的 envd 版本无法解析），捕获 `CloudResponseContractError`。通过 `exc.request_id` 查本次请求 ID，`getattr(exc, "sandbox_id", None)` 取已确认的实例 ID，`getattr(exc, "template_id", None)` 取回包中的模板标识，可能是别名或空字符串。先用实例 ID 调用 `client.Sandbox.get_info` 核对，再决定重连或释放。没有实例 ID 时，先在同一 Team 的实例列表中核对创建时间和自定义元数据，避免重复创建。
+
 实例及嵌套的网络对象也可读取 `api_metadata`（同一次响应）和 `extra_fields`（附加字段）。
 
 **调用**
@@ -201,19 +204,19 @@ print({"sandbox_id": sb.sandbox_id, "template_id": sb.result.sandbox.template_id
 | `template_id` | `str` | 非必填 | 固定规格模板 ID 或多规格模板任一档 ID，返回从该模板直接启动的可见实例。本页为空时仍可有下一页。多规格模板缺少成员 ID 时，取页抛出 `TemplateOperationError`。无法确认某台候选实例的来源时，取页抛出 `PreviewUnsupportedError` |
 | `template_name` | `str` | 非必填 | 精确模板名，区分大小写。与 `template_id` 只选一项。普通云模板名通过 RAM 查询实例记录，模板已删除时仍可能查到历史实例。受管多规格模板也支持公开名。 |
 | `resource_tags` | `list[ResourceTagOptions]` | 非必填 | 按云资源标签筛选。每项传 `tag_key` 和 `tag_value`（均为字符串）。可与状态、模板名或模板 ID 同传。本版无法同时按实例元数据和资源标签筛选。 |
-| `next_token` | `str / None` | 非必填 | 上一页的续页标记，查第一页时省略 |
-| `max_results` | `int` | 非必填 | 服务默认 `20`，范围 1 至 100 |
+| `next_token` | `str / None` | 非必填 | 上一页的续页标记。查第一页时省略，显式空字符串按原值发送 |
+| `max_results` | `int` | 非必填 | 请求的每页条数，省略时 SDK 使用 `20`。可用范围由服务决定 |
 | `metadata` | `dict[str, str]` | 非必填 | 按实例元数据键值筛选。续页沿用相同条件 |
-| `state` | `list[str]` | 非必填 | 实例网关使用服务缺省范围。按云模板名或资源标签查询时默认选择 running、paused。查历史终态请显式传 ["terminated"] |
-| `order` | `'asc' / 'desc'` | 非必填 | 请求的排序方向。杭州服务接受这个字段，实测没有改变结果顺序。 |
+| `state` | `list[str]` | 非必填 | 可用状态由服务决定。省略时实例网关按服务默认范围查询，区域 POP 查询 `running`、`paused`。查历史终态请显式传 `["terminated"]` |
+| `order` | `str` | 非必填 | 请求的排序方向，如 `asc`、`desc`。杭州服务接受这个字段，实测没有改变结果顺序。 |
 | `started_after` | `datetime / str` | 非必填 | 起始时间。可传带时区的时间或 ISO 8601 字符串。未带时区的 `datetime` 按本机时区解释。杭州服务接受这个字段，实测仍返回指定时间以前的记录。 |
 | `request_timeout` | `float / None` | 非必填 | 本次请求的超时秒数 |
 | `api_headers` | `dict[str, str] / None` | 非必填 | 附加请求头 |
 
 
-按普通云模板名或资源标签查询使用 RAM 签名的区域 POP。云端精确名称优先。如果历史物理模板名与后来受管模板的公开名重名，命中的物理模板页只包含该云名称的实例。首个 POP 页为空且可读取模板时，SDK 会查找同名的受管多规格模板，按已确认的物理 ID 汇总成员。若同时指定非空的实例元数据，SDK 会先用 RAM 确认当前 Team 的唯一模板 ID，再用 Team Key 分页。找不到或重名会报错。游标用于同一组筛选条件。
+未指定非空实例元数据时，按普通云模板名或非空资源标签查询使用 RAM 签名的区域 POP。云端精确名称优先。如果历史物理模板名与后来受管模板的公开名重名，命中的物理模板页只包含该云名称的实例。首个 POP 页为空且可读取模板时，SDK 会查找同名的受管多规格模板，按已确认的物理 ID 汇总成员。同时按模板名和非空实例元数据筛选时，SDK 先用 RAM 确认当前 Team 的唯一模板 ID，再用 Team Key 分页。找不到或重名会报错。游标用于同一组筛选条件。
 
-按 `template_id` 查询已删除模板的历史实例时，填写原物理 ID 和 `state=["terminated"]`。模板详情返回 `TemplateNotFound` 且未设置非空 `metadata` 时，SDK 用 RAM 签名按该 ID 查询实例。可用 `pages.last_metadata.request_id` 读取实例列表的请求 ID。仍可读取的多规格模板继续按已确认的成员匹配。
+按 `template_id` 筛选时，SDK 先通过 `sandbox:GetTemplate` 识别多规格模板。对普通模板或返回 `TemplateNotFound` 的历史模板，未指定非空 `metadata` 时，用 RAM 签名直接按原物理 ID 查询实例，无需读取 Team Key。查询历史实例请显式选择 `terminated`。服务可能省略实例元数据。模板读取被拒时返回对应错误。按多规格模板成员 ID 查询时，不带资源标签用 Team Key 读取实例列表，带非空资源标签用 RAM 查询。[按筛选条件选择凭据](configuration.md#配置-team-api-key)
 
 **出参**　同步返回 `CloudPaginator[SandboxInfo, SandboxPage]`，异步返回 `AsyncCloudPaginator[SandboxInfo, SandboxPage]`。
 
@@ -323,7 +326,7 @@ print([{"sandbox_id": s.sandbox_id, "state": s.state} for s in items])
 | `request_timeout` | `float / None` | 非必填 | 本次请求的超时秒数 |
 | `api_headers` | `dict[str, str] / None` | 非必填 | 附加请求头 |
 
-**出参**　`SandboxInfo`。
+**出参**　`SandboxInfo`。例如，实例网关返回 2048 MiB 时，无法精确换算为整数 MB。`info.memory_size` 为 `UNSET`，可用 `info.extra_fields["memoryMB"]` 读取原值。
 
 <a id="sandbox-详情与分页结果"></a>
 <a id="preview-control-sandbox-info"></a>
@@ -440,9 +443,24 @@ print({"response_type": type(info).__name__,
 
 传 `network={"rules": None}` 可请求服务清除规则。给运行中的实例追加挂载请调用 `sb.append_mounts(...)`。
 
-可在 `network["rules"]` 提交服务身份规则 `@fc.sandbox.identity`，并保留规则里的原始请求头名称。指定 `tls_skip_verify` 时，主机键须带端口，如 `example.com:443`。
+可在 `network["rules"]` 提交服务身份规则 `@fc.sandbox.identity`，并保留规则里的原始请求头名称。设置 `tls_skip_verify` 时，SDK 原样提交主机键，如 `example.com` 或 `example.com:443`。
 
-**出参**　`SandboxInfo`。更新成功时，以下实例属性均为 `UNSET`。
+暂停后刚重连时，更新网络可能收到 HTTP 409。请先查看这次请求的错误信息和实例状态，确认实例可用后按需重新提交完整策略。SDK 不自动重发更新。
+
+**出参**　`SandboxInfo`。HTTP 204 表示更新成功，响应没有实例详情。`info.network` 为 `UNSET`，直接访问它的子字段会触发 `AttributeError`。如需读取当前网络设置，另调 [Sandbox.get_info](#sandboxget_info)，先判断详情中的网络对象是否存在。
+
+```python
+from agent_sandbox_sdk import UNSET
+
+detail = client.Sandbox.get_info(sandbox_id, team_id=team_id)
+if detail.network is not UNSET:
+    print(detail.network.https_ports)
+    proxy = detail.network.egress_proxy
+    if proxy is not UNSET and proxy is not None:
+        print(proxy.address)
+```
+
+以下字段描述更新回执 `info`。
 
 <a id="preview-control-sandbox-update"></a>
 
@@ -464,10 +482,10 @@ print({"response_type": type(info).__name__,
 | `info.disk_size` | `int` | 始终为 `UNSET` | 磁盘容量，单位 MB。 |
 | `info.metadata` | `dict[str, str]` | 始终为 `UNSET` | 自定义元数据，键和值均为字符串。 |
 | `info.network` | `SandboxNetworkInfo` | 始终为 `UNSET` | 实例网络设置。 |
-| `info.network.https_ports` | `list[int] / None` | HTTP 204 时为 `UNSET` | 此响应未提供网络设置。 |
-| `info.network.egress_proxy` | `SandboxNetworkInfoEgressProxy / None` | HTTP 204 时为 `UNSET` | 此响应未提供网络设置。 |
-| `info.network.egress_proxy.address` | `str / None` | HTTP 204 时为 `UNSET` | 此响应未提供网络设置。 |
-| `info.network.egress_proxy.username` | `str / None` | HTTP 204 时为 `UNSET` | 此响应未提供网络设置。 |
+| `info.network.https_ports` | `list[int] / None` | 此入口不提供 | 从实例详情中读取。 |
+| `info.network.egress_proxy` | `SandboxNetworkInfoEgressProxy / None` | 此入口不提供 | 从实例详情中读取。 |
+| `info.network.egress_proxy.address` | `str / None` | 此入口不提供 | 从实例详情中读取。 |
+| `info.network.egress_proxy.username` | `str / None` | 此入口不提供 | 从实例详情中读取。 |
 | `info.volume_mounts` | `list[SandboxVolumeMountInfo]` | HTTP 204 时为 `UNSET` | 实例挂载的卷与目录。此响应没有卷条目，需查询 `Sandbox.get_info` 读取卷名和实例内的路径。 |
 | `info.resource_tags` | `list[ResourceTagInfo]` | 始终为 `UNSET` | 云资源标签。 |
 | `info.on_timeout` | `str` | 始终为 `UNSET` | 达到超时限制时执行的操作，如 `kill`（终止）或 `pause`（暂停）。 |
@@ -673,6 +691,8 @@ print(result)
 | `s.access_token` | `str` | 启用 envd 认证时必返 | 用于命令、文件与终端服务的实例令牌。 |
 | `s.traffic_access_token` | `str` | 可缺 | 用于受保护业务端口的流量令牌。 |
 | `s.extra_fields` | `dict[str, Any]` | 必返 | 含服务版本 `envdVersion`，也可含 `accountID`、`userID`、`secure`、`clientID`、`alias`、`memoryMB`、`diskSizeMB`。容量原值单位为 MiB。 |
+
+重连已知实例时，如果服务返回 HTTP 200 但 SDK 无法建立数据连接，从 `CloudResponseContractError` 的 `request_id` 和 `field_path` 读取请求 ID 和出错字段。用传给 `connect` 的原实例 ID 调用 [Sandbox.get_info](#sandboxget_info) 查询状态。
 
 实例及嵌套的网络对象也可读取 `api_metadata`（同一次响应）和 `extra_fields`（附加字段）。
 
@@ -971,7 +991,7 @@ print(url == f"https://{sb.get_host(50005)}/mcp")
 
 从已连接的实例直接调用，无需参数。异步调用使用 `await sb.get_mcp_token()`。
 
-**出参**　通过 envd 以 root 读取网关的 `/etc/mcp-gateway/.token`，保留文件内容。实例会缓存非空值。缺少该文件时会抛出 `FileNotFoundException`。模型凭据和 Team API Key 各有自己的认证用途。
+**出参**　返回类型为 `str | None`。每次调用都通过 envd 以 root 读取 `/etc/mcp-gateway/.token`，原样返回当前文件内容。文件不存在时抛出 `FileNotFoundException`。模型凭据和 Team API Key 各有自己的认证用途。
 
 ```python
 token = sb.get_mcp_token()
@@ -992,9 +1012,17 @@ print(bool(token))
 | `headers`、`api_headers` | `dict[str, str]` | 非必填 | 额外请求头，同名时 `api_headers` 优先。 |
 | `request_timeout`、`retries` | `float`、`int` | 非必填 | 请求时限以秒计，0 取消该时限。限流响应有有效 Retry-After 时按重试上限等待，传 0 禁用重试。 |
 | `debug`、`validate_api_key` | `bool` | 非必填 | debug 模式返回空列表。上游已停用 API Key 格式校验，保留该选项。 |
-| `proxy`、`sandbox_url` | HTTPX 代理配置、`str` | 非必填 | 代理用于指标请求，`sandbox_url` 是实例数据地址选项。指标由 Team 服务返回。 |
+| `proxy`、`sandbox_url` | HTTPX 代理配置、`str` | 非必填 | 代理用于指标请求。查询指标使用 Team 服务，设置实例数据地址 `sandbox_url` 不会改变指标请求地址。 |
 
-**出参**　返回 `list[SandboxMetrics]`。每项含 `timestamp`、`cpu_count`、`cpu_used_pct`、`mem_used`、`mem_total`、`mem_cache`、`disk_used`、`disk_total`。内存和磁盘数值以字节计。服务可能返回空列表，分钟采样的磁盘和页缓存字段以地域服务提供的值为准。
+**出参**　返回 `list[SandboxMetrics]`。查询窗口内可能没有采样。每个采样点包含以下字段，磁盘和页缓存的统计口径取决于地域服务。
+
+| 出参字段 | Python 类型 | 含义 |
+| --- | --- | --- |
+| `timestamp` | `datetime` | 采样时间 |
+| `cpu_count` | `int` | CPU 核数 |
+| `cpu_used_pct` | `float` | CPU 使用率，单位为百分比 |
+| `mem_used`、`mem_total`、`mem_cache` | `int` | 已用内存、内存总量和页缓存，单位为字节 |
+| `disk_used`、`disk_total` | `int` | 已用磁盘空间和磁盘总量，单位为字节 |
 
 ```python
 from datetime import datetime, timedelta, timezone
@@ -1038,7 +1066,7 @@ def should_stop_polling(client, team_id, sandbox_id):
 
 ### 列出终止记录
 
-省略 `state` 时，SDK 沿用服务的默认查询范围。只查看已终止的实例时，传 `state=["terminated"]` 并逐页读取。新删除的实例可能过一段时间才出现在列表里。实例到期时，服务会按照创建时的配置暂停或终止它。
+未指定状态时，Team Key 网关使用服务默认范围，区域 POP 查询 `running` 和 `paused`。只查看已终止的实例时，传 `state=["terminated"]` 并逐页读取。新删除的实例可能过一段时间才出现在列表里。实例到期时，服务会按照创建时的配置暂停或终止它。
 
 ```python
 pages = client.Sandbox.list(team_id=team_id, state=["terminated"])

@@ -55,11 +55,7 @@ def test_team_cursor_retains_filters_and_supports_explicit_resume(session):
     assert first.last_result.max_results == 1
     assert first.last_result.next_token == first.next_token
     assert first.next_token == "2"
-    # A cursor issued by the previous release binds the original name and page size.
-    legacy = "preview-page.b973fa3a8c1b65f728ce15f6e429893e3b03c5aefdae7ab13f55eec66ff001ee.2"
-    with pytest.raises(PreviewUnsupportedError):
-        run(team.list(name="changed", max_results=1, next_token=legacy).next_items())
-    second = team.list(name="shared-name", max_results=1, next_token=legacy)
+    second = team.list(name="shared-name", max_results=1, next_token=first.next_token)
     assert run(second.next_items())[0].name == "shared-name"
     assert not second.has_next
     assert [c[2] for c in wire.calls] == [
@@ -68,11 +64,10 @@ def test_team_cursor_retains_filters_and_supports_explicit_resume(session):
     ]
 
 
-def test_team_rejects_out_of_catalog_input_qos(session):
-    team, wire = session("Team")
-    with pytest.raises(ValueError, match="qos"):
-        run(team.create(name="new", qos="performance"))
-    assert wire.calls == []
+def test_team_forwards_new_qos_values(session):
+    team, wire = session("Team", response({"team": {"teamID": "t", "plan": "performance"}}))
+    assert run(team.create(name="new", qos="performance")).team.qos == "performance"
+    assert wire.calls[0][3]["plan"] == "performance"
 
 
 def test_foreign_key_never_reaches_caller_or_rotates(session):
@@ -112,6 +107,15 @@ def test_api_key_list_rejects_wrong_team(session):
     assert wire.calls[0][2] == {"teamID": "ours", "pageNumber": 1}
 
 
+def test_quota_memory_conversion_keeps_unlimited_distinct(session):
+    quota, wire = session("Quota", response({"quota": {"tagValue": "t"}}), response({"quota": {"tagValue": "t"}}))
+    with pytest.raises(PreviewUnsupportedError, match="unlimited"):
+        run(quota.update(team_id="t", memory_size=-1024))
+    for size in (-1, -2048):
+        run(quota.update(team_id="t", memory_size=size))
+    assert [call[3]["memoryGB"] for call in wire.calls] == [-1, -2]
+
+
 def test_quota_translates_exact_units_and_never_substitutes_usage(session):
     quota, wire = session("Quota", response({"quota": {"tagValue": "team", "cpuCores": 2, "memoryGB": 3}}),
                           response({"quota": {"tagValue": "team"}, "usage": {"cpuCores": 0.125, "memoryGB": 1.5,
@@ -139,7 +143,7 @@ def test_snapshot_tags_preserve_optional_parts_and_embedded_errors(session):
     with pytest.raises(CloudApiError):
         run(snapshots.get_info("snap", team_id="ours"))
     for key, value in (("client_token", "token"), ("snapshot_retention", 3600)):
-        with pytest.raises(PreviewUnsupportedError):
+        with pytest.raises(TypeError, match=key):
             run(snapshots.create(team_id="ours", sandbox_id="s", **{key: value}))
     assert len(wire.calls) == 2
 
@@ -183,9 +187,19 @@ def test_numbered_paginator_rejects_contradictory_totals(session, total, count):
         run(service.list().next_items())
 
 
+def test_numbered_pages_use_the_page_size_returned_by_the_service(session):
+    service, wire = session("Team", team_page(1, 2, "one"), team_page(2, 2, "two"))
+    pages = service.list(max_results=0, page_number=0)
+    assert run(pages.next_items())[0].name == "one"
+    assert pages.next_token == "2" and pages.last_result.max_results == 1
+    assert run(pages.next_items())[0].name == "two" and not pages.has_next
+    assert [call[2] for call in wire.calls] == [
+        {"pageNumber": 0, "pageSize": 0}, {"pageNumber": 2, "pageSize": 0}]
+
+
 @pytest.mark.parametrize("total", [10_000, 10_001])
 @pytest.mark.parametrize("family", ["Team", "ApiKey"])
-def test_page_number_limit_keeps_last_results_and_never_returns_an_unusable_cursor(session, family, total):
+def test_numbered_pages_use_service_totals_past_page_10000(session, family, total):
     args = {"max_results": 1}
     if family == "Team":
         def page(number):
@@ -197,7 +211,7 @@ def test_page_number_limit_keeps_last_results_and_never_returns_an_unusable_curs
             return response({"apiKeys": [{"apiKeyID": "last", "teamID": "t"}],
                              "pageNumber": number, "pageSize": 1, "total": total})
 
-    service, wire = session(family, page(1), page(9999), page(10_000))
+    service, wire = session(family, page(1), page(9999), page(10_000), page(10_001))
     first = service.list(**args)
     assert len(run(first.next_items())) == 1
     # Start at the boundary without fetching 9,998 unrelated fixture pages.
@@ -205,18 +219,14 @@ def test_page_number_limit_keeps_last_results_and_never_returns_an_unusable_curs
     pages = service.list(**args, next_token="9999")
     assert len(run(pages.next_items())) == 1
     assert pages.next_token == "10000"
-    if total == 10_000:
+    assert len(run(pages.next_items())) == 1
+    if total > 10_000:
+        assert pages.next_token == "10001"
         assert len(run(pages.next_items())) == 1
-    else:
-        with pytest.raises(PaginationContractError, match="10000") as error:
-            run(pages.next_items())
-        assert error.value.last_result is pages.last_result
-        returned = pages.last_result.teams if family == "Team" else pages.last_result.api_keys
-        assert len(returned) == 1
     assert not pages.has_next and pages.next_token is None
     assert pages.last_result.next_token is UNSET
     assert pages.last_metadata.envelope_fields["total"] == total
-    assert [c[2]["pageNumber"] for c in wire.calls] == [1, 9999, 10_000]
+    assert [c[2]["pageNumber"] for c in wire.calls] == [1, *range(9999, total + 1)]
 
 
 def test_receipt_uses_header_id_without_inventing_body_fields(session):
@@ -384,13 +394,12 @@ def test_template_update_accepts_empty_binding_list_and_preserves_server_rejecti
 
 def test_template_limits_reject_unrepresentable_options_before_io(session):
     templates, wire = session("Template")
-    for qos in ("ent", "default", None):
-        with pytest.raises(ValueError, match="qos"):
-            run(templates.update("tpl", team_id="team", qos=qos))
+    with pytest.raises(ValueError, match="qos"):
+        run(templates.update("tpl", team_id="team", qos=None))
     for options in ({"build_config": {"steps": None}}, {"runtime_config": None}):
         with pytest.raises(PreviewUnsupportedError):
             run(templates.update("tpl", team_id="team", **options))
-    with pytest.raises(PreviewUnsupportedError):
+    with pytest.raises(TypeError, match="client_token"):
         run(templates.create("test", team_id="team", build_config={"image": "base"}, client_token="retry"))
     assert wire.calls == []
 
@@ -420,10 +429,7 @@ def test_native_team_qos_is_typed_and_preserved_on_page_changes(session):
     pages = team.list(qos="pro", max_results=1)
     assert run(pages.next_items())[0].qos == "pro"
     assert pages.next_token == "2"
-    legacy = "preview-page.641f434ca752ba6e088059a65d747586e82313c8df07f40d96ad1f059aac1d37.2"
-    with pytest.raises(PreviewUnsupportedError):
-        run(team.list(qos="std", max_results=1, next_token=legacy).next_items())
-    assert run(team.list(qos="pro", max_results=1, next_token=legacy).next_items())[0].name == "two"
+    assert run(team.list(qos="pro", max_results=1, next_token=pages.next_token).next_items())[0].name == "two"
     assert wire.calls[0][3] == {"teamName": "name", "plan": "ent"}
     assert wire.calls[1][3] == {"plan": "ent"}
     assert [c[2] for c in wire.calls[2:]] == [
@@ -465,13 +471,26 @@ def test_copy_destination_and_source_are_separate_in_template_writes(session):
     assert not hasattr(result, "registry_config")
 
 
+def test_quota_and_key_rules_are_evaluated_by_the_service(session):
+    quota, wire = session("Quota", response({"quota": {"tagValue": "team"}}))
+    run(quota.update(team_id="team", cpu=-1, scaling_cpu_per_minute=-2))
+    assert wire.calls[0][3] == {"tagValue": "team", "cpuCores": -1, "scalingCpuCoresPerMinute": -2}
+    keys, wire = session("ApiKey", response({"apiKey": {"apiKeyID": "k"}}))
+    rule = [{"ip_address": "192.0.2.1"}]
+    run(keys.update("k", ip_whitelist=rule, ip_blacklist=rule))
+    expected = [{"ipAddress": "192.0.2.1"}]
+    assert wire.calls[0][3] == {"ipWhitelist": expected, "ipBlacklist": expected}
+
+
 def test_empty_copy_and_source_registry_preconditions(session):
     templates, wire = session("Template")
     with pytest.raises(ValueError):
         run(templates.create("demo", team_id="team", build_config={"image": "img", "copy": {}}))
-    with pytest.raises(ValueError, match="acr_instance_id"):
-        run(templates.create("demo", team_id="team", build_config={"image": "img", "registry_type": "acree"}))
     assert wire.calls == []
+    templates, wire = session("Template", response({"templateID": "tpl"}))
+    run(templates.create("demo", team_id="team", build_config={"image": "img", "registry_type": "acree"}))
+    sandbox = wire.calls[0][3]["runtimeConfig"]["sandboxConfig"]
+    assert sandbox["registryType"] == "acree" and "acrInstanceId" not in sandbox
 
 
 def test_current_native_model_fields_survive_projection(session):
@@ -667,7 +686,7 @@ def test_numbered_lists_read_numeric_cursors_and_keep_pager_filters(session, fam
     assert pager.query["page_number"] == 2 and pager.query["name"] == "first"
     assert run(service.list(next_token="1", name="other", max_results=1).next_items()) == []
     assert [req[2]["pageNumber"] for req in wire.calls] == [2, 3, 1]
-    for token in ("0", "01", "+1", "２", "10001", "1.5", "foreign"):
+    for token in ("01", "+1", "２", "2147483648", "-2147483649", "1.5", "foreign"):
         with pytest.raises(PreviewUnsupportedError):
             run(service.list(next_token=token).next_items())
     with pytest.raises(ValueError, match="page_number and next_token"):

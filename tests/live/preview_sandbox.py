@@ -57,7 +57,8 @@ def safe_error(error):
     # Team, or other request inputs and must never be copied into the report.
     message = getattr(error, "message", "")
     if isinstance(message, str):
-        for phrase, category in (("storage mount client is missing", "missing_storage_client"),
+        for phrase, category in (("ingress vpc is not enabled", "ingress_vpc_not_enabled"),
+                                 ("storage mount client is missing", "missing_storage_client"),
                                  ("sandbox must be running", "sandbox_not_running"),
                                  ("sandbox is not running", "sandbox_not_running"),
                                  ("sandbox is not in running state", "sandbox_not_running"),
@@ -367,21 +368,27 @@ async def scenario(mode, pop, team, template, ingress_vpc, ref_key, raw, steps, 
         return values
 
     async def list_state(state):
-        deadline = time.monotonic() + 24
-        attempts = 0
+        deadline = time.monotonic() + 60
+        attempts = pages = 0
         while True:
             attempts += 1
-            pager = cls.list(team_id=team, state=[state], max_results=100)
+            pager = cls.list(team_id=team, state=[state], metadata=marker, max_results=100)
             while pager.has_next:
+                pages += 1
                 for row in await resolve(pager.next_items()):
                     if row.sandbox_id == sid:
                         require(isinstance(row, current_info) and row.state == state and matches(row.metadata),
                                 "list state and ownership")
                         return {"http": pager.last_metadata.status_code, "state": row.state, "attempts": attempts,
-                                "found": True}
+                                "found": True, "pages": pages}
+                # A new terminal record can appear ahead of the current cursor.
+                # Refresh the unique marker query instead of traversing older history.
+                if state == "terminated" or time.monotonic() >= deadline:
+                    break
             if time.monotonic() >= deadline:
                 if state == "terminated":
-                    return {"http": pager.last_metadata.status_code, "found": False, "attempts": attempts}
+                    return {"http": pager.last_metadata.status_code, "found": False, "attempts": attempts,
+                            "pages": pages, "has_more": pager.has_next}
                 raise AssertionError("list search exhausted")
             await asyncio.sleep(2)
 
@@ -457,14 +464,14 @@ async def scenario(mode, pop, team, template, ingress_vpc, ref_key, raw, steps, 
             await verify_l4(sb, steps)
         else:
             steps.record("allocate_l4_endpoint", "NOT_RUN", reason="no ingress VPC supplied")
-        timeout_result = await steps.run("update_timeout", lambda: sb.update(timeout=285), updated)
+        timeout_result = await steps.run("update_timeout", lambda: sb.update(timeout=600), updated)
         if timeout_result is not None:
             def check_timeout():
                 from datetime import datetime, timezone
                 info = raw_detail()
                 expiry = datetime.fromisoformat(info["endAt"].replace("Z", "+00:00"))
                 remaining = (expiry - datetime.now(timezone.utc)).total_seconds()
-                require(250 <= remaining <= 300, "timeout reflected")
+                require(550 <= remaining <= 615, "timeout reflected")
             await steps.run("update_timeout_readback", check_timeout)
         written = await steps.run("file_inputs_before_pause", write_files, lambda facts: facts)
         paused = await steps.run("pause", lambda: sb.pause(request_timeout=70), accepted)
@@ -493,7 +500,14 @@ async def scenario(mode, pop, team, template, ingress_vpc, ref_key, raw, steps, 
             else:
                 steps.record("pause_memory_false", "PASS", requested_memory=False, **facts)
                 await steps.run("get_after_pause_memory_false", lambda: await_detail("paused", 45), lambda facts: facts)
+                await asyncio.sleep(5)
                 connected_sb = await steps.run("connect_after_pause_memory_false", lambda: sb.connect(timeout=180), connected)
+        if connected_sb is not None:
+            # The regional control plane can still reject a mutation just after
+            # envd becomes reachable. Exercise one write on a settled instance.
+            await asyncio.sleep(20)
+            await steps.run("running_before_mutations", lambda: await_detail("running", 30), lambda facts: facts)
+            await steps.run("health_before_mutations", readiness, lambda facts: facts)
         if volume and connected_sb is not None:
             await steps.run("append_mounts", lambda: check_named_volume(
                 connected_sb, volume, os.environ["SDK_ACCEPTANCE_MOUNT_FILE"], os.environ["SDK_ACCEPTANCE_MOUNT_SHA256"]),
@@ -502,7 +516,10 @@ async def scenario(mode, pop, team, template, ingress_vpc, ref_key, raw, steps, 
             steps.record("append_mounts", "NOT_RUN", reason="no reconnected mount source")
         else:
             steps.record("append_mounts", "NOT_RUN", reason="no named read-only fixture volume supplied")
-        await steps.run("network_effect", lambda: verify_egress(sb, steps))
+        if connected_sb is not None:
+            await steps.run("network_effect", lambda: verify_egress(connected_sb, steps))
+        else:
+            steps.record("network_effect", "NOT_RUN", reason="reconnect failed")
         await steps.run("kill", sb.kill, accepted)
         await steps.run("get_after_kill", ended, lambda facts: facts)
         observation = await list_state("terminated")

@@ -2,26 +2,31 @@
 from __future__ import annotations
 
 import asyncio
+from contextlib import suppress
 from dataclasses import replace
 from datetime import datetime
-from types import SimpleNamespace
+import hashlib
+import os
+import stat
+import tarfile
 import time
 
 import httpx
 from dateutil.parser import isoparse
-from e2b.exceptions import FileUploadException
-from e2b.template.consts import GZIP, RESOLVE_SYMLINKS
+from e2b.api import client_async, client_sync, proxy_to_config
+from e2b.io_utils import aiter_io_chunks, iter_io_chunks
+from e2b.template.consts import FILE_UPLOAD_TIMEOUT_SECONDS, GZIP, RESOLVE_SYMLINKS
 from e2b.template.main import TemplateBuilder as E2BRecipe, TemplateFinal as E2BFinal
 from e2b.template.types import InstructionType
-from e2b.template_sync.build_api import upload_file
-from e2b.template_async.build_api import upload_file as upload_file_async
 from e2b.template.logger import LogEntry, LogEntryEnd, LogEntryStart
-from e2b.template.utils import normalize_build_arguments, read_dockerignore
+from e2b.template.utils import normalize_build_arguments, read_dockerignore, tar_file_stream
 
 from ._control import CloudApiError, CloudResponseContractError, _metadata, _service_error
 from ._connection_options import active
 from ._profile_operations import _run_sync
+from ._proxy import DIRECT_CONNECTION
 from ._recipe import FinalTemplateRecipe
+from ._transport import _result
 from ._team_key_resources import _catalog, _catalog_async
 
 
@@ -43,8 +48,34 @@ def _reservation(name, tags, cpu_count, memory_mb, min_free_disk_mb):
     return body
 
 
+def _verify_archive(archive, context, step):
+    """Check E2B's COPY identity against the actual upload, without reopening source files."""
+    src, dest = step["args"][:2]
+    digest = hashlib.sha256(f"COPY {src} {dest}".encode())
+    with tarfile.open(fileobj=archive) as tar:
+        for member in tar:
+            relative = os.path.normpath(member.name)
+            if member.islnk():
+                member = tar.getmember(member.linkname)
+            if member.isfile():
+                digest.update(f"{relative}{stat.S_IFREG | member.mode}{member.size}".encode())
+                with tar.extractfile(member) as file:
+                    for chunk in iter_io_chunks(file):
+                        digest.update(chunk)
+            else:
+                # E2B includes directory and link sizes, which tar stores as zero.
+                info = os.stat(os.path.join(context, relative), follow_symlinks=not member.issym())
+                digest.update(f"{relative}{stat.S_IFMT(info.st_mode) | member.mode}{info.st_size}".encode())
+                if member.issym():
+                    digest.update(member.linkname.encode())
+    if digest.hexdigest() != step["filesHash"]:
+        raise CloudApiError(message="COPY files changed after the build cache check")
+    archive.seek(0)
+
+
 async def _upload_context(call, template_id, recipe, instructions, settings, timeout, log, asynchronous):
-    for index, step in enumerate(instructions):
+    context = recipe._file_context_path
+    for step in instructions:
         if step["type"] != InstructionType.COPY:
             continue
         path = step["args"][0]
@@ -56,32 +87,29 @@ async def _upload_context(call, template_id, recipe, instructions, settings, tim
         scheme = httpx.URL(url)
         if scheme.scheme not in ("http", "https") or not scheme.host or scheme.userinfo:
             raise ValueError("template file upload requires an HTTP(S) URL")
-        # The object-storage request receives only the headers issued for this upload.
-        # The upstream uploader streams and closes its archive and sets its exact length.
-        upload_client = SimpleNamespace(_proxy=settings.proxy or None, _follow_redirects=False)
-        traces = recipe._stack_traces
+        # The signed URL gets only the upload headers, never Team credentials or cookies.
+        headers = httpx.Headers(link.get("headers"))
+        proxy = DIRECT_CONNECTION if settings.proxy == "" else proxy_to_config(settings.proxy)
+        options = dict(timeout=FILE_UPLOAD_TIMEOUT_SECONDS if timeout is None else timeout, follow_redirects=False)
+        patterns = [*recipe._file_ignore_patterns, *read_dockerignore(context)]
         symlinks, gzip = step.get("resolveSymlinks"), step.get("gzip")
-        args = (upload_client, path, recipe._file_context_path, url,
-                [*recipe._file_ignore_patterns, *read_dockerignore(recipe._file_context_path)],
-                RESOLVE_SYMLINKS if symlinks is None else symlinks, GZIP if gzip is None else gzip,
-                traces[index + 1] if index + 1 < len(traces) else None)
-        opts = {"headers": link.get("headers"), "request_timeout": timeout}
         try:
-            if asynchronous:
-                await upload_file_async(*args, **opts)
-            else:
-                upload_file(*args, **opts)
-        except FileUploadException as error:
-            cause = error.__context__
-            if isinstance(cause, httpx.HTTPStatusError):
-                response = cause.response
-                try:
-                    body = response.json()
-                except ValueError:
-                    body = {}
-                raise _service_error(response.status_code, response.headers, body if isinstance(body, dict) else {},
-                                     _metadata(response.status_code, response.headers, body)) from None
-            raise CloudApiError(message="Template file upload failed", cause=cause) from None
+            with tar_file_stream(path, context, patterns, RESOLVE_SYMLINKS if symlinks is None else symlinks,
+                                 GZIP if gzip is None else gzip) as archive:
+                _verify_archive(archive, context, step)
+                headers["Content-Length"] = str(os.fstat(archive.fileno()).st_size)
+                if asynchronous:
+                    async with httpx.AsyncClient(transport=client_async.get_httpx_transport(proxy), **options) as client:
+                        response = await client.put(url, content=aiter_io_chunks(archive), headers=headers)
+                else:
+                    with httpx.Client(transport=client_sync.get_httpx_transport(proxy), **options) as client:
+                        response = client.put(url, content=archive, headers=headers)
+        except (OSError, httpx.HTTPError, tarfile.TarError) as error:
+            raise CloudApiError(message="Template file upload failed", cause=error) from None
+        if not response.is_success:
+            status, response_headers, body = _result(response)
+            raise _service_error(status, response_headers, body if isinstance(body, dict) else {},
+                                 _metadata(status, response_headers, body))
         log(f"Uploaded '{path}'")
 
 
@@ -145,15 +173,20 @@ async def _build(cls, *, template, name, alias, tags, cpu_count, memory_mb, min_
         if on_build_logs:
             on_build_logs(LogEntry(timestamp=datetime.now(), level="info", message=message))
 
+    def finish():
+        if wait and on_build_logs:
+            on_build_logs(LogEntryEnd(timestamp=datetime.now(), message="Build finished"))
+
     if wait and on_build_logs:
         on_build_logs(LogEntryStart(timestamp=datetime.now(), message="Build started"))
     reserved = None
+    completed = False
     try:
+        instructions = recipe._instructions_with_hashes()
         tag_list = f" with tags: {', '.join(tags)}" if tags else ""
         log(f"Requesting build for template: {name}{tag_list}")
         reserved = await call("RequestTemplateBuild", body=reservation)
         log(f"Template created with ID: {reserved.template_id}, Build ID: {reserved.build_id}")
-        instructions = recipe._instructions_with_hashes()
         timeout = request_timeout if request_timeout is not None else settings.request_timeout
         await _upload_context(call, reserved.template_id, recipe, instructions, settings, timeout, log, asynchronous)
         log("All file uploads completed")
@@ -166,14 +199,15 @@ async def _build(cls, *, template, name, alias, tags, cpu_count, memory_mb, min_
         if wait:
             log("Waiting for logs...")
             await _wait_for_build(call, result, on_build_logs, asynchronous)
+        completed = True
+        finish()
         return result
-    except Exception as error:
-        # The build already exists when a file hash, upload, callback, or later
-        # gateway request fails. Keep its two IDs on the original exception.
+    except BaseException as error:
+        if not completed:
+            # An end notification must not replace a prior service error or cancellation.
+            with suppress(Exception):
+                finish()
         if reserved is not None:
             error.template_id, error.build_id = reserved.template_id, reserved.build_id
             error.request_metadata = reserved.request_metadata
         raise
-    finally:
-        if wait and on_build_logs:
-            on_build_logs(LogEntryEnd(timestamp=datetime.now(), message="Build finished"))

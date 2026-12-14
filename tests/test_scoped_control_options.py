@@ -266,7 +266,8 @@ def test_custom_http_timeout_limits_a_throttle_wait_and_proxy_view_keeps_session
 
 
 @pytest.mark.parametrize("asynchronous", [False, True], ids=["sync", "async"])
-def test_bound_metrics_read_only_ram_lookup_never_creates_or_crosses_origins(asynchronous, monkeypatch):
+@pytest.mark.parametrize("data_url", [True, False])
+def test_bound_metrics_read_only_ram_lookup_never_creates_or_crosses_origins(asynchronous, monkeypatch, data_url):
     for key in ("E2B_API_KEY", "E2B_DOMAIN", "E2B_API_URL"):
         monkeypatch.delenv(key, raising=False)
     row = {"apiKeyID": "kid", "teamID": "t", "status": "active"}
@@ -290,7 +291,7 @@ def test_bound_metrics_read_only_ram_lookup_never_creates_or_crosses_origins(asy
         sdk = AgentSandbox(api_url=native, sandbox_endpoint=gateway, credential=credential("ram"),
                            create_api_key_if_missing=True, proxy="")
         family = sdk.AsyncSandbox if asynchronous else sdk.Sandbox
-        handle = run(family.connect("s", team_id="t", envd_url=gateway))
+        handle = run(family.connect("s", team_id="t", envd_url=gateway if data_url else None))
         assert run(handle.get_metrics()) == []
         assert [h["X-Acs-Action"] for _, _, h in signed] == ["ListApiKeys", "DescribeApiKey"] * 2
         assert len(keyed) == 2
@@ -358,8 +359,21 @@ def test_explicit_default_data_origin_precedence_and_instance_tokens(asynchronou
             ):
                 method = client.AsyncSandbox if asynchronous else client.Sandbox
                 sb = run(method.connect(ident, team_id="t", **overrides))
+                cleared = sb.with_options(sandbox_url="")
+                with pytest.raises(DataConnectionUnavailable):
+                    run(cleared.is_running())
+                with pytest.raises(DataConnectionUnavailable):
+                    cleared.download_url("/file")
                 assert (sb.envd_api_url, sb.envd_direct_url) == (expect, expect)
                 assert run(sb.is_running())
+            reset_client = base.with_options(sandbox_url="").with_options(request_timeout=3)
+            method = reset_client.AsyncSandbox if asynchronous else reset_client.Sandbox
+            reset = run(method.connect("instance-a", team_id="t"))
+            with pytest.raises(DataConnectionUnavailable):
+                _ = reset.envd_api_url
+            with pytest.raises(DataConnectionUnavailable):
+                _ = reset.envd_direct_url
+            assert reset.with_options(sandbox_url=second).envd_api_url == second
         assert len(a) == len(b) == 4
         assert all(path == "/health" and headers["X-Access-Token"] == "token-" + headers["E2B-Sandbox-ID"]
                    and headers.get("X-API-Key") is None for _, path, headers in a + b)

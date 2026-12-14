@@ -12,7 +12,7 @@ import threading
 
 import pytest
 
-from agent_sandbox_sdk import AgentSandbox
+from agent_sandbox_sdk import AgentSandbox, ApiClient, ConnectionConfig
 
 
 @pytest.mark.parametrize("asynchronous", [False, True], ids=["sync", "async"])
@@ -98,12 +98,13 @@ def make_client(url, logger):
                         request_timeout=2,api_headers={"X-Client":"global"})
 
 
-def test_private_link_uses_the_same_pop_region():
-    sdk = AgentSandbox(endpoint="sandbox.cn-beijing.aliyuncs.com",
+@pytest.mark.parametrize("suffix", ["", "-vpc"])
+def test_private_link_uses_the_same_pop_region(suffix):
+    sdk = AgentSandbox(endpoint=f"sandbox.cn-beijing{suffix}.aliyuncs.com",
                        sandbox_endpoint="https://api.cn-beijing-vpc.sandbox.aliyuncs.com")
     assert sdk.Sandbox is not None
     with pytest.raises(ValueError, match="region"):
-        AgentSandbox(endpoint="sandbox.cn-hangzhou.aliyuncs.com",
+        AgentSandbox(endpoint=f"sandbox.cn-hangzhou{suffix}.aliyuncs.com",
                      sandbox_endpoint="https://api.cn-beijing-vpc.sandbox.aliyuncs.com")
 
 @contextmanager
@@ -156,10 +157,11 @@ def socks_proxy(destination_port):
 
 
 @pytest.mark.parametrize("asynchronous", [False, True], ids=["sync", "async"])
-def test_explicit_forward_proxy_carries_control_and_data(asynchronous, monkeypatch):
+@pytest.mark.parametrize("mode", ["socks", "plain", "client", "connection"])
+def test_explicit_forward_proxy_carries_control_and_data(asynchronous, mode, monkeypatch):
     for name in ("NO_PROXY", "no_proxy"):
         monkeypatch.delenv(name, raising=False)
-    destinations = []
+    requests = []
 
     class Proxy(BaseHTTPRequestHandler):
         def log_message(self, *args):
@@ -167,40 +169,58 @@ def test_explicit_forward_proxy_carries_control_and_data(asynchronous, monkeypat
 
         def do_POST(self):
             self.rfile.read(int(self.headers.get("Content-Length", 0)))
-            destinations.append("control")
+            requests.append((self.command, self.path))
             self.send_response(200)
             self.send_header("Content-Type", "application/json")
             self.end_headers()
-            self.wfile.write(json.dumps({"sandboxID":"s", "teamID":"team", "domain":"example.test", "envdVersion":"0.6.1", "envdAccessToken":"fixture"}).encode())
+            self.wfile.write(json.dumps({"sandboxID": "s", "teamID": "team", "domain": "example.test",
+                                         "envdVersion": "0.6.1", "envdAccessToken": "fixture"}).encode())
 
         def do_GET(self):
             assert self.headers["X-Access-Token"] == "fixture"
-            destinations.append("envd")
+            requests.append((self.command, self.path))
             self.send_response(204)
             self.end_headers()
 
-    proxy = ThreadingHTTPServer(("127.0.0.1",0),Proxy)
-    worker = threading.Thread(target=proxy.serve_forever, kwargs={"poll_interval":.01},daemon=True)
+    proxy = ThreadingHTTPServer(("127.0.0.1", 0), Proxy)
+    worker = threading.Thread(target=proxy.serve_forever, kwargs={"poll_interval": .01}, daemon=True)
     worker.start()
-    origin = f"http://127.0.0.1:{proxy.server_port}"
-    sdk = make_client(origin, None)
-    try:
-        with socks_proxy(proxy.server_port) as (url, forwarded):
-            options = dict(team_id="team", proxy=url, envd_url=origin, envd_direct_url=origin,
-                           envd_version="0.6.1")
+    proxy_url = f"http://127.0.0.1:{proxy.server_port}"
+    # Direct requests also succeed. Only the proxy receives absolute target URLs.
+    origin = proxy_url
+
+    async def exercise(url):
+        api = ApiClient(ConnectionConfig(api_url=origin)) if mode in ("client", "connection") else None
+        sdk = AgentSandbox(endpoint=origin, sandbox_endpoint=origin, sandbox_url=origin,
+                           api_key="fixture", api_key_team_id="team", api_client=api)
+        options = {"team_id": "team"}
+        if mode == "client":
+            sdk = sdk.with_options(proxy=url)
+        else:
+            options["proxy"] = url
+        try:
             if asynchronous:
-                async def run():
-                    handle = await sdk.AsyncSandbox.connect("s", **options)
-                    assert await handle.is_running()
-                asyncio.run(run())
+                handle = await sdk.AsyncSandbox.connect("s", **options)
+                assert await handle.is_running()
             else:
                 assert sdk.Sandbox.connect("s", **options).is_running()
-            assert len(forwarded) >= 2
+        finally:
+            if api:
+                await api.aclose()
+
+    try:
+        if mode == "socks":
+            with socks_proxy(proxy.server_port) as (url, forwarded):
+                asyncio.run(exercise(url))
+                assert len(forwarded) == 2
+        else:
+            asyncio.run(exercise(proxy_url))
     finally:
         proxy.shutdown()
         worker.join()
         proxy.server_close()
-    assert destinations == ["control", "envd"]
+    prefix = "" if mode == "socks" else origin
+    assert requests == [("POST", prefix + "/sandboxes/s/connect"), ("GET", prefix + "/health")]
 
 
 @pytest.mark.parametrize("action,retry_after", [

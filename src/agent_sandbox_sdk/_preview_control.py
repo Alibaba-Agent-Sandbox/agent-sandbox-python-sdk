@@ -136,12 +136,10 @@ def _only(action, values, allowed):
 
 def _oauth_rules(oauth, network):
     """Translate supported provider options into the gateway's identity rule."""
-    _only("CreateSandbox", oauth, {"m2m", "userFederation", "userId", "jwt", "authorizationState", "callbackUrl"})
     headers = {}
     if "m2m" in oauth:
         providers = {}
         for entry in oauth["m2m"]:
-            _only("CreateSandbox", entry, {"provider", "scopes", "customParameters"})
             name = entry["provider"]
             if name in providers:
                 raise ValueError("duplicate OAuth M2M provider")
@@ -149,7 +147,6 @@ def _oauth_rules(oauth, network):
         headers["fc.sandbox.identity.oauth.m2m.options"] = json.dumps(providers, separators=(",", ":"))
     rules = network.get("rules") or {}
     for entry in oauth.get("userFederation", []):
-        _only("CreateSandbox", entry, {"provider"})
         # The gateway selects the provider at the actual business host/header.
         reference = "${fc.sandbox.identity.oauth.userFederation:" + entry["provider"] + "}"
         if not any(reference in text for host, items in rules.items() if host != "@fc.sandbox.identity"
@@ -166,10 +163,6 @@ def _oauth_rules(oauth, network):
 
 def _create_body(body):
     body = deepcopy(body)
-    action = "CreateSandbox"
-    _only(action, body, {"templateId", "templateName", "snapshotName", "snapshotId", "timeout", "onTimeout",
-                         "autoResume", "autoPauseMemory", "metadata", "envVars", "network", "volumeMounts", "iam", "mcp",
-                         "sandboxId", "ingressVpcConfig", "egressVpcConfig", "layerTemplateMounts", "secure"})
     source = next(key for key in ("templateId", "templateName", "snapshotId", "snapshotName") if key in body)
     body["templateID"] = body.pop(source)
     body.setdefault("secure", True)
@@ -177,6 +170,8 @@ def _create_body(body):
         on_timeout = body.pop("onTimeout")
         body["autoPause"] = on_timeout in ("pause", "pause_filesystem")
         if on_timeout == "pause_filesystem":
+            if body.get("autoPauseMemory") is True:
+                raise ValueError("auto_pause_memory=True conflicts with on_timeout='pause_filesystem'")
             body["autoPauseMemory"] = False
     if "autoResume" in body:
         body["autoResume"] = {"enabled": body["autoResume"]}
@@ -195,7 +190,6 @@ def _create_body(body):
         identity = body["iam"].pop("managedIdentity")
         if not body["iam"]:
             del body["iam"]
-        _only(action, identity, {"name", "sessionPolicy", "roleDomains", "failStrategy", "oauth"})
         if "oauth" in identity:
             _oauth_rules(identity["oauth"], body.setdefault("network", {}))
         for field, suffix in (("name", "name"), ("sessionPolicy", "role.policy"),
@@ -207,20 +201,16 @@ def _create_body(body):
     if metadata:
         body["metadata"] = metadata
     if "network" in body:
-        network = _network(action, body["network"], creation=True)
+        network = _network(body["network"])
         if "allow_internet_access" in network:
             body["allow_internet_access"] = network.pop("allow_internet_access")
         body["network"] = network
     return body
 
 
-def _network(action, values, *, creation):
+def _network(values):
     network = deepcopy(values)
-    allowed = {"allowInternetAccess", "allowOut", "denyOut", "rules", "httpsPorts", "egressProxy"}
-    if creation:
-        allowed.update(("allowPublicTraffic", "maskRequestHost"))
-    _only(action, network, allowed)
-    for host, rules in (network.get("rules") or {}).items():
+    for rules in (network.get("rules") or {}).values():
         for rule in rules:
             transform = rule.get("transform", {})
             headers = transform.get("headers", {})
@@ -228,8 +218,6 @@ def _network(action, values, *, creation):
                 headers["fc.sandbox.network.header-value-replacements"] = json.dumps(
                     transform.pop("headerValueReplacements"), separators=(",", ":"))
             if "tlsSkipVerify" in transform:
-                if not re.fullmatch(r"[^:/]+:[0-9]+", host) or not 1 <= int(host.rsplit(":", 1)[1]) <= 65535:
-                    raise ValueError("tls_skip_verify requires an explicit HTTPS destination port")
                 headers["fc.sandbox.network.tls-skip-verify"] = "true" if transform.pop("tlsSkipVerify") else "false"
             if headers:
                 transform["headers"] = headers
@@ -277,7 +265,7 @@ def _request(action, path, query, body):
     if set(body) == {"timeout"}:
         return "POST", suffix + "/timeout", {}, body
     if set(body) == {"network"}:
-        return "PUT", suffix + "/network", {}, _network(action, body["network"], creation=False)
+        return "PUT", suffix + "/network", {}, _network(body["network"])
     raise PreviewUnsupportedError(action, "use one timeout or one current network update per call")
 
 
@@ -294,7 +282,7 @@ class CurrentSandboxApi:
             if self.endpoint.host.startswith("api."):
                 identified = _REGIONAL_DOMAIN.fullmatch(self.endpoint.host.removeprefix("api."))
                 self._region = identified[1].removesuffix("-vpc") if identified else None
-        if match and self._region is not None and match[1] != self._region:
+        if match and self._region is not None and match[1].removesuffix("-vpc") != self._region:
             raise ValueError("official POP and Sandbox endpoints must use the same region")
         if (api_key is None) != (team_id is None):
             raise ValueError("api_key and api_key_team_id must be configured together")
@@ -310,6 +298,16 @@ class CurrentSandboxApi:
 
     def handles(self, action):
         return action in _ACTIONS or (self._owner._use_team_key_resources and action in resources.SNAPSHOTS)
+
+    def automatic_route(self, sandbox):
+        domain = sandbox.domain
+        if self.endpoint is None or not _header_text(domain) or not _INSTANCE_ID.fullmatch(sandbox.sandbox_id):
+            return None
+        issued = _REGIONAL_DOMAIN.fullmatch(domain)
+        same_custom = self._region is None and self.endpoint.scheme == "https" and self.endpoint.host == "api." + domain
+        if (issued and issued[1].removesuffix("-vpc") == self._region) or same_custom:
+            return f"https://49983-{sandbox.sandbox_id}.{domain}"
+        return None
 
     def _prepare(self, action, options):
         if self.endpoint is None:
@@ -402,14 +400,7 @@ class CurrentSandboxApi:
                         receipt[name] = payload[name]
                 result = preview_model(models.SandboxConnectionResult, receipt, meta)
                 result = replace(result, sandbox=replace(result.sandbox, extra_fields=_receipt_fields(payload)))
-                origin = None
-                issued = _REGIONAL_DOMAIN.fullmatch(result.sandbox.domain)
-                same_custom_domain = (
-                    self._region is None and self.endpoint.scheme == "https"
-                    and self.endpoint.host == "api." + result.sandbox.domain
-                )
-                if _INSTANCE_ID.fullmatch(sid) and ((issued and issued[1].removesuffix("-vpc") == self._region) or same_custom_domain):
-                    origin = f"https://49983-{sid}.{result.sandbox.domain}"
+                origin = self.automatic_route(result.sandbox)
                 return cls._from_control_result(
                     result, team_id=path["teamId"], sandbox_id=path.get("sandboxId"),
                     connection_data={"envd_version": version, "envd_url": origin, "envd_direct_url": origin,
@@ -417,7 +408,7 @@ class CurrentSandboxApi:
                 )
             except (CloudResponseContractError, ValueError, TypeError) as cause:
                 error = cause if isinstance(cause, CloudResponseContractError) else CloudResponseContractError("$.connection", meta)
-                if (action == "CreateSandbox" and isinstance(sid, str) and _INSTANCE_ID.fullmatch(sid)
+                if (action == "CreateSandbox" and isinstance(sid, str) and sid
                         and options["body"].get("sandboxId", sid) == sid
                         and all(payload.get(key) in (None, path["teamId"]) for key in ("teamID", "teamId"))):
                     # Never identify another Team's resource as a cleanup candidate.
@@ -435,7 +426,7 @@ class CurrentSandboxApi:
                 raise CloudResponseContractError("$.port", meta)
             if type(payload.get("internalPort")) is not int or payload["internalPort"] != options["body"]["internalPort"]:
                 raise CloudResponseContractError("$.internalPort", meta)
-            if payload.get("protocol") != "tcp":
+            if payload.get("protocol") != options["body"].get("protocol", "tcp").lower():
                 raise CloudResponseContractError("$.protocol", meta)
             return models.L4EndpointInfo(api_metadata=meta, host=payload["host"], port=port,
                                          internal_port=payload["internalPort"], protocol=payload["protocol"])
@@ -450,7 +441,7 @@ class CurrentSandboxApi:
             page = {"sandboxes": [
                 _sandbox_fields(row, meta, expected_id=None, team=path["teamId"]) for row in payload
             ]}
-            if headers.get("x-next-token"):
+            if "x-next-token" in headers:
                 page["nextToken"] = headers["x-next-token"]
             result = preview_model(models.SandboxPage, page, meta)
             return replace(result, sandboxes=[

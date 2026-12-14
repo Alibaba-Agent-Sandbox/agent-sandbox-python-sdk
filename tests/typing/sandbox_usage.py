@@ -13,7 +13,7 @@ def manage(client: AgentSandbox, team_id: str, sandbox_id: str) -> None:
     assert_type(sb.get_info(), models.SandboxInfo)
     assert_type(sb.connect(timeout=300), Sandbox)
     assert_type(sb.pause(memory=False), models.OperationSuccessResult)
-    assert_type(sb.update(idle_timeout=None), models.SandboxInfo)
+    assert_type(sb.update(timeout=300), models.SandboxInfo)
     assert_type(sb.allocate_l4_endpoint(internal_port=8080), models.L4EndpointInfo)
     assert_type(sb.commands.run("true").stdout, str)
     assert_type(client.Sandbox.kill(sandbox_id, team_id=team_id), models.OperationSuccessResult)

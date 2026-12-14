@@ -2,6 +2,8 @@
 
 先在所属团队创建卷配置，再将卷名和实例内目录交给实例。读取卷内文件时，在已挂载的沙箱中按实际路径读写。[创建或追加挂载](sandbox.md) · [读写文件](files.md)
 
+挂载 OSS 卷时，使用与存储桶地域匹配的完整 endpoint，例如杭州的 `https://oss-cn-hangzhou.aliyuncs.com`。卷配置创建成功后，还需确认模板已安装存储客户端，实例执行角色有权读取目标对象。
+
 [初始化客户端](preview-methods.md#如何调用资源方法) · [读取请求 ID](preview-methods.md#读取请求-id-和公共响应信息)
 
 **管理团队的卷配置**　[`list`](#volumelist)、[`get_info`](#volumeget_info)、[`create`](#volumecreate)、[`update`](#volumeupdate)、[`delete`](#volumedelete)
@@ -144,11 +146,14 @@ print(len(page.items), page.api_metadata.status_code)
 **调用**
 
 ```python
+from agent_sandbox_sdk import UNSET
+
 oss_config = {"bucket_name": bucket_name, "bucket_path": "/input/",
               "read_only": True, "endpoint": "oss-cn-hangzhou.aliyuncs.com"}
 result = await client.AsyncVolume.create(name=volume_name, team_id=team_id, oss_volume_config=oss_config)
-print({'type': type(result).__name__,
-       'bucket_path': result.volume.oss_volume_config.bucket_path, 'read_only': result.volume.oss_volume_config.read_only})
+oss = result.volume.oss_volume_config
+if oss is not UNSET:
+    print({'type': type(result).__name__, 'bucket_path': oss.bucket_path, 'read_only': oss.read_only})
 ```
 
 **实际输出**
@@ -165,12 +170,12 @@ print({'type': type(result).__name__,
 | --- | --- | --- | --- |
 | `team_id` | `str` | 非必填 | 省略时查询当前身份有权访问的资源。 |
 | `name` | `str` | 非必填 | 名称 |
-| `status` | `'CREATING' / 'AVAILABLE' / 'ERROR' / 'DELETING'` | 非必填 | 状态 |
+| `status` | `str` | 非必填 | 按卷状态筛选，如 `CREATING`、`AVAILABLE`、`ERROR`、`DELETING`。可用值由服务决定 |
 | `resource_group_id` | `str` | 非必填 | 资源组 ID |
 | `user_id` | `str` | 非必填 | 用户 ID |
-| `max_results` | `int` | 非必填 | 1 至 100，省略时使用服务默认页长 |
+| `max_results` | `int` | 非必填 | 请求的每页条数，省略时使用服务默认页长 |
 | `next_token` | `str / None` | 非必填 | 上一页的续页标记，查第一页时省略 |
-| `storage_class` | `'OSS' / 'AGENTIC_BUCKET' / 'AGENTIC_FS' / 'JUICE_FS'` | 非必填 | 存储类型 |
+| `storage_class` | `str` | 非必填 | 按存储类型筛选，如 `OSS`、`AGENTIC_BUCKET`、`AGENTIC_FS`、`JUICE_FS`。可用值由服务决定 |
 | `request_timeout` | `float / None` | 非必填 | 本次请求的超时秒数 |
 | `api_headers` | `dict[str, str] / None` | 非必填 | 附加请求头 |
 
@@ -344,9 +349,12 @@ print([{"name": item.name, "storage_class": item.storage_class} for item in item
 **调用**
 
 ```python
+from agent_sandbox_sdk import UNSET
+
 result = await client.AsyncVolume.get_info(team_id=team_id, volume_id=volume_id)
-print({'type': type(result).__name__,
-       'bucket_path': result.volume.oss_volume_config.bucket_path, 'read_only': result.volume.oss_volume_config.read_only})
+oss = result.volume.oss_volume_config
+if oss is not UNSET:
+    print({'type': type(result).__name__, 'bucket_path': oss.bucket_path, 'read_only': oss.read_only})
 ```
 
 **实际输出**
@@ -359,7 +367,7 @@ print({'type': type(result).__name__,
 
 **入参**
 
-至少填写一项修改。四种存储配置最多选一项。修改挂载设置时，`role` 和 `vpc_config` 必须同时提供。
+按需提交要修改的字段。挂载配置中的 `role` 和 `vpc_config` 可以分别传入，云服务会校验配置组合。
 
 | 入参 | Python 类型 | 填写条件 | 含义和取值 |
 | --- | --- | --- | --- |
@@ -448,11 +456,14 @@ print({'type': type(result).__name__,
 **调用**
 
 ```python
+from agent_sandbox_sdk import UNSET
+
 oss_config = {"bucket_name": bucket_name, "bucket_path": "/output/",
               "read_only": True, "endpoint": "oss-cn-hangzhou.aliyuncs.com"}
 result = await client.AsyncVolume.update(team_id=team_id, volume_id=volume_id, oss_volume_config=oss_config)
-print({'type': type(result).__name__,
-       'bucket_path': result.volume.oss_volume_config.bucket_path, 'read_only': result.volume.oss_volume_config.read_only})
+oss = result.volume.oss_volume_config
+if oss is not UNSET:
+    print({'type': type(result).__name__, 'bucket_path': oss.bucket_path, 'read_only': oss.read_only})
 ```
 
 **实际输出**

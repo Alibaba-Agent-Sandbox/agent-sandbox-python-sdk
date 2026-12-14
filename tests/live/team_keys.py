@@ -2,7 +2,7 @@
 
 import argparse
 import asyncio
-from contextlib import asynccontextmanager
+from contextlib import asynccontextmanager, contextmanager
 import hmac
 import inspect
 import io
@@ -276,7 +276,7 @@ class KeyProbe:
     def plaintext(self, key, expected_id):
         require(key.api_key_id == expected_id and key.team_id == self.team_id, "credential identity mismatch")
         value = key.api_key_value
-        require(isinstance(value, str) and len(value) > 4 and value.startswith("e2b_")
+        require(isinstance(value, str) and value and value.isascii() and value.isprintable() and " " not in value
                 and "*" not in value and value != key.api_key_mask, "usable credential missing from response")
         return value
 
@@ -350,20 +350,28 @@ class KeyProbe:
             revoked = await self.check_access(previously_working_value, False)
             self.record("ApiKey.delete", "disabled credential still rejected after deletion", sandbox_http=revoked)
 
-    async def explicit_key(self):
-        name = self.name + "-key"
-        self.stage = "ApiKey.create"
-        self.key_names = {name}
+    @contextmanager
+    def creating_key(self, name):
+        require(not self.key_names, "unexpected repeated issuance")
+        self.key_names.add(name)
         try:
-            result = await resolve(self.keys.create(team_id=self.team_id, name=name))
+            yield
         except CloudApiError as error:
             if error.status_code in (400, 401, 403, 404, 409, 422):
                 self.key_names.clear()
             raise
-        receipt = result.api_key
-        require(receipt.team_id == self.team_id and receipt.name == name
-                and isinstance(receipt.api_key_id, str) and receipt.api_key_id, "invalid create receipt")
-        self.key_id = receipt.api_key_id
+
+    def identify_key(self, key):
+        require(key.team_id == self.team_id and (key.name is UNSET or key.name in self.key_names)
+                and isinstance(key.api_key_id, str) and key.api_key_id, "invalid create receipt")
+        self.key_id = key.api_key_id
+
+    async def explicit_key(self):
+        name = self.name + "-key"
+        self.stage = "ApiKey.create"
+        with self.creating_key(name):
+            result = await resolve(self.keys.create(team_id=self.team_id, name=name))
+        self.identify_key(result.api_key)
         self.record_return("ApiKey.create", result, team_id=self.team_id, name=name)
         await wait_for(self.owned_key, "created key did not match the receipt in list and detail")
         first = self.plaintext(result.api_key, self.key_id)
@@ -570,21 +578,30 @@ class KeyProbe:
     async def automatic_key(self):
         require(not await self.key_list(), "automatic creation requires an empty Team")
         self.stage = "Sandbox.list (automatic key)"
-        self.key_names = {AUTO_KEY_NAME}
         client = AgentSandbox(endpoint=self.endpoint, create_api_key_if_missing=True, request_timeout=20)
-        try:
-            await self.sandbox_read(client, show_page=True)
-        finally:
-            # This pinned preview only stores this ID after its own POP CreateApiKey
-            # succeeds. A concurrent caller's reusable key does not enter this map.
-            # The successful public Sandbox query is the separate business assertion.
-            selection = client._current_sandboxes._keys
-            issued = selection._created_keys.get(self.team_id)
-            if issued is not None:
-                self.key_id = issued[0]
-            elif self.team_id not in selection._creation_attempts:
-                self.key_names.clear()
-        require(self.key_id, "automatic creation returned no independently attributable receipt")
+        # Observe the actual CreateApiKey response on this client's bound resource.
+        # A Key found by a later list alone might belong to another caller.
+        api = self.resource(client, "ApiKey")
+        create = api.create
+        issued = None
+
+        def capture(result):
+            nonlocal issued
+            self.identify_key(result.api_key)
+            issued = self.plaintext(result.api_key, self.key_id)
+            return result
+
+        def observe(**kwargs):
+            with self.creating_key(AUTO_KEY_NAME):
+                return capture(create(**kwargs))
+
+        async def observe_async(**kwargs):
+            with self.creating_key(AUTO_KEY_NAME):
+                return capture(await create(**kwargs))
+
+        api.create = staticmethod(observe_async if self.mode == "async" else observe)
+        await self.sandbox_read(client, show_page=True)
+        require(issued, "automatic creation returned no independently attributable receipt")
         await wait_for(self.owned_key, "automatic key did not match its create receipt in list and detail")
         repeated_status = await self.sandbox_read(client)
         again = await self.owned_key()
@@ -594,13 +611,13 @@ class KeyProbe:
         if self.workload != "keys":
             if self.workload == "gen2":
                 async with self.gen2_template() as template_id:
-                    await self.sandbox_workload(client, issued[1], template_id)
+                    await self.sandbox_workload(client, issued, template_id)
             else:
-                await self.sandbox_workload(client, issued[1])
+                await self.sandbox_workload(client, issued)
             again = await self.owned_key()
             require(again is not None and again.api_key_id == self.key_id, "Sandbox workload changed the Team Key")
             self.record("ApiKey.list", "same single issued Key after the Sandbox workload")
-        await self.delete_key(issued[1])
+        await self.delete_key(issued)
 
     async def finish(self):
         require(not self.sandbox_pending, "sandbox cleanup unconfirmed; retain Team and Key for reconciliation")

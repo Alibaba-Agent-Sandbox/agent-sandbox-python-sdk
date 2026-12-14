@@ -68,8 +68,6 @@ b'hello from the snapshot\n'
 | --- | --- |
 | `CreateSnapshotResourceTagsItem` | `tag_key: str`、`tag_value: str` |
 
-本版在提交请求前拒绝 `client_token`、`snapshot_retention`。
-
 **出参**　`SnapshotCreateResult`。
 
 <a id="preview-control-snapshot"></a>
@@ -136,7 +134,7 @@ SnapshotCreateResult {'snapshot_id': '<snapshot-id>', 'status': 'Available'}
 | `sandbox_id` | `str` | 非必填 | 实例 ID |
 | `name` | `str` | 非必填 | 名称 |
 | `resource_group_id` | `str` | 非必填 | 资源组 ID |
-| `max_results` | `int` | 非必填 | 每页条数，省略时使用服务默认页长，最多 100 |
+| `max_results` | `int` | 非必填 | 请求的每页条数，省略时使用服务默认页长 |
 | `next_token` | `str / None` | 非必填 | 上一页的续页标记，查第一页时省略 |
 | `resource_tags` | `list[ListSnapshotsResourceTagsItem]` | 非必填 | 标签筛选，例如 `[{"tag_key": "stage", "tag_value": "dev"}]`。每项的 `tag_key`、`tag_value` 均非必填 |
 | `request_timeout` | `float / None` | 非必填 | 本次请求的超时秒数 |

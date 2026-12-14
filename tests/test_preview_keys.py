@@ -96,6 +96,9 @@ def test_scoped_key_uses_all_pages_then_validates_detail(direction):
     ([full_first_page(row("a", status="inactive")),
       page(row(), row("late", status="inactive"), number=2, total=102)], "changed or skipped"),
     ([page(row()), detail(apiKeyValue="e2b_demo****mask")], "usable plaintext"),
+    ([page(row()), detail(apiKeyValue="display", apiKeyMask="display")], "usable plaintext"),
+    ([page(row()), detail(apiKeyValue="invalid\nheader")], "usable plaintext"),
+    ([page(row()), detail(apiKeyValue="")], "usable plaintext"),
     ([page(row()), {"apiKey": row()}], "usable plaintext"),
     ([page(row()), detail(teamID="unrelated")], "$.apiKey.teamID"),
     ([page(row()), detail(apiKeyID="other")], "$.apiKey.apiKeyID"),
@@ -235,13 +238,13 @@ def test_timeout_and_credentials_reach_the_correct_http_transports(monkeypatch, 
         if action == "ListApiKeys":
             return page() if create else page(row())
         assert action == ("CreateApiKey" if create else "DescribeApiKey")
-        return detail()
+        return detail(apiKeyValue="opaque-fixture")
 
     def current(request):
         wire.append("current")
         assert request.path == "/sandboxes/owned"
         assert request.headers.get("Authorization") is None
-        assert request.headers["X-API-Key"] == "e2b_local-test-only"
+        assert request.headers["X-API-Key"] == "opaque-fixture"
         assert request.headers["X-Sandbox-Trace"] == "test"
         return {"sandboxID": "owned", "state": "running"}
 
@@ -264,16 +267,17 @@ def test_timeout_and_credentials_reach_the_correct_http_transports(monkeypatch, 
 @pytest.mark.parametrize("first,second", [("sync", "async"), ("async", "sync")])
 @pytest.mark.parametrize("fields", [{}, {"apiKeyMask": "e2b_loca****only"},
                                    {"apiKeyValue": "e2b_loca****only"}])
-def test_created_key_continues_on_same_client_after_masked_detail(first, second, fields):
-    client, calls = sdk(page(), detail(), {"apiKey": row(**fields)})
+def test_created_key_is_not_reused_after_masked_detail(first, second, fields):
+    client, calls = sdk(page(), detail(), page(row()), {"apiKey": row(**fields)})
     resolver = PreviewTeamKeys(client, create_if_missing=True)
     value = resolve(resolver, first)
-    assert resolve(resolver, second) == value
+    with pytest.raises(PreviewTeamKeyError, match="usable plaintext"):
+        resolve(resolver, second)
     assert value not in repr(resolver)
     assert value not in repr(calls)
     assert [(mode, action) for mode, action, _ in calls] == [
         (first, "ListApiKeys"), (first, "CreateApiKey"),
-        (second, "DescribeApiKey"),
+        (second, "ListApiKeys"), (second, "DescribeApiKey"),
     ]
 
 
@@ -283,10 +287,9 @@ def test_created_key_continues_on_same_client_after_masked_detail(first, second,
     (row(expireTime="2000-01-01T00:00:00Z"), "identity"),
     (row(teamID="other"), "$.apiKey.teamID"),
     (row("replacement"), "$.apiKey.apiKeyID"),
-    (row(apiKeyValue="e2b_fresh-credential"), "rotated"),
 ])
 def test_created_key_still_requires_current_identity_and_status(details, reason):
-    client, calls = sdk(page(), detail(), {"apiKey": details})
+    client, calls = sdk(page(), detail(), page(row()), {"apiKey": details})
     resolver = PreviewTeamKeys(client, create_if_missing=True)
     resolver.get("team")
     if reason.startswith("$."):
@@ -296,22 +299,42 @@ def test_created_key_still_requires_current_identity_and_status(details, reason)
     else:
         with pytest.raises(PreviewTeamKeyError, match=reason):
             asyncio.run(resolver.get_async("team"))
-    assert [a for _, a, _ in calls] == ["ListApiKeys", "CreateApiKey", "DescribeApiKey"]
+    assert [a for _, a, _ in calls] == ["ListApiKeys", "CreateApiKey", "ListApiKeys", "DescribeApiKey"]
     assert calls[-1][2]["path"] == {"apiKeyID": "one"}
 
 
 @pytest.mark.parametrize("status", [403, 404])
 def test_unreadable_owned_key_is_never_replaced(status):
-    client, calls = sdk(page(), detail(), CloudApiError(status_code=status, code="Unavailable"))
+    client, calls = sdk(page(), detail(), page(row()), CloudApiError(status_code=status, code="Unavailable"))
     resolver = PreviewTeamKeys(client, create_if_missing=True)
     asyncio.run(resolver.get_async("team"))
     with pytest.raises(CloudApiError) as error:
         resolver.get("team")
     assert error.value.status_code == status
-    assert [action for _, action, _ in calls] == ["ListApiKeys", "CreateApiKey", "DescribeApiKey"]
+    assert [action for _, action, _ in calls] == ["ListApiKeys", "CreateApiKey", "ListApiKeys", "DescribeApiKey"]
 
 
-def test_self_provisioned_plaintext_is_local_to_its_client_and_team():
+@pytest.mark.parametrize("direction", ["sync", "async"])
+def test_created_key_is_reselected_on_each_call(direction):
+    client, calls = sdk(page(), detail(),
+                        page(row()), detail(apiKeyValue="rotated-fixture"),
+                        page(row("one"), row("two")),
+                        page(row("two")), detail(apiKeyID="two", apiKeyValue="replacement-fixture"),
+                        page())
+    resolver = PreviewTeamKeys(client, create_if_missing=True)
+    assert resolve(resolver, direction) == "e2b_local-test-only"
+    assert resolve(resolver, direction) == "rotated-fixture"
+    with pytest.raises(PreviewTeamKeyError, match="Multiple active"):
+        resolve(resolver, direction)
+    assert resolve(resolver, direction) == "replacement-fixture"
+    with pytest.raises(PreviewTeamKeyError, match="already requested"):
+        resolve(resolver, direction)
+    assert [action for _, action, _ in calls] == [
+        "ListApiKeys", "CreateApiKey", "ListApiKeys", "DescribeApiKey", "ListApiKeys",
+        "ListApiKeys", "DescribeApiKey", "ListApiKeys"]
+
+
+def test_created_plaintext_cannot_substitute_for_another_key_lookup():
     client, _ = sdk(page(), detail(), page(row(teamID="other")), {"apiKey": row(teamID="other")},
                     page(row()), {"apiKey": row()})
     resolver = PreviewTeamKeys(client, create_if_missing=True)
@@ -390,9 +413,7 @@ def test_failed_credentials_before_key_create_allow_one_later_create(direction, 
         action = request.headers["x-acs-action"]
         actions.append(action)
         if action == "ListApiKeys":
-            if "CreateApiKey" in actions:
-                return 403, {"code": "Forbidden"}
-            return page()
+            return page(row()) if "CreateApiKey" in actions else page()
         return detail()
 
     with local_origin(pop) as url:
@@ -403,7 +424,7 @@ def test_failed_credentials_before_key_create_allow_one_later_create(direction, 
         assert actions == ["ListApiKeys"]
         assert resolve(resolver, direction) == "e2b_local-test-only"
         assert resolve(resolver, direction) == "e2b_local-test-only"
-    assert actions == ["ListApiKeys", "ListApiKeys", "CreateApiKey", "DescribeApiKey"]
+    assert actions == ["ListApiKeys", "ListApiKeys", "CreateApiKey", "ListApiKeys", "DescribeApiKey"]
 
 
 def test_after_send_credential_error_cannot_release_creation_claim():

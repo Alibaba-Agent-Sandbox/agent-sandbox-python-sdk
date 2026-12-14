@@ -339,3 +339,58 @@ def test_team_delete_retry_requires_confirmed_removal_and_unchanged_empty_team(m
         with pytest.raises((TimeoutError, RuntimeError)):
             asyncio.run(agent.delete_team(case != "without-removal"))
         assert calls.count("delete") == 1
+
+
+@pytest.mark.parametrize("mode", ["sync", "async"])
+@pytest.mark.parametrize("outcome", ["success", "read-failed", "lost-response", "borrowed", "denied", "sparse"])
+def test_automatic_key_requires_its_own_create_receipt(monkeypatch, mode, outcome):
+    from unittest.mock import AsyncMock
+
+    agent = probe.KeyProbe(SimpleNamespace(region="cn-hangzhou", direction=mode), io.StringIO())
+    agent.team_id = "test-team"
+    client = probe.AgentSandbox(endpoint=agent.endpoint, create_api_key_if_missing=True)
+    api = agent.resource(client, "ApiKey")
+    key = SimpleNamespace(team_id=agent.team_id, api_key_id="issued", name=probe.AUTO_KEY_NAME,
+                          api_key_value="private-test-value", api_key_mask="***")
+
+    def create(**kwargs):
+        if outcome == "denied":
+            raise probe.CloudApiError(status_code=403)
+        if outcome == "sparse":
+            key.name = probe.UNSET
+        if outcome == "lost-response":
+            raise TimeoutError("unknown result")
+        return SimpleNamespace(api_key=key)
+
+    api.create = AsyncMock(side_effect=create) if mode == "async" else staticmethod(create)
+    monkeypatch.setattr(probe, "AgentSandbox", lambda **kw: client)
+    agent.key_list = AsyncMock(return_value=[])
+    agent.owned_key = AsyncMock(return_value=key)
+    agent.delete_key = AsyncMock()
+
+    async def read(owner, *, show_page=False):
+        if show_page and outcome != "borrowed":
+            result = await probe.resolve(agent.resource(owner, "ApiKey").create(
+                team_id=agent.team_id, name=probe.AUTO_KEY_NAME))
+            assert result.api_key is key
+            if outcome == "read-failed":
+                raise RuntimeError("after issuance")
+        return 200
+
+    agent.sandbox_read = read
+    if outcome == "denied":
+        with pytest.raises(probe.CloudApiError) as exc:
+            asyncio.run(agent.automatic_key())
+        assert exc.value.status_code == 403 and not agent.key_names
+    elif outcome in ("success", "sparse"):
+        asyncio.run(agent.automatic_key())
+        agent.delete_key.assert_awaited_once_with(key.api_key_value)
+    else:
+        with pytest.raises((RuntimeError, TimeoutError), match="unknown result|after issuance|no independently"):
+            asyncio.run(agent.automatic_key())
+        agent.delete_key.assert_not_awaited()
+        if outcome == "lost-response":
+            with pytest.raises(RuntimeError, match="receipt unavailable"):
+                asyncio.run(agent.finish())
+    assert agent.key_id == ("issued" if outcome in ("success", "read-failed", "sparse") else None)
+    assert key.api_key_value not in agent.report.getvalue()

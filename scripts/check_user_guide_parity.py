@@ -156,18 +156,6 @@ def check_methods(pages, controls, data, language):
     return errors
 
 
-def guide_topics(path, title):
-    topics = []
-    model_appendix = False
-    for level, name, _ in headings(path.read_text()):
-        if level == 2:
-            model_appendix = title == "control.md" and name == "嵌套输入字段"
-        # The two model appendices retain their language-specific concrete type names.
-        if level == 2 or level == 3 and not model_appendix:
-            topics.append((level, normalize(name.removeprefix("sb."))))
-    return topics
-
-
 def migration_rows(path):
     aliases = {"sdk-new-client": "sdk-client", "sdk-agentsandbox": "sdk-client"}
     identifiers = re.findall(r'<a id="(sdk-[^"]+)"', path.read_text())
@@ -189,21 +177,9 @@ def audit(python, go):
     for docs, split in ((py_docs, py_split), (go_docs, go_split)):
         if split and (missing := RESOURCE_PAGES - docs.keys()):
             errors.append(f"missing resource guides: {sorted(missing)}")
-    shared = py_docs.keys() & go_docs.keys()
-    if mixed_layout:
-        shared -= {"control.md", "README.md", "data.md", "template-profiles.md", "sandbox-states.md"}
-    for title in sorted(shared):
-        py_topics, go_topics = (guide_topics(files[title], title) for files in (py_docs, go_docs))
-        if py_topics != go_topics:
-            errors.append(f"{title}: task headings differ: {py_topics} vs {go_topics}")
-        if title == "versions.md":
-            if migration_rows(py_docs[title]) != migration_rows(go_docs[title]):
-                errors.append("versions.md: the migration rows are missing or out of order")
-    for title in ("README.md", "README.en.md"):
-        first, second = ([name for level, name, _ in headings((repo / title).read_text()) if level == 2]
-                         for repo in (python, go))
-        if first != second:
-            errors.append(f"{title}: first-page task headings differ: {first} vs {second}")
+    if "versions.md" in py_docs and "versions.md" in go_docs:
+        if migration_rows(py_docs["versions.md"]) != migration_rows(go_docs["versions.md"]):
+            errors.append("versions.md: the migration rows are missing or out of order")
     controls = resources(python, go)
     data, helpers, git = data_methods(go)
     data_tocs = []

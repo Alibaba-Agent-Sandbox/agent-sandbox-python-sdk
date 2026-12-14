@@ -255,6 +255,9 @@ def test_image_and_run_helpers_match_upstream_and_reach_template_create(service,
     template = client.AsyncTemplate if async_resource else client.Template
     native = FixedTemplate(file_context_path=".")
     local = template()
+    dockerfile = local.from_dockerfile("FROM alpine:3 AS builder\nRUN echo ok")
+    assert json.loads(template.to_json(dockerfile))["fromImage"] == "alpine:3"
+    assert json.loads(template.to_json(local.from_image("alpine:3 AS builder")))["fromImage"] == "alpine:3 AS builder"
     images = ("debian", "ubuntu", "fedora", "alpine", "arch", "python", "node", "bun", "base")
     for name in images:
         for variant in ([()] if name == "base" else [(), ("chosen-tag",)]):

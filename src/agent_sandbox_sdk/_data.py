@@ -1,12 +1,10 @@
 """Bind E2B's data clients locally to a single verified Sandbox connection."""
 
-import asyncio
 import re
 from copy import copy
 from dataclasses import dataclass, replace
-from _thread import LockType
+from functools import wraps
 from ipaddress import ip_address
-from threading import Lock
 from types import SimpleNamespace
 from typing import Generic, Optional, TypeVar
 from urllib.parse import urlsplit
@@ -18,6 +16,7 @@ from e2b.api import client_async, client_sync
 from e2b.connection_config import READ_TIMEOUT
 from e2b.envd import client_async as async_rpc
 from e2b.envd import client_sync as sync_rpc
+from e2b.envd.versions import ENVD_OCTET_STREAM_UPLOAD
 from e2b.sandbox_async.commands.command import Commands as AsyncCommands
 from e2b.sandbox_async.commands.pty import Pty as AsyncPty
 from e2b.sandbox_async.filesystem.filesystem import Filesystem as AsyncFilesystem
@@ -162,6 +161,36 @@ class _DiagnosticsTransport:
         return response
 
 
+def _preserve_upload_paths(filesystem, version: Version) -> None:
+    # In a multipart batch envd only has the MIME filename. HTTPX turns a
+    # quote into literal %22 (and similarly for controls), colliding with
+    # real percent names. Single uploads carry an unambiguous path query.
+    write = filesystem.write_files
+
+    def split(files, user=None, request_timeout=None, gzip=False, use_octet_stream=None, metadata=None):
+        if len(files) < 2 or not any(re.search(r'["\x00-\x1f]', item["path"]) for item in files):
+            return False
+        if version < ENVD_OCTET_STREAM_UPLOAD:
+            return True
+        if use_octet_stream is None:
+            use_octet_stream = any(not isinstance(item["data"], (str, bytes)) for item in files)
+        return not (gzip or use_octet_stream)
+
+    @wraps(write)
+    def sync_write(files, *args, **kwargs):
+        if not split(files, *args, **kwargs):
+            return write(files, *args, **kwargs)
+        return [row for item in files for row in write([item], *args, **kwargs)]
+
+    @wraps(write)
+    async def async_write(files, *args, **kwargs):
+        if not split(files, *args, **kwargs):
+            return await write(files, *args, **kwargs)
+        return [row for item in files for row in await write([item], *args, **kwargs)]
+
+    filesystem.write_files = async_write if isinstance(filesystem, AsyncFilesystem) else sync_write
+
+
 def _configure_envd_transports(native: _Native, origin: str, settings: ConnectionOptions) -> None:
     direct_connection = settings.proxy == ""
     route = urlsplit(origin)
@@ -219,12 +248,12 @@ class _Binding(Generic[_Native]):
     sandbox: SandboxConnectionInfo
     control_team_id: Optional[str]
     native: Optional[_Native]
+    version: Optional[Version]
     api_url: Optional[str]
     direct_url: Optional[str]
     port_route_confirmed: bool
     missing: tuple[str, ...]
     options: ConnectionOptions
-    mcp_token_lock: LockType | asyncio.Lock
 
     def require_native(self) -> _Native:
         if self.native is None:
@@ -307,11 +336,11 @@ class _DataMethods(Generic[_Native]):
                 connection_config=config,
             )
             native._git = AsyncGit(native.commands) if isinstance(native, NativeAsyncSandbox) else Git(native.commands)
+            _preserve_upload_paths(native.files, version)
             _configure_envd_transports(native, origin, settings)
 
         self._binding = _Binding(
-            connection, sandbox, control_team_id, native, origin, direct, port_route_confirmed, missing, settings,
-            asyncio.Lock() if self._native_type is NativeAsyncSandbox else Lock(),
+            connection, sandbox, control_team_id, native, version, origin, direct, port_route_confirmed, missing, settings,
         )
 
     @property
@@ -417,9 +446,7 @@ class SandboxData(SandboxMetricsMethods, _DataMethods[NativeSandbox]):
         return self._native.pty
 
     def get_mcp_token(self) -> Optional[str]:
-        binding = self._binding
-        with binding.mcp_token_lock:
-            return binding.require_native().get_mcp_token()
+        return self.files.read("/etc/mcp-gateway/.token", user="root")
 
     def is_running(self, request_timeout: Optional[float] = None) -> bool:
         return self._native.is_running(request_timeout)
@@ -445,9 +472,7 @@ class AsyncSandboxData(AsyncSandboxMetricsMethods, _DataMethods[NativeAsyncSandb
         return self._native.pty
 
     async def get_mcp_token(self) -> Optional[str]:
-        binding = self._binding
-        async with binding.mcp_token_lock:
-            return await binding.require_native().get_mcp_token()
+        return await self.files.read("/etc/mcp-gateway/.token", user="root")
 
     async def is_running(self, request_timeout: Optional[float] = None) -> bool:
         return await self._native.is_running(request_timeout)

@@ -155,7 +155,9 @@ except CloudApiError as exc:
 
 ### 错误类型
 
-服务错误的 `exc.code` 保留响应正文中的业务码类型。数字按数值读取，字符串按字符串读取，省略时为 `UNSET`。HTTP 状态码单独从 `exc.status_code` 读取。用 `exc.request_id` 读取本次失败请求的 ID。响应缺少必须字段时，可从 `CloudResponseContractError.field_path` 获取字段位置。请求发送前发生的参数错误没有服务请求 ID。[读取公共响应信息](#读取请求-id-和公共响应信息)
+服务错误的 `exc.code` 保留响应正文中的业务码类型。数字按数值读取，字符串按字符串读取，省略时为 `UNSET`。HTTP 状态码单独从 `exc.status_code` 读取。用 `exc.request_id` 读取本次失败请求的 ID。响应缺少必需字段时，可从 `CloudResponseContractError.field_path` 获取字段位置。请求发送前发生的参数错误没有服务请求 ID。[读取公共响应信息](#读取请求-id-和公共响应信息)
+
+[创建实例](sandbox.md#sandboxcreate)成功后若数据连接绑定失败，`CloudResponseContractError` 还可能保留 `sandbox_id` 和 `template_id`。用 `getattr(exc, "sandbox_id", None)` 取已确认的实例 ID，用 `getattr(exc, "template_id", None)` 取模板标识，后者可能是别名。[重连](sandbox.md#sandboxconnect)失败时沿用传入的实例 ID。
 
 ## 嵌套输入字段
 

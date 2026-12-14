@@ -30,6 +30,8 @@ def listener():
             body = self.rfile.read(int(self.headers.get("Content-Length", 0)))
             captures.append((self.command, self.path, self.headers, body))
             status, headers, payload = replies.pop(0)
+            if callable(payload):
+                payload = payload()
             self.send_response(status)
             for key, value in (headers.items() if isinstance(headers, dict) else headers):
                 self.send_header(key, value)
@@ -115,6 +117,32 @@ def test_layer_update_returns_native_write_receipt(listener, use_async, physical
 
 
 @pytest.mark.parametrize("use_async", [False, True], ids=["sync", "async"])
+@pytest.mark.parametrize("size, number", [(0, 0), (-2, -3), (101, 10001)])
+def test_signed_list_pagination_limits_are_decided_by_the_service(listener, use_async, size, number):
+    endpoint, replies, calls = listener
+    client = AgentSandbox(endpoint=endpoint, credential=credential())
+    for resource, options in (
+        ("Team", {"page_number": number}), ("ApiKey", {"next_token": str(number)}),
+        ("Template", {"team_id": "t"}), ("Volume", {}), ("Snapshot", {}), ("Quota", {}),
+        ("Sandbox", {"team_id": "t", "resource_tags": [{"tag_key": "a", "tag_value": "b"}]}),
+        ("CustomDomain", {"page_number": number}),
+    ):
+        replies.append((400, {"x-acs-request-id": resource}, b'{"Code":"InvalidParameter"}'))
+        api = getattr(client, ("Async" if use_async else "") + resource)
+        with pytest.raises(CloudApiError) as caught:
+            result = api.list(max_results=size, **options).next_items()
+            if use_async:
+                asyncio.run(result)
+        assert (caught.value.status_code, caught.value.request_id) == (400, resource)
+        query = parse_qs(urlsplit(calls[-1][1]).query)
+        assert query["pageSize" if resource in ("Team", "ApiKey") else "maxResults"] == [str(size)]
+        if options.keys() & {"page_number", "next_token"}:
+            assert query["pageNumber"] == [str(number)]
+            assert "nextToken" not in query
+        check_signature(calls[-1])
+
+
+@pytest.mark.parametrize("use_async", [False, True], ids=["sync", "async"])
 def test_template_prefix_and_native_cursors_reach_signed_pop_requests(listener, use_async):
     endpoint, replies, captures = listener
     client = AgentSandbox(endpoint=endpoint, credential=credential())
@@ -163,6 +191,23 @@ def test_unfiltered_template_list_keeps_native_pagination(listener, use_async, f
     assert query == {"teamID": ["t"], "nextToken": ["raw-token"],
                      **{key: [value] for key, value in filters.items()}}
     check_signature(captures[0])
+
+
+@pytest.mark.parametrize("use_async", [False, True], ids=["sync", "async"])
+@pytest.mark.parametrize("resource", ["Template", "Sandbox"])
+def test_empty_service_cursor_ends_the_original_page(listener, use_async, resource):
+    endpoint, replies, captures = listener
+    client = AgentSandbox(endpoint=endpoint, sandbox_endpoint=endpoint, credential=credential(),
+                          api_key="fixture", api_key_team_id="t")
+    if resource == "Template":
+        replies.append((200, {}, b'{"templates":[],"nextToken":""}'))
+    else:
+        replies.append((200, {"X-Next-Token": ""}, b'[]'))
+    pager = getattr(client, ("Async" if use_async else "") + resource).list(team_id="t", next_token="")
+    assert (asyncio.run(pager.next_items()) if use_async else pager.next_items()) == []
+    assert pager.last_result.next_token == "" and pager.next_token is None and not pager.has_next
+    assert len(captures) == 1
+    assert parse_qs(urlsplit(captures[0][1]).query, keep_blank_values=True)["nextToken"] == [""]
 
 
 @pytest.mark.parametrize("use_async", [False, True], ids=["sync", "async"])
@@ -404,7 +449,7 @@ def test_native_sandbox_name_and_tag_requests_are_signed_and_scoped(listener, us
     reply(200, "s-2", {"sandboxes": [], "maxResults": 2, "nextToken": ""})
     start = "2026-12-10T00:00:00.123+08:00"
     named = sandbox.list(team_id="t", template_name="demo", state=["running", "terminated"],
-                         resource_tags=tags, max_results=2, order="desc", started_after=start)
+                         resource_tags=tags, max_results=2, order="desc", started_after=start, next_token="")
     assert not captured and named.query["template_name"] == "demo" and named.limit == 2
     row, = take(named)
     assert named.last_result.code == "200" and named.last_metadata.envelope_fields["code"] == 200
@@ -420,11 +465,13 @@ def test_native_sandbox_name_and_tag_requests_are_signed_and_scoped(listener, us
         assert query["teamID"] == ["t"] and query["templateName"] == ["demo"] and query["state"] == ["running,terminated"]
         assert query["order"] == ["desc"] and query["startedAfter"] == [start]
         assert json.loads(query["resourceTags"][0]) == [{"key": "purpose", "value": "qa"}]
+    assert parse_qs(urlsplit(captured[0][1]).query, keep_blank_values=True)["nextToken"] == [""]
     assert named.last_result.next_token == ""
     assert len(captured) == 2 and parse_qs(urlsplit(captured[-1][1]).query)["nextToken"] == ["s-next"]
     reply(200, "tags", {"sandboxes": []})
     tagged = sandbox.list(team_id="t", resource_tags=tags, metadata={})
     assert take(tagged) == [] and tagged.last_metadata.request_id == "tags"
+    assert "nextToken" not in parse_qs(urlsplit(captured[-1][1]).query, keep_blank_values=True)
     assert parse_qs(urlsplit(captured[-1][1]).query)["state"] == ["running,paused"]
     # A RAM-only operation keeps the requested Team even when the client also has a Team key.
     independent = AgentSandbox(endpoint=endpoint, sandbox_endpoint=endpoint, credential=credential(),
@@ -490,7 +537,7 @@ def test_team_key_catalog_and_snapshot_routes(listener, async_mode):
     assert [(call[0], call[1]) for call in calls[before:]] == [
         ("DELETE", "/templates/missing-id"), ("DELETE", "/templates/" + sid)]
     before = len(calls)
-    with pytest.raises(PreviewUnsupportedError):
+    with pytest.raises(TypeError, match="snapshot_retention"):
         take(snapshot.create("s1", team_id="team", snapshot_retention=1))
     with pytest.raises(PreviewUnsupportedError):
         take(snapshot.list(resource_group_id="one").next_items())
@@ -539,18 +586,20 @@ def test_team_key_error_fields_and_fallback(listener, asynchronous):
     client = AgentSandbox(endpoint=origin, sandbox_endpoint=origin, api_key="fixture", api_key_team_id="team")
     sandbox = client.AsyncSandbox if asynchronous else client.Sandbox
     for body in ({"Code": 9, "Message": "denied", "Details": {"a": 1}, "AccessDeniedDetail": "policy"}, {}):
-        replies.append((403, {"X-Request-Id": "expected"}, json.dumps(body).encode()))
+        replies.append((403, [("X-Request-Id", "expected"), ("X-Request-Id", "secondary")], json.dumps(body).encode()))
         with pytest.raises(CloudApiError) as failure:
             value = sandbox.get_info("sample", team_id="team")
             if asynchronous:
                 asyncio.run(value)
+        assert failure.value.header_values["x-request-id"] == ["expected", "secondary"]
         assert failure.value.request_id == "expected" and failure.value.message == body.get("Message", "Forbidden")
         if body:
             assert (failure.value.code, failure.value.details, failure.value.access_denied_detail) == (9, {"a": 1}, "policy")
 
 
 @pytest.mark.parametrize("async_mode", [False, True])
-def test_list_historical_physical_template_uses_signed_list_and_page_receipt(listener, async_mode):
+@pytest.mark.parametrize("visible", [True, False])
+def test_list_physical_template_uses_signed_list_and_page_receipt(listener, async_mode, visible):
     origin, replies, calls = listener
     cloud = AgentSandbox(endpoint=origin, credential=credential())
     sandbox = cloud.AsyncSandbox if async_mode else cloud.Sandbox
@@ -560,7 +609,10 @@ def test_list_historical_physical_template_uses_signed_list_and_page_receipt(lis
         return asyncio.run(page.next_items()) if async_mode else page.next_items()
 
     page = sandbox.list(template_id="retired-id", team_id="team", state=["terminated"], max_results=1)
-    reply(404, "template-read", {"code": "TemplateNotFound"})
+    if visible:
+        reply(200, "template-read", {"templateID": "retired-id", "teamID": "team", "name": "test"})
+    else:
+        reply(404, "template-read", {"code": "TemplateNotFound"})
     for index in range(2):
         row = {"sandboxID": f"instance-{index}", "templateID": "retired-id", "teamID": "team", "state": "terminated"}
         reply(200, f"list-{index}", {"sandboxes": [row], "nextToken": "page-2" if index == 0 else ""})
@@ -711,7 +763,10 @@ def test_template_build_routes(listener, async_mode):
     def poll(state, logs, reason=None):
         return {"templateID":"template", "buildID":"build", "status":state, "logs":[], "logEntries":logs, "reason":reason}
 
-    recipe = cloud.Template().from_image("example/image").run_cmd("echo hello")
+    recipe = cloud.Template().from_image("example/image").run_cmd("echo hello", user="app:staff")
+    recipe.set_user("0:users").set_envs({"build-label": "one\nRUN echo two"})
+    with pytest.raises(ValueError, match="ENV"):
+        resource.to_dockerfile(recipe)
     reply(202, "reserve", reserved)
     reply(202, "trigger", None)
     logs = []
@@ -723,7 +778,9 @@ def test_template_build_routes(listener, async_mode):
     assert json.loads(calls[0][-1]) == {"name":"demo","tags":[],"cpuCount":0,"memoryMB":4096,"minFreeDiskMb":0}
     assert calls[1][:2] == ("POST","/v2/templates/template/builds/build")
     assert json.loads(calls[1][-1]) == {"fromImage":"example/image","force":True,
-                                        "steps":[{"type":"RUN","args":["echo hello"],"force":False}]}
+                                        "steps":[{"type":"RUN","args":["echo hello","app:staff"],"force":False},
+                                                 {"type":"USER","args":["0:users"],"force":False},
+                                                 {"type":"ENV","args":["build-label","one\nRUN echo two"],"force":False}]}
     assert len(calls) == 2 and logs
     # A foreground build reads through the terminal page until its entries are exhausted.
     reply(202,"r2",reserved)
@@ -732,12 +789,12 @@ def test_template_build_routes(listener, async_mode):
     reply(200,"ready",poll("ready", [record]))
     reply(200,"tail",poll("ready", []))
     logs.clear()
-    done = call(resource.build, recipe, alias="fallback", on_build_logs=logs.append)
+    done = call(resource.build, recipe, alias="fallback", min_free_disk_mb=1536, on_build_logs=logs.append)
     assert (done.name,done.api_metadata.request_id,done.request_metadata.request_id)==("fallback","t2","r2")
     assert [parse_qs(urlsplit(item[1]).query)["logsOffset"] for item in calls[-3:]] == [["0"],["1"],["2"]]
     assert [entry.message for entry in logs].count("one log") == 2
     assert logs[0].message == "Build started" and logs[-1].message == "Build finished"
-    assert json.loads(calls[2][-1]) == {"name":"fallback"} and json.loads(calls[3][-1])["force"] is False
+    assert json.loads(calls[2][-1]) == {"name":"fallback","minFreeDiskMb":1536} and json.loads(calls[3][-1])["force"] is False
     reply(202, "reserved-error", reserved)
     reply(400, "trigger-error", {"code":"InvalidStep","message":"regional refusal"})
     with pytest.raises(CloudApiError) as denied:
@@ -751,6 +808,54 @@ def test_template_build_routes(listener, async_mode):
         call(resource.build, recipe, name="demo")
     assert (failed.value.code, failed.value.message, failed.value.request_id)==("error", "build failed at step","status-error")
     assert all(headers["X-API-Key"] == "local" for _, _, headers, _ in calls)
+
+    endings = []
+    def fail_on_end(entry):
+        if entry.message == "Build finished":
+            endings.append(entry)
+            raise ValueError("log sink failed")
+
+    reply(202, "reserved-error", reserved)
+    reply(400, "trigger-error", {"code":"InvalidStep","message":"regional refusal"})
+    with pytest.raises(CloudApiError) as primary:
+        call(resource.build, recipe, name="demo", on_build_logs=fail_on_end)
+    assert (primary.value.request_id, primary.value.build_id) == ("trigger-error", "build")
+    reply(202, "reserved-ok", reserved)
+    reply(202, "started", None)
+    reply(200, "ready", poll("ready", []))
+    with pytest.raises(ValueError, match="log sink failed") as callback:
+        call(resource.build, recipe, name="demo", on_build_logs=fail_on_end)
+    assert callback.value.request_metadata.request_id == "reserved-ok" and len(endings) == 2
+
+
+@pytest.mark.parametrize("async_mode", [False, True])
+def test_template_copy_input_matches_cache_request(listener, tmp_path, async_mode):
+    origin, replies, calls = listener
+    cloud = AgentSandbox(endpoint=origin, sandbox_endpoint=origin, api_key="local", api_key_team_id="t")
+    resource = cloud.AsyncTemplate if async_mode else cloud.Template
+    recipe = resource(file_context_path=tmp_path).from_image("sample").copy("src", "/file")
+
+    def submit():
+        result = resource.build_in_background(recipe, name="demo", team_id="t")
+        return asyncio.run(result) if async_mode else result
+
+    source = tmp_path / "src"
+    def lookup():
+        source.write_bytes(b"new")
+        return json.dumps({"present": False, "url": origin + "/upload"}).encode()
+
+    replies.extend([(202, {"X-Request-Id": "allocated"}, b'{"templateID":"t","buildID":"b","tags":[]}'),
+                    (200, {}, lookup), (200, {}, b""), (202, {}, b"")])
+    with pytest.raises(ValueError):
+        submit()
+    assert not calls
+
+    source.write_bytes(b"old")
+    with pytest.raises(CloudApiError) as changed:
+        submit()
+    assert [call[0] for call in calls] == ["POST", "GET"]
+    assert "COPY files changed" in changed.value.message
+    assert (changed.value.template_id, changed.value.build_id, changed.value.request_metadata.request_id) == ("t", "b", "allocated")
 
 
 @pytest.mark.parametrize("async_mode", [False, True])
@@ -768,7 +873,8 @@ def test_template_build_copy_streams_archive_without_team_credentials(listener, 
     def reply(status, data, rid):
         replies.append((status, {"X-Request-Id":rid}, b"" if data is None else json.dumps(data).encode()))
     reply(202,reserved,"reserve")
-    reply(200,{"present":False, "url":origin+"/storage?signature=test", "headers":{"X-Upload":"required"}},"link")
+    link = {"present": False, "url": origin + "/storage?signature=test", "headers": {"X-Upload": "required", "content-length": "9"}}
+    reply(200, link, "link")
     reply(200,None,"storage")
     reply(202,None,"trigger")
     value = resource.build_in_background(recipe, "copy", team_id="t")
@@ -782,6 +888,16 @@ def test_template_build_copy_streams_archive_without_team_credentials(listener, 
     assert int(headers["Content-Length"]) == len(content)
     with tarfile.open(fileobj=io.BytesIO(content)) as archive:
         assert any(archive.extractfile(item).read() == b"artifact\x00\xff" for item in archive.getmembers() if item.isfile())
+
+    reply(202, reserved, "reserve")
+    reply(200, link, "link")
+    reply(403, {"code": "Expired", "message": "URL expired", "requestId": "put-id"}, "gateway-id")
+    with pytest.raises(CloudApiError) as rejected:
+        value = resource.build_in_background(recipe, "copy", team_id="t")
+        if async_mode:
+            asyncio.run(value)
+    assert (rejected.value.request_id, rejected.value.code, rejected.value.build_id) == ("put-id", "Expired", "b")
+    assert len(calls) == 7 and calls[-1][0] == "PUT"
 
 
 @pytest.mark.parametrize("async_mode", [False, True])

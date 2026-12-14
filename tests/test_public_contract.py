@@ -97,6 +97,15 @@ def test_public_signature_wire_bindings_and_requiredness(path, verb, operation, 
     if action in {"CreateTemplate", "CreateApiKey", "ListApiKeys", "DescribeApiKey", "UpdateApiKey", "ResetApiKey",
                   "DeleteApiKey", "ListVolumes", "ListSnapshots"}:
         expected["team_id"] = ("path", "teamId", False)
+    # These fields exist only in the supplied future contract. Preview has a
+    # separate append operation and no PUT of the full list of existing mounts.
+    for field in {
+        "CreateSandbox": ("client_token", "idle_timeout", "paused_retention", "resource_tags"),
+        "UpdateSandbox": ("idle_timeout", "volume_mounts"),
+        "CreateTemplate": ("client_token",),
+        "CreateSnapshot": ("client_token", "snapshot_retention"),
+    }.get(action, ()):
+        assert expected.pop(field)[0] == "body"
     transport = OPERATIONS[action]
     assert (transport["path"], transport["method"]) == (path, verb.upper())
     assert {name: (loc, wire, required) for name, (loc, wire, _, required) in
@@ -161,3 +170,9 @@ def test_regional_operations_use_their_own_contract_and_bindings():
             assert not hasattr(client, prefix + name)
             assert prefix + name not in annotations
     assert not any(family in name for name in dir(models) for family in OMITTED_RESOURCES)
+
+
+def test_oauth_provider_inputs_match_the_gateway():
+    assert "user_assertion_ref" not in models.OAuthConfig.__annotations__
+    assert set(models.OAuthProviderOptions.__annotations__) == {"provider", "scopes", "custom_parameters"}
+    assert set(models.OAuthFederationProviderOptions.__annotations__) == {"provider"}

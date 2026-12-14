@@ -6,6 +6,8 @@ Create an Alibaba Cloud Agent Sandbox Express instance from a template, then run
 
 Start with the [quickstart](#create-a-sandbox-from-a-template-and-run-python), or open the [Template guide](https://github.com/Alibaba-Agent-Sandbox/agent-sandbox-python-sdk/blob/main/docs/template.md) or [Sandbox guide](https://github.com/Alibaba-Agent-Sandbox/agent-sandbox-python-sdk/blob/main/docs/sandbox.md) for method parameters and examples. The linked SDK guides are in Chinese.
 
+[Build a template and run a sandbox (Chinese)](https://github.com/Alibaba-Agent-Sandbox/agent-sandbox-python-sdk/blob/main/docs/template-to-sandbox.md)
+
 ## Install from source
 
 The SDK requires Python 3.10 or later. The installation commands below use Git and Bash.
@@ -23,7 +25,7 @@ The last command prints the installed version, `0.0.1rc0`.
 
 ## Create a sandbox from a template and run Python
 
-Set `SANDBOX_TEAM_ID` to your Hangzhou team ID. The example uses `base` by default. To use your own template, set `SANDBOX_TEMPLATE_ID` to the ID of a ready Linux template in your team that includes Python 3. [Create a template in Python (Chinese)](https://github.com/Alibaba-Agent-Sandbox/agent-sandbox-python-sdk/blob/main/docs/template.md#templatecreate) · [Console instructions](https://help.aliyun.com/en/agent-sandbox/console-management-custom-templates)
+Set `SANDBOX_TEAM_ID` to your team ID. The example defaults to Hangzhou. Set `SANDBOX_ENDPOINT` to the regional POP endpoint to change regions. The example uses `base` by default. To use your own template, set `SANDBOX_TEMPLATE_ID` to the ID of a ready Linux template in your team that includes Python 3. [Create a template in Python (Chinese)](https://github.com/Alibaba-Agent-Sandbox/agent-sandbox-python-sdk/blob/main/docs/template.md#templatecreate) · [Console instructions](https://help.aliyun.com/en/agent-sandbox/console-management-custom-templates)
 
 Set `SANDBOX_API_KEY` if you already have a team API key. You can also use a RAM identity with permission to find and retrieve the team's single active, unexpired key. Save the code as `hello_sandbox.py` and run `python hello_sandbox.py`. [Credentials and permissions (Chinese)](https://github.com/Alibaba-Agent-Sandbox/agent-sandbox-python-sdk/blob/main/docs/configuration.md)
 
@@ -35,7 +37,7 @@ from agent_sandbox_sdk import AgentSandbox
 team_id = os.environ["SANDBOX_TEAM_ID"]
 api_key = os.environ.get("SANDBOX_API_KEY") or None
 client = AgentSandbox(
-    endpoint="sandbox.cn-hangzhou.aliyuncs.com",
+    endpoint=os.getenv("SANDBOX_ENDPOINT") or "sandbox.cn-hangzhou.aliyuncs.com",
     api_key=api_key,
     api_key_team_id=team_id if api_key else None,
 )

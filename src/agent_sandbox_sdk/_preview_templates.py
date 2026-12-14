@@ -24,8 +24,6 @@ def _tags(tags):
 def _write_body(action, public, team):
     create = action == "CreateTemplate"
     layer = public.get("templateType") == "layer"
-    if "clientToken" in public:
-        raise PreviewUnsupportedError(action, "the current template API has no client_token")
     runtime_input = public.get("runtimeConfig") or {}
     other_overrides = {key: value for key, value in public.items() if key != "runtimeConfig"}
     if not create and (_has_null(other_overrides) or public.get("runtimeConfig", {}) is None
@@ -45,8 +43,6 @@ def _write_body(action, public, team):
     runtime = {wire: runtime_input[key] for key, wire in _RUNTIME.items() if key in runtime_input}
     build = public.get("buildConfig", {})
     sandbox = {key: build[key] for key in (*_BUILD, "registryType", "acrInstanceId") if key in build}
-    if create and sandbox.get("registryType") == "acree" and "acrInstanceId" not in sandbox:
-        raise ValueError("source registry_type acree requires acr_instance_id")
     sandbox.update(runtime_input.get("sandboxConfig", {}))
     if create and not layer:
         sandbox.setdefault("generation", 2)
@@ -78,10 +74,7 @@ def _request(action, options):
         query["resourceTags"] = _tags(query["resourceTags"])
     if query.get("nextToken", UNSET) is None:
         del query["nextToken"]
-    body = options["body"]
-    if action in {"CreateTemplate", "UpdateTemplate"}:
-        body = _write_body(action, body, team)
-    return {**options, "path": path, "query": query, "body": body}
+    return {**options, "path": path, "query": query}
 
 
 def _receipt(payload):
@@ -157,8 +150,7 @@ def _write_result(action, request, response):
 def _page(request, response):
     metadata, payload = native_payload("ListTemplates", response)
     rows = payload.get("templates")
-    limit = request["query"].get("maxResults")
-    if not isinstance(rows, list) or (limit is not None and len(rows) > limit):
+    if not isinstance(rows, list):
         raise CloudResponseContractError("$.templates", metadata)
     items = []
     for index, row in enumerate(rows):
@@ -167,8 +159,8 @@ def _page(request, response):
     data = {**_receipt(payload), "templates": items}
     if "maxResults" in payload:
         data["maxResults"] = payload["maxResults"]
-    if token := payload.get("nextToken"):
-        data["nextToken"] = token
+    if payload.get("nextToken") is not None:
+        data["nextToken"] = payload["nextToken"]
     return preview_model(models.TemplatePage, data, metadata)
 
 
