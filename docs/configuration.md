@@ -5,6 +5,7 @@
 | 配置 | Python 类型 | 用途 |
 | --- | --- | --- |
 | `endpoint`、`api_url` | `str` | POP 管理地址。任选一个，同时提供时须指向同一协议、主机和端口。 |
+| `api_client` | `ApiClient` | 可选。仅用于与其同源的 POP 或 Team 网关请求。省略 `sandbox_url` 时会继承该客户端显式配置的实例地址。[自定义 HTTP 客户端](client-options.md#自定义-http-客户端) |
 | `credential` | `alibabacloud_credentials.client.Client` | RAM 凭据提供者。省略时使用阿里云默认凭据链。 |
 | `api_key`、`api_key_team_id` | `str` | 成对填写已有 Team API Key 的明文和所属 Team ID。 |
 | `create_api_key_if_missing` | `bool` | 默认为 `False`。设为 `True` 时，若 Team 没有有效 Key，SDK 可创建一把长期 Key。与显式 Key 互斥。 |
