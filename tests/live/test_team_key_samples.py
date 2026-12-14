@@ -148,6 +148,39 @@ def test_gen2_key_workload_uses_tagged_physical_template_and_checks_cleanup(conf
     assert deleted == ["physical"] and agent.removed_gen2_template and not agent.gen2_template_pending
 
 
+@pytest.mark.parametrize("direction", ["sync", "async"])
+@pytest.mark.parametrize("fail_at", [2, 3])
+def test_workload_rejects_an_unrelated_404_during_cleanup(monkeypatch, direction, fail_at):
+    agent = probe.KeyProbe(SimpleNamespace(region="cn-hangzhou", direction=direction), io.StringIO())
+    agent.team_id = "test-team"
+    row = SimpleNamespace(sandbox_id="test-id", metadata={"sdkKeyProbe": agent.name})
+    reads, deletes, content = [], [], {}
+
+    def detail(sid, *, team_id):
+        reads.append(sid)
+        if len(reads) == fail_at:
+            raise probe.CloudApiError(status_code=404, code="InvalidAction")
+        return row
+
+    def write(path, data, **kwargs):
+        content[path] = data
+        return SimpleNamespace(path=path)
+
+    row.files = SimpleNamespace(write=write, read=lambda path, **kwargs: content[path])
+
+    def kill(sid, *, team_id):
+        deletes.append(sid)
+        return SimpleNamespace(api_metadata=SimpleNamespace(status_code=204))
+
+    sandbox = SimpleNamespace(create=lambda **kwargs: row, get_info=detail, kill=kill)
+    caller = SimpleNamespace(Sandbox=sandbox, AsyncSandbox=sandbox)
+    monkeypatch.setattr(probe, "AgentSandbox", lambda **_: caller)
+    with pytest.raises(probe.CloudApiError) as caught:
+        asyncio.run(agent.sandbox_workload(caller, "synthetic-key", "owned-template"))
+    assert caught.value.code == "InvalidAction" and agent.sandbox_pending
+    assert deletes == ([row.sandbox_id] if fail_at == 3 else [])
+
+
 @pytest.mark.parametrize("uncertain", [True, False], ids=["lost-create-receipt", "foreign-metadata"])
 def test_workload_reconciles_one_owned_sandbox_and_preserves_foreign_resources(monkeypatch, uncertain):
     agent = probe.KeyProbe(SimpleNamespace(region="cn-hangzhou", direction="sync"), io.StringIO())

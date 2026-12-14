@@ -81,8 +81,12 @@ def owned_instance(report, template_id):
                 for _ in range(3):
                     try:
                         report["delete"] = control.delete(owned).status_code
-                        report["independent_final_get"] = control.get(owned).status_code
-                        if report["independent_final_get"] == 404:
+                        final = control.get(owned)
+                        report["independent_final_get"] = final.status_code
+                        if final.status_code == 404:
+                            body = final.json() if final.content else {}
+                            if body.get("code", body.get("Code")) not in (None, "", 404, "404", "SandboxNotFound"):
+                                raise RuntimeError("unexpected error during cleanup verification")
                             break
                     except httpx.RequestError as error:
                         report["cleanup_error"] = type(error).__name__

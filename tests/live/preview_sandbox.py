@@ -551,6 +551,9 @@ async def scenario(mode, pop, team, template, ingress_vpc, ref_key, raw, steps, 
                     steps.record("independent_cleanup_delete", "OBSERVED", http=deleted.status_code)
                 final = raw.get(path)
                 require(final.status_code == 404, "own resource cleanup")
+                body = final.json() if final.content else {}
+                require(body.get("code", body.get("Code")) in (None, "", 404, "404", "SandboxNotFound"),
+                        "own resource cleanup")
                 steps.record("independent_final_get", "PASS", http=404)
         except Exception as exc:
             steps.record("independent_cleanup", "FAIL", **safe_error(exc))
