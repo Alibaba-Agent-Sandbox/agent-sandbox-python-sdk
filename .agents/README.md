@@ -2,6 +2,7 @@
 
 | Task | Current entry |
 | --- | --- |
+| Null cursor values and pagination continuation | [Decision](notes/implemented/process/2026-12-15-preview-null-cursor-guide.md) |
 | Nullable gateway fields and empty identity options | [Decision](notes/implemented/feature/2026-12-15-preview-response-edges.md) |
 | Gateway fields, omitted inputs and profile reads | [Decision](notes/implemented/feature/2026-12-15-preview-forwarding.md) |
 | Multi-size template writes and service parameters | [Decision](notes/implemented/feature/2026-12-14-preview-sdk-parameters.md) |
