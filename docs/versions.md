@@ -128,18 +128,18 @@
 - 新增
   - `sb.result.sandbox.volume_mounts`（可缺，`list[SandboxVolumeMountInfo]`）可读取回执给出的挂载。每项必含卷名 `name` 和实例内路径 `path`，均为 `str`。
   - `sb.result.sandbox.pause_mode`（暂停完成后可返回，`str`）`full` 表示同时保存内存和文件系统，`filesystem` 表示仅保存文件系统。
-  - `sb.result.sandbox.resource_tags`（可缺，`list[ResourceTagInfo]`）实例的资源标签。
-    - `tag_key`（每项必返，`str`）标签键。
-    - `tag_value`（每项必返，`str`）标签值。
   - `sb.result.sandbox.created_at`（可缺，`str`）创建时间，RFC 3339 格式。
   - `sb.result.sandbox.updated_at`（可缺，`str`）更新时间，RFC 3339 格式。
   - `sb.result.sandbox.timeout`（可缺，`int`）生效的总时长，单位为秒，返回按规则调整后的值。
   - `sb.result.sandbox.idle_timeout`（可缺，`int`）显式设置的空闲时限，单位为秒。清除该设置后省略。
   - `sb.result.sandbox.paused_retention`（可缺，`int`）暂停后的保留时长，单位为秒。
 - 调整
-  - **`sb.result.sandbox.network.allow_internet_access`（可缺）从 `bool | None` 改为 `bool`。有资源标签时，`sb.result.sandbox.resource_tags` 每项的 `tag_key`、`tag_value` 从可缺改为必返 `str`。**
+  - **`sb.result.sandbox.network.allow_internet_access`（可缺）从 `bool | None` 改为 `bool`。**
+  - **`sb.result.sandbox.resource_tags`（可缺）从 `list[ResourceTagInfo] | None` 改为 `list[ResourceTagInfo]`，目标合同未声明 null。**
+  - **`sb.result.sandbox.resource_tags[].tag_key` 从可缺或空的 `str | None` 改为每项必返 `str`。**
+  - **`sb.result.sandbox.resource_tags[].tag_value` 从可缺或空的 `str | None` 改为每项必返 `str`。**
+  - **`sb.result.sandbox.template_name`（可缺）从 `str | None` 改为 `str`，目标合同未声明 null。** 两版均可读取服务提供的名称，preview 已核实多规格来源时返回公开名称。
   - **实际回包的扩展字段从 `sb.result.sandbox.extra_fields` 中的原始键名改为类型化属性。** 同一对象上可读 `alias`、`client_id`、`envd_version`、`account_id`、`user_id`、`memory_mb`（原 `memoryMB`）、`disk_size_mb`（原 `diskSizeMB`）、`sandbox_idle_timeout_in_seconds`、`secure`。缺失为 `UNSET`，显式空值为 `None`。
-  - `sb.result.sandbox.template_name`（可缺，`str`）preview 从已核实的多规格模板创建时返回公开名称。0.0.1 使用服务回执提供的名称。
   - `sb`（必返，同步 `Sandbox`、异步 `AsyncSandbox`）创建时无需手填 envd 版本。preview 从连接回执中取得。0.0.1 优先使用回执提供的实际版本，缺失或无法识别时可提供实际版本，或由 SDK 使用可信地址和实例令牌查询。**preview 的回执缺少版本时抛 `CloudResponseContractError`。0.0.1 读取不到版本时仍返回实例，使用 `commands`、`files`、`pty`、`is_running()`、`download_url()` 或 `upload_url()` 时抛 `DataConnectionUnavailable`。** 已确认端口域名时仍可用 `get_host(port)`。
   - `sb.result.code`　`str | None` → `str`（必返）。
   - `sb.result.message`　`str | None` → `str`（必返）。
@@ -210,18 +210,18 @@
   - **`sb.result.sandbox.network.https_ports`（可缺或空，`list[int] | None`）及 `sb.result.sandbox.network.egress_proxy` 下的 `address`、`username`（各可缺或空，`str | None`） 在 0.0.1 的响应模型中没有对应属性。**
 - 新增
   - `sb.result.sandbox.volume_mounts`（可缺，`list[SandboxVolumeMountInfo]`）可读取回执给出的挂载。每项必含卷名 `name` 和实例内路径 `path`，均为 `str`。
-  - `sb.result.sandbox.template_name`（可缺，`str`）模板名称。
   - `sb.result.sandbox.pause_mode`（暂停完成后可返回，`str`）`full` 表示同时保存内存和文件系统，`filesystem` 表示仅保存文件系统。
-  - `sb.result.sandbox.resource_tags`（可缺，`list[ResourceTagInfo]`）实例的资源标签。
-    - `tag_key`（每项必返，`str`）标签键。
-    - `tag_value`（每项必返，`str`）标签值。
   - `sb.result.sandbox.created_at`（可缺，`str`）创建时间，RFC 3339 格式。
   - `sb.result.sandbox.updated_at`（可缺，`str`）更新时间，RFC 3339 格式。
   - `sb.result.sandbox.timeout`（可缺，`int`）生效的总时长，单位为秒，返回按规则调整后的值。
   - `sb.result.sandbox.idle_timeout`（可缺，`int`）显式设置的空闲时限，单位为秒。清除该设置后省略。
   - `sb.result.sandbox.paused_retention`（可缺，`int`）暂停后的保留时长，单位为秒。
 - 调整
-  - **`sb.result.sandbox.network.allow_internet_access`（可缺）从 `bool | None` 改为 `bool`。有资源标签时，`sb.result.sandbox.resource_tags` 每项的 `tag_key`、`tag_value` 从可缺改为必返 `str`。**
+  - **`sb.result.sandbox.network.allow_internet_access`（可缺）从 `bool | None` 改为 `bool`。**
+  - **`sb.result.sandbox.resource_tags`（可缺）从 `list[ResourceTagInfo] | None` 改为 `list[ResourceTagInfo]`，目标合同未声明 null。**
+  - **`sb.result.sandbox.resource_tags[].tag_key` 从可缺或空的 `str | None` 改为每项必返 `str`。**
+  - **`sb.result.sandbox.resource_tags[].tag_value` 从可缺或空的 `str | None` 改为每项必返 `str`。**
+  - **`sb.result.sandbox.template_name`（可缺）从 `str | None` 改为 `str`，目标合同未声明 null。** 两版均可读取服务提供的名称，preview 已核实多规格来源时返回公开名称。
   - **实际回包的扩展字段从 `sb.result.sandbox.extra_fields` 中的原始键名改为类型化属性。** 同一对象上可读 `alias`、`client_id`、`envd_version`、`account_id`、`user_id`、`memory_mb`（原 `memoryMB`）、`disk_size_mb`（原 `diskSizeMB`）、`sandbox_idle_timeout_in_seconds`、`secure`。缺失为 `UNSET`，显式空值为 `None`。
   - `sb`（必返，同步 `Sandbox`、异步 `AsyncSandbox`）重连时无需手填 envd 版本。preview 从连接回执中取得。0.0.1 优先使用回执提供的实际版本，缺失或无法识别时可提供实际版本，或由 SDK 使用可信地址和实例令牌查询。**preview 的回执缺少版本时抛 `CloudResponseContractError`。0.0.1 读取不到版本时仍返回实例，使用 `commands`、`files`、`pty`、`is_running()`、`download_url()` 或 `upload_url()` 时抛 `DataConnectionUnavailable`。** 已确认端口域名时仍可用 `get_host(port)`。
   - `sb.result.code`　`str | None` → `str`（必返）。
@@ -263,11 +263,7 @@
   - **`info.sandbox_domain`（可缺或空，`str | None`）、`info.network.https_ports`（可缺或空，`list[int] | None`）和 `info.network.egress_proxy` 中的 `address`、`username` 是 preview 的详情字段。0.0.1 的实例详情模型未声明这些字段。**
 
 - 新增
-  - `info.template_name`（可缺，`str`）模板名称。
   - `info.pause_mode`（暂停完成后可返回，`str`）`full` 表示同时保存内存和文件系统，`filesystem` 表示仅保存文件系统。
-  - `info.resource_tags`（可缺，`list[ResourceTagInfo]`）实例的资源标签。
-    - `tag_key`（每项必返，`str`）标签键。
-    - `tag_value`（每项必返，`str`）标签值。
   - `info.created_at`（可缺，`str`）创建时间，RFC 3339 格式。
   - `info.updated_at`（可缺，`str`）更新时间，RFC 3339 格式。
   - `info.timeout`（可缺，`int`）生效的总时长，单位为秒，返回按规则调整后的值。
@@ -277,7 +273,11 @@
   - `info.api_metadata.envelope_fields["message"]`（必返，`str`）结果消息。
   - `info.api_metadata.envelope_fields["requestId"]`（必返，非空 `str`）请求 ID。
 - 调整
-  - **`info.network.allow_internet_access`（可缺）从 `bool | None` 改为 `bool`。有资源标签时，`info.resource_tags` 每项的 `tag_key`、`tag_value` 从可缺改为必返 `str`。**
+  - **`info.network.allow_internet_access`（可缺）从 `bool | None` 改为 `bool`。**
+  - **`info.resource_tags`（可缺）从 `list[ResourceTagInfo] | None` 改为 `list[ResourceTagInfo]`，目标合同未声明 null。**
+  - **`info.resource_tags[].tag_key` 从可缺或空的 `str | None` 改为每项必返 `str`。**
+  - **`info.resource_tags[].tag_value` 从可缺或空的 `str | None` 改为每项必返 `str`。**
+  - **`info.template_name`（可缺）从 `str | None` 改为 `str`，目标合同未声明 null。** 两版均可读取服务提供的名称，preview 已核实多规格来源时返回公开名称。
   - `info.envd_access_token`（可缺，`str | None`）读取详情返回的实例令牌。服务返回的网络规则可从 `info.network.rules` 读取。
   - `info.volume_mounts`（可缺，`list[SandboxVolumeMountInfo]`）读取本次返回的挂载，每项有卷名 `name` 和目录 `path`。
   - **实际回包的扩展字段从 `info.extra_fields` 中的原始键名改为类型化属性。** 同一对象上可读 `alias`、`client_id`、`envd_version`、`account_id`、`user_id`、`memory_mb`（原 `memoryMB`）、`disk_size_mb`（原 `diskSizeMB`）、`sandbox_idle_timeout_in_seconds`、`secure`。缺失为 `UNSET`，显式空值为 `None`。
@@ -318,11 +318,14 @@
   - `item.idle_timeout`（可缺，`int`）显式设置的空闲时限，单位为秒。清除该设置后省略。
   - `item.paused_retention`（可缺，`int`）暂停后的保留时长，单位为秒。
 - 调整
-  - **`item.network.allow_internet_access`（可缺）从 `bool | None` 改为 `bool`。有资源标签时，`item.resource_tags` 每项的 `tag_key`、`tag_value` 从可缺改为必返 `str`。**
-  - `item.resource_tags`（可缺，`list[ResourceTagInfo]`）以及 `item.created_at`、`item.updated_at`（可缺，`str`）在 preview 的区域 POP 返回这些字段时可读，0.0.1 直接读取目标 POP 的响应。
+  - **`item.network.allow_internet_access`（可缺）从 `bool | None` 改为 `bool`。**
+  - **`item.resource_tags`（可缺）从 `list[ResourceTagInfo] | None` 改为 `list[ResourceTagInfo]`，目标合同未声明 null。**
+  - **`item.resource_tags[].tag_key` 从可缺或空的 `str | None` 改为每项必返 `str`。**
+  - **`item.resource_tags[].tag_value` 从可缺或空的 `str | None` 改为每项必返 `str`。**
+  - **`item.template_name`（可缺）从 `str | None` 改为 `str`，目标合同未声明 null。** 两版均可读取服务提供的名称，preview 已核实多规格来源时返回公开名称。
+  - `item.created_at`、`item.updated_at`（可缺，`str`）在 preview 的区域 POP 返回这些字段时可读，0.0.1 直接读取目标 POP 的响应。
   - `item.volume_mounts`（可缺，`list[SandboxVolumeMountInfo]`）读取本次返回的挂载，每项有卷名 `name` 和目录 `path`。
   - **实际回包的扩展字段从 `item.extra_fields` 中的原始键名改为类型化属性。** 同一对象上可读 `alias`、`client_id`、`envd_version`、`account_id`、`user_id`、`memory_mb`（原 `memoryMB`）、`disk_size_mb`（原 `diskSizeMB`）、`sandbox_idle_timeout_in_seconds`、`secure`。缺失为 `UNSET`，显式空值为 `None`。
-  - `item.template_name`（可缺，`str`）preview 的原生查询可返回实际云模板名，按成员 ID 确认多规格来源后可返回公开名。0.0.1 在未指定模板 ID 时也可返回服务提供的名称。
   - `page.max_results`（必返，`int`） 在 0.0.1 由服务返回。preview 可能不提供。
   - `item.sandbox_id`（必返，`str`）两版成功时均返回实例 ID。0.0.1 的类型标注从 `str | UnsetType` 收紧为 `str`。
   - `page.code`（业务结果码）preview 的实例网关页为 `None`，原生 POP 页可返回 `str`。0.0.1 必返 `str`。
@@ -362,7 +365,11 @@
 出参
 
 - 调整
-  - **`info.network.allow_internet_access`（可缺）从 `bool | None` 改为 `bool`。有资源标签时，`info.resource_tags` 每项的 `tag_key`、`tag_value` 从可缺改为必返 `str`。**
+  - **`info.network.allow_internet_access`（可缺）从 `bool | None` 改为 `bool`。**
+  - **`info.resource_tags`（可缺）从 `list[ResourceTagInfo] | None` 改为 `list[ResourceTagInfo]`，目标合同未声明 null。**
+  - **`info.resource_tags[].tag_key` 从可缺或空的 `str | None` 改为每项必返 `str`。**
+  - **`info.resource_tags[].tag_value` 从可缺或空的 `str | None` 改为每项必返 `str`。**
+  - **`info.template_name`（可缺）从 `str | None` 改为 `str`，目标合同未声明 null。** 两版均可读取服务提供的名称，preview 已核实多规格来源时返回公开名称。
 - 删除
   - **`info.sandbox_domain`（可缺或空，`str | None`）、`info.network.https_ports`（可缺或空，`list[int] | None`）及 `info.network.egress_proxy` 下的 `address`、`username`（各可缺或空，`str | None`） 在 0.0.1 的响应模型中没有对应属性。**
 - 新增
@@ -386,12 +393,8 @@
     - `allow_internet_access`（可缺，`bool`）是否开启互联网出站访问。
     - `allow_out`（可缺，`list[str]`）允许的出站目标。
     - `deny_out`（可缺，`list[str]`）拒绝的出站目标。
-  - `info.template_name`（可缺，`str`）模板名称。
   - `info.snapshot_id`（可缺，`str`）源快照 ID。
   - `info.pause_mode`（暂停完成后可返回，`str`）`full` 表示同时保存内存和文件系统，`filesystem` 表示仅保存文件系统。
-  - `info.resource_tags`（可缺，`list[ResourceTagInfo]`）实例的资源标签。
-    - `tag_key`（每项必返，`str`）标签键。
-    - `tag_value`（每项必返，`str`）标签值。
   - `info.created_at`（可缺，`str`）创建时间，RFC 3339 格式。
   - `info.updated_at`（可缺，`str`）更新时间，RFC 3339 格式。
   - `info.timeout`（可缺，`int`）生效的总时长，单位为秒，返回按规则调整后的值。
