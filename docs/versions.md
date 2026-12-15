@@ -105,7 +105,8 @@
   - **`secure`（原非必填，`bool`）和 `iam.managed_identity.oauth.jwt`（原非必填，`str`）。** 目标创建合同要求返回实例访问令牌，用户断言改用 `user_assertion_ref` 引用。
   - **preview 专用的存储和角色 metadata** 使用对应的卷、网络或身份结构迁移。两版创建时均可使用 `layer_template_mounts` 挂载 Layer。
 - 新增
-  - `iam.managed_identity.oauth.user_assertion_ref`（非必填，`str`）及提供商的 `credential_ref`（非必填，`str`）可传凭据引用。`user_federation` 提供商也可填 `scopes` 和 `custom_parameters`。
+  - `iam.managed_identity.oauth.user_assertion_ref`（非必填，`str`）及提供商的 `credential_ref`（非必填，`str`）可传凭据引用。
+  - `iam.managed_identity.oauth.user_federation`（非必填，`list[OAuthProviderOptions]`）按目标合同独立提交授权配置，每项的 `provider` 为必填 `str`，还可填 `scopes` 和 `custom_parameters`。preview 仅通过网络规则引用用户委托授权，不另设该配置字段。
   - `client_token`（非必填，非空 `str`）创建请求的去重标识。去重需服务支持，约定范围为同一账号和 Team，首次受理后 24 小时有效。
   - `idle_timeout`（非必填，`int`）空闲时限，单位为秒。至少为 1，且小于实际采用的总时长。`timeout` 省略或为 0 时取服务默认值，1–59 秒按 60 秒计算。
   - `paused_retention`（非必填，`int`）手动或自动暂停后的保留秒数，取值范围由服务校验。
@@ -529,7 +530,7 @@
   - **`runtime_config.cpu`（非必填，`int | float`）、`runtime_config.memory_size`（非必填，`int`，MB） 在 0.0.1 指定单个模板的规格。** preview 可按这两个参数和 `AGENT_SANDBOX_TEMPLATE_PROFILES` 创建多档。0.0.1 不读取该变量。需要多个规格时，为每个规格指定不同名称，分别创建并保存各自的模板 ID。
 
 - 新增
-  - `qos`（非必填，`None`）仅适用于 Layer 模板的空值，创建普通模板时省略。
+  - `qos`（非必填，`str | None`）当前服务合同仅为 Layer 声明空值，创建普通模板时应省略。SDK 将显式值交给服务端判定。
   - `client_token`（非必填，非空 `str`）创建请求的去重标识。服务支持时，有效期为首次受理后 24 小时。
 - 删除
   - **`runtime_config["sandbox_config"]["generation"]`（原非必填，`int`）是 preview 的运行代际写入参数。按 0.0.1 接口约定，创建普通模板时固定使用二代，Layer 使用独立的创建规则。**

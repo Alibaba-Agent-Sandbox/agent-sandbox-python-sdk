@@ -399,7 +399,7 @@ INPUT_FIELDS = {
     ("AllocateSandboxL4Endpoint", "sandbox_id"): "创建时已设置 ingress_vpc_config 的运行中实例 ID",
     ("AllocateSandboxL4Endpoint", "internal_port"): "不能映射管理端口 49983",
     ("AllocateSandboxL4Endpoint", "protocol"): "仅支持 TCP，大小写均可",
-    ("CreateTemplate", "qos"): "Layer 模板可传 None，普通模板省略",
+    ("CreateTemplate", "qos"): "当前服务合同仅为 Layer 声明空值，普通模板应省略。SDK 保留字符串和显式 None，由服务端判断是否接受",
     ("CreateTemplate", "build_config.vpc_config"): "构建时访问镜像仓库的网络。Layer 填写此项时需提供以下三个字段",
     ("CreateTemplate", "build_config.registry_config.auth_config"): "Layer 使用认证时同时传入用户名和密码。无需认证时可省略或传空字典",
     ("CreateTemplate", "name"): "团队内唯一的模板名称",
@@ -560,6 +560,8 @@ def root_parameters(path_item, operation, components):
         limit = limits[0]
         if len(set(limits)) > 1:
             limit = "，".join(branch_name(b) + " " + rule for b, rule in zip(declared, limits) if rule != "—")
+        if operation["operationId"] == "CreateTemplate" and wire == "qos":
+            types = "str / None"
         parameters[wire] = (snake(wire), wire, "JSON", types, presence, limit)
         nested = {}
         for branch, shape in zip(declared, shapes):

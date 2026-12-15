@@ -163,7 +163,7 @@ def body_properties(body, schemas):
     if base.get("properties"):
         return base["properties"], set(base.get("required", []))
     # CreateTemplate accepts two closed object schemas; the union's public signature
-    # has both branches' fields. Validation still uses the original oneOf.
+    # has both branches' fields; the service selects the template variant.
     branches = [deref(branch, schemas) for branch in base.get("oneOf", [])]
     if not branches:
         return {}, set()
@@ -323,6 +323,8 @@ def compile_sdk(contract):
     for name, fields in NULLABLE_INPUTS.items():
         for wire in fields:
             input_schemas[name]["properties"][wire]["nullable"] = True
+    # The API owns the null-only business rule for Layer QoS. Keep its JSON type.
+    input_schemas["CreateLayerTemplateInput"]["properties"]["qos"].pop("enum")
     output_schemas, extra_models = response_definitions(original)
     writer = ModelWriter(input_schemas, output_schemas)
     operations, classes = {}, defaultdict(list)
@@ -459,8 +461,12 @@ def compile_sdk(contract):
     normalized["PublicUpdateTemplateInput"].pop("anyOf")
     normalized["TemplateBuildStep"].pop("oneOf")
     normalized["PublicTemplate"].pop("oneOf")
-    template = normalized["CreateTemplateInput"]
-    template["anyOf"] = template.pop("oneOf")
+    template_fields, template_required = body_properties(
+        {"$ref": "#/components/schemas/CreateTemplateInput"}, input_schemas)
+    normalized["CreateTemplateInput"] = norm({
+        "type": "object", "properties": template_fields,
+        "required": sorted(template_required), "additionalProperties": False,
+    })
     inputs = {k: norm(input_schemas[k]) for k in NULLABLE_INPUTS}
     outputs = {key: view for key, shape in normalized.items() if (view := output_view(shape)) != shape}
     for key in extra_models:

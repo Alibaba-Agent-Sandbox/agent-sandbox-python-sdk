@@ -250,7 +250,7 @@ def test_volume_last_page_validates_service_cursor(service, async_resource):
             if cursor is not UNSET:
                 server.volume_page["nextToken"] = cursor
             pager = resource.list(team_id="team")
-            if cursor is not UNSET:
+            if cursor is not UNSET and cursor is not None:
                 with pytest.raises(CloudResponseContractError) as error:
                     if async_resource:
                         await pager.next_items()

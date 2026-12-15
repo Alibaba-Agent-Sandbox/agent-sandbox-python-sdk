@@ -4,6 +4,7 @@
 
 | Task | Current entry |
 | --- | --- |
+| Service-owned template combinations and pagination | [Decision](notes/implemented/feature/2026-12-15-target-forwarding-review.md) |
 | Service parameters and sandbox list filters | [Decision](notes/implemented/feature/2026-12-14-target-sdk-parameters.md) |
 | Target POP options, parameter forwarding and migration | [Decision](notes/implemented/feature/2026-12-14-pop-client-parity.md) |
 | Regional clients and resource results | [Decision](notes/implemented/feature/2026-12-14-sdk-migration.md) |

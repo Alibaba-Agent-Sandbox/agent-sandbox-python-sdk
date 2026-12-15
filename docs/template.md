@@ -54,7 +54,7 @@
 | `resource_tags[].tag_key` | `str` | 非必填 | 标签键 |
 | `resource_tags[].tag_value` | `str` | 非必填 | 标签值 |
 | `template_type` | `str` | 普通模板非必填，Layer 模板必填 | Layer 的 build_config 仅接受 image、vpc_config、registry_config。普通模板 服务默认 `default`，服务列出的值 `default`，Layer 模板 服务列出的值 `layer` |
-| `qos` | `None` | 仅适用于 Layer 模板，非必填 | Layer 模板可传 None，普通模板省略 |
+| `qos` | `str / None` | 仅适用于 Layer 模板，非必填 | 当前服务合同仅为 Layer 声明空值，普通模板应省略。SDK 保留字符串和显式 None，由服务端判断是否接受 |
 | `request_timeout` | `float` | 非必填 | 本次控制请求的超时秒数 |
 | `api_headers` | `dict[str, str]` | 非必填 | 本次控制请求的附加请求头 |
 
