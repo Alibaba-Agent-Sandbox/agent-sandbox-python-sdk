@@ -393,15 +393,10 @@ class MetricsGetResult(CloudInfo):
 
 class OAuthConfig(TypedDict, total=False):
     m2m: 'List[OAuthProviderOptions]'
-    user_federation: 'List[OAuthFederationProviderOptions]'
     user_id: 'str'
     authorization_state: 'str'
     callback_url: 'str'
     jwt: 'str'
-
-
-class OAuthFederationProviderOptions(TypedDict, total=False):
-    provider: Required['str']
 
 
 class OAuthProviderOptions(TypedDict, total=False):
@@ -1645,7 +1640,6 @@ __all__ = ['AgenticBucketVolumeConfig',
  'ManagedIdentityConfig',
  'MetricsGetResult',
  'OAuthConfig',
- 'OAuthFederationProviderOptions',
  'OAuthProviderOptions',
  'OSSVolumeConfig',
  'OSSVolumeConfigInfo',

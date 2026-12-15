@@ -700,10 +700,9 @@ def test_template_list_keeps_physical_rows_with_incomplete_profile_tags(session)
     plain, tagged = run(pages.next_items())
     assert (plain.template_id, tagged.template_id, tagged.name) == ("plain", "tagged", broken["name"])
     assert tagged.resource_tags[0].tag_value == "a" * 32 and pages.last_result.request_id == "request"
-    with pytest.raises(CloudResponseContractError) as invalid:
-        run(templates.get_info("tagged", team_id="team"))
-    assert invalid.value.field_path == "$.template.resourceTags"
-    assert invalid.value.request_id == "request"
+    result = run(templates.get_info("tagged", team_id="team"))
+    assert result.template.template_id == "tagged" and result.template.name == broken["name"]
+    assert result.template.profiles is UNSET and result.request_id == "request"
 
 
 def test_numbered_account_pages_and_key_id_only_writes(session):

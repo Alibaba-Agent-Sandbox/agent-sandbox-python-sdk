@@ -37,7 +37,7 @@ print([{"template_id": t.template_id, "name": t.name} for t in items])
 [{'template_id': '<template-id-1>', 'name': '<template-name-1>'}, {'template_id': '<template-id-2>', 'name': '<template-name-2>'}]
 ```
 
-如果某一档的规格或标签信息不足以确认它所属的多规格模板，列表会按该档在云端的原名和 ID 单独显示。
+如果某一档的规格或标签信息不足以确认它所属的多规格模板，列表会按该档在云端的原名和 ID 单独显示。用该 ID 调用 `Template.get_info` 也会返回这条物理模板记录。
 
 要查看以 `e2` 开头的模板及其构建状态，可遍历分页器。下例中的模板名已脱敏。
 
@@ -695,8 +695,8 @@ True
 | 入参 | Python 类型 | 填写条件 | 含义和取值 |
 | --- | --- | --- | --- |
 | `template` | `FinalTemplateRecipe / e2b 模板配方` | 必填 | 用 `client.Template()` 构造配方，也可传入固定版 E2B 配方。提交配方中的镜像、步骤、启动命令和就绪命令 |
-| `name` | `str / None` | 非必填 | 模板名称，支持 `name:tag`。省略、传 `None` 或空字符串时改用 `alias` |
-| `alias` | `str / None` | 非必填 | 兼容名称。两项都没有提供非空名称时，提交空字符串，由服务决定是否接受 |
+| `name` | `str / None` | 非必填 | 模板名称，支持 `name:tag`。省略、传 `None` 或空字符串且填写了 `alias` 时改用 `alias`。两项均省略时不发送名称；仅显式传空字符串时原样发送 |
+| `alias` | `str / None` | 非必填 | 兼容名称。`name` 省略、为 `None` 或空字符串时使用本值；两项均省略时不发送名称，显式空字符串原样发送 |
 | `tags` | `list[str] / None` | 非必填 | 要指定的构建标签。空列表按原值提交 |
 | `cpu_count` | `int`、`float` 或 `None` | 非必填 | 构建模板的 vCPU 核数，可含小数。服务决定可用规格 |
 | `memory_mb` | `int / None` | 非必填 | 内存大小，单位 MiB |
@@ -713,8 +713,8 @@ True
 | --- | --- | --- | --- |
 | `result.template_id` | `str` | 必返 | 申请构建时返回的模板 ID |
 | `result.build_id` | `str` | 必返 | 申请构建时返回的构建 ID |
-| `result.name` | `str` | 必返 | 本次提交的模板名称 |
-| `result.alias` | `str` | 必返 | 本次提交的名称，与 name 相同 |
+| `result.name` | `str` | 必返 | 本次提交的模板名称；未提交名称时为空字符串 |
+| `result.alias` | `str` | 必返 | 本次提交的名称，与 `name` 相同 |
 | `result.tags` | `list[str]` | 必返 | 网关回复的构建标签 |
 | `result.extra_fields` | `dict[str, Any]` | 必返 | 申请构建回包的其他字段，包括服务实际返回的 names、aliases 和 public |
 | `result.request_metadata` | `ApiMetadata` | 必返 | 第一次 POST 申请构建的响应信息。通过 request_id、status_code、headers 读取 |
@@ -750,8 +750,8 @@ print(result.request_metadata.status_code, result.api_metadata.status_code,
 | 入参 | Python 类型 | 填写条件 | 含义和取值 |
 | --- | --- | --- | --- |
 | `template` | `FinalTemplateRecipe / e2b 模板配方` | 必填 | 用 `client.Template()` 构造配方，也可传入固定版 E2B 配方。提交配方中的镜像、步骤、启动命令和就绪命令 |
-| `name` | `str / None` | 非必填 | 模板名称，支持 `name:tag`。省略、传 `None` 或空字符串时改用 `alias` |
-| `alias` | `str / None` | 非必填 | 兼容名称。两项都没有提供非空名称时，提交空字符串，由服务决定是否接受 |
+| `name` | `str / None` | 非必填 | 模板名称，支持 `name:tag`。省略、传 `None` 或空字符串且填写了 `alias` 时改用 `alias`。两项均省略时不发送名称；仅显式传空字符串时原样发送 |
+| `alias` | `str / None` | 非必填 | 兼容名称。`name` 省略、为 `None` 或空字符串时使用本值；两项均省略时不发送名称，显式空字符串原样发送 |
 | `tags` | `list[str] / None` | 非必填 | 要指定的构建标签。空列表按原值提交 |
 | `cpu_count` | `int`、`float` 或 `None` | 非必填 | 构建模板的 vCPU 核数，可含小数。服务决定可用规格 |
 | `memory_mb` | `int / None` | 非必填 | 内存大小，单位 MiB |
@@ -768,8 +768,8 @@ print(result.request_metadata.status_code, result.api_metadata.status_code,
 | --- | --- | --- | --- |
 | `result.template_id` | `str` | 必返 | 申请构建时返回的模板 ID |
 | `result.build_id` | `str` | 必返 | 申请构建时返回的构建 ID |
-| `result.name` | `str` | 必返 | 本次提交的模板名称 |
-| `result.alias` | `str` | 必返 | 本次提交的名称，与 name 相同 |
+| `result.name` | `str` | 必返 | 本次提交的模板名称；未提交名称时为空字符串 |
+| `result.alias` | `str` | 必返 | 本次提交的名称，与 `name` 相同 |
 | `result.tags` | `list[str]` | 必返 | 网关回复的构建标签 |
 | `result.extra_fields` | `dict[str, Any]` | 必返 | 申请构建回包的其他字段，包括服务实际返回的 names、aliases 和 public |
 | `result.request_metadata` | `ApiMetadata` | 必返 | 第一次 POST 申请构建的响应信息。通过 request_id、status_code、headers 读取 |
@@ -1325,13 +1325,13 @@ for p in result.template.profiles:
 
 `result.template.template_id` 是默认档的 ID。`profiles` 中每项的 `template_id` 属于该项 CPU 和内存对应的规格。创建成功时各档都有 ID，构建状态要另用 `Template.get_info` 查询。
 
-同一 Team 中已有同名模板时，再用这个名称创建多规格模板会报错。要用原名称更换规格，先按现有模板 ID 删除，确认删除成功后再创建。新模板会获得新的 ID。
+同一 Team 中已有同名模板时，再用这个名称创建多规格模板会报错。名称检查与各档创建是分别提交的请求，并发调用仍可能发生重名冲突，以服务回执为准。要用原名称更换规格，先按现有模板 ID 删除，确认删除成功后再创建。新模板会获得新的 ID。
 
 未配置自定义规格时，本例会创建四档。默认档为 1 核、2048 MB，内置三档为 2 核、4096 MB，4 核、8192 MB 和 8 核、16384 MB。相同规格只创建一次。如果去重后一共有 10 档，SDK 先创建默认档，取得它的真实 ID 后并发提交其余 9 档。若另外配置 10 个不同的附加档，SDK 就在同一次调用中提交全部 10 个附加请求。每档各占一个云模板配额，分别构建。
 
 使用上面的自定义清单时，控制台显示 `abx_reports_1_2048_d`（默认档）和 `abx_reports_4_12288`。SDK 为每档添加两个资源标签。`abx-profile-set` 标识同一次创建的模板，`abx-profile-sizes` 记录规格，例如 `1x2048.4x12288`。服务按各档的完整云模板名和全部标签校验名称、标签数量及长度。
 
-请保留这两个标签。删除或改写 `abx-profile-set` 后，SDK 可能将该档识别为普通模板，更新和删除也只会影响该档。若保留了组标记但规格标签缺失或与实际规格不符，详情和写入可能报错。此时请用创建回执中的各档 ID 在控制台核对模板和标签。
+请保留这两个标签。删除或改写 `abx-profile-set` 后，SDK 可能将该档识别为普通模板，更新和删除也只会影响该档。若保留了组标记但规格标签缺失或与实际规格不符，列表和 `Template.get_info` 仍可读取物理模板，规格选择及写入会报错。此时请用创建回执中的各档 ID 在控制台核对模板和标签。省略规格并按名称创建实例时，无法确认所属规格的记录不会用于改写名称；原名称交给实例服务处理。
 
 杭州实际返回的规格和 ID 如下。示例用 `<T1>`、`<T2>` 代替本次创建的模板 ID。
 

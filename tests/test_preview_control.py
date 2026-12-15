@@ -250,7 +250,7 @@ def test_current_sandbox_lifecycle_uses_only_team_key_and_actual_responses(wire,
         assert wire.sent[-1].headers["x-sandbox-scope"] == "selected"
         assert wire.sent[-1].headers["x-request-id"] == "trace"
         assert type(info) is models.SandboxInfo and info.state == "snapshot_failed" and info.team_id is UNSET
-        assert (info.extra_fields, info.template_id) == ({"clientID":"original"}, "base")
+        assert (info.extra_fields, info.template_id) == ({"clientID":"original", "newField":7}, "base")
         wire.add(204)
         updated = await result(sb.update(timeout=250))
         args_sent(wire.sent[-1], method="POST", path="/sandboxes/owned/timeout", json_value={"timeout": 250})
@@ -759,7 +759,7 @@ def test_sandbox_gateway_preserves_independent_selectors_options_and_receipts(wi
     ref = "${fc.sandbox.identity.oauth.userFederation:delegate}"
     rules = {"service.example:443": [{"transform": {"headers": {"Authorization": "Bearer " + ref}}}]}
     oauth = {"m2m": [{"provider": "agent", "scopes": ["read"], "custom_parameters": {"audience": "business"}}],
-             "user_federation": [{"provider": "delegate"}], "jwt": "test-assertion",
+             "jwt": "test-assertion",
              "authorization_state": "opaque", "callback_url": "https://service.example/return"}
     sparse = {key: val for key, val in CONNECTED.items() if key != "envdAccessToken"}
     wire.add(201, {**sparse, "accountID": "account", "userID": "user"})
@@ -1134,13 +1134,11 @@ def test_delegated_provider_in_replacements_and_metadata_priority(wire, asynchro
                                iam={"managed_identity": {"name": "configured", "oauth": oauth}})
         return asyncio.run(call) if asynchronous else call
 
-    with pytest.raises(ValueError, match="provider reference"):
-        create(user_federation=[{"provider": "missing"}])
     with pytest.raises(ValueError, match="duplicate OAuth"):
         create(m2m=[{"provider": "same"}, {"provider": "same"}])
     assert not wire.sent
     wire.add(201, CONNECTED)
-    create(user_federation=[{"provider": "委托&external"}], jwt="fixture")
+    create(jwt="fixture")
     body = json.loads(wire.sent[0].content)
     assert body["metadata"] == {"fc.sandbox.id": "owned", "fc.sandbox.identity.name": "configured",
                                 "fc.sandbox.custom": "keep"}
@@ -1148,3 +1146,53 @@ def test_delegated_provider_in_replacements_and_metadata_priority(wire, asynchro
     headers = routed["service.example"][0]["transform"]["headers"]
     assert json.loads(headers["fc.sandbox.network.header-value-replacements"]) == rows
     assert routed["@fc.sandbox.identity"][0]["transform"]["headers"]["fc.sandbox.identity.oauth.userFederation.jwt"] == "fixture"
+
+
+@pytest.mark.parametrize("asynchronous", [False, True])
+@pytest.mark.parametrize("operation", ["create", "connect", "get_info", "list"])
+def test_gateway_keeps_returned_template_fields(wire, asynchronous, operation):
+    cloud = client()
+    resource = cloud.AsyncSandbox if asynchronous else cloud.Sandbox
+    row = {**CONNECTED, "templateID": "actual-id", "templateName": "actual-name", "state": "running",
+           "resourceTags": [{"tagKey": "stage", "tagValue": "test", "tagType": "custom"}],
+           "xExtra": {"revision": 4}, "timeout": "future", "cpuCount": 0.5,
+           "iam": {"token": "secret"}, "oauth": {"jwt": "secret"}, "apiKey": "secret",
+           "network": {"egressProxy": {"address": "proxy", "password": "secret"}}}
+    wire.add(201 if operation == "create" else 200, [row] if operation == "list" else row,
+             **{"x-request-id": "gateway-fields"})
+    if operation == "list":
+        value = resource.list(team_id=TEAM).next_items()
+    elif operation == "create":
+        value = resource.create("base", team_id=TEAM)
+    else:
+        value = getattr(resource, operation)("owned", team_id=TEAM)
+    result = asyncio.run(value) if asynchronous else value
+    info = result[0] if operation == "list" else result.result.sandbox if operation in ("create", "connect") else result
+    assert (info.template_id, info.template_name) == ("actual-id", "actual-name")
+    assert (info.resource_tags[0].tag_key, info.resource_tags[0].tag_value) == ("stage", "test")
+    assert info.resource_tags[0].extra_fields["tagType"] == "custom"
+    assert info.extra_fields["xExtra"] == {"revision": 4}
+    assert info.extra_fields["timeout"] == "future" and info.timeout is UNSET
+    assert info.cpu == info.extra_fields["cpuCount"] == 0.5
+    assert not {"trafficAccessToken", "network", "iam", "oauth", "apiKey"} & info.extra_fields.keys()
+    if operation != "get_info":
+        assert "envdAccessToken" not in info.extra_fields
+    assert info.api_metadata.request_id == "gateway-fields"
+
+
+@pytest.mark.parametrize("asynchronous", [False, True])
+@pytest.mark.parametrize("network,expected", [
+    ({"allow_internet_access": False}, {"allow_internet_access": False}),
+    ({"allow_internet_access": True}, {"allow_internet_access": True}),
+    ({}, {"network": {}}),
+    ({"allow_internet_access": False, "https_ports": []}, {"allow_internet_access": False, "network": {"httpsPorts": []}}),
+])
+def test_create_only_keeps_network_object_when_supplied_or_populated(wire, asynchronous, network, expected):
+    resource = client().AsyncSandbox if asynchronous else client().Sandbox
+    wire.add(400, {"code": "NetworkRejected", "message": "service checked network"}, **{"x-request-id": "network-check"})
+    with pytest.raises(CloudApiError) as caught:
+        result = resource.create("base", team_id=TEAM, network=network)
+        if asynchronous:
+            asyncio.run(result)
+    assert json.loads(wire.sent[-1].content) == {"templateID": "base", "secure": True, **expected}
+    assert (caught.value.code, caught.value.request_id) == ("NetworkRejected", "network-check")

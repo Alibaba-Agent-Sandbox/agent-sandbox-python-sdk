@@ -57,7 +57,9 @@ def _reservation(name, tags, cpu_count, memory_mb, min_free_disk_mb):
         raise TypeError("cpu_count must be a number")
     if any(value is not None and type(value) is not int for value in (memory_mb, min_free_disk_mb)):
         raise TypeError("memory_mb and min_free_disk_mb must be integers")
-    body = {"name": name, **{key: value for key, value in sizes.items() if value is not None}}
+    body = {key: value for key, value in sizes.items() if value is not None}
+    if name is not None:
+        body["name"] = name
     if tags is not None:
         body["tags"] = tags
     return body
@@ -164,8 +166,8 @@ async def _wait_for_build(call, result, on_log, asynchronous):
 async def _build(cls, *, template, name, alias, tags, cpu_count, memory_mb, min_free_disk_mb, skip_cache,
                  on_build_logs, team_id, request_timeout, api_headers, wait, asynchronous):
     if name is None or name == "":
-        name = alias if alias is not None else ""
-    if not isinstance(name, str):
+        name = alias if alias is not None else name
+    if name is not None and not isinstance(name, str):
         raise TypeError("template name must be a string")
     if isinstance(template, FinalTemplateRecipe):
         template = template._for_export()
@@ -211,7 +213,9 @@ async def _build(cls, *, template, name, alias, tags, cpu_count, memory_mb, min_
             trigger_body["force"] = True
         log("Starting building...")
         triggered = await call("TriggerTemplateBuild", templateID=reserved.template_id, buildID=reserved.build_id, body=trigger_body)
-        result = replace(reserved, name=name, alias=name, api_metadata=triggered)
+        result = replace(reserved, api_metadata=triggered)
+        if name is not None:
+            result = replace(result, name=name, alias=name)
         if wait:
             log("Waiting for logs...")
             await _wait_for_build(call, result, on_build_logs, asynchronous)
