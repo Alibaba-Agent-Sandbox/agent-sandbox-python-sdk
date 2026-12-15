@@ -4,6 +4,7 @@
 
 | Task | Current entry |
 | --- | --- |
+| Review migration claims and remove repeated descriptions | [Decision](notes/implemented/process/2026-12-15-migration-guide-review.md) |
 | Explicit Sandbox size selection in the target SDK | [Decision](notes/implemented/feature/2026-12-15-target-sandbox-size-selection.md) |
 | Domain pagination follows service continuations | [Decision](notes/implemented/feature/2026-12-15-domain-pagination.md) |
 | Service-owned template combinations and pagination | [Decision](notes/implemented/feature/2026-12-15-target-forwarding-review.md) |
