@@ -119,7 +119,7 @@ client = AgentSandbox(endpoint="sandbox.cn-hangzhou.aliyuncs.com", credential=cr
 
 | 要做什么 | 需要的凭据与范围 |
 | --- | --- |
-| 查询模板别名、提交模板配方构建、读取或修改构建标签、查询构建日志及状态 | 当前 Team 的 API Key。用 RAM 查找已有 Key 时需上文的 Key 查询权限。 |
+| 查询模板别名、通过 `Template.build` 或 `Template.build_in_background` 构建模板、读取或修改构建标签、查询构建日志及状态 | 当前 Team 的 API Key。用 RAM 查找已有 Key 时需上文的 Key 查询权限。 |
 | 列举物理模板 `Template.list_available`、卷清单 `Volume.list_available` | 绑定当前 Team 的 Key。也可用 RAM 查找该 Team 的唯一有效 Key，所需权限见上方最小策略 |
 | 从运行实例创建快照 `Snapshot.create`、按来源或名称列举 `Snapshot.list`、删除快照 `Snapshot.delete` | 绑定当前 Team 的 Key，或有相应快照权限的 RAM 身份 |
 | 带资源标签创建快照、按标签筛选快照、查询快照完整详情 `Snapshot.get_info` | RAM，所需快照 Action 及资源范围见上表 |

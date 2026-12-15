@@ -1,6 +1,6 @@
 # 创建、构建和管理模板
 
-先按团队查询可用模板。已有就绪模板时，用它的 ID 启动实例。需要自己的运行环境时，可提交镜像或构建配方，查询构建状态，等模板就绪后创建沙箱。[按 CPU 和内存选择规格](#用同一个模板启动不同规格的实例) · [用模板创建沙箱](sandbox.md)
+先按团队查询可用模板。已有就绪模板时，用它的 ID 启动实例。需要自己的运行环境时，可提交镜像或在代码中定义构建步骤，查询构建状态，等模板就绪后创建沙箱。[按 CPU 和内存选择规格](#用同一个模板启动不同规格的实例) · [用模板创建沙箱](sandbox.md)
 
 [配置凭据](configuration.md) · [读取请求 ID](preview-methods.md#读取请求-id-和公共响应信息)
 
@@ -18,7 +18,7 @@
 2. 查询模板详情，确认 `result.template.status.state` 为 `"ready"` 后，使用同一个模板 ID 启动实例。[Template.get_info](#templateget_info) · [Sandbox.create](sandbox.md#sandboxcreate)
 3. 用完实例后释放它。模板可以继续用于创建其他实例。需要一起清理时，再用模板 ID [删除模板](#templatedelete)。
 
-如果你提交的是构建配方，可以同时保存模板 ID 和构建 ID，凭这两个 ID 逐次读取构建日志。[编写配方](#模板构建配方) · [查询构建状态](#templateget_build_status) · [打印构建日志](#打印模板构建日志)
+使用 `Template.build` 或 `Template.build_in_background` 提交构建时，可以保存返回的模板 ID 和构建 ID，凭这两个 ID 逐次读取构建日志。[编写构建配置](#模板构建配方) · [查询构建状态](#templateget_build_status) · [打印构建日志](#打印模板构建日志)
 
 ## Template
 
@@ -309,7 +309,7 @@ TemplateGetResult {'template_id': '<template-id>', 'state': 'ready', 'memory_siz
 | `runtime_config["cpu"]` | `int` 或 `float` | 非必填 | vCPU 核数，可含小数。服务决定可用规格 |
 | `runtime_config["memory_size"]` | `int` | 非必填 | 内存容量（MB），例如 `8192` |
 | `runtime_config["sandbox_config"]["generation"]` | `int` | 非必填 | 实例代际，1 表示一代，2 表示二代。普通模板省略时 SDK 使用第二代。Layer 省略时不发送代际。 |
-| `build_config` | `TemplateBuildConfig / LayerTemplateBuildConfig / FinalTemplateRecipe` | 非必填 | 普通模板与 Layer 均可提交构建字典或[镜像配方](#模板构建配方)。可单独传源镜像设置、构建动作，或显式传空字典。 |
+| `build_config` | `TemplateBuildConfig / LayerTemplateBuildConfig / FinalTemplateRecipe` | 非必填 | 普通模板与 Layer 均可提交构建字典或[通过代码生成的构建配置](#模板构建配方)。可单独传源镜像设置、构建动作，或显式传空字典。 |
 | `build_config["registry_type"]` | `str` | 非必填 | 源镜像仓库类型，可取 `oci`、`acr`、`acree`。 |
 | `build_config["acr_instance_id"]` | `str` | 非必填 | 源 ACR 企业版实例 ID。创建时源类型为 `acree` 必填。SDK 原样提交显式传入的字符串，由服务校验实例 ID。 |
 | `build_config["copy"]` | `TemplateImageCopyConfig` | 非必填 | 镜像复制目标。目标镜像、仓库凭据、TLS 和网络均独立于源仓库。 |
@@ -686,7 +686,7 @@ True
 
 ### `Template.build`
 
-提交配方并等待构建。回调按顺序接收提交消息和构建日志。当服务报告 `ready` 或 `error` 时，SDK 读完剩余日志，再返回结果或抛出异常。异常保留构建失败原因及该次状态查询的请求 ID。收到其他状态字符串时，SDK 继续轮询。
+提交构建配置并等待构建。回调按顺序接收提交消息和构建日志。当服务报告 `ready` 或 `error` 时，SDK 读完剩余日志，再返回结果或抛出异常。异常保留构建失败原因及该次状态查询的请求 ID。收到其他状态字符串时，SDK 继续轮询。
 
 `request_timeout` 限制单次 HTTP 请求。要自行控制轮询间隔或总等待时间，请用 [`build_in_background`](#templatebuild_in_background) 提交，再调用 [`get_build_status`](#templateget_build_status) 查询。停止轮询不会取消云端构建。
 
@@ -694,7 +694,7 @@ True
 
 | 入参 | Python 类型 | 填写条件 | 含义和取值 |
 | --- | --- | --- | --- |
-| `template` | `FinalTemplateRecipe / e2b 模板配方` | 必填 | 用 `client.Template()` 构造配方，也可传入固定版 E2B 配方。提交配方中的镜像、步骤、启动命令和就绪命令 |
+| `template` | `FinalTemplateRecipe / E2B 模板对象` | 必填 | 用 `client.Template()` 构造构建配置，也可传入固定版 E2B 构建配置。提交构建配置中的镜像、步骤、启动命令和就绪命令 |
 | `name` | `str / None` | 非必填 | 模板名称，支持 `name:tag`。省略、传 `None` 或空字符串且填写了 `alias` 时改用 `alias`。两项均省略时不发送名称；仅显式传空字符串时原样发送 |
 | `alias` | `str / None` | 非必填 | 兼容名称。`name` 省略、为 `None` 或空字符串时使用本值；两项均省略时不发送名称，显式空字符串原样发送 |
 | `tags` | `list[str] / None` | 非必填 | 要指定的构建标签。空列表按原值提交 |
@@ -733,13 +733,13 @@ print(result.request_metadata.status_code, result.api_metadata.status_code,
       bool(result.template_id), bool(result.build_id), bool(result.api_metadata.request_id))
 ```
 
-杭州的一次普通镜像配方构建输出如下。同步和异步调用均在 4.5 秒后返回，之后按两个 ID 查询得到 ready 和 6 条结构化日志。
+杭州的一次从普通镜像提交的构建输出如下。同步和异步调用均在 4.5 秒后返回，之后按两个 ID 查询得到 ready 和 6 条结构化日志。
 
 ```text
 202 202 True True True
 ```
 
-带文件的配方会向地域服务查询文件缓存。需要上传时，SDK 仅向指定地址递交文件归档和服务签发的上传请求头。启动请求或状态查询失败后，可从 `CloudApiError.template_id`、`build_id` 取得已分配的 ID，并用 `request_id` 查询失败的请求。在杭州，带 COPY 步骤的配方曾命中缓存，随后启动返回 400 和服务消息 “steps are not supported without steps-to-start-command”。
+带文件的构建配置会向地域服务查询文件缓存。需要上传时，SDK 仅向指定地址递交文件归档和服务签发的上传请求头。启动请求或状态查询失败后，可从 `CloudApiError.template_id`、`build_id` 取得已分配的 ID，并用 `request_id` 查询失败的请求。在杭州，带 COPY 步骤的构建配置曾命中缓存，随后启动返回 400 和服务消息 “steps are not supported without steps-to-start-command”。
 
 ### `Template.build_in_background`
 
@@ -749,7 +749,7 @@ print(result.request_metadata.status_code, result.api_metadata.status_code,
 
 | 入参 | Python 类型 | 填写条件 | 含义和取值 |
 | --- | --- | --- | --- |
-| `template` | `FinalTemplateRecipe / e2b 模板配方` | 必填 | 用 `client.Template()` 构造配方，也可传入固定版 E2B 配方。提交配方中的镜像、步骤、启动命令和就绪命令 |
+| `template` | `FinalTemplateRecipe / E2B 模板对象` | 必填 | 用 `client.Template()` 构造构建配置，也可传入固定版 E2B 构建配置。提交构建配置中的镜像、步骤、启动命令和就绪命令 |
 | `name` | `str / None` | 非必填 | 模板名称，支持 `name:tag`。省略、传 `None` 或空字符串且填写了 `alias` 时改用 `alias`。两项均省略时不发送名称；仅显式传空字符串时原样发送 |
 | `alias` | `str / None` | 非必填 | 兼容名称。`name` 省略、为 `None` 或空字符串时使用本值；两项均省略时不发送名称，显式空字符串原样发送 |
 | `tags` | `list[str] / None` | 非必填 | 要指定的构建标签。空列表按原值提交 |
@@ -788,13 +788,13 @@ print(result.request_metadata.status_code, result.api_metadata.status_code,
       bool(result.template_id), bool(result.build_id), bool(result.api_metadata.request_id))
 ```
 
-杭州的一次普通镜像配方提交输出如下。同步和异步调用均在 0.6 秒后返回，随后按两个 ID 查询得到 building 和 2 条结构化日志。
+杭州的一次从普通镜像提交的输出如下。同步和异步调用均在 0.6 秒后返回，随后按两个 ID 查询得到 building 和 2 条结构化日志。
 
 ```text
 202 202 True True True
 ```
 
-带文件的配方会向地域服务查询文件缓存。需要上传时，SDK 仅向指定地址递交文件归档和服务签发的上传请求头。启动请求或状态查询失败后，可从 `CloudApiError.template_id`、`build_id` 取得已分配的 ID，并用 `request_id` 查询失败的请求。在杭州，带 COPY 步骤的配方曾命中缓存，随后启动返回 400 和服务消息 “steps are not supported without steps-to-start-command”。
+带文件的构建配置会向地域服务查询文件缓存。需要上传时，SDK 仅向指定地址递交文件归档和服务签发的上传请求头。启动请求或状态查询失败后，可从 `CloudApiError.template_id`、`build_id` 取得已分配的 ID，并用 `request_id` 查询失败的请求。在杭州，带 COPY 步骤的构建配置曾命中缓存，随后启动返回 400 和服务消息 “steps are not supported without steps-to-start-command”。
 
 ### `Template.get_build_status`
 
@@ -969,7 +969,11 @@ print(result.api_metadata.status_code, bool(result.api_metadata.request_id))
 
 <a id="编写构建配方"></a>
 
-### 模板构建配方
+<a id="模板构建配方"></a>
+
+### 用代码定义模板构建步骤
+
+通过 `client.Template()` 等方法选择基础镜像、添加构建步骤，并设置启动和就绪命令，生成可提交的模板构建配置。这些调用在本机准备配置；调用 `client.Template.create(..., build_config=...)`、`build` 或 `build_in_background` 时才向服务提交构建。后文的 `recipe` 是保存这些设置的变量，类型为 `TemplateRecipe` 或 `FinalTemplateRecipe`。
 
 就绪检查在模板的实例中运行。可以把下面任意一个 `ReadyCmd` 直接传给 `recipe.set_ready_cmd(...)` 或 `recipe.set_start_cmd(start, ...)`。从 `agent_sandbox_sdk` 导入所需函数。
 
@@ -983,11 +987,13 @@ print(result.api_metadata.status_code, bool(result.api_metadata.request_id))
 
 可用 `cmd.get_cmd()` 查看命令。端口、进程、URL 检查分别需要镜像中提供 `ss`、`pgrep`、`curl` 和 `grep`。
 
-#### 镜像、构建步骤与配方导出
+<a id="镜像构建步骤与配方导出"></a>
 
-地域构建通过 `client.Template.build` 或 `build_in_background` 接收配方。需要准备本机文件时，先用 `builder = client.Template(file_context_path=".", file_ignore_patterns=["**/*.tmp"])` 指定上下文。异步入口接受相同参数。省略路径时使用调用者的代码目录，省略忽略规则时仍会读取上下文的 `.dockerignore`。
+#### 基础镜像、构建步骤与配置导出
 
-| 地域构建配方方法 | 输入与作用 |
+地域构建通过 `client.Template.build` 或 `build_in_background` 接收构建配置。需要准备本机文件时，先用 `builder = client.Template(file_context_path=".", file_ignore_patterns=["**/*.tmp"])` 指定上下文。异步入口接受相同参数。省略路径时使用调用者的代码目录，省略忽略规则时仍会读取上下文的 `.dockerignore`。
+
+| 构建配置方法 | 输入与作用 |
 | --- | --- |
 | `builder.from_template(template)` | 从已有模板 ID 或别名开始构建。生成的 JSON 保留 `fromTemplate`，该来源无法导出为 Dockerfile。 |
 | `builder.from_dockerfile(dockerfile_content_or_path)` | 读取本机 Dockerfile 路径或解析直接传入的文本，支持单一构建阶段，含 `FROM image AS name`。引号内包含空格和等号的 ENV 值可能被拆分，请通过 `set_envs` 直接传入。 |
@@ -1017,9 +1023,9 @@ print(result.api_metadata.status_code, bool(result.api_metadata.request_id))
 | `builder.from_bun_image(variant="latest")` | 可选字符串标签 | `oven/bun:latest` |
 | `builder.from_base_image()` | 无 | `e2bdev/base` 容器镜像 |
 
-以下方法按调用顺序在配方中追加 `RUN` 步骤，均返回当前配方。`path`、`src` 和 `dest` 接受容器内路径的字符串或 `pathlib.Path`。`packages` 接受单个字符串或字符串列表。`user` 是可选的构建用户。镜像应提供对应命令及访问软件源或仓库所需的网络。
+以下方法按调用顺序追加 `RUN` 步骤，均返回当前构建对象。`path`、`src` 和 `dest` 接受容器内路径的字符串或 `pathlib.Path`。`packages` 接受单个字符串或字符串列表。`user` 是可选的构建用户。镜像应提供对应命令及访问软件源或仓库所需的网络。
 
-配方的 `make_dir(mode=0)` 省略权限选项，`git_clone` 省略为零的 `depth` 和空的分支或路径。要明确指定目录权限 `0000`，可写 `recipe.run_cmd("mkdir -p -m 0000 /app")`。
+构建配置的 `make_dir(mode=0)` 省略权限选项，`git_clone` 省略为零的 `depth` 和空的分支或路径。要明确指定目录权限 `0000`，可写 `recipe.run_cmd("mkdir -p -m 0000 /app")`。
 
 | 方法 | 入参与默认值 | 构建时执行的操作 |
 | --- | --- | --- |
@@ -1033,7 +1039,7 @@ print(result.api_metadata.status_code, bool(result.api_metadata.request_id))
 | `recipe.apt_install` | 必填 `packages`。可选 `no_install_recommends=False`、`fix_missing=False` | 以 root 更新 apt 索引并安装所列软件包。 |
 | `recipe.git_clone` | 必填字符串 `url`。可选 `path=None`、`branch=None`、整数 `depth=None`、`user=None` | `git clone`，可指定目录、分支、深度和用户。 |
 
-可在构建前用 `json.loads(client.Template.to_json(recipe))["steps"][-1]["args"]` 检查最后一个步骤。下表是分别从新配方执行左列调用时取得的结果。数组的第二项若存在，表示该构建步骤的执行用户。
+可在构建前用 `json.loads(client.Template.to_json(recipe))["steps"][-1]["args"]` 检查最后一个步骤。下表是分别从新构建配置执行左列调用时取得的结果。数组的第二项若存在，表示该构建步骤的执行用户。
 
 | Python 调用 | 生成的 `RUN.args` |
 | --- | --- |
@@ -1047,9 +1053,9 @@ print(result.api_metadata.status_code, bool(result.api_metadata.request_id))
 | `recipe.apt_install("git", no_install_recommends=True)` | `["apt-get update && DEBIAN_FRONTEND=noninteractive DEBCONF_NOWARNINGS=yes apt-get install -y --no-install-recommends git", "root"]` |
 | `recipe.git_clone("https://example.org/project", depth=1)` | `["git clone https://example.org/project --depth 1"]` |
 
-`client.Template.to_json(template)` 和 `client.Template.to_dockerfile(template)` 分别将本 SDK 的镜像配方或最终配方导出为 E2B 配方 JSON 字符串和 Dockerfile 字符串。JSON 包含配置过的镜像仓库用户名与密码，只在可信位置保存。Dockerfile 包含镜像、普通构建指令和启动命令。就绪检查、私有仓库认证以及单条 RUN 的执行用户在 JSON 中可见。使用 POP 创建模板时，可以将只含适用镜像和步骤的配方交给 `build_config`。指定模板来源、云仓库身份、跳过缓存或本地文件复制时，使用地域 `Template.build` 或 `build_in_background`。
+`client.Template.to_json(template)` 和 `client.Template.to_dockerfile(template)` 分别将本 SDK 的 `TemplateRecipe` 或 `FinalTemplateRecipe` 对象导出为 E2B 构建配置 JSON 字符串和 Dockerfile 字符串。JSON 包含配置过的镜像仓库用户名与密码，只在可信位置保存。Dockerfile 包含镜像、普通构建指令和启动命令。就绪检查、私有仓库认证以及单条 RUN 的执行用户在 JSON 中可见。使用 POP 创建模板时，可以将只含适用镜像和步骤的构建配置交给 `build_config`。指定模板来源、云仓库身份、跳过缓存或本地文件复制时，使用地域 `Template.build` 或 `build_in_background`。
 
-JSON 配方会保留镜像名、`set_user` 指定的用户、工作目录和命令中的空字符串、空白和 NUL。服务决定能否用于构建。
+构建配置 JSON 会保留镜像名、`set_user` 指定的用户、工作目录和命令中的空字符串、空白和 NUL。服务决定能否用于构建。
 
 ```python
 from agent_sandbox_sdk import AgentSandbox
@@ -1081,7 +1087,7 @@ WORKDIR /app
 | 入参 | Python 类型 | 填写条件 | 含义和取值 |
 | --- | --- | --- | --- |
 | `image` | `str` | 必填 | 镜像地址 |
-| `username` | `str / None` | 非必填 | 私有仓库用户名，与 `password` 成对提供。两项的空字符串均随配方提交。默认 `None` |
+| `username` | `str / None` | 非必填 | 私有仓库用户名，与 `password` 成对提供。两项的空字符串均随构建配置提交。默认 `None` |
 | `password` | `str / None` | 非必填 | 镜像仓库密码，保留原文中的空格。默认 `None` |
 
 **出参**　`TemplateRecipe`。可继续添加步骤，也可作为 `build_config` 传给 `Template.create` 创建普通模板或 Layer。
@@ -1192,7 +1198,7 @@ True
 
 | 入参 | Python 类型 | 填写条件 | 含义和取值 |
 | --- | --- | --- | --- |
-| `envs` | `dict[str, str]` | 必填 | 键为环境变量名，例如 `LANG`。JSON 配方保留空字符串和多行值。导出 Dockerfile 时，键和值不能含换行或 NUL。 |
+| `envs` | `dict[str, str]` | 必填 | 键为环境变量名，例如 `LANG`。构建配置 JSON 保留空字符串和多行值。导出 Dockerfile 时，键和值不能含换行或 NUL。 |
 
 **出参**　当前 `TemplateRecipe` 对象，可继续添加步骤。
 
