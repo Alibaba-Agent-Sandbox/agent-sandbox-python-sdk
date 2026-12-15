@@ -83,6 +83,24 @@ if __name__ == "__main__":
 
 成功时，程序依次打印模板名、模板 ID 和创建请求 ID、实例 ID 和创建请求 ID。最后一行预期为 `42`。程序按先实例、后模板的顺序尝试清理。
 
+## 按已有模板规格创建实例
+
+已有模板时，也可同时传 `cpu` 和 `memory_size` 选择规格。下面的 `template_id` 是已有普通模板的 ID，或 preview 创建的多规格模板的任一成员 ID；请求的规格必须已经存在。SDK 读取实际规格，必要时按云端资源标签查找对应成员，不会新建或修改模板。
+
+```python
+sb = client.Sandbox.create(
+    team_id=team, template_id=template_id,
+    cpu=2, memory_size=4096, timeout=120,
+)
+try:
+    print(sb.sandbox_id, sb.result.sandbox.template_id)
+    print(sb.commands.run("printf ready").stdout)
+finally:
+    sb.kill()
+```
+
+按 ID 选档需要 `sandbox:GetTemplate`，切换其他档位还需要 `sandbox:ListTemplates`。回执保留服务返回的实际物理模板 ID。省略这两个选档参数时直接创建，不查询模板。按名称选档的分页与权限说明见 [`Sandbox.create`](sandbox.md#sandboxcreate)。
+
 ## 处理失败和清理资源
 
 | 现象 | 下一步 |

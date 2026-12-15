@@ -6,7 +6,7 @@
 
 ## 逐方法入参和出参
 
-仅列有变化的调用。表中的新增和删除均以 preview 为起点。**【可能不兼容变更】** 标记需要检查调用或结果处理的项目。同步和异步调用的字段变化相同。`page` 是 `pages.last_result`，`item` 是当前页的一项。业务取值由服务判断，表中的接口约定不代表所有地域都已开放。[Go 方法和类型对照](https://github.com/Alibaba-Agent-Sandbox/agent-sandbox-go-sdk/blob/0.0.1/docs/versions.md)
+仅列有变化的调用。表中的新增和删除均以 preview 为起点。**【可能不兼容变更】** 标记需要检查调用或结果处理的项目。同步和异步调用的字段变化相同。`page` 是 `pages.last_result`，`item` 是当前页的一项。业务取值由服务判断，表中的接口约定不代表所有地域都已开放。状态、套餐等列出的字符串是合同约定值；响应中的新字符串仍按原值返回。[Go 方法和类型对照](https://github.com/Alibaba-Agent-Sandbox/agent-sandbox-go-sdk/blob/0.0.1/docs/versions.md)
 
 <table>
 <thead><tr><th align="left">方法</th><th align="left">变化</th></tr></thead>
@@ -96,16 +96,15 @@
 入参
 
 - 删除
-  - **`cpu`（原非必填，`int | float`）与 `memory_size`（原非必填，`int`，MB） 用于 preview 选档。** 0.0.1 请传所需规格的物理模板 ID。服务按所选模板创建实例。
   - **`network.egress_proxy`（原非必填，`dict | None`）中的 `address`、`username`、`password`（各为非必填 `str`） 在 0.0.1 的实例网络输入中没有对应字段。**
   - **`mcp`（原非必填，`dict[str, Any]`）原样提交 MCP 服务配置，包含显式空对象。0.0.1 创建请求未定义该参数。**
   - **`iam.tokens`（原非必填，按名称索引的 `SandboxIamTokenOptions`）的每项包含字符串 `audience` 和 `token_type`。0.0.1 仅保留托管身份配置。**
   - **`network.https_ports`（原非必填，`list[int]`）在 preview 可提交端口列表。0.0.1 创建请求未定义该字段。**
   - **`auto_pause_memory`（原非必填，`bool`）可在 preview 区分省略、显式 true 和 false。0.0.1 使用 `on_timeout` 选择到期动作。**
   - **`secure`（原非必填，`bool`）和 `iam.managed_identity.oauth.jwt`（原非必填，`str`）。** 目标创建合同要求返回实例访问令牌，用户断言改用 `user_assertion_ref` 引用。
-  - **preview 专用的存储和角色 metadata** 使用对应的卷、网络或身份结构迁移。两版创建时均可使用 `layer_template_mounts` 挂载 Layer。
 - 新增
-  - `iam.managed_identity.oauth.user_assertion_ref`（非必填，`str`）及提供商的 `credential_ref`（非必填，`str`）可传凭据引用。
+  - `iam.managed_identity.oauth.user_assertion_ref`（非必填，`str`）可传用户断言引用。
+  - `iam.managed_identity.oauth.m2m[].credential_ref`、`iam.managed_identity.oauth.user_federation[].credential_ref`（非必填，`str`）可传对应授权配置的凭据引用。这里的 `provider` 是阿里云 Agent Identity 授权配置名称。
   - `iam.managed_identity.oauth.user_federation`（非必填，`list[OAuthProviderOptions]`）按目标合同独立提交授权配置，每项的 `provider` 为必填 `str`，还可填 `scopes` 和 `custom_parameters`。preview 仅通过网络规则引用用户委托授权，不另设该配置字段。
   - `client_token`（非必填，非空 `str`）创建请求的去重标识。去重需服务支持，约定范围为同一账号和 Team，首次受理后 24 小时有效。
   - `idle_timeout`（非必填，`int`）空闲时限，单位为秒。至少为 1，且小于实际采用的总时长。`timeout` 省略或为 0 时取服务默认值，1–59 秒按 60 秒计算。
@@ -114,10 +113,12 @@
     - `tag_key`（每项必填，`str`）标签键，至少 1 个字符。
     - `tag_value`（每项必填，`str`）标签值，可为空字符串。
 - 调整
+  - `cpu`（非必填，`int | float`）与 `memory_size`（非必填，`int`，MB）两版均保留。0.0.1 同时填写时，从现有模板中选择匹配规格的物理模板 ID，再创建实例；不会创建或修改模板。两项均省略时，将原模板 ID 或名称直接提交 POP。按 ID 选档需 `sandbox:GetTemplate`；跨档或按名称选档需 `sandbox:ListTemplates`，名称查询结果缺少规格时再读取相关详情。
+  - `metadata`（非必填，`dict[str, str]`）仍按原键值提交。preview 使用的私有存储、角色键不保证在目标接口有相同效果；相应配置使用目标接口的卷、网络和身份字段。两版均保留 `layer_template_mounts`。
   - **`network.rules[host][].transform`（`dict`）由非必填改为每条规则必填。**
   - 两版均从 `template_id`、`template_name`、`snapshot_id`、`snapshot_name` 中选择一项（非空 `str`）。**preview 省略规格时可将模板别名传给 `template_id`。0.0.1 按模板 ID 定位，按名称创建请传 `template_name`。**
-  - `template_name`（非空 `str`）preview 可传普通名称或带构建标签的名称，按受管模板公开名选档需要模板读取权限。0.0.1 按指定 Team 中的模板名称创建。
-  - `on_timeout`（非必填，`str`）两版均接受 `kill`、`pause`、`pause_filesystem`。preview 对 `pause_filesystem` 发送 `autoPause=true` 和 `autoPauseMemory=false`，与显式要求保存内存冲突。
+  - `template_name`（非空 `str`）preview 可传普通名称或带构建标签的名称，按受管模板公开名选档需要模板读取权限。0.0.1 省略规格时按指定 Team 中的模板名称创建；填写规格时先选择匹配的现有物理模板。
+  - `on_timeout`（非必填，`str`）两版均接受 `kill`、`pause`、`pause_filesystem`。preview 对 `pause_filesystem` 发送 `autoPause=true` 和 `autoPauseMemory=false`，与显式要求保存内存冲突；0.0.1 原样提交到期动作字符串，由服务判定。
   - **`auto_resume`（非必填，`bool`）两版均按显式值提交。0.0.1 接口约定选择 `pause_filesystem` 时省略或传 false。**
   - `request_timeout`（非必填，`float | None`，秒）0.0.1 还将此超时用于读取 envd 版本，读取超时最多设为 5 秒。未配置超时或设为 0 时，该步骤使用 5 秒。
 
@@ -148,7 +149,7 @@
   - `sb.result.sandbox.access_token`（必返，`str`）命令和文件操作使用的实例令牌。**preview 在实例明确关闭 envd 认证时可缺令牌。目标回执要求该字段，空字符串无法用于要求实例令牌的数据方法。**
   - `sb.result.sandbox.state`（必返，`str`）实例状态。preview 可能缺失。
   - `sb.result.sandbox.team_id`（必返，`str`）所属 Team ID。preview 可能缺失。
-  - `sb.result.sandbox.on_timeout`（必返，`str`）preview 可能缺失。**除 `kill`、`pause` 外，还可返回 `pause_filesystem`。**
+  - `sb.result.sandbox.on_timeout`（必返，`str`）preview 可能缺失，0.0.1 必返。两版均保留服务返回的到期动作字符串。
   - `sb.result.sandbox.auto_resume`（必返，`bool`）是否允许流量自动恢复完整暂停的实例。preview 可能缺失。
   - **`sb.result.sandbox.template_id`（可缺，`str`）preview 从已核实的多规格模板创建时返回默认档真实 ID，其他创建回执可能返回模板名。0.0.1 返回服务提供的模板 ID。**
 
@@ -231,7 +232,7 @@
   - `sb.result.sandbox.access_token`（必返，`str`）命令和文件操作使用的实例令牌。**preview 在实例明确关闭 envd 认证时可缺令牌。目标回执要求该字段，空字符串无法用于要求实例令牌的数据方法。**
   - `sb.result.sandbox.state`（必返，`str`）实例状态。preview 可能缺失。
   - `sb.result.sandbox.team_id`（必返，`str`）所属 Team ID。preview 可能缺失。
-  - `sb.result.sandbox.on_timeout`（必返，`str`）preview 可能缺失。**除 `kill`、`pause` 外，还可返回 `pause_filesystem`。**
+  - `sb.result.sandbox.on_timeout`（必返，`str`）preview 可能缺失，0.0.1 必返。两版均保留服务返回的到期动作字符串。
   - `sb.result.sandbox.auto_resume`（必返，`bool`）是否允许流量自动恢复完整暂停的实例。preview 可能缺失。
   - **`sb.result.sandbox.template_id`（可缺，`str`）preview 可能返回模板名，0.0.1 返回模板 ID。**
 
@@ -284,7 +285,7 @@
   - `info.sandbox_id`（必返，`str`）两版成功时均返回实例 ID。0.0.1 的类型标注从 `str | UnsetType` 收紧为 `str`。
   - `info.state`（必返，`str`）**恢复中由 `running` 细分为 `resuming`。暂停中、暂停失败、恢复失败由 `paused` 细分为 `pausing`、`pause_fail`、`resume_fail`。preview 对终止实例抛 `CloudApiError`（404）。0.0.1 对仍可见的终止记录返回 `terminated`。** 已清除或不可见时仍抛 404。SDK 也可返回后续新增的状态字符串。
   - `info.team_id`（必返，`str`）所属 Team ID。preview 可能缺失。
-  - `info.on_timeout`（必返，`str`）preview 可能缺失。**除 `kill`、`pause` 外，还可返回 `pause_filesystem`。**
+  - `info.on_timeout`（必返，`str`）preview 可能缺失，0.0.1 必返。两版均保留服务返回的到期动作字符串。
   - `info.auto_resume`（必返，`bool`）是否允许流量自动恢复完整暂停的实例。preview 可能缺失。
   - **`info.template_id`（可缺，`str`）preview 可能返回模板名，0.0.1 返回模板 ID。**
 
@@ -333,7 +334,7 @@
   - `page.request_id`　`str | None` → 非空 `str`（必返）。
   - `item.state`（必返，`str`）**与 preview 的实例网关相比，0.0.1 将恢复中从 `running` 细分为 `resuming`，将暂停中、暂停失败、恢复失败从 `paused` 细分为 `pausing`、`pause_fail`、`resume_fail`。** SDK 也可返回后续新增的状态字符串。
   - `item.team_id`（必返，`str`）所属 Team ID。preview 可能缺失。
-  - `item.on_timeout`（必返，`str`）preview 可能缺失。**除 `kill`、`pause` 外，还可返回 `pause_filesystem`。**
+  - `item.on_timeout`（必返，`str`）preview 可能缺失，0.0.1 必返。两版均保留服务返回的到期动作字符串。
   - `item.auto_resume`（必返，`bool`）是否允许流量自动恢复完整暂停的实例。preview 可能缺失。
   - **`item.template_id`（可缺，`str`）preview 按多规格模板 ID 筛选并核实来源后返回默认档真实 ID。其余查询可能返回模板名。0.0.1 返回服务提供的模板 ID。**
 
@@ -629,6 +630,8 @@
   - `result.template.template_id`（必返，`str`）preview 的普通模板回执返回传入的 ID。用任一成员 ID 查询多规格模板时，回执返回默认档真实 ID。**0.0.1 在历史模板缺少不透明 ID 时返回模板名。**
   - `result.template.name`（`str`）模板名称，可缺 → 必返。
   - `result.template.resource_tags`（`list[TemplateInfoResourceTagsItem]`）标签列表，可缺 → 必返。无标签时为 `[]`。
+    - **`tag_key`（`str`）由每项可缺改为必返。**
+    - **`tag_value`（`str`）由每项可缺改为必返。**
   - `result.template.status`（`PublicTemplateStatusInfo`）可缺 → 必返，可以直接读取 `state`。
     - `state`（必返，`str`）**`error` 也可能表示删除失败。**
   - `result.template.template_type`（`str`）两版均原样保留非空类型。服务省略该字段或返回空字符串时，SDK 返回 `default`。
@@ -660,11 +663,12 @@
   - `page.templates`（必返，`list[TemplateInfo]`）**按 0.0.1 接口约定，列表只包含有权查看的二代普通模板和 Layer。一代及代际无法确认的普通模板不在列表中。**
   - 服务在模板回包附加这些字段时，可从 `item` 读取 `runtime_config.sandbox_config.generation`、`build_config.envd_inject.enabled`、`build_config.acr_instance_id`、`build_config.copy`。复制配置含 `enabled`、`image`、`registry_type`、`acr_instance_id`。
   - 调用 `pager.next_items()` 后，从 `pager.last_metadata.request_id` 读取本页请求 ID。当本页没有前缀匹配项且服务返回游标时，可以继续读取下一页。
-  - `page.code`（`str | None`，缺省为 `None`）
   - `item.team_id`（必返，`str`）两版成功时均返回 Team ID。0.0.1 的类型标注从 `str | UnsetType` 收紧为 `str`。
   - `item.name`（`str`）模板名称，可缺 → 必返。
   - `item.template_id`（必返，`str`）0.0.1 优先返回模板 ID。**历史模板缺少此 ID 时返回模板名。**
   - `item.resource_tags`（`list[TemplateInfoResourceTagsItem]`）标签列表，可缺 → 必返。无标签时为 `[]`。
+    - **`tag_key`（`str`）由每项可缺改为必返。**
+    - **`tag_value`（`str`）由每项可缺改为必返。**
   - `item.status`（`PublicTemplateStatusInfo`）可缺 → 必返，可以直接读取 `state`。
     - `state`（必返，`str`）**`error` 也可能表示删除失败。**
   - `item.template_type`（`str`）两版均原样保留非空类型。服务省略该字段或返回空字符串时，SDK 返回 `default`。
@@ -1436,7 +1440,6 @@
   - **`pages.last_metadata.envelope_fields["total"]`（`int`）总数。**
 - 调整
   - `pages.next_token`（`str | None`）preview 返回下一页的页号字符串，如 `"2"`。0.0.1 返回服务游标。两版读完末页后均为 `None`。
-  - `page.code`（`str | None`，缺省为 `None`）
   - `item.qos`（可缺，`str`）团队套餐。preview 原样返回服务给出的 `eco`、`std`、`pro` 或 `ent`。0.0.1 有值时取 `economy`、`default` 或 `performance`。
   - **`page.teams`（`list[TeamInfo]`）缺省时，`next_items()` 的异常由 `CloudResponseContractError` 改为 `PaginationContractError`。**
   - **`page.total`（`int`）团队总数，必返 → 可缺。**
@@ -1546,7 +1549,6 @@
   - **`pages.last_metadata.envelope_fields["total"]`（`int`）总数。**
 - 调整
   - `pages.next_token`（`str | None`）preview 返回下一页的页号字符串，如 `"2"`。0.0.1 返回服务游标。两版读完末页后均为 `None`。
-  - `page.code`（`str | None`，缺省为 `None`）
   - `item.team_qos`（可缺，`str`）所属团队的套餐。preview 原样返回服务给出的 `eco`、`std`、`pro` 或 `ent`。0.0.1 有值时取 `economy`、`default` 或 `performance`。
   - **`page.api_keys`（`list[ApiKeyInfo]`）缺省时，`next_items()` 的异常由 `CloudResponseContractError` 改为 `PaginationContractError`。**
   - **`page.max_results`（`int`）每页数量上限，必返 → 可缺。**
@@ -1760,7 +1762,6 @@
   - **`item.juice_fs_volume_config.token`（原可缺，`str`）在 preview 可读取服务返回的 JuiceFS 挂载令牌。0.0.1 将此字段声明为只写，未提供响应读取入口。**
 
 - 调整
-  - `page.code`（`str | None`，缺省为 `None`）
   - `item.oss_volume_config` 返回该配置时
     - `bucket_name`、`endpoint`（`str`）可缺 → 必返。
   - `item.agentic_bucket_volume_config` 返回该配置时

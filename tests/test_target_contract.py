@@ -91,6 +91,9 @@ def test_public_signature_wire_bindings_and_requiredness(path, verb, operation, 
                 assert parameters.pop(option).default is None
         if action == "ConnectSandbox":
             assert parameters.pop("retries").default is None
+        if action == "CreateSandbox":
+            for option in ("cpu", "memory_size"):
+                assert parameters.pop(option).default is UNSET
         if action == "ListTemplates":
             assert parameters.pop("prefix").default is UNSET
         assert set(parameters) == set(expected)

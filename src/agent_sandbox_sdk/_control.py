@@ -353,6 +353,17 @@ def _invoke(cls, action, arguments):
     client = cls._client
     options = _arguments(client, action, arguments)
     try:
+        if action == "CreateSandbox":
+            from ._template_selection import selection
+            pending = selection(arguments, options)
+            response = None
+            while True:
+                try:
+                    read_action, read_options = pending.send(response)
+                except StopIteration as selected:
+                    options = selected.value
+                    break
+                response = _result(read_action, client._transport.request(read_action, **read_options))
         response = client._transport.request(action, **options)
     except httpx.TransportError as error:
         raise CloudApiError(message="Cloud request transport failed", cause=error) from None
@@ -376,6 +387,17 @@ async def _invoke_async(cls, action, arguments):
     client = cls._client
     options = _arguments(client, action, arguments)
     try:
+        if action == "CreateSandbox":
+            from ._template_selection import selection
+            pending = selection(arguments, options)
+            response = None
+            while True:
+                try:
+                    read_action, read_options = pending.send(response)
+                except StopIteration as selected:
+                    options = selected.value
+                    break
+                response = _result(read_action, await client._transport.request_async(read_action, **read_options))
         response = await client._transport.request_async(action, **options)
     except httpx.TransportError as error:
         raise CloudApiError(message="Cloud request transport failed", cause=error) from None
