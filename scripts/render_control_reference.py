@@ -875,6 +875,13 @@ except CloudApiError as error:
                 ])
             if action == "ConnectSandbox":
                 lines.append("| `retries` | `int` | 非必填 | 同一实例连接收到 HTTP 429 时允许的重试次数。服务须提供有效的 Retry-After 秒数且等待不超出期限。默认 0 |")
+            if action == "CreateSandbox":
+                lines.extend([
+                    "| `cpu` | `int / float` | 非必填 | 与 `memory_size` 同传，从已有模板中选择该 vCPU 规格，可含小数 |",
+                    "| `memory_size` | `int` | 非必填 | 与 `cpu` 同传，所需内存容量（MB） |",
+                    "", "省略 `cpu` 和 `memory_size` 时，直接按提供的模板或快照创建实例。显式填写两项时，SDK 根据云端模板实际规格选择一个物理模板 ID，再提交创建请求；这两个选档参数不写入实例请求体，也不修改模板规格或创建新模板。快照来源不能配选档参数。",
+                    "", "按 ID 选档需要 `sandbox:GetTemplate`；切换到同一多规格模板的其他档位还需要 `sandbox:ListTemplates`。按名称选档会分页查询指定 Team 的模板（需要 `sandbox:ListTemplates`），列表缺少规格时再查询相关模板详情。可使用普通物理模板名称，或 preview 创建且云端标签仍完整的多规格模板公开名。仅当能够确认唯一的匹配物理 ID 时才创建。回执中的 `template_id` 保留服务返回的实际模板 ID。",
+                ])
             if action == "ListTemplates":
                 lines.append("| `prefix` | `str` | 非必填 | 按服务返回的模板名区分大小写筛选。省略或空字符串保留全部匹配项，空页仍可有下一页 |")
             if action == "UpdateApiKey":

@@ -4,6 +4,7 @@
 
 | Task | Current entry |
 | --- | --- |
+| Explicit Sandbox size selection in the target SDK | [Decision](notes/implemented/feature/2026-12-15-target-sandbox-size-selection.md) |
 | Domain pagination follows service continuations | [Decision](notes/implemented/feature/2026-12-15-domain-pagination.md) |
 | Service-owned template combinations and pagination | [Decision](notes/implemented/feature/2026-12-15-target-forwarding-review.md) |
 | Service parameters and sandbox list filters | [Decision](notes/implemented/feature/2026-12-14-target-sdk-parameters.md) |

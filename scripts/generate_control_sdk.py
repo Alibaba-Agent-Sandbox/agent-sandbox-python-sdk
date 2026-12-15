@@ -373,6 +373,10 @@ def compile_sdk(contract):
                 )
                 if action == "ConnectSandbox":
                     args["retries"] = "Optional[int] = None"
+                else:
+                    # SDK selection options, not fields in the POP request body.
+                    args["cpu"] = "Union[int, float, UnsetType] = UNSET"
+                    args["memory_size"] = "Union[int, UnsetType] = UNSET"
             if action == "ListTemplates":
                 args["prefix"] = "Union[str, UnsetType] = UNSET"
 

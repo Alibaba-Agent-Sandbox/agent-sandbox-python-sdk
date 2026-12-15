@@ -507,6 +507,8 @@ class Sandbox:
         envd_version: Optional[str] = None,
         proxy: Optional[str] = None,
         logger: Optional[Logger] = None,
+        cpu: Union[int, float, UnsetType] = UNSET,
+        memory_size: Union[int, UnsetType] = UNSET,
         request_timeout: Optional[float] = None,
         api_headers: Optional[Dict[str, str]] = None,
     ) -> Self:
@@ -640,6 +642,8 @@ class AsyncSandbox:
         envd_version: Optional[str] = None,
         proxy: Optional[str] = None,
         logger: Optional[Logger] = None,
+        cpu: Union[int, float, UnsetType] = UNSET,
+        memory_size: Union[int, UnsetType] = UNSET,
         request_timeout: Optional[float] = None,
         api_headers: Optional[Dict[str, str]] = None,
     ) -> Self:
