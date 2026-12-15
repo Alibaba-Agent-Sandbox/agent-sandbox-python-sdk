@@ -673,8 +673,8 @@ class ResourceGroupChangeResult(CloudInfo):
 
 @dataclass(frozen=True, kw_only=True, repr=False)
 class ResourceTagInfo(CloudInfo):
-    tag_key: 'Union[str, UnsetType]' = UNSET
-    tag_value: 'Union[str, UnsetType]' = UNSET
+    tag_key: 'Union[str, None, UnsetType]' = UNSET
+    tag_value: 'Union[str, None, UnsetType]' = UNSET
 
 
 class ResourceTagOptions(TypedDict, total=False):
@@ -706,9 +706,9 @@ class SandboxConnectionInfo(CloudInfo):
     memory_size: 'Union[int, UnsetType]' = UNSET
     disk_size: 'Union[int, UnsetType]' = UNSET
     network: 'Union[SandboxNetworkInfo, UnsetType]' = UNSET
-    resource_tags: 'Union[List[ResourceTagInfo], UnsetType]' = UNSET
+    resource_tags: 'Union[List[ResourceTagInfo], None, UnsetType]' = UNSET
     template_id: 'Union[str, UnsetType]' = UNSET
-    template_name: 'Union[str, UnsetType]' = UNSET
+    template_name: 'Union[str, None, UnsetType]' = UNSET
     snapshot_id: 'Union[str, UnsetType]' = UNSET
     end_at: 'Union[str, UnsetType]' = UNSET
     timeout: 'Union[int, UnsetType]' = UNSET
@@ -759,9 +759,9 @@ class SandboxInfo(CloudInfo):
     memory_size: 'Union[int, UnsetType]' = UNSET
     disk_size: 'Union[int, UnsetType]' = UNSET
     network: 'Union[SandboxNetworkInfo, UnsetType]' = UNSET
-    resource_tags: 'Union[List[ResourceTagInfo], UnsetType]' = UNSET
+    resource_tags: 'Union[List[ResourceTagInfo], None, UnsetType]' = UNSET
     template_id: 'Union[str, UnsetType]' = UNSET
-    template_name: 'Union[str, UnsetType]' = UNSET
+    template_name: 'Union[str, None, UnsetType]' = UNSET
     snapshot_id: 'Union[str, UnsetType]' = UNSET
     end_at: 'Union[str, UnsetType]' = UNSET
     timeout: 'Union[int, UnsetType]' = UNSET

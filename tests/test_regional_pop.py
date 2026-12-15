@@ -128,4 +128,4 @@ def test_domain_paging_uses_service_position_and_separates_tokens(asynchronous, 
     start = {"pageNumber": number, "pageSize": 1}
     if token is not None:
         start["nextToken"] = token
-    assert transport.queries == [start, {"pageNumber": 2, "pageSize": 1}, {"nextToken": "2", "pageSize": 1}]
+    assert transport.queries == [start, {"pageNumber": 2, "pageSize": 1}, {"nextToken": "2"}]

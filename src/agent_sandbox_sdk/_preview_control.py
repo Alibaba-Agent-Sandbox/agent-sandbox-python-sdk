@@ -203,7 +203,10 @@ def _create_body(body):
         if not body["iam"]:
             del body["iam"]
         if "oauth" in identity:
-            _oauth_rules(identity["oauth"], body.setdefault("network", {}))
+            network = body.get("network", {})
+            _oauth_rules(identity["oauth"], network)
+            if network:
+                body["network"] = network
         for field, suffix in (("name", "name"), ("sessionPolicy", "role.policy"),
                               ("roleDomains", "role.domains"), ("failStrategy", "role.failStrategy")):
             if field in identity:

@@ -411,6 +411,11 @@ def compile_sdk(contract):
     text_or_null = {"type": "string", "nullable": True}
     original["SandboxList"]["properties"]["nextToken"] = text_or_null
     original["Sandbox"]["properties"]["sandboxDomain"] = text_or_null
+    for name in ("Sandbox", "SandboxConnection"):
+        for field in ("templateName", "resourceTags"):
+            original[name]["properties"][field]["nullable"] = True
+    for field in ("tagKey", "tagValue"):
+        original["Tag"]["properties"][field]["nullable"] = True
     original["SandboxNetwork"]["properties"]["allowInternetAccess"]["nullable"] = True
     original["SandboxNetwork"]["properties"].update(
         httpsPorts={"type": "array", "items": {"type": "integer"}, "nullable": True},

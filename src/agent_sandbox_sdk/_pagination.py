@@ -118,6 +118,8 @@ class _PageState(Generic[ItemT, PageT]):
             self._arguments["next_token"] = token
             if self._items in ("teams", "api_keys", "custom_domains"):
                 self._arguments["page_number"] = UNSET
+            if self._items == "custom_domains":
+                self._arguments["page_size"] = UNSET
         return items
 
 

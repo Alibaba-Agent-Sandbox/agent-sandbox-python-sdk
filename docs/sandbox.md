@@ -108,6 +108,8 @@ finally:
 
 应用 OAuth 的 `m2m` 按授权配置名填写，可传 `scopes` 和 `custom_parameters`。用户委托 OAuth 直接在访问目标的 `network.rules` 请求头或 `header_value_replacements` 的 `value` 中填写 `${fc.sandbox.identity.oauth.userFederation:授权配置名}`。无需在 `oauth` 中重复声明配置名列表。按用户标识配置时在 `user_id` 和 `jwt` 中选一项。授权回调同时提供 `authorization_state` 和 `callback_url`。
 
+显式传入的 `network={}` 保持为空对象。空的 `oauth={}` 不会生成额外网络配置。
+
 可在 `network["rules"]` 提交服务身份规则 `@fc.sandbox.identity`，并保留规则里的原始请求头名称。设置 `tls_skip_verify` 时，SDK 原样提交主机键，如 `example.com` 或 `example.com:443`。
 
 **出参**　同步返回 `Sandbox`，异步返回 `AsyncSandbox`。
@@ -148,7 +150,7 @@ finally:
 | `s.state` | `str` | 可缺 | 实例状态。 |
 | `s.team_id` | `str` | 可缺 | 实例所属的 Team ID。 |
 | `s.template_id` | `str` | 可缺 | 从多规格模板直接启动且来源已确认时返回默认档 ID。其他实例沿用服务返回的标识，可能是 `base` 等别名。普通模板的回执保留服务返回的空字符串。 |
-| `s.template_name` | `str` | 可缺 | 服务返回的模板名称；已确认多规格来源时为公开名称。不根据模板 ID 或 alias 猜测。 |
+| `s.template_name` | `str / None` | 可缺 | 服务返回的模板名称；已确认多规格来源时为公开名称。不根据模板 ID 或 alias 猜测。省略时为 `UNSET`，显式 null 为 `None`。 |
 | `s.snapshot_id` | `str` | 可缺 | 服务返回的源快照 ID。 |
 | `s.started_at` | `str` | 可缺 | 启动时间。 |
 | `s.end_at` | `str` | 可缺 | 预计到期时间。 |
@@ -169,9 +171,9 @@ finally:
 | `s.network.egress_proxy` | `SandboxNetworkInfoEgressProxy / None` | 可缺 | 回包中的出站代理信息。 |
 | `s.network.egress_proxy.address` | `str / None` | 可缺 | 回包中的代理地址。 |
 | `s.network.egress_proxy.username` | `str / None` | 可缺 | 回包中的代理用户名。 |
-| `s.resource_tags` | `list[ResourceTagInfo]` | 服务返回时可读 | 云资源标签，省略时为 `UNSET`。 |
-| `s.resource_tags[i].tag_key` | `str` | 可缺 | 标签键。省略时为 `UNSET`。 |
-| `s.resource_tags[i].tag_value` | `str` | 可缺 | 标签值。省略时为 `UNSET`。 |
+| `s.resource_tags` | `list[ResourceTagInfo] / None` | 服务返回时可读 | 云资源标签，省略时为 `UNSET`，显式 null 为 `None`。 |
+| `s.resource_tags[i].tag_key` | `str / None` | 可缺 | 标签键。省略时为 `UNSET`，显式 null 为 `None`。 |
+| `s.resource_tags[i].tag_value` | `str / None` | 可缺 | 标签值。省略时为 `UNSET`，显式 null 为 `None`。 |
 | `s.on_timeout` | `str` | 可缺 | 达到超时限制时执行的操作，如 `kill`（终止）或 `pause`（暂停）。 |
 | `s.auto_resume` | `bool` | 可缺 | 是否允许访问流量自动恢复已完整暂停的实例。 |
 | `s.pause_mode` | `str` | 始终为 `UNSET` | 最近一次暂停保存的内容。 |
@@ -186,6 +188,8 @@ finally:
 如果创建返回 HTTP 201，但 SDK 无法建立数据连接（例如服务返回的 envd 版本无法解析），捕获 `CloudResponseContractError`。通过 `exc.request_id` 查本次请求 ID，`getattr(exc, "sandbox_id", None)` 取已确认的实例 ID，`getattr(exc, "template_id", None)` 取回包中的模板标识，可能是别名或空字符串。先用实例 ID 调用 `client.Sandbox.get_info` 核对，再决定重连或释放。没有实例 ID 时，先在同一 Team 的实例列表中核对创建时间和自定义元数据，避免重复创建。
 
 实例及嵌套的网络对象也可读取 `api_metadata`（同一次响应）和 `extra_fields`（附加字段）。
+
+读取模板名称和资源标签时，用 `value is UNSET` 判断服务是否省略字段，用 `value is None` 判断显式 null，其他情况读取返回值。标签键和值采用相同规则。
 
 **调用**
 
@@ -286,7 +290,7 @@ while pages.has_next:
 | `item.state` | `str` | 可缺 | 实例网关返回实例状态。原生 POP 省略该字段时为 `UNSET`。终止状态为 `terminated`。 |
 | `item.team_id` | `str` | 可缺 | 实例所属的 Team ID。 |
 | `item.template_id` | `str` | 可缺 | 服务返回的模板标识，实例网关有时只返回模板名称。汇总多规格模板时为默认档 ID。 |
-| `item.template_name` | `str` | 可缺 | 模板名称。 |
+| `item.template_name` | `str / None` | 可缺 | 模板名称。省略时为 `UNSET`，显式 null 为 `None`。 |
 | `item.snapshot_id` | `str` | 可缺 | 服务返回的源快照 ID。 |
 | `item.sandbox_domain` | `str / None` | 可缺 | 服务在该次实例回包中提供的域名。 |
 | `item.started_at` | `str` | 可缺 | 启动时间。 |
@@ -311,9 +315,9 @@ while pages.has_next:
 | `item.network.egress_proxy` | `SandboxNetworkInfoEgressProxy / None` | 可缺 | 回包中的出站代理信息。 |
 | `item.network.egress_proxy.address` | `str / None` | 可缺 | 回包中的代理地址。 |
 | `item.network.egress_proxy.username` | `str / None` | 可缺 | 回包中的代理用户名。 |
-| `item.resource_tags` | `list[ResourceTagInfo]` | 服务返回时可读 | 实例的云资源标签。 |
-| `item.resource_tags[i].tag_key` | `str` | 可缺 | 标签键。省略时为 `UNSET`。 |
-| `item.resource_tags[i].tag_value` | `str` | 可缺 | 标签值。省略时为 `UNSET`。 |
+| `item.resource_tags` | `list[ResourceTagInfo] / None` | 服务返回时可读 | 云资源标签，省略时为 `UNSET`，显式 null 为 `None`。 |
+| `item.resource_tags[i].tag_key` | `str / None` | 可缺 | 标签键。省略时为 `UNSET`，显式 null 为 `None`。 |
+| `item.resource_tags[i].tag_value` | `str / None` | 可缺 | 标签值。省略时为 `UNSET`，显式 null 为 `None`。 |
 | `item.on_timeout` | `str` | 可缺 | 达到超时限制时执行的操作，如 `kill`（终止）或 `pause`（暂停）。 |
 | `item.auto_resume` | `bool` | 可缺 | 是否允许访问流量自动恢复已完整暂停的实例。 |
 | `item.pause_mode` | `str` | POP 返回时可读 | 最近一次暂停保存的内容。 |
@@ -361,7 +365,7 @@ print([{"sandbox_id": s.sandbox_id, "state": s.state} for s in items])
 | `info.state` | `str` | 必返 | 实例状态。可返回 `running`、`paused`、`snapshotting`、`snapshot_failed`。终止实例的详情查询返回 404。 |
 | `info.team_id` | `str` | 可缺 | 实例所属的 Team ID。 |
 | `info.template_id` | `str` | 可缺 | 实例服务返回的模板标识，可能是模板名称。 |
-| `info.template_name` | `str` | 可缺 | 模板名称。 |
+| `info.template_name` | `str / None` | 可缺 | 模板名称。省略时为 `UNSET`，显式 null 为 `None`。 |
 | `info.snapshot_id` | `str` | 可缺 | 服务返回的源快照 ID。 |
 | `info.sandbox_domain` | `str / None` | 可缺 | 服务在该次实例回包中提供的域名。 |
 | `info.started_at` | `str` | 可缺 | 启动时间。 |
@@ -381,9 +385,9 @@ print([{"sandbox_id": s.sandbox_id, "state": s.state} for s in items])
 | `info.network.allow_internet_access` | `bool / None` | 可缺 | 服务返回的出网开关。显式 null 读作 `None`，字段省略读作 `UNSET`。 |
 | `info.network.allow_out` | `list[str]` | 可缺 | 允许出站访问的目标列表。 |
 | `info.network.deny_out` | `list[str]` | 可缺 | 禁止出站访问的目标列表。 |
-| `info.resource_tags` | `list[ResourceTagInfo]` | 服务返回时可读 | 云资源标签，省略时为 `UNSET`。 |
-| `info.resource_tags[i].tag_key` | `str` | 可缺 | 标签键。省略时为 `UNSET`。 |
-| `info.resource_tags[i].tag_value` | `str` | 可缺 | 标签值。省略时为 `UNSET`。 |
+| `info.resource_tags` | `list[ResourceTagInfo] / None` | 服务返回时可读 | 云资源标签，省略时为 `UNSET`，显式 null 为 `None`。 |
+| `info.resource_tags[i].tag_key` | `str / None` | 可缺 | 标签键。省略时为 `UNSET`，显式 null 为 `None`。 |
+| `info.resource_tags[i].tag_value` | `str / None` | 可缺 | 标签值。省略时为 `UNSET`，显式 null 为 `None`。 |
 | `info.on_timeout` | `str` | 可缺 | 达到超时限制时执行的操作，如 `kill`（终止）或 `pause`（暂停）。 |
 | `info.auto_resume` | `bool` | 可缺 | 是否允许访问流量自动恢复已完整暂停的实例。 |
 | `info.pause_mode` | `str` | 始终为 `UNSET` | 最近一次暂停保存的内容。 |
@@ -496,7 +500,7 @@ if detail.network is not UNSET:
 | `info.state` | `str` | 始终为 `UNSET` | 实例状态。 |
 | `info.team_id` | `str` | 始终为 `UNSET` | 实例所属的 Team ID。 |
 | `info.template_id` | `str` | 始终为 `UNSET` | 创建实例的模板标识，可能是模板别名，如 `base`。 |
-| `info.template_name` | `str` | 始终为 `UNSET` | 模板名称。 |
+| `info.template_name` | `str / None` | 始终为 `UNSET` | 模板名称。 |
 | `info.snapshot_id` | `str` | 始终为 `UNSET` | 创建实例所用的源快照 ID。 |
 | `info.sandbox_domain` | `str / None` | HTTP 204 时为 `UNSET` | 服务在该次实例回包中提供的域名。 |
 | `info.started_at` | `str` | 始终为 `UNSET` | 启动时间。 |
@@ -513,7 +517,7 @@ if detail.network is not UNSET:
 | `info.network.egress_proxy.address` | `str / None` | 此入口不提供 | 从实例详情中读取。 |
 | `info.network.egress_proxy.username` | `str / None` | 此入口不提供 | 从实例详情中读取。 |
 | `info.volume_mounts` | `list[SandboxVolumeMountInfo]` | HTTP 204 时为 `UNSET` | 实例挂载的卷与目录。此响应没有卷条目，需查询 `Sandbox.get_info` 读取卷名和实例内的路径。 |
-| `info.resource_tags` | `list[ResourceTagInfo]` | 始终为 `UNSET` | 云资源标签。 |
+| `info.resource_tags` | `list[ResourceTagInfo] / None` | 始终为 `UNSET` | 云资源标签。 |
 | `info.on_timeout` | `str` | 始终为 `UNSET` | 达到超时限制时执行的操作，如 `kill`（终止）或 `pause`（暂停）。 |
 | `info.auto_resume` | `bool` | 始终为 `UNSET` | 是否允许访问流量自动恢复已完整暂停的实例。 |
 | `info.pause_mode` | `str` | 始终为 `UNSET` | 最近一次暂停保存的内容。 |
@@ -716,7 +720,7 @@ print(result)
 | `s.state` | `str` | 可缺 | 实例状态。 |
 | `s.team_id` | `str` | 可缺 | 实例所属的 Team ID。 |
 | `s.template_id` | `str` | 可缺 | 实例服务返回的模板标识，可能是模板名称。 |
-| `s.template_name` | `str` | 可缺 | 模板名称。 |
+| `s.template_name` | `str / None` | 可缺 | 模板名称。省略时为 `UNSET`，显式 null 为 `None`。 |
 | `s.snapshot_id` | `str` | 可缺 | 服务返回的源快照 ID。 |
 | `s.started_at` | `str` | 可缺 | 启动时间。 |
 | `s.end_at` | `str` | 可缺 | 预计到期时间。 |
@@ -737,9 +741,9 @@ print(result)
 | `s.network.egress_proxy` | `SandboxNetworkInfoEgressProxy / None` | 可缺 | 回包中的出站代理信息。 |
 | `s.network.egress_proxy.address` | `str / None` | 可缺 | 回包中的代理地址。 |
 | `s.network.egress_proxy.username` | `str / None` | 可缺 | 回包中的代理用户名。 |
-| `s.resource_tags` | `list[ResourceTagInfo]` | 服务返回时可读 | 云资源标签，省略时为 `UNSET`。 |
-| `s.resource_tags[i].tag_key` | `str` | 可缺 | 标签键。省略时为 `UNSET`。 |
-| `s.resource_tags[i].tag_value` | `str` | 可缺 | 标签值。省略时为 `UNSET`。 |
+| `s.resource_tags` | `list[ResourceTagInfo] / None` | 服务返回时可读 | 云资源标签，省略时为 `UNSET`，显式 null 为 `None`。 |
+| `s.resource_tags[i].tag_key` | `str / None` | 可缺 | 标签键。省略时为 `UNSET`，显式 null 为 `None`。 |
+| `s.resource_tags[i].tag_value` | `str / None` | 可缺 | 标签值。省略时为 `UNSET`，显式 null 为 `None`。 |
 | `s.on_timeout` | `str` | 可缺 | 达到超时限制时执行的操作，如 `kill`（终止）或 `pause`（暂停）。 |
 | `s.auto_resume` | `bool` | 可缺 | 是否允许访问流量自动恢复已完整暂停的实例。 |
 | `s.pause_mode` | `str` | 始终为 `UNSET` | 最近一次暂停保存的内容。 |

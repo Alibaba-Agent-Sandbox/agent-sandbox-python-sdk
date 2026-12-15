@@ -9,7 +9,7 @@
 只要 `pages.has_next` 为 `True` 就继续读取。读完末页后，`pages.has_next` 为 `False`，`pages.next_token` 为 `None`。服务返回 `nextToken: null` 时，SDK 按未提供游标处理，页对象对应字段为 `UNSET`；自定义域名仍会检查数字分页信息。
 
 - Team 和 API Key 列表使用页码。首次查询可指定 `page_number` 或 `next_token`，两者只能选一项。都省略时，请求不带 `pageNumber`，由服务决定起始页。传入 `next_token` 字符串时，SDK 将原值作为 `pageNumber` 发送，由服务判断格式和范围。SDK 根据服务返回的页码、每页条数和总数判断是否有下一页。有下一页时，`pages.next_token` 是下一页的页码字符串，例如 `"2"`。末页的 `pages.last_result.next_token` 为 `UNSET`。
-- 自定义域名列表支持游标和数字分页。转为数字续页后，仅发送下一页 `page_number` 和服务返回的 `page_size`，不再携带首请求的 `max_results` 和 `next_token`。服务只返回数字分页信息时，`pages.next_token` 可能为 `None`，此时仍用 `pages.has_next` 判断是否继续。
+- 自定义域名列表支持游标和数字分页。转为数字续页后，仅发送下一页 `page_number` 和服务返回的 `page_size`，不再携带首请求的 `max_results` 和 `next_token`。从已有游标继续读取时，使用服务返回的实际页码推进。若服务随后返回游标，接下来的请求使用该游标，并清除旧的数字页码和页长。服务只返回数字分页信息时，`pages.next_token` 可能为 `None`，此时仍用 `pages.has_next` 判断是否继续。
 
 ### 分页续读
 
