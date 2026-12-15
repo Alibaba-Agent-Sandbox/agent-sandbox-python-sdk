@@ -324,7 +324,12 @@ async def _template(ctx, action, options):
         options = {**options, "body": body}
     template_id = options["path"]["templateId"]
     anchor = await ctx.native("GetTemplate", ctx.options(template_id=template_id))
-    family = _marked(anchor.template)
+    try:
+        family = _marked(anchor.template)
+    except CloudResponseContractError:
+        if action == "GetTemplate":
+            return anchor
+        raise
     if family is None:
         if action == "GetTemplate":
             return anchor
@@ -464,7 +469,7 @@ async def _find_template(ctx, name, *, managed_only=False, selecting_size=False)
                 try:
                     family = _marked(item)
                 except CloudResponseContractError:
-                    if managed_only:
+                    if managed_only or not selecting_size:
                         continue
                     raise
                 if family is None:

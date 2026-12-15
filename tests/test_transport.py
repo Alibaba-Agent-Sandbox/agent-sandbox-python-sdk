@@ -88,6 +88,73 @@ def credential():
     ))
 
 
+def incomplete_profile_row():
+    return {"teamID": "t", "templateID": "physical", "name": "abx_owned_1_2048_d",
+            "runtimeConfig": {"cpu": 1, "memorySize": 2048},
+            "resourceTags": [{"tagKey": "abx-profile-set", "tagValue": "a" * 32}]}
+
+
+@pytest.mark.parametrize("use_async", [False, True], ids=["sync", "async"])
+def test_incomplete_profile_is_readable_by_id_after_listing(listener, use_async):
+    endpoint, replies, calls = listener
+    client = AgentSandbox(endpoint=endpoint, credential=credential())
+    templates = client.AsyncTemplate if use_async else client.Template
+    row = incomplete_profile_row()
+    replies.extend([
+        (200, {"x-acs-request-id": "list-physical"}, json.dumps({"templates": [row]}).encode()),
+        (200, {"x-acs-request-id": "read-physical"}, json.dumps(row).encode()),
+    ])
+    page = templates.list(team_id="t")
+    items = asyncio.run(page.next_items()) if use_async else page.next_items()
+    result = templates.get_info(items[0].template_id, team_id="t")
+    if use_async:
+        result = asyncio.run(result)
+    assert result.template.template_id == items[0].template_id == "physical"
+    assert result.template.name == items[0].name == row["name"]
+    assert result.template.profiles is UNSET
+    assert result.api_metadata.request_id == "read-physical"
+    assert [call[2]["x-acs-action"] for call in calls] == ["ListTemplates", "GetTemplate"]
+
+
+@pytest.mark.parametrize("use_async", [False, True], ids=["sync", "async"])
+@pytest.mark.parametrize("name", ["abx_owned_1_2048_d", "owned"])
+def test_incomplete_profile_cannot_rewrite_requested_sandbox_name(listener, use_async, name):
+    endpoint, replies, calls = listener
+    client = AgentSandbox(endpoint=endpoint, credential=credential(), sandbox_endpoint=endpoint,
+                          api_key="fixture-key", api_key_team_id="t")
+    sandbox = client.AsyncSandbox if use_async else client.Sandbox
+    row = incomplete_profile_row()
+    first, second = ([row], []) if name == row["name"] else ([], [row])
+    replies.extend([
+        (200, {"x-acs-request-id": "ordinary-name"}, json.dumps({"templates": first}).encode()),
+        (200, {"x-acs-request-id": "managed-name"}, json.dumps({"templates": second}).encode()),
+        (400, {"X-Request-Id": "service-decision"}, b'{"code":"TemplateRejected","message":"not available"}'),
+    ])
+    with pytest.raises(CloudApiError) as caught:
+        result = sandbox.create(team_id="t", template_name=name)
+        if use_async:
+            asyncio.run(result)
+    assert (caught.value.code, caught.value.request_id) == ("TemplateRejected", "service-decision")
+    assert [call[0] for call in calls] == ["GET", "GET", "POST"]
+    assert json.loads(calls[-1][3]) == {"templateID": name, "secure": True}
+
+
+@pytest.mark.parametrize("use_async", [False, True], ids=["sync", "async"])
+@pytest.mark.parametrize("method", ["update", "delete"])
+def test_incomplete_profile_still_blocks_unconfirmed_group_write(listener, use_async, method):
+    endpoint, replies, calls = listener
+    client = AgentSandbox(endpoint=endpoint, credential=credential())
+    templates = client.AsyncTemplate if use_async else client.Template
+    replies.append((200, {"x-acs-request-id": "read-marker"}, json.dumps(incomplete_profile_row()).encode()))
+    options = {"runtime_config": {"disk_size": 3072}} if method == "update" else {}
+    with pytest.raises(CloudResponseContractError) as caught:
+        result = getattr(templates, method)("physical", team_id="t", **options)
+        if use_async:
+            asyncio.run(result)
+    assert caught.value.request_id == "read-marker"
+    assert [call[0] for call in calls] == ["GET"]
+
+
 def check_signature(captured):
     method, path, headers, body = captured
     url = urlsplit(path)
@@ -1030,7 +1097,8 @@ def test_template_build_routes(listener, async_mode):
         reply(400, "name-error", {"code": "InvalidName", "message": "empty name"})
         with pytest.raises(CloudApiError) as invalid:
             call(method, recipe, **args)
-        assert calls[-1][:2] == ("POST", "/v3/templates") and json.loads(calls[-1][-1]) == {"name": ""}
+        assert calls[-1][:2] == ("POST", "/v3/templates")
+        assert json.loads(calls[-1][-1]) == ({"name": ""} if "name" in args else {})
         assert (invalid.value.status_code, invalid.value.code, invalid.value.request_id) == (400, "InvalidName", "name-error")
     for state in (UNSET, None, 1):
         body = poll(state, [])
@@ -1311,3 +1379,49 @@ def test_gateway_ids_are_one_escaped_segment(listener, async_mode):
                 asyncio.run(result)
         assert failure.value.request_id == "escaped"
         assert calls[-1][1] == path
+
+
+@pytest.mark.parametrize("asynchronous", [False, True])
+@pytest.mark.parametrize("resource_name,wire_key", [
+    ("Team", "teams"), ("ApiKey", "apiKeys"), ("Template", "templates"), ("Sandbox", "sandboxes"),
+    ("Quota", "quotas"), ("Volume", "volumes"), ("Snapshot", "snapshots"), ("CustomDomain", "customDomains"),
+])
+def test_null_next_token_ends_public_page(listener, asynchronous, resource_name, wire_key):
+    origin, replies, calls = listener
+    cloud = AgentSandbox(endpoint=origin, credential=credential(), sandbox_endpoint=origin,
+                         api_key="local-key", api_key_team_id="t")
+    resource = getattr(cloud, ("Async" if asynchronous else "") + resource_name)
+    payload = {wire_key: [], "nextToken": None}
+    if resource_name in ("Team", "ApiKey"):
+        payload.update(pageNumber=1, pageSize=10, total=0)
+    replies.append((200, {"X-Request-Id": "last-page"}, json.dumps(payload).encode()))
+    options = {} if resource_name in ("Team", "Quota", "CustomDomain") else {"team_id": "t"}
+    if resource_name == "Sandbox":
+        options["resource_tags"] = [{"tag_key": "stage"}]
+    pages = resource.list(**options)
+    result = asyncio.run(pages.next_items()) if asynchronous else pages.next_items()
+    assert result == [] and not pages.has_next and pages.next_token is None
+    assert pages.last_metadata.request_id == "last-page"
+    assert len(calls) == 1
+
+
+@pytest.mark.parametrize("asynchronous", [False, True])
+def test_domain_numeric_successor_clears_stale_cursor_and_page_size(listener, asynchronous):
+    origin, replies, calls = listener
+    cloud = AgentSandbox(endpoint=origin, credential=credential())
+    resource = cloud.AsyncCustomDomain if asynchronous else cloud.CustomDomain
+    for number, names in ((1, range(5)), (2, range(5, 8))):
+        payload = {"customDomains": [{"domainName": f"d{i}.example.test"} for i in names],
+                   "pageNumber": number, "pageSize": 5, "total": 8, "nextToken": None}
+        replies.append((200, {"X-Request-Id": f"domain-{number}"}, json.dumps(payload).encode()))
+    pages = resource.list(max_results=10, next_token="prior")
+    def read():
+        return asyncio.run(pages.next_items()) if asynchronous else pages.next_items()
+    assert len(read()) == 5 and pages.has_next
+    assert len(read()) == 3 and not pages.has_next
+    assert parse_qs(urlsplit(calls[0][1]).query) == {
+        "maxResults": ["10"], "nextToken": ["prior"]}
+    assert parse_qs(urlsplit(calls[1][1]).query) == {
+        "pageNumber": ["2"], "pageSize": ["5"]}
+    assert pages.query["max_results"] == 10 and pages.query["next_token"] == "prior"
+    assert pages.last_metadata.request_id == "domain-2"

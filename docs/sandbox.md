@@ -100,14 +100,13 @@ finally:
 | `SandboxIdentityConfig` | `managed_identity: ManagedIdentityConfig`、`tokens: dict[str, SandboxIamTokenOptions]` |
 | `SandboxIamTokenOptions` | `audience*: str`、`token_type*: str`。按所需令牌名称填写，例如 `{"work": {"audience": "service.example", "token_type": "JWT-SVID"}}`。 |
 | `ManagedIdentityConfig` | `name*: str`、`session_policy: dict[str, Any]`、`role_domains: list[str]`、`fail_strategy: str`、`oauth: OAuthConfig` |
-| `OAuthConfig` | `m2m: list[OAuthProviderOptions]`、`user_federation: list[OAuthFederationProviderOptions]`、`jwt: str`、`user_id: str`、`authorization_state: str`、`callback_url: str` |
-| `OAuthProviderOptions` | `provider*: str`、`scopes: list[str]`、`custom_parameters: dict[str, Any]`。M2M 配置按提供商名称发送，同一名称只能出现一次。 |
-| `OAuthFederationProviderOptions` | `provider*: str`，对应目标请求头中引用的提供商名称。 |
+| `OAuthConfig` | `m2m: list[OAuthProviderOptions]`、`jwt: str`、`user_id: str`、`authorization_state: str`、`callback_url: str` |
+| `OAuthProviderOptions` | `provider*: str`、`scopes: list[str]`、`custom_parameters: dict[str, Any]`。`provider` 是阿里云 Agent Identity 中的 OAuth 授权配置名，M2M 配置按该名称发送，同一名称只能出现一次。 |
 | `VpcConfig` | `vpc_id: str`、`security_group_id: str`、`v_switch_ids: list[str]` |
 | `SandboxVolumeMountOptions` | `name*: str`、`path*: str` |
 
 
-应用 OAuth 的 `m2m` 按提供商配置，可传 `scopes` 和 `custom_parameters`。用户委托的 `user_federation` 按提供商名称引用，在访问目标的 `network.rules` 请求头或 `header_value_replacements` 的 `value` 中填写 `${fc.sandbox.identity.oauth.userFederation:提供商名}`。按用户标识配置时在 `user_id` 和 `jwt` 中选一项。授权回调同时提供 `authorization_state` 和 `callback_url`。
+应用 OAuth 的 `m2m` 按授权配置名填写，可传 `scopes` 和 `custom_parameters`。用户委托 OAuth 直接在访问目标的 `network.rules` 请求头或 `header_value_replacements` 的 `value` 中填写 `${fc.sandbox.identity.oauth.userFederation:授权配置名}`。无需在 `oauth` 中重复声明配置名列表。按用户标识配置时在 `user_id` 和 `jwt` 中选一项。授权回调同时提供 `authorization_state` 和 `callback_url`。
 
 可在 `network["rules"]` 提交服务身份规则 `@fc.sandbox.identity`，并保留规则里的原始请求头名称。设置 `tls_skip_verify` 时，SDK 原样提交主机键，如 `example.com` 或 `example.com:443`。
 
@@ -149,7 +148,7 @@ finally:
 | `s.state` | `str` | 可缺 | 实例状态。 |
 | `s.team_id` | `str` | 可缺 | 实例所属的 Team ID。 |
 | `s.template_id` | `str` | 可缺 | 从多规格模板直接启动且来源已确认时返回默认档 ID。其他实例沿用服务返回的标识，可能是 `base` 等别名。普通模板的回执保留服务返回的空字符串。 |
-| `s.template_name` | `str` | 多规格来源已确认时返回 | 创建模板时填写的公开名称。 |
+| `s.template_name` | `str` | 可缺 | 服务返回的模板名称；已确认多规格来源时为公开名称。不根据模板 ID 或 alias 猜测。 |
 | `s.snapshot_id` | `str` | 可缺 | 服务返回的源快照 ID。 |
 | `s.started_at` | `str` | 可缺 | 启动时间。 |
 | `s.end_at` | `str` | 可缺 | 预计到期时间。 |
@@ -170,7 +169,9 @@ finally:
 | `s.network.egress_proxy` | `SandboxNetworkInfoEgressProxy / None` | 可缺 | 回包中的出站代理信息。 |
 | `s.network.egress_proxy.address` | `str / None` | 可缺 | 回包中的代理地址。 |
 | `s.network.egress_proxy.username` | `str / None` | 可缺 | 回包中的代理用户名。 |
-| `s.resource_tags` | `list[ResourceTagInfo]` | 始终为 `UNSET` | 云资源标签。 |
+| `s.resource_tags` | `list[ResourceTagInfo]` | 服务返回时可读 | 云资源标签，省略时为 `UNSET`。 |
+| `s.resource_tags[i].tag_key` | `str` | 可缺 | 标签键。省略时为 `UNSET`。 |
+| `s.resource_tags[i].tag_value` | `str` | 可缺 | 标签值。省略时为 `UNSET`。 |
 | `s.on_timeout` | `str` | 可缺 | 达到超时限制时执行的操作，如 `kill`（终止）或 `pause`（暂停）。 |
 | `s.auto_resume` | `bool` | 可缺 | 是否允许访问流量自动恢复已完整暂停的实例。 |
 | `s.pause_mode` | `str` | 始终为 `UNSET` | 最近一次暂停保存的内容。 |
@@ -180,7 +181,7 @@ finally:
 | `s.domain` | `str` | 必返 | 实例流量入口的基础域名。 |
 | `s.access_token` | `str` | 启用 envd 认证时必返 | 用于命令、文件与终端服务的实例令牌。 |
 | `s.traffic_access_token` | `str` | 可缺 | 用于受保护业务端口的流量令牌。 |
-| `s.extra_fields` | `dict[str, Any]` | 必返 | 含服务版本 `envdVersion`，也可含 `accountID`、`userID`、`secure`、`clientID`、`alias`、`memoryMB`、`diskSizeMB`。 |
+| `s.extra_fields` | `dict[str, Any]` | 必返 | 服务返回的附加字段，如 `envdVersion`、`accountID`、`userID`、`secure`、`clientID`、`alias`、`cpuCount`、`memoryMB`、`diskSizeMB`。实例令牌通过上表对应属性读取。 |
 
 如果创建返回 HTTP 201，但 SDK 无法建立数据连接（例如服务返回的 envd 版本无法解析），捕获 `CloudResponseContractError`。通过 `exc.request_id` 查本次请求 ID，`getattr(exc, "sandbox_id", None)` 取已确认的实例 ID，`getattr(exc, "template_id", None)` 取回包中的模板标识，可能是别名或空字符串。先用实例 ID 调用 `client.Sandbox.get_info` 核对，再决定重连或释放。没有实例 ID 时，先在同一 Team 的实例列表中核对创建时间和自定义元数据，避免重复创建。
 
@@ -310,7 +311,7 @@ while pages.has_next:
 | `item.network.egress_proxy` | `SandboxNetworkInfoEgressProxy / None` | 可缺 | 回包中的出站代理信息。 |
 | `item.network.egress_proxy.address` | `str / None` | 可缺 | 回包中的代理地址。 |
 | `item.network.egress_proxy.username` | `str / None` | 可缺 | 回包中的代理用户名。 |
-| `item.resource_tags` | `list[ResourceTagInfo]` | POP 返回时可读 | 实例的云资源标签。 |
+| `item.resource_tags` | `list[ResourceTagInfo]` | 服务返回时可读 | 实例的云资源标签。 |
 | `item.resource_tags[i].tag_key` | `str` | 可缺 | 标签键。省略时为 `UNSET`。 |
 | `item.resource_tags[i].tag_value` | `str` | 可缺 | 标签值。省略时为 `UNSET`。 |
 | `item.on_timeout` | `str` | 可缺 | 达到超时限制时执行的操作，如 `kill`（终止）或 `pause`（暂停）。 |
@@ -319,7 +320,7 @@ while pages.has_next:
 | `item.timeout` | `int` | POP 返回时可读 | 实例总超时时长，单位秒。 |
 | `item.idle_timeout` | `int` | POP 返回时可读 | 空闲超时，单位秒。 |
 | `item.paused_retention` | `int` | POP 返回时可读 | 暂停后的保留时长，单位秒。 |
-| `item.extra_fields` | `dict[str, Any]` | 必返 | 按服务回包保留 `accountID`、`userID`、`sandboxIdleTimeoutInSeconds`、`secure`、`clientID`、`alias`、`envdVersion`、`memoryMB`、`diskSizeMB`。POP 还可能返回 `teamName`、`resourceGroupID` 和 `autoPause`。 |
+| `item.extra_fields` | `dict[str, Any]` | 必返 | 服务返回的附加字段，如 `accountID`、`userID`、`sandboxIdleTimeoutInSeconds`、`secure`、`clientID`、`alias`、`envdVersion`、`cpuCount`、`memoryMB`、`diskSizeMB`。POP 还可能返回 `teamName`、`resourceGroupID` 和 `autoPause`。 |
 
 本页的条目和嵌套对象也可读取 `api_metadata`（同一页的响应信息）和 `extra_fields`（附加字段）。
 
@@ -380,7 +381,9 @@ print([{"sandbox_id": s.sandbox_id, "state": s.state} for s in items])
 | `info.network.allow_internet_access` | `bool / None` | 可缺 | 服务返回的出网开关。显式 null 读作 `None`，字段省略读作 `UNSET`。 |
 | `info.network.allow_out` | `list[str]` | 可缺 | 允许出站访问的目标列表。 |
 | `info.network.deny_out` | `list[str]` | 可缺 | 禁止出站访问的目标列表。 |
-| `info.resource_tags` | `list[ResourceTagInfo]` | 始终为 `UNSET` | 云资源标签。 |
+| `info.resource_tags` | `list[ResourceTagInfo]` | 服务返回时可读 | 云资源标签，省略时为 `UNSET`。 |
+| `info.resource_tags[i].tag_key` | `str` | 可缺 | 标签键。省略时为 `UNSET`。 |
+| `info.resource_tags[i].tag_value` | `str` | 可缺 | 标签值。省略时为 `UNSET`。 |
 | `info.on_timeout` | `str` | 可缺 | 达到超时限制时执行的操作，如 `kill`（终止）或 `pause`（暂停）。 |
 | `info.auto_resume` | `bool` | 可缺 | 是否允许访问流量自动恢复已完整暂停的实例。 |
 | `info.pause_mode` | `str` | 始终为 `UNSET` | 最近一次暂停保存的内容。 |
@@ -398,7 +401,7 @@ print([{"sandbox_id": s.sandbox_id, "state": s.state} for s in items])
 | `info.network.egress_proxy.address` | `str / None` | 可缺 | 回包中的代理地址。 |
 | `info.network.egress_proxy.username` | `str / None` | 可缺 | 回包中的代理用户名。 |
 | `info.extra_fields["envdAccessToken"]` | `str` | 可缺 | 服务实际返回的该实例 envd 令牌 |
-| `info.extra_fields` | `dict[str, Any]` | 必返 | 按服务回包保留 `accountID`、`userID`、`sandboxIdleTimeoutInSeconds`、`secure`、`clientID`、`alias`、`envdVersion`、`memoryMB`、`diskSizeMB`。 |
+| `info.extra_fields` | `dict[str, Any]` | 必返 | 服务返回的附加字段，如 `accountID`、`userID`、`sandboxIdleTimeoutInSeconds`、`secure`、`clientID`、`alias`、`envdVersion`、`cpuCount`、`memoryMB`、`diskSizeMB`。 |
 
 **按实例 ID 查询**
 
@@ -734,7 +737,9 @@ print(result)
 | `s.network.egress_proxy` | `SandboxNetworkInfoEgressProxy / None` | 可缺 | 回包中的出站代理信息。 |
 | `s.network.egress_proxy.address` | `str / None` | 可缺 | 回包中的代理地址。 |
 | `s.network.egress_proxy.username` | `str / None` | 可缺 | 回包中的代理用户名。 |
-| `s.resource_tags` | `list[ResourceTagInfo]` | 始终为 `UNSET` | 云资源标签。 |
+| `s.resource_tags` | `list[ResourceTagInfo]` | 服务返回时可读 | 云资源标签，省略时为 `UNSET`。 |
+| `s.resource_tags[i].tag_key` | `str` | 可缺 | 标签键。省略时为 `UNSET`。 |
+| `s.resource_tags[i].tag_value` | `str` | 可缺 | 标签值。省略时为 `UNSET`。 |
 | `s.on_timeout` | `str` | 可缺 | 达到超时限制时执行的操作，如 `kill`（终止）或 `pause`（暂停）。 |
 | `s.auto_resume` | `bool` | 可缺 | 是否允许访问流量自动恢复已完整暂停的实例。 |
 | `s.pause_mode` | `str` | 始终为 `UNSET` | 最近一次暂停保存的内容。 |
@@ -744,7 +749,7 @@ print(result)
 | `s.domain` | `str` | 必返 | 实例流量入口的基础域名。 |
 | `s.access_token` | `str` | 启用 envd 认证时必返 | 用于命令、文件与终端服务的实例令牌。 |
 | `s.traffic_access_token` | `str` | 可缺 | 用于受保护业务端口的流量令牌。 |
-| `s.extra_fields` | `dict[str, Any]` | 必返 | 含服务版本 `envdVersion`，也可含 `accountID`、`userID`、`secure`、`clientID`、`alias`、`memoryMB`、`diskSizeMB`。 |
+| `s.extra_fields` | `dict[str, Any]` | 必返 | 服务返回的附加字段，如 `envdVersion`、`accountID`、`userID`、`secure`、`clientID`、`alias`、`cpuCount`、`memoryMB`、`diskSizeMB`。实例令牌通过上表对应属性读取。 |
 
 重连已知实例时，如果服务返回 HTTP 200 但 SDK 无法建立数据连接，从 `CloudResponseContractError` 的 `request_id` 和 `field_path` 读取请求 ID 和出错字段。用传给 `connect` 的原实例 ID 调用 [Sandbox.get_info](#sandboxget_info) 查询状态。
 

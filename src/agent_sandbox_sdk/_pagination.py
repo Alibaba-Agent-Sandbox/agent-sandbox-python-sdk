@@ -103,7 +103,7 @@ class _PageState(Generic[ItemT, PageT]):
                     if number + 1 in self._seen:
                         self._fail("The service returned a previously used domain page")
                     self._seen.add(number + 1)
-                    self._arguments.update(page_number=number + 1, page_size=size, next_token=UNSET)
+                    self._arguments.update(page_number=number + 1, page_size=size, next_token=UNSET, max_results=UNSET)
                     self.next_token = None
                     return items
                 if result.has_more is True:

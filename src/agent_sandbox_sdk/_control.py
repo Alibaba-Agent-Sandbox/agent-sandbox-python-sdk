@@ -341,6 +341,8 @@ def native_payload(action, response):
         raise _service_error(status, headers, obj, metadata)
     if schema_status not in op["responses"]:
         raise CloudResponseContractError("$.status", metadata)
+    if action.startswith("List") and "nextToken" in envelope_fields and obj.get("nextToken", UNSET) is None:
+        payload = {key: value for key, value in payload.items() if key != "nextToken"}
     validation = payload
     if isinstance(payload, Mapping) and "requestId" in envelope_fields and isinstance(metadata.request_id, str):
         validation = {**payload, "requestId": metadata.request_id}

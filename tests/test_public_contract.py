@@ -167,6 +167,6 @@ def test_regional_operations_use_their_own_contract_and_bindings():
 
 
 def test_oauth_provider_inputs_match_the_gateway():
-    assert "user_assertion_ref" not in models.OAuthConfig.__annotations__
+    assert not {"user_assertion_ref", "user_federation"} & models.OAuthConfig.__annotations__.keys()
     assert set(models.OAuthProviderOptions.__annotations__) == {"provider", "scopes", "custom_parameters"}
-    assert set(models.OAuthFederationProviderOptions.__annotations__) == {"provider"}
+    assert not hasattr(models, "OAuthFederationProviderOptions")

@@ -55,6 +55,10 @@ def _sandbox_fields(data, meta, *, expected_id, team, connection=False, require_
             result["snapshotId"] = data[key]
             break
 
+    for key in ("templateName", "resourceTags"):
+        if key in data:
+            result[key] = data[key]
+
     metadata = data.get("metadata")
     if metadata is not None:
         if not isinstance(metadata, dict):
@@ -120,11 +124,18 @@ def _sandbox_fields(data, meta, *, expected_id, team, connection=False, require_
 
 
 def _receipt_fields(data, *, detail=False):
-    keys = ("clientID", "alias", "envdVersion", "memoryMB", "diskSizeMB", "accountID", "userID",
-            "sandboxIdleTimeoutInSeconds", "secure")
+    # Preserve service extensions, but keep adapted and credential-bearing values
+    # in their explicit fields instead of copying raw connection/auth objects.
+    excluded = {
+        "sandboxID", "templateID", "templateName", "resourceTags", "metadata", "state", "startedAt", "endAt",
+        "snapshotID", "snapshotId", "network", "lifecycle", "domain", "teamID", "teamId", "allowInternetAccess",
+        "volumeMounts", "envdAccessToken", "accessToken", "trafficAccessToken", "apiKey", "accessKeyId",
+        "accessKeySecret", "securityToken", "token", "password", "iam", "oauth", "envVars",
+    }
     if detail:
-        keys += ("envdAccessToken",)
-    return {key: data[key] for key in keys if key in data and type(data[key]) in (str, int, bool, type(None))}
+        # Existing public envd_access_token reads this explicitly declared value.
+        excluded.remove("envdAccessToken")
+    return {key: value for key, value in data.items() if key not in excluded}
 
 
 def _only(action, values, allowed):
@@ -144,20 +155,12 @@ def _oauth_rules(oauth, network):
                 raise ValueError("duplicate OAuth M2M provider")
             providers[name] = {k: v for k, v in entry.items() if k != "provider"}
         headers["fc.sandbox.identity.oauth.m2m.options"] = json.dumps(providers, separators=(",", ":"))
-    rules = network.get("rules") or {}
-    for entry in oauth.get("userFederation", []):
-        # The gateway selects the provider at the actual business host/header.
-        reference = "${fc.sandbox.identity.oauth.userFederation:" + entry["provider"] + "}"
-        escaped = json.dumps(reference)[1:-1]
-        if not any(reference in text or (key == _REPLACEMENTS_HEADER and escaped in text)
-                   for host, items in rules.items() if host != "@fc.sandbox.identity"
-                   for rule in items for key, text in rule.get("transform", {}).get("headers", {}).items()):
-            raise ValueError("user_federation requires the provider reference in a destination network rule")
     for field, suffix in (("userId", "userId"), ("jwt", "jwt"), ("authorizationState", "state"),
                           ("callbackUrl", "callbackUrl")):
         if field in oauth:
             headers["fc.sandbox.identity.oauth.userFederation." + suffix] = oauth[field]
     if headers:
+        rules = network.get("rules") or {}
         rules.setdefault("@fc.sandbox.identity", []).append({"transform": {"headers": headers}})
         network["rules"] = rules
 
@@ -191,7 +194,10 @@ def _create_body(body):
         network = _network(body["network"])
         if "allow_internet_access" in network:
             body["allow_internet_access"] = network.pop("allow_internet_access")
-        body["network"] = network
+        if network or not body["network"]:
+            body["network"] = network
+        else:
+            del body["network"]
     if "managedIdentity" in body.get("iam", {}):
         identity = body["iam"].pop("managedIdentity")
         if not body["iam"]:
