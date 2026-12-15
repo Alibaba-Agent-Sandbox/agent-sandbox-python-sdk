@@ -202,7 +202,7 @@ async def _build(cls, *, template, name, alias, tags, cpu_count, memory_mb, min_
     try:
         instructions = recipe._instructions_with_hashes()
         tag_list = f" with tags: {', '.join(tags)}" if tags else ""
-        log(f"Requesting build for template: {name}{tag_list}")
+        log(f"Requesting build for template: {name or ''}{tag_list}")
         reserved = await call("RequestTemplateBuild", body=reservation)
         log(f"Template created with ID: {reserved.template_id}, Build ID: {reserved.build_id}")
         timeout = request_timeout if request_timeout is not None else settings.request_timeout

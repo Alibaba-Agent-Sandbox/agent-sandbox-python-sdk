@@ -95,6 +95,79 @@ def incomplete_profile_row():
 
 
 @pytest.mark.parametrize("use_async", [False, True], ids=["sync", "async"])
+@pytest.mark.parametrize("method", ["create", "connect", "get_info", "list"])
+@pytest.mark.parametrize("returned", [
+    {"templateName": None}, {"resourceTags": None},
+    {"resourceTags": [{"tagKey": None, "tagValue": None, "tagType": "custom"}]},
+])
+def test_gateway_null_template_fields_are_preserved(listener, use_async, method, returned):
+    endpoint, replies, calls = listener
+    client = AgentSandbox(endpoint=endpoint, sandbox_endpoint=endpoint,
+                          api_key="fixture-key", api_key_team_id="t")
+    sandbox = client.AsyncSandbox if use_async else client.Sandbox
+    row = {"sandboxID": "owned", "templateID": "physical", "state": "running",
+           "domain": "example.test", "envdVersion": "0.6.1", "envdAccessToken": "fixture", **returned}
+    replies.append((201 if method == "create" else 200, {"X-Request-Id": "nullable-fields"},
+                    json.dumps([row] if method == "list" else row).encode()))
+    if method == "list":
+        result = sandbox.list(team_id="t").next_items()
+    elif method == "create":
+        result = sandbox.create("base", team_id="t")
+    else:
+        result = getattr(sandbox, method)("owned", team_id="t")
+    if use_async:
+        result = asyncio.run(result)
+    info = result[0] if method == "list" else result.result.sandbox if method in ("create", "connect") else result
+    if "templateName" in returned:
+        assert info.template_name is None and info.resource_tags is UNSET
+    elif returned["resourceTags"] is None:
+        assert info.resource_tags is None and info.template_name is UNSET
+    else:
+        assert info.resource_tags[0].tag_key is None and info.resource_tags[0].tag_value is None
+        assert info.resource_tags[0].extra_fields["tagType"] == "custom"
+    assert info.api_metadata.request_id == "nullable-fields" and len(calls) == 1
+
+
+@pytest.mark.parametrize("use_async", [False, True], ids=["sync", "async"])
+@pytest.mark.parametrize("network,expected", [
+    (UNSET, {}), ({}, {"network": {}}),
+    ({"allow_internet_access": False}, {"allow_internet_access": False}),
+])
+def test_empty_oauth_does_not_add_network(listener, use_async, network, expected):
+    endpoint, replies, calls = listener
+    client = AgentSandbox(endpoint=endpoint, sandbox_endpoint=endpoint,
+                          api_key="fixture-key", api_key_team_id="t")
+    sandbox = client.AsyncSandbox if use_async else client.Sandbox
+    replies.append((400, {"X-Request-Id": "identity-check"},
+                    b'{"code":"IdentityRejected","message":"service decision"}'))
+    with pytest.raises(CloudApiError) as failure:
+        result = sandbox.create("base", team_id="t", network=network,
+                                iam={"managed_identity": {"name": "identity", "oauth": {}}})
+        if use_async:
+            asyncio.run(result)
+    assert json.loads(calls[0][3]) == {"templateID": "base", "secure": True,
+                                      "metadata": {"fc.sandbox.identity.name": "identity"}, **expected}
+    assert (failure.value.code, failure.value.request_id) == ("IdentityRejected", "identity-check")
+
+
+@pytest.mark.parametrize("use_async", [False, True], ids=["sync", "async"])
+def test_omitted_build_name_is_not_logged_as_none(listener, use_async):
+    endpoint, replies, calls = listener
+    client = AgentSandbox(endpoint=endpoint, sandbox_endpoint=endpoint,
+                          api_key="fixture-key", api_key_team_id="t")
+    templates = client.AsyncTemplate if use_async else client.Template
+    logs = []
+    replies.append((400, {"X-Request-Id": "build-name"}, b'{"code":"NameRejected"}'))
+    with pytest.raises(CloudApiError) as failure:
+        result = templates.build_in_background(templates().from_image("sample"), team_id="t", on_build_logs=logs.append)
+        if use_async:
+            asyncio.run(result)
+    assert json.loads(calls[0][3]) == {}
+    assert any(entry.message == "Requesting build for template: " for entry in logs)
+    assert failure.value.request_id == "build-name"
+
+
+@pytest.mark.parametrize("use_async", [False, True], ids=["sync", "async"])
 def test_incomplete_profile_is_readable_by_id_after_listing(listener, use_async):
     endpoint, replies, calls = listener
     client = AgentSandbox(endpoint=endpoint, credential=credential())
