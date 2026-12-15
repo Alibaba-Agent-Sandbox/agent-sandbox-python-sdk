@@ -2,6 +2,7 @@
 
 | Task | Current entry |
 | --- | --- |
+| Preview tag installation and template terminology | [Decision](notes/implemented/process/2026-12-15-preview-tag-installation.md) |
 | Null cursor values and pagination continuation | [Decision](notes/implemented/process/2026-12-15-preview-null-cursor-guide.md) |
 | Nullable gateway fields and empty identity options | [Decision](notes/implemented/feature/2026-12-15-preview-response-edges.md) |
 | Gateway fields, omitted inputs and profile reads | [Decision](notes/implemented/feature/2026-12-15-preview-forwarding.md) |
