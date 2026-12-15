@@ -286,6 +286,9 @@ def _result(action, response):
         schema_status = 200
     if schema_status not in op["responses"]:
         raise CloudResponseContractError("$.status", metadata)
+    if op.get("items") and isinstance(payload, Mapping) and payload.get("nextToken", UNSET) is None:
+        # A null cursor supplies no continuation; numeric page signals remain intact.
+        payload = {key: value for key, value in payload.items() if key != "nextToken"}
     validation_payload = payload
     if isinstance(payload, Mapping):
         shape = _expanded(op["responses"][schema_status][1], _definitions(op["namespace"], output=True))

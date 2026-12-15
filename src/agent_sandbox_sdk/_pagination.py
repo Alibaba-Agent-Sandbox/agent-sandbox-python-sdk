@@ -102,7 +102,7 @@ class _PageState(Generic[ItemT, PageT]):
                     expected = self._arguments.get("page_number", UNSET)
                     if number != (1 if expected is UNSET else expected):
                         self._fail("The service returned an unexpected domain page number")
-                    self._arguments.update(page_number=number + 1, page_size=size, next_token=UNSET)
+                    self._arguments.update(page_number=number + 1, page_size=size, next_token=UNSET, max_results=UNSET)
                     self.next_token = None
                     return items
                 if result.has_more is True:

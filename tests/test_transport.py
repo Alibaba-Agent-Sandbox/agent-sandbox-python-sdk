@@ -269,3 +269,78 @@ def test_stats_sandbox_plan_on_wire(listener, async_mode):
             if async_mode:
                 asyncio.run(result)
         assert len(calls) == before
+
+
+@pytest.mark.parametrize("use_async", [False, True], ids=["sync", "async"])
+@pytest.mark.parametrize("resource,action,items,params", [
+    ("Team", "ListTeams", "teams", {}),
+    ("ApiKey", "ListApiKeys", "apiKeys", {"team_id": "t"}),
+    ("Sandbox", "ListSandboxes", "sandboxes", {"team_id": "t"}),
+    ("Template", "ListTemplates", "templates", {"team_id": "t"}),
+    ("Snapshot", "ListSnapshots", "snapshots", {"team_id": "t"}),
+    ("Volume", "ListVolumes", "volumes", {"team_id": "t"}),
+    ("Quota", "ListQuota", "quotas", {}),
+    ("CustomDomain", "ListCustomDomains", "customDomains", {}),
+])
+def test_null_cursor_is_an_absent_terminal_cursor(listener, use_async, resource, action, items, params):
+    endpoint, replies, calls = listener
+    payload = {"code": "200", "message": "ok", "requestId": "terminal", items: [], "nextToken": None, "maxResults": 10}
+    replies.append((200, {}, json.dumps(payload).encode()))
+    client = AgentSandbox(endpoint=endpoint, credential=credential())
+    pages = getattr(client, ("Async" if use_async else "") + resource).list(**params)
+    assert (asyncio.run(pages.next_items()) if use_async else pages.next_items()) == []
+    assert not pages.has_next and pages.next_token is None
+    assert pages.last_result.next_token is UNSET
+    assert pages.last_metadata.request_id == "terminal"
+    assert len(calls) == 1 and calls[0][2]["x-acs-action"] == action
+
+
+@pytest.mark.parametrize("use_async", [False, True], ids=["sync", "async"])
+def test_domain_numeric_continuation_replaces_cursor_page_size(listener, use_async):
+    endpoint, replies, calls = listener
+    for number, domains in [(1, ["one.test", "two.test"]), (2, ["three.test"])]:
+        payload = {"customDomains": [{"domainName": name} for name in domains],
+                   "pageNumber": number, "pageSize": 2, "total": 3,
+                   "nextToken": None, "hasMore": number == 1}
+        replies.append((200, {"x-acs-request-id": f"domain-{number}"}, json.dumps(payload).encode()))
+    client = AgentSandbox(endpoint=endpoint, credential=credential())
+    resource = client.AsyncCustomDomain if use_async else client.CustomDomain
+    pages = resource.list(max_results=10, next_token="initial")
+    def read():
+        return asyncio.run(pages.next_items()) if use_async else pages.next_items()
+    assert [row.domain_name for row in read()] == ["one.test", "two.test"]
+    assert pages.has_next and pages.last_metadata.request_id == "domain-1"
+    assert [row.domain_name for row in read()] == ["three.test"]
+    assert not pages.has_next and pages.last_metadata.request_id == "domain-2"
+    assert [parse_qs(urlsplit(call[1]).query) for call in calls] == [
+        {"maxResults": ["10"], "nextToken": ["initial"]},
+        {"pageNumber": ["2"], "pageSize": ["2"]},
+    ]
+    assert pages.query["max_results"] == 10 and pages.query["next_token"] == "initial"
+
+
+@pytest.mark.parametrize("use_async", [False, True], ids=["sync", "async"])
+@pytest.mark.parametrize("template_type,options,expected", [
+    ("default", {"qos": None}, {"qos": None}),
+    ("default", {"runtime_config": None}, {"runtimeConfig": None}),
+    ("default", {"qos": "future-plan"}, {"qos": "future-plan"}),
+    ("layer", {"qos": "future-plan"}, {"qos": "future-plan"}),
+    ("layer", {"runtime_config": {"cpu": 0.5}}, {"runtimeConfig": {"cpu": 0.5}}),
+])
+def test_template_creation_business_combinations_reach_service(listener, use_async, template_type, options, expected):
+    endpoint, replies, calls = listener
+    replies.append((400, {"x-acs-request-id": "template-service"},
+                    b'{"code":"InvalidParameter","message":"service decision"}'))
+    client = AgentSandbox(endpoint=endpoint, credential=credential())
+    resource = client.AsyncTemplate if use_async else client.Template
+    with pytest.raises(CloudApiError) as caught:
+        result = resource.create(name="demo", team_id="t", template_type=template_type,
+                                 build_config={"image": "example.test/base"}, **options)
+        if use_async:
+            asyncio.run(result)
+    assert (caught.value.status_code, caught.value.code, caught.value.request_id) == (400, "InvalidParameter", "template-service")
+    assert len(calls) == 1
+    assert json.loads(calls[0][3]) == {
+        "name": "demo", "templateType": template_type,
+        "buildConfig": {"image": "example.test/base"}, **expected,
+    }
