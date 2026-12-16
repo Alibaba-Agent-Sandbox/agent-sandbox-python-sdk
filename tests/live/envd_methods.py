@@ -430,7 +430,7 @@ def error_detail(exc):
 def bind_sandbox(source, installed, mode):
     client = AgentSandbox(endpoint="sandbox." + source["region"] + ".aliyuncs.com")
     direct = "https://49983-" + source["sandboxID"] + "." + source["domain"]
-    if installed == "0.0.1rc0":
+    if installed == "0.0.1rc1":
         meta = models.ApiMetadata(status_code=source["http_status"], headers={})
         sandbox = models.SandboxConnectionInfo(
             api_metadata=meta, sandbox_id=source["sandboxID"], domain=source["domain"],

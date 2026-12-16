@@ -578,7 +578,7 @@ def main():
     parser.add_argument("--mode", choices=("both", "explicit-sync", "auto-async"), default="both")
     parser.add_argument("--region", default="cn-hangzhou")
     args = parser.parse_args()
-    if Version(__version__) != Version("0.0.1-preview") or not re.fullmatch(r"[a-z0-9-]+", args.region):
+    if Version(__version__) != Version("0.0.1-preview.1") or not re.fullmatch(r"[a-z0-9-]+", args.region):
         parser.error("this test requires the preview wheel and an official region")
     report = {"version": __version__, "region": args.region, "modes": {}}
     args.output.touch(exist_ok=False)

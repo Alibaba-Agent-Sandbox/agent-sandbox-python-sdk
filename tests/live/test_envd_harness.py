@@ -142,7 +142,7 @@ def test_worker_binds_the_installed_model_before_running_envd_methods(mode):
     sandbox, direct, binding = module.bind_sandbox(source, installed, mode)
     assert sandbox.sandbox_id == source["sandboxID"]
     assert direct == "https://49983-sandbox-test.cn-hangzhou.e2b.fc.aliyuncs.com"
-    if installed == "0.0.1rc0":
+    if installed == "0.0.1rc1":
         assert binding == "current-response" and sandbox.result.api_metadata.status_code == 201
     else:
         assert binding == "fixture-target-envelope-real-current-envd" and sandbox.result.api_metadata.status_code == 200

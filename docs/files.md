@@ -362,7 +362,7 @@ EntryInfo(name='after', type=<FileType.FILE: 'file'>, path='/tmp/sdk-acceptance-
 | `user` | `str / None` | 非必填 | 实例中的用户名。默认 `None` |
 | `request_timeout` | `float / None` | 非必填 | 请求超时，单位为秒。默认 `None` |
 
-**出参**　`bool`。envd 0.6.1 上新建目录返回 `True`，目录已存在时返回 `False`。
+**出参**　`bool`。envd 0.6.1 上新建目录返回 `True`，目录已存在时返回 `False`。envd 0.5.2 对已有目录也可能返回 `True`。要确认路径是否存在，可用 `sb.files.exists(path)`。
 
 **调用**
 

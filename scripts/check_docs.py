@@ -84,7 +84,7 @@ def main():
             failures.append(f"Non-user material in docs: {path}")
     files = markdown_files()
     version = (ROOT / "VERSION").read_text(encoding="utf-8").strip()
-    release = version.removesuffix("-preview")
+    release = re.sub(r"-preview(?:\.\d+)?$", "", version)
     version_token = rf"(?<![\w.-])v?{re.escape(release)}(?![\w+-]|\.\d)"
     release_mention = re.compile(
         rf"{version_token}\s*(?:分支|branch\b|版?\s*SDK\b)|"
@@ -130,7 +130,7 @@ def main():
                 if preview_page and ref == release:
                     failures.append(f"{origin}: preview documentation links to the release branch: {destination}")
                     continue
-                if ref != "main":
+                if ref not in ("main", f"v{version}"):
                     continue
                 target = (ROOT / (repo_path or "")).resolve()
                 if fragment and target.is_dir():

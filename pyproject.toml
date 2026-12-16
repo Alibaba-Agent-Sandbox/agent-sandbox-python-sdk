@@ -24,7 +24,7 @@ dependencies = [
 
 [project.urls]
 Repository = "https://github.com/Alibaba-Agent-Sandbox/agent-sandbox-python-sdk"
-Documentation = "https://github.com/Alibaba-Agent-Sandbox/agent-sandbox-python-sdk/blob/v0.0.1-preview/docs/README.md"
+Documentation = "https://github.com/Alibaba-Agent-Sandbox/agent-sandbox-python-sdk/blob/v0.0.1-preview.1/docs/README.md"
 Issues = "https://github.com/Alibaba-Agent-Sandbox/agent-sandbox-python-sdk/issues"
 
 [tool.hatch.version]
