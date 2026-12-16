@@ -20,13 +20,22 @@ spec.loader.exec_module(probe)
 
 def test_missing_reference_records_not_run_before_cloud(tmp_path, monkeypatch):
     output = tmp_path / "probe.json"
-    monkeypatch.setattr(probe, "__version__", "0.0.1rc0")
     monkeypatch.setattr(sys, "argv", ["probe", "--output", str(output)])
     monkeypatch.delenv("SDK_ACCEPTANCE_READ_TEAM_ID", raising=False)
     monkeypatch.delenv("E2B_API_KEY", raising=False)
     assert probe.main() == 2
     row = json.loads(output.read_text())
     assert row["preflight"]["status"] == "NOT_RUN" and row["modes"] == {}
+
+
+def test_previous_preview_is_rejected_before_lifecycle_calls(tmp_path, monkeypatch):
+    output = tmp_path / "probe.json"
+    monkeypatch.setattr(probe, "__version__", "0.0.1rc0")
+    monkeypatch.setattr(sys, "argv", ["probe", "--output", str(output)])
+    monkeypatch.delenv("E2B_API_KEY", raising=False)
+    with pytest.raises(SystemExit) as exc:
+        probe.main()
+    assert exc.value.code == 2 and not output.exists()
 
 
 def test_explicit_reference_key_can_match_a_later_page_without_writing():

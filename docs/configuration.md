@@ -1,6 +1,6 @@
 # 访问阿里云 Agent Sandbox 极速版
 
-本文适用于 `v0.0.1-preview`。先[安装 SDK](../README.md#从源码安装)，再根据要做的事情选择凭据。配置好后可以直接运行[从模板到沙箱的完整示例](template-to-sandbox.md)。
+本文适用于 `v0.0.1-preview.1`。先[安装 SDK](../README.md#从源码安装)，再根据要做的事情选择凭据。配置好后可以直接运行[从模板到沙箱的完整示例](template-to-sandbox.md)。
 
 ## 先选择凭据
 
