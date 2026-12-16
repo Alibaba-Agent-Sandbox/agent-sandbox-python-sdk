@@ -41,105 +41,6 @@ def response(payload, status=200):
     return status, {"x-acs-request-id": "request"}, payload
 
 
-def team_page(number, total, name):
-    return response({"teams": [{"teamID": "t", "teamName": name, "plan": "pro"}], "total": total,
-                     "pageSize": 1, "pageNumber": number})
-
-
-def test_team_cursor_retains_filters_and_supports_explicit_resume(session):
-    team, wire = session("Team", team_page(1, 2, "shared-name"), team_page(2, 2, "shared-name"))
-    first = team.list(name="shared-name", max_results=1)
-    row, = run(first.next_items())
-    assert (row.name, row.team_id, row.qos) == ("shared-name", "t", "pro")
-    assert not hasattr(row, "team_name")
-    assert first.last_result.max_results == 1
-    assert first.last_result.next_token == first.next_token
-    assert first.next_token == "2"
-    second = team.list(name="shared-name", max_results=1, next_token=first.next_token)
-    assert run(second.next_items())[0].name == "shared-name"
-    assert not second.has_next
-    assert [c[2] for c in wire.calls] == [
-        {"teamName": "shared-name", "pageSize": 1},
-        {"teamName": "shared-name", "pageSize": 1, "pageNumber": "2"},
-    ]
-
-
-def test_team_forwards_new_qos_values(session):
-    team, wire = session("Team", response({"team": {"teamID": "t", "plan": "performance"}}))
-    assert run(team.create(name="new", qos="performance")).team.qos == "performance"
-    assert wire.calls[0][3]["plan"] == "performance"
-
-
-def test_foreign_key_never_reaches_caller_or_rotates(session):
-    foreign = response({"apiKey": {"teamID": "other", "apiKeyID": "key", "apiKeyValue": "foreign-secret"}})
-    keys, wire = session("ApiKey", foreign, foreign)
-    for method in (keys.get_info, keys.reset):
-        with pytest.raises(CloudResponseContractError) as caught:
-            run(method("key", team_id="ours"))
-        assert "foreign-secret" not in str(caught.value)
-    assert [call[0] for call in wire.calls] == ["DescribeApiKey", "DescribeApiKey"]
-
-
-@pytest.mark.parametrize("options, entity", [
-    ({}, UNSET),
-    ({"ip_whitelist": None, "allowed_vpcs": None}, {"ipWhitelist": None, "vpcBindings": None}),
-    ({"ip_blacklist": [], "allowed_vpcs": []}, {"ipBlacklist": [], "vpcBindings": []}),
-])
-def test_api_key_updates_preserve_body_presence_and_scope(session, options, entity):
-    checked = response({"apiKey": {"teamID": "ours", "apiKeyID": "key"}})
-    edited = response({"apiKey": {"teamID": "ours", "apiKeyID": "key", "apiKeyName": "mine",
-                                   "vpcBindings": ["vpc-one"]},
-                       "ipWhitelist": [{"ipAddress": "192.0.2.1"}]})
-    keys, wire = session("ApiKey", checked, edited)
-    item = run(keys.update("key", team_id="ours", **options)).api_key
-    assert (item.api_key_id, item.name, item.allowed_vpcs) == ("key", "mine", ["vpc-one"])
-    assert item.ip_whitelist[0].ip_address == "192.0.2.1"
-    assert wire.calls == [("DescribeApiKey", {"apiKeyID": "key"}, {}, UNSET),
-                          ("UpdateApiKey", {"apiKeyID": "key"}, {}, entity)]
-
-
-def test_api_key_list_rejects_wrong_team(session):
-    page = response({"apiKeys": [{"teamID": "other", "apiKeyValue": "foreign-secret"}], "pageSize": 20,
-                     "pageNumber": 1, "total": 1})
-    keys, wire = session("ApiKey", page)
-    with pytest.raises(CloudResponseContractError):
-        run(keys.list(team_id="ours").next_items())
-    assert wire.calls[0][2] == {"teamID": "ours"}
-
-
-def test_quota_memory_conversion_keeps_unlimited_distinct(session):
-    quota, wire = session("Quota", response({"quota": {"tagValue": "t"}}), response({"quota": {"tagValue": "t"}}))
-    with pytest.raises(PreviewUnsupportedError, match="unlimited"):
-        run(quota.update(team_id="t", memory_size=-1024))
-    for size in (-1, -2048):
-        run(quota.update(team_id="t", memory_size=size))
-    assert [call[3]["memoryGB"] for call in wire.calls] == [-1, -2]
-
-
-def test_quota_preserves_signed_service_values(session):
-    quota, _ = session("Quota", response({"quota": {"tagValue": "team", "memoryGB": -2},
-                                          "usage": {"memoryGB": -0.5}}))
-    result = run(quota.get_info(team_id="team"))
-    assert (result.quota.memory_size, result.usage.memory_size) == (-2048, -512)
-
-
-def test_quota_translates_exact_units_and_never_substitutes_usage(session):
-    quota, wire = session("Quota", response({"quota": {"tagValue": "team", "cpuCores": 2, "memoryGB": 3}}),
-                          response({"quota": {"tagValue": "team"}, "usage": {"cpuCores": 0.125, "memoryGB": 1.5,
-                          "createSandboxWithSnapshotConcurrency": 2, "scalingCpuCoresPerMinute": 0.25}}))
-    with pytest.raises(PreviewUnsupportedError, match="whole GB"):
-        run(quota.update(team_id="team", memory_size=1536))
-    written = run(quota.update(team_id="team", memory_size=3072, cpu=2.0, scaling_cpu_per_minute=None))
-    assert written.quota.memory_size == 3072
-    assert written.usage is UNSET
-    used = run(quota.get_info(team_id="team")).usage
-    assert (used.cpu, used.memory_size, used.create_sandbox_concurrency, used.scaling_cpu_per_minute) == (
-        0.125, 1536, 2, 0.25)
-    assert wire.calls == [("UpdateQuota", {}, {}, {"tagValue": "team", "cpuCores": 2, "memoryGB": 3,
-                                                     "scalingCpuCoresPerMinute": None}),
-                          ("DescribeQuota", {}, {"tagValue": "team"}, UNSET)]
-
-
 def test_snapshot_tags_preserve_optional_parts_and_embedded_errors(session):
     snapshots, wire = session("Snapshot", response({"snapshots": [{"snapshotID": "snap", "teamID": "ours",
                                     "resourceTags": [{"tagKey": "K", "tagValue": "V"}]}]}),
@@ -181,8 +82,6 @@ def test_volume_restructuring_and_returned_juicefs_token(session):
 
 
 @pytest.mark.parametrize("family, options, payload", [
-    ("ApiKey", {"team_id": "t", "name": "k"}, {"apiKey": {"teamID": "t"}}),
-    ("Team", {"name": "team"}, {"team": {}}),
     ("Volume", {"team_id": "t", "name": "work",
                 "oss_volume_config": {"bucket_name": "bucket", "endpoint": "endpoint"}}, {"volume": {"teamID": "t"}}),
 ])
@@ -192,96 +91,26 @@ def test_incomplete_resource_receipt_cannot_claim_a_successful_identity(session,
         run(service.create(**options))
 
 
-@pytest.mark.parametrize("family,field", [("Team", "teams"), ("ApiKey", "apiKeys")])
-@pytest.mark.parametrize("requested,number,total,count", [(8, 2, 22, 2), (1, 1, 0, 1), (1, 1, 5, 6), (1, 1, 40, 21)])
-def test_numbered_paginator_preserves_rows_and_uses_returned_page(session, family, field, requested, number, total, count):
-    rows = [{"teamID": str(i)} if family == "Team" else {"teamID": "t", "apiKeyID": str(i)} for i in range(count)]
-    payload = {field: rows, "pageNumber": number, "pageSize": 20, "total": total}
-    service, _ = session(family, response(payload), response(payload))
-    pages = service.list(page_number=requested)
-    assert len(run(pages.next_items())) == count
-    assert pages.last_metadata.envelope_fields["pageNumber"] == number
-    if total == 40:
-        assert pages.next_token == "2"
-        with pytest.raises(PaginationContractError, match="previously used cursor"):
-            run(pages.next_items())
-    else:
-        assert not pages.has_next and pages.next_token is None
-
-
-@pytest.mark.parametrize("family,field", [("Team", "teams"), ("ApiKey", "apiKeys")])
-@pytest.mark.parametrize("start", [{"page_number": 2}, {"next_token": "2"}])
-def test_numbered_repeated_start_stops_on_first_reply(session, family, field, start):
-    service, wire = session(family, response({field: [], "pageNumber": 1, "pageSize": 1, "total": 2}))
-    pages = service.list(**start)
-    with pytest.raises(PaginationContractError) as caught:
-        run(pages.next_items())
-    assert not pages.has_next and caught.value.last_result is pages.last_result
-    assert [call[2] for call in wire.calls] == [{"pageNumber": start.get("page_number", "2")}]
-
-
-def test_numbered_pages_use_the_page_size_returned_by_the_service(session):
-    service, wire = session("Team", team_page(1, 2, "one"), team_page(2, 2, "two"))
-    pages = service.list(max_results=0, page_number=0)
-    assert run(pages.next_items())[0].name == "one"
-    assert pages.next_token == "2" and pages.last_result.max_results == 1
-    assert run(pages.next_items())[0].name == "two" and not pages.has_next
-    assert [call[2] for call in wire.calls] == [
-        {"pageNumber": 0, "pageSize": 0}, {"pageNumber": "2", "pageSize": 0}]
-
-
-@pytest.mark.parametrize("total", [10_000, 10_001])
-@pytest.mark.parametrize("family", ["Team", "ApiKey"])
-def test_numbered_pages_use_service_totals_past_page_10000(session, family, total):
-    args = {"max_results": 1}
-    if family == "Team":
-        def page(number):
-            return team_page(number, total, "last")
-    else:
-        args["team_id"] = "t"
-
-        def page(number):
-            return response({"apiKeys": [{"apiKeyID": "last", "teamID": "t"}],
-                             "pageNumber": number, "pageSize": 1, "total": total})
-
-    service, wire = session(family, page(1), page(9999), page(10_000), page(10_001))
-    first = service.list(**args)
-    assert len(run(first.next_items())) == 1
-    # Start at the boundary without fetching 9,998 unrelated fixture pages.
-    assert first.next_token == "2"
-    pages = service.list(**args, next_token="9999")
-    assert len(run(pages.next_items())) == 1
-    assert pages.next_token == "10000"
-    assert len(run(pages.next_items())) == 1
-    if total > 10_000:
-        assert pages.next_token == "10001"
-        assert len(run(pages.next_items())) == 1
-    assert not pages.has_next and pages.next_token is None
-    assert pages.last_result.next_token is UNSET
-    assert pages.last_metadata.envelope_fields["total"] == total
-    assert [c[2].get("pageNumber") for c in wire.calls] == [None, *map(str, range(9999, total + 1))]
-
-
 def test_receipt_uses_header_id_without_inventing_body_fields(session):
-    teams, _ = session("Team", response({"team": {"teamID": "t"}}))
-    record = run(teams.get_info("t"))
+    volumes, _ = session("Volume", response({"volume": {"volumeID": "v", "teamID": "t"}}))
+    record = run(volumes.get_info("v", team_id="t"))
     assert record.request_id == record.api_metadata.request_id == "request"
     assert record.code is record.message is None
 
 
 def test_receipts_preserve_body_values_and_default_only_absent_fields(session):
-    body = {"team": {"teamID": "t"}}
-    teams, _ = session("Team", (200, {}, body), response(body),
+    body = {"volume": {"volumeID": "v", "teamID": "t"}}
+    volumes, _ = session("Volume", (200, {}, body), response(body),
                        response({**body, "code": "200", "message": "", "requestId": "body-id"}),
                        response({**body, "requestId": ""}))
-    created = run(teams.create(name="reports"))
+    created = run(volumes.create(name="reports", team_id="t"))
     assert created.code is created.message is created.request_id is None
     assert created.api_metadata.request_id is UNSET
-    from_header = run(teams.get_info("t"))
+    from_header = run(volumes.get_info("v", team_id="t"))
     assert (from_header.code, from_header.message, from_header.request_id) == (None, None, "request")
-    from_body = run(teams.get_info("t"))
+    from_body = run(volumes.get_info("v", team_id="t"))
     assert (from_body.code, from_body.message, from_body.request_id) == ("200", "", "body-id")
-    assert run(teams.get_info("t")).request_id == "request"
+    assert run(volumes.get_info("v", team_id="t")).request_id == "request"
 
 
 def test_delete_keeps_a_header_only_acknowledgement_empty(session):
@@ -289,11 +118,6 @@ def test_delete_keeps_a_header_only_acknowledgement_empty(session):
     deleted = run(snapshots.delete("snap", team_id="t"))
     assert deleted == {} and deleted.get("request_id") is None
     assert (deleted.code, deleted.message, deleted.request_id) == (None, None, "request")
-
-
-def test_unknown_returned_team_qos_remains_readable(session):
-    teams, _ = session("Team", response({"team": {"teamID": "t", "plan": "next-tier"}}))
-    assert run(teams.get_info("t")).team.qos == "next-tier"
 
 
 @pytest.mark.parametrize("team", ["", " "])
@@ -527,22 +351,6 @@ def test_template_write_requires_returned_identity(session, response_body):
     assert [name for name, *_ in wire.calls] == ["GetTemplate", "UpdateTemplate"]
 
 
-def test_native_team_qos_is_typed_and_preserved_on_page_changes(session):
-    reply = response({"team": {"teamID": "t", "plan": "ent"}})
-    team, wire = session("Team", reply, reply, team_page(1, 2, "one"), team_page(2, 2, "two"))
-    assert run(team.create(name="name", qos="ent")).team.qos == "ent"
-    assert run(team.update("t", qos="ent")).team.qos == "ent"
-    pages = team.list(qos="pro", max_results=1)
-    assert run(pages.next_items())[0].qos == "pro"
-    assert pages.next_token == "2"
-    assert run(team.list(qos="pro", max_results=1, next_token=pages.next_token).next_items())[0].name == "two"
-    assert wire.calls[0][3] == {"teamName": "name", "plan": "ent"}
-    assert wire.calls[1][3] == {"plan": "ent"}
-    assert [c[2] for c in wire.calls[2:]] == [
-        {"plan": "pro", "pageSize": 1}, {"plan": "pro", "pageSize": 1, "pageNumber": "2"},
-    ]
-
-
 def test_copy_destination_and_source_are_separate_in_template_writes(session):
     reply = response({"templateID": "tpl"})
     native = native_template(runtimeConfig={"sandboxConfig": {
@@ -577,17 +385,6 @@ def test_copy_destination_and_source_are_separate_in_template_writes(session):
     assert not hasattr(result, "registry_config")
 
 
-def test_quota_and_key_rules_are_evaluated_by_the_service(session):
-    quota, wire = session("Quota", response({"quota": {"tagValue": "team"}}))
-    run(quota.update(team_id="team", cpu=-1, scaling_cpu_per_minute=-2))
-    assert wire.calls[0][3] == {"tagValue": "team", "cpuCores": -1, "scalingCpuCoresPerMinute": -2}
-    keys, wire = session("ApiKey", response({"apiKey": {"apiKeyID": "k"}}))
-    rule = [{"ip_address": "192.0.2.1"}]
-    run(keys.update("k", ip_whitelist=rule, ip_blacklist=rule))
-    expected = [{"ipAddress": "192.0.2.1"}]
-    assert wire.calls[0][3] == {"ipWhitelist": expected, "ipBlacklist": expected}
-
-
 def test_empty_copy_and_source_registry_reach_pop(session):
     templates, wire = session("Template", response({"templateID": "tpl"}))
     run(templates.create("demo", team_id="team", build_config={"image": "img", "copy": {}}))
@@ -599,19 +396,8 @@ def test_empty_copy_and_source_registry_reach_pop(session):
 
 
 def test_current_native_model_fields_survive_projection(session):
-    keys, _ = session("ApiKey", response({"apiKey": {"apiKeyID": "k", "teamID": "t", "teamPlan": "pro"}}))
-    assert run(keys.get_info("k", team_id="t")).api_key.team_qos == "pro"
     volumes, _ = session("Volume", response({"volume": {"volumeID": "v", "teamID": "t", "userID": "owner"}}))
     assert run(volumes.get_info("v", team_id="t")).volume.user_id == "owner"
-
-
-def test_service_decides_quota_integer_range(session):
-    quota, wire = session("Quota", response({"Code": "InvalidParameter"}, 400))
-    with pytest.raises(CloudApiError) as rejected:
-        run(quota.update(team_id="t", cpu=2**32, memory_size=2**41))
-    assert wire.calls[0][3]["memoryGB"] == 2**31
-    assert wire.calls[0][3]["cpuCores"] == 2**32
-    assert rejected.value.request_id == "request"
 
 
 def test_snapshot_response_fields_and_list_count(session):
@@ -705,38 +491,11 @@ def test_template_list_keeps_physical_rows_with_incomplete_profile_tags(session)
     assert result.template.profiles is UNSET and result.request_id == "request"
 
 
-def test_numbered_account_pages_and_key_id_only_writes(session):
-    keys, wire = session("ApiKey", response({
-        "apiKeys": [{"apiKeyID": "k", "lastModifiedTime": "2026-12-10T00:00:00Z"}],
-        "pageNumber": 2, "pageSize": 10, "total": 16, "httpStatusCode": 200, "success": True,
-    }), response({"apiKey": {"apiKeyID": "k", "ipBlacklist": []},
-                  "ipBlacklist": [{"ipAddress": "192.0.2.1", "description": "example"}]}))
-    pages = keys.list(page_number=2)
-    item, = run(pages.next_items())
-    assert item.last_modified_time == "2026-12-10T00:00:00Z"
-    assert item.team_id is UNSET
-    assert wire.calls[0][2] == {"pageNumber": 2}
-    receipt = pages.last_metadata.envelope_fields
-    assert receipt["httpStatusCode"] == 200 and receipt["success"] is True
-    result = run(keys.update("k", name="example"))
-    assert wire.calls[1] == ("UpdateApiKey", {"apiKeyID": "k"}, {}, {"apiKeyName": "example"})
-    assert result.api_key.ip_blacklist == [] and result.api_metadata.envelope_fields["ipBlacklist"][0]["ipAddress"] == "192.0.2.1"
-
-
-def test_quota_whole_gb_range_and_fractional_usage(session):
-    quota, wire = session("Quota", response({"quota": {"tagValue": "t", "memoryGB": 2097152}}),
-                          response({"quota": {"tagValue": "t"}, "usage": {"memoryGB": 0.1}}))
-    result = run(quota.update(team_id="t", memory_size=2147483648, pause_concurrency=None))
-    assert result.quota.memory_size == 2147483648
-    assert wire.calls[0][3] == {"tagValue": "t", "memoryGB": 2097152, "pauseConcurrency": None}
-    assert run(quota.get_info(team_id="t")).usage.memory_size == 102.4
-
-
 @pytest.mark.parametrize("bad_id", ["", None])
 def test_service_error_uses_valid_header_with_sparse_body_id(session, bad_id):
-    service, _ = session("Team", (403, {"X-Acs-Request-Id": "actual-request"}, {"requestId": bad_id, "code": "Denied"}))
+    service, _ = session("Volume", (403, {"X-Acs-Request-Id": "actual-request"}, {"requestId": bad_id, "code": "Denied"}))
     with pytest.raises(CloudApiError) as caught:
-        run(service.get_info("team"))
+        run(service.get_info("v", team_id="team"))
     assert (caught.value.code, caught.value.request_id) == ("Denied", "actual-request")
 
 
@@ -744,18 +503,6 @@ def test_missing_storage_endpoint_can_be_submitted(session):
     volume, wire = session("Volume", response({"volume": {"volumeID": "v"}}))
     assert run(volume.create("v", team_id="t", oss_volume_config={"bucket_name": "bucket"})).volume.volume_id == "v"
     assert wire.calls[0][3]["ossVolumeConfig"] == {"bucketName": "bucket"}
-
-
-@pytest.mark.parametrize("operation", ["update", "reset", "delete"])
-def test_key_mutation_honors_requested_team_when_preread_omits_scope(session, operation):
-    # A by-ID read remains valid even if this service omits the owning Team.
-    keys, wire = session("ApiKey", response({"apiKey": {"apiKeyID": "key"}}),
-                         (200, {"x-acs-request-id": "lookup-only"}, {"apiKey": {"apiKeyID": "key"}}))
-    assert run(keys.get_info("key", team_id="team")).api_key.team_id is UNSET
-    with pytest.raises(CloudResponseContractError) as failure:
-        run(getattr(keys, operation)("key", team_id="team", **({"name": "next"} if operation == "update" else {})))
-    assert failure.value.field_path == "$.apiKey.teamID" and failure.value.request_id == "lookup-only"
-    assert [action for action, *_ in wire.calls] == ["DescribeApiKey", "DescribeApiKey"]
 
 
 def test_snapshot_names_and_paginator_arguments(session):
@@ -785,30 +532,6 @@ def test_volume_response_content_fields_are_separate_from_storage_credentials(se
     for row in rows[1:]:
         result = run(volume.get_info("v", team_id="ours"))
         assert result.volume.token == row.get("token", UNSET) and result.volume.domain == row.get("domain", UNSET)
-
-
-@pytest.mark.parametrize("family, rows", [("Team", "teams"), ("ApiKey", "apiKeys")])
-def test_numbered_lists_read_numeric_cursors_and_keep_pager_filters(session, family, rows):
-    def page(number):
-        return response({rows: [], "pageNumber": number, "pageSize": 1, "total": 3})
-    service, wire = session(family, page(2), page(3), page(1))
-    pager = service.list(page_number=2, name="first", max_results=1)
-    assert run(pager.next_items()) == [] and pager.next_token == "3"
-    assert run(pager.next_items()) == [] and pager.next_token is None
-    assert pager.query["page_number"] == 2 and pager.query["name"] == "first"
-    assert run(service.list(next_token="1", name="other", max_results=1).next_items()) == []
-    assert [req[2]["pageNumber"] for req in wire.calls] == [2, "3", "1"]
-    with pytest.raises(ValueError, match="pageNumber"):
-        run(service.list(page_number="2").next_items())
-    with pytest.raises(ValueError, match="page_number and next_token"):
-        run(service.list(next_token="2", page_number=2).next_items())
-    assert len(wire.calls) == 3
-    for number in (2**31, -2**31 - 1):
-        service, wire = session(family, response({"Code": "InvalidPage"}, 400))
-        with pytest.raises(CloudApiError) as error:
-            run(service.list(next_token=str(number)).next_items())
-        assert wire.calls[0][2]["pageNumber"] == str(number)
-        assert error.value.request_id == "request"
 
 
 def test_juicefs_accepts_sparse_requests_preserves_absence_and_masks_tokens(session):

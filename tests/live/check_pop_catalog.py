@@ -11,9 +11,15 @@ from agent_sandbox_sdk import AgentSandbox
 from agent_sandbox_sdk import _native_schema, _schema_data
 
 
-# These eight public methods dispatch directly to the regional POP transport.
+# Account administration is outside the SDK. These four POP reads stay private.
+PRIVATE_READS = {"ListTeams", "GetTeam", "ListApiKeys", "DescribeApiKey"}
+EXCLUDED_OPERATIONS = PRIVATE_READS | {
+    "CreateTeam", "UpdateTeam", "DeleteTeam", "CreateApiKey", "UpdateApiKey", "ResetApiKey", "DeleteApiKey",
+    "ListQuota", "DescribeQuota", "UpdateQuota", "DeleteQuota", "ChangeResourceGroup", "GetMetricData",
+}
+# These public methods dispatch directly to the regional POP transport.
 REGIONAL_OPERATIONS = {
-    "ChangeResourceGroup", "GetMetricData", "GetResourceUsage", "CreateCustomDomain",
+    "GetResourceUsage", "CreateCustomDomain",
     "GetCustomDomain", "ListCustomDomains", "UpdateCustomDomain", "DeleteCustomDomain",
 }
 # The deployed numeric paginator and these response fields are verified additions
@@ -21,7 +27,7 @@ REGIONAL_OPERATIONS = {
 INTEGER = ("integer", None, False, False, ())
 BOOLEAN = ("boolean", None, False, False, ())
 DOMAIN_PAGINATION = {"pageNumber": INTEGER, "pageSize": INTEGER}
-REGIONAL_RECEIPTS = {"ListCustomDomains", "GetMetricData", "GetResourceUsage"}
+REGIONAL_RECEIPTS = {"ListCustomDomains", "GetResourceUsage"}
 ROUTES = Path(__file__).resolve().parents[1] / "fixtures" / "control_routes.tsv"
 
 
@@ -30,10 +36,6 @@ ROUTES = Path(__file__).resolve().parents[1] / "fixtures" / "control_routes.tsv"
 NULLABLE_INPUT = {
     "CreateTemplate": {"runtimeConfig.vpcBindings"},
     "UpdateTemplate": {"runtimeConfig.vpcBindings"},
-    "CreateApiKey": {"vpcBindings"},
-    "UpdateApiKey": {"ipWhitelist", "ipBlacklist", "vpcBindings"},
-    "UpdateQuota": {"scalingCpuCoresPerMinute", "createSnapshotConcurrency", "pauseConcurrency",
-                    "createSandboxWithSnapshotConcurrency", "resumeConcurrency"},
 }
 
 
@@ -139,7 +141,7 @@ def main(catalog: Path) -> int:
     raw = catalog.read_bytes()
     document = json.loads(raw)
     native = set(document["apis"])
-    outside_scope = {
+    outside_scope = EXCLUDED_OPERATIONS | {
         action for action, operation in document["apis"].items()
         if {"template-caches", "warmPools"}.intersection(operation["path"].split("/"))
     }
@@ -189,12 +191,13 @@ def main(catalog: Path) -> int:
         "regional_public_signature_differences": signature_differences,
         "input_differences": input_differences,
         "sdk_operations": len(bindings),
+        "private_reads": sorted(PRIVATE_READS & native_ops.keys()),
         "regional_operations": sorted(regional),
         "excluded_but_exposed": sorted(bindings.keys() & outside_scope),
         "unaccounted_operations": sorted(scoped - bindings.keys()),
-        "removed_from_catalog": sorted(bindings.keys() - native),
+        "removed_from_catalog": sorted((bindings.keys() | PRIVATE_READS) - native),
         "regional_mapping_differences": sorted(regional.keys() ^ REGIONAL_OPERATIONS),
-        "runtime_mapping_differences": sorted((native_ops.keys() | regional.keys()) ^ bindings.keys()),
+        "runtime_mapping_differences": sorted((native_ops.keys() | regional.keys()) ^ (bindings.keys() | PRIVATE_READS)),
         "missing_public_methods": sorted(missing_bindings),
     }
     print(json.dumps(report, indent=2))

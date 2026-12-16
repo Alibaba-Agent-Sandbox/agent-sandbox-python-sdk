@@ -35,76 +35,6 @@ class AgenticFSVolumeConfigInfo(CloudInfo):
     file_system_id: 'Union[str, UnsetType]' = UNSET
 
 
-@dataclass(frozen=True, kw_only=True, repr=False)
-class ApiKeyCreateResult(CloudInfo):
-    code: 'Union[str, None]' = None
-    message: 'Union[str, None]' = None
-    request_id: 'Union[str, None]' = None
-    api_key: 'ApiKeyInfo'
-
-
-@dataclass(frozen=True, kw_only=True, repr=False)
-class ApiKeyGetResult(CloudInfo):
-    code: 'Union[str, None]' = None
-    message: 'Union[str, None]' = None
-    request_id: 'Union[str, None]' = None
-    api_key: 'ApiKeyInfo'
-
-
-@dataclass(frozen=True, kw_only=True, repr=False)
-class ApiKeyInfo(CloudInfo):
-    api_key_id: 'Union[str, UnsetType]' = UNSET
-    api_key_value: 'Union[str, UnsetType]' = UNSET
-    api_key_mask: 'Union[str, UnsetType]' = UNSET
-    name: 'Union[str, UnsetType]' = UNSET
-    user_id: 'Union[str, UnsetType]' = UNSET
-    username: 'Union[str, UnsetType]' = UNSET
-    created_time: 'Union[str, UnsetType]' = UNSET
-    expire_time: 'Union[str, UnsetType]' = UNSET
-    last_used_time: 'Union[str, UnsetType]' = UNSET
-    team_id: 'Union[str, UnsetType]' = UNSET
-    team_name: 'Union[str, UnsetType]' = UNSET
-    resource_group_id: 'Union[str, UnsetType]' = UNSET
-    status: 'Union[str, UnsetType]' = UNSET
-    team_qos: 'Union[str, UnsetType]' = UNSET
-    source: 'Union[str, UnsetType]' = UNSET
-    ip_whitelist: 'Union[List[IPConfigInfo], UnsetType]' = UNSET
-    ip_blacklist: 'Union[List[IPConfigInfo], UnsetType]' = UNSET
-    allowed_vpcs: 'Union[List[str], UnsetType]' = UNSET
-    last_modified_time: 'Union[str, UnsetType]' = UNSET
-
-
-class ApiKeyIpRuleOptions(TypedDict, total=False):
-    ip_address: 'str'
-    description: 'str'
-
-
-@dataclass(frozen=True, kw_only=True, repr=False)
-class ApiKeyPage(CloudInfo):
-    request_id: 'Union[str, None]' = None
-    code: 'Union[str, None]' = None
-    message: 'Union[str, None]' = None
-    api_keys: 'Union[List[ApiKeyInfo], UnsetType]' = UNSET
-    max_results: 'Union[int, UnsetType]' = UNSET
-    next_token: 'Union[str, UnsetType]' = UNSET
-
-
-@dataclass(frozen=True, kw_only=True, repr=False)
-class ApiKeyResetResult(CloudInfo):
-    code: 'Union[str, None]' = None
-    message: 'Union[str, None]' = None
-    request_id: 'Union[str, None]' = None
-    api_key: 'ApiKeyInfo'
-
-
-@dataclass(frozen=True, kw_only=True, repr=False)
-class ApiKeyUpdateResult(CloudInfo):
-    code: 'Union[str, None]' = None
-    message: 'Union[str, None]' = None
-    request_id: 'Union[str, None]' = None
-    api_key: 'ApiKeyInfo'
-
-
 class CreateSnapshotResourceTagsItem(TypedDict, total=False):
     tag_key: 'str'
     tag_value: 'str'
@@ -226,12 +156,6 @@ class HttpHeaderTransformConfig(TypedDict, total=False):
     tls_skip_verify: 'bool'
     headers: 'Dict[str, str]'
     header_value_replacements: 'List[HeaderValueReplacementOptions]'
-
-
-@dataclass(frozen=True, kw_only=True, repr=False)
-class IPConfigInfo(CloudInfo):
-    ip_address: 'Union[str, UnsetType]' = UNSET
-    description: 'Union[str, UnsetType]' = UNSET
 
 
 class InlineAgenticBucketMountsOptions(TypedDict, total=False):
@@ -381,16 +305,6 @@ class ManagedIdentityConfig(TypedDict, total=False):
     oauth: 'OAuthConfig'
 
 
-@dataclass(frozen=True, kw_only=True, repr=False)
-class MetricsGetResult(CloudInfo):
-    request_id: 'Union[str, None]' = None
-    code: 'Union[str, None]' = None
-    message: 'Union[str, None]' = None
-    metric_data: 'Union[RegionalMetricDataInfo, UnsetType]' = UNSET
-    success: 'Union[bool, UnsetType]' = UNSET
-    http_status_code: 'Union[int, UnsetType]' = UNSET
-
-
 class OAuthConfig(TypedDict, total=False):
     m2m: 'List[OAuthProviderOptions]'
     user_id: 'str'
@@ -519,59 +433,6 @@ class PublicUpdateTemplateVPCConfigOptions(TypedDict, total=False):
 
 
 @dataclass(frozen=True, kw_only=True, repr=False)
-class QuotaGetResult(CloudInfo):
-    quota: 'QuotaInfo'
-    usage: 'QuotaUsageInfo'
-    request_id: 'Union[str, None]' = None
-    code: 'Union[str, None]' = None
-    message: 'Union[str, None]' = None
-
-
-@dataclass(frozen=True, kw_only=True, repr=False)
-class QuotaInfo(CloudInfo):
-    tag_value: 'Union[str, UnsetType]' = UNSET
-    cpu: 'Union[int, UnsetType]' = UNSET
-    memory_size: 'Union[int, UnsetType]' = UNSET
-    instance_count: 'Union[int, UnsetType]' = UNSET
-    scaling_cpu_per_minute: 'Union[int, UnsetType]' = UNSET
-    create_snapshot_concurrency: 'Union[int, UnsetType]' = UNSET
-    pause_concurrency: 'Union[int, UnsetType]' = UNSET
-    resume_concurrency: 'Union[int, UnsetType]' = UNSET
-    create_sandbox_concurrency: 'Union[int, UnsetType]' = UNSET
-
-
-@dataclass(frozen=True, kw_only=True, repr=False)
-class QuotaPage(CloudInfo):
-    quotas: 'Union[List[QuotaInfo], UnsetType]' = UNSET
-    next_token: 'Union[str, UnsetType]' = UNSET
-    request_id: 'Union[str, None]' = None
-    code: 'Union[str, None]' = None
-    message: 'Union[str, None]' = None
-    max_results: 'Union[int, UnsetType]' = UNSET
-
-
-@dataclass(frozen=True, kw_only=True, repr=False)
-class QuotaUpdateResult(CloudInfo):
-    quota: 'QuotaInfo'
-    usage: 'Union[QuotaUsageInfo, UnsetType]' = UNSET
-    request_id: 'Union[str, None]' = None
-    code: 'Union[str, None]' = None
-    message: 'Union[str, None]' = None
-
-
-@dataclass(frozen=True, kw_only=True, repr=False)
-class QuotaUsageInfo(CloudInfo):
-    cpu: 'Union[float, UnsetType]' = UNSET
-    memory_size: 'Union[float, UnsetType]' = UNSET
-    instance_count: 'Union[int, UnsetType]' = UNSET
-    scaling_cpu_per_minute: 'Union[float, UnsetType]' = UNSET
-    create_snapshot_concurrency: 'Union[int, UnsetType]' = UNSET
-    pause_concurrency: 'Union[int, UnsetType]' = UNSET
-    resume_concurrency: 'Union[int, UnsetType]' = UNSET
-    create_sandbox_concurrency: 'Union[int, UnsetType]' = UNSET
-
-
-@dataclass(frozen=True, kw_only=True, repr=False)
 class RegionalCertConfigInfo(CloudInfo):
     cert_name: 'Union[str, UnsetType]' = UNSET
     certificate: 'Union[str, UnsetType]' = UNSET
@@ -592,35 +453,6 @@ class RegionalCustomDomainRespInfo(CloudInfo):
     updated_at: 'Union[int, UnsetType]' = UNSET
     cert_config: 'Union[RegionalCertConfigInfo, UnsetType]' = UNSET
     tls_config: 'Union[RegionalTLSConfigInfo, UnsetType]' = UNSET
-
-
-@dataclass(frozen=True, kw_only=True, repr=False)
-class RegionalMetricDataInfo(CloudInfo):
-    period: 'int'
-    time: 'Union[str, UnsetType]' = UNSET
-    start_time: 'Union[str, UnsetType]' = UNSET
-    end_time: 'Union[str, UnsetType]' = UNSET
-    group_by: 'List[str]'
-    results: 'List[RegionalMetricDataInfoResultsItem]'
-
-
-@dataclass(frozen=True, kw_only=True, repr=False)
-class RegionalMetricDataInfoResultsItem(CloudInfo):
-    metric_name: 'str'
-    unit: 'str'
-    series: 'List[RegionalMetricDataInfoResultsItemSeriesItem]'
-
-
-@dataclass(frozen=True, kw_only=True, repr=False)
-class RegionalMetricDataInfoResultsItemSeriesItem(CloudInfo):
-    dimensions: 'Dict[str, str]'
-    points: 'List[RegionalMetricDataInfoResultsItemSeriesItemPointsItem]'
-
-
-@dataclass(frozen=True, kw_only=True, repr=False)
-class RegionalMetricDataInfoResultsItemSeriesItemPointsItem(CloudInfo):
-    timestamp: 'str'
-    value: 'float'
 
 
 @dataclass(frozen=True, kw_only=True, repr=False)
@@ -664,11 +496,6 @@ class RegionalTLSConfigOptions(TypedDict, total=False):
     max_version: 'str'
     min_version: 'str'
     cipher_suites: 'List[str]'
-
-
-@dataclass(frozen=True, kw_only=True, repr=False)
-class ResourceGroupChangeResult(CloudInfo):
-    request_id: 'Union[str, None]' = None
 
 
 @dataclass(frozen=True, kw_only=True, repr=False)
@@ -890,56 +717,6 @@ class SnapshotPage(CloudInfo):
     code: 'Union[str, None]' = None
     message: 'Union[str, None]' = None
     total_count: 'Union[int, UnsetType]' = UNSET
-
-
-@dataclass(frozen=True, kw_only=True, repr=False)
-class TeamCreateResult(CloudInfo):
-    code: 'Union[str, None]' = None
-    message: 'Union[str, None]' = None
-    request_id: 'Union[str, None]' = None
-    team: 'TeamInfo'
-
-
-@dataclass(frozen=True, kw_only=True, repr=False)
-class TeamGetResult(CloudInfo):
-    code: 'Union[str, None]' = None
-    message: 'Union[str, None]' = None
-    request_id: 'Union[str, None]' = None
-    team: 'TeamInfo'
-
-
-@dataclass(frozen=True, kw_only=True, repr=False)
-class TeamInfo(CloudInfo):
-    team_id: 'Union[str, UnsetType]' = UNSET
-    name: 'Union[str, UnsetType]' = UNSET
-    user_id: 'Union[str, UnsetType]' = UNSET
-    description: 'Union[str, UnsetType]' = UNSET
-    created_time: 'Union[str, UnsetType]' = UNSET
-    resource_group_id: 'Union[str, UnsetType]' = UNSET
-    allow_update_team_name: 'Union[bool, UnsetType]' = UNSET
-    status: 'Union[str, UnsetType]' = UNSET
-    qos: 'Union[str, UnsetType]' = UNSET
-    read_only: 'Union[bool, UnsetType]' = UNSET
-    last_modified_time: 'Union[str, UnsetType]' = UNSET
-
-
-@dataclass(frozen=True, kw_only=True, repr=False)
-class TeamPage(CloudInfo):
-    request_id: 'Union[str, None]' = None
-    code: 'Union[str, None]' = None
-    message: 'Union[str, None]' = None
-    teams: 'Union[List[TeamInfo], UnsetType]' = UNSET
-    max_results: 'Union[int, UnsetType]' = UNSET
-    next_token: 'Union[str, UnsetType]' = UNSET
-    total: 'Union[int, UnsetType]' = UNSET
-
-
-@dataclass(frozen=True, kw_only=True, repr=False)
-class TeamUpdateResult(CloudInfo):
-    code: 'Union[str, None]' = None
-    message: 'Union[str, None]' = None
-    request_id: 'Union[str, None]' = None
-    team: 'TeamInfo'
 
 
 class TemplateBuildConfig(TypedDict, total=False):
@@ -1197,92 +974,7 @@ class TemplateProfileInfo:
     status: Union[PublicTemplateStatusInfo, UnsetType] = UNSET
 
 
-_WIRE_FIELDS = {'QuotaInfo': {'tagValue': 'tag_value',
-               'cpu': 'cpu',
-               'memorySize': 'memory_size',
-               'instanceCount': 'instance_count',
-               'scalingCpuPerMinute': 'scaling_cpu_per_minute',
-               'createSnapshotConcurrency': 'create_snapshot_concurrency',
-               'pauseConcurrency': 'pause_concurrency',
-               'resumeConcurrency': 'resume_concurrency',
-               'createSandboxConcurrency': 'create_sandbox_concurrency'},
- 'QuotaPage': {'quotas': 'quotas',
-               'nextToken': 'next_token',
-               'requestId': 'request_id',
-               'code': 'code',
-               'message': 'message',
-               'maxResults': 'max_results'},
- 'OperationSuccessResult': {'code': 'code', 'message': 'message', 'requestId': 'request_id'},
- 'QuotaUsageInfo': {'cpu': 'cpu',
-                    'memorySize': 'memory_size',
-                    'instanceCount': 'instance_count',
-                    'scalingCpuPerMinute': 'scaling_cpu_per_minute',
-                    'createSnapshotConcurrency': 'create_snapshot_concurrency',
-                    'pauseConcurrency': 'pause_concurrency',
-                    'resumeConcurrency': 'resume_concurrency',
-                    'createSandboxConcurrency': 'create_sandbox_concurrency'},
- 'QuotaGetResult': {'quota': 'quota',
-                    'usage': 'usage',
-                    'requestId': 'request_id',
-                    'code': 'code',
-                    'message': 'message'},
- 'QuotaUpdateResult': {'quota': 'quota',
-                       'usage': 'usage',
-                       'requestId': 'request_id',
-                       'code': 'code',
-                       'message': 'message'},
- 'IPConfigInfo': {'ipAddress': 'ip_address', 'description': 'description'},
- 'ApiKeyInfo': {'apiKeyId': 'api_key_id',
-                'apiKeyValue': 'api_key_value',
-                'apiKeyMask': 'api_key_mask',
-                'name': 'name',
-                'userId': 'user_id',
-                'username': 'username',
-                'createdTime': 'created_time',
-                'expireTime': 'expire_time',
-                'lastUsedTime': 'last_used_time',
-                'teamId': 'team_id',
-                'teamName': 'team_name',
-                'resourceGroupId': 'resource_group_id',
-                'status': 'status',
-                'teamQos': 'team_qos',
-                'source': 'source',
-                'ipWhitelist': 'ip_whitelist',
-                'ipBlacklist': 'ip_blacklist',
-                'allowedVpcs': 'allowed_vpcs',
-                'lastModifiedTime': 'last_modified_time'},
- 'ApiKeyCreateResult': {'code': 'code', 'message': 'message', 'requestId': 'request_id', 'apiKey': 'api_key'},
- 'ApiKeyPage': {'requestId': 'request_id',
-                'code': 'code',
-                'message': 'message',
-                'apiKeys': 'api_keys',
-                'maxResults': 'max_results',
-                'nextToken': 'next_token'},
- 'TeamInfo': {'teamId': 'team_id',
-              'name': 'name',
-              'userId': 'user_id',
-              'description': 'description',
-              'createdTime': 'created_time',
-              'resourceGroupId': 'resource_group_id',
-              'allowUpdateTeamName': 'allow_update_team_name',
-              'status': 'status',
-              'qos': 'qos',
-              'readOnly': 'read_only',
-              'lastModifiedTime': 'last_modified_time'},
- 'TeamCreateResult': {'code': 'code', 'message': 'message', 'requestId': 'request_id', 'team': 'team'},
- 'TeamPage': {'requestId': 'request_id',
-              'code': 'code',
-              'message': 'message',
-              'teams': 'teams',
-              'maxResults': 'max_results',
-              'nextToken': 'next_token',
-              'total': 'total'},
- 'ApiKeyGetResult': {'code': 'code', 'message': 'message', 'requestId': 'request_id', 'apiKey': 'api_key'},
- 'ApiKeyUpdateResult': {'code': 'code', 'message': 'message', 'requestId': 'request_id', 'apiKey': 'api_key'},
- 'TeamGetResult': {'code': 'code', 'message': 'message', 'requestId': 'request_id', 'team': 'team'},
- 'TeamUpdateResult': {'code': 'code', 'message': 'message', 'requestId': 'request_id', 'team': 'team'},
- 'ApiKeyResetResult': {'code': 'code', 'message': 'message', 'requestId': 'request_id', 'apiKey': 'api_key'},
- 'SandboxNetworkInfoEgressProxy': {'address': 'address', 'username': 'username'},
+_WIRE_FIELDS = {'SandboxNetworkInfoEgressProxy': {'address': 'address', 'username': 'username'},
  'SandboxNetworkInfo': {'allowPublicTraffic': 'allow_public_traffic',
                         'maskRequestHost': 'mask_request_host',
                         'allowInternetAccess': 'allow_internet_access',
@@ -1353,6 +1045,7 @@ _WIRE_FIELDS = {'QuotaInfo': {'tagValue': 'tag_value',
                  'maxResults': 'max_results',
                  'nextToken': 'next_token'},
  'SandboxResult': {'code': 'code', 'message': 'message', 'requestId': 'request_id', 'sandbox': 'sandbox'},
+ 'OperationSuccessResult': {'code': 'code', 'message': 'message', 'requestId': 'request_id'},
  'L4EndpointInfo': {'host': 'host', 'port': 'port', 'internalPort': 'internal_port', 'protocol': 'protocol'},
  'L4EndpointAllocateResult': {'code': 'code',
                               'message': 'message',
@@ -1548,22 +1241,6 @@ _WIRE_FIELDS = {'QuotaInfo': {'tagValue': 'tag_value',
                               'certConfig': 'cert_config',
                               'tlsConfig': 'tls_config'},
  'CustomDomainDeleteResult': {'message': 'message', 'code': 'code', 'requestId': 'request_id'},
- 'ResourceGroupChangeResult': {'requestId': 'request_id'},
- 'RegionalMetricDataInfoResultsItemSeriesItemPointsItem': {'timestamp': 'timestamp', 'value': 'value'},
- 'RegionalMetricDataInfoResultsItemSeriesItem': {'dimensions': 'dimensions', 'points': 'points'},
- 'RegionalMetricDataInfoResultsItem': {'metricName': 'metric_name', 'unit': 'unit', 'series': 'series'},
- 'RegionalMetricDataInfo': {'period': 'period',
-                            'time': 'time',
-                            'startTime': 'start_time',
-                            'endTime': 'end_time',
-                            'groupBy': 'group_by',
-                            'results': 'results'},
- 'MetricsGetResult': {'requestId': 'request_id',
-                      'code': 'code',
-                      'message': 'message',
-                      'metricData': 'metric_data',
-                      'success': 'success',
-                      'httpStatusCode': 'http_status_code'},
  'RegionalResourceUsageInfoGroupsItemItemsItemBucketsItem': {'startTime': 'start_time',
                                                              'endTime': 'end_time',
                                                              'quantity': 'quantity'},
@@ -1587,13 +1264,6 @@ _WIRE_FIELDS = {'QuotaInfo': {'tagValue': 'tag_value',
 __all__ = ['AgenticBucketVolumeConfig',
  'AgenticBucketVolumeConfigInfo',
  'AgenticFSVolumeConfigInfo',
- 'ApiKeyCreateResult',
- 'ApiKeyGetResult',
- 'ApiKeyInfo',
- 'ApiKeyIpRuleOptions',
- 'ApiKeyPage',
- 'ApiKeyResetResult',
- 'ApiKeyUpdateResult',
  'ApiMetadata',
  'CloudInfo',
  'CreateSnapshotResourceTagsItem',
@@ -1615,7 +1285,6 @@ __all__ = ['AgenticBucketVolumeConfig',
  'HeaderValueReplacementOptions',
  'HttpHeaderRuleOptions',
  'HttpHeaderTransformConfig',
- 'IPConfigInfo',
  'InlineAgenticBucketMountsOptions',
  'InlineAgenticBucketPointOptions',
  'InlineAgenticFSMountsOptions',
@@ -1638,7 +1307,6 @@ __all__ = ['AgenticBucketVolumeConfig',
  'ListSnapshotsResourceTagsItem',
  'ListTemplatesResourceTagsItem',
  'ManagedIdentityConfig',
- 'MetricsGetResult',
  'OAuthConfig',
  'OAuthProviderOptions',
  'OSSVolumeConfig',
@@ -1658,25 +1326,15 @@ __all__ = ['AgenticBucketVolumeConfig',
  'PublicUpdateTemplateRegistryCertConfigOptions',
  'PublicUpdateTemplateRegistryConfigOptions',
  'PublicUpdateTemplateVPCConfigOptions',
- 'QuotaGetResult',
- 'QuotaInfo',
- 'QuotaPage',
- 'QuotaUpdateResult',
- 'QuotaUsageInfo',
  'RegionalCertConfigInfo',
  'RegionalCertConfigOptions',
  'RegionalCustomDomainRespInfo',
- 'RegionalMetricDataInfo',
- 'RegionalMetricDataInfoResultsItem',
- 'RegionalMetricDataInfoResultsItemSeriesItem',
- 'RegionalMetricDataInfoResultsItemSeriesItemPointsItem',
  'RegionalResourceUsageInfo',
  'RegionalResourceUsageInfoGroupsItem',
  'RegionalResourceUsageInfoGroupsItemItemsItem',
  'RegionalResourceUsageInfoGroupsItemItemsItemBucketsItem',
  'RegionalTLSConfigInfo',
  'RegionalTLSConfigOptions',
- 'ResourceGroupChangeResult',
  'ResourceTagInfo',
  'ResourceTagOptions',
  'ResourceUsageGetResult',
@@ -1699,11 +1357,6 @@ __all__ = ['AgenticBucketVolumeConfig',
  'SnapshotInfo',
  'SnapshotInfoResourceTagsItem',
  'SnapshotPage',
- 'TeamCreateResult',
- 'TeamGetResult',
- 'TeamInfo',
- 'TeamPage',
- 'TeamUpdateResult',
  'TemplateBuildConfig',
  'TemplateBuildStepOptions',
  'TemplateBuildUpdateConfig',

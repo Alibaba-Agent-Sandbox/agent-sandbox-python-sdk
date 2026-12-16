@@ -10,8 +10,8 @@ from xml.etree import ElementTree
 
 HERE = Path(__file__).resolve().parent
 MODES = ("sync", "async")
-EXTENDED = ("reads", "build", "git", "volume", "group", "domain")
-SUITES = ("control", "snapshot", "keys", "profiles", "data", "lifecycle", "mount", "l4", *EXTENDED)
+EXTENDED = ("reads", "build", "git", "volume", "domain")
+SUITES = ("control", "snapshot", "profiles", "data", "lifecycle", "mount", "l4", *EXTENDED)
 GIT = set("""
 init configure_user set_config get_config status add commit remote_add remote_get push
 create_branch branches reset restore clone pull checkout_branch delete_branch dangerously_authenticate
@@ -73,28 +73,21 @@ def check_control(rows, group, mode):
         "PASS", "EMPTY_PAGE", "STILL_PRESENT", "CONFIRMED_ABSENT", "NEGATIVE_NOT_FOUND") for r in rows)
     passed = {r["method"] for r in rows if r["verdict"] == "PASS"}
     if group == "read":
-        assert {"Team.list", "Team.get_info", "ApiKey.list", "ApiKey.get_info", "Template.list", "Template.get_info"} <= passed
+        assert {"Template.list", "Template.get_info"} <= passed
         lists = {r["method"] for r in rows if r["verdict"] in ("PASS", "EMPTY_PAGE")}
-        assert {"Volume.list", "Snapshot.list", "Quota.list", "Sandbox.list"} <= lists
+        assert {"Volume.list", "Snapshot.list", "Sandbox.list"} <= lists
         return
     updates = {r["method"] for r in rows if r["stage"] in ("read-updated", "check-update") and r["verdict"] == "PASS"}
-    if group == "Team":
-        assert {"Team.get_info", "Quota.get_info"} <= updates
-    elif group == "Template":
+    if group == "Template":
         assert "Template.get_info" in updates
-    needed = {"create", "get_info", "delete"}
+    needed = {"create", "get_info", "list", "delete"}
     if group != "Snapshot":
         needed.add("update")
-    if group != "Team":
-        needed.add("list")
     assert {group + "." + key for key in needed} <= passed
     removed = {r["method"] for r in rows if r["stage"] == "confirm-delete" and
                r["verdict"] == "CONFIRMED_ABSENT" and r["http"] == 404}
     assert group + ".get_info" in removed
     assert rows[-1]["method"] == group + ".list" and rows[-1]["verdict"] == "EMPTY_PAGE"
-    if group == "Team":
-        assert {"Quota.list", "Quota.update", "Quota.get_info", "Quota.delete"} <= passed
-        assert "Quota.get_info" in removed
     if group == "Snapshot":
         for action in ("Sandbox.create", "Sandbox.kill"):
             assert {r["selector"] for r in rows if r["method"] == action and r["verdict"] == "PASS"} == {
@@ -112,28 +105,16 @@ def check_extended(row, suite, mode):
             assert row[name]["deleted"] and row[name]["logs"] > 0 and row[name]["statuses"][-1] == "ready"
         assert row["build"]["tag_visible"] and row["build"]["tag_removed"] and row["build"]["discovered"]
     else:
-        fields = {"reads": "metric_results usage_groups available alias_controls", "volume": "listed_by_name_and_id volume_deleted",
-                  "domain": "listed updated domain_deleted", "group": "moved team_deleted"}
+        fields = {"reads": "usage_groups available alias_controls", "volume": "listed_by_name_and_id volume_deleted",
+                  "domain": "listed updated domain_deleted"}
         assert all(row[key] for key in fields[suite].split())
-
-
-def check_keys(events, mode):
-    assert events[-1]["observation"] == "complete" and all(e["mode"] == mode for e in events)
-    returns = [e["method"] for e in events if e["observation"] == "SDK return"]
-    assert returns == ["ApiKey.create", "ApiKey.update", "ApiKey.reset", "ApiKey.update", "ApiKey.delete"]
-    methods = {e["method"] for e in events}
-    assert {"Sandbox.list (empty Team)", "Sandbox.list", "ApiKey.list", "Sandbox.files (RAM lookup)",
-            "Sandbox.kill (RAM lookup)", "Template.delete"} <= methods
-    assert any(e["method"] == "Team.delete" and e["observation"] in (
-        "Team detail 404 and exact-name list empty", "detail 404 and exact-name list empty before retry"
-    ) for e in events)
 
 
 def run(root, suite, mode, region):
     path = root / (suite + ("-" + mode if mode else ""))
     env = os.environ.copy()
     endpoint = f"sandbox.{region}.aliyuncs.com"
-    if suite not in ("domain", "keys"):
+    if suite != "domain":
         assert env["SANDBOX_ENDPOINT"] == endpoint
     if suite in ("control", "snapshot", "lifecycle", "l4", "mount", "volume"):
         env["SDK_ACCEPTANCE_READ_TEAM_ID"] = env["SDK_ACCEPTANCE_OWNED_TEAM_ID"] = env["SANDBOX_TEAM_ID"]
@@ -163,7 +144,6 @@ def run(root, suite, mode, region):
 
     if suite == "control":
         control("read")
-        control("Team", "--owned-team")
         control("Template", "--owned-template")
     elif suite == "snapshot":
         from agent_sandbox_sdk import AgentSandbox, CloudApiError, UNSET
@@ -188,12 +168,6 @@ def run(root, suite, mode, region):
                     raise
             else:
                 raise AssertionError("snapshot source still present")
-    elif suite == "keys":
-        report = path.with_suffix(".jsonl")
-        invoke("team_keys.py", "--region", region, "--direction", mode, "--workload", "gen2",
-               "--confirm-long-lived-key-changes", "--report", report)
-        events = [json.loads(line) for line in report.read_text().splitlines()]
-        check_keys(events, mode)
     elif suite == "profiles":
         env.pop("PYTEST_ADDOPTS", None)
         report = path.with_suffix(".xml")
@@ -237,14 +211,11 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--output", type=Path, required=True)
     parser.add_argument("--region", default="cn-hangzhou")
-    parser.add_argument("--confirm-long-lived-key-changes", action="store_true")
     parser.add_argument("suites", nargs="+", choices=["all", *SUITES])
     args = parser.parse_args()
     suites = SUITES if "all" in args.suites else list(dict.fromkeys(args.suites))
     if not __debug__:
         parser.error("run without Python optimization")
-    if "keys" in suites and not args.confirm_long_lived_key_changes:
-        parser.error("issuing and rotating disposable Team keys requires explicit authorization")
     args.output.mkdir(exist_ok=False, parents=True)
     results = {}
     for suite in suites:

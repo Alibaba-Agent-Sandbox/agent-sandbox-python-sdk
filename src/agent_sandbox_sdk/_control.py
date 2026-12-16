@@ -196,9 +196,6 @@ def _validator(action, position, native=False):
             mount["role"] = SCHEMAS["Target"]["UpdateVolumeInput"]["properties"]["role"]
     else:
         props = {wire: field for loc, wire, field, _ in op["parameters"].values() if loc == position}
-        if native and position == "query" and action in ("ListTeams", "ListApiKeys"):
-            # Both the public page number and the unmodified cursor use this query parameter.
-            props["pageNumber"] = {"type": ["integer", "string"]}
         required = [wire for loc, wire, _, req in op["parameters"].values() if loc == position and req]
         shape = {"type": "object", "properties": props, "required": required, "additionalProperties": False}
     schema = {**shape, "components": {"schemas": _definitions(op["namespace"], output)}}
@@ -246,8 +243,6 @@ def _prepare(action, arguments):
         value = arguments[python]
         if value is UNSET:
             continue
-        if action == "UpdateTeamQuota" and python == "cpu" and type(value) is float and value.is_integer():
-            value = int(value)
         if action == "ListSandboxes" and python == "started_after" and isinstance(value, datetime):
             value = (value.astimezone() if value.utcoffset() is None else value).isoformat()
         if action == "CreateSandbox" and python == "mcp":

@@ -106,9 +106,9 @@ def test_borrowed_client_views_use_real_scoped_signed_http(asynchronous):
                 for bound, kwargs in ((view, {}), (view, {"request_timeout": 0.75}), (base, {})):
                     with pytest.raises(CloudApiError) as err:
                         if asynchronous:
-                            await bound.AsyncTeam.get_info("fixture", **kwargs)
+                            await bound.AsyncVolume.get_info("fixture", team_id="team", **kwargs)
                         else:
-                            bound.Team.get_info("fixture", **kwargs)
+                            bound.Volume.get_info("fixture", team_id="team", **kwargs)
                     assert err.value.status_code == 403 and err.value.request_id == "controlled-request"
             finally:
                 await child.aclose()
@@ -173,7 +173,7 @@ def test_preview_team_gateway_uses_only_its_own_options_and_authentication():
                               api_key="selected-team-key", api_key_team_id="team", api_client=api)
         try:
             with pytest.raises(CloudApiError):
-                client.Team.get_info("team")
+                client.Volume.get_info("vol", team_id="team")
             with pytest.raises(CloudApiError):
                 client.Sandbox.get_info("id", team_id="team")
         finally:

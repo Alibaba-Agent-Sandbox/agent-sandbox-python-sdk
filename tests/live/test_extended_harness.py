@@ -79,7 +79,7 @@ def test_build_readiness_requires_ready_and_bounds_background_waits():
 
 
 @pytest.mark.parametrize("asynchronous", [False, True])
-@pytest.mark.parametrize("expected,missing", [("TeamNotFound", "TeamNotFound"), (None, "404")])
+@pytest.mark.parametrize("expected,missing", [("VolumeNotFound", "VolumeNotFound"), (None, "404")])
 def test_absence_requires_the_expected_404(asynchronous, expected, missing):
     def read():
         if error:
@@ -139,33 +139,3 @@ def test_extension_failure_reports_only_observed_metadata(monkeypatch, capsys, s
 def test_live_receipt_needs_an_observed_request_id(rid):
     with pytest.raises(AssertionError):
         probe.receipt(SimpleNamespace(api_metadata=SimpleNamespace(status_code=200, request_id=rid)))
-
-
-@pytest.mark.parametrize("owned", [True, False])
-def test_missing_request_id_fails_but_cleanup_checks_ownership(monkeypatch, owned):
-    monkeypatch.setenv("SDK_TEST_RESOURCE_GROUP_ID", "target")
-    removed = []
-    meta = SimpleNamespace(status_code=200, request_id=UNSET)
-
-    class Teams:
-        def list(self, **kwargs):
-            return SimpleNamespace(next_items=lambda: [])
-
-        def create(self, *, name, description):
-            self.record = SimpleNamespace(team_id="tid", name=name, description=description, resource_group_id="old")
-            return SimpleNamespace(api_metadata=meta, team=self.record)
-
-        def get_info(self, tid):
-            if removed:
-                raise CloudApiError(status_code=404, code="TeamNotFound")
-            if not owned:
-                self.record.name = "unrelated"
-            return SimpleNamespace(api_metadata=meta, team=self.record)
-
-        def delete(self, tid):
-            removed.append(tid)
-            return SimpleNamespace(api_metadata=SimpleNamespace(status_code=200, request_id="id"))
-
-    with pytest.raises(AssertionError):
-        asyncio.run(probe.group(lambda _: Teams(), None, {}))
-    assert removed == (["tid"] if owned else [])

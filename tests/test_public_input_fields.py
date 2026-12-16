@@ -10,10 +10,10 @@ from inspect import signature
 
 
 @pytest.mark.parametrize("mode", ["", "Async"])
-def test_unrecognized_nested_names_cannot_change_key_permissions(mode):
-    api = getattr(AgentSandbox(endpoint="https://example.test"), mode + "ApiKey")
+def test_unrecognized_nested_names_cannot_change_volume_permissions(mode):
+    api = getattr(AgentSandbox(endpoint="https://example.test"), mode + "Volume")
     with pytest.raises(TypeError, match="undeclared field"):
-        result = api.create(name="local", team_id="t", ip_whitelist=[{"ip_adress": "192.0.2.1"}])
+        result = api.create(name="local", team_id="t", oss_volume_config={"read_ony": True})
         if mode:
             asyncio.run(result)
 

@@ -32,6 +32,7 @@ import httpx
 from packaging.version import Version
 
 from agent_sandbox_sdk import UNSET, AgentSandbox, CloudApiError, FileContent, __version__, models
+from agent_sandbox_sdk._preview_keys import PreviewTeamKeys
 
 
 def require(value, condition):
@@ -85,14 +86,25 @@ ASSERTIONS = {"Team key match", "current bound handle", "owned identity and meta
 
 
 def validate_team(client, team, reference):
-    pages = client.ApiKey.list(team_id=team, status="active", max_results=100)
-    while pages.has_next:
-        for item in pages.next_items():
-            require(item.team_id == team, "Team key match")
-            detail = client.ApiKey.get_info(item.api_key_id, team_id=team).api_key
-            require(detail.team_id == team and detail.api_key_id == item.api_key_id, "Team key match")
-            if detail.status == "active" and isinstance(detail.api_key_value, str) and compare_digest(detail.api_key_value, reference):
+    resolver = PreviewTeamKeys(client)
+    page_number = 1
+    seen = set()
+    while True:
+        page = resolver.list_keys(team, page_number=page_number)
+        require(page["pageNumber"] == page_number, "Team key match")
+        keys = page["apiKeys"]
+        for item in keys:
+            key_id = item.get("apiKeyID")
+            require(item.get("teamID") == team and key_id and key_id not in seen, "Team key match")
+            seen.add(key_id)
+            detail = resolver.describe_key(team, key_id)
+            require(detail.get("teamID") == team and detail.get("apiKeyID") == key_id, "Team key match")
+            value = detail.get("apiKeyValue")
+            if detail.get("status") == "active" and isinstance(value, str) and compare_digest(value, reference):
                 return
+        if not keys or len(seen) >= page["total"]:
+            break
+        page_number += 1
     raise AssertionError("Team key match")
 
 

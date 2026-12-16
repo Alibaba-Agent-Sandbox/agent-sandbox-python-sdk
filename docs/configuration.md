@@ -7,7 +7,7 @@
 | 要做什么 | 准备什么 | 从哪里取得 |
 | --- | --- | --- |
 | 已有就绪模板，只需创建、连接、执行和释放实例 | 该 Team 的 API Key 明文、Team ID、模板 ID | 在 [Agent Sandbox 控制台](https://console.aliyun.com/sandbox)选择极速版和地域，再选择 Team；Key 由该 Team 的管理员提供 |
-| 用 `Template.create/list/get_info/update/delete` 管理镜像模板，以及管理 Team、Key、配额、卷等资源 | 获得相应 RAM 授权的 AK/SK、STS 临时凭据或运行平台角色 | RAM 管理员授予实际用户或角色权限；长期 AccessKey 在 RAM 用户的认证管理中创建，临时凭据由应用的 STS/角色登录流程提供 |
+| 用 `Template.create/list/get_info/update/delete` 管理镜像模板，或管理卷等资源 | 获得相应 RAM 授权的 AK/SK、STS 临时凭据或运行平台角色 | RAM 管理员授予实际用户或角色权限；长期 AccessKey 在 RAM 用户的认证管理中创建，临时凭据由应用的 STS/角色登录流程提供 |
 | 管理模板后立即启动实例 | RAM 凭据，加指定 Team Key；也可让 RAM 身份只读查询已有 Key | 两者可以同时配置。若不提供 Key，需满足下文[自动查找条件](#配置-team-api-key) |
 
 AK/SK 用于阿里云请求签名，Team API Key 用于指定 Team 的实例服务，两者不能互换。拥有 AK/SK 不等于拥有所有资源权限，须按[方法权限表](#按方法授予权限)授权。Team ID 是团队标识，不是账号 ID 或 API Key ID。[RAM AccessKey 创建说明](https://help.aliyun.com/zh/ram/user-guide/create-an-accesskey-pair) · [极速版 API Key 管理](https://help.aliyun.com/zh/agent-sandbox/api-key-management) · [创建和查找 Team](https://help.aliyun.com/zh/agent-sandbox/create-team)
@@ -142,7 +142,7 @@ client = AgentSandbox(
 
 ## 按方法授予权限
 
-下面的最小策略仅允许查找和读取已有的 Team API Key。SDK 按调用中指定的 Team ID 查找。两个 Action 的授权资源均为 `*`，该策略的授权范围不限于单个 Team。
+下面的最小策略仅允许查找和读取已有的 Team API Key。已提供 Team ID 时，SDK 直接在该 Team 中查找 Key，无需列出全部 Team。两个 Action 的授权资源均为 `*`，该策略的授权范围不限于单个 Team。
 
 ```json
 {
@@ -166,19 +166,9 @@ client = AgentSandbox(
 | `CustomDomain.get_info` | `sandbox:GetCustomDomain` | `*` |
 | `CustomDomain.update` | `sandbox:UpdateCustomDomain` | `*` |
 | `CustomDomain.delete` | `sandbox:DeleteCustomDomain` | `*` |
-| `ResourceGroup.change` | `sandbox:ChangeResourceGroup` | `acs:sandbox:{regionId}:{accountId}:teams/{TeamID}` |
-| `Metrics.get_info` | `sandbox:GetMetricData` | `*` |
+| 按指定 Team ID 查找已有的 API Key | `sandbox:ListApiKeys` | `*` |
+| 读取该 Team 唯一有效 Key 的详情 | `sandbox:DescribeApiKey` | `*` |
 | `ResourceUsage.get_info` | `sandbox:GetResourceUsage` | `*` |
-| `ApiKey.create` | `sandbox:CreateApiKey` | `*` |
-| `ApiKey.delete` | `sandbox:DeleteApiKey`。提供 `team_id` 时还需 `sandbox:DescribeApiKey` | `*` |
-| `ApiKey.get_info` | `sandbox:DescribeApiKey` | `*` |
-| `ApiKey.list` | `sandbox:ListApiKeys` | `*` |
-| `ApiKey.reset` | `sandbox:ResetApiKey`。提供 `team_id` 时还需 `sandbox:DescribeApiKey` | `*` |
-| `ApiKey.update` | `sandbox:UpdateApiKey`。提供 `team_id` 时还需 `sandbox:DescribeApiKey` | `*` |
-| `Quota.delete` | `sandbox:DeleteQuota` | `*` |
-| `Quota.get_info` | `sandbox:DescribeQuota` | `*` |
-| `Quota.list` | `sandbox:ListQuota` | `*` |
-| `Quota.update` | `sandbox:UpdateQuota` | `*` |
 | `Sandbox.list` 按模板名称、模板 ID 或资源标签查询 | 使用地域 POP 的实例列表读取权限。官方控制台权限表列为 `sandbox:ListSandboxesInner` | 官方控制台列出的 Team 范围为 `acs:sandbox:<region>:<account-id>:teams/<team-id>/templates/*/*` |
 | `Sandbox.list` 单独按非空模板 ID 识别模板 | `sandbox:GetTemplate`。多规格模板有两档及以上时还需 `sandbox:ListTemplates` | `*` |
 | `Sandbox.list` 按公开名查找多规格模板成员 | `sandbox:ListTemplates`、`sandbox:GetTemplate` | `*` |
@@ -186,11 +176,6 @@ client = AgentSandbox(
 | `Snapshot.delete` | `sandbox:DeleteSnapshot` | `*` |
 | `Snapshot.get_info` | `sandbox:GetSnapshot` | `*` |
 | `Snapshot.list` | `sandbox:ListSnapshots` | `*` |
-| `Team.create` | `sandbox:CreateTeam` | `*` |
-| `Team.delete` | `sandbox:DeleteTeam` | `*` |
-| `Team.get_info` | `sandbox:GetTeam` | `*` |
-| `Team.list` | `sandbox:ListTeams` | `acs:sandbox:{#regionId}:{#accountId}:teams/*` |
-| `Team.update` | `sandbox:UpdateTeam` | `*` |
 | `Template.create` | `sandbox:CreateTemplate`。创建多规格模板还需 `sandbox:ListTemplates`，创建部分失败后清理已创建的档需 `sandbox:DeleteTemplate` | `*` |
 | `Template.delete` | `sandbox:GetTemplate`、`sandbox:DeleteTemplate`。两档及以上还需 `sandbox:ListTemplates` | `*` |
 | `Template.get_info` | `sandbox:GetTemplate`。两档及以上还需 `sandbox:ListTemplates` | `*` |
@@ -217,7 +202,7 @@ client = AgentSandbox(
 | 从运行实例创建快照 `Snapshot.create`、按来源或名称列举 `Snapshot.list`、删除快照 `Snapshot.delete` | 绑定当前 Team 的 Key，或有相应快照权限的 RAM 身份 |
 | 带资源标签创建快照、按标签筛选快照、查询快照完整详情 `Snapshot.get_info` | RAM，所需快照 Action 及资源范围见上表 |
 | 按标签列模板与卷、管理多规格模板 `Template.list`、查看卷配置 `Volume.list` | RAM，所需模板或卷 Action 及范围见上表 |
-| 调用 Team、Quota、API Key 管理、域名或资源组方法 | 有相应 Action 权限的 RAM 用户或角色，见上表 |
+| 管理自定义域名或查询资源用量 | 有相应 Action 权限的 RAM 用户或角色，见上表 |
 
 创建、查询详情、更新、暂停、重连、释放实例，以及分配 TCP 端点和追加挂载都使用所属 Team 的 API Key。按模板 ID 启动并省略规格时，无须读取模板。指定规格时还需[模板读取权限](template.md#ram-权限)。
 
@@ -237,7 +222,7 @@ client = AgentSandbox(
 
 在控制台选择目标 Team，在 API Keys 页面创建 Key 后保存完整值，或请管理员通过密钥管理工具分发已有 Key。页面上的掩码不能用来鉴权，不要假定控制台始终允许再次读取旧 Key 的明文。本示例只读取已有凭据，不会创建或重置 Key。[控制台创建 Key](https://help.aliyun.com/zh/agent-sandbox/getting-started/create-api-key)
 
-Team ID 可向管理员索取或通过 [Team 列表](team.md#查询云资源)取得。用 Bash 为示例程序设置三个变量：
+Team ID 可向管理员索取，也可在 [Agent Sandbox 控制台](https://console.aliyun.com/sandbox)选择对应地域和 Team 后复制。用 Bash 为示例程序设置三个变量：
 
 ```bash
 export SANDBOX_ENDPOINT=sandbox.cn-hangzhou.aliyuncs.com
@@ -286,12 +271,9 @@ client = AgentSandbox(
 
 ### 仅有 RAM 凭据时查找已有 Key
 
-
 只配置 RAM 凭据时，SDK 按需使用 `sandbox:ListApiKeys` 权限查找目标 Team 已启用且未过期的 Key。若只有一把，SDK 再使用 `sandbox:DescribeApiKey` 权限获取当前明文。没有有效 Key 时抛出 `PreviewTeamKeyError`。若有多把有效 Key，或详情只返回掩码，请显式配置要使用的 Key 明文和 Team ID。
 
-自动查找只读，不创建或重置 Key，也不缓存 Key ID 和明文。需要新 Key 时，请使用拥有 `sandbox:CreateApiKey` 权限的 RAM 身份显式调用 [`client.ApiKey.create`](api-key.md#apikeycreate)。
-
-更新、重置或删除 Key 时，只提供 Key ID 即可直接调用相应写操作。另传 `team_id` 时，SDK 先调用 `DescribeApiKey` 核对归属，核对成功后再提交写请求。删除前先用 `client.ApiKey.update(key_id, status="inactive")` 停用，再调用 `client.ApiKey.delete(key_id)`。直接删除活动 Key 会收到 `InvalidApiKeyStatus`。[Key 的调用与返回](api-key.md#apikey)
+自动查找只读，不会创建、重置或缓存 Key。需要新 Key 时，请联系 Team 管理员或在[控制台创建并保存 Key](https://help.aliyun.com/zh/agent-sandbox/getting-started/create-api-key)。
 
 按真实模板 ID 启动且省略规格时，SDK 直接使用该 ID，无须模板读取权限。按 ID 选规格需要 `sandbox:GetTemplate`。如果要查找其他档，还需 `sandbox:ListTemplates`。只按名称启动时，若缺少模板读取权限，SDK 将原名交给实例服务解析。按名称选择 CPU 和内存需要 `sandbox:ListTemplates`，列表缺少目标规格时还需 `sandbox:GetTemplate`。[按模板启动的权限](template.md#ram-权限)
 
@@ -303,18 +285,24 @@ client = AgentSandbox(
 
 下面两种检查分别验证对应的服务入口。选其中一种与前文的客户端初始化代码放在同一个脚本中运行；均不创建资源，也不打印凭据。
 
-**RAM 管理入口**：需要 `sandbox:ListTeams`，资源范围见[方法权限表](#按方法授予权限)。没有这个权限并不说明 AK/SK 无效，可以由管理员提供 Team ID 后直接执行已授权的操作。
+**检查 RAM 签名和模板权限**
+
+设置 `SANDBOX_TEAM_ID` 后，使用已获 `sandbox:ListTemplates` 权限的身份查询模板。若 RAM 身份仅用于查找已有 Key，可直接使用下面的实例列表检查。
 
 ```python
-pages = client.Team.list(max_results=1)
+import os
+
+pages = client.Template.list(team_id=os.environ["SANDBOX_TEAM_ID"], max_results=1)
 items = pages.next_items()
 print("HTTP", pages.last_metadata.status_code,
       "request", pages.last_metadata.request_id)
-for team in items:
-    print("Team", team.team_id, team.name)
+for template in items:
+    print("Template", template.template_id, template.name)
 ```
 
-**Team Key 实例入口**：使用配置好的 `SANDBOX_TEAM_ID` 和只含状态的查询，不需要模板管理权限。空列表也可确认请求已到达服务。
+**检查实例访问权限**
+
+设置 `SANDBOX_TEAM_ID`，按状态查询实例。只配置 RAM 凭据时，此调用会查找指定 Team 的已有 Key。若显式提供了 Team API Key，则直接使用它。两种方式都不需要模板管理权限。
 
 ```python
 import os
@@ -384,8 +372,6 @@ finally:
 
 从 VPC 内连接沙箱的 TCP 服务时，另需在创建时指定 `ingress_vpc_config` 并申请端口。
 
-## 原生 POP 操作
+## 自定义域名、用量和标签
 
-自定义域名、移动团队资源组、查询监控和资源用量可通过本 SDK 调用。独立的资源组管理和资源标签管理使用相应产品的 API。[资源管理 API](https://api.aliyun.com/product/ResourceManager) · [标签 API](https://api.aliyun.com/product/Tag)
-
-SDK 也支持资源自身的相关字段。`Team.list(resource_group_id=...)` 按资源组筛选团队，`Snapshot.create(..., resource_tags=...)` 为新快照附上标签，`Quota.get_info(team_id=...)` 返回该 Team 的配额和服务提供的当前用量。
+可以通过 SDK [绑定自定义域名](custom-domain.md)，或[查询账号与 Team 的资源用量](resource-usage.md)。用 `Snapshot.create(..., resource_tags=...)` 可为新快照附上资源标签。独立的资源组和标签管理请使用[资源管理 API](https://api.aliyun.com/product/ResourceManager) 和[标签 API](https://api.aliyun.com/product/Tag)。

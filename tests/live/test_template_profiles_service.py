@@ -154,7 +154,7 @@ def test_profile_and_example_clients_separate_the_pop_and_team_gateways(
         requests.append((request.url.host, request.url.path, request.headers.get("x-acs-action"),
                          request.headers.get("x-api-key")))
         if request.headers.get("x-acs-action"):
-            return httpx.Response(200, json={"teams": [], "pageNumber": 1, "pageSize": 100, "total": 0})
+            return httpx.Response(200, json={"volumes": []})
         return httpx.Response(200, json={"sandboxID": "instance", "state": "running"})
 
     async def async_send(client, request):
@@ -165,10 +165,10 @@ def test_profile_and_example_clients_separate_the_pop_and_team_gateways(
     example = Path(__file__).resolve().parents[2] / "examples" / "_config.py"
     for create_client in (_profile_client, run_path(str(example))["client_for_team"]):
         client = create_client("test-team")
-        assert call(getattr(client, prefix + "Team").list().next_items()) == []
+        assert call(getattr(client, prefix + "Volume").list(team_id="test-team").next_items()) == []
         assert call(getattr(client, prefix + "Sandbox").get_info("instance", team_id="test-team")).state == "running"
         assert requests == [
-            (expected_pop, "/pop/2026-08-20/teams", "ListTeams", None),
+            (expected_pop, "/pop/2026-08-20/volumes", "ListVolumes", None),
             (expected_gateway, "/sandboxes/instance", None, "local-test-key"),
         ]
         requests.clear()

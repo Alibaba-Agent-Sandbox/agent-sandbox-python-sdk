@@ -21,6 +21,8 @@ python -c "import agent_sandbox_sdk; print(agent_sandbox_sdk.__version__)"
 
 `v0.0.1-preview` 是 Git 发布标签，Python 包版本按其版本格式显示为 `0.0.1rc0`。若当前环境已安装同包号的早期源码，先运行 `python -m pip uninstall agent-sandbox-python-sdk`，再执行安装命令。运行仓库内的完整示例前，按[示例指南](https://github.com/Alibaba-Agent-Sandbox/agent-sandbox-python-sdk/blob/main/examples/README.md)获取本版源码。
 
+当前 `main` 分支提供 `Sandbox`、`Template`、`Snapshot`、`Volume`、`CustomDomain` 和 `ResourceUsage` 六个资源入口。按上面的命令安装后，请查看 [`v0.0.1-preview` 使用指南](https://github.com/Alibaba-Agent-Sandbox/agent-sandbox-python-sdk/blob/v0.0.1-preview/docs/README.md)。
+
 ## 从模板创建沙箱并运行 Python
 
 首次使用，先按[凭据配置指南](https://github.com/Alibaba-Agent-Sandbox/agent-sandbox-python-sdk/blob/main/docs/configuration.md)取得 Team ID、配置凭据并执行只读检查，再运行下方示例。用 `Template.create` 从镜像创建模板需要 RAM 凭据；用已有模板启动实例可以直接使用该 Team 的 API Key。

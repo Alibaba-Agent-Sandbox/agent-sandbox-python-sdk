@@ -2,7 +2,7 @@
 
 ## 设置客户端默认值和单次覆盖
 
-在 `AgentSandbox(...)` 上设置程序的默认值。用 `client.with_options(...)` 为一次调用或一组调用选用其他值。原客户端以及同时运行的其他调用继续使用各自的配置。方法已有的 `request_timeout`、`api_headers` 和其他显式选项优先于该次调用使用的客户端。下例将超时设为 5 秒并为本次列表查询关闭限流重试。
+在 `AgentSandbox(...)` 上设置程序的默认值。用 `client.with_options(...)` 为一次调用或一组调用选用其他值。原客户端以及同时运行的其他调用继续使用各自的配置。方法已有的 `request_timeout`、`api_headers` 和其他显式选项优先于该次调用使用的客户端。下例用 `SANDBOX_TEAM_ID` 指定 Team，查询模板需要 `sandbox:ListTemplates` 权限。本次查询将超时设为 5 秒并关闭限流重试。
 
 ```python
 import os
@@ -17,7 +17,7 @@ while pages.has_next:
         print(template.template_id, template.name)
 ```
 
-每一页都沿用发起查询时的地址、身份和选项。要从指定游标以新配置继续，请用新客户端重新调用 `list(next_token=...)`。异步调用使用同样的配置，例如 `pages = client.with_options(debug=True).AsyncTeam.list()`，再执行 `await pages.next_items()`。
+每一页都沿用发起查询时的地址、身份和选项。要从指定游标以新配置继续，请用新客户端重新调用 `list(next_token=...)`。异步调用使用同样的配置，例如 `pages = client.with_options(debug=True).AsyncTemplate.list(team_id=os.environ["SANDBOX_TEAM_ID"])`，再执行 `await pages.next_items()`。
 
 单次可设置 `api_url`、`sandbox_endpoint`、`sandbox_url`、`domain`、`credential`、`api_key`、`api_key_team_id`、`request_timeout`、`api_headers`、`proxy`、`retries`、`logger` 和 `debug`。同地址、同身份下附加请求头按名称合并，方法上的值优先。创建、修改和删除的写入结果无法确定时，先按资源 ID 查询状态，再决定是否重新提交。未指定重试策略时，多规格模板读取沿用默认的瞬态故障重试，最多三次尝试。
 
@@ -38,6 +38,7 @@ while pages.has_next:
 用 `ConnectionConfig` 计算 E2B 连接参数，用 `ApiClient` 给一个控制端点设置 HTTP 客户端。将它传给 `AgentSandbox` 后，同源 POP 请求使用 SDK 配置的 RAM 凭据签名。实例内的命令、文件、终端继续使用该实例自己的连接与令牌。
 
 ```python
+import os
 import httpx
 from agent_sandbox_sdk import AgentSandbox, ApiClient, ConnectionConfig
 
@@ -47,8 +48,8 @@ http = ApiClient(config).with_headers({"X-Trace-Id": "example-1"})
 http = http.with_timeout(httpx.Timeout(20, connect=5)).with_cookies({"language": "zh"})
 client = AgentSandbox(endpoint=endpoint, api_client=http)
 try:
-    page = client.Team.list()
-    print([team.name for team in page.next_items()])
+    page = client.Template.list(team_id=os.environ["SANDBOX_TEAM_ID"])
+    print([template.name for template in page.next_items()])
 finally:
     http.close()
 ```
@@ -80,6 +81,7 @@ finally:
 `ConnectionConfig`、`VolumeConnectionConfig` 和指标查询的 `proxy` 可传 URL 字符串、`httpx.URL` 或 `httpx.Proxy`。需要独立的代理认证或请求头时可按下例配置。将 `proxy` 传给一次 `get_metrics` 可以为该次查询选用另一代理。
 
 ```python
+import os
 import os
 import httpx
 from agent_sandbox_sdk import ConnectionConfig

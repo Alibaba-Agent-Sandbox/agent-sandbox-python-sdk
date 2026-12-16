@@ -62,30 +62,12 @@ def test_git_checks_names_and_authentication():
 
 
 def test_read_requires_all_lists():
-    methods = """Team.list Team.get_info ApiKey.list ApiKey.get_info Template.list Template.get_info
-                 Snapshot.list Volume.list Sandbox.list Quota.list""".split()
+    methods = "Template.list Template.get_info Snapshot.list Volume.list Sandbox.list".split()
     rows = [dict(direction="async", method=k, verdict="PASS") for k in methods]
     gate.check_control(rows, "read", "async")
     for k in methods:
         with pytest.raises(AssertionError):
             gate.check_control([r for r in rows if r["method"] != k], "read", "async")
-
-
-def test_keys_require_workload_and_cleanup():
-    methods = ["Sandbox.list (empty Team)", "ApiKey.create", "Sandbox.list", "Sandbox.files (RAM lookup)",
-               "Sandbox.kill (RAM lookup)", "Template.delete", "ApiKey.list", "ApiKey.update", "ApiKey.reset",
-               "ApiKey.update", "ApiKey.delete"]
-    operations = {"ApiKey.create", "ApiKey.update", "ApiKey.reset", "ApiKey.delete"}
-    rows = [dict(mode="sync", method=k, observation="SDK return" if k in operations else "verified")
-            for k in methods]
-    rows.append(dict(mode="sync", method="Team.delete", observation="delete acknowledgement"))
-    rows.append(dict(mode="sync", method="Team.delete", observation="Team detail 404 and exact-name list empty"))
-    rows.append(dict(mode="sync", method="test", observation="complete"))
-    gate.check_keys(rows, "sync")
-    for index, event in enumerate(rows):
-        if event["observation"] != "delete acknowledgement":
-            with pytest.raises(AssertionError):
-                gate.check_keys(rows[:index] + rows[index + 1:], "sync")
 
 
 def test_selected_failures_are_retained_and_propagated(tmp_path, monkeypatch):
@@ -102,8 +84,8 @@ def test_selected_failures_are_retained_and_propagated(tmp_path, monkeypatch):
         assert (output / f"domain-{mode}.json").read_text().strip() == json.dumps(json.loads(result.stdout))
 
 
-@pytest.mark.parametrize("suite", ["all", "keys"])
-def test_key_operations_require_explicit_authorization(tmp_path, monkeypatch, suite):
+@pytest.mark.parametrize("suite", ["group", "keys"])
+def test_removed_suites_are_rejected_before_work_starts(tmp_path, monkeypatch, suite):
     target = tmp_path / "denied"
     monkeypatch.setattr(gate.sys, "argv", ["release.py", "--output", str(target), suite])
     with pytest.raises(SystemExit) as exc:

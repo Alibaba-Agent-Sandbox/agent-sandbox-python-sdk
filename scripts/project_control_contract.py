@@ -10,7 +10,9 @@ from pathlib import Path
 
 VERSION = "2026-12-15"
 DESTINATION = Path(__file__).resolve().parents[1] / f"specs/control-{VERSION}.json"
-OMITTED_RESOURCES = {"TemplateCache", "WarmPool"}
+OMITTED_RESOURCES = {
+    "TemplateCache", "WarmPool", "Team", "ApiKey", "Quota", "ResourceGroup", "ResourceTag", "Metric",
+}
 SCHEMA_SCALARS = {
     "$ref", "type", "format", "enum", "nullable", "default", "minimum", "maximum",
     "exclusiveMinimum", "exclusiveMaximum", "multipleOf", "minLength", "maxLength",

@@ -122,10 +122,7 @@ def preview_extensions(document):
     additions["TemplateCopyRegistryConfig"] = {"type": "object", "properties": registry,
                                                "additionalProperties": False}
     # Use the regional plan type and let the service decide available tiers.
-    for name in ("CreateTeamInput", "UpdateTeamInput", "PublicUpdateTemplateInput", "E2BTeam"):
-        qos = fields(name, "plan")["plan"]
-        additions[name] = {"properties": {"qos": qos}}
-    additions["ApiKey"] = {"properties": {"teamQos": fields("ApiKey", "teamPlan")["teamPlan"]}}
+    additions["PublicUpdateTemplateInput"] = {"properties": {"qos": fields("PublicUpdateTemplateInput", "plan")["plan"]}}
     additions["E2BVolume"] = {"properties": {"userId": fields("E2BVolume", "userID")["userID"]}}
     additions["PublicTemplateBuildConfig"] = {"properties": fields("PublicTemplateSandboxConfig", "acrInstanceId")}
     # The Team-key detail and list can report existing named mounts. The current
@@ -152,31 +149,9 @@ def preview_extensions(document):
     additions["TemplateImageCopyStatus"] = obj(fields("PublicUpdateTemplateCopyAction", "enabled", "image",
                                                       "registryType", "acrInstanceId"))
     additions["PublicTemplateBuildConfig"]["properties"]["copy"] = ref("TemplateImageCopyStatus")
-    queries = {}
-    for action, key in (("ListTemplates", "prefix"), ("ListTeams", "plan")):
-        params = document["apis"][action]["parameters"]
-        field = next(p for p in params if p["in"] == "query" and p["name"] == key)
-        queries[action] = {"qos" if key == "plan" else key: shape(field["schema"])}
-    for action in ("ListTeams", "ListApiKeys"):
-        parameter = next(p for p in document["apis"][action]["parameters"] if p["name"] == "pageNumber")
-        queries.setdefault(action, {})["pageNumber"] = shape(parameter["schema"])
-    # Real Team and Key responses can include a timestamp string in addition to the catalog fields.
-    for name in ("E2BTeam", "ApiKey"):
-        additions[name]["properties"]["lastModifiedTime"] = {"type": "string"}
-    # The public API expresses memory in MB. The native quota is an int32 in GB,
-    # while measured usage can be a fractional GB.
-    memory = {"type": "integer", "format": "int64"}
-    additions["Quota"] = {"properties": {"memorySize": memory}}
-    additions["QuotaUsage"] = {"properties": {"memorySize": {"type": "number"}}}
-    allocation = shape(document["components"]["schemas"]["Quota"]["properties"]["cpuCores"])
-    usage = shape(document["components"]["schemas"]["QuotaUsage"]["properties"]["cpuCores"])
-    additions["Quota"]["properties"]["cpu"] = allocation
-    additions["QuotaUsage"]["properties"]["cpu"] = usage
-    limits = {"memorySize": memory}
-    for key in ("createSnapshotConcurrency", "pauseConcurrency", "createSandboxConcurrency", "resumeConcurrency"):
-        limits[key] = {"type": "integer", "format": "int32", "nullable": True}
-    limits["cpu"] = allocation
-    additions["TeamQuotaInput"] = {"properties": limits}
+    params = document["apis"]["ListTemplates"]["parameters"]
+    prefix = next(p for p in params if p["in"] == "query" and p["name"] == "prefix")
+    queries = {"ListTemplates": {"prefix": shape(prefix["schema"])}}
     for operation in ("CreateVolumeInput", "UpdateVolumeInput"):
         props = document["components"]["schemas"][operation]["properties"]
         region = additions.setdefault(operation, {"properties": {}})["properties"]
@@ -204,8 +179,7 @@ def preview_extensions(document):
                                    "AgenticBucketVolumeConfig": ["agenticBucket", "bucketName", "endpoint"],
                                    "CreateDefaultTemplateInput": ["buildConfig"], "CreateLayerTemplateInput": ["buildConfig"],
                                    "CreateTemplateBuildConfig": ["image"], "TemplateBuildStep": ["type", "args"]},
-            "optionalTeamActions": ["CreateTemplate", "CreateApiKey", "ListApiKeys", "DescribeApiKey", "UpdateApiKey",
-                                    "ResetApiKey", "DeleteApiKey", "ListVolumes", "ListSnapshots"]}
+            "optionalTeamActions": ["CreateTemplate", "ListVolumes", "ListSnapshots"]}
 
 
 if __name__ == "__main__":

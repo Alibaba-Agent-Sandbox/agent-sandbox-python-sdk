@@ -7,21 +7,6 @@
         "type": "string"
       }
     },
-    "ListTeams": {
-      "qos": {
-        "type": "string"
-      },
-      "pageNumber": {
-        "type": "integer",
-        "format": "int32"
-      }
-    },
-    "ListApiKeys": {
-      "pageNumber": {
-        "type": "integer",
-        "format": "int32"
-      }
-    },
     "ListSandboxes": {
       "metadata": {
         "type": "object",
@@ -134,43 +119,9 @@
       },
       "additionalProperties": false
     },
-    "CreateTeamInput": {
-      "properties": {
-        "qos": {
-          "type": "string"
-        }
-      }
-    },
-    "UpdateTeamInput": {
-      "properties": {
-        "qos": {
-          "type": "string"
-        }
-      }
-    },
     "PublicUpdateTemplateInput": {
       "properties": {
         "qos": {
-          "type": "string"
-        }
-      }
-    },
-    "E2BTeam": {
-      "properties": {
-        "qos": {
-          "type": "string"
-        },
-        "lastModifiedTime": {
-          "type": "string"
-        }
-      }
-    },
-    "ApiKey": {
-      "properties": {
-        "teamQos": {
-          "type": "string"
-        },
-        "lastModifiedTime": {
           "type": "string"
         }
       }
@@ -327,61 +278,6 @@
         }
       },
       "additionalProperties": false
-    },
-    "Quota": {
-      "properties": {
-        "memorySize": {
-          "type": "integer",
-          "format": "int64"
-        },
-        "cpu": {
-          "type": "integer",
-          "format": "int32"
-        }
-      }
-    },
-    "QuotaUsage": {
-      "properties": {
-        "memorySize": {
-          "type": "number"
-        },
-        "cpu": {
-          "type": "number",
-          "format": "double"
-        }
-      }
-    },
-    "TeamQuotaInput": {
-      "properties": {
-        "memorySize": {
-          "type": "integer",
-          "format": "int64"
-        },
-        "createSnapshotConcurrency": {
-          "type": "integer",
-          "format": "int32",
-          "nullable": true
-        },
-        "pauseConcurrency": {
-          "type": "integer",
-          "format": "int32",
-          "nullable": true
-        },
-        "createSandboxConcurrency": {
-          "type": "integer",
-          "format": "int32",
-          "nullable": true
-        },
-        "resumeConcurrency": {
-          "type": "integer",
-          "format": "int32",
-          "nullable": true
-        },
-        "cpu": {
-          "type": "integer",
-          "format": "int32"
-        }
-      }
     },
     "CreateVolumeInput": {
       "properties": {
@@ -840,12 +736,6 @@
   },
   "optionalTeamActions": [
     "CreateTemplate",
-    "CreateApiKey",
-    "ListApiKeys",
-    "DescribeApiKey",
-    "UpdateApiKey",
-    "ResetApiKey",
-    "DeleteApiKey",
     "ListVolumes",
     "ListSnapshots"
   ]

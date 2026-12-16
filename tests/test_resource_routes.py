@@ -189,9 +189,7 @@ def test_public_operation_reaches_its_http_route(case, use_async, gateway, monke
     arguments = json.loads(case["arguments"])
     before = len(captures)
     asyncio.run(run_operation(bound, case, arguments, use_async, captures))
-    preflight_action = {"DeleteTemplate": "GetTemplate", "UpdateTemplate": "GetTemplate",
-                        "DeleteApiKey": "DescribeApiKey", "ResetApiKey": "DescribeApiKey",
-                        "UpdateApiKey": "DescribeApiKey"}.get(case["action"])
+    preflight_action = {"DeleteTemplate": "GetTemplate", "UpdateTemplate": "GetTemplate"}.get(case["action"])
     preflight = preflight_action is not None
     assert len(captures) == before + 1 + preflight
     if preflight:
@@ -283,7 +281,7 @@ def test_contract_cases_cover_the_public_cloud_methods_and_instance_bindings(gat
 def test_regional_resources_are_bound_on_the_public_client(gateway):
     client, _, _ = gateway
     annotations = inspect.get_annotations(AgentSandbox)
-    for resource in ("CustomDomain", "ResourceGroup", "Metrics", "ResourceUsage"):
+    for resource in ("CustomDomain", "ResourceUsage"):
         for prefix in ("", "Async"):
             assert hasattr(client, prefix + resource)
             assert prefix + resource in annotations

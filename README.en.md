@@ -21,6 +21,8 @@ python -c "import agent_sandbox_sdk; print(agent_sandbox_sdk.__version__)"
 
 The Git release tag is `v0.0.1-preview`; Python normalizes the installed package version to `0.0.1rc0`. If this environment contains an earlier source build with the same package version, run `python -m pip uninstall agent-sandbox-python-sdk` before installing. To run the repository examples, [get the source for this tag](https://github.com/Alibaba-Agent-Sandbox/agent-sandbox-python-sdk/blob/main/examples/README.md).
 
+The `main` branch exposes `Sandbox`, `Template`, `Snapshot`, `Volume`, `CustomDomain`, and `ResourceUsage`. For the version installed above, see the [`v0.0.1-preview` guide (Chinese)](https://github.com/Alibaba-Agent-Sandbox/agent-sandbox-python-sdk/blob/v0.0.1-preview/docs/README.md).
+
 ## Create a sandbox from a template and run Python
 
 For a first run, follow the [credential setup guide (Chinese)](https://github.com/Alibaba-Agent-Sandbox/agent-sandbox-python-sdk/blob/main/docs/configuration.md) to obtain a Team ID, configure credentials, and make a read-only check. Creating a template from an image with `Template.create` requires RAM credentials; starting an instance from an existing template can use that Team’s API key directly.
