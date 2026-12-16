@@ -20,20 +20,6 @@
       "volume.oss_volume_config.read_only": false
     }
   },
-  "Team": {
-    "payload": {
-      "code": "200",
-      "message": "success",
-      "requestId": "body-request",
-      "team": {"teamID": "t", "teamName": "from-server", "readOnly": false}
-    },
-    "fields": {
-      "api_metadata.request_id": "body-request",
-      "team.team_id": "t",
-      "team.name": "from-server",
-      "team.read_only": false
-    }
-  },
   "Snapshot": {
     "payload": {
       "success": true,
@@ -55,62 +41,6 @@
       "snapshot.resource_group_id": "rg-example",
       "snapshot.resource_tags.0.tag_key": "owner",
       "snapshot.resource_tags.0.tag_value": "sdk"
-    }
-  },
-  "Quota": {
-    "payload": {
-      "code": "200",
-      "message": "success",
-      "requestId": "body-request",
-      "quota": {"tagValue": "t", "cpuCores": 2, "instanceCount": 0}
-    },
-    "fields": {
-      "api_metadata.request_id": "body-request",
-      "quota.tag_value": "t",
-      "quota.cpu": 2,
-      "quota.instance_count": 0
-    }
-  },
-  "ApiKey": {
-    "payload": {
-      "code": "200",
-      "message": "success",
-      "requestId": "body-request",
-      "apiKey": {
-        "apiKeyID": "key",
-        "teamID": "t",
-        "apiKeyName": "from-server",
-        "apiKeyMask": "masked",
-        "vpcBindings": ["vpc-one"]
-      },
-      "ipWhitelist": [{"ipAddress": "192.0.2.7/32"}],
-      "ipBlacklist": []
-    },
-    "fields": {
-      "api_metadata.request_id": "body-request",
-      "api_key.api_key_id": "key",
-      "api_key.name": "from-server",
-      "api_key.api_key_mask": "masked",
-      "api_key.allowed_vpcs": ["vpc-one"],
-      "api_key.ip_whitelist.0.ip_address": "192.0.2.7/32",
-      "api_key.ip_blacklist": []
-    }
-  },
-  "QuotaUsage": {
-    "payload": {
-      "code": "200",
-      "message": "success",
-      "requestId": "body-request",
-      "quota": {"tagValue": "t", "cpuCores": 2, "instanceCount": 0},
-      "usage": {"instanceCount": 1, "cpuCores": 0.5}
-    },
-    "fields": {
-      "api_metadata.request_id": "body-request",
-      "quota.tag_value": "t",
-      "quota.cpu": 2,
-      "quota.instance_count": 0,
-      "usage.instance_count": 1,
-      "usage.cpu": 0.5
     }
   },
   "Acknowledgement": {
@@ -229,33 +159,6 @@
       "template.runtime_config.sandbox_config.generation": 2
     }
   },
-  "ListApiKeys": {
-    "payload": {
-      "code": "200",
-      "message": "success",
-      "requestId": "body-request",
-      "apiKeys": [
-        {
-          "apiKeyID": "key",
-          "teamID": "t",
-          "apiKeyName": "from-server",
-          "apiKeyMask": "masked",
-          "vpcBindings": ["vpc-one"]
-        }
-      ],
-      "pageNumber": 1,
-      "pageSize": 10,
-      "total": 1
-    },
-    "fields": {
-      "api_metadata.request_id": "body-request",
-      "api_keys.0.api_key_id": "key",
-      "api_keys.0.name": "from-server",
-      "api_keys.0.api_key_mask": "masked",
-      "api_keys.0.allowed_vpcs": ["vpc-one"]
-    },
-    "items": "api_keys"
-  },
   "TemplateWrite": {
     "payload": {
       "code": "200",
@@ -267,21 +170,6 @@
       "api_metadata.request_id": "body-request",
       "template.template_id": "tpl"
     }
-  },
-  "ListQuota": {
-    "payload": {
-      "code": "200",
-      "message": "success",
-      "requestId": "body-request",
-      "quotas": [{"tagValue": "t", "cpuCores": 2, "instanceCount": 0}]
-    },
-    "fields": {
-      "api_metadata.request_id": "body-request",
-      "quotas.0.tag_value": "t",
-      "quotas.0.cpu": 2,
-      "quotas.0.instance_count": 0
-    },
-    "items": "quotas"
   },
   "ListSnapshots": {
     "payload": {
@@ -298,24 +186,6 @@
       "snapshots.0.cpu_count": 0.5
     },
     "items": "snapshots"
-  },
-  "ListTeams": {
-    "payload": {
-      "code": "200",
-      "message": "success",
-      "requestId": "body-request",
-      "teams": [{"teamID": "t", "teamName": "from-server", "readOnly": false}],
-      "pageNumber": 1,
-      "pageSize": 10,
-      "total": 1
-    },
-    "fields": {
-      "api_metadata.request_id": "body-request",
-      "teams.0.team_id": "t",
-      "teams.0.name": "from-server",
-      "teams.0.read_only": false
-    },
-    "items": "teams"
   },
   "ListVolumes": {
     "payload": {
@@ -568,68 +438,6 @@
       "code": "200",
       "message": "ok",
       "request_id": "body-request"
-    }
-  },
-  "ChangeResourceGroup": {
-    "payload": {
-      "requestId": "body-request"
-    },
-    "fields": {
-      "request_id": "body-request"
-    }
-  },
-  "GetMetricData": {
-    "payload": {
-      "code": "200",
-      "message": "ok",
-      "requestId": "body-request",
-      "success": true,
-      "httpStatusCode": 200,
-      "metricData": {
-        "period": 60,
-        "time": "2026-12-01T00:00:00Z",
-        "groupBy": [
-          "teamID"
-        ],
-        "startTime": "2026-12-01T00:00:00Z",
-        "endTime": "2026-12-01T00:02:00Z",
-        "results": [
-          {
-            "metricName": "cpuUsedCores",
-            "unit": "Core",
-            "series": [
-              {
-                "dimensions": {
-                  "teamID": "t"
-                },
-                "points": [
-                  {
-                    "timestamp": "2026-12-01T00:00:00Z",
-                    "value": 0.25
-                  }
-                ]
-              }
-            ]
-          }
-        ]
-      }
-    },
-    "fields": {
-      "code": "200",
-      "message": "ok",
-      "request_id": "body-request",
-      "success": true,
-      "http_status_code": 200,
-      "metric_data.period": 60,
-      "metric_data.time": "2026-12-01T00:00:00Z",
-      "metric_data.group_by.0": "teamID",
-      "metric_data.start_time": "2026-12-01T00:00:00Z",
-      "metric_data.end_time": "2026-12-01T00:02:00Z",
-      "metric_data.results.0.metric_name": "cpuUsedCores",
-      "metric_data.results.0.unit": "Core",
-      "metric_data.results.0.series.0.dimensions.teamID": "t",
-      "metric_data.results.0.series.0.points.0.timestamp": "2026-12-01T00:00:00Z",
-      "metric_data.results.0.series.0.points.0.value": 0.25
     }
   },
   "GetResourceUsage": {

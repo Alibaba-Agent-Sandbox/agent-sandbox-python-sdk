@@ -29,6 +29,28 @@ def test_missing_reference_records_not_run_before_cloud(tmp_path, monkeypatch):
     assert row["preflight"]["status"] == "NOT_RUN" and row["modes"] == {}
 
 
+def test_explicit_reference_key_can_match_a_later_page_without_writing():
+    requests = []
+
+    def request(action, **kwargs):
+        requests.append(action)
+        if action == "ListApiKeys":
+            number = int(kwargs["query"]["pageNumber"])
+            row = {"teamID": "fixture", "apiKeyID": str(number), "status": "active"}
+            return 200, {}, {"apiKeys": [row], "pageNumber": number, "pageSize": 1, "total": 2}
+        assert action == "DescribeApiKey"
+        key_id = kwargs["path"]["apiKeyID"]
+        return 200, {}, {"apiKey": {"teamID": "fixture", "apiKeyID": key_id, "status": "active",
+                                    "apiKeyValue": "test-" + key_id}}
+
+    client = probe.AgentSandbox(endpoint="http://127.0.0.1")
+    client._transport = SimpleNamespace(request=request)
+    probe.validate_team(client, "fixture", "test-2")
+    assert requests == ["ListApiKeys", "DescribeApiKey"] * 2
+    with pytest.raises(AssertionError, match="Team key match"):
+        probe.validate_team(client, "fixture", "unrelated")
+
+
 def test_marker_search_compares_only_the_unique_tag_across_pages_and_states():
     marker = {"sdkAcceptance": "unique-value"}
     seen = []

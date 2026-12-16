@@ -18,8 +18,8 @@ def guide_files(repo):
 # Method references share these paths in both languages. Earlier checkouts keep
 # the same methods in control.md (preview-methods.md in Python).
 RESOURCE_PAGES = {
-    "sandbox.md", "template.md", "team.md", "api-key.md", "quota.md", "volume.md",
-    "snapshot.md", "custom-domain.md", "resource-group.md", "metrics.md",
+    "sandbox.md", "template.md", "volume.md",
+    "snapshot.md", "custom-domain.md",
     "resource-usage.md", "commands.md", "pty.md", "files.md", "pagination.md",
 }
 

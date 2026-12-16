@@ -66,9 +66,6 @@ async def eventually(condition, *, timeout=45, delay=2):
 
 
 async def reads(resource, team, result):
-    metrics = receipt(await resolve(resource("Metrics").get_info(
-        team_id=team, metric_names=["cpuUsedCores"], period=60))).metric_data
-    assert metrics.period == 60 and [m.metric_name for m in metrics.results] == ["cpuUsedCores"]
     end = datetime.now(timezone.utc).replace(minute=0, second=0, microsecond=0)
     start_time, end_time = (t.strftime("%Y-%m-%dT%H:%M:%SZ") for t in (end - timedelta(hours=24), end))
     usage = receipt(await resolve(resource("ResourceUsage").get_info(
@@ -83,47 +80,7 @@ async def reads(resource, team, result):
     for alias, expected in (("base", True), ("sdk-" + secrets.token_hex(10), False)):
         assert await resolve(template.alias_exists(alias, team_id=team)) is expected
         assert await resolve(template.exists(alias, team_id=team)) is expected
-    result.update(metric_results=len(metrics.results), usage_groups=len(usage.groups),
-                  available=len(page.items), alias_controls=True)
-
-
-async def group(resource, team, result):
-    target = required("SDK_TEST_RESOURCE_GROUP_ID")
-    teams = resource("Team")
-    name = "sdkrg" + secrets.token_hex(8)
-    assert not await resolve(teams.list(name=name).next_items())
-    created = await resolve(teams.create(name=name, description=name))
-    tid = created.team.team_id
-    assert isinstance(tid, str) and tid and tid != team
-
-    async def detail(*, cleanup=False):
-        response = await resolve(teams.get_info(tid))
-        if not cleanup:
-            receipt(response)
-        assert response.api_metadata.status_code == 200
-        current = response.team
-        assert current.team_id == tid and current.name == current.description == name
-        return current.resource_group_id
-
-    async def moved():
-        return await detail() == target
-
-    async def deleted():
-        return await absent(lambda: teams.get_info(tid), "TeamNotFound") and not await resolve(
-            teams.list(name=name).next_items())
-
-    try:
-        receipt(created)
-        assert await detail() != target
-        receipt(await resolve(resource("ResourceGroup").change(
-            resource_id=tid, resource_type="Team", new_resource_group_id=target)))
-        await eventually(moved)
-        result["moved"] = True
-    finally:
-        await detail(cleanup=True)
-        receipt(await resolve(teams.delete(tid)))
-        await eventually(deleted, timeout=130)
-        result["team_deleted"] = True
+    result.update(usage_groups=len(usage.groups), available=len(page.items), alias_controls=True)
 
 
 async def volume(resource, team, result):
@@ -509,7 +466,7 @@ async def git(resource, team, result):
         result["sandbox_deleted"] = True
 
 
-SUITES = {"reads": reads, "git": git, "build": build, "volume": volume, "group": group, "domain": domain}
+SUITES = {"reads": reads, "git": git, "build": build, "volume": volume, "domain": domain}
 
 
 async def run(mode, suite):
@@ -517,7 +474,7 @@ async def run(mode, suite):
     try:
         is_domain = suite == "domain"
         endpoint = required("SDK_TEST_DOMAIN_ENDPOINT" if is_domain else "SANDBOX_ENDPOINT")
-        team = None if is_domain or suite == "group" else required("SANDBOX_TEAM_ID")
+        team = None if is_domain else required("SANDBOX_TEAM_ID")
         client = AgentSandbox(endpoint=endpoint, request_timeout=30, retries=0,
                               api_key=required("E2B_API_KEY") if team else None, api_key_team_id=team)
 

@@ -299,47 +299,12 @@ def test_layer_update_returns_native_write_receipt(listener, use_async, accepted
 
 
 @pytest.mark.parametrize("use_async", [False, True], ids=["sync", "async"])
-def test_numbered_list_omits_unspecified_page_and_uses_service_cursor(listener, use_async):
-    endpoint, replies, calls = listener
-    client = AgentSandbox(endpoint=endpoint, credential=credential())
-    for resource, field in (("Team", "teams"), ("ApiKey", "apiKeys")):
-        pages = getattr(client, ("Async" if use_async else "") + resource).list(max_results=1)
-        for number in (1, 2):
-            payload = {field: [], "pageNumber": number, "pageSize": 1, "total": 2}
-            replies.append((200, {}, json.dumps(payload).encode()))
-            assert (asyncio.run(pages.next_items()) if use_async else pages.next_items()) == []
-            query = parse_qs(urlsplit(calls[-1][1]).query, keep_blank_values=True)
-            assert query == ({"pageSize": ["1"]} if number == 1 else {"pageSize": ["1"], "pageNumber": ["2"]})
-            assert pages.next_token == ("2" if number == 1 else None)
-            check_signature(calls[-1])
-        assert not pages.has_next
-
-
-@pytest.mark.parametrize("use_async", [False, True], ids=["sync", "async"])
-def test_numbered_lists_forward_tokens_as_page_number(listener, use_async):
-    endpoint, replies, calls = listener
-    client = AgentSandbox(endpoint=endpoint, credential=credential())
-    for resource in ("Team", "ApiKey"):
-        api = getattr(client, ("Async" if use_async else "") + resource)
-        for token in ("01", "+1", " 1 ", "２", "一页", "1.5", "word", ""):
-            replies.append((400, {"x-acs-request-id": "page-error"}, b'{"Code":"InvalidPage"}'))
-            with pytest.raises(CloudApiError) as caught:
-                result = api.list(next_token=token).next_items()
-                if use_async:
-                    asyncio.run(result)
-            assert (caught.value.status_code, caught.value.code, caught.value.request_id) == (400, "InvalidPage", "page-error")
-            assert parse_qs(urlsplit(calls[-1][1]).query, keep_blank_values=True) == {"pageNumber": [token]}
-            check_signature(calls[-1])
-
-
-@pytest.mark.parametrize("use_async", [False, True], ids=["sync", "async"])
 @pytest.mark.parametrize("size, number", [(0, 0), (-2, -3), (101, 10001)])
 def test_signed_list_pagination_limits_are_decided_by_the_service(listener, use_async, size, number):
     endpoint, replies, calls = listener
     client = AgentSandbox(endpoint=endpoint, credential=credential())
     for resource, options in (
-        ("Team", {"page_number": number}), ("ApiKey", {"next_token": str(number)}),
-        ("Template", {"team_id": "t"}), ("Volume", {}), ("Snapshot", {}), ("Quota", {}),
+        ("Template", {"team_id": "t"}), ("Volume", {}), ("Snapshot", {}),
         ("Sandbox", {"team_id": "t", "resource_tags": [{"tag_key": "a", "tag_value": "b"}]}),
         ("CustomDomain", {"page_number": number}),
     ):
@@ -351,7 +316,7 @@ def test_signed_list_pagination_limits_are_decided_by_the_service(listener, use_
                 asyncio.run(result)
         assert (caught.value.status_code, caught.value.request_id) == (400, resource)
         query = parse_qs(urlsplit(calls[-1][1]).query)
-        assert query["pageSize" if resource in ("Team", "ApiKey") else "maxResults"] == [str(size)]
+        assert query["maxResults"] == [str(size)]
         if options.keys() & {"page_number", "next_token"}:
             assert query["pageNumber"] == [str(number)]
             assert "nextToken" not in query
@@ -571,17 +536,17 @@ def test_signed_native_request_preserves_path_body_and_service_error(listener, u
     replies.append((429, {"Retry-After": "5", "x-acs-request-id": "req"}, b'{"code":"Busy"}'))
     transport = Transport(endpoint, credential())
     status, headers, payload = invoke(
-        transport, "UpdateApiKey", path={"apiKeyID": "key/+ ?"}, body={"vpcBindings": None},
+        transport, "UpdateVolume", path={"volumeID": "key/+ ?"}, body={"mountConfig": {"role": None}},
         headers={"x-test": "accepted"}, use_async=use_async,
     )
     assert status == 429 and payload == {"code": "Busy"}
     assert headers["retry-after"] == "5" and headers["x-acs-request-id"] == "req"
     assert len(captures) == 1
     method, path, headers, body = captures[0]
-    assert (method, path) == ("PUT", "/pop/2026-08-20/api-keys/key%2F%2B%20%3F")
-    assert headers["x-acs-action"] == "UpdateApiKey" and headers["x-acs-version"] == "2026-08-20"
+    assert (method, path) == ("PUT", "/pop/2026-08-20/volumes/key%2F%2B%20%3F")
+    assert headers["x-acs-action"] == "UpdateVolume" and headers["x-acs-version"] == "2026-08-20"
     assert headers["x-acs-security-token"] == "test-session-value"
-    assert body == b'{"vpcBindings":null}'
+    assert body == b'{"mountConfig":{"role":null}}'
     check_signature(captures[0])
 
 
@@ -609,9 +574,9 @@ def test_distinct_empty_bodies_and_no_automatic_redirect(listener):
         (200, {}, b"null"),
         (200, {}, b'{"requestId":"completed"}'),
     ])
-    first = invoke(transport, "UpdateApiKey", path={"apiKeyID": "a"})
-    second = invoke(transport, "UpdateApiKey", path={"apiKeyID": "a"}, body={})
-    third = invoke(transport, "DeleteTeam", path={"teamID": "t"})
+    first = invoke(transport, "UpdateVolume", path={"volumeID": "a"})
+    second = invoke(transport, "UpdateVolume", path={"volumeID": "a"}, body={})
+    third = invoke(transport, "DeleteVolume", path={"volumeID": "v"})
     assert first[0] == 307 and first[2] is UNSET
     assert second[2] is None
     assert third[0] == 200 and third[2] == {"requestId": "completed"}
@@ -633,7 +598,7 @@ def test_rejects_ambiguous_or_plaintext_service_endpoint(endpoint):
 def test_additional_headers_cannot_replace_routing_or_authentication(listener, header):
     endpoint, _, captures = listener
     with pytest.raises(ValueError):
-        invoke(Transport(endpoint, credential()), "CreateTeam", headers={header: "fake"})
+        invoke(Transport(endpoint, credential()), "ListSnapshots", headers={header: "fake"})
     assert not captures
 
 
@@ -643,7 +608,7 @@ def test_invalid_endpoint_and_header_diagnostics_do_not_echo_secret(listener):
     assert "secret-value" not in str(exc.value)
     endpoint, _, captures = listener
     with pytest.raises(ValueError) as exc:
-        invoke(Transport(endpoint, object()), "CreateTeam", headers={"x-trace": "secret-value\r\n"})
+        invoke(Transport(endpoint, object()), "ListSnapshots", headers={"x-trace": "secret-value\r\n"})
     assert "secret-value" not in str(exc.value)
     assert not captures
 
@@ -1068,26 +1033,24 @@ def test_template_alias_tags_and_build_reads(listener, async_mode):
 def test_stats_sandbox_plan_on_wire(listener, async_mode):
     origin, replies, calls = listener
     sdk = AgentSandbox(endpoint=origin, credential=credential())
-    metrics = sdk.AsyncMetrics if async_mode else sdk.Metrics
-    usage = sdk.AsyncResourceUsage if async_mode else sdk.ResourceUsage
-    base = {"start_time": "2026-12-01T00:00:00Z", "end_time": "2026-12-01T01:00:00Z"}
-    for resource, required in ((metrics, {"metric_names": ["cpuUsedCores"], "period": 60}),
-                               (usage, {"usage_names": ["vCpuSeconds"], "granularity": "Hour", **base})):
-        for kwargs, expected in (({}, None), ({"sandbox_plan": "eco"}, "eco"), ({"sandbox_plan": "future"}, "future")):
-            replies.append((403, {"X-Acs-Request-Id": "stats-id"}, b'{"code":"Forbidden"}'))
-            with pytest.raises(CloudApiError) as error:
-                result = resource.get_info(**required, **kwargs)
-                if async_mode:
-                    asyncio.run(result)
-            values = parse_qs(urlsplit(calls[-1][1]).query)
-            assert values.get("sandboxPlan") == ([expected] if expected is not None else None)
-            assert "qos" not in values and error.value.request_id == "stats-id"
-        before = len(calls)
-        with pytest.raises(TypeError, match="qos"):
-            result = resource.get_info(**required, qos="std", sandbox_plan="eco")
+    resource = sdk.AsyncResourceUsage if async_mode else sdk.ResourceUsage
+    required = {"usage_names": ["vCpuSeconds"], "granularity": "Hour",
+                "start_time": "2026-12-01T00:00:00Z", "end_time": "2026-12-01T01:00:00Z"}
+    for kwargs, expected in (({}, None), ({"sandbox_plan": "eco"}, "eco"), ({"sandbox_plan": "future"}, "future")):
+        replies.append((403, {"X-Acs-Request-Id": "stats-id"}, b'{"code":"Forbidden"}'))
+        with pytest.raises(CloudApiError) as error:
+            result = resource.get_info(**required, **kwargs)
             if async_mode:
                 asyncio.run(result)
-        assert len(calls) == before
+        values = parse_qs(urlsplit(calls[-1][1]).query)
+        assert values.get("sandboxPlan") == ([expected] if expected is not None else None)
+        assert "qos" not in values and error.value.request_id == "stats-id"
+    before = len(calls)
+    with pytest.raises(TypeError, match="qos"):
+        result = resource.get_info(**required, qos="std", sandbox_plan="eco")
+        if async_mode:
+            asyncio.run(result)
+    assert len(calls) == before
 
 
 @pytest.mark.parametrize("async_mode", [False, True])
@@ -1456,8 +1419,8 @@ def test_gateway_ids_are_one_escaped_segment(listener, async_mode):
 
 @pytest.mark.parametrize("asynchronous", [False, True])
 @pytest.mark.parametrize("resource_name,wire_key", [
-    ("Team", "teams"), ("ApiKey", "apiKeys"), ("Template", "templates"), ("Sandbox", "sandboxes"),
-    ("Quota", "quotas"), ("Volume", "volumes"), ("Snapshot", "snapshots"), ("CustomDomain", "customDomains"),
+    ("Template", "templates"), ("Sandbox", "sandboxes"),
+    ("Volume", "volumes"), ("Snapshot", "snapshots"), ("CustomDomain", "customDomains"),
 ])
 def test_null_next_token_ends_public_page(listener, asynchronous, resource_name, wire_key):
     origin, replies, calls = listener
@@ -1465,10 +1428,8 @@ def test_null_next_token_ends_public_page(listener, asynchronous, resource_name,
                          api_key="local-key", api_key_team_id="t")
     resource = getattr(cloud, ("Async" if asynchronous else "") + resource_name)
     payload = {wire_key: [], "nextToken": None}
-    if resource_name in ("Team", "ApiKey"):
-        payload.update(pageNumber=1, pageSize=10, total=0)
     replies.append((200, {"X-Request-Id": "last-page"}, json.dumps(payload).encode()))
-    options = {} if resource_name in ("Team", "Quota", "CustomDomain") else {"team_id": "t"}
+    options = {} if resource_name == "CustomDomain" else {"team_id": "t"}
     if resource_name == "Sandbox":
         options["resource_tags"] = [{"tag_key": "stage"}]
     pages = resource.list(**options)

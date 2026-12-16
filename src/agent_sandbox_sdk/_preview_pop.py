@@ -3,7 +3,6 @@
 from __future__ import annotations
 
 from dataclasses import replace
-from decimal import Decimal
 from types import MappingProxyType
 
 from . import _models as models
@@ -14,24 +13,16 @@ from ._schema_data import OPERATIONS
 from ._transport import PreviewUnsupportedError
 
 
-_ACTIONS = {
-    "GetTeamQuota": "DescribeQuota", "UpdateTeamQuota": "UpdateQuota", "DeleteTeamQuota": "DeleteQuota",
-}
-_NUMBERED = {"ListTeams", "ListApiKeys"}
-_KEY_WRITES_BY_ID = {"UpdateApiKey", "ResetApiKey", "DeleteApiKey"}
 # These are wire spellings. Only use them for declared properties of the corresponding object.
 _NATIVE_NAMES = {
-    "teamId": "teamID", "apiKeyId": "apiKeyID", "userId": "userID", "groupId": "groupID",
-    "resourceGroupId": "resourceGroupID", "sandboxId": "sandboxID", "qos": "plan", "teamQos": "teamPlan",
+    "teamId": "teamID", "userId": "userID", "groupId": "groupID",
+    "resourceGroupId": "resourceGroupID", "sandboxId": "sandboxID", "qos": "plan",
     "snapshotId": "snapshotID", "volumeId": "volumeID", "sourceSandboxId": "sourceSandboxID",
     "accessPointId": "accessPointID", "agenticSpaceId": "agenticSpaceID", "fileSystemId": "fileSystemID",
     "agenticFsVolumeConfig": "agenticFSVolumeConfig", "juiceFsVolumeConfig": "juiceFSVolumeConfig",
-    "baseUrl": "baseURL", "allowedVpcs": "vpcBindings", "cpu": "cpuCores",
-    "memorySize": "memoryGB", "scalingCpuPerMinute": "scalingCpuCoresPerMinute",
-    "createSandboxConcurrency": "createSandboxWithSnapshotConcurrency",
+    "baseUrl": "baseURL",
 }
-_NAME_FIELDS = {"E2BTeam": "teamName", "ApiKey": "apiKeyName", "E2BVolume": "volumeName",
-                "JuiceFSVolumeConfig": "volumeName"}
+_NAME_FIELDS = {"E2BVolume": "volumeName", "JuiceFSVolumeConfig": "volumeName"}
 
 
 def _private_fields(values, aliases):
@@ -47,20 +38,9 @@ def _storage_input(values, key, aliases):
         values[key] = _private_fields(values[key], aliases)
 
 
-def _numbered_page(values):
-    if "maxResults" in values:
-        values["pageSize"] = values.pop("maxResults")
-    token = values.pop("nextToken", None)
-    if token is not None:
-        if "pageNumber" in values:
-            raise ValueError("supply only one of page_number and next_token")
-        values["pageNumber"] = token
-
-
 def _request_options(action, options):
     if OPERATIONS[action].get("api_version"):
-        return action, options
-    native = _ACTIONS.get(action, action)
+        return options
     supplied_body = options["body"]
     team = options["path"].get("teamId")
     if isinstance(team, str) and not team.strip():
@@ -69,22 +49,8 @@ def _request_options(action, options):
     values = {**options["path"], **options["query"]}
     if supplied_body is not UNSET:
         values.update(supplied_body)
-    if "name" in values:
-        private = next((spelling for resource, spelling in (("Team", "teamName"), ("ApiKey", "apiKeyName"),
-                       ("Volume", "volumeName")) if resource in action), "name")
-        values[private] = values.pop("name")
-    if action.endswith("TeamQuota"):
-        values["tagValue"] = values.pop("teamId")
-        if "memorySize" in values:
-            size = values.pop("memorySize")
-            # -1 GB is the wire sentinel for removing a quota.
-            if size == -1024:
-                raise PreviewUnsupportedError(action, "memory_size=-1024 would be sent as the unlimited marker -1")
-            if size != -1 and size % 1024:
-                raise PreviewUnsupportedError(action, "memory_size must be expressible in whole GB (1024 MB each)")
-            values["memoryGB"] = -1 if size == -1 else size // 1024
-        if "cpu" in values:
-            values["cpu"] = int(values["cpu"])  # the public quota schema enforces whole vCPUs
+    if action in {"CreateVolume", "ListVolumes"} and "name" in values:
+        values["volumeName"] = values.pop("name")
     if action in {"CreateVolume", "UpdateVolume"}:
         mount = {key: values.pop(key) for key in ("role", "vpcConfig") if key in values}
         if mount:
@@ -97,17 +63,11 @@ def _request_options(action, options):
         values["resourceTags"] = [_private_fields(tag, {"tagKey": "key", "tagValue": "value"})
                                   for tag in values["resourceTags"]]
 
-    if action in _NUMBERED:
-        _numbered_page(values)
-    elif "items" in OPERATIONS[action]:
-        if values.get("nextToken", UNSET) is None:
-            del values["nextToken"]
-    if action in _KEY_WRITES_BY_ID or action == "DescribeApiKey":
-        # The service scopes these paths by immutable key ID. Check the returned identity separately.
-        values.pop("teamId", None)
+    if "items" in OPERATIONS[action] and values.get("nextToken", UNSET) is None:
+        del values["nextToken"]
 
     locations = {"path": {}, "query": {}, "body": {}}
-    layout = {wire: location for location, wire, _shape, _required in NATIVE[native]["parameters"].values()}
+    layout = {wire: location for location, wire, _shape, _required in NATIVE[action]["parameters"].values()}
     for key, value in values.items():
         wire = _NATIVE_NAMES.get(key, key)
         if wire not in layout:
@@ -115,38 +75,7 @@ def _request_options(action, options):
         locations[layout[wire]][wire] = value
     if not locations["body"] and supplied_body is UNSET:
         locations["body"] = UNSET
-    return native, {**locations, "headers": options["headers"], "request_timeout": options["request_timeout"]}
-
-
-def _check_key(record, expected_team, expected_id, metadata):
-    if not isinstance(record, dict) or (expected_team is not None and "teamID" in record and record["teamID"] != expected_team):
-        raise CloudResponseContractError("$.apiKey.teamID", metadata)
-    if expected_id is not None and record.get("apiKeyID") != expected_id:
-        raise CloudResponseContractError("$.apiKey.apiKeyID", metadata)
-
-
-def _key_read_options(options):
-    return {"path": {"apiKeyID": options["path"]["apiKeyId"]}, "query": {}, "body": UNSET,
-            "headers": options["headers"], "request_timeout": options["request_timeout"]}
-
-
-def _check_key_read(options, response):
-    metadata, payload = native_payload("DescribeApiKey", response)
-    expected_team = options["path"]["teamId"]
-    record = payload.get("apiKey")
-    _check_key(record, expected_team, options["path"]["apiKeyId"], metadata)
-    if record.get("teamID") != expected_team:
-        raise CloudResponseContractError("$.apiKey.teamID", metadata)
-
-
-def _quota_memory(value, metadata):
-    if value == -1:
-        return -1
-    # In particular, 1.5 GB of usage is 1536 MB. Never silently round a fractional result.
-    mb = Decimal(str(value)) * 1024
-    if not mb.is_finite():
-        raise CloudResponseContractError("$.memoryGB", metadata)
-    return int(mb) if mb == mb.to_integral_value() else float(mb)
+    return {**locations, "headers": options["headers"], "request_timeout": options["request_timeout"]}
 
 
 def _response_fields(value, shape, metadata):
@@ -172,10 +101,7 @@ def _response_fields(value, shape, metadata):
             source = value.get("mountConfig", {})
         if not isinstance(source, dict) or alias not in source:
             continue
-        field = source[alias]
-        if entity in ("Quota", "QuotaUsage") and key == "memorySize" and field is not None:
-            field = _quota_memory(field, metadata)
-        result[key] = _response_fields(field, child, metadata)
+        result[key] = _response_fields(source[alias], child, metadata)
     for identity in identity_fields:
         identifier = result.get(identity)
         if not isinstance(identifier, str) or not identifier.strip():
@@ -183,22 +109,15 @@ def _response_fields(value, shape, metadata):
     return result
 
 
-def _guard_scope(action, options, payload, metadata):
+def _guard_scope(options, payload, metadata):
     path = options["path"]
-    if "ApiKey" in action:
-        if action == "ListApiKeys":
-            for key in payload.get("apiKeys", []):
-                _check_key(key, path.get("teamId"), None, metadata)
-        elif action != "DeleteApiKey":
-            _check_key(payload.get("apiKey"), path.get("teamId"), path.get("apiKeyId"), metadata)
     if "teamId" not in path:
         return
-    for name in ("team", "volume", "snapshot", "quota"):
+    for name in ("volume", "snapshot"):
         record = payload.get(name)
         if isinstance(record, dict):
-            team_key = "tagValue" if name == "quota" else "teamID"
-            if team_key in record and record[team_key] != path["teamId"]:
-                raise CloudResponseContractError(f"$.{name}.{team_key}", metadata)
+            if "teamID" in record and record["teamID"] != path["teamId"]:
+                raise CloudResponseContractError(f"$.{name}.teamID", metadata)
             for identifier in ("volumeId", "snapshotId"):
                 old_id = _NATIVE_NAMES[identifier]
                 if identifier in path and old_id in record and record[old_id] != path[identifier]:
@@ -209,48 +128,28 @@ def _guard_scope(action, options, payload, metadata):
                 raise CloudResponseContractError(f"$.{name}[].teamID", metadata)
 
 
-def _finish(action, options, native, response):
-    metadata, payload = native_payload(native, response)
+def _finish(action, options, response):
+    metadata, payload = native_payload(action, response)
     response_type, shape = next(iter(OPERATIONS[action]["responses"].values()))
     if OPERATIONS[action].get("api_version"):
         return _typed(getattr(models, response_type), payload, metadata, top_level=True)
-    _guard_scope(action, options, payload, metadata)
+    _guard_scope(options, payload, metadata)
     data = _response_fields(payload, shape, metadata)
-    if "apiKey" in data:
-        # Some older gateways put the verified key's network rules on its envelope.
-        for name in ("ipWhitelist", "ipBlacklist"):
-            if name not in data["apiKey"] and name in payload:
-                data["apiKey"][name] = payload[name]
-    receipt = {key: payload[key] for key in ("success", "httpStatusCode", "ipWhitelist", "ipBlacklist") if key in payload}
+    receipt = {key: payload[key] for key in ("success", "httpStatusCode") if key in payload}
     if receipt:
         metadata = replace(metadata, envelope_fields=MappingProxyType(receipt))
-    if action in _NUMBERED:
-        counters = {key: payload.get(key) for key in ("pageNumber", "pageSize", "total")}
-        number, size, total = counters.values()
-        if (not all(type(x) is int for x in (number, size, total))
-                or number <= 0 or size <= 0 or total < 0):
-            raise CloudResponseContractError("$.pagination", metadata)
-        metadata = replace(metadata, envelope_fields=MappingProxyType({**receipt, **counters}))
-        data["maxResults"] = size
-        data.pop("nextToken", None)
-        if number * size < total:
-            data["nextToken"] = str(number + 1)
     return preview_model(getattr(models, response_type), data, metadata)
 
 
 def call(cls, action, options):
     transport = cls._client._transport
-    native, request = _request_options(action, options)
-    if action in _KEY_WRITES_BY_ID and "teamId" in options["path"]:
-        _check_key_read(options, transport.request("DescribeApiKey", **_key_read_options(options)))
-    response = transport.request(native, **request)
-    return _finish(action, options, native, response)
+    request = _request_options(action, options)
+    response = transport.request(action, **request)
+    return _finish(action, options, response)
 
 
 async def call_async(cls, action, options):
     transport = cls._client._transport
-    native, request = _request_options(action, options)
-    if action in _KEY_WRITES_BY_ID and "teamId" in options["path"]:
-        _check_key_read(options, await transport.request_async("DescribeApiKey", **_key_read_options(options)))
-    response = await transport.request_async(native, **request)
-    return _finish(action, options, native, response)
+    request = _request_options(action, options)
+    response = await transport.request_async(action, **request)
+    return _finish(action, options, response)

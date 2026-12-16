@@ -24,7 +24,7 @@ REGIONAL_ACTIONS = {op["operationId"] for methods in REGIONAL["paths"].values() 
 SPEC = json.loads(SPEC_PATH.read_text(encoding="utf-8"))
 GATEWAY = json.loads((ROOT / "specs/team-gateway-extensions.json").read_bytes())
 COMPONENTS = {**SPEC["components"], "schemas": {**GATEWAY["schemas"], **SPEC["components"]["schemas"], **REGIONAL["schemas"]}}
-OMITTED_RESOURCES = {"TemplateCache", "WarmPool"}
+OMITTED_RESOURCES = {"TemplateCache", "WarmPool", "Team", "ApiKey", "Quota", "ResourceTag", "ResourceGroup", "Metric", "Metrics"}
 PREVIEW_EXCLUDED_RESOURCES = {"CustomDomain"} | OMITTED_RESOURCES
 
 
@@ -79,8 +79,6 @@ def test_public_signature_wire_bindings_and_requiredness(path, verb, operation, 
         for wire in branch.get("properties", {}):
             always_required = all(wire in b.get("required", []) for b in branches)
             expected[python_name(wire)] = ("body", wire, always_required)
-    if action in ("ListTeams", "ListApiKeys"):
-        expected["page_number"] = ("query", "pageNumber", False)
     if action == "ListSandboxes":
         expected["metadata"] = ("query", "metadata", False)
         expected["order"] = ("query", "order", False)
@@ -92,8 +90,7 @@ def test_public_signature_wire_bindings_and_requiredness(path, verb, operation, 
     if action == "CreateTemplate":
         expected["build_config"] = ("body", "buildConfig", False)
         expected.pop("qos")
-    if action in {"CreateTemplate", "CreateApiKey", "ListApiKeys", "DescribeApiKey", "UpdateApiKey", "ResetApiKey",
-                  "DeleteApiKey", "ListVolumes", "ListSnapshots"}:
+    if action in {"CreateTemplate", "ListVolumes", "ListSnapshots"}:
         expected["team_id"] = ("path", "teamId", False)
     # These fields exist only in the supplied future contract. Preview has a
     # separate append operation and no PUT of the full list of existing mounts.
@@ -136,7 +133,8 @@ def test_release_projection_omits_out_of_scope_resource_definitions():
         for verb, operation in path.items():
             if verb != "parameters":
                 assert OMITTED_RESOURCES.isdisjoint(operation["tags"])
-    assert not any(family in name for name in contract["components"]["schemas"] for family in OMITTED_RESOURCES)
+    assert not any(resource in name for name in contract["components"]["schemas"] for resource in OMITTED_RESOURCES)
+    assert "Tag" in contract["components"]["schemas"]
 
 
 def test_regional_operations_use_their_own_contract_and_bindings():
@@ -147,7 +145,10 @@ def test_regional_operations_use_their_own_contract_and_bindings():
     assert excluded_actions.issuperset({
         "CreateCustomDomain", "ListCustomDomains", "GetCustomDomain", "UpdateCustomDomain", "DeleteCustomDomain",
     })
-    assert set(NATIVE_OPERATIONS).isdisjoint(excluded_actions)
+    internal_reads = {"ListTeams", "GetTeam", "ListApiKeys", "DescribeApiKey"}
+    assert set(NATIVE_OPERATIONS).difference(OPERATIONS) == internal_reads
+    assert all(NATIVE_OPERATIONS[action]["method"] == "GET" for action in internal_reads)
+    assert set(NATIVE_OPERATIONS).isdisjoint(excluded_actions - internal_reads)
     assert (set(OPERATIONS) - REGIONAL_ACTIONS).isdisjoint(hidden | excluded_actions)
     regional_template_routes = {"TemplateExists", "TemplateAliasExists", "GetTemplateTags", "GetTemplateBuildStatus",
                                 "AssignTemplateTags", "RemoveTemplateTags"}
@@ -159,11 +160,15 @@ def test_regional_operations_use_their_own_contract_and_bindings():
     stub = files("agent_sandbox_sdk").joinpath("client.pyi").read_text(encoding="utf-8")
     typed_resources = set(re.findall(r"^    (\w+): type\[", stub, re.MULTILINE))
     assert typed_resources == {name for name, value in vars(client).items() if isinstance(value, type)}
-    for name in OMITTED_RESOURCES | {"Metric", "ResourceTag"}:
+    scoped = client.with_options(request_timeout=5)
+    for name in OMITTED_RESOURCES | {"APIKey"}:
         for prefix in ("", "Async"):
             assert not hasattr(client, prefix + name)
+            assert not hasattr(scoped, prefix + name)
             assert prefix + name not in annotations
-    assert not any(family in name for name in dir(models) for family in OMITTED_RESOURCES)
+    assert not any(name.startswith(tuple(OMITTED_RESOURCES - {"ResourceTag"})) for name in dir(models))
+    assert models.ResourceTagOptions and models.ResourceTagInfo
+    assert callable(client.Sandbox.get_metrics) and callable(client.AsyncSandbox.get_metrics)
 
 
 def test_oauth_provider_inputs_match_the_gateway():

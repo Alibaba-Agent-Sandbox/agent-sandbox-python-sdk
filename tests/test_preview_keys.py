@@ -1,4 +1,4 @@
-"""Team-key selection calls the bound public POP resources and validates their responses."""
+"""Team-key selection calls the private signed POP reads and validates their responses."""
 
 import asyncio
 from collections import deque
@@ -75,7 +75,7 @@ def test_scoped_key_uses_all_pages_then_validates_detail(direction):
     assert [(mode, action) for mode, action, _ in calls] == [
         (direction, "ListApiKeys"), (direction, "ListApiKeys"), (direction, "DescribeApiKey")]
     assert calls[0][2]["query"] == {"teamID": "team", "status": "active", "pageNumber": 1, "pageSize": 100}
-    assert calls[1][2]["query"]["pageNumber"] == "2"
+    assert calls[1][2]["query"]["pageNumber"] == 2
     assert calls[2][2]["path"] == {"apiKeyID": "one"}
     assert value not in repr(calls)
 
@@ -152,23 +152,32 @@ def test_example_with_empty_key_looks_up_team_keys(monkeypatch):
     example = run_path(str(Path(__file__).resolve().parents[1] / "examples" / "_config.py"))
     client = example["client_for_team"]("team", endpoint="http://127.0.0.1")
     empty_team, calls = sdk(page())
-    client.ApiKey = empty_team.ApiKey
+    client._transport = empty_team._transport
 
     with pytest.raises(PreviewTeamKeyError, match="No active Team API key"):
         client.Sandbox.list(team_id="team").next_items()
     assert [action for _, action, _ in calls] == ["ListApiKeys"]
 
 
-def test_lifecycle_example_stops_on_another_teams_create_receipt(monkeypatch):
-    example = Path(__file__).resolve().parents[1] / "examples" / "team_key_lifecycle.py"
-    run = run_path(str(example))["run"]
-    client, calls = sdk(detail(teamID="other", apiKeyName="example"))
-    monkeypatch.setitem(run.__globals__, "AgentSandbox", lambda **kwargs: client)
+@pytest.mark.parametrize("direction", ["sync", "async"])
+def test_private_team_lookup_preserves_identity_and_rejects_foreign_detail(direction):
+    item = {"teamID": "chosen", "teamName": "reports"}
+    client, calls = sdk({"teams": [item], "pageNumber": 2, "pageSize": 100, "total": 101},
+                        {"team": item}, {"team": {"teamID": "other"}, "requestId": "foreign"})
+    keys = PreviewTeamKeys(client)
+    page = keys.list_teams(page_number=2) if direction == "sync" else asyncio.run(keys.list_teams_async(page_number=2))
+    assert page["teams"] == [item]
 
-    with pytest.raises(CloudResponseContractError) as error:
-        run("http://127.0.0.1", "team", "example")
-    assert error.value.field_path == "$.apiKey.teamID"
-    assert [action for _, action, _ in calls] == ["CreateApiKey"]
+    def lookup():
+        return keys.team("chosen") if direction == "sync" else asyncio.run(keys.team_async("chosen"))
+
+    assert lookup() == item
+    with pytest.raises(CloudResponseContractError) as caught:
+        lookup()
+    assert caught.value.request_id == "foreign"
+    assert [action for _, action, _ in calls] == ["ListTeams", "GetTeam", "GetTeam"]
+    assert calls[0][2]["query"]["pageNumber"] == 2
+    assert calls[1][2]["path"] == {"teamID": "chosen"}
 
 
 @pytest.mark.parametrize("direction", ["sync", "async"])

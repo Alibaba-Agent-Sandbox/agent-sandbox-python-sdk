@@ -31,6 +31,32 @@ def test_inventory_distinguishes_an_unsupported_method_from_an_absent_resource(e
 
 
 @pytest.mark.parametrize("mode", ["sync", "async"])
+def test_read_only_probe_uses_private_team_discovery_only_without_a_team_id(monkeypatch, mode):
+    calls = []
+    transport_reads = []
+
+    def request(action, **kwargs):
+        transport_reads.append(action)
+        return 200, {}, {"teams": [{"teamID": "detected"}], "pageNumber": 1, "pageSize": 100, "total": 1}
+
+    async def request_async(action, **kwargs):
+        return request(action, **kwargs)
+
+    async def register(method, **kwargs):
+        calls.append((method, kwargs["team_id"]))
+
+    client = probe.AgentSandbox(endpoint="http://127.0.0.1")
+    client._transport = SimpleNamespace(request=request, request_async=request_async)
+    checks = SimpleNamespace(call=register, client=client, direction=mode)
+    for team in ("chosen", "detected"):
+        monkeypatch.setenv("SDK_ACCEPTANCE_READ_TEAM_ID", "chosen" if team == "chosen" else "")
+        asyncio.run(probe.reads(checks))
+        assert calls == [(f"{name}.list", team) for name in ("Volume", "Template", "Snapshot", "Sandbox")]
+        assert transport_reads == ([] if team == "chosen" else ["ListTeams"])
+        calls.clear()
+
+
+@pytest.mark.parametrize("mode", ["sync", "async"])
 @pytest.mark.parametrize("case", ["found", "exhausted", "bad-status", "delete-check"])
 def test_read_template_sample_follows_empty_pages_only_for_positive_reads(monkeypatch, mode, case):
     from agent_sandbox_sdk._pagination import AsyncCloudPaginator, CloudPaginator
@@ -85,39 +111,6 @@ def test_read_template_sample_follows_empty_pages_only_for_positive_reads(monkey
             ("Template.list", "EMPTY_PAGE"), ("Template.list", "PASS"), ("Template.get_info", "PASS")]
     if case == "bad-status":
         assert rows[0]["http"] == 503
-
-
-@pytest.mark.parametrize("case", ["active-despite-empty-list", "list-lags", "listed-after-detail-404"])
-def test_confirm_team_deleted_requires_independent_detail_and_filtered_list(monkeypatch, case):
-    methods = []
-    active = SimpleNamespace(team=SimpleNamespace(team_id="owned", name="run", status="active"))
-
-    async def no_wait(_):
-        pass
-
-    async def call(method, **args):
-        methods.append(method)
-        if method == "Team.get_info":
-            assert args["team_id"] == "owned" and args["want_missing"]
-            calls.absent = case != "active-despite-empty-list"
-            return None if calls.absent else active
-        assert method == "Team.list" and args["name"] == "run"
-        if case == "listed-after-detail-404" or (case == "list-lags" and methods.count("Team.list") == 1):
-            return [active.team]
-        return []
-
-    monkeypatch.setattr(probe.asyncio, "sleep", no_wait)
-    calls = SimpleNamespace(call=call)
-    if case == "list-lags":
-        asyncio.run(probe.confirm_team_deleted(calls, "owned", "run"))
-        assert methods == ["Team.get_info", "Team.list", "Team.list"]
-    elif case == "active-despite-empty-list":
-        with pytest.raises(RuntimeError, match="unconfirmed by ID"):
-            asyncio.run(probe.confirm_team_deleted(calls, "owned", "run"))
-        assert "Team.list" not in methods
-    else:
-        with pytest.raises(RuntimeError, match="unconfirmed by filtered list"):
-            asyncio.run(probe.confirm_team_deleted(calls, "owned", "run"))
 
 
 @pytest.mark.parametrize(("case", "error", "message", "removed"), [
@@ -204,9 +197,8 @@ def test_snapshot_restore_requires_preserved_bytes_and_releases_only_its_copy(ca
 
     active["source"] = {"owner": "caller"}
     sandbox = SimpleNamespace(create=create, get_info=detail, list=listing, kill=kill)
-    teams = SimpleNamespace(get_info=lambda team: SimpleNamespace(team=SimpleNamespace(name="my-team")))
     report = io.StringIO()
-    calls = probe.Calls(SimpleNamespace(Team=teams, Sandbox=sandbox), "sync", report)
+    calls = probe.Calls(SimpleNamespace(Sandbox=sandbox), "sync", report)
     workflow = probe.verify_restored_file(calls, "team", "source", selector, "/tmp/file", b"file\x00")
     if case == "key-lookup":
         with pytest.raises(probe.CloudApiError) as caught:

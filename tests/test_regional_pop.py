@@ -46,7 +46,7 @@ def test_deployed_domain_pagination_and_embedded_refusal(asynchronous):
     assert (caught.value.status_code, caught.value.code, caught.value.request_id) == (200, "Denied", "failure-3")
 
 
-@pytest.mark.parametrize("action", ["ListCustomDomains", "GetMetricData", "GetResourceUsage"])
+@pytest.mark.parametrize("action", ["ListCustomDomains", "GetResourceUsage"])
 @pytest.mark.parametrize("failure", [{"code": "AccessDenied"}, {"success": False}, {"httpStatusCode": 403}])
 def test_each_documented_refusal_signal_retains_http_status(action, failure):
     class Refusal:
@@ -58,7 +58,6 @@ def test_each_documented_refusal_signal_retains_http_status(action, failure):
     client._transport = Refusal()
     calls = {
         "ListCustomDomains": lambda: client.CustomDomain.list().next_items(),
-        "GetMetricData": lambda: client.Metrics.get_info(metric_names=["cpuUsedCores"], period=60),
         "GetResourceUsage": lambda: client.ResourceUsage.get_info(
             usage_names=["activeVCPU"], granularity="Hour",
             start_time="2026-12-11T00:00:00Z", end_time="2026-12-11T01:00:00Z",

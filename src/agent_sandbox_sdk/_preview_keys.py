@@ -5,7 +5,10 @@ from __future__ import annotations
 import re
 from datetime import datetime, timezone
 
+import httpx
+
 from ._common import UNSET
+from ._control import CloudApiError, CloudResponseContractError, native_payload
 
 
 _EXPIRY = re.compile(
@@ -19,18 +22,18 @@ class PreviewTeamKeyError(ValueError):
 
 
 def _usable(key, team_id: str) -> bool:
-    if key is None or key is UNSET or key.team_id != team_id:
+    if key.get("teamID") != team_id:
         raise PreviewTeamKeyError("POP did not confirm the requested Team for this API key")
-    if not isinstance(key.api_key_id, str) or not key.api_key_id:
+    if not isinstance(key.get("apiKeyID"), str) or not key.get("apiKeyID"):
         raise PreviewTeamKeyError("POP did not return a Team API key ID")
-    if key.status not in ("active", "inactive"):
+    if key.get("status") not in ("active", "inactive"):
         raise PreviewTeamKeyError("POP did not confirm whether the Team API key is active")
-    if key.status == "inactive":
+    if key.get("status") == "inactive":
         return False
-    if key.expire_time is UNSET or key.expire_time == "":
+    if "expireTime" not in key or key["expireTime"] == "":
         return True
     try:
-        match = _EXPIRY.fullmatch(key.expire_time) if isinstance(key.expire_time, str) else None
+        match = _EXPIRY.fullmatch(key["expireTime"]) if isinstance(key["expireTime"], str) else None
         if match is None:
             raise ValueError
         date, clock, fraction, offset = match.groups()
@@ -53,29 +56,30 @@ class _Candidates:
         self.page_number = 0
         self.total = None
 
-    def add(self, items, result):
+    def add(self, page):
         self.page_number += 1
-        envelope = result.api_metadata.envelope_fields
-        number, total = envelope.get("pageNumber"), envelope.get("total")
-        if (type(number) is not int or number != self.page_number or type(total) is not int
+        items = page["apiKeys"]
+        number, total = page["pageNumber"], page["total"]
+        if (number != self.page_number
                 or self.total is not None and self.total != total or len(self.ids) + len(items) > total):
             raise PreviewTeamKeyError("The Team API key list changed or skipped a page; repeat the lookup")
         self.total = total
         for key in items:
             usable = _usable(key, self.team_id)
-            if key.api_key_id in self.ids:
+            if key["apiKeyID"] in self.ids:
                 raise PreviewTeamKeyError("POP returned a repeated Team API key ID; repeat the lookup")
-            self.ids.add(key.api_key_id)
+            self.ids.add(key["apiKeyID"])
             if usable:
                 if self.selected is not None:
                     raise PreviewTeamKeyError("Multiple active Team API keys are available; pass api_key explicitly")
-                self.selected = key.api_key_id
+                self.selected = key["apiKeyID"]
+        return number * page["pageSize"] < total
 
     def result(self):
         if len(self.ids) != self.total:
             raise PreviewTeamKeyError("POP did not return the complete Team API key list")
         if self.selected is None:
-            raise PreviewTeamKeyError("No active Team API key is available; supply an existing api_key or call ApiKey.create explicitly")
+            raise PreviewTeamKeyError("No active Team API key is available; supply an existing api_key for this Team")
         return self.selected
 
 
@@ -85,43 +89,109 @@ def _plaintext(value, mask) -> bool:
             and "*" not in value and value != mask)
 
 
+def _checked_read(action, response, team_id=None, key_id=None):
+    metadata, payload = native_payload(action, response)
+    if action == "GetTeam":
+        team = payload.get("team")
+        if not team or team.get("teamID") != team_id:
+            raise CloudResponseContractError("$.team.teamID", metadata)
+        return team
+    if action == "DescribeApiKey":
+        key = payload.get("apiKey")
+        if not key or key.get("teamID") != team_id:
+            raise CloudResponseContractError("$.apiKey.teamID", metadata)
+        if key.get("apiKeyID") != key_id:
+            raise CloudResponseContractError("$.apiKey.apiKeyID", metadata)
+        return key
+
+    for field, minimum in (("pageNumber", 1), ("pageSize", 1), ("total", 0)):
+        if type(payload.get(field)) is not int or payload[field] < minimum:
+            raise CloudResponseContractError(f"$.{field}", metadata)
+    items = "teams" if action == "ListTeams" else "apiKeys"
+    if not isinstance(payload.get(items), list):
+        raise CloudResponseContractError(f"$.{items}", metadata)
+    if action == "ListApiKeys" and any(k.get("teamID") != team_id for k in payload[items]):
+        raise CloudResponseContractError("$.apiKey.teamID", metadata)
+    return payload
+
+
 class PreviewTeamKeys:
+    """Private RAM-signed reads. An explicit Team ID needs no Team listing permission."""
+
     def __init__(self, client):
         self._client = client
 
+    def _options(self, *, path=None, query=None, request_timeout=None):
+        timeout, headers = self._client._options(request_timeout, None)
+        return dict(path=path or {}, query=query or {}, body=UNSET, headers=headers, request_timeout=timeout)
+
+    def _read(self, action, **kwargs):
+        try:
+            return self._client._transport.request(action, **self._options(**kwargs))
+        except httpx.TransportError as error:
+            raise CloudApiError(message="Cloud request transport failed", cause=error) from None
+
+    async def _read_async(self, action, **kwargs):
+        try:
+            return await self._client._transport.request_async(action, **self._options(**kwargs))
+        except httpx.TransportError as error:
+            raise CloudApiError(message="Cloud request transport failed", cause=error) from None
+
+    def list_teams(self, *, page_number=1):
+        response = self._read("ListTeams", query={"pageNumber": page_number, "pageSize": 100})
+        return _checked_read("ListTeams", response)
+
+    async def list_teams_async(self, *, page_number=1):
+        response = await self._read_async("ListTeams", query={"pageNumber": page_number, "pageSize": 100})
+        return _checked_read("ListTeams", response)
+
+    def team(self, team_id):
+        response = self._read("GetTeam", path={"teamID": team_id})
+        return _checked_read("GetTeam", response, team_id)
+
+    async def team_async(self, team_id):
+        response = await self._read_async("GetTeam", path={"teamID": team_id})
+        return _checked_read("GetTeam", response, team_id)
+
     @staticmethod
-    def _value(response, team_id, expected_id):
-        key = response.api_key
-        if not _usable(key, team_id) or key.api_key_id != expected_id:
+    def _query(team_id, page_number):
+        if not isinstance(team_id, str) or not team_id.strip():
+            raise ValueError("team_id is required to resolve a preview API key")
+        return {"teamID": team_id, "status": "active", "pageNumber": page_number, "pageSize": 100}
+
+    def list_keys(self, team_id, *, page_number=1, request_timeout=None):
+        response = self._read("ListApiKeys", query=self._query(team_id, page_number), request_timeout=request_timeout)
+        return _checked_read("ListApiKeys", response, team_id)
+
+    def describe_key(self, team_id, key_id, *, request_timeout=None):
+        response = self._read("DescribeApiKey", path={"apiKeyID": key_id}, request_timeout=request_timeout)
+        return _checked_read("DescribeApiKey", response, team_id, key_id)
+
+    @staticmethod
+    def _value(key, team_id):
+        if not _usable(key, team_id):
             raise PreviewTeamKeyError("POP did not confirm the selected Team API key identity and validity")
-        if not _plaintext(key.api_key_value, key.api_key_mask):
+        value = key.get("apiKeyValue")
+        if not _plaintext(value, key.get("apiKeyMask")):
             raise PreviewTeamKeyError("POP did not return a usable plaintext API key; pass api_key explicitly")
-        return key.api_key_value
+        return value
 
     def get(self, team_id: str, *, request_timeout=None) -> str:
-        if not isinstance(team_id, str) or not team_id.strip():
-            raise ValueError("team_id is required to resolve a preview API key")
-        keys = self._client.ApiKey
-        pages = keys.list(team_id=team_id, status="active", page_number=1, max_results=100,
-                          request_timeout=request_timeout)
         candidates = _Candidates(team_id)
-        while pages.has_next:
-            items = pages.next_items()
-            candidates.add(items, pages.last_result)
-        selected = candidates.result()
-        response = keys.get_info(selected, team_id=team_id, request_timeout=request_timeout)
-        return self._value(response, team_id, selected)
+        while True:
+            page = self.list_keys(team_id, page_number=candidates.page_number + 1, request_timeout=request_timeout)
+            if not candidates.add(page):
+                break
+        key = self.describe_key(team_id, candidates.result(), request_timeout=request_timeout)
+        return self._value(key, team_id)
 
     async def get_async(self, team_id: str, *, request_timeout=None) -> str:
-        if not isinstance(team_id, str) or not team_id.strip():
-            raise ValueError("team_id is required to resolve a preview API key")
-        keys = self._client.AsyncApiKey
-        pages = keys.list(team_id=team_id, status="active", page_number=1, max_results=100,
-                          request_timeout=request_timeout)
         candidates = _Candidates(team_id)
-        while pages.has_next:
-            items = await pages.next_items()
-            candidates.add(items, pages.last_result)
+        while True:
+            query = self._query(team_id, candidates.page_number + 1)
+            response = await self._read_async("ListApiKeys", query=query, request_timeout=request_timeout)
+            if not candidates.add(_checked_read("ListApiKeys", response, team_id)):
+                break
         selected = candidates.result()
-        response = await keys.get_info(selected, team_id=team_id, request_timeout=request_timeout)
-        return self._value(response, team_id, selected)
+        response = await self._read_async("DescribeApiKey", path={"apiKeyID": selected}, request_timeout=request_timeout)
+        return self._value(_checked_read("DescribeApiKey", response, team_id, selected), team_id)

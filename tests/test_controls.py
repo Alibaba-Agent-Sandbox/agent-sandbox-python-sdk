@@ -6,7 +6,7 @@ import inspect
 import httpx
 import pytest
 
-from agent_sandbox_sdk import AgentSandbox, PreviewUnsupportedError, models
+from agent_sandbox_sdk import AgentSandbox, models
 from agent_sandbox_sdk._common import UNSET
 from agent_sandbox_sdk._control import CloudApiError, CloudResponseContractError
 from agent_sandbox_sdk._pagination import PaginationContractError
@@ -66,36 +66,15 @@ def test_created_resource_requires_a_usable_identity(resource, member, identity,
         assert type(error.value) is CloudApiError
 
 
-@pytest.mark.parametrize("status", [200, 201])
-def test_create_team_accepts_the_same_receipt_and_preserves_business_errors(status):
-    payload = {"code": "200", "team": {"teamID": "t", "teamName": "example"}}
-    client, transport = client_with((status, {}, payload), (status, {}, {**payload, "code": "AccessDenied"}))
-    result = client.Team.create(name="example")
-    assert (result.api_metadata.status_code, result.team.team_id) == (status, "t")
-    with pytest.raises(CloudApiError) as caught:
-        client.Team.create(name="example")
-    assert caught.value.code == "AccessDenied"
-    assert len(transport.calls) == 2
-
-
-def test_team_and_template_use_service_field_names_and_nesting():
-    client, transport = client_with(ok({"code": "200", "team": {"teamName": "sales", "teamID": "id"}}))
-    result = client.Team.create(name="sales")
-    action, request = transport.calls[0]
-    assert (action, request["body"]) == ("CreateTeam", {"teamName": "sales"})
-    assert request["path"] == request["query"] == {}
-    assert isinstance(result.team, models.TeamInfo)
-    assert result.team.name == "sales" and result.team.team_id == "id"
-    assert result.team.description is UNSET
-    with pytest.raises(TypeError):
-        client.Team.create(team_name="sales")
+def test_resource_methods_enforce_their_python_signatures():
+    client, transport = client_with()
     with pytest.raises(TypeError):
         client.Sandbox.create(template="base", team_id="id")
     with pytest.raises(TypeError):
-        client.Team.list(limit=3)
+        client.Snapshot.list(limit=3)
     with pytest.raises(TypeError):
         client.Snapshot.delete("snapshot")
-    assert len(transport.calls) == 1
+    assert not transport.calls
 
 
 def test_nested_properties_maps_and_false_values_use_their_real_wire_contract():
@@ -107,21 +86,6 @@ def test_nested_properties_maps_and_false_values_use_their_real_wire_contract():
     }
     with pytest.raises(TypeError, match="bucket_name"):
         client.Volume.create("report", team_id="t", oss_volume_config={"bucketName": "bucket"})
-
-
-def test_api_key_omission_null_and_explicit_clear_are_distinct():
-    record = {"apiKey": {"apiKeyID": "key", "teamID": "t"}}
-    client, transport = client_with(*(ok(record) for _ in range(8)))
-    client.ApiKey.update("key", team_id="t")
-    client.ApiKey.update("key", team_id="t", allowed_vpcs=None)
-    client.ApiKey.update("key", team_id="t", allowed_vpcs=[])
-    client.ApiKey.update("key", team_id="t", ip_whitelist=[], ip_blacklist=[], allowed_vpcs=[])
-    assert [req["body"] for action, req in transport.calls if action == "UpdateApiKey"] == [
-        UNSET, {"vpcBindings": None}, {"vpcBindings": []}, {"ipWhitelist": [], "ipBlacklist": [], "vpcBindings": []},
-    ]
-    with pytest.raises(ValueError):
-        client.ApiKey.update("key", team_id="t", name=None)
-    assert len(transport.calls) == 8
 
 
 def test_sandbox_source_and_update_contracts_are_checked_before_io():
@@ -139,7 +103,7 @@ def test_sandbox_source_and_update_contracts_are_checked_before_io():
 
 def test_results_preserve_success_receipt_and_real_request_id():
     client, _ = client_with((200, {}, {"code": "200", "message": "success", "requestId": "delete-result"}))
-    receipt = client.Team.delete("t")
+    receipt = client.Volume.delete("vol", team_id="t")
     assert isinstance(receipt, models.OperationSuccessResult)
     assert receipt.api_metadata.status_code == 200 and receipt.request_id == "delete-result"
     assert receipt == {"code": "200", "message": "success", "request_id": "delete-result"}
@@ -150,24 +114,14 @@ def test_disabled_or_nonsuccessful_business_response_prevents_success():
                              {"Code": "Denied", "Message": "sensitive", "AccessDeniedDetail": {"scope": "team"}}),
                             ok({"code": "Denied"}), ok({"success": False, "code": "Forbidden"}))
     with pytest.raises(CloudApiError) as err:
-        client.Team.get_info("t")
+        client.Volume.get_info("vol", team_id="t")
     assert err.value.status_code == 403 and err.value.code == "Denied" and err.value.request_id == "rid"
     assert err.value.access_denied_detail == {"scope": "team"}
     assert "sensitive" not in str(err.value) and "Set-Cookie" not in err.value.headers
     with pytest.raises(CloudApiError):
-        client.Team.get_info("t")
+        client.Volume.get_info("vol", team_id="t")
     with pytest.raises(CloudApiError):
         client.Snapshot.get_info("s", team_id="t")
-
-
-def test_api_key_value_is_preserved_in_result_and_omitted_from_repr():
-    secret = "fixture-key-value"
-    row = ok({"apiKey": {"apiKeyID": "key", "teamID": "t", "apiKeyValue": secret}})
-    client, _ = client_with(row, row)
-    result = client.ApiKey.reset("key", team_id="t")
-    assert result.api_key.api_key_value == secret
-    assert secret not in repr(result.api_key)
-    assert secret not in repr(result)
 
 
 @pytest.mark.parametrize("asynchronous", [False, True], ids=["sync", "async"])
@@ -245,23 +199,15 @@ def test_layer_accepts_the_same_image_recipe_as_a_dictionary():
     assert body["runtimeConfig"] == {"sandboxConfig": {"image": "image"}}
 
 
-def test_input_reset_does_not_make_a_nonnullable_response_nullable():
-    client, tr = client_with(ok({"quota": {"tagValue":"t"}}), ok({"quota": {"scalingCpuCoresPerMinute": None}}))
-    client.Quota.update(team_id="t", scaling_cpu_per_minute=None, instance_count=0)
-    assert tr.calls[0][1]["body"] == {"tagValue": "t", "scalingCpuCoresPerMinute": None, "instanceCount": 0}
-    with pytest.raises(CloudResponseContractError):
-        client.Quota.get_info(team_id="t")
-
-
 def test_control_transport_error_keeps_cause_while_async_cancel_propagates():
     original = httpx.ReadTimeout("sensitive transport detail")
     client, _ = client_with(original, httpx.ConnectError("sensitive detail"), asyncio.CancelledError())
     with pytest.raises(CloudApiError) as err:
-        client.Team.get_info("t")
+        client.Volume.get_info("vol", team_id="t")
     assert err.value.cause is original and err.value.status_code is UNSET
     assert "sensitive" not in str(err.value)
     with pytest.raises(CloudApiError) as err:
-        asyncio.run(client.AsyncTeam.get_info("t"))
+        asyncio.run(client.AsyncVolume.get_info("vol", team_id="t"))
     assert isinstance(err.value.cause, httpx.ConnectError)
     with pytest.raises(asyncio.CancelledError):
-        asyncio.run(client.AsyncTeam.get_info("t"))
+        asyncio.run(client.AsyncVolume.get_info("vol", team_id="t"))

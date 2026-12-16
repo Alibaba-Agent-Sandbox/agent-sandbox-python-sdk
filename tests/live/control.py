@@ -1,8 +1,7 @@
 """Exercise installed SDK methods on an explicitly selected real POP endpoint.
 
-Run with the official Alibaba Cloud credential chain already configured. With
---owned-team, the script also creates a uniquely named Team, tests only that
-Team and its quota, and independently verifies deletion. JSON lines contain
+Run with the official Alibaba Cloud credential chain already configured.
+Use SDK_ACCEPTANCE_READ_TEAM_ID for read-only checks. JSON lines contain
 operation names and outcomes, never credentials, IDs, headers or raw payloads.
 For --owned-snapshot, set SDK_ACCEPTANCE_OWNED_TEAM_ID, SDK_ACCEPTANCE_OWNED_SANDBOX_ID
 and SDK_ACCEPTANCE_SNAPSHOT_NAME to a disposable running MicroVM sandbox under a
@@ -25,6 +24,7 @@ from agent_sandbox_sdk import (
     AgentSandbox, CloudApiError, CloudResponseContractError, PreviewUnsupportedError,
     UNSET, __version__,
 )
+from agent_sandbox_sdk._preview_keys import PreviewTeamKeys
 
 
 ROUTES = Path(__file__).resolve().parents[1] / "fixtures" / "control_routes.tsv"
@@ -94,12 +94,7 @@ class Calls:
             verdict = "EMPTY_PAGE" if name == "list" and not result else "PASS"
             if want_missing:
                 verdict = "UNEXPECTED_PRESENT" if stage == "absent-fixture" else "STILL_PRESENT"
-            extra = {}
-            if name == "get_info" and want_missing and method == "Team.get_info":
-                state = result.team.status
-                if state in {"active", "deleting", "delete_failed"}:
-                    extra["state"] = state
-            self.record(method, verdict, stage, http=metadata.status_code, **extra)
+            self.record(method, verdict, stage, http=metadata.status_code)
             return result
         except PreviewUnsupportedError:
             self.record(method, "PREVIEW_REFUSAL", stage)
@@ -111,8 +106,6 @@ class Calls:
             status = exc.status_code if isinstance(exc.status_code, int) else None
             # An unknown action, permission error or failed request does not prove deletion.
             not_found = {
-                "Team.get_info": {"TeamNotFound", "ResourceNotFound.Team"},
-                "Quota.get_info": {"ResourceQuotaNotFound", "QuotaNotFound"},
                 "Snapshot.get_info": {"SnapshotNotFound"},
                 "Volume.get_info": {"VolumeNotFound"},
                 "Template.get_info": {"TemplateNotFound", "ResourceNotFound.Template"},
@@ -135,44 +128,39 @@ def valid_items(key):
 
 
 async def reads(calls):
-    read_team = os.environ.get("SDK_ACCEPTANCE_READ_TEAM_ID")
-    teams = await calls.call("Team.list", max_results=1, check=valid_items("team_id"))
-    team_id = read_team or (teams[0].team_id if teams else None)
-    if team_id:
-        await calls.call("Team.get_info", team_id=team_id,
-                         check=lambda r: require(r.team.team_id == team_id))
-    for group, list_args, result_field, key in (
-        ("ApiKey", {"team_id": team_id, "max_results": 1}, "api_key", "api_key_id"),
-        ("Volume", {"team_id": team_id, "max_results": 1}, "volume", "volume_id"),
-        ("Template", {"team_id": team_id, "max_results": 1}, "template", "template_id"),
-        ("Snapshot", {"team_id": team_id, "max_results": 1}, "snapshot", "snapshot_id"),
-        ("Quota", {"max_results": 1}, "quota", "tag_value"),
+    team_id = os.environ.get("SDK_ACCEPTANCE_READ_TEAM_ID")
+    if not team_id:
+        resolver = PreviewTeamKeys(calls.client)
+        page = (await resolver.list_teams_async(page_number=1) if calls.direction == "async"
+                else resolver.list_teams(page_number=1))
+        teams = page["teams"]
+        if not teams:
+            raise RuntimeError("Read-only checks need a visible Team")
+        team_id = teams[0].get("teamID")
+    require(present(team_id))
+    for group, result_field, key in (
+        ("Volume", "volume", "volume_id"),
+        ("Template", "template", "template_id"),
+        ("Snapshot", "snapshot", "snapshot_id"),
     ):
-        if group != "Quota" and not team_id:
-            continue
-        items = await calls.call(f"{group}.list", check=valid_items(key), require_item=group == "Template", **list_args)
-        if items == [] and team_id and group in {"Volume", "Snapshot"}:
+        items = await calls.call(f"{group}.list", check=valid_items(key), require_item=group == "Template",
+                                 team_id=team_id, max_results=1)
+        if items == [] and group in {"Volume", "Snapshot"}:
             negative_args = {key: uuid.uuid4().hex, "team_id": team_id}
             await calls.call(f"{group}.get_info", stage="absent-fixture", want_missing=True, **negative_args)
         if items:
             item = items[0]
             expected = getattr(item, key)
-            arguments = {"team_id" if group == "Quota" else key: expected}
-            if group in {"ApiKey", "Volume", "Snapshot", "Template"}:
-                owner = getattr(item, "team_id", UNSET)
-                if not present(owner):
-                    continue
-                arguments["team_id"] = owner
+            owner = getattr(item, "team_id", UNSET)
+            if not present(owner):
+                continue
+            arguments = {"team_id": owner, key: expected}
 
             def same_identity(response):
-                obj = getattr(response, result_field)
-                require(getattr(obj, key) == expected)
-                if group == "ApiKey":
-                    require(obj.team_id == team_id)
+                require(getattr(getattr(response, result_field), key) == expected)
 
             await calls.call(f"{group}.get_info", check=same_identity, **arguments)
-    if team_id:
-        await calls.call("Sandbox.list", team_id=team_id, max_results=1, check=valid_items("sandbox_id"))
+    await calls.call("Sandbox.list", team_id=team_id, max_results=1, check=valid_items("sandbox_id"))
 
 
 async def verify_absent(calls, method, **arguments):
@@ -185,89 +173,6 @@ async def verify_absent(calls, method, **arguments):
         if result is None:
             return False
     return False
-
-
-async def confirm_team_deleted(calls, team_id, name):
-    if not await verify_absent(calls, "Team.get_info", team_id=team_id):
-        raise RuntimeError("Team deletion unconfirmed by ID")
-    for delay in (0, 1, 2, 4, 8):
-        if delay:
-            await asyncio.sleep(delay)
-        remaining = await calls.call("Team.list", name=name, max_results=10, stage="confirm-delete-list")
-        if remaining == []:
-            return
-        if remaining is None:
-            break
-    raise RuntimeError("Team deletion unconfirmed by filtered list")
-
-
-async def find_owned_quota(client, direction, team_id):
-    quota = client.AsyncQuota if direction == "async" else client.Quota
-    for delay in (0, 1, 2, 4, 8):
-        if delay:
-            await asyncio.sleep(delay)
-        page = quota.list(max_results=100)
-        while page.has_next:
-            for item in await resolve(page.next_items()):
-                if item.tag_value == team_id:
-                    require(item.cpu == 0 and item.memory_size == 0 and item.instance_count == 0)
-                    return page.last_metadata.status_code
-    raise AssertionError("the owned Team's quota was not listed")
-
-
-async def owned_team(calls):
-    marker = "sdktest-" + uuid.uuid4().hex[:14]
-    changed = marker + "-updated"
-    before = await calls.call("Team.list", name=marker, max_results=10, stage="before-create",
-                              check=lambda rows: require(all(item.name == marker for item in rows)))
-    if before != []:
-        raise RuntimeError("could not confirm the new Team name was unused")
-    team_id = None
-    quota_written = False
-    try:
-        created = await calls.call("Team.create", name=marker, description=marker, stage="create-owned",
-                                   check=lambda r: require(r.team.name == marker and present(r.team.team_id)))
-        if created is not None:
-            team_id = created.team.team_id
-        else:
-            # An uncertain transport or malformed response may follow a successful create.
-            matches = await calls.call("Team.list", name=marker, max_results=10, stage="reconcile-create")
-            owned = [item for item in matches or [] if item.name == marker and item.description == marker]
-            if len(owned) != 1 or not present(owned[0].team_id):
-                raise RuntimeError("could not confirm creation of the named test Team")
-            team_id = owned[0].team_id
-        detail = await calls.call("Team.get_info", team_id=team_id, stage="read-created")
-        require(detail is not None and detail.team.team_id == team_id and detail.team.name == marker
-                and detail.team.description == marker)
-        await calls.call("Team.update", team_id=team_id, description=changed, stage="update-owned",
-                         check=lambda r: require(r.team.team_id == team_id and r.team.description == changed))
-        await calls.call("Team.get_info", team_id=team_id, stage="read-updated",
-                         check=lambda r: require(r.team.team_id == team_id and r.team.description == changed))
-        await calls.call("Quota.get_info", team_id=team_id, stage="preflight-owned-quota", want_missing=True)
-        if not calls.absent:
-            raise RuntimeError("could not confirm an empty quota on the new Team; quota writes were not exercised")
-        # Zero reserves no instance capacity from the other teams of the account.
-        quota_written = True
-        await calls.call("Quota.update", team_id=team_id, cpu=0, memory_size=0, instance_count=0,
-                         stage="update-owned", check=lambda r: require(
-                             r.quota.tag_value == team_id and r.quota.instance_count == 0))
-        await calls.call("Quota.get_info", team_id=team_id, stage="read-updated", check=lambda r: require(
-            r.quota.tag_value == team_id and r.quota.instance_count == 0))
-        status = await find_owned_quota(calls.client, calls.direction, team_id)
-        calls.record("Quota.list", "PASS", "owned-zero-quota-listed", http=status)
-    finally:
-        if team_id is not None:
-            detail = await calls.call("Team.get_info", team_id=team_id, stage="identify-before-delete")
-            require(detail is not None and detail.team.team_id == team_id and detail.team.name == marker
-                    and detail.team.description in (marker, changed))
-            try:
-                if quota_written:
-                    await calls.call("Quota.delete", team_id=team_id, stage="delete-owned")
-                    if not await verify_absent(calls, "Quota.get_info", team_id=team_id):
-                        raise RuntimeError("independent test quota deletion check failed")
-            finally:
-                await calls.call("Team.delete", team_id=team_id, stage="delete-owned")
-                await confirm_team_deleted(calls, team_id, marker)
 
 
 async def owned_template(calls):
@@ -412,6 +317,10 @@ async def owned_snapshot(calls, restore_file=None):
     if before != []:
         raise RuntimeError("could not confirm the requested snapshot was absent")
     if restore_file is not None:
+        resolver = PreviewTeamKeys(calls.client)
+        details = await resolver.team_async(team) if calls.direction == "async" else resolver.team(team)
+        team_name = details.get("teamName")
+        require(details.get("teamID") == team and present(team_name))
         resource = calls.client.AsyncSandbox if calls.direction == "async" else calls.client.Sandbox
         source = await resolve(resource.connect(sandbox, team_id=team, timeout=900))
         require(source.sandbox_id == sandbox)
@@ -454,8 +363,6 @@ async def owned_snapshot(calls, restore_file=None):
         else:
             raise RuntimeError("owned snapshot was not available in detail and list within the polling window")
         if restore_file is not None:
-            teams = calls.client.AsyncTeam if calls.direction == "async" else calls.client.Team
-            team_name = (await resolve(teams.get_info(team))).team.name
             by_id = await verify_restored_file(calls, team, sandbox, {"snapshot_id": snapshot_id},
                                                restore_file, expected)
             by_name = await verify_restored_file(calls, team, sandbox, {"snapshot_name": f"{team_name}/{name}"},
@@ -478,9 +385,7 @@ async def main(options):
     client = AgentSandbox(endpoint=options.endpoint, request_timeout=15)
     with options.report.open("x", encoding="utf-8") as report:
         calls = Calls(client, options.direction, report)
-        if options.owned_team:
-            await owned_team(calls)
-        elif options.owned_template:
+        if options.owned_template:
             await owned_template(calls)
         elif options.owned_snapshot:
             await owned_snapshot(calls, options.restore_file)
@@ -492,7 +397,6 @@ async def main(options):
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     writes = parser.add_mutually_exclusive_group()
-    writes.add_argument("--owned-team", action="store_true", help="exercise a fresh disposable Team and quota")
     writes.add_argument("--owned-template", action="store_true", help="test an owned Gen2 template in the specified Team")
     writes.add_argument("--owned-snapshot", action="store_true", help="test a snapshot of the designated owned sandbox")
     parser.add_argument("--restore-file", help="with --owned-snapshot, verify the file after separately restoring by ID and by name")

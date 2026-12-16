@@ -85,8 +85,8 @@ class Service(BaseHTTPRequestHandler):
                 self.server.fail_page = False
                 return self.reply(503, {"Code": "ServiceUnavailable"})
             return self.reply(200, {"snapshots": [{"snapshotID": "two", "teamID": "team"}]})
-        if action == "ListTeams":
-            return self.reply(200, {"pageNumber": 1, "pageSize": 1, "total": 1, "teams": [{"teamID":"team", "teamName":"example"}]})
+        if action == "ListVolumes":
+            return self.reply(200, {"volumes": [{"volumeID": "v", "teamID": "team", "volumeName": "example"}]})
         if action in ("createSandbox", "connectSandbox"):
             assert parsed.path.startswith("/pop/2026-08-20/teams/team/sandboxes")
             if action == "createSandbox":
@@ -124,8 +124,8 @@ def service():
 
 def test_bound_tasks_and_file_sources(service, tmp_path):
     _, _, client = service
-    assert client.Team.list(max_results=1).next_items()[0].name == "example"
-    assert asyncio.run(client.AsyncTeam.list(max_results=1).next_items())[0].team_id == "team"
+    assert client.Volume.list(max_results=1).next_items()[0].name == "example"
+    assert asyncio.run(client.AsyncVolume.list(max_results=1).next_items())[0].team_id == "team"
     assert {key for key in vars(client) if "Sandbox" in key} == {"Sandbox", "AsyncSandbox"}
     for cls in (client.Sandbox, client.AsyncSandbox):
         assert not hasattr(cls, "run_code")

@@ -18,7 +18,7 @@ def manage(client: AgentSandbox, team_id: str, sandbox_id: str) -> None:
     assert_type(sb.commands.run("true").stdout, str)
     assert_type(client.Sandbox.kill(sandbox_id, team_id=team_id), models.OperationSuccessResult)
     assert_type(sb.kill(), models.OperationSuccessResult)
-    assert_type(client.Team.create(name="demo"), models.TeamCreateResult)
+    assert_type(client.Volume.get_info("vol", team_id=team_id), models.VolumeGetResult)
 
 
 async def manage_async(client: AgentSandbox, team_id: str, sandbox_id: str) -> None:
