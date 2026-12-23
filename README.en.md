@@ -54,7 +54,7 @@ The command prints `Hello from the sandbox!`, and `sb.kill()` releases the insta
 - [Control methods, parameters and return values (Chinese)](docs/control.md)
 - [Preview migration, by operation (Chinese)](docs/versions.md)
 - [SDK user guide (Chinese)](docs/README.md) · [RAM credentials and permissions (Chinese)](docs/configuration.md)
-- [Commands, files, and terminals (Chinese)](docs/data.md)
+- [Commands, files, and terminals (Chinese)](docs/data.md) · [Select a data-plane plugin (Chinese)](docs/client-options.md#为沙箱选择数据面插件)
 - [Check instance state and readiness (Chinese)](docs/sandbox-states.md)
 - [Report an issue](https://github.com/Alibaba-Agent-Sandbox/agent-sandbox-python-sdk/issues) · [Contributing guide](CONTRIBUTING.md)
 

@@ -54,7 +54,7 @@ finally:
 - [控制方法、参数与返回值](docs/control.md)
 - [按方法从 preview 迁移](docs/versions.md)
 - [SDK 使用指南](docs/README.md) · [RAM 凭据与权限](docs/configuration.md)
-- [命令、文件与终端](docs/data.md)
+- [命令、文件与终端](docs/data.md) · [选择数据面插件](docs/client-options.md#为沙箱选择数据面插件)
 - [判断实例是否已终止或可以执行命令](docs/sandbox-states.md)
 - [提交问题](https://github.com/Alibaba-Agent-Sandbox/agent-sandbox-python-sdk/issues) · [贡献指南](CONTRIBUTING.md)
 

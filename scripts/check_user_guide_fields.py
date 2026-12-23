@@ -201,6 +201,9 @@ def compare(python, go):
         go_expected = py_expected - BINDING
         if py_expected & BINDING:
             go_expected.add('connection')
+        # Plugin selection is local to the Python handle, outside the POP request.
+        if method in {'sandbox.create', 'sandbox.connect'}:
+            py_expected.add('data_plane')
         paths = {}
         response_conditions = {}
         conditions = {}

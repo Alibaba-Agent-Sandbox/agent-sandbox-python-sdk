@@ -6,6 +6,7 @@
 | --- | --- |
 | 从已就绪的模板创建实例、运行命令并释放 | [创建实例](#从模板创建实例写文件和执行命令) |
 | 从镜像开始，等待构建、启动并清理 | [完整示例](template-to-sandbox.md) · [模板](template.md) · [配方](recipes.md) · [沙箱](sandbox.md) |
+| 用 E2B 或模板专用接口访问实例 | [选择数据面插件](client-options.md#为沙箱选择数据面插件) |
 | 管理数据与磁盘 | [快照](snapshot.md) · [存储卷](volume.md) |
 | 管理团队与访问凭据 | [Team](team.md) · [API Key](api-key.md) · [配额](quota.md) |
 | 配置域名、调整资源组 | [自定义域名](custom-domain.md) · [资源组](resource-group.md) |

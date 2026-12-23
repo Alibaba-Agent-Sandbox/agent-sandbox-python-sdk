@@ -21,4 +21,8 @@ from .api_client import ApiClient as ApiClient
 from .api_client import ConnectionConfig as ConnectionConfig
 from .api_client import VolumeConnectionConfig as VolumeConnectionConfig
 from .client import AgentSandbox as AgentSandbox
+from .client import AsyncSandboxHandle as AsyncSandboxHandle
+from .client import SandboxHandle as SandboxHandle
+from .data_plane import DataConnection as DataConnection
+from .data_plane import DataPlanePlugin as DataPlanePlugin
 from .files import FileContent as FileContent

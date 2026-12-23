@@ -3,23 +3,65 @@
 from __future__ import annotations
 
 from dataclasses import replace
-from logging import Logger
 from functools import wraps
-from inspect import iscoroutinefunction, signature
-from typing import Optional
+from inspect import Parameter, iscoroutinefunction, signature
+from logging import Logger, getLogger
+from threading import Lock
+from typing import Generic, Optional, TypeVar
 
 from alibabacloud_credentials.client import Client as CredentialClient
 from typing_extensions import Self
 
 from . import _resources as resources
 from .api_client import ApiClient
+from ._common import UNSET, UnsetType
 from ._connection_options import ConnectionOptions, bound_control, active, reconnect
 from ._control import CloudResponseContractError
-from ._data import AsyncSandboxData, SandboxData, _RouteConflict, regional_envd_origin
+from ._data import (
+    AsyncSandboxData, SandboxData, _AsyncConnection, _RouteConflict, _SyncConnection, regional_envd_origin,
+)
 from ._metrics import _routing
 from ._models import SandboxConnectionResult
 from ._recipe import TemplateBuilder
 from ._transport import Transport, _endpoint_url, _same_origin
+from .data_plane import DataPlanePlugin, _Session
+
+
+def _select_plane(method, owner):
+    """Add the SDK-only option outside the generated cloud operation."""
+    call = method.__get__(None, owner)
+
+    def selected(data_plane):
+        if data_plane is UNSET:
+            return call
+        target = _bound_sandbox(owner._client, data_plane, owner._asynchronous)
+        return method.__get__(None, target)
+
+    if iscoroutinefunction(call):
+        @wraps(call)
+        async def invoke(*args, data_plane=UNSET, **kwargs):
+            return await selected(data_plane)(*args, **kwargs)
+    else:
+        @wraps(call)
+        def invoke(*args, data_plane=UNSET, **kwargs):
+            return selected(data_plane)(*args, **kwargs)
+
+    sig = signature(call)
+    invoke.__signature__ = sig.replace(parameters=[
+        *sig.parameters.values(),
+        Parameter("data_plane", Parameter.KEYWORD_ONLY, default=UNSET,
+                  annotation=DataPlanePlugin | None | UnsetType),
+    ])
+    invoke.__annotations__ = {**call.__annotations__, "data_plane": DataPlanePlugin | None | UnsetType}
+    return invoke
+
+
+class _Create:
+    def __init__(self, method):
+        self.method = method
+
+    def __get__(self, instance, owner):
+        return _select_plane(self.method, owner)
 
 
 class _InstanceOperation:
@@ -31,7 +73,7 @@ class _InstanceOperation:
     def __get__(self, instance, owner):
         call = self.method.__get__(None, owner)
         if instance is None:
-            return call
+            return _select_plane(self.method, owner) if call.__name__ == "connect" else call
         # A bound operation never accepts an override for the handle's identity.
         method_signature = signature(call)
         bound_signature = method_signature.replace(parameters=[
@@ -39,35 +81,88 @@ class _InstanceOperation:
             if p.name not in ("sandbox_id", "team_id")
         ])
         refresh = call.__name__ == "connect"
-
-        def completed(result):
-            if refresh:
-                instance._binding = result._binding
-                return instance
-            return result
+        release = call.__name__ == "kill"
 
         if iscoroutinefunction(call):
             @wraps(call)
             async def invoke(*args, **kwargs):
                 bound_signature.bind(*args, **kwargs)
-                with (reconnect if refresh else bound_control)(owner._client, instance._binding.options):
+                previous = instance._binding
+                with (reconnect if refresh else bound_control)(owner._client, previous.options):
                     result = await call(instance.sandbox_id, *args, team_id=instance.team_id, **kwargs)
-                return completed(result)
+                if refresh or release:
+                    old = instance._transition(previous, result._binding if refresh else None)
+                    try:
+                        await instance._release_async(old)
+                    except Exception:
+                        # Never turn a confirmed remote write into a failed control call.
+                        getLogger(__name__).warning("Local data cleanup failed after %s", call.__name__)
+                return instance if refresh else result
         else:
             @wraps(call)
             def invoke(*args, **kwargs):
                 bound_signature.bind(*args, **kwargs)
-                with (reconnect if refresh else bound_control)(owner._client, instance._binding.options):
+                previous = instance._binding
+                with (reconnect if refresh else bound_control)(owner._client, previous.options):
                     result = call(instance.sandbox_id, *args, team_id=instance.team_id, **kwargs)
-                return completed(result)
+                if refresh or release:
+                    old = instance._transition(previous, result._binding if refresh else None)
+                    try:
+                        instance._release(old)
+                    except Exception:
+                        # Never turn a confirmed remote write into a failed control call.
+                        getLogger(__name__).warning("Local data cleanup failed after %s", call.__name__)
+                return instance if refresh else result
 
         invoke.__signature__ = bound_signature
         return invoke
 
 
 class _SandboxHandle:
+    _plugin = UNSET
+    _asynchronous = False
+
+    def _bind_data(self, connection, **kwargs):
+        # A target response can acquire its version during the initial health
+        # read. Build the lazy session from the final verified connection.
+        self._transition_lock = Lock()
+        super()._bind_data(connection, **kwargs)
+        if isinstance(self._plugin, DataPlanePlugin):
+            factory = self._plugin.bind_async if self._asynchronous else self._plugin.bind
+            self._binding = replace(self._binding, session=_Session(factory, self._binding, self._uses_envd))
+
+    def _transition(self, previous=None, replacement=None):
+        # Hold no lock across the control request or plugin cleanup. An older
+        # reconnect must never revive a handle closed while it was in flight.
+        with self._transition_lock:
+            current = self._binding
+            if replacement is not None:
+                if current is not previous:
+                    raise RuntimeError("Sandbox connection changed while reconnecting")
+                self._binding = replacement
+            else:
+                self._binding = replace(current, native=None, api_url=None, direct_url=None, missing=("closed",))
+            return current
+
+    @staticmethod
+    def _retire(binding):
+        return binding.session.detach() if binding.session is not None else None
+
+    def _release(self, binding):
+        close = getattr(self._retire(binding), "close", None)
+        if close is not None:
+            close()
+
+    async def _release_async(self, binding):
+        data = self._retire(binding)
+        aclose = getattr(data, "aclose", None)
+        if aclose is not None:
+            await aclose()
+        elif (close := getattr(data, "close", None)) is not None:
+            close()
+
     def __init__(
-        self, *, connection: SandboxConnectionResult, envd_version: str,
+        self, *, connection: SandboxConnectionResult, envd_version: Optional[str] = None,
         envd_url: Optional[str] = None, envd_direct_url: Optional[str] = None,
         request_timeout: Optional[float] = None, api_headers: Optional[dict[str, str]] = None,
         proxy: Optional[str] = None, logger: Optional[Logger] = None,
@@ -85,10 +180,12 @@ class _SandboxHandle:
     ) -> Self:
         """Apply client settings to this handle without another control request."""
         previous = self._binding
+        if previous.missing == ("closed",):
+            raise RuntimeError("Sandbox data connection is closed")
         view = self._client._view(locals(), previous.options)
         if not _same_origin(view._transport._endpoint, self._client._transport._endpoint):
             raise ValueError("use the destination client and sandbox ID to change the instance origin")
-        handle_type = view.AsyncSandbox if isinstance(self, AsyncSandboxData) else view.Sandbox
+        handle_type = _bound_sandbox(view, self._plugin, self._asynchronous)
         result = handle_type.__new__(handle_type)
         origin, direct = previous.api_url, previous.direct_url
         confirmed = previous.port_route_confirmed
@@ -129,17 +226,85 @@ class _SandboxHandle:
         return instance
 
 
-class Sandbox(_SandboxHandle, SandboxData, resources.Sandbox):
-    """A synchronous managed sandbox, optionally bound to an envd connection."""
+class _SyncHandle(_SandboxHandle):
+    def close(self) -> None:
+        """Release local resources only. The remote sandbox is unaffected."""
+        self._release(self._transition())
+
+    def __enter__(self) -> Self:
+        return self
+
+    def __exit__(self, *exc) -> None:
+        self.close()
 
 
-class AsyncSandbox(_SandboxHandle, AsyncSandboxData, resources.AsyncSandbox):
-    """An asynchronous managed sandbox, optionally bound to an envd connection."""
+class _AsyncHandle(_SandboxHandle):
+    _asynchronous = True
+
+    async def aclose(self) -> None:
+        """Release local resources only. The remote sandbox is unaffected."""
+        await self._release_async(self._transition())
+
+    async def __aenter__(self) -> Self:
+        return self
+
+    async def __aexit__(self, *exc) -> None:
+        await self.aclose()
 
 
-for handle, controls in ((Sandbox, resources.Sandbox), (AsyncSandbox, resources.AsyncSandbox)):
+class Sandbox(_SyncHandle, SandboxData, resources.Sandbox):
+    """Default synchronous handle, preserving the original E2B integration."""
+
+
+class AsyncSandbox(_AsyncHandle, AsyncSandboxData, resources.AsyncSandbox):
+    """Default asynchronous handle, preserving the original E2B integration."""
+
+
+class ControlSandbox(_SyncHandle, _SyncConnection, resources.Sandbox):
+    """Synchronous control operations without a data plugin."""
+
+
+class AsyncControlSandbox(_AsyncHandle, _AsyncConnection, resources.AsyncSandbox):
+    """Asynchronous control operations without a data plugin."""
+
+
+for handle, controls in ((Sandbox, resources.Sandbox), (AsyncSandbox, resources.AsyncSandbox),
+                         (ControlSandbox, resources.Sandbox), (AsyncControlSandbox, resources.AsyncSandbox)):
+    handle.create = _Create(vars(controls)["create"])
     for operation in ("get_info", "update", "kill", "pause", "connect", "allocate_l4_endpoint"):
         setattr(handle, operation, _InstanceOperation(vars(controls)[operation]))
+
+
+_T = TypeVar("_T")
+
+
+class SandboxHandle(ControlSandbox, Generic[_T]):
+    """Plugin authors subclass this handle and expose the desired data methods."""
+    @property
+    def data(self) -> _T:
+        return self._binding.session.open()
+
+
+class AsyncSandboxHandle(AsyncControlSandbox, Generic[_T]):
+    """Plugin authors expose async operations from this handle's local client."""
+    @property
+    def data(self) -> _T:
+        return self._binding.session.open()
+
+
+def _bound_sandbox(client, plane, asynchronous):
+    if plane is UNSET:
+        base = AsyncSandbox if asynchronous else Sandbox
+    elif plane is None:
+        base = AsyncControlSandbox if asynchronous else ControlSandbox
+    elif isinstance(plane, DataPlanePlugin):
+        base = plane.asynchronous if asynchronous else plane.sync
+    else:
+        raise TypeError("data_plane must be one DataPlanePlugin or None")
+    return type("AsyncSandbox" if asynchronous else "Sandbox", (base,), {
+        "_client": client, "__module__": __name__, "_plugin": plane,
+        "_uses_envd": plane is UNSET or (plane is not None and plane.uses_envd),
+    })
 
 
 class _Template(TemplateBuilder, resources.Template):
@@ -183,7 +348,9 @@ class AgentSandbox:
         api_headers: Optional[dict[str, str]] = None, api_client: Optional[ApiClient] = None,
         proxy: Optional[str] = None, logger: Optional[Logger] = None, retries: Optional[int] = None,
         debug: bool = False, sandbox_url: Optional[str] = None,
+        data_plane: DataPlanePlugin | None | UnsetType = UNSET,
     ) -> None:
+        self._data_plane = data_plane
         if sandbox_url is None and api_client is not None:
             sandbox_url = api_client._sandbox_url
         self._connection_defaults = ConnectionOptions().override(locals())
@@ -197,7 +364,10 @@ class AgentSandbox:
         resource_classes = {**resources.RESOURCE_CLASSES, "Sandbox": Sandbox, "AsyncSandbox": AsyncSandbox,
                             "Template": _Template, "AsyncTemplate": _AsyncTemplate}
         for name, base in resource_classes.items():
-            bound = type(name, (base,), {"_client": self, "__module__": __name__})
+            if name in ("Sandbox", "AsyncSandbox"):
+                bound = _bound_sandbox(self, data_plane, name == "AsyncSandbox")
+            else:
+                bound = type(name, (base,), {"_client": self, "__module__": __name__})
             setattr(self, name, bound)
 
     def with_options(
@@ -222,7 +392,7 @@ class AgentSandbox:
             defaults = replace(defaults, api_headers={}, sandbox_url=None)
         settings = defaults.override(arguments)
         return type(self)(
-            endpoint=str(endpoint), credential=credential, api_client=transport.api_client if same else None,
+            data_plane=self._data_plane, endpoint=str(endpoint), credential=credential, api_client=transport.api_client if same else None,
             sandbox_url=settings.sandbox_url, request_timeout=settings.request_timeout,
             api_headers=settings.api_headers, proxy=settings.proxy, logger=settings.logger,
             retries=settings.retries if settings.retries_explicit else None, debug=settings.debug,

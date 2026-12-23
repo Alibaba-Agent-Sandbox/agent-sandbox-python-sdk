@@ -328,6 +328,7 @@ class _Binding(Generic[_Native]):
     port_route_confirmed: bool
     missing: tuple[str, ...]
     options: ConnectionOptions
+    session: object = None
 
     def require_native(self) -> _Native:
         if self.native is None:
@@ -335,8 +336,9 @@ class _Binding(Generic[_Native]):
         return self.native
 
 
-class _DataMethods(Generic[_Native]):
-    _native_type: type[_Native]
+class _ConnectionMethods(Generic[_Native]):
+    _native_type: Optional[type[_Native]] = None
+    _uses_envd = False
     _binding: _Binding[_Native]
 
     def _bind_data(
@@ -354,6 +356,11 @@ class _DataMethods(Generic[_Native]):
             raise TypeError("connection must be a POP SandboxConnectionResult")
         settings = options or active(getattr(getattr(self, "_client", None), "_connection_defaults", None))
         sandbox = connection.sandbox
+        if not self._uses_envd:
+            self._binding = _Binding(
+                connection, sandbox, None, None, None, None, bool(port_route_confirmed), (), settings,
+            )
+            return
         envd_url = settings.envd_url or settings.sandbox_url or envd_url
         envd_direct_url = settings.envd_direct_url or settings.sandbox_url or envd_direct_url
         envd_version = envd_version or settings.envd_version
@@ -385,7 +392,7 @@ class _DataMethods(Generic[_Native]):
             ) if not available
         )
         native = None
-        if not missing:
+        if not missing and self._native_type is not None:
             headers = {
                 "E2b-Sandbox-Id": sandbox_id,
                 "E2b-Sandbox-Port": str(ConnectionConfig.envd_port),
@@ -434,6 +441,71 @@ class _DataMethods(Generic[_Native]):
         token = self._binding.sandbox.traffic_access_token
         return token if isinstance(token, str) else None
 
+    def _health_request(self) -> Optional[httpx.Request]:
+        binding = self._binding
+        if binding.missing != ("envd_version",):
+            return None
+        headers = {"X-Access-Token": binding.sandbox.access_token}
+        if binding.options.sandbox_url or binding.options.envd_url:
+            headers.update({"E2b-Sandbox-Id": binding.sandbox.sandbox_id, "E2b-Sandbox-Port": str(ConnectionConfig.envd_port)})
+        if agent := binding.options.api_headers.get("user-agent"):
+            headers["User-Agent"] = agent
+        return httpx.Request("GET", f"{binding.api_url}/health", headers=headers)
+
+    def _bind_health_version(self, response: httpx.Response) -> None:
+        version = _health_version(response)
+        if version is not None:
+            binding = self._binding
+            self._bind_data(binding.result, envd_version=version, envd_url=binding.api_url,
+                            envd_direct_url=binding.direct_url, options=binding.options,
+                            port_route_confirmed=binding.port_route_confirmed)
+
+    def get_host(self, port: int) -> str:
+        binding = self._binding
+        if not binding.port_route_confirmed:
+            raise DataConnectionUnavailable(binding.sandbox.sandbox_id, ("port_route",))
+        if binding.native is not None:
+            return binding.native.get_host(port)
+        # Computing an established hostname still works without an envd token or version.
+        sandbox = binding.sandbox
+        return f"{port}-{sandbox.sandbox_id}.{sandbox.domain}"
+
+
+class _SyncConnection(SandboxMetricsMethods, _ConnectionMethods[NativeSandbox]):
+    def _discover_envd_version(self, request_timeout: Optional[float]) -> None:
+        request = self._health_request()
+        if request is None:
+            return
+        try:
+            with httpx.Client(timeout=_health_timeout(request_timeout), follow_redirects=False, **http_options(self._binding.options)) as client:
+                response = client.send(request, stream=True)
+                try:
+                    self._bind_health_version(response)
+                finally:
+                    response.close()
+        except httpx.RequestError:
+            pass  # The successful control operation still owns a usable handle.
+
+
+class _AsyncConnection(AsyncSandboxMetricsMethods, _ConnectionMethods[NativeAsyncSandbox]):
+    async def _discover_envd_version(self, request_timeout: Optional[float]) -> None:
+        request = self._health_request()
+        if request is None:
+            return
+        try:
+            async with httpx.AsyncClient(timeout=_health_timeout(request_timeout), follow_redirects=False, **http_options(self._binding.options, asynchronous=True)) as client:
+                response = await client.send(request, stream=True)
+                try:
+                    self._bind_health_version(response)
+                finally:
+                    await response.aclose()
+        except httpx.RequestError:
+            pass
+
+
+class _DataMethods(_ConnectionMethods[_Native]):
+    _uses_envd = True
+
     @property
     def envd_api_url(self) -> str:
         binding = self._binding
@@ -480,25 +552,6 @@ class _DataMethods(Generic[_Native]):
                                           headers={}, options=binding.options),
         )
 
-    def _health_request(self) -> Optional[httpx.Request]:
-        binding = self._binding
-        if binding.missing != ("envd_version",):
-            return None
-        headers = {"X-Access-Token": binding.sandbox.access_token}
-        if binding.options.sandbox_url or binding.options.envd_url:
-            headers.update({"E2b-Sandbox-Id": binding.sandbox.sandbox_id, "E2b-Sandbox-Port": str(ConnectionConfig.envd_port)})
-        if agent := binding.options.api_headers.get("user-agent"):
-            headers["User-Agent"] = agent
-        return httpx.Request("GET", f"{binding.api_url}/health", headers=headers)
-
-    def _bind_health_version(self, response: httpx.Response) -> None:
-        version = _health_version(response)
-        if version is not None:
-            binding = self._binding
-            self._bind_data(binding.result, envd_version=version, envd_url=binding.api_url,
-                            envd_direct_url=binding.direct_url, options=binding.options,
-                            port_route_confirmed=binding.port_route_confirmed)
-
     def download_url(
         self, path: str, user: Optional[str] = None, use_signature_expiration: Optional[int] = None
     ) -> str:
@@ -513,33 +566,9 @@ class _DataMethods(Generic[_Native]):
         """Return this sandbox's MCP gateway URL on port 50005."""
         return f"https://{self.get_host(NativeSandbox.mcp_port)}/mcp"
 
-    def get_host(self, port: int) -> str:
-        binding = self._binding
-        if not binding.port_route_confirmed:
-            raise DataConnectionUnavailable(binding.sandbox.sandbox_id, ("port_route",))
-        if binding.native is not None:
-            return binding.native.get_host(port)
-        # Computing an established hostname still works without an envd token or version.
-        sandbox = binding.sandbox
-        return f"{port}-{sandbox.sandbox_id}.{sandbox.domain}"
 
-
-class SandboxData(SandboxMetricsMethods, _DataMethods[NativeSandbox]):
+class SandboxData(_SyncConnection, _DataMethods[NativeSandbox]):
     _native_type = NativeSandbox
-
-    def _discover_envd_version(self, request_timeout: Optional[float]) -> None:
-        request = self._health_request()
-        if request is None:
-            return
-        try:
-            with httpx.Client(timeout=_health_timeout(request_timeout), follow_redirects=False, **http_options(self._binding.options)) as client:
-                response = client.send(request, stream=True)
-                try:
-                    self._bind_health_version(response)
-                finally:
-                    response.close()
-        except httpx.RequestError:
-            pass  # The successful control operation still owns a usable handle.
 
     @property
     def files(self) -> Filesystem:
@@ -564,22 +593,8 @@ class SandboxData(SandboxMetricsMethods, _DataMethods[NativeSandbox]):
         return self._native.is_running(request_timeout)
 
 
-class AsyncSandboxData(AsyncSandboxMetricsMethods, _DataMethods[NativeAsyncSandbox]):
+class AsyncSandboxData(_AsyncConnection, _DataMethods[NativeAsyncSandbox]):
     _native_type = NativeAsyncSandbox
-
-    async def _discover_envd_version(self, request_timeout: Optional[float]) -> None:
-        request = self._health_request()
-        if request is None:
-            return
-        try:
-            async with httpx.AsyncClient(timeout=_health_timeout(request_timeout), follow_redirects=False, **http_options(self._binding.options, asynchronous=True)) as client:
-                response = await client.send(request, stream=True)
-                try:
-                    self._bind_health_version(response)
-                finally:
-                    await response.aclose()
-        except httpx.RequestError:
-            pass
 
     @property
     def files(self) -> AsyncFilesystem:

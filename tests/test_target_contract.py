@@ -87,6 +87,7 @@ def test_public_signature_wire_bindings_and_requiredness(path, verb, operation, 
         assert parameters.pop("request_timeout").default is None
         assert parameters.pop("api_headers").default is None
         if action in ("CreateSandbox", "ConnectSandbox"):
+            assert parameters.pop("data_plane").default is UNSET
             for option in ("proxy", "logger", "envd_version", "envd_url", "envd_direct_url"):
                 assert parameters.pop(option).default is None
         if action == "ConnectSandbox":

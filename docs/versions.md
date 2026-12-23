@@ -17,6 +17,8 @@
 
 入参
 
+- 新增
+  - `data_plane`（非必填，`DataPlanePlugin | None`）为新建或按 ID 连接的实例设置默认[数据面插件](client-options.md#为沙箱选择数据面插件)。省略时沿用内置 E2B，传 None 仅管理实例。
 - 删除
   - **`api_key`（原非必填，`str | None`）0.0.1 的 Sandbox 管控调用改用 RAM 签名。** 实例指标 `get_metrics` 仍使用 Team API Key，可在调用时传 `api_key` 或为对应的指标地址配置 `E2B_API_KEY`。
   - **`api_key_team_id`（原非必填，`str | None`）原用于绑定 Team API Key 所属的 Team。** 各方法要求的 `team_id` 仍需填写。
@@ -102,6 +104,7 @@
   - **`auto_pause_memory`（原非必填，`bool`）可在 preview 区分省略、显式 true 和 false。0.0.1 使用 `on_timeout` 选择到期动作。**
   - **`secure`（原非必填，`bool`）和 `iam.managed_identity.oauth.jwt`（原非必填，`str`）。** 目标合同固定启用实例安全访问；用户断言改用 `user_assertion_ref` 引用。
 - 新增
+  - `data_plane`（非必填，`DataPlanePlugin | None`）为本次创建选择[数据面插件](client-options.md#为沙箱选择数据面插件)。省略时继承客户端设置，传 None 仅管理实例。
   - `iam.managed_identity.oauth.user_assertion_ref`（非必填，`str`）可传用户断言引用。
   - `iam.managed_identity.oauth.m2m[].credential_ref`、`iam.managed_identity.oauth.user_federation[].credential_ref`（非必填，`str`）可传对应授权配置的凭据引用。这里的 `provider` 是阿里云 Agent Identity 授权配置名称。
   - `iam.managed_identity.oauth.user_federation`（非必填，`list[OAuthProviderOptions]`）按目标合同独立提交授权配置，每项的 `provider` 为必填 `str`，还可填 `scopes` 和 `custom_parameters`。preview 仅通过网络规则引用用户委托授权，不另设该配置字段。
@@ -173,6 +176,8 @@
 
 入参
 
+- 新增
+  - `data_plane`（非必填，`DataPlanePlugin | None`）按 ID 连接时选择[数据面插件](client-options.md#为沙箱选择数据面插件)。省略时继承客户端设置，传 None 仅管理实例。已绑定的 `sb.connect()` 沿用原插件。
 - 调整
   - `memory`（非必填，`bool`）两版均提交显式值。preview 网关可拒绝 `False` 并返回请求 ID，目标 POP 在实例支持时可从已保存的文件系统恢复。
   - `timeout`（非必填，`int`，秒）目标 POP 约定：仅显式传入时，归一化后的时长须大于实例已有的 `idle_timeout`；省略时采用服务默认值，不校验此关系。
@@ -217,7 +222,7 @@
 入参
 
 - 调整
-  - `envd_version`（`str`）手动绑定时填写实例实际版本。preview 可从回执 `connection.sandbox.extra_fields["envdVersion"]` 取值。0.0.1 在服务提供该扩展字段时用 `connection.sandbox.envd_version` 读取，服务省略时须从实例取得。在 `create` 和 `connect` 中，preview 要求显式传入的 `envd_version` 与回执一致。0.0.1 优先使用回执中的有效版本，仅在版本缺失或无法识别时采用调用者提供的版本。
+  - `envd_version`（`str` → 非必填 `str | None`）手动绑定 envd 时填写实例实际版本。只使用业务插件或控制接口时可以省略。preview 可从回执 `connection.sandbox.extra_fields["envdVersion"]` 取值。0.0.1 在服务提供该扩展字段时用 `connection.sandbox.envd_version` 读取，服务省略时须从实例取得。在 `create` 和 `connect` 中，preview 要求显式传入的 `envd_version` 与回执一致。0.0.1 优先使用回执中的有效版本，仅在版本缺失或无法识别时采用调用者提供的版本。
 
 出参
 

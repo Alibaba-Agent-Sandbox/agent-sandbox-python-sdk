@@ -2,6 +2,8 @@
 
 ## 设置客户端默认值和单次覆盖
 
+在 `AgentSandbox(..., data_plane=plugin)` 设置默认[数据面插件](#为沙箱选择数据面插件)。创建和按 ID 连接时可以覆盖。
+
 `client.with_options(...)` 返回独立客户端。以下查询的所有分页使用 8 秒超时和追踪头，原客户端保持 20 秒。需要只改一页时，可向 `next_items` 传入 `request_timeout` 或 `api_headers`。
 
 ```python
@@ -25,6 +27,92 @@ while pages.has_next:
 更换 POP 地址时，用 `client.with_options(api_url=url, credential=cred)` 明确提供新地址的凭据。更换服务地址或身份后，请重新指定需要的请求头和自定义数据地址。对已连接的实例更换 RAM 凭据，只影响后续管理请求。实例地址和实例令牌仍来自原连接。如需更换地域或刷新令牌，请在对应客户端按 ID 连接。
 
 `debug=True` 可启用客户端 HTTP 诊断。单独传给 `get_metrics(debug=True)` 的选项沿用指标接口的行为，直接返回空列表。
+
+<a id="为沙箱选择数据面插件"></a>
+
+**为沙箱选择数据面插件**
+
+每个沙箱对象使用一种数据接口。SDK 用 RAM 凭据创建、重连和释放实例。模板中运行的服务决定可用的业务能力，Python 插件提供调用这些能力的方法。安装插件不会修改模板，也不会自动切换其他实例的接口。
+
+| 需要做什么 | 调用方式 |
+| --- | --- |
+| 使用内置的 E2B 文件、命令和终端接口 | 创建客户端和实例时省略 `data_plane` |
+| 为客户端选择插件 | `AgentSandbox(endpoint=endpoint, data_plane=plugin)` |
+| 为一次创建或按 ID 连接选择插件 | `client.Sandbox.create(..., data_plane=plugin)` 或 `client.Sandbox.connect(..., data_plane=plugin)`。本次选择优先于客户端设置 |
+| 只管理实例，不调用 envd | 在上述任一入口传 `data_plane=None`。返回的对象没有 `files` 或 `commands` |
+| 刷新同一个对象的连接 | `sb.connect()` 沿用插件。成功后从 `sb` 重新取得业务对象 |
+| 结束本地会话，保留远端实例 | `sb.close()` 或退出 `with sb`。异步用 `await sb.aclose()` 或 `async with sb` |
+| 释放远端实例 | `sb.kill()` 或 `await sb.kill()` |
+
+同步和异步入口分别为 `client.Sandbox` 和 `client.AsyncSandbox`。插件决定业务方法的参数、返回类型和是否需要 `await`。通过 `client.with_options(...)` 派生的客户端保留默认插件，`sb.with_options(...)` 返回独立的本地会话。
+
+**使用 E2B 插件**
+
+使用支持 Sandbox `2026-12-15` API 的地域、已配置的 [RAM 身份](configuration.md#配置-ram-凭据)和该 Team 中运行 envd 的就绪模板。按[安装说明](../README.md#从候选源码安装)安装含有 `DataPlanePlugin` 的 SDK 源码。要显式选择 [E2B Python 1.0.0 插件](https://github.com/Alibaba-Agent-Sandbox/data-plane-plugin/tree/main/e2b/python/1.0.0)，在同一虚拟环境中安装该插件。
+
+```bash
+python -m pip install "git+https://github.com/Alibaba-Agent-Sandbox/data-plane-plugin.git@main#subdirectory=e2b/python/1.0.0"
+```
+
+设置地域端点、Team ID 和模板 ID 后运行下例。它创建一台临时实例，预期打印 `hello`，最后释放实例。
+
+```python
+import os
+from agent_sandbox_sdk import AgentSandbox
+from agent_sandbox_e2b import E2BPlugin
+
+client = AgentSandbox(endpoint=os.environ["SANDBOX_POP_ENDPOINT"])
+team_id = os.environ["SANDBOX_TEAM_ID"]
+sb = client.Sandbox.create(
+    team_id=team_id, template_id=os.environ["SANDBOX_TEMPLATE_ID"],
+    data_plane=E2BPlugin(),
+)
+try:
+    sb.files.write("/tmp/test.txt", "hello")
+    print(sb.files.read("/tmp/test.txt"))
+finally:
+    sb.kill()
+```
+
+使用 envd 的插件可沿用[实例连接选项](data.md#手动指定已有实例的连接信息)。只有缺少版本且已取得可信地址和实例令牌时，SDK 才尝试从实例的 `/health` 读取版本。数据连接不可用时，可通过已取得的 `sb.sandbox_id` 查询或释放实例，无需重复创建。
+
+**接入只提供业务接口的模板**
+
+例如模板在 8080 端口提供报表服务。可以在应用里定义一个插件，让 `sb.reports.url` 返回该实例的报表地址。这个示例只生成地址，不发送请求或验证服务是否就绪。若服务需要平台流量令牌，仅向该实例受信的业务地址发送 `connection.traffic_access_token`，缺少所需令牌时停止请求。
+
+```python
+from agent_sandbox_sdk import AsyncSandboxHandle, DataConnection, DataPlanePlugin, SandboxHandle
+
+class Reports:
+    def __init__(self, connection: DataConnection):
+        self.url = f"https://{connection.get_host(8080)}/reports"
+
+class ReportsSandbox(SandboxHandle[Reports]):
+    @property
+    def reports(self) -> Reports:
+        return self.data
+
+class AsyncReportsSandbox(AsyncSandboxHandle[Reports]):
+    @property
+    def reports(self) -> Reports:
+        return self.data
+
+reports = DataPlanePlugin(
+    sync=ReportsSandbox, asynchronous=AsyncReportsSandbox,
+    bind=Reports, bind_async=Reports,
+)
+```
+
+沿用上面的 `client` 和 `team_id`，用已有报表实例的 ID 连接。退出时只关闭本地会话，实例继续运行和计费。
+
+```python
+with client.Sandbox.connect(os.environ["SANDBOX_ID"], team_id=team_id, data_plane=reports) as sb:
+    print(sb.reports.url)
+```
+
+该对象没有文件和命令方法，也不会探测 envd。服务仍需按 POP 合同返回完整的连接回执，包括 `domain` 和 `accessToken`。业务地址无法确认时，`get_host` 会抛出 `DataConnectionUnavailable`。
+
+仅加载可信插件。插件与应用在同一 Python 进程中运行。两个工厂都是同步的本地构造函数，首次访问 `self.data` 时才执行。`bind_async` 可返回提供异步方法的对象。插件可以增加业务成员，不能替换 `kill` 等控制方法。会话对象可实现 `close()` 或异步 `aclose()` 释放本地资源。仅使用 envd 协议的插件应设置 `uses_envd=True`，以取得实例的 envd 连接信息。业务插件使用已确认的端口地址和适用的流量令牌。
 
 ## 自定义 HTTP 客户端
 

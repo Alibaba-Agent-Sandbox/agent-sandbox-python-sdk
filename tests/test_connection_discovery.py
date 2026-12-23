@@ -2,13 +2,17 @@
 
 import asyncio
 import inspect
+import json
 from types import SimpleNamespace
 
 import httpx
 import pytest
 from e2b import SandboxException
 
-from agent_sandbox_sdk import AgentSandbox, CloudResponseContractError, DataConnectionUnavailable
+from agent_sandbox_sdk import (
+    AgentSandbox, AsyncSandboxHandle, CloudApiError, CloudResponseContractError, DataConnectionUnavailable,
+    DataPlanePlugin, SandboxHandle,
+)
 
 
 REGION_DOMAIN = "cn-hangzhou.e2b.fc.aliyuncs.com"
@@ -33,12 +37,14 @@ def gateway(monkeypatch):
         state.calls.append((request, mode))
         action = request.headers.get("X-Acs-Action")
         if action:
+            if getattr(state, "reject", None) == action:
+                return httpx.Response(403, json={"code": "Denied", "message": "fixture", "requestId": "reject"})
             envelope = {"code": "OK", "message": "", "requestId": "test"}
             if action in {"CreateSandbox", "ConnectSandbox"}:
                 envelope["sandbox"] = {
                     "sandboxId": state.sandbox_id, "teamId": state.team_id, "state": "running",
                     "onTimeout": "kill", "autoResume": False, "accessToken": state.token,
-                    "trafficAccessToken": "traffic-only", "domain": state.domain,
+                    "trafficAccessToken": getattr(state, "traffic", "traffic-only"), "domain": state.domain,
                 }
                 if hasattr(state, "envd_version"):
                     envelope["sandbox"]["envdVersion"] = state.envd_version
@@ -288,3 +294,216 @@ def test_known_build_on_receipt_needs_no_health_probe(gateway, mode):
 
     asyncio.run(run())
     assert [req.headers.get("X-Acs-Action") for req, _ in gateway.calls] == ["CreateSandbox", "DeleteSandbox"]
+
+
+def _reports_plugin(bind, *, uses_envd=False):
+    class Reports(SandboxHandle):
+        @property
+        def reports(self):
+            return self.data
+
+    class AsyncReports(AsyncSandboxHandle):
+        @property
+        def reports(self):
+            return self.data
+
+    return DataPlanePlugin(sync=Reports, asynchronous=AsyncReports, bind=bind, bind_async=bind, uses_envd=uses_envd)
+
+
+@pytest.mark.parametrize("mode", ["sync", "async"])
+def test_business_plugin_keeps_signed_control_and_skips_envd(gateway, mode):
+    opened, closed = [], []
+
+    class Reports:
+        def __init__(self, connection):
+            self.connection = connection
+            opened.append(self)
+
+        def close(self):
+            closed.append((self, "sync"))
+
+        async def aclose(self):
+            closed.append((self, "async"))
+
+    async def run():
+        client = AgentSandbox(endpoint=ENDPOINT, credential=TestCredentials(), data_plane=_reports_plugin(Reports),
+                              api_headers={"X-Cloud-Only": "control-value"}).with_options(request_timeout=12)
+        family = client.AsyncSandbox if mode == "async" else client.Sandbox
+        sb = await call(family.create, "tpl", team_id="team", timeout=123)
+        assert not opened and not any(hasattr(sb, name) for name in ("files", "commands", "git", "pty"))
+        (create, _), = gateway.calls
+        assert create.url.path == "/pop/2026-12-15/teams/team/sandboxes"
+        assert json.loads(create.content) == {"templateId": "tpl", "timeout": 123}
+        assert create.headers["X-Cloud-Only"] == "control-value" and "Authorization" in create.headers
+        assert sb.result.request_id == "test" and sb.sandbox_id == gateway.sandbox_id
+        first = sb.reports
+        assert first is sb.data and first.connection.request_timeout == 12
+        assert first.connection.get_host(8080) == sb.get_host(8080) == f"8080-instance-1.{REGION_DOMAIN}"
+        assert first.connection.traffic_access_token == "traffic-only"
+        assert first.connection.envd_access_token is first.connection.envd_url is None
+        assert "traffic-only" not in repr(first.connection)
+        assert not any(hasattr(first.connection, name) for name in ("credential", "api_headers", "result"))
+        view = sb.with_options(request_timeout=3)
+        assert view.reports is not first and view.reports.connection.request_timeout == 3
+        gateway.reject = "ConnectSandbox"
+        with pytest.raises(CloudApiError):
+            await call(sb.connect)
+        assert sb.reports is first and not closed
+        gateway.reject = None
+        gateway.traffic = "new-traffic"
+        assert await call(sb.connect) is sb and closed == [(first, mode)]
+        current = sb.reports
+        assert current.connection.traffic_access_token == "new-traffic"
+        if mode == "async":
+            async with sb:
+                assert sb.data is current
+            await sb.aclose()
+        else:
+            with sb:
+                assert sb.data is current
+            sb.close()
+        assert closed == [(first, mode), (current, mode)]
+        assert view.reports is opened[1]
+        with pytest.raises(DataConnectionUnavailable, match="closed"):
+            _ = sb.reports
+        control = await call(family.connect, sb.sandbox_id, team_id="team", data_plane=None)
+        assert not any(hasattr(control, name) for name in ("files", "commands", "data", "reports"))
+        assert (await call(sb.kill)).request_id == "test"
+        assert [req.headers.get("X-Acs-Action") for req, _ in gateway.calls] == [
+            "CreateSandbox", "ConnectSandbox", "ConnectSandbox", "ConnectSandbox", "DeleteSandbox",
+        ]
+        await call(view.aclose if mode == "async" else view.close)
+
+    asyncio.run(run())
+
+
+@pytest.mark.parametrize("mode", ["sync", "async"])
+def test_envd_plugin_uses_discovered_version_and_new_token_on_reconnect(gateway, mode):
+    plugin = _reports_plugin(lambda ctx: ctx, uses_envd=True)
+    gateway.health = 204, {"X-Envd-Version": "0.6.1-microsandbox-20260602"}
+
+    async def run():
+        family = resource(mode)
+        sb = await call(family.create, "tpl", team_id="team", data_plane=plugin)
+        first = sb.reports
+        assert first.envd_version == "0.6.1" and first.require_envd_auth
+        assert first.envd_access_token == gateway.token and first.traffic_access_token is None
+        assert first.envd_url == f"https://49983-instance-1.{REGION_DOMAIN}"
+        assert first.envd_access_token not in repr(first)
+        gateway.envd_version, gateway.token = "0.6.2", "new-token"
+        assert await call(sb.connect) is sb
+        assert sb.reports.envd_version == "0.6.2" and sb.reports.envd_access_token == "new-token"
+        assert sb.reports is not first
+        other = await call(family.connect, gateway.sandbox_id, team_id="team")
+        assert callable(other.files.write) and not hasattr(other, "reports")
+        assert [req.headers.get("X-Acs-Action", req.url.path) for req, _ in gateway.calls] == [
+            "CreateSandbox", "/health", "ConnectSandbox", "ConnectSandbox",
+        ]
+        with pytest.raises(CloudResponseContractError, match="different instance"):
+            await call(family.connect, gateway.sandbox_id, team_id="team", data_plane=plugin,
+                       envd_url=f"https://49983-other.{REGION_DOMAIN}")
+
+    asyncio.run(run())
+
+
+def test_one_plugin_per_handle_without_global_installation(gateway):
+    class Documents(SandboxHandle):
+        @property
+        def files(self):
+            return self.data
+
+    plugin = _reports_plugin(lambda ctx: ctx)
+    docs = DataPlanePlugin(sync=Documents, asynchronous=plugin.asynchronous,
+                           bind=lambda ctx: SimpleNamespace(store=lambda: ctx.sandbox_id), bind_async=plugin.bind_async)
+    family = resource("sync")
+    for invalid in ([plugin, docs], "envd", object()):
+        with pytest.raises(TypeError, match="one DataPlanePlugin"):
+            family.create("tpl", team_id="team", data_plane=invalid)
+
+    class OverridesKill(SandboxHandle):
+        def kill(self):
+            raise AssertionError
+
+    from agent_sandbox_sdk.client import ControlSandbox
+
+    class AlternateControl(ControlSandbox):
+        def kill(self):
+            raise AssertionError
+
+    class IndirectOverride(SandboxHandle[str], AlternateControl):
+        pass
+
+    for cls in (OverridesKill, IndirectOverride):
+        with pytest.raises(TypeError, match="kill"):
+            DataPlanePlugin(sync=cls, asynchronous=plugin.asynchronous, bind=plugin.bind, bind_async=plugin.bind_async)
+    assert not gateway.calls
+    a = family.create("tpl", team_id="team", data_plane=docs)
+    gateway.domain = "unconfirmed.example"
+    b = family.connect(a.sandbox_id, team_id="team", data_plane=plugin)
+    assert a.files.store() == gateway.sandbox_id and not hasattr(a, "reports")
+    assert not hasattr(b, "files") and b.reports.traffic_access_token is None
+    with pytest.raises(DataConnectionUnavailable):
+        b.reports.get_host(8080)
+    assert len(gateway.calls) == 2
+
+
+def test_plugin_errors_never_replay_control_or_hide_success(gateway, caplog):
+    attempts = []
+
+    def fail():
+        raise RuntimeError("private detail")
+
+    def bind(ctx):
+        attempts.append(ctx)
+        if len(attempts) == 1:
+            fail()
+        return SimpleNamespace(close=fail)
+
+    sb = resource("sync").create("tpl", team_id="team", data_plane=_reports_plugin(bind))
+    with pytest.raises(RuntimeError, match="private detail"):
+        _ = sb.reports
+    assert sb.sandbox_id == gateway.sandbox_id and sb.reports is sb.data
+    gateway.reject = "DeleteSandbox"
+    with pytest.raises(CloudApiError):
+        sb.kill()
+    assert sb.reports is sb.data and len(attempts) == 2
+    gateway.reject = None
+    assert sb.kill().request_id == "test"
+    assert "cleanup failed" in caplog.text and "private detail" not in caplog.text
+    assert [r.method for r, _ in gateway.calls] == ["POST", "DELETE", "DELETE"]
+
+
+def test_late_plugin_reconnect_cannot_reopen_a_closed_handle(gateway, monkeypatch):
+    async def run():
+        plugin = _reports_plugin(lambda ctx: ctx)
+        sb = await resource("async").connect(gateway.sandbox_id, team_id="team", data_plane=plugin)
+        send = httpx.AsyncClient.send
+
+        async def after_close(*args, **kwargs):
+            await sb.aclose()
+            return await send(*args, **kwargs)
+
+        monkeypatch.setattr(httpx.AsyncClient, "send", after_close)
+        with pytest.raises(RuntimeError, match="changed"):
+            await sb.connect()
+        with pytest.raises(DataConnectionUnavailable, match="closed"):
+            _ = sb.data
+
+    asyncio.run(run())
+
+
+@pytest.mark.parametrize("mode", ["sync", "async"])
+def test_plugin_selection_preserves_coroutine_detection_and_rejects_unknown_arguments(gateway, mode):
+    family = resource(mode)
+    plugin = _reports_plugin(lambda ctx: ctx)
+
+    async def run():
+        for method, args in ((family.create, ("tpl",)), (family.connect, (gateway.sandbox_id,))):
+            assert inspect.iscoroutinefunction(method) is (mode == "async")
+            with pytest.raises(TypeError, match="unknown_option"):
+                await call(method, *args, team_id="team", unknown_option=True, data_plane=plugin)
+            with pytest.raises(TypeError, match="one DataPlanePlugin"):
+                await call(method, *args, team_id="team", data_plane=[plugin])
+
+    asyncio.run(run())
+    assert not gateway.calls
