@@ -1311,12 +1311,25 @@ def test_one_plugin_per_handle_without_global_installation(wire):
     for invalid in ([plugin, docs], "envd", object()):
         with pytest.raises(TypeError, match="one DataPlanePlugin"):
             resource.create("base", team_id=TEAM, data_plane=invalid)
+
     class OverridesKill(SandboxHandle):
         def kill(self):
             raise AssertionError
 
     with pytest.raises(TypeError, match="kill"):
         DataPlanePlugin(sync=OverridesKill, asynchronous=plugin.asynchronous, bind=plugin.bind, bind_async=plugin.bind_async)
+    from agent_sandbox_sdk.client import ControlSandbox
+
+    class AlternateControl(ControlSandbox):
+        def kill(self):
+            raise AssertionError
+
+    class IndirectOverride(SandboxHandle[str], AlternateControl):
+        pass
+
+    with pytest.raises(TypeError, match="kill"):
+        DataPlanePlugin(sync=IndirectOverride, asynchronous=plugin.asynchronous,
+                        bind=plugin.bind, bind_async=plugin.bind_async)
     assert not wire.sent
     wire.add(201, {"sandboxID": "owned"})
     a = resource.create("base", team_id=TEAM, data_plane=docs)

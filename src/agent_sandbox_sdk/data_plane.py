@@ -66,16 +66,18 @@ class DataPlanePlugin(Generic[_S, _A]):
                 raise TypeError(f"expected a subclass of {base.__name__}")
             if not callable(factory) or inspect.iscoroutinefunction(factory):
                 raise TypeError("data factories must be synchronous local constructors")
-            for parent in cls.__mro__:
-                if parent is base:
-                    break
-                conflicts = (set(vars(parent)) & set(dir(base))) - {
-                    "__module__", "__doc__", "__dict__", "__weakref__", "__annotations__",
-                    "__orig_bases__", "__parameters__", "__slots__", "__classcell__",
-                    "__firstlineno__", "__static_attributes__", "__type_params__",
-                }
-                if conflicts:
-                    raise TypeError(f"plugin overrides a Sandbox member: {min(conflicts)}")
+            # Multiple inheritance can insert another class between the plugin
+            # base and its control implementation. Compare resolved descriptors
+            # without executing them or triggering a plugin property.
+            metadata = {
+                "__module__", "__doc__", "__dict__", "__weakref__", "__annotations__",
+                "__orig_bases__", "__parameters__", "__slots__", "__classcell__",
+                "__firstlineno__", "__static_attributes__", "__type_params__",
+                "__annotate__", "__annotate_func__",
+            }
+            for name in sorted(set(dir(base)) - metadata):
+                if inspect.getattr_static(cls, name) is not inspect.getattr_static(base, name):
+                    raise TypeError(f"plugin overrides a Sandbox member: {name}")
         if type(self.uses_envd) is not bool:
             raise TypeError("uses_envd must be a bool")
 
