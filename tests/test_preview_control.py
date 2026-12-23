@@ -1196,3 +1196,191 @@ def test_create_only_keeps_network_object_when_supplied_or_populated(wire, async
             asyncio.run(result)
     assert json.loads(wire.sent[-1].content) == {"templateID": "base", "secure": True, **expected}
     assert (caught.value.code, caught.value.request_id) == ("NetworkRejected", "network-check")
+
+
+def _business_plugin(bind, *, uses_envd=False):
+    from agent_sandbox_sdk import AsyncSandboxHandle, DataPlanePlugin, SandboxHandle
+
+    class Quotes(SandboxHandle):
+        @property
+        def quotes(self):
+            return self.data
+
+    class AsyncQuotes(AsyncSandboxHandle):
+        @property
+        def quotes(self):
+            return self.data
+
+    return DataPlanePlugin(sync=Quotes, asynchronous=AsyncQuotes, bind=bind,
+                           bind_async=bind, uses_envd=uses_envd)
+
+
+@pytest.mark.parametrize("asynchronous", [False, True], ids=["sync", "async"])
+def test_plugin_selection_and_independent_sessions(wire, asynchronous):
+    opened, closed = [], []
+
+    class Prices:
+        def __init__(self, connection):
+            self.connection = connection
+            opened.append(self)
+
+        def price(self, symbol):
+            return (self.connection.sandbox_id, symbol)
+
+        def close(self):
+            closed.append((self, "sync"))
+
+        async def aclose(self):
+            closed.append((self, "async"))
+
+    async def workflow():
+        async def result(call):
+            return await call if asynchronous else call
+
+        plugin = _business_plugin(Prices)
+        mode = "async" if asynchronous else "sync"
+        cloud = client(data_plane=plugin).with_options(request_timeout=12)
+        resource = cloud.AsyncSandbox if asynchronous else cloud.Sandbox
+        wire.add(201, {"sandboxID": "owned", "domain": DOMAIN, "trafficAccessToken": "private-traffic"})
+        sb = await result(resource.create("base", team_id=TEAM))
+        args_sent(wire.sent[-1], method="POST", path="/sandboxes", json_value={"templateID": "base", "secure": True})
+        assert not opened and not any(hasattr(sb, k) for k in ("files", "commands", "pty", "git"))
+        assert sb.quotes.price("egg") == ("owned", "egg") and sb.quotes is sb.data
+        first = sb.quotes
+        context = first.connection
+        assert context.get_host(8000) == sb.get_host(8000) == "8000-owned." + DOMAIN
+        assert context.traffic_access_token == "private-traffic" and context.request_timeout == 12
+        assert not hasattr(context, "api_key") and not hasattr(context, "api_headers")
+        assert "private-traffic" not in repr(context) and context.envd_access_token is None
+        view = sb.with_options(request_timeout=3)
+        assert view.quotes is not first and view.quotes.connection.request_timeout == 3
+        assert len(wire.sent) == 1 and len(opened) == 2
+        # A control failure preserves the old data client.
+        wire.add(503, {"message": "busy"})
+        with pytest.raises(CloudApiError):
+            await result(sb.connect())
+        assert sb.quotes is first and not closed
+        wire.add(200, CONNECTED)
+        assert await result(sb.connect()) is sb
+        assert closed == [(first, mode)]
+        assert sb.quotes.connection.traffic_access_token == "traffic-token"
+        assert sb.quotes.connection.envd_access_token is None
+        active = sb.quotes
+        if asynchronous:
+            async with sb:
+                assert sb.quotes is active
+            await sb.aclose()
+        else:
+            with sb:
+                assert sb.quotes is active
+            sb.close()
+        assert closed == [(first, mode), (active, mode)]
+        with pytest.raises(DataConnectionUnavailable, match="closed"):
+            _ = sb.quotes
+        assert view.quotes is opened[1]
+        assert len(wire.sent) == 3
+        wire.add(200, {"sandboxID": "owned"})
+        control = await result(resource.connect("owned", team_id=TEAM, data_plane=None))
+        assert not any(hasattr(control, k) for k in ("data", "files", "commands", "quotes"))
+        wire.add(200, CONNECTED)
+        other = await result(resource.connect("owned", team_id=TEAM,
+                                              data_plane=_business_plugin(Prices, uses_envd=True)))
+        assert other.quotes.connection.envd_access_token == "instance-token"
+        assert other.quotes.connection.traffic_access_token is None
+        assert "instance-token" not in repr(other.quotes.connection)
+        assert control.sandbox_id == sb.sandbox_id == other.sandbox_id
+        wire.add(204, **{"X-Request-Id": "delete-once"})
+        assert (await result(sb.kill())).request_id == "delete-once"
+        assert len(wire.sent) == 6 and len(closed) == 2
+
+    asyncio.run(workflow())
+
+
+def test_one_plugin_per_handle_without_global_installation(wire):
+    from agent_sandbox_sdk import DataPlanePlugin, SandboxHandle
+
+    class Documents(SandboxHandle):
+        @property
+        def files(self):
+            return self.data
+
+    plugin = _business_plugin(lambda ctx: ctx)
+    docs = DataPlanePlugin(sync=Documents, asynchronous=plugin.asynchronous,
+                           bind=lambda ctx: SimpleNamespace(store=lambda: ctx.sandbox_id), bind_async=plugin.bind_async)
+    resource = client().Sandbox
+    for invalid in ([plugin, docs], "envd", object()):
+        with pytest.raises(TypeError, match="one DataPlanePlugin"):
+            resource.create("base", team_id=TEAM, data_plane=invalid)
+    class OverridesKill(SandboxHandle):
+        def kill(self):
+            raise AssertionError
+
+    with pytest.raises(TypeError, match="kill"):
+        DataPlanePlugin(sync=OverridesKill, asynchronous=plugin.asynchronous, bind=plugin.bind, bind_async=plugin.bind_async)
+    assert not wire.sent
+    wire.add(201, {"sandboxID": "owned"})
+    a = resource.create("base", team_id=TEAM, data_plane=docs)
+    wire.add(200, {**CONNECTED, "domain": "unconfirmed.example"})
+    b = resource.connect("owned", team_id=TEAM, data_plane=plugin)
+    wire.add(200, CONNECTED)
+    c = resource.connect("owned", team_id=TEAM)
+    assert a.files.store() == "owned" and not hasattr(a, "quotes")
+    assert not hasattr(b, "files") and b.quotes.traffic_access_token is None
+    with pytest.raises(DataConnectionUnavailable):
+        b.quotes.get_host(8080)
+    assert callable(c.files.write) and not hasattr(c.files, "store")
+    assert len(wire.sent) == 3
+
+
+def test_plugin_errors_never_replay_control_or_hide_success(wire, caplog):
+    attempts = []
+
+    def fail():
+        raise RuntimeError("private detail")
+
+    def bind(ctx):
+        attempts.append(ctx)
+        if len(attempts) == 1:
+            fail()
+        return SimpleNamespace(close=fail)
+
+    wire.add(201, {"sandboxID": "owned"})
+    sb = client(data_plane=_business_plugin(bind)).Sandbox.create("base", team_id=TEAM)
+    with pytest.raises(RuntimeError, match="private detail"):
+        _ = sb.quotes
+    assert sb.sandbox_id == "owned" and sb.quotes is sb.data
+    wire.add(503, {"message": "busy"})
+    with pytest.raises(CloudApiError):
+        sb.kill()
+    assert sb.quotes is sb.data and len(attempts) == 2
+    wire.add(204, **{"X-Request-Id": "done"})
+    assert sb.kill().request_id == "done"
+    assert "cleanup failed" in caplog.text and "private detail" not in caplog.text
+    assert [r.method for r in wire.sent] == ["POST", "DELETE", "DELETE"]
+
+
+def test_late_plugin_reconnect_cannot_reopen_a_closed_handle(wire, monkeypatch):
+    async def workflow():
+        wire.add(200, CONNECTED)
+        sb = await client(data_plane=_business_plugin(lambda c: c)).AsyncSandbox.connect("owned", team_id=TEAM)
+        original = _preview_control.httpx.AsyncClient
+
+        def delayed(**kw):
+            session = original(**kw)
+            send = session.send
+
+            async def after_close(*args, **kwargs):
+                await sb.aclose()
+                return await send(*args, **kwargs)
+
+            session.send = after_close
+            return session
+
+        monkeypatch.setattr(_preview_control.httpx, "AsyncClient", delayed)
+        wire.add(200, CONNECTED)
+        with pytest.raises(RuntimeError, match="changed"):
+            await sb.connect()
+        with pytest.raises(DataConnectionUnavailable, match="closed"):
+            _ = sb.data
+
+    asyncio.run(workflow())

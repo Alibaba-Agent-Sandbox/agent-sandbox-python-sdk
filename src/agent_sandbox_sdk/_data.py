@@ -284,6 +284,7 @@ class _Binding(Generic[_Native]):
     port_route_confirmed: bool
     missing: tuple[str, ...]
     options: ConnectionOptions
+    session: object = None
 
     def require_native(self) -> _Native:
         if self.native is None:
@@ -291,8 +292,9 @@ class _Binding(Generic[_Native]):
         return self.native
 
 
-class _DataMethods(Generic[_Native]):
-    _native_type: type[_Native]
+class _ConnectionMethods(Generic[_Native]):
+    _native_type: Optional[type[_Native]] = None
+    _uses_envd = False
     _binding: _Binding[_Native]
 
     def _bind_data(
@@ -316,6 +318,15 @@ class _DataMethods(Generic[_Native]):
         sandbox = connection.sandbox
         if require_envd_auth is None and sandbox.extra_fields.get("secure") is False:
             settings = replace(settings, require_envd_auth=False)
+        sandbox_id = sandbox.sandbox_id
+        if not isinstance(sandbox_id, str) or not sandbox_id or (control_team_id is None and not _INSTANCE_ID.fullmatch(sandbox_id)):
+            raise ValueError("connection contains an invalid sandbox_id")
+        if not self._uses_envd:
+            self._binding = _Binding(
+                connection, sandbox, control_team_id, None, None, None, None,
+                bool(port_route_confirmed), (), settings,
+            )
+            return
         envd_url = settings.envd_url or settings.sandbox_url or envd_url
         envd_direct_url = settings.envd_direct_url or settings.sandbox_url or envd_direct_url
         envd_version = envd_version or settings.envd_version
@@ -330,9 +341,6 @@ class _DataMethods(Generic[_Native]):
         except InvalidVersion:
             raise ValueError("envd_version must be a valid version") from None
 
-        sandbox_id = sandbox.sandbox_id
-        if not isinstance(sandbox_id, str) or not sandbox_id or (control_team_id is None and not _INSTANCE_ID.fullmatch(sandbox_id)):
-            raise ValueError("connection contains an invalid sandbox_id")
         domain = sandbox.domain if _header_text(sandbox.domain) else ""
         matched, direct = _check_routing(
             origin, direct, sandbox_id, domain,
@@ -350,7 +358,7 @@ class _DataMethods(Generic[_Native]):
             ) if not available
         )
         native = None
-        if not missing:
+        if not missing and self._native_type is not None:
             headers = {
                 "E2b-Sandbox-Id": sandbox_id,
                 "E2b-Sandbox-Port": str(ConnectionConfig.envd_port),
@@ -401,6 +409,19 @@ class _DataMethods(Generic[_Native]):
     def traffic_access_token(self) -> Optional[str]:
         token = self._binding.sandbox.traffic_access_token
         return token if isinstance(token, str) else None
+
+    def get_host(self, port: int) -> str:
+        binding = self._binding
+        if not binding.port_route_confirmed:
+            raise DataConnectionUnavailable(binding.sandbox.sandbox_id, ("port_route",))
+        if binding.native is not None:
+            return binding.native.get_host(port)
+        sandbox = binding.sandbox
+        return f"{port}-{sandbox.sandbox_id}.{sandbox.domain}"
+
+
+class _DataMethods(_ConnectionMethods[_Native]):
+    _uses_envd = True
 
     @property
     def envd_api_url(self) -> str:
@@ -461,16 +482,6 @@ class _DataMethods(Generic[_Native]):
     def get_mcp_url(self) -> str:
         """Return this sandbox's MCP gateway URL on port 50005."""
         return f"https://{self.get_host(NativeSandbox.mcp_port)}/mcp"
-
-    def get_host(self, port: int) -> str:
-        binding = self._binding
-        if not binding.port_route_confirmed:
-            raise DataConnectionUnavailable(binding.sandbox.sandbox_id, ("port_route",))
-        if binding.native is not None:
-            return binding.native.get_host(port)
-        # Computing an established hostname still works without an envd token or version.
-        sandbox = binding.sandbox
-        return f"{port}-{sandbox.sandbox_id}.{sandbox.domain}"
 
 
 class SandboxData(SandboxMetricsMethods, _DataMethods[NativeSandbox]):
