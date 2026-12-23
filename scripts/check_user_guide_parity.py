@@ -1,4 +1,4 @@
-"""Check a pair of same-version user guides against their published resource methods."""
+"""Check same-version user guides against the resource methods in scope."""
 import argparse
 import ast
 from pathlib import Path
@@ -18,9 +18,15 @@ def guide_files(repo):
 # Method references share these paths in both languages. Earlier checkouts keep
 # the same methods in control.md (preview-methods.md in Python).
 RESOURCE_PAGES = {
-    "sandbox.md", "template.md", "volume.md",
-    "snapshot.md", "custom-domain.md",
-    "resource-usage.md", "commands.md", "pty.md", "files.md", "pagination.md",
+    "sandbox.md", "template.md", "volume.md", "snapshot.md",
+    "commands.md", "pty.md", "files.md", "pagination.md",
+}
+
+# The preview SDKs still ship these methods. Compare the complete SDK surfaces
+# before selecting the exact methods that need public examples and field tables.
+OUTSIDE_GUIDE = {
+    "customdomain.create", "customdomain.list", "customdomain.getinfo",
+    "customdomain.update", "customdomain.delete", "resourceusage.getinfo",
 }
 
 
@@ -94,6 +100,10 @@ def resources(python, go):
     if py != actual:
         raise ValueError(f"different version or control surface: {sorted(py ^ actual)}")
     return py
+
+
+def guide_controls(python, go):
+    return resources(python, go) - OUTSIDE_GUIDE
 
 
 def data_methods(go):
@@ -180,10 +190,12 @@ def audit(python, go):
     if "versions.md" in py_docs and "versions.md" in go_docs:
         if migration_rows(py_docs["versions.md"]) != migration_rows(go_docs["versions.md"]):
             errors.append("versions.md: the migration rows are missing or out of order")
-    controls = resources(python, go)
+    controls = guide_controls(python, go)
     data, helpers, git = data_methods(go)
     data_tocs = []
     for docs, language in ((py_docs, "python"), (go_docs, "go")):
+        if retired := {"custom-domain.md", "resource-usage.md"}.intersection(docs):
+            errors.append(f"{language}: outside the user guide scope: {sorted(retired)}")
         if "template-profiles.md" in docs:
             profile = docs.get("template.md", docs["template-profiles.md"])
             selection = sections(profile.read_text(), {"选择规格"}).get("选择规格", "")
@@ -243,4 +255,4 @@ if __name__ == "__main__":
     issues = audit(args.python_sdk, args.go_sdk)
     if issues:
         raise SystemExit("\n".join(issues))
-    print("Paired user guides cover matching tasks, public methods, calls, results and request IDs.")
+    print("Paired user guides cover matching tasks, documented methods, calls, results and request IDs.")

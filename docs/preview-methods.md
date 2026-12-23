@@ -23,9 +23,6 @@
 | [创建和管理存储卷](volume.md) | <a id="volume"></a>[Volume](volume.md#volume) · <a id="volumelist_available"></a>[Volume.list_available](volume.md#volumelist_available) · <a id="volumecreate"></a><a id="preview-control-volume"></a>[Volume.create](volume.md#volumecreate) · <a id="volumelist"></a><a id="preview-control-page-volume"></a>[Volume.list](volume.md#volumelist) · <a id="volumeget_info"></a>[Volume.get_info](volume.md#volumeget_info) |
 |  | <a id="volumeupdate"></a>[Volume.update](volume.md#volumeupdate) · <a id="volumedelete"></a>[Volume.delete](volume.md#volumedelete) |
 | [保存快照和恢复实例](snapshot.md) | <a id="snapshot"></a>[Snapshot](snapshot.md#snapshot) · <a id="snapshotcreate"></a><a id="preview-control-snapshot"></a>[Snapshot.create](snapshot.md#snapshotcreate) · <a id="snapshotlist"></a><a id="preview-control-page-snapshot"></a>[Snapshot.list](snapshot.md#snapshotlist) · <a id="snapshotget_info"></a>[Snapshot.get_info](snapshot.md#snapshotget_info) · <a id="snapshotdelete"></a>[Snapshot.delete](snapshot.md#snapshotdelete) |
-| [绑定和管理自定义域名](custom-domain.md) | <a id="customdomain"></a>[CustomDomain](custom-domain.md#customdomain) · <a id="customdomaincreate"></a>[CustomDomain.create](custom-domain.md#customdomaincreate) · <a id="customdomainlist"></a>[CustomDomain.list](custom-domain.md#customdomainlist) · <a id="customdomainget_info"></a>[CustomDomain.get_info](custom-domain.md#customdomainget_info) · <a id="customdomainupdate"></a>[CustomDomain.update](custom-domain.md#customdomainupdate) |
-|  | <a id="customdomaindelete"></a>[CustomDomain.delete](custom-domain.md#customdomaindelete) |
-| [查询团队资源用量](resource-usage.md) | <a id="resourceusage"></a>[ResourceUsage](resource-usage.md#resourceusage) · <a id="resourceusageget_info"></a>[ResourceUsage.get_info](resource-usage.md#resourceusageget_info) |
 
 ### 在实例中执行任务
 
@@ -141,8 +138,6 @@ print(result.template.template_id, result.api_metadata.status_code, result.reque
 [创建实例](sandbox.md#sandboxcreate)成功后若数据连接绑定失败，`CloudResponseContractError` 还可能保留 `sandbox_id` 和 `template_id`。用 `getattr(exc, "sandbox_id", None)` 取已确认的实例 ID，用 `getattr(exc, "template_id", None)` 取模板标识，后者可能是别名。[重连](sandbox.md#sandboxconnect)失败时沿用传入的实例 ID。
 
 ## 嵌套输入字段
-
-域名方法的 `cert_config` 有 `cert_name`、`certificate`、`private_key` 三个可选字符串字段。域名的 `tls_config` 有可选字符串 `min_version`、`max_version` 以及可选字符串列表 `cipher_suites`。更新域名时，只有实际传入的配置会被替换。
 
 配置字典的字段与取值列在对应方法的入参表。
 

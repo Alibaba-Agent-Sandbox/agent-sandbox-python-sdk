@@ -6,9 +6,7 @@
 
 用 `client.Template.list(team_id=team_id, max_results=10)` 等方法创建分页器。调用 `pages.next_items()` 读取一页，异步代码使用 `await pages.next_items()`。读取后可从 `pages.last_result` 获取整页结果，从 `pages.last_metadata.request_id` 获取本页的[请求 ID](preview-methods.md#读取请求-id-和公共响应信息)。
 
-只要 `pages.has_next` 为 `True` 就继续读取。读完末页后，`pages.has_next` 为 `False`，`pages.next_token` 为 `None`。服务返回 `nextToken: null` 时，SDK 按未提供游标处理；`pages.last_result.next_token` 可能为 `None` 或 `UNSET`，应使用 `pages.has_next` 判断是否继续。自定义域名仍会检查数字分页信息。
-
-自定义域名列表支持游标和数字分页。转为数字续页后，仅发送下一页 `page_number` 和服务返回的 `page_size`，不再携带首请求的 `max_results` 和 `next_token`。从已有游标继续读取时，使用服务返回的实际页码推进。若服务随后返回游标，接下来的请求使用该游标，并清除旧的数字页码和页长。服务只返回数字分页信息时，`pages.next_token` 可能为 `None`，此时仍用 `pages.has_next` 判断是否继续。
+只要 `pages.has_next` 为 `True` 就继续读取。读完末页后，`pages.has_next` 为 `False`，`pages.next_token` 为 `None`。服务返回 `nextToken: null` 时，SDK 按未提供游标处理；`pages.last_result.next_token` 可能为 `None` 或 `UNSET`，应使用 `pages.has_next` 判断是否继续。
 
 ### 分页续读
 
@@ -35,7 +33,6 @@
 | [`Template.list`](template.md#templatelist) | `list[TemplateInfo]` | `TemplatePage` |
 | [`Volume.list`](volume.md#volumelist) | `list[VolumeInfo]` | `VolumePage` |
 | [`Snapshot.list`](snapshot.md#snapshotlist) | `list[SnapshotInfo]` | `SnapshotPage` |
-| [`CustomDomain.list`](custom-domain.md#customdomainlist) | `list[RegionalCustomDomainRespInfo]` | `CustomDomainPage` |
 
 **调用**
 

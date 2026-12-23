@@ -8,7 +8,7 @@ The Python method guide showed a domain creation request without a certificate n
 
 ## Decision
 
-Use a named certificate, wildcard domain, description and the platform's default TLS settings in the [method guide](../../../../docs/preview-methods.md#customdomain). Pair each of the five methods with its Python response and request ID from Singapore, with identifying values redacted.
+Use a named certificate, wildcard domain, description and the platform's default TLS settings in the [method guide](https://github.com/Alibaba-Agent-Sandbox/agent-sandbox-python-sdk/blob/v0.0.1-preview.1/docs/custom-domain.md). Pair each of the five methods with its Python response and request ID from Singapore, with identifying values redacted.
 
 ## API design
 
