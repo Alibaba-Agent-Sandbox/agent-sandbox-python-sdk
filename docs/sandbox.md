@@ -4,6 +4,8 @@
 
 [完整示例：从镜像创建模板、等待就绪、运行命令并清理](template-to-sandbox.md)
 
+[选择数据面插件与管理本地会话](client-options.md#为沙箱选择数据面插件)
+
 使用所选地域的 `2026-12-15` 接口。表中业务取值和范围由服务端判定，嵌套字段的必填条件在填写父对象时生效。示例中的 ID 和资源名称请换成自己的值。未附实际输出的示例仅展示调用和取值方式。
 
 ## `Sandbox.create`
@@ -80,6 +82,7 @@
 | `layer_template_mounts[].layer_templates[].layer_template_id` | `str` | 必填 | Layer 模板 ID。最少字符 `1` |
 | `request_timeout` | `float` | 非必填 | 本次控制请求的超时秒数 |
 | `api_headers` | `dict[str, str]` | 非必填 | 本次控制请求的附加请求头 |
+| `data_plane` | `DataPlanePlugin` 或 `None` | 非必填 | 本次创建或按 ID 连接使用的[数据面插件](client-options.md#为沙箱选择数据面插件)。省略时沿用客户端设置，传 None 仅管理实例。已绑定的 sb.connect() 沿用原插件 |
 | `envd_url` | `str` | 非必填 | 该实例用于健康检查、文件 HTTP 和 RPC 的 envd 地址 |
 | `envd_direct_url` | `str` | 非必填 | 生成上传和下载链接所用的外部实例地址 |
 | `envd_version` | `str` | 非必填 | 该实例运行的 envd 版本 |
@@ -94,7 +97,7 @@
 
 `name` 填当前 Team 的卷名，`path` 填实例内的绝对路径。同一卷可以挂到不同目录，每个目录只可使用一次。根目录、系统目录和隐藏目录不能挂载。
 
-**出参**　`Sandbox`，异步返回 `AsyncSandbox`。
+**出参**　默认返回 `Sandbox`，异步返回 `AsyncSandbox`。指定插件时返回插件定义的实例类型。传 `data_plane=None` 时仅保留控制能力。下表的 envd 地址、文件、命令和终端成员仅适用于提供这些能力的接口。
 
 | 出参字段 | Python 类型 | 返回情况 | 含义 |
 | --- | --- | --- | --- |
@@ -486,6 +489,7 @@ print(result.api_metadata.status_code, result.api_metadata.request_id)
 | `memory` | `bool` | 非必填 | 从仅保留文件系统的暂停状态恢复时传 False。服务默认 `True` |
 | `request_timeout` | `float` | 非必填 | 本次控制请求的超时秒数 |
 | `api_headers` | `dict[str, str]` | 非必填 | 本次控制请求的附加请求头 |
+| `data_plane` | `DataPlanePlugin` 或 `None` | 非必填 | 本次创建或按 ID 连接使用的[数据面插件](client-options.md#为沙箱选择数据面插件)。省略时沿用客户端设置，传 None 仅管理实例。已绑定的 sb.connect() 沿用原插件 |
 | `envd_url` | `str` | 非必填 | 该实例用于健康检查、文件 HTTP 和 RPC 的 envd 地址 |
 | `envd_direct_url` | `str` | 非必填 | 生成上传和下载链接所用的外部实例地址 |
 | `envd_version` | `str` | 非必填 | 该实例运行的 envd 版本 |
@@ -493,7 +497,7 @@ print(result.api_metadata.status_code, result.api_metadata.request_id)
 | `logger` | `logging.Logger` | 非必填 | 接收控制和实例请求的日志 |
 | `retries` | `int` | 非必填 | 同一实例连接收到 HTTP 429 时允许的重试次数。服务须提供有效的 Retry-After 秒数且等待不超出期限。默认 0 |
 
-**出参**　`Sandbox`，异步返回 `AsyncSandbox`。
+**出参**　默认返回 `Sandbox`，异步返回 `AsyncSandbox`。指定插件时返回插件定义的实例类型。传 `data_plane=None` 时仅保留控制能力。下表的 envd 地址、文件、命令和终端成员仅适用于提供这些能力的接口。
 
 | 出参字段 | Python 类型 | 返回情况 | 含义 |
 | --- | --- | --- | --- |

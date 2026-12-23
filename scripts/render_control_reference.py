@@ -695,7 +695,7 @@ def return_table(action, returns, schema, writer):
             ])
     elif action in {"CreateSandbox", "ConnectSandbox"}:
         prefix, model = "sb.result", "SandboxConnectionResult"
-        label = "`Sandbox`，异步返回 `AsyncSandbox`。"
+        label = "默认返回 `Sandbox`，异步返回 `AsyncSandbox`。指定插件时返回插件定义的实例类型。传 `data_plane=None` 时仅保留控制能力。下表的 envd 地址、文件、命令和终端成员仅适用于提供这些能力的接口。"
         rows.extend([
             ("sb.sandbox_id", "str", "必返", "实例 ID"),
             ("sb.team_id", "str", "必返", "团队 ID"),
@@ -740,6 +740,8 @@ def resource_header(resource):
              "[控制方法与请求 ID](control.md) · [配置与权限](configuration.md) · [分页](pagination.md)", ""]
     if resource in ("Sandbox", "Template"):
         lines.extend(["[完整示例：从镜像创建模板、等待就绪、运行命令并清理](template-to-sandbox.md)", ""])
+    if resource == "Sandbox":
+        lines.extend(["[选择数据面插件与管理本地会话](client-options.md#为沙箱选择数据面插件)", ""])
     if resource == "Template":
         lines.extend(["[镜像、构建步骤和就绪检查的配方写法](recipes.md)", ""])
     version = "2026-08-20" if resource in ("CustomDomain", "ResourceGroup", "Metrics", "ResourceUsage") else "2026-12-15"
@@ -867,6 +869,7 @@ except CloudApiError as error:
             ])
             if action in {"CreateSandbox", "ConnectSandbox"}:
                 lines.extend([
+                    "| `data_plane` | `DataPlanePlugin` 或 `None` | 非必填 | 本次创建或按 ID 连接使用的[数据面插件](client-options.md#为沙箱选择数据面插件)。省略时沿用客户端设置，传 None 仅管理实例。已绑定的 sb.connect() 沿用原插件 |",
                     "| `envd_url` | `str` | 非必填 | 该实例用于健康检查、文件 HTTP 和 RPC 的 envd 地址 |",
                     "| `envd_direct_url` | `str` | 非必填 | 生成上传和下载链接所用的外部实例地址 |",
                     "| `envd_version` | `str` | 非必填 | 该实例运行的 envd 版本 |",

@@ -1,5 +1,7 @@
 # 在 Sandbox 中运行命令、使用终端和传文件
 
+本页介绍内置 E2B 接口。模板使用其他业务服务时，请[选择对应的数据面插件](client-options.md#为沙箱选择数据面插件)。
+
 客户端的 `request_timeout` 可设为秒数，创建或连接时覆盖后会成为新句柄的数据默认值。对已有句柄调用 `sb.connect(request_timeout=...)`，该值只限制本次控制请求。可用 `proxy` 配置 HTTP 或 SOCKS5 代理、用 `logger` 接收日志。实例 HTTP 使用 `api_headers` 的 `User-Agent`，RPC 保留协议客户端的标识。控制面使用自己的凭据。
 
 通过 `Sandbox.create(...)` 或 `Sandbox.connect(...)` 取得实例后，SDK 使用该实例的访问令牌与服务返回的 envd 版本建立数据连接。如果仅缺版本且已有可信地址，SDK 会请求实例的 `/health`。未取得版本时仍可管理实例。运行命令、传文件和打开终端需要可用的数据连接。
