@@ -23,6 +23,8 @@ python -c "import agent_sandbox_sdk; print(agent_sandbox_sdk.__version__)"
 
 本版提供 `Sandbox`、`Template`、`Snapshot`、`Volume`、`CustomDomain` 和 `ResourceUsage` 六个资源入口。按上面的命令安装后，请查看 [`v0.0.1-preview.1` 使用指南](https://github.com/Alibaba-Agent-Sandbox/agent-sandbox-python-sdk/blob/v0.0.1-preview.1/docs/README.md)。
 
+要为不同模板选择不同的业务接口，请使用含插件功能的源码，参见[选择数据面插件](docs/sandbox.md#为沙箱选择数据面插件)。上面的固定标签尚未包含此功能。
+
 ## 从模板创建沙箱并运行 Python
 
 首次使用，先按[凭据配置指南](https://github.com/Alibaba-Agent-Sandbox/agent-sandbox-python-sdk/blob/v0.0.1-preview.1/docs/configuration.md)取得 Team ID、配置凭据并执行只读检查，再运行下方示例。用 `Template.create` 从镜像创建模板需要 RAM 凭据；用已有模板启动实例可以直接使用该 Team 的 API Key。

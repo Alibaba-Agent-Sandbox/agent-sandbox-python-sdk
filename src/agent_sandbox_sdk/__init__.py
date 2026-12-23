@@ -19,10 +19,12 @@ from ._template_build import default_build_logger
 from ._transport import PreviewUnsupportedError
 from ._version import __version__
 from .api_client import ApiClient, ConnectionConfig, VolumeConnectionConfig
-from .client import AgentSandbox
+from .client import AgentSandbox, AsyncSandboxHandle, SandboxHandle
+from .data_plane import DataConnection, DataPlanePlugin
 from .files import FileContent
 
 __all__ = [
+    "AsyncSandboxHandle", "SandboxHandle", "DataConnection", "DataPlanePlugin",
     "ApiClient", "ConnectionConfig", "VolumeConnectionConfig",
     "EntryInfo", "ReadyCmd", "SandboxMetrics", "Secret", "WriteInfo",
     "LogEntry", "LogEntryEnd", "LogEntryLevel", "LogEntryStart", "default_build_logger",

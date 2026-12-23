@@ -26,7 +26,7 @@ _ACTIONS = {
 }
 
 
-def _sandbox_fields(data, meta, *, expected_id, team, connection=False, require_envd_auth=True):
+def _sandbox_fields(data, meta, *, expected_id, team, connection=False, require_envd_auth=True, require_envd_receipt=True):
     """Translate fields from this receipt. Team routing and method arguments are separate."""
     if not isinstance(data, dict):
         raise CloudResponseContractError("$", meta)
@@ -113,6 +113,8 @@ def _sandbox_fields(data, meta, *, expected_id, team, connection=False, require_
                 result[key] = lifecycle[key]
     if connection:
         for old, new in (("domain", "domain"), ("envdAccessToken", "accessToken")):
+            if not require_envd_receipt and not _header_text(data.get(old)):
+                continue
             if old == "envdAccessToken" and data.get(old) is None and not require_envd_auth:
                 continue
             if not _header_text(data.get(old)):
@@ -399,10 +401,12 @@ class CurrentSandboxApi:
                     requested_secure = options["body"].get("secure", True)
                 require_envd_auth = not (isinstance(payload, dict) and payload.get("secure", requested_secure) is False)
                 fields = _sandbox_fields(payload, meta, expected_id=requested_id,
-                                         team=path["teamId"], connection=True, require_envd_auth=require_envd_auth)
+                                         team=path["teamId"], connection=True, require_envd_auth=require_envd_auth,
+                                         require_envd_receipt=cls._native_type is not None)
                 version = payload.get("envdVersion")
                 expected_version = options.get("expected_envd_version")
-                if not _header_text(version) or (expected_version and expected_version != version):
+                if ((cls._native_type is not None and not _header_text(version))
+                        or (cls._uses_envd and expected_version and expected_version != version)):
                     raise CloudResponseContractError("$.envdVersion", meta)
                 receipt = {"sandbox": fields}
                 for name in ("code", "message"):
