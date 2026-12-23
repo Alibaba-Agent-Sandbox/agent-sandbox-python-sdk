@@ -490,3 +490,20 @@ def test_late_plugin_reconnect_cannot_reopen_a_closed_handle(gateway, monkeypatc
             _ = sb.data
 
     asyncio.run(run())
+
+
+@pytest.mark.parametrize("mode", ["sync", "async"])
+def test_plugin_selection_preserves_coroutine_detection_and_rejects_unknown_arguments(gateway, mode):
+    family = resource(mode)
+    plugin = _reports_plugin(lambda ctx: ctx)
+
+    async def run():
+        for method, args in ((family.create, ("tpl",)), (family.connect, (gateway.sandbox_id,))):
+            assert inspect.iscoroutinefunction(method) is (mode == "async")
+            with pytest.raises(TypeError, match="unknown_option"):
+                await call(method, *args, team_id="team", unknown_option=True, data_plane=plugin)
+            with pytest.raises(TypeError, match="one DataPlanePlugin"):
+                await call(method, *args, team_id="team", data_plane=[plugin])
+
+    asyncio.run(run())
+    assert not gateway.calls

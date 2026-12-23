@@ -31,14 +31,20 @@ def _select_plane(method, owner):
     """Add the SDK-only option outside the generated cloud operation."""
     call = method.__get__(None, owner)
 
-    # Call the generated method immediately, including for AsyncSandbox, so
-    # Python checks unknown keywords before a coroutine is returned.
-    @wraps(call)
-    def invoke(*args, data_plane=UNSET, **kwargs):
+    def selected(data_plane):
         if data_plane is UNSET:
-            return call(*args, **kwargs)
+            return call
         target = _bound_sandbox(owner._client, data_plane, owner._asynchronous)
-        return method.__get__(None, target)(*args, **kwargs)
+        return method.__get__(None, target)
+
+    if iscoroutinefunction(call):
+        @wraps(call)
+        async def invoke(*args, data_plane=UNSET, **kwargs):
+            return await selected(data_plane)(*args, **kwargs)
+    else:
+        @wraps(call)
+        def invoke(*args, data_plane=UNSET, **kwargs):
+            return selected(data_plane)(*args, **kwargs)
 
     sig = signature(call)
     invoke.__signature__ = sig.replace(parameters=[
@@ -75,7 +81,6 @@ class _InstanceOperation:
             if p.name not in ("sandbox_id", "team_id")
         ])
         refresh = call.__name__ == "connect"
-
         release = call.__name__ == "kill"
 
         if iscoroutinefunction(call):
