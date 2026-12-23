@@ -161,14 +161,8 @@ client = AgentSandbox(
 
 | 用户操作 | RAM Action | 服务声明的资源范围 |
 | --- | --- | --- |
-| `CustomDomain.list` | `sandbox:ListCustomDomains` | `*` |
-| `CustomDomain.create` | `sandbox:CreateCustomDomain` | `*` |
-| `CustomDomain.get_info` | `sandbox:GetCustomDomain` | `*` |
-| `CustomDomain.update` | `sandbox:UpdateCustomDomain` | `*` |
-| `CustomDomain.delete` | `sandbox:DeleteCustomDomain` | `*` |
 | 按指定 Team ID 查找已有的 API Key | `sandbox:ListApiKeys` | `*` |
 | 读取该 Team 唯一有效 Key 的详情 | `sandbox:DescribeApiKey` | `*` |
-| `ResourceUsage.get_info` | `sandbox:GetResourceUsage` | `*` |
 | `Sandbox.list` 按模板名称、模板 ID 或资源标签查询 | 使用地域 POP 的实例列表读取权限。官方控制台权限表列为 `sandbox:ListSandboxesInner` | 官方控制台列出的 Team 范围为 `acs:sandbox:<region>:<account-id>:teams/<team-id>/templates/*/*` |
 | `Sandbox.list` 单独按非空模板 ID 识别模板 | `sandbox:GetTemplate`。多规格模板有两档及以上时还需 `sandbox:ListTemplates` | `*` |
 | `Sandbox.list` 按公开名查找多规格模板成员 | `sandbox:ListTemplates`、`sandbox:GetTemplate` | `*` |
@@ -202,7 +196,6 @@ client = AgentSandbox(
 | 从运行实例创建快照 `Snapshot.create`、按来源或名称列举 `Snapshot.list`、删除快照 `Snapshot.delete` | 绑定当前 Team 的 Key，或有相应快照权限的 RAM 身份 |
 | 带资源标签创建快照、按标签筛选快照、查询快照完整详情 `Snapshot.get_info` | RAM，所需快照 Action 及资源范围见上表 |
 | 按标签列模板与卷、管理多规格模板 `Template.list`、查看卷配置 `Volume.list` | RAM，所需模板或卷 Action 及范围见上表 |
-| 管理自定义域名或查询资源用量 | 有相应 Action 权限的 RAM 用户或角色，见上表 |
 
 创建、查询详情、更新、暂停、重连、释放实例，以及分配 TCP 端点和追加挂载都使用所属 Team 的 API Key。按模板 ID 启动并省略规格时，无须读取模板。指定规格时还需[模板读取权限](template.md#ram-权限)。
 
@@ -372,6 +365,6 @@ finally:
 
 从 VPC 内连接沙箱的 TCP 服务时，另需在创建时指定 `ingress_vpc_config` 并申请端口。
 
-## 自定义域名、用量和标签
+## 快照资源标签
 
-可以通过 SDK [绑定自定义域名](custom-domain.md)，或[查询账号与 Team 的资源用量](resource-usage.md)。用 `Snapshot.create(..., resource_tags=...)` 可为新快照附上资源标签。独立的资源组和标签管理请使用[资源管理 API](https://api.aliyun.com/product/ResourceManager) 和[标签 API](https://api.aliyun.com/product/Tag)。
+用 `Snapshot.create(..., resource_tags=...)` 可为新快照附上资源标签。独立的资源组和标签管理请使用[资源管理 API](https://api.aliyun.com/product/ResourceManager) 和[标签 API](https://api.aliyun.com/product/Tag)。

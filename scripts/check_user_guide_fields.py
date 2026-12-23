@@ -7,7 +7,7 @@ import re
 from pathlib import Path
 
 from check_user_guide_parity import (
-    data_methods, guide_files, method_pages, method_sections, normalize, python_control_methods, resources,
+    data_methods, guide_controls, guide_files, method_pages, method_sections, normalize, python_control_methods,
 )
 
 # In Go the context supplies a call deadline, WithAPIHeaders configures a client view,
@@ -119,7 +119,7 @@ def missing_model_fields(models, name, observed, unavailable, prefix='', chain=(
 
 
 def compare(python, go):
-    methods = resources(python, go)
+    methods = guide_controls(python, go)
     data, _, _ = data_methods(go)
     reference = {}
     for language, repo in [('python', python), ('go', go)]:
@@ -136,6 +136,8 @@ def compare(python, go):
                 errors.append(f'python {method} input rows missing {sorted(missing)}')
     models = model_fields(python)
     for method, (arguments, result_type) in sorted(declared(python).items()):
+        if method not in methods:
+            continue
         py_expected = arguments - TRANSPORT
         go_expected = py_expected - BINDING
         if py_expected & BINDING:
