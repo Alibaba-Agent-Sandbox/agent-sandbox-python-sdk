@@ -2,7 +2,6 @@
 
 | Task | Current entry |
 | --- | --- |
-| Python data-plane plugins | [Decision](notes/implemented/feature/2026-12-23-python-data-plane.md) |
 | Numbered preview installation | [Decision](notes/implemented/process/2026-12-16-numbered-preview.md) |
 | Preview resources and signed credential lookup | [Decision](notes/implemented/feature/2026-12-16-preview-resource-scope.md) |
 | Preview credential setup and template onboarding | [Decision](notes/implemented/process/2026-12-15-preview-onboarding-guide.md) |
