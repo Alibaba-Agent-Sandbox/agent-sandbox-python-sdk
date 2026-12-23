@@ -117,7 +117,6 @@ def test_public_signature_wire_bindings_and_requiredness(path, verb, operation, 
         if action == "ListSandboxes":
             assert parameters.pop("template_name").default is UNSET
         if action in ("CreateSandbox", "ConnectSandbox"):
-            assert parameters.pop("data_plane").default is UNSET
             for option in ("proxy", "logger", "envd_version", "envd_url", "envd_direct_url"):
                 assert parameters.pop(option).default is None
         if action == "ConnectSandbox":

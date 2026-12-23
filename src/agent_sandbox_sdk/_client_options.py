@@ -59,7 +59,6 @@ def scoped_client(client, values, defaults=None):
     headers.update(_headers(values["api_headers"]))
     options = defaults.override({**values, "api_headers": None})
     view = type(client)(
-        data_plane=client._data_plane,
         endpoint=str(new_pop), credential=chosen_credential,
         sandbox_endpoint=str(gateway) if gateway is not None else None,
         api_key=key, api_key_team_id=team, api_headers=headers, request_timeout=options.request_timeout,

@@ -255,8 +255,6 @@ def test_contract_cases_cover_the_public_cloud_methods_and_instance_bindings(gat
             resource = name.removeprefix(prefix)
             public = {n for n, fn in inspect.getmembers(cls, callable) if not n.startswith("_")}
             resource_helpers = helpers.get(resource, set())
-            if resource == "Sandbox":
-                resource_helpers = resource_helpers | {"aclose" if prefix else "close"}
             assert resource_helpers <= public
             methods = public - resource_helpers
             for method in methods:
@@ -270,10 +268,7 @@ def test_contract_cases_cover_the_public_cloud_methods_and_instance_bindings(gat
                     explicit = inspect.signature(getattr(cls, method)).parameters
                     instance = inspect.signature(getattr(handle, method)).parameters
                     if explicit != instance:
-                        implicit = {"sandbox_id", "team_id"}
-                        if method == "connect":
-                            implicit.add("data_plane")
-                        assert explicit.keys() - instance.keys() == implicit
+                        assert explicit.keys() - instance.keys() == {"sandbox_id", "team_id"}
                         assert not instance.keys() - explicit.keys()
                         bound.add(method)
                 assert bound == expected_bound

@@ -23,8 +23,6 @@ Installing `v0.0.1-preview.1` displays the Python package version `0.0.1rc1`. If
 
 This version exposes `Sandbox`, `Template`, `Snapshot`, `Volume`, `CustomDomain`, and `ResourceUsage`. For the version installed above, see the [`v0.0.1-preview.1` guide (Chinese)](https://github.com/Alibaba-Agent-Sandbox/agent-sandbox-python-sdk/blob/v0.0.1-preview.1/docs/README.md).
 
-To choose a data client for each template, follow the [data-plane plugin guide (Chinese)](docs/sandbox.md#为沙箱选择数据面插件) using the source checkout. The pinned tag above predates this feature.
-
 ## Create a sandbox from a template and run Python
 
 For a first run, follow the [credential setup guide (Chinese)](https://github.com/Alibaba-Agent-Sandbox/agent-sandbox-python-sdk/blob/v0.0.1-preview.1/docs/configuration.md) to obtain a Team ID, configure credentials, and make a read-only check. Creating a template from an image with `Template.create` requires RAM credentials; starting an instance from an existing template can use that Team’s API key directly.
