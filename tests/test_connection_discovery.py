@@ -270,6 +270,40 @@ def test_default_handle_has_only_control_operations(gateway, mode):
 
 
 @pytest.mark.parametrize("mode", ["sync", "async"])
+def test_bound_reconnect_scopes_timeout_to_preparation(gateway, mode):
+    from dataclasses import replace
+
+    timeouts = []
+
+    def prepare(ctx):
+        timeouts.append(ctx.request_timeout)
+        if len(timeouts) == 4:
+            return replace(ctx, request_timeout=7)
+        return replace(ctx, service_version=f"v{len(timeouts)}")
+
+    async def prepare_async(ctx):
+        return prepare(ctx)
+
+    plugin = _reports_plugin(lambda ctx: ctx, prepare=prepare, prepare_async=prepare_async)
+
+    async def run():
+        sb = await call(resource(mode).create, "tpl", team_id="team", request_timeout=7, data_plane=plugin)
+        assert sb.reports.request_timeout == 7
+        assert await call(sb.connect, request_timeout=0.02) is sb
+        assert sb.reports.request_timeout == 7 and sb.reports.service_version == "v2"
+        await call(sb.connect)
+        assert sb.reports.request_timeout == 7 and sb.reports.service_version == "v3"
+        await call(sb.connect, request_timeout=0)
+        with pytest.raises(ValueError, match="changed connection"):
+            _ = sb.reports
+        assert (await call(sb.kill)).request_id == "test"
+
+    asyncio.run(run())
+    assert timeouts == [7, 0.02, 7, 0]
+    assert gateway.calls[1][0].extensions["timeout"]["read"] == 0.02
+
+
+@pytest.mark.parametrize("mode", ["sync", "async"])
 def test_plugin_preparation_is_scoped_to_each_new_connection(gateway, mode):
     from dataclasses import replace
     prepared = []

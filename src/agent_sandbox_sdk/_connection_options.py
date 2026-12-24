@@ -98,7 +98,7 @@ def call_options(client, arguments):
     previous = scope[1] if scope is not None and scope[0] is client else None
     options = (previous or client._connection_defaults).override(arguments)
     if previous is not None:
-        # request_timeout on an existing instance limits this control call only.
+        # A reconnect override applies to the request and preparation. Keep the handle default.
         options = replace(options, request_timeout=previous.request_timeout)
     token = _active.set((client._connection_defaults, options))
     consumed = _previous.set(None)

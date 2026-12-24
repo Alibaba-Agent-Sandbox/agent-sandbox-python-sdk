@@ -12,7 +12,7 @@ This supersedes the built-in default in the [original selection decision](2026-1
 
 ## API Design
 
-Client defaults, explicit create or connect choices and a per-call None select the handle. Bound reconnect retains its selection. Optional preparation may refine the service version after POP success. Local views skip preparation. A failed preparation preserves the control receipt. A cancelled preparation carries the instance and request identity. Only the requested credential is provided to a plugin constructor on a trusted route.
+Client defaults, explicit create or connect choices and a per-call None select the handle. Bound reconnect retains its selection. Optional preparation may refine the service version after POP success. The preparation hook sees the effective request timeout for that call. A bound reconnect keeps the original timeout for future data operations. Local views skip preparation. A failed preparation preserves the control receipt. A cancelled preparation carries the instance and request identity. Only the requested credential is provided to a plugin constructor on a trusted route.
 
 ## Alternatives considered
 

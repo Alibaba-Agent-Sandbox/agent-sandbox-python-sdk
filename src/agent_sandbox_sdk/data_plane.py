@@ -230,13 +230,13 @@ class _Session:
         self._closed = False
         self.error: Exception | None = None
 
-    def prepared(self, connection: DataConnection) -> None:
-        # A discovery hook can refine the version, never switch identity or credentials.
-        if not isinstance(connection, DataConnection) or replace(
-            connection, service_version=self.connection.service_version
-        ) != self.connection:
+    def prepared(self, context: DataConnection, result: DataConnection) -> None:
+        # Validate against the per-call context. Only the version survives preparation.
+        if not isinstance(result, DataConnection) or replace(
+            result, service_version=context.service_version
+        ) != context:
             raise ValueError("plugin preparation changed connection settings")
-        self.connection = connection
+        self.connection = replace(self.connection, service_version=result.service_version)
 
     def open(self):
         with self._guard:

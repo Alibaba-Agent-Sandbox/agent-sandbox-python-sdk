@@ -613,7 +613,6 @@ print(repr([e for e in events if e.name == "event.txt"]))
 from pathlib import Path
 
 from agent_sandbox_sdk import FileContent
-from e2b import WriteInfo
 ```
 
 ### 命令句柄

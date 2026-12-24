@@ -47,7 +47,7 @@ finally:
 
 命令成功时打印 `ready`。`finally` 删除本次创建的实例，模板可继续使用。
 
-已有实例可用 `sb = client.Sandbox.connect(sandbox_id, team_id=team_id)` 连接，然后用 `sb.commands`、`sb.files` 和 `sb.pty` 操作。异步代码用 `await client.AsyncSandbox.connect(...)` 和 `await sb.commands.run(...)`。若命令或文件方法抛出 `DataConnectionUnavailable`，请查看实例连接设置。[连接到实例](data.md) · [判断实例状态](sandbox-states.md)
+对已有实例，沿用上面选择了 E2B 插件的客户端，调用 `sb = client.Sandbox.connect(sandbox_id, team_id=team_id)` 连接，然后用 `sb.commands`、`sb.files` 和 `sb.pty` 操作。异步代码用 `await client.AsyncSandbox.connect(...)` 和 `await sb.commands.run(...)`。若命令或文件方法抛出 `DataConnectionUnavailable`，请查看实例连接设置。[连接到实例](data.md) · [判断实例状态](sandbox-states.md)
 
 ## 查询团队
 
@@ -93,7 +93,7 @@ except CloudApiError as exc:
 
 ## 上传本地文件
 
-下面的 `sb` 来自 `Sandbox.create` 或 `Sandbox.connect`。`local_path` 是本机文件路径，`remote_path` 是实例内可写的目标路径。
+主 SDK 的 `FileContent` 在本机读取文件。上传时要用[已选择 E2B 插件的实例](client-options.md#为沙箱选择数据面插件)调用 `sb.files.write`。`local_path` 是本机文件路径，`remote_path` 是实例内可写的目标路径。
 
 ```python
 from agent_sandbox_sdk import FileContent

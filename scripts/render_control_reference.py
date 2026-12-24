@@ -858,8 +858,13 @@ except CloudApiError as error:
                 if meaning:
                     limits = meaning if limits == "—" else f"{meaning.rstrip('。')}。{limits}"
                 lines.append(f"| `{name}` | `{typ}` | {required} | {limits} |")
+            timeout_help = "本次控制请求的超时秒数"
+            if action in {"CreateSandbox", "ConnectSandbox"}:
+                timeout_help += "。插件准备时也会收到该值，新句柄将其用作默认值"
+            if action == "ConnectSandbox":
+                timeout_help += "。在原句柄上调用 `sb.connect()` 不改变后续请求的默认超时"
             lines.extend([
-                "| `request_timeout` | `float` | 非必填 | 本次控制请求的超时秒数 |",
+                f"| `request_timeout` | `float` | 非必填 | {timeout_help} |",
                 "| `api_headers` | `dict[str, str]` | 非必填 | 本次控制请求的附加请求头 |",
             ])
             if action in {"CreateSandbox", "ConnectSandbox"}:

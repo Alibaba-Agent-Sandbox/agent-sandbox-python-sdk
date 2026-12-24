@@ -116,7 +116,7 @@ with client.Sandbox.connect(os.environ["SANDBOX_ID"], team_id=team_id, data_plan
 
 仅加载可信插件。插件与应用在同一 Python 进程中运行。两个工厂都是同步的本地构造函数，首次访问 `self.data` 时才执行。`bind_async` 可返回提供异步方法的对象。插件可以增加业务成员，不能替换 `kill` 等控制方法。会话对象可实现 `close()` 或异步 `aclose()` 释放本地资源。默认的 `access="traffic"` 仅在业务域名可信时提供可用的流量令牌。在线回执中的地域或域名与控制端点不符时，单独指定实例服务地址不能授权业务流量。需要实例服务凭据的插件使用 `access="instance"`，在路由已确认或已显式指定服务地址时读取 `connection.access_token`。不要将两种令牌混用。
 
-插件可选配 `prepare(connection)` 和 `async def prepare_async(connection)`。在线创建或连接成功后，这两个入口分别为同步和异步句柄确认服务版本，返回原连接或只更新 `service_version` 的副本。本地绑定和 `with_options` 不发起探测。准备失败后仍可读取 `sb.result` 或释放实例，首次访问业务接口时再抛出错误。异步任务在准备期间取消时，原始 `CancelledError` 携带 `sandbox_id` 和 `request_id`。Python 3.10 在等待另一个任务时可能将原异常保存在外层异常的 `__context__`。
+插件可选配 `prepare(connection)` 和 `async def prepare_async(connection)`。在线创建或连接成功后，这两个入口分别为同步和异步句柄确认服务版本，返回原连接或只更新 `service_version` 的副本。重连时，准备函数收到本次请求的 `request_timeout`，后续构造业务客户端时仍使用句柄的默认超时。本地绑定和 `with_options` 不发起探测。准备失败后仍可读取 `sb.result` 或释放实例，首次访问业务接口时再抛出错误。异步任务在准备期间取消时，原始 `CancelledError` 携带 `sandbox_id` 和 `request_id`。Python 3.10 在等待另一个任务时可能将原异常保存在外层异常的 `__context__`。
 
 ## 自定义 HTTP 客户端
 

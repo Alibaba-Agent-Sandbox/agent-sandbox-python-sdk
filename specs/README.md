@@ -19,7 +19,7 @@ python scripts/project_control_contract.py --check '/path/to/openapi (3).json'
 
 The compiled runtime preserves OpenAPI `nullable`, omittable fields, composition and required properties. The source prose additionally permits explicit JSON null for `CreateApiKeyInput.allowedVpcs` and `UpdateApiKeyInput.ipWhitelist`, `ipBlacklist` and `allowedVpcs`. Those four input exceptions are named in the compiler. The corresponding output fields retain their own schema. A future Sandbox state can be read from a result as a string. Input state filters accept the contract's declared values.
 
-For a service upgrade, preserve this input and its identity. Compare a new source and regenerate against the new version before changing the SDK contract. The base data-plane implementation remains pinned to E2B Python 2.51.0. [E2B package](https://pypi.org/project/e2b/2.51.0/)
+For a service upgrade, preserve this input and its identity. Compare a new source and regenerate against the new version before changing the SDK contract. The optional [E2B Python plugin](https://github.com/Alibaba-Agent-Sandbox/data-plane-plugin/tree/main/e2b/python/1.0.0) pins [E2B 2.51.0](https://pypi.org/project/e2b/2.51.0/). The control SDK works without it.
 
 [Response extensions](response-extensions.json) describe typed fields a service can supply in a receipt or page, independently of the request contract. Missing values stay absent.
 

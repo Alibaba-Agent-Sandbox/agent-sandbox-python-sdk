@@ -237,11 +237,12 @@ class _SandboxHandle:
 
 
 class _SyncHandle(_SandboxHandle):
-    def _prepare_data(self) -> None:
+    def _prepare_data(self, request_timeout: float | None) -> None:
         session = self._binding.session
         if session and self._plugin.prepare:
             try:
-                session.prepared(self._plugin.prepare(session.connection))
+                context = replace(session.connection, request_timeout=request_timeout)
+                session.prepared(context, self._plugin.prepare(context))
             except Exception as error:
                 # The remote operation succeeded. Preserve the receipt and cleanup path.
                 session.error = error
@@ -260,11 +261,12 @@ class _SyncHandle(_SandboxHandle):
 class _AsyncHandle(_SandboxHandle):
     _asynchronous = True
 
-    async def _prepare_data(self) -> None:
+    async def _prepare_data(self, request_timeout: float | None) -> None:
         session = self._binding.session
         if session and self._plugin.prepare_async:
             try:
-                session.prepared(await self._plugin.prepare_async(session.connection))
+                context = replace(session.connection, request_timeout=request_timeout)
+                session.prepared(context, await self._plugin.prepare_async(context))
             except CancelledError as error:
                 # Keep cancellation semantics and the identity of a completed cloud write.
                 error.sandbox_id = self.sandbox_id

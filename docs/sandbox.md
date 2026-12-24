@@ -80,7 +80,7 @@
 | `layer_template_mounts[].mount_dir` | `str` | 必填 | 实例内的挂载目录。正则 `^/` |
 | `layer_template_mounts[].layer_templates` | `list[dict]` | 必填 | 需要挂载的 Layer 列表。最少项 `1`，最多项 `1` |
 | `layer_template_mounts[].layer_templates[].layer_template_id` | `str` | 必填 | Layer 模板 ID。最少字符 `1` |
-| `request_timeout` | `float` | 非必填 | 本次控制请求的超时秒数 |
+| `request_timeout` | `float` | 非必填 | 本次控制请求的超时秒数。插件准备时也会收到该值，新句柄将其用作默认值 |
 | `api_headers` | `dict[str, str]` | 非必填 | 本次控制请求的附加请求头 |
 | `data_plane` | `DataPlanePlugin` 或 `None` | 非必填 | 本次创建或按 ID 连接使用的[数据面插件](client-options.md#为沙箱选择数据面插件)。省略时沿用客户端设置，传 None 仅管理实例。已绑定的 sb.connect() 沿用原插件 |
 | `proxy` | `str` | 非必填 | 用于本次控制请求及新实例句柄的 HTTP 或 SOCKS5 代理 URL |
@@ -479,7 +479,7 @@ print(result.api_metadata.status_code, result.api_metadata.request_id)
 | `sandbox_id` | `str` | 必填 | 实例 ID。最少字符 `1` |
 | `timeout` | `int` | 非必填 | 运行秒数，仅延长剩余运行时间。服务默认 `300`，≥ `1`，≤ `604740` |
 | `memory` | `bool` | 非必填 | 从仅保留文件系统的暂停状态恢复时传 False。服务默认 `True` |
-| `request_timeout` | `float` | 非必填 | 本次控制请求的超时秒数 |
+| `request_timeout` | `float` | 非必填 | 本次控制请求的超时秒数。插件准备时也会收到该值，新句柄将其用作默认值。在原句柄上调用 `sb.connect()` 不改变后续请求的默认超时 |
 | `api_headers` | `dict[str, str]` | 非必填 | 本次控制请求的附加请求头 |
 | `data_plane` | `DataPlanePlugin` 或 `None` | 非必填 | 本次创建或按 ID 连接使用的[数据面插件](client-options.md#为沙箱选择数据面插件)。省略时沿用客户端设置，传 None 仅管理实例。已绑定的 sb.connect() 沿用原插件 |
 | `proxy` | `str` | 非必填 | 用于本次控制请求及新实例句柄的 HTTP 或 SOCKS5 代理 URL |
