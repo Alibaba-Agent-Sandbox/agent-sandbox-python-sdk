@@ -16,7 +16,7 @@ from cryptography.hazmat.primitives import hashes, serialization
 from cryptography.hazmat.primitives.asymmetric import rsa
 from cryptography.x509.oid import NameOID
 
-from agent_sandbox_sdk import AgentSandbox, ApiClient, ConnectionConfig, VolumeConnectionConfig
+from agent_sandbox_sdk import AgentSandbox, ApiClient, ConnectionConfig
 
 
 @contextmanager
@@ -116,7 +116,6 @@ def test_structured_proxy_uses_authenticated_connect_only(tmp_path, monkeypatch,
             option = httpx.Proxy(address, ssl_context=proxy_ca, auth=("user", "fixture"), headers={"X-Proxy-Route": "control"})
             cfg = ConnectionConfig(api_url=endpoint, api_key="selected-team", proxy=option)
             assert cfg.get_api_params()["proxy"] is option
-            assert VolumeConnectionConfig(proxy=option).get_api_params()["proxy"] is option
             api = ApiClient(cfg, verify_ssl=ssl.create_default_context(cafile=str(crt)))
             client = AgentSandbox(endpoint=endpoint, api_client=api)
             async def run():

@@ -1,6 +1,6 @@
 # Python examples for 0.0.1
 
-Install the candidate SDK from source and configure a RAM identity with access to your team's sandboxes. Set `SANDBOX_POP_ENDPOINT` to the hostname of a region that offers the `2026-12-15` API. Run these examples from the checkout root. [Install from source](../README.en.md#install-the-candidate-from-source)
+Install the candidate SDK from source and configure a RAM identity with access to your team's sandboxes. Set `SANDBOX_POP_ENDPOINT` to the hostname of a region that offers the `2026-12-15` API. Listing teams needs only the SDK. For commands and files, [install the E2B plugin](../README.en.md#create-a-sandbox-from-a-template-and-run-a-command) and use a template running envd. Run these examples from the checkout root. [Install from source](../README.en.md#install-the-candidate-from-source)
 
 | Task | Command or example | Resources and effect |
 | --- | --- | --- |

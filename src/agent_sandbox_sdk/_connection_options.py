@@ -1,4 +1,4 @@
-"""Client and per-instance transport options for control and envd."""
+"""Client and per-instance transport options."""
 from __future__ import annotations
 
 import asyncio
@@ -10,13 +10,22 @@ import logging
 import time
 
 import httpx
-from e2b.retry import parse_retry_after, resolve_max_retries
-from packaging.version import InvalidVersion, Version
 
 
-def envd_release(value: str) -> str:
-    # The same instance reports this build in /health and 0.6.1 at creation.
-    return "0.6.1" if value == "0.6.1-microsandbox-20260602" else value
+def _check_retries(value: int) -> int:
+    if not isinstance(value, int) or isinstance(value, bool) or value < 0:
+        raise ValueError("retries must be a nonnegative integer")
+    return value
+
+
+def _retry_after(value: str | None) -> int | None:
+    # Only delta seconds fit the supported retry budget. Reject dates, signs
+    # and overlong integers rather than accidentally retrying immediately.
+    seconds = (value or "").strip()
+    if not (0 < len(seconds) <= 10 and seconds.isascii() and seconds.isdecimal()):
+        return None
+    delay = int(seconds)
+    return delay if delay <= 2**31 - 1 else None
 
 
 @dataclass(frozen=True, repr=False)
@@ -29,34 +38,23 @@ class ConnectionOptions:
     retries: int = 0
     retries_explicit: bool = False
     sandbox_url: str | None = None
-    envd_url: str | None = None
-    envd_direct_url: str | None = None
-    envd_version: str | None = None
 
     def override(self, values):
-        from ._data import _origin
         from ._transport import _client_timeout, _headers
 
         changes = {key: values[key] for key in (
-            "request_timeout", "proxy", "logger", "debug", "retries", "sandbox_url", "envd_url", "envd_direct_url", "envd_version"
+            "request_timeout", "proxy", "logger", "debug", "retries", "sandbox_url"
         ) if values.get(key) is not None}
         if "debug" in changes and not isinstance(changes["debug"], bool):
             raise ValueError("debug must be a bool")
         if "retries" in changes:
-            resolve_max_retries(changes["retries"])
+            _check_retries(changes["retries"])
             changes["retries_explicit"] = True
-        if changes.get("envd_version"):
-            try:
-                changes["envd_version"] = envd_release(changes["envd_version"])
-                Version(changes["envd_version"])
-            except (InvalidVersion, TypeError):
-                raise ValueError("envd_version must be a valid version") from None
         if "request_timeout" in changes:
             _client_timeout(changes["request_timeout"])
-        for key in ("sandbox_url", "envd_url", "envd_direct_url"):
-            # An explicit reset must survive derived views, including an injected ApiClient.
-            if key in changes and not (key == "sandbox_url" and changes[key] == ""):
-                changes[key] = _origin(changes[key], key)
+        if "sandbox_url" in changes and changes["sandbox_url"] != "":
+            from .data_plane import _origin
+            changes["sandbox_url"] = _origin(changes["sandbox_url"], "sandbox_url")
         if values.get("api_headers") is not None:
             changes["api_headers"] = {**self.api_headers, **_headers(values["api_headers"])}
         return replace(self, **changes)
@@ -100,7 +98,7 @@ def call_options(client, arguments):
     previous = scope[1] if scope is not None and scope[0] is client else None
     options = (previous or client._connection_defaults).override(arguments)
     if previous is not None:
-        # request_timeout on an existing instance limits this control call only.
+        # A reconnect override applies to the request and preparation. Keep the handle default.
         options = replace(options, request_timeout=previous.request_timeout)
     token = _active.set((client._connection_defaults, options))
     consumed = _previous.set(None)
@@ -154,7 +152,7 @@ class _ControlRetry:
         status, headers, _ = response
         if status != 429 or not self.remaining:
             return None
-        delay = parse_retry_after(headers.get("retry-after"))
+        delay = _retry_after(headers.get("retry-after"))
         if delay is None or time.monotonic() + delay >= self.deadline:
             return None
         self.remaining -= 1

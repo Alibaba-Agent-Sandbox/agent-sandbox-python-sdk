@@ -22,9 +22,11 @@ while pages.has_next:
 
 单次可覆盖 `api_url`、`credential`、`request_timeout`、`api_headers`、`proxy`、`retries`、`debug`、`logger` 和 `sandbox_url`。方法上的参数优先于派生客户端，派生客户端优先于原客户端。请求头按名称合并。要绕过系统代理可传 `proxy=""`。
 
-已有实例可用 `view = sb.with_options(request_timeout=3, debug=True)` 取得同一实例的句柄，再调用 `view.get_info()` 或 `view.files.list("/")`。实例数据请求默认使用创建或重连时的配置。使用 `sb.with_options(sandbox_url="")` 清除自定义数据地址时，SDK 将按原回执重新选择可确认的实例地址。原句柄不受影响。
+已有实例可用 `view = sb.with_options(request_timeout=3, debug=True)` 取得同一实例的句柄，再调用 `view.get_info()`。选择 E2B 插件后还能调用 `view.files.list("/")`。实例数据请求默认使用创建或重连时的配置。使用 `sb.with_options(sandbox_url="")` 清除自定义数据地址时，SDK 将按原回执重新选择可确认的实例地址。原句柄不受影响。清空通用地址不会修改插件构造时显式传入的地址。
 
-更换 POP 地址时，用 `client.with_options(api_url=url, credential=cred)` 明确提供新地址的凭据。更换服务地址或身份后，请重新指定需要的请求头和自定义数据地址。对已连接的实例更换 RAM 凭据，只影响后续管理请求。实例地址和实例令牌仍来自原连接。如需更换地域或刷新令牌，请在对应客户端按 ID 连接。
+`with_options` 只在本机生成新对象。更换 `sandbox_url` 后，插件不会借用旧地址探测到的版本。若回执缺少版本，或需要在更换代理后重新探测，请用更新后的客户端按 ID 连接原实例，或给 `E2BPlugin` 传入已确认的 `envd_version`。业务端口地址不能代替 envd 地址。
+
+如果默认插件指定了固定服务地址，更换控制端点或 RAM 身份时请新建客户端，重新选择对应的插件地址。其他情况更换 POP 地址时，用 `client.with_options(api_url=url, credential=cred)` 明确提供新地址的凭据。更换服务地址或身份后，请重新指定需要的请求头和自定义数据地址。对已连接的实例更换 RAM 凭据，只影响后续管理请求。实例地址和实例令牌仍来自原连接。如需更换地域或刷新令牌，请在对应客户端按 ID 连接。
 
 `debug=True` 可启用客户端 HTTP 诊断。单独传给 `get_metrics(debug=True)` 的选项沿用指标接口的行为，直接返回空列表。
 
@@ -32,12 +34,12 @@ while pages.has_next:
 
 **为沙箱选择数据面插件**
 
-每个沙箱对象使用一种数据接口。SDK 用 RAM 凭据创建、重连和释放实例。模板中运行的服务决定可用的业务能力，Python 插件提供调用这些能力的方法。安装插件不会修改模板，也不会自动切换其他实例的接口。
+一个沙箱对象至多绑定一个数据面插件。SDK 用 RAM 凭据创建、重连和释放实例。模板中运行的服务决定可用的业务能力，Python 插件提供调用这些能力的方法。安装插件不会修改模板，也不会自动切换其他实例的接口。
 
 | 需要做什么 | 调用方式 |
 | --- | --- |
-| 使用内置的 E2B 文件、命令和终端接口 | 创建客户端和实例时省略 `data_plane` |
-| 为客户端选择插件 | `AgentSandbox(endpoint=endpoint, data_plane=plugin)` |
+| 只使用主 SDK | 创建客户端时省略 `data_plane`。安装了插件也不会自动启用 |
+| 为客户端选择默认插件 | `AgentSandbox(endpoint=endpoint, data_plane=plugin)` |
 | 为一次创建或按 ID 连接选择插件 | `client.Sandbox.create(..., data_plane=plugin)` 或 `client.Sandbox.connect(..., data_plane=plugin)`。本次选择优先于客户端设置 |
 | 只管理实例，不调用 envd | 在上述任一入口传 `data_plane=None`。返回的对象没有 `files` 或 `commands` |
 | 刷新同一个对象的连接 | `sb.connect()` 沿用插件。成功后从 `sb` 重新取得业务对象 |
@@ -74,7 +76,7 @@ finally:
     sb.kill()
 ```
 
-使用 envd 的插件可沿用[实例连接选项](data.md#手动指定已有实例的连接信息)。只有缺少版本且已取得可信地址和实例令牌时，SDK 才尝试从实例的 `/health` 读取版本。数据连接不可用时，可通过已取得的 `sb.sandbox_id` 查询或释放实例，无需重复创建。
+使用 envd 的插件可沿用[实例连接选项](data.md#手动指定已有实例的连接信息)。只有缺少可识别的版本且已取得可信地址和实例令牌时，E2B 插件才尝试从实例的 `/health` 读取版本。数据连接不可用时，可通过已取得的 `sb.sandbox_id` 查询或释放实例，无需重复创建。
 
 **接入只提供业务接口的模板**
 
@@ -112,11 +114,13 @@ with client.Sandbox.connect(os.environ["SANDBOX_ID"], team_id=team_id, data_plan
 
 该对象没有文件和命令方法，也不会探测 envd。服务仍需按 POP 合同返回完整的连接回执，包括 `domain` 和 `accessToken`。业务地址无法确认时，`get_host` 会抛出 `DataConnectionUnavailable`。
 
-仅加载可信插件。插件与应用在同一 Python 进程中运行。两个工厂都是同步的本地构造函数，首次访问 `self.data` 时才执行。`bind_async` 可返回提供异步方法的对象。插件可以增加业务成员，不能替换 `kill` 等控制方法。会话对象可实现 `close()` 或异步 `aclose()` 释放本地资源。仅使用 envd 协议的插件应设置 `uses_envd=True`，以取得实例的 envd 连接信息。业务插件使用已确认的端口地址和适用的流量令牌。
+仅加载可信插件。插件与应用在同一 Python 进程中运行。两个工厂都是同步的本地构造函数，首次访问 `self.data` 时才执行。`bind_async` 可返回提供异步方法的对象。插件可以增加业务成员，不能替换 `kill` 等控制方法。会话对象可实现 `close()` 或异步 `aclose()` 释放本地资源。默认的 `access="traffic"` 仅在业务域名可信时提供可用的流量令牌。在线回执中的地域或域名与控制端点不符时，单独指定实例服务地址不能授权业务流量。需要实例服务凭据的插件使用 `access="instance"`，在路由已确认或已显式指定服务地址时读取 `connection.access_token`。不要将两种令牌混用。
+
+插件可选配 `prepare(connection)` 和 `async def prepare_async(connection)`。在线创建或连接成功后，这两个入口分别为同步和异步句柄确认服务版本，返回原连接或只更新 `service_version` 的副本。重连时，准备函数收到本次请求的 `request_timeout`，后续构造业务客户端时仍使用句柄的默认超时。本地绑定和 `with_options` 不发起探测。准备失败后仍可读取 `sb.result` 或释放实例，首次访问业务接口时再抛出错误。异步任务在准备期间取消时，原始 `CancelledError` 携带 `sandbox_id` 和 `request_id`。Python 3.10 在等待另一个任务时可能将原异常保存在外层异常的 `__context__`。
 
 ## 自定义 HTTP 客户端
 
-用 `ConnectionConfig` 计算 E2B 连接参数，用 `ApiClient` 给一个控制端点设置 HTTP 客户端。将它传给 `AgentSandbox` 后，同源 POP 请求使用 SDK 配置的 RAM 凭据签名。实例内的命令、文件、终端继续使用该实例自己的连接与令牌。
+用 `agent_sandbox_sdk.ConnectionConfig` 计算控制请求参数，用 `ApiClient` 给一个控制端点设置 HTTP 客户端。将它传给 `AgentSandbox` 后，同源 POP 请求使用 SDK 配置的 RAM 凭据签名。实例内的命令、文件、终端继续使用该实例自己的连接与令牌。
 
 ```python
 import httpx
@@ -152,7 +156,7 @@ finally:
 
 ### 配置代理
 
-`ConnectionConfig`、`VolumeConnectionConfig` 和指标查询的 `proxy` 可传 URL 字符串、`httpx.URL` 或 `httpx.Proxy`。需要独立的代理认证或请求头时可按下例配置。将 `proxy` 传给一次 `get_metrics` 可以为该次查询选用另一代理。
+控制请求的 `ConnectionConfig` 和指标查询的 `proxy` 可传 URL 字符串、`httpx.URL` 或 `httpx.Proxy`。需要独立的代理认证或请求头时可按下例配置。将 `proxy` 传给一次 `get_metrics` 可以为该次查询选用另一代理。
 
 ```python
 import os
@@ -169,9 +173,13 @@ config = ConnectionConfig(proxy=proxy)
 
 ## 读取实例的连接配置
 
-同步和异步实例都可以用 `cfg = sb.connection_config` 读取当前 envd 连接。用 `cfg.get_sandbox_url(sb.sandbox_id, sb.sandbox_domain)` 取命令和文件请求地址，用 `cfg.get_sandbox_direct_url(sb.sandbox_id, sb.sandbox_domain)` 取文件直连地址。直连地址缺失时返回空字符串。用 `cfg.get_request_timeout()` 取超时秒数。保护实例的 `cfg.sandbox_headers` 含该实例的 envd 令牌，仅用于该实例的 envd 地址。每次读取得到独立快照，重新连接后再次读取即可看到新配置。实例尚缺少数据连接时，读取属性会抛出 `DataConnectionUnavailable`。
+选择 E2B 插件后，同步和异步实例都可以用 `cfg = sb.connection_config` 读取当前 envd 连接。用 `cfg.get_sandbox_url(sb.sandbox_id, sb.sandbox_domain)` 取命令和文件请求地址，用 `cfg.get_sandbox_direct_url(sb.sandbox_id, sb.sandbox_domain)` 取文件直连地址。直连地址缺失时返回空字符串。用 `cfg.get_request_timeout()` 取超时秒数。保护实例的 `cfg.sandbox_headers` 含该实例的 envd 令牌，仅用于该实例的 envd 地址。每次读取得到独立快照，重新连接后再次读取即可看到新配置。实例尚缺少数据连接时，读取属性会抛出 `DataConnectionUnavailable`。
 
 ## E2B 配置方法
+
+控制客户端使用 `agent_sandbox_sdk.ConnectionConfig`，支持 `get_api_params`、`get_request_timeout` 和 `set_integration`。构造 `ApiClient` 时请明确提供控制地址，例如 `ConnectionConfig(api_url="https://sandbox.cn-hangzhou.aliyuncs.com")`。主 SDK 的配置对象不从 E2B 环境变量选择地址和身份。
+
+以下表格中的 `config` 和 `volume` 分别使用 **插件** 导出的 `agent_sandbox_e2b.ConnectionConfig` 和 `agent_sandbox_e2b.VolumeConnectionConfig`。
 
 | 方法 | 输入和结果 |
 | --- | --- |

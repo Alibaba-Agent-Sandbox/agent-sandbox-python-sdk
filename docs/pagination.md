@@ -17,6 +17,8 @@ while pages.has_next:
 
 当服务没有后续页时，`pages.has_next` 变为 `False`，`pages.next_token` 为 `None`。如果服务重复返回同一游标，SDK 抛出 `PaginationContractError`。可查看 `exc.request_id` 和 `exc.last_result`。
 
+请先检查 `pages.has_next`。所有页面已取完后再调用 `next_items()` 会抛出 `RuntimeError`。
+
 ## 保存进度后继续
 
 处理完一页后保存 `pages.next_token`。仅在它是非空字符串时，用相同地域、Team、筛选条件和每页条数创建新的分页器。

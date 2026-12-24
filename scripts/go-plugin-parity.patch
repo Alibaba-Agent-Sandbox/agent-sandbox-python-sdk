@@ -1,0 +1,89 @@
+--- a/scripts/check_python_parity.py
++++ b/scripts/check_python_parity.py
+@@ -200,4 +200,16 @@
+                 v.arg for v in [*f.args.posonlyargs, *f.args.args, *f.args.kwonlyargs]
+             } - {"cls", "self", "request_timeout", "api_headers"}
++            if "Connection" in local:
++                import inspect
++                from agent_sandbox_e2b import E2BPlugin
++                from agent_sandbox_sdk import AgentSandbox
++                options = inspect.signature(E2BPlugin).parameters
++                assert set(options) == {"envd_url", "envd_direct_url", "envd_version"}
++                assert all(p.kind is p.KEYWORD_ONLY and p.default is None for p in options.values())
++                assert not names.intersection(options)
++                client = AgentSandbox(endpoint="sandbox.test")
++                operation = getattr(getattr(client, c.name), f.name)
++                assert "data_plane" in inspect.signature(operation).parameters
++                names.update(options)
+             if names != signature:
+                 raise ValueError(
+--- a/scripts/check_data_parity.py
++++ b/scripts/check_data_parity.py
+@@ -12,6 +12,8 @@
+ from pathlib import Path
+
+-from agent_sandbox_sdk import _data, _pagination, _recipe
+-from agent_sandbox_sdk import EntryInfo, ReadyCmd, WriteInfo as PublicWriteInfo
++from typing import get_type_hints
++import agent_sandbox_e2b as plugin
++from agent_sandbox_e2b import EntryInfo, WriteInfo as PublicWriteInfo, plugin as _data
++from agent_sandbox_sdk import _pagination, _recipe, ReadyCmd, SandboxHandle, AsyncSandboxHandle
+ from agent_sandbox_sdk.files import FileContent
+ from e2b.sandbox_async.commands.command_handle import AsyncCommandHandle
+@@ -22,5 +24,5 @@
+ ROOT = Path(__file__).resolve().parents[1]
+ FAMILIES = {
+-    "sandbox": (_data.SandboxData, _data.AsyncSandboxData),
++    "sandbox": (_data.E2BSandbox, _data.AsyncE2BSandbox),
+     "git": (_data.Git, _data.AsyncGit),
+     "commands": (_data.Commands, _data.AsyncCommands),
+@@ -175,4 +177,9 @@
+         if name.startswith("_"):
+             continue
++        if cls in FAMILIES["sandbox"] and name not in {"get_host", "get_metrics"}:
++            base = AsyncSandboxHandle if cls is _data.AsyncE2BSandbox else SandboxHandle
++            if hasattr(base, name):
++                assert inspect.getattr_static(base, name) is inspect.getattr_static(cls, name)
++                continue  # Inherited control methods are checked separately.
+         keys = []
+         for param in inspect.signature(fun).parameters.values():
+@@ -241,5 +248,14 @@
+         assert public_methods(e2b) == set(methods_), (owner, "pinned upstream methods")
+         lifecycle = {"close", "aclose"} if owner == "ApiClient" else set()
+-        assert public_methods(sdk) == set(methods_) | lifecycle, (owner, "installed Python methods")
++        source = sdk if owner == "ApiClient" else plugin
++        if owner == "ConnectionConfig":
++            assert public_methods(sdk) == {"get_api_params", "get_request_timeout", "set_integration"}
++            for method in public_methods(sdk):
++                local = getattr(sdk.ConnectionConfig, method)
++                remote = getattr(plugin.ConnectionConfig, method)
++                def shape(fn):
++                    return [(p.name, p.kind, p.default) for p in inspect.signature(fn).parameters.values()]
++                assert shape(local) == shape(remote), method
++        assert public_methods(source) == set(methods_) | lifecycle, (owner, "installed Python methods")
+         receiver = "APIClient" if owner == "ApiClient" else owner
+         go_methods = {name for name in functions if name.startswith(receiver + ".")}
+@@ -252,5 +268,5 @@
+             label = f"{owner}.{name}"
+             upstream = getattr(getattr(e2b, owner), name)
+-            public = getattr(getattr(sdk, owner), name)
++            public = getattr(getattr(source, owner), name)
+             signature = lambda method: [(p.name, p.kind, p.default) for p in inspect.signature(method).parameters.values()]
+             assert signature(upstream) == signature(public), (label, "Python parameters/kinds/defaults")
+@@ -301,5 +317,5 @@
+     }
+     for name, (go_name, source, target) in helpers.items():
+-        assert tuple(inspect.signature(getattr(sdk, name)).parameters) == source, name
++        assert tuple(inspect.signature(getattr(plugin if name == "get_signature" else sdk, name)).parameters) == source, name
+         assert tuple(functions[go_name]) == target, go_name
+     if markdown:
+@@ -350,7 +366,7 @@
+     expected.update({"Sandbox.String", "Sandbox.GoString", "Sandbox.SandboxDomain", "Sandbox.ConnectionConfig", "Sandbox.WithOptions"})
+     assert not functions["Sandbox.ConnectionConfig"], "bound configuration takes no arguments"
+-    for owner in (_data.SandboxData, _data.AsyncSandboxData):
++    for owner in (_data.E2BSandbox, _data.AsyncE2BSandbox):
+         prop = inspect.getattr_static(owner, "connection_config")
+-        assert isinstance(prop, property) and prop.fget.__annotations__["return"] is _data.ConnectionConfig
++        assert isinstance(prop, property) and get_type_hints(prop.fget)["return"] is _data.ConnectionConfig
+     assert functions["SandboxService.GetMetrics"] == ["ctx", "sandboxID", "options"]
+     assert observed == expected, ("undeclared/missing exported methods", observed ^ expected)

@@ -27,6 +27,10 @@ uv build --wheel
 
 CI also installs the built wheel over the editable package and runs pytest from outside the checkout on Python 3.10 and 3.12. The documentation check reports when optional comparisons with the original design inputs are skipped. When you test a cloud operation, record the region, observed behavior and cleanup of resources you created. [CI workflow](.github/workflows/sdk.yml) · [Cloud test instructions](tests/README.md)
 
+Test the installed host with `python -I scripts/check_control_install.py` in a clean environment. Run optional integrations separately. The [E2B plugin project](https://github.com/Alibaba-Agent-Sandbox/data-plane-plugin/tree/main/e2b/python/1.0.0) owns the guest protocol and its tests. Install the candidate host wheel over the pinned host in a separate plugin test environment before running those tests.
+
+For cross-language comparisons the workflow uses an archive of the pinned Go revision. Apply `scripts/go-plugin-parity.patch` only to that temporary archive. It directs the existing Python inspections to the selected plugin and compares the three connection options on its constructor. Use the integration environment for these checks. The control routes, field positions, Go source and reference operation lists stay unchanged.
+
 ## Submit a pull request
 
 Use a Conventional Commit such as `docs: clarify preview credentials`. Open the pull request against the corresponding base branch, link an existing issue where applicable, and describe the user-visible change, validation and remaining limits. [Pull request template](.github/PULL_REQUEST_TEMPLATE.md)

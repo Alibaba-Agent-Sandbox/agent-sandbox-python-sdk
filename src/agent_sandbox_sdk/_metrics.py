@@ -2,16 +2,15 @@
 from __future__ import annotations
 
 from datetime import datetime
+from functools import wraps
 import os
 import re
 from typing import Optional, overload
 
-from e2b import SandboxMetrics
-from e2b.connection_config import ApiParams
-from e2b.sandbox.utils import class_method_variant
 from typing_extensions import Unpack
 
-from ._metrics_http_client import read_metrics, read_metrics_async
+from .api_client import ApiParams
+from ._metrics_http_client import SandboxMetrics as SandboxMetrics, read_metrics, read_metrics_async
 from ._transport import _endpoint_url, _headers, _same_origin
 
 
@@ -63,6 +62,25 @@ def _debug(opts):
     return debug if debug is not None else os.getenv("E2B_DEBUG", "false").lower() == "true"
 
 
+class _MetricsMethod:
+    """Dispatch by resource ID on the class or by the bound instance on a handle."""
+
+    def __init__(self, method):
+        self.method = method
+
+    def __get__(self, instance, owner):
+        if instance is not None:
+            return self.method.__get__(instance, owner)
+
+        @wraps(self.method)
+        def by_id(*args, **kwargs):
+            if args and isinstance(args[0], owner):
+                return self.method(*args, **kwargs)
+            return owner._metrics_by_id(*args, **kwargs)
+
+        return by_id
+
+
 class SandboxMetricsMethods:
     @overload
     def get_metrics(self, start: Optional[datetime] = None, end: Optional[datetime] = None,
@@ -72,7 +90,7 @@ class SandboxMetricsMethods:
     def get_metrics(sandbox_id: str, start: Optional[datetime] = None, end: Optional[datetime] = None,
                     **opts: Unpack[ApiParams]) -> list[SandboxMetrics]: ...
 
-    @class_method_variant("_metrics_by_id")
+    @_MetricsMethod
     def get_metrics(self, start: Optional[datetime] = None, end: Optional[datetime] = None,
                     **opts: Unpack[ApiParams]) -> list[SandboxMetrics]:
         if _debug(opts):
@@ -95,7 +113,7 @@ class AsyncSandboxMetricsMethods:
     async def get_metrics(sandbox_id: str, start: Optional[datetime] = None, end: Optional[datetime] = None,
                           **opts: Unpack[ApiParams]) -> list[SandboxMetrics]: ...
 
-    @class_method_variant("_metrics_by_id")
+    @_MetricsMethod
     async def get_metrics(self, start: Optional[datetime] = None, end: Optional[datetime] = None,
                           **opts: Unpack[ApiParams]) -> list[SandboxMetrics]:
         if _debug(opts):

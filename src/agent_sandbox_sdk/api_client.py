@@ -1,32 +1,92 @@
-"""E2B connection settings and HTTP clients for a single control origin."""
+"""Connection settings and HTTP clients for a single control origin."""
 from __future__ import annotations
 
 import ssl
 from copy import copy
-from functools import wraps
-from inspect import signature
+from logging import Logger
 from threading import Lock
+from typing import TypedDict
 
 import httpx
-from e2b import ConnectionConfig as _UpstreamConnectionConfig, VolumeConnectionConfig
-from e2b.api import default_headers
-from typing_extensions import Self
+from typing_extensions import Self, Unpack
 
 from ._common import UNSET, UnsetType
+from ._connection_options import _check_retries
 from ._proxy import mark_forward_proxy_headers
 from ._transport import _RESERVED_HEADERS, _endpoint_url, _headers
+from ._version import __version__
 
-__all__ = ["ApiClient", "ConnectionConfig", "VolumeConnectionConfig"]
+__all__ = ["ApiClient", "ConnectionConfig"]
 
 
-class ConnectionConfig(_UpstreamConnectionConfig):
-    """E2B options, retaining the explicitly selected data origin for a root SDK client."""
+class ApiParams(TypedDict, total=False):
+    """Control connection options shared by config views and instance metrics."""
 
-    @wraps(_UpstreamConnectionConfig.__init__)
-    def __init__(self, *args, **kwargs):
-        super().__init__(*args, **kwargs)
-        arguments = signature(_UpstreamConnectionConfig.__init__).bind(self, *args, **kwargs).arguments
-        self._explicit_sandbox_url = arguments.get("sandbox_url")
+    request_timeout: float | None
+    retries: int | None
+    headers: dict[str, str] | None
+    api_headers: dict[str, str] | None
+    api_key: str | None
+    validate_api_key: bool | None
+    domain: str | None
+    api_url: str | None
+    debug: bool | None
+    proxy: str | httpx.URL | httpx.Proxy | None
+    sandbox_url: str | None
+
+
+class ConnectionConfig:
+    """HTTP options for an explicit control origin, independent of any data plugin."""
+
+    _integration: str | None = None
+
+    @classmethod
+    def set_integration(cls, integration: str | None) -> None:
+        cls._integration = integration
+
+    @classmethod
+    def _user_agent(cls) -> str:
+        agent = f"agent-sandbox-python-sdk/{__version__}"
+        return f"{agent} {cls._integration}" if cls._integration else agent
+
+    def __init__(
+        self, domain: str | None = None, debug: bool | None = None, api_key: str | None = None,
+        validate_api_key: bool | None = None, api_url: str | None = None, sandbox_url: str | None = None,
+        request_timeout: float | None = None, headers: dict[str, str] | None = None,
+        api_headers: dict[str, str] | None = None, proxy: str | httpx.URL | httpx.Proxy | None = None,
+        logger: Logger | None = None, *, retries: int | None = None,
+    ):
+        self.api_url = api_url if api_url is not None else (f"https://api.{domain}" if domain else None)
+        self.domain = domain
+        self.api_key = api_key
+        self.validate_api_key = validate_api_key
+        self.debug = False if debug is None else debug
+        self.sandbox_url = sandbox_url
+        self.proxy = proxy
+        self.logger = logger
+        self.retries = 3 if retries is None else _check_retries(retries)
+        self.request_timeout = 60.0 if request_timeout is None else request_timeout or None
+        self.headers = {**(headers or {}), **(api_headers or {})}
+        self._default_agent = "user-agent" not in httpx.Headers(self.headers)
+        if self._default_agent:
+            self.headers["User-Agent"] = self._user_agent()
+
+    def get_request_timeout(self, request_timeout: float | None = None) -> float | None:
+        return self.request_timeout if request_timeout is None else request_timeout or None
+
+    def get_api_params(self, **opts: Unpack[ApiParams]) -> dict:
+        """Compute request options without changing this configuration."""
+        params = {key: getattr(self, key) for key in (
+            "domain", "debug", "api_key", "validate_api_key", "api_url", "sandbox_url", "proxy", "retries",
+        )}
+        params.update({key: opts[key] for key in params if opts.get(key) is not None})
+        headers = self.headers.copy()
+        if self._default_agent:
+            headers["User-Agent"] = self._user_agent()
+        headers.update(opts.get("headers") or {})
+        headers.update(opts.get("api_headers") or {})
+        return dict(params, request_timeout=self.get_request_timeout(opts.get("request_timeout")),
+                    headers=headers, logger=self.logger)
 
 
 class _TransportRef(httpx.BaseTransport, httpx.AsyncBaseTransport):
@@ -72,8 +132,8 @@ class ApiClient:
         follow_redirects: bool = False, raise_on_unexpected_status: bool = False,
     ):
         self._origin = _endpoint_url(config.api_url)
-        self._sandbox_url = getattr(config, "_explicit_sandbox_url", None)
-        initial_headers = {**default_headers, **config.headers, **(headers or {})}
+        self._sandbox_url = config.sandbox_url
+        initial_headers = {**config.headers, **(headers or {})}
         if config.api_key:
             initial_headers["X-API-Key"] = config.api_key
         settings = dict(base_url=config.api_url, headers=httpx.Headers(initial_headers),
@@ -211,7 +271,7 @@ class ApiClient:
         return client
 
     def _decorate(self, request, client, timeout):
-        # A supplied client may already carry E2B, proxy or other authentication.
+        # A supplied client may already carry gateway or proxy authentication.
         # The SDK signs and authenticates this exact request for the selected endpoint.
         for key, value in client.headers.items():
             if (key not in request.headers and key not in _RESERVED_HEADERS

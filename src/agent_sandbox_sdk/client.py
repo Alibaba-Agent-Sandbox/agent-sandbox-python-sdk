@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from asyncio import CancelledError
 from dataclasses import replace
 from functools import wraps
 from inspect import Parameter, iscoroutinefunction, signature
@@ -17,14 +18,11 @@ from .api_client import ApiClient
 from ._common import UNSET, UnsetType
 from ._connection_options import ConnectionOptions, bound_control, active, reconnect
 from ._control import CloudResponseContractError
-from ._data import (
-    AsyncSandboxData, SandboxData, _AsyncConnection, _RouteConflict, _SyncConnection, regional_envd_origin,
-)
-from ._metrics import _routing
+from ._metrics import AsyncSandboxMetricsMethods, SandboxMetricsMethods, _routing
 from ._models import SandboxConnectionResult
 from ._recipe import TemplateBuilder
 from ._transport import Transport, _endpoint_url, _same_origin
-from .data_plane import DataPlanePlugin, _Session
+from .data_plane import DataPlanePlugin, _Binding, _Session, _host, _offline_domain, _regional_domain
 
 
 def _select_plane(method, owner):
@@ -119,17 +117,42 @@ class _InstanceOperation:
 
 
 class _SandboxHandle:
-    _plugin = UNSET
+    _plugin: DataPlanePlugin | None = None
     _asynchronous = False
 
-    def _bind_data(self, connection, **kwargs):
-        # A target response can acquire its version during the initial health
-        # read. Build the lazy session from the final verified connection.
+    def _bind(self, result, options, domain, *, offline=False, version=UNSET):
         self._transition_lock = Lock()
-        super()._bind_data(connection, **kwargs)
-        if isinstance(self._plugin, DataPlanePlugin):
-            factory = self._plugin.bind_async if self._asynchronous else self._plugin.bind
-            self._binding = replace(self._binding, session=_Session(factory, self._binding, self._uses_envd))
+        session = None
+        if self._plugin is not None:
+            if version is UNSET:
+                reported = result.sandbox.envd_version
+                version = reported if self._plugin.access == "instance" and isinstance(reported, str) else None
+            session = _Session(self._plugin, self._asynchronous, result, domain, options, version)
+        self._binding = _Binding(result, options, domain, session, offline=offline)
+
+    @property
+    def result(self) -> SandboxConnectionResult:
+        return self._binding.result
+
+    @property
+    def sandbox_id(self) -> str:
+        return self._binding.sandbox.sandbox_id
+
+    @property
+    def team_id(self) -> str:
+        return self._binding.sandbox.team_id
+
+    @property
+    def sandbox_domain(self) -> str:
+        return self._binding.sandbox.domain
+
+    @property
+    def traffic_access_token(self) -> str | None:
+        token = self._binding.sandbox.traffic_access_token
+        return token if isinstance(token, str) else None
+
+    def get_host(self, port: int) -> str:
+        return _host(self.sandbox_id, self._binding.domain, port)
 
     def _transition(self, previous=None, replacement=None):
         # Hold no lock across the control request or plugin cleanup. An older
@@ -141,7 +164,7 @@ class _SandboxHandle:
                     raise RuntimeError("Sandbox connection changed while reconnecting")
                 self._binding = replacement
             else:
-                self._binding = replace(current, native=None, api_url=None, direct_url=None, missing=("closed",))
+                self._binding = replace(current, closed=True)
             return current
 
     @staticmethod
@@ -162,15 +185,16 @@ class _SandboxHandle:
             close()
 
     def __init__(
-        self, *, connection: SandboxConnectionResult, envd_version: Optional[str] = None,
-        envd_url: Optional[str] = None, envd_direct_url: Optional[str] = None,
+        self, *, connection: SandboxConnectionResult,
         request_timeout: Optional[float] = None, api_headers: Optional[dict[str, str]] = None,
         proxy: Optional[str] = None, logger: Optional[Logger] = None,
     ) -> None:
-        defaults = getattr(getattr(self, "_client", None), "_connection_defaults", ConnectionOptions())
-        settings = defaults.override(locals())
-        self._bind_data(connection, options=settings, envd_version=envd_version,
-                        envd_url=envd_url, envd_direct_url=envd_direct_url)
+        if not isinstance(connection, SandboxConnectionResult):
+            raise TypeError("connection must be a POP SandboxConnectionResult")
+        settings = self._client._connection_defaults.override(locals())
+        origin = self._plugin.trusted_origin if self._plugin else None
+        domain = _offline_domain(connection.sandbox, origin or settings.sandbox_url)
+        self._bind(connection, settings, domain, offline=True)
 
     def with_options(
         self, *, api_url: Optional[str] = None, sandbox_url: Optional[str] = None,
@@ -180,26 +204,24 @@ class _SandboxHandle:
     ) -> Self:
         """Apply client settings to this handle without another control request."""
         previous = self._binding
-        if previous.missing == ("closed",):
+        if previous.closed:
             raise RuntimeError("Sandbox data connection is closed")
         view = self._client._view(locals(), previous.options)
         if not _same_origin(view._transport._endpoint, self._client._transport._endpoint):
             raise ValueError("use the destination client and sandbox ID to change the instance origin")
         handle_type = _bound_sandbox(view, self._plugin, self._asynchronous)
         result = handle_type.__new__(handle_type)
-        origin, direct = previous.api_url, previous.direct_url
-        confirmed = previous.port_route_confirmed
-        if sandbox_url == "":
-            origin = direct = regional_envd_origin(view._transport._endpoint, previous.sandbox)
-            confirmed = origin is not None
-        result._bind_data(
-            previous.result, envd_url=origin, envd_direct_url=direct, port_route_confirmed=confirmed,
-            envd_version=str(previous.version) if previous.version is not None else None,
-            options=replace(view._connection_defaults,
-                            envd_url=previous.options.envd_url if sandbox_url is None else None,
-                            envd_direct_url=previous.options.envd_direct_url if sandbox_url is None else None,
-                            envd_version=previous.options.envd_version),
-        )
+        settings = view._connection_defaults
+        session = previous.session
+        inherit = session is not None and settings.sandbox_url == previous.options.sandbox_url
+        domain = previous.domain
+        if previous.offline:
+            origin = self._plugin.trusted_origin if self._plugin else None
+            domain = _offline_domain(previous.sandbox, origin or settings.sandbox_url)
+        result._bind(previous.result, settings, domain, offline=previous.offline,
+                     version=session.connection.service_version if inherit else UNSET)
+        if inherit:
+            result._binding.session.error = session.error
         return result
 
     @classmethod
@@ -209,24 +231,22 @@ class _SandboxHandle:
         if sandbox_id is not None and result.sandbox.sandbox_id != sandbox_id:
             raise CloudResponseContractError("$.sandbox.sandboxId", result.api_metadata)
         instance = cls.__new__(cls)
-        origin = regional_envd_origin(cls._client._transport._endpoint, result.sandbox)
-        version = result.sandbox.envd_version
-        if not isinstance(version, str):
-            version = None
-        try:
-            instance._bind_data(result, envd_version=version, envd_url=origin, envd_direct_url=origin,
-                                port_route_confirmed=origin is not None)
-        except (ValueError, TypeError) as cause:
-            error = CloudResponseContractError("$.connection", result.api_metadata)
-            if isinstance(cause, _RouteConflict):
-                error.message = str(cause)
-                error.args = (error.message,)
-            error.sandbox_id = result.sandbox.sandbox_id
-            raise error from None
+        domain = _regional_domain(cls._client._transport._endpoint, result.sandbox)
+        instance._bind(result, active(cls._client._connection_defaults), domain)
         return instance
 
 
 class _SyncHandle(_SandboxHandle):
+    def _prepare_data(self, request_timeout: float | None) -> None:
+        session = self._binding.session
+        if session and self._plugin.prepare:
+            try:
+                context = replace(session.connection, request_timeout=request_timeout)
+                session.prepared(context, self._plugin.prepare(context))
+            except Exception as error:
+                # The remote operation succeeded. Preserve the receipt and cleanup path.
+                session.error = error
+
     def close(self) -> None:
         """Release local resources only. The remote sandbox is unaffected."""
         self._release(self._transition())
@@ -241,6 +261,20 @@ class _SyncHandle(_SandboxHandle):
 class _AsyncHandle(_SandboxHandle):
     _asynchronous = True
 
+    async def _prepare_data(self, request_timeout: float | None) -> None:
+        session = self._binding.session
+        if session and self._plugin.prepare_async:
+            try:
+                context = replace(session.connection, request_timeout=request_timeout)
+                session.prepared(context, await self._plugin.prepare_async(context))
+            except CancelledError as error:
+                # Keep cancellation semantics and the identity of a completed cloud write.
+                error.sandbox_id = self.sandbox_id
+                error.request_id = self.result.request_id
+                raise
+            except Exception as error:
+                session.error = error
+
     async def aclose(self) -> None:
         """Release local resources only. The remote sandbox is unaffected."""
         await self._release_async(self._transition())
@@ -252,24 +286,19 @@ class _AsyncHandle(_SandboxHandle):
         await self.aclose()
 
 
-class Sandbox(_SyncHandle, SandboxData, resources.Sandbox):
-    """Default synchronous handle, preserving the original E2B integration."""
-
-
-class AsyncSandbox(_AsyncHandle, AsyncSandboxData, resources.AsyncSandbox):
-    """Default asynchronous handle, preserving the original E2B integration."""
-
-
-class ControlSandbox(_SyncHandle, _SyncConnection, resources.Sandbox):
+class ControlSandbox(_SyncHandle, SandboxMetricsMethods, resources.Sandbox):
     """Synchronous control operations without a data plugin."""
 
 
-class AsyncControlSandbox(_AsyncHandle, _AsyncConnection, resources.AsyncSandbox):
+class AsyncControlSandbox(_AsyncHandle, AsyncSandboxMetricsMethods, resources.AsyncSandbox):
     """Asynchronous control operations without a data plugin."""
 
 
-for handle, controls in ((Sandbox, resources.Sandbox), (AsyncSandbox, resources.AsyncSandbox),
-                         (ControlSandbox, resources.Sandbox), (AsyncControlSandbox, resources.AsyncSandbox)):
+Sandbox = ControlSandbox
+AsyncSandbox = AsyncControlSandbox
+
+
+for handle, controls in ((Sandbox, resources.Sandbox), (AsyncSandbox, resources.AsyncSandbox)):
     handle.create = _Create(vars(controls)["create"])
     for operation in ("get_info", "update", "kill", "pause", "connect", "allocate_l4_endpoint"):
         setattr(handle, operation, _InstanceOperation(vars(controls)[operation]))
@@ -293,9 +322,8 @@ class AsyncSandboxHandle(AsyncControlSandbox, Generic[_T]):
 
 
 def _bound_sandbox(client, plane, asynchronous):
-    if plane is UNSET:
-        base = AsyncSandbox if asynchronous else Sandbox
-    elif plane is None:
+    if plane is None or plane is UNSET:
+        plane = None
         base = AsyncControlSandbox if asynchronous else ControlSandbox
     elif isinstance(plane, DataPlanePlugin):
         base = plane.asynchronous if asynchronous else plane.sync
@@ -303,7 +331,6 @@ def _bound_sandbox(client, plane, asynchronous):
         raise TypeError("data_plane must be one DataPlanePlugin or None")
     return type("AsyncSandbox" if asynchronous else "Sandbox", (base,), {
         "_client": client, "__module__": __name__, "_plugin": plane,
-        "_uses_envd": plane is UNSET or (plane is not None and plane.uses_envd),
     })
 
 
@@ -348,9 +375,9 @@ class AgentSandbox:
         api_headers: Optional[dict[str, str]] = None, api_client: Optional[ApiClient] = None,
         proxy: Optional[str] = None, logger: Optional[Logger] = None, retries: Optional[int] = None,
         debug: bool = False, sandbox_url: Optional[str] = None,
-        data_plane: DataPlanePlugin | None | UnsetType = UNSET,
+        data_plane: DataPlanePlugin | None = None,
     ) -> None:
-        self._data_plane = data_plane
+        self._data_plane = None if data_plane is UNSET else data_plane
         if sandbox_url is None and api_client is not None:
             sandbox_url = api_client._sandbox_url
         self._connection_defaults = ConnectionOptions().override(locals())
@@ -377,9 +404,9 @@ class AgentSandbox:
         retries: Optional[int] = None, logger: Optional[Logger] = None, debug: Optional[bool] = None,
     ) -> AgentSandbox:
         """Create an independent client view. Omitted options inherit the current settings."""
-        return self._view(locals(), self._connection_defaults)
+        return self._view(locals(), self._connection_defaults, root=True)
 
-    def _view(self, arguments, defaults):
+    def _view(self, arguments, defaults, *, root=False):
         transport = self._transport
         endpoint = transport._endpoint if arguments["api_url"] is None else _endpoint_url(arguments["api_url"])
         credential = arguments["credential"]
@@ -389,6 +416,8 @@ class AgentSandbox:
             credential = transport._credential
         same = credential is transport._credential and _same_origin(endpoint, transport._endpoint)
         if not same:
+            if root and self._data_plane is not None and self._data_plane.trusted_origin:
+                raise ValueError("create a new AgentSandbox to select a plugin endpoint for the new origin or identity")
             defaults = replace(defaults, api_headers={}, sandbox_url=None)
         settings = defaults.override(arguments)
         return type(self)(

@@ -151,18 +151,14 @@ def test_origin_changes_bind_new_auth_and_isolate_previous_session(asynchronous)
 
 
 @pytest.mark.parametrize("asynchronous", [False, True], ids=["sync", "async"])
-def test_cloud_and_bound_envd_and_metrics_bypass_proxy(asynchronous, monkeypatch, caplog):
+def test_cloud_and_bound_metrics_bypass_proxy(asynchronous, monkeypatch, caplog):
     def respond(method, path, headers, count):
         sandbox = {"sandboxId": "instance", "teamId": "t", "domain": "example.test",
                    "state": "running", "onTimeout": "kill", "autoResume": False}
         if path.endswith("/connect"):
             sandbox.update(envdVersion="0.6.1", accessToken="instance-secret")
-        if path == "/health":
-            return 204, {}, None
         if path.endswith("/metrics"):
             return 200, {}, []
-        if path.endswith("/List"):
-            return 200, {"Content-Type": "application/json"}, {"processes": []}
         return 200, {}, {"code": "OK", "message": "", "sandbox": sandbox}
 
     with listener(respond) as (origin, calls), listener(error_response) as (proxy, proxy_calls):
@@ -177,18 +173,16 @@ def test_cloud_and_bound_envd_and_metrics_bypass_proxy(asynchronous, monkeypatch
         with caplog.at_level(logging.WARNING):
             scoped = handle.with_options(api_headers={"X-Once": "yes"})
             assert run(scoped.get_info()).state == "running"
-            assert run(scoped.is_running())
-            assert run(scoped.commands.list()) == []
             assert run(scoped.get_metrics(api_url=origin, api_key="team-secret", proxy="")) == []
             assert run(handle.get_info()).state == "running"
             assert run(scoped.get_metrics(debug=True)) == []
-        assert not proxy_calls and len(calls) == 6
+        assert not proxy_calls and len(calls) == 4
         assert calls[1][2]["X-Once"] == "yes" and calls[1][2]["X-Instance"] == "original"
         assert calls[-1][2]["X-Once"] is None
-        assert calls[2][2]["X-Access-Token"] == "instance-secret" and calls[2][2]["X-API-Key"] is None
-        assert calls[3][2]["X-Access-Token"] == "instance-secret" and calls[4][2]["X-API-Key"] == "team-secret"
+        assert all(h["X-Access-Token"] is None for _, _, h in calls)
+        assert calls[2][2]["X-API-Key"] == "team-secret"
         logs = [r.getMessage() for r in caplog.records if r.name == "agent_sandbox_sdk.http"]
-        assert len(logs) == 5 and all("secret" not in line and "/health" not in line for line in logs)
+        assert len(logs) == 3 and all("secret" not in line and "/health" not in line for line in logs)
         with pytest.raises(ValueError, match="sandbox ID"):
             handle.with_options(api_url=proxy, credential=credential("secondary"))
 

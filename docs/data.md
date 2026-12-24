@@ -1,15 +1,17 @@
 # 在 Sandbox 中运行命令、使用终端和传文件
 
-本页介绍内置 E2B 接口。模板使用其他业务服务时，请[选择对应的数据面插件](client-options.md#为沙箱选择数据面插件)。
+本页使用运行 envd 的模板。请先[安装 E2B 插件](client-options.md#为沙箱选择数据面插件)，并在客户端或创建、连接实例时选择 `E2BPlugin()`。模板使用其他业务服务时，请[选择对应的数据面插件](client-options.md#为沙箱选择数据面插件)。
 
-客户端的 `request_timeout` 可设为秒数，创建或连接时覆盖后会成为新句柄的数据默认值。对已有句柄调用 `sb.connect(request_timeout=...)`，该值只限制本次控制请求。可用 `proxy` 配置 HTTP 或 SOCKS5 代理、用 `logger` 接收日志。实例 HTTP 使用 `api_headers` 的 `User-Agent`，RPC 保留协议客户端的标识。控制面使用自己的凭据。
+客户端的 `request_timeout` 可设为秒数，创建或连接时覆盖后会成为新句柄的数据默认值。对已有句柄调用 `sb.connect(request_timeout=...)`，本次控制请求和需要时的版本探测分别使用该值，后续数据请求仍使用原默认值。版本探测的超时上限为 5 秒，传 0 时探测仍使用 5 秒。可用 `proxy` 配置 HTTP 或 SOCKS5 代理、用 `logger` 接收日志。实例 HTTP 使用 `api_headers` 的 `User-Agent`，RPC 保留协议客户端的标识。控制面使用自己的凭据。
 
-通过 `Sandbox.create(...)` 或 `Sandbox.connect(...)` 取得实例后，SDK 使用该实例的访问令牌与服务返回的 envd 版本建立数据连接。如果仅缺版本且已有可信地址，SDK 会请求实例的 `/health`。未取得版本时仍可管理实例。运行命令、传文件和打开终端需要可用的数据连接。
+通过 `Sandbox.create(...)` 或 `Sandbox.connect(...)` 取得实例后，插件使用该实例的访问令牌与服务返回的 envd 版本建立数据连接。如果仅缺版本且已有可信地址，插件会请求实例的 `/health`。未取得版本时仍可管理实例。运行命令、传文件和打开终端需要可用的数据连接。
 
 ## 在已有实例中执行命令
 
 ```python
-sb = client.Sandbox.connect(sandbox_id, team_id=team_id)
+from agent_sandbox_e2b import E2BPlugin
+
+sb = client.Sandbox.connect(sandbox_id, team_id=team_id, data_plane=E2BPlugin())
 sb.files.write("/tmp/message.txt", "ready\n")
 result = sb.commands.run("cat /tmp/message.txt")
 print(result.stdout, end="")
@@ -19,7 +21,7 @@ print(result.stdout, end="")
 
 ## 二代实例的文件输入和返回值
 
-下面的输入和输出来自杭州同一个二代实例（envd 0.6.1），使用 0.0.1 安装包。示例在实例内已有的 `/tmp/target-sdk-docs` 目录操作。写入四个字节后，`WriteInfo` 给出远端文件名和路径。
+下面的输入和输出来自杭州同一个二代实例（envd 0.6.1），采自拆分前的 0.0.1 安装包。示例在实例内已有的 `/tmp/target-sdk-docs` 目录操作。写入四个字节后，`WriteInfo` 给出远端文件名和路径。
 
 ```python
 print(repr(sb.files.write("/tmp/target-sdk-docs/doc.bin", b"A\x00\xff\n", request_timeout=8)))
@@ -146,22 +148,22 @@ with sb.files.read(info.path, format="stream") as chunks:
 使用自定义地址或自动连接失败时，可填写该实例的 envd 版本和 HTTPS 地址，继续使用同一个实例。
 
 ```python
-data = client.Sandbox(
-    connection=sb.result,
-    envd_version=envd_version,
-    envd_url=envd_url,
-)
+from agent_sandbox_sdk import AgentSandbox
+from agent_sandbox_e2b import E2BPlugin
+
+plugin = E2BPlugin(envd_version=envd_version, envd_url=envd_url)
+client = AgentSandbox(endpoint=endpoint, data_plane=plugin)
+data = client.Sandbox(connection=sb.result)
 print(data.commands.run("pwd").stdout, end="")
 ```
 
-异步使用 `client.AsyncSandbox(...)` 及 `await data.commands.run(...)`。手动配置时如需生成给其他程序使用的上传或下载链接，还应传入可直达该实例的 `envd_direct_url`。
+异步使用 `client.AsyncSandbox(...)` 及 `await data.commands.run(...)`。手动配置时如需生成给其他程序使用的上传或下载链接，还应向插件传入可直达该实例的 `envd_direct_url`。
 
-配置 `sandbox_url` 后可省略每次调用的 `envd_url`。共享网关如需实例 ID 请求头，不能单独用作文件链接。此时请另外提供专用于本实例的文件直连地址。只有回执、实际版本和文件直连地址时，也可在本地生成链接。
+插件上显式设置的地址优先于客户端的 `sandbox_url`。两类地址均省略时，在线创建或重连可使用已核实的地域实例域名。共享网关如需实例 ID 请求头，不能单独用作文件链接。此时请另外提供专用于本实例的文件直连地址。只有回执、实际版本和文件直连地址时，也可在本地生成链接。
 
 ```python
-files = client.Sandbox(
-    connection=receipt, envd_version=envd_version, envd_direct_url=file_origin,
-)
+plugin = E2BPlugin(envd_version=envd_version, envd_direct_url=file_origin)
+files = AgentSandbox(endpoint=endpoint, data_plane=plugin).Sandbox(connection=receipt)
 download = files.download_url("/tmp/report.txt", use_signature_expiration=60)
 ```
 

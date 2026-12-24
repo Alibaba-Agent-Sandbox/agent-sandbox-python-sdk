@@ -4,7 +4,7 @@
 
 ## 选择地域、Team 和凭据
 
-先[安装 SDK](../README.md#从候选源码安装)，再[确认地域提供本版 API](README.md#判断地域是否提供此版本)。从 [Agent Sandbox 控制台](https://console.aliyun.com/sandbox)复制该地域的 Team ID。选用该地域的构建服务能拉取且装有 Python 3 的 Linux 镜像，填写带版本标签的完整镜像地址。下面三项由示例程序读取。
+先[安装 SDK](../README.md#从候选源码安装) 和 [E2B 插件](client-options.md#为沙箱选择数据面插件)，再[确认地域提供本版 API](README.md#判断地域是否提供此版本)。从 [Agent Sandbox 控制台](https://console.aliyun.com/sandbox)复制该地域的 Team ID。确保模板提供 envd，并选用该地域的构建服务能拉取且装有 Python 3 的 Linux 镜像，填写带版本标签的完整镜像地址。下面三项由示例程序读取。
 
 ```bash
 export SANDBOX_POP_ENDPOINT='sandbox.<region>.aliyuncs.com'
@@ -33,11 +33,12 @@ import os
 import time
 import uuid
 
+from agent_sandbox_e2b import E2BPlugin
 from agent_sandbox_sdk import AgentSandbox, UNSET
 
 def main():
     client = AgentSandbox(
-        endpoint=os.environ["SANDBOX_POP_ENDPOINT"], request_timeout=20
+        endpoint=os.environ["SANDBOX_POP_ENDPOINT"], request_timeout=20, data_plane=E2BPlugin()
     )
     team = os.environ["SANDBOX_TEAM_ID"]
     name = "demo-" + uuid.uuid4().hex[:12]
@@ -88,9 +89,11 @@ if __name__ == "__main__":
 已有模板时，也可同时传 `cpu` 和 `memory_size` 选择规格。下面的 `template_id` 是已有普通模板的 ID，或 preview 创建的多规格模板的任一成员 ID；请求的规格必须已经存在。SDK 读取实际规格，必要时按云端资源标签查找对应成员，不会新建或修改模板。
 
 ```python
+from agent_sandbox_e2b import E2BPlugin
+
 sb = client.Sandbox.create(
     team_id=team, template_id=template_id,
-    cpu=2, memory_size=4096, timeout=120,
+    cpu=2, memory_size=4096, timeout=120, data_plane=E2BPlugin(),
 )
 try:
     print(sb.sandbox_id, sb.result.sandbox.template_id)

@@ -45,7 +45,6 @@ def client_stub(classes, runtime_source):
         "from . import _resources as resources",
         "from .api_client import ApiClient",
         "from ._common import UnsetType",
-        "from ._data import AsyncSandboxData, SandboxData",
         "from ._metrics import AsyncSandboxMetricsMethods, SandboxMetricsMethods",
         "from .data_plane import DataPlanePlugin",
         "from ._models import (",
@@ -128,13 +127,12 @@ def client_stub(classes, runtime_source):
                     lines += ["    @classmethod", f"{signature}) -> {result}: ..."]
         lines += ["", f"class {public}Handle({mode}ControlSandbox, Generic[_T]):",
                   "    @property", "    def data(self) -> _T: ...",
-                  "", f"class {public}({mode}ControlSandbox, {mode}SandboxData): ..."]
+                  "", f"{public} = {mode}ControlSandbox"]
 
     for template, resource in (("_Template", "Template"), ("_AsyncTemplate", "AsyncTemplate")):
         lines.extend(["", f"class {template}(TemplateBuilder, resources.{resource}): ..."])
-    # Bare AgentSandbox annotations keep the built-in data API. Method overloads
-    # use separate variables so a single selection can change the returned type.
-    lines.extend(["", "_Default = Sandbox", "_DefaultAsync = AsyncSandbox",
+    # Client defaults and per-call overrides are inferred separately.
+    lines.extend(["",
                   "_CS = TypeVar('_CS', bound=ControlSandbox, default=Sandbox)",
                   "_CA = TypeVar('_CA', bound=AsyncControlSandbox, default=AsyncSandbox)",
                   "", "class AgentSandbox(Generic[_CS, _CA]):"])
@@ -145,8 +143,7 @@ def client_stub(classes, runtime_source):
             lines.append("    " + (f"{name}: type[{handle}]" if handle else ast.unparse(node)))
         if isinstance(node, ast.FunctionDef) and node.name == "__init__":
             args = _constructor_arguments(node).split(", data_plane:")[0].removeprefix("self, ")
-            for owner, plane in (("_Default, _DefaultAsync", "UnsetType=..."),
-                                 ("ControlSandbox, AsyncControlSandbox", "None"),
+            for owner, plane in (("ControlSandbox, AsyncControlSandbox", "None=..."),
                                  ("_CS, _CA", "DataPlanePlugin[_CS, _CA]")):
                 lines += ["    @overload", f"    def __init__(self: AgentSandbox[{owner}], {args}, data_plane: {plane}) -> None: ..."]
         if isinstance(node, ast.FunctionDef) and node.name == "with_options":

@@ -5,10 +5,9 @@ from __future__ import annotations
 from copy import deepcopy
 from pathlib import Path
 import shlex
-from typing import Callable, Dict, List, Optional, Union
+from typing import Dict, List, Optional, Union
 
-from e2b.template.main import TemplateBuilder as E2BRecipe
-from e2b.template.readycmd import ReadyCmd, wait_for_file
+from ._ready import ReadyCmd, wait_for_file
 
 
 def _text(value: str, field: str) -> str:
@@ -19,6 +18,14 @@ def _text(value: str, field: str) -> str:
 
 def _ready(value: Union[str, ReadyCmd]) -> str:
     return _text(value.get_cmd() if isinstance(value, ReadyCmd) else value, "ready_cmd")
+
+
+def _paths(value: str | Path | list[str | Path]) -> list[str]:
+    return [str(value)] if isinstance(value, (str, Path)) else [str(p) for p in value]
+
+
+def _packages(value: str | list[str] | None) -> list[str]:
+    return [value] if isinstance(value, str) else value or []
 
 
 class FinalTemplateRecipe:
@@ -43,46 +50,60 @@ class TemplateRecipe(FinalTemplateRecipe):
             args.append(_text(user, "user"))
         return self._append("RUN", args)
 
-    def _run_helper(self, helper: Callable[..., object], *args: object) -> TemplateRecipe:
-        # The pinned helpers delegate to self.run_cmd. Keep their fluent return
-        # type local so the POP recipe never advertises E2B upload operations.
-        helper(self, *args)
-        return self
-
     def remove(self, path: Union[str, Path, List[Union[str, Path]]], force: bool = False,
                recursive: bool = False, user: Optional[str] = None) -> TemplateRecipe:
-        return self._run_helper(E2BRecipe.remove, path, force, recursive, user)
+        flags = (["-r"] if recursive else []) + (["-f"] if force else [])
+        return self.run_cmd(shlex.join(["rm", *flags, *_paths(path)]), user=user)
 
     def rename(self, src: Union[str, Path], dest: Union[str, Path], force: bool = False,
                user: Optional[str] = None) -> TemplateRecipe:
-        return self._run_helper(E2BRecipe.rename, src, dest, force, user)
+        command = shlex.join(["mv", str(src), str(dest)])
+        return self.run_cmd(command + (" -f" if force else ""), user=user)
 
     def make_dir(self, path: Union[str, Path, List[Union[str, Path]]], mode: Optional[int] = None,
                  user: Optional[str] = None) -> TemplateRecipe:
-        return self._run_helper(E2BRecipe.make_dir, path, mode, user)
+        permissions = ["-m", f"{mode:04o}"] if mode else []
+        return self.run_cmd(shlex.join(["mkdir", "-p", *permissions, *_paths(path)]), user=user)
 
     def make_symlink(self, src: Union[str, Path], dest: Union[str, Path], user: Optional[str] = None,
                      force: bool = False) -> TemplateRecipe:
-        return self._run_helper(E2BRecipe.make_symlink, src, dest, user, force)
+        flags = ["-s", "-f"] if force else ["-s"]
+        return self.run_cmd(shlex.join(["ln", *flags, str(src), str(dest)]), user=user)
 
     def pip_install(self, packages: Optional[Union[str, List[str]]] = None, g: bool = True) -> TemplateRecipe:
-        return self._run_helper(E2BRecipe.pip_install, packages, g)
+        prefix = "pip install " if g else "pip install --user "
+        return self.run_cmd(prefix + " ".join(_packages(packages) or ["."]), user="root" if g else None)
 
     def npm_install(self, packages: Optional[Union[str, List[str]]] = None, g: Optional[bool] = False,
                     dev: Optional[bool] = False) -> TemplateRecipe:
-        return self._run_helper(E2BRecipe.npm_install, packages, g, dev)
+        flags = (" -g" if g else "") + (" --save-dev" if dev else "")
+        return self.run_cmd(" ".join(["npm install" + flags, *_packages(packages)]), user="root" if g else None)
 
     def bun_install(self, packages: Optional[Union[str, List[str]]] = None, g: Optional[bool] = False,
                     dev: Optional[bool] = False) -> TemplateRecipe:
-        return self._run_helper(E2BRecipe.bun_install, packages, g, dev)
+        flags = (" -g" if g else "") + (" --dev" if dev else "")
+        return self.run_cmd(" ".join(["bun install" + flags, *_packages(packages)]), user="root" if g else None)
 
     def apt_install(self, packages: Union[str, List[str]], no_install_recommends: bool = False,
                     fix_missing: bool = False) -> TemplateRecipe:
-        return self._run_helper(E2BRecipe.apt_install, packages, no_install_recommends, fix_missing)
+        install = "DEBIAN_FRONTEND=noninteractive DEBCONF_NOWARNINGS=yes apt-get install -y "
+        if no_install_recommends:
+            install += "--no-install-recommends "
+        if fix_missing:
+            install += "--fix-missing "
+        names = packages if isinstance(packages, str) else " ".join(packages)
+        return self.run_cmd(["apt-get update", install + names], user="root")
 
     def git_clone(self, url: str, path: Optional[Union[str, Path]] = None, branch: Optional[str] = None,
                   depth: Optional[int] = None, user: Optional[str] = None) -> TemplateRecipe:
-        return self._run_helper(E2BRecipe.git_clone, url, path, branch, depth, user)
+        command = ["git", "clone", url]
+        if branch:
+            command.extend(["--branch", branch, "--single-branch"])
+        if depth:
+            command.extend(["--depth", str(depth)])
+        if path:
+            command.append(str(path))
+        return self.run_cmd(shlex.join(command), user=user)
 
     def add_mcp_server(self, servers: Union[str, List[str]]) -> TemplateRecipe:
         names = [servers] if isinstance(servers, str) else servers

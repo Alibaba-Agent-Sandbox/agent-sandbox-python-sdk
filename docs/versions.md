@@ -18,7 +18,7 @@
 入参
 
 - 新增
-  - `data_plane`（非必填，`DataPlanePlugin | None`）为新建或按 ID 连接的实例设置默认[数据面插件](client-options.md#为沙箱选择数据面插件)。省略时沿用内置 E2B，传 None 仅管理实例。
+  - `data_plane`（非必填，`DataPlanePlugin | None`）为新建或按 ID 连接的实例设置默认[数据面插件](client-options.md#为沙箱选择数据面插件)。**省略或传 None 时仅管理实例。要使用原有文件、命令、Git 和终端方法，须另装插件并选择 `data_plane=E2BPlugin()`。**
 - 删除
   - **`api_key`（原非必填，`str | None`）0.0.1 的 Sandbox 管控调用改用 RAM 签名。** 实例指标 `get_metrics` 仍使用 Team API Key，可在调用时传 `api_key` 或为对应的指标地址配置 `E2B_API_KEY`。
   - **`api_key_team_id`（原非必填，`str | None`）原用于绑定 Team API Key 所属的 Team。** 各方法要求的 `team_id` 仍需填写。
@@ -77,6 +77,12 @@
 - 调整
   - **查询单实例历史指标仍需 Team API Key。** 0.0.1 的管控客户端不再持有或查找这个 Key。请在调用中传 `api_key`（选填，`str`），或配置 `E2B_API_KEY` 和对应的指标网关地址。要使用 RAM 查询监控指标，请查看 [Metrics](metrics.md)。
 
+出参
+
+- 调整
+  - 指标列表（必返，`list[SandboxMetrics]`）中的样本使用 `agent_sandbox_sdk.SandboxMetrics`，保留八个样本字段。
+  - **指标网关返回 404 等 HTTP 错误时捕获 `CloudApiError`，通过 `status_code`（`int`）读取状态码。**
+
 </td>
 </tr>
 <tr>
@@ -87,6 +93,12 @@
 
 - 调整
   - **查询单实例历史指标仍需 Team API Key。** 0.0.1 的管控客户端不再持有或查找这个 Key。请在调用中传 `api_key`（选填，`str`），或配置 `E2B_API_KEY` 和对应的指标网关地址。要使用 RAM 查询监控指标，请查看 [Metrics](metrics.md)。
+
+出参
+
+- 调整
+  - 指标列表（必返，`list[SandboxMetrics]`）中的样本使用 `agent_sandbox_sdk.SandboxMetrics`，保留八个样本字段。
+  - **指标网关返回 404 等 HTTP 错误时捕获 `CloudApiError`，通过 `status_code`（`int`）读取状态码。**
 
 </td>
 </tr>
@@ -114,13 +126,17 @@
   - `resource_tags`（非必填，`list[dict]`）实例的资源标签。
     - `tag_key`（每项必填，`str`）标签键，至少 1 个字符。
     - `tag_value`（每项必填，`str`）标签值，可为空字符串。
+- 删除
+  - **`envd_url`（原非必填，`str | None`）改传给 `E2BPlugin`，用于实例请求。**
+  - **`envd_direct_url`（原非必填，`str | None`）改传给 `E2BPlugin`，用于生成文件直连地址。**
+  - **`envd_version`（原非必填，`str | None`）改传给 `E2BPlugin`。回执缺少可识别版本时才使用该值。**
 - 调整
   - `cpu`（非必填，`int | float`）与 `memory_size`（非必填，`int`，MB）两版均保留并须同时填写或同时省略。0.0.1 查询云端模板后选档：普通物理模板使用自身规格；已有 preview 多规格模板可选择其现存成员。未找到匹配成员时不创建实例，也不创建或修改模板。省略两项则直接提交原模板 ID 或名称。按 ID 选档需 `sandbox:GetTemplate`；按名称或跨档查找需 `sandbox:ListTemplates`，列表缺少规格时还需读取相关详情。
   - **`network.rules[host][].transform`（`dict`）由非必填改为每条规则必填。**
   - 两版均从 `template_id`、`template_name`、`snapshot_id`、`snapshot_name` 中选择一项（非空 `str`）。**preview 省略规格时可将模板别名传给 `template_id`。0.0.1 按模板 ID 定位，按名称创建请传 `template_name`。**
   - `template_name`（非空 `str`）preview 可传普通名称或带构建标签的名称，按受管模板公开名选档需要模板读取权限。0.0.1 省略规格时按指定 Team 中的模板名称创建；填写规格时先选择匹配的现有物理模板。
   - **`auto_resume`（非必填，`bool`）两版均按显式值提交。0.0.1 接口约定选择 `pause_filesystem` 时省略或传 false。**
-  - `request_timeout`（非必填，`float | None`，秒）0.0.1 还将此超时用于读取 envd 版本，读取超时最多设为 5 秒。未配置超时或设为 0 时，该步骤使用 5 秒。
+  - `request_timeout`（非必填，`float | None`，秒）选择 E2B 插件后，插件还将此超时用于读取 envd 版本，读取超时最多设为 5 秒。未配置超时或设为 0 时，该步骤使用 5 秒。
 
 出参
 
@@ -140,7 +156,7 @@
   - **`sb.result.sandbox.resource_tags[]` 的 `tag_key`、`tag_value` 均由可缺或 null 的 `str | None` 改为必返 `str`。**
   - **`sb.result.sandbox.template_name`（可缺）从 `str | None` 改为 `str`，目标合同未声明 null。** 两版均可读取服务提供的名称，preview 已核实多规格来源时返回公开名称。
   - **实际回包的扩展字段从 `sb.result.sandbox.extra_fields` 中的原始键名改为类型化属性。** 同一对象上可读 `alias`、`client_id`、`envd_version`、`account_id`、`user_id`、`memory_mb`（原 `memoryMB`）、`disk_size_mb`（原 `diskSizeMB`）、`sandbox_idle_timeout_in_seconds`、`secure`。缺失为 `UNSET`，显式空值为 `None`。
-  - `sb`（必返，同步 `Sandbox`、异步 `AsyncSandbox`）创建时无需手填 envd 版本。preview 从连接回执中取得。0.0.1 优先使用回执提供的实际版本，缺失或无法识别时可提供实际版本，或由 SDK 使用可信地址和实例令牌查询。**preview 的回执缺少版本时抛 `CloudResponseContractError`。0.0.1 读取不到版本时仍返回实例，使用 `commands`、`files`、`pty`、`is_running()`、`download_url()` 或 `upload_url()` 时抛 `DataConnectionUnavailable`。** 已确认端口域名时仍可用 `get_host(port)`。
+  - `sb`（必返，同步或异步实例对象）**默认只提供控制操作，选择插件后才有相应业务方法。** 选择 `E2BPlugin()` 时，插件优先读取回执，其次采用显式指定的版本，必要时使用可信地址和实例令牌查询。**preview 的回执缺少版本时抛 `CloudResponseContractError`。0.0.1 仍返回实例，插件无法取得版本时访问 `files` 或 `commands` 会抛 `DataConnectionUnavailable`。**
   - `sb.result.code`　`str | None` → `str`（必返）。
   - `sb.result.message`　`str | None` → `str`（必返）。
   - `sb.result.request_id`　`str | None` → 非空 `str`（必返）。
@@ -178,10 +194,14 @@
 
 - 新增
   - `data_plane`（非必填，`DataPlanePlugin | None`）按 ID 连接时选择[数据面插件](client-options.md#为沙箱选择数据面插件)。省略时继承客户端设置，传 None 仅管理实例。已绑定的 `sb.connect()` 沿用原插件。
+- 删除
+  - **`envd_url`（原非必填，`str | None`）改传给 `E2BPlugin`，用于实例请求。**
+  - **`envd_direct_url`（原非必填，`str | None`）改传给 `E2BPlugin`，用于生成文件直连地址。**
+  - **`envd_version`（原非必填，`str | None`）改传给 `E2BPlugin`。回执缺少可识别版本时才使用该值。**
 - 调整
   - `memory`（非必填，`bool`）两版均提交显式值。preview 网关可拒绝 `False` 并返回请求 ID，目标 POP 在实例支持时可从已保存的文件系统恢复。
   - `timeout`（非必填，`int`，秒）目标 POP 约定：仅显式传入时，归一化后的时长须大于实例已有的 `idle_timeout`；省略时采用服务默认值，不校验此关系。
-  - `request_timeout`（非必填，`float | None`，秒）0.0.1 还将此超时用于读取 envd 版本，读取超时最多设为 5 秒。未配置超时或设为 0 时，该步骤使用 5 秒。
+  - `request_timeout`（非必填，`float | None`，秒）选择 E2B 插件后，插件还将此超时用于读取 envd 版本，读取超时最多设为 5 秒。未配置超时或设为 0 时，该步骤使用 5 秒。
 
 出参
 
@@ -201,7 +221,7 @@
   - **`sb.result.sandbox.resource_tags[]` 的 `tag_key`、`tag_value` 均由可缺或 null 的 `str | None` 改为必返 `str`。**
   - **`sb.result.sandbox.template_name`（可缺）从 `str | None` 改为 `str`，目标合同未声明 null。** 两版均可读取服务提供的名称，preview 已核实多规格来源时返回公开名称。
   - **实际回包的扩展字段从 `sb.result.sandbox.extra_fields` 中的原始键名改为类型化属性。** 同一对象上可读 `alias`、`client_id`、`envd_version`、`account_id`、`user_id`、`memory_mb`（原 `memoryMB`）、`disk_size_mb`（原 `diskSizeMB`）、`sandbox_idle_timeout_in_seconds`、`secure`。缺失为 `UNSET`，显式空值为 `None`。
-  - `sb`（必返，同步 `Sandbox`、异步 `AsyncSandbox`）重连时无需手填 envd 版本。preview 从连接回执中取得。0.0.1 优先使用回执提供的实际版本，缺失或无法识别时可提供实际版本，或由 SDK 使用可信地址和实例令牌查询。**preview 的回执缺少版本时抛 `CloudResponseContractError`。0.0.1 读取不到版本时仍返回实例，使用 `commands`、`files`、`pty`、`is_running()`、`download_url()` 或 `upload_url()` 时抛 `DataConnectionUnavailable`。** 已确认端口域名时仍可用 `get_host(port)`。
+  - `sb`（必返，同步或异步实例对象）**默认只提供控制操作，选择插件后才有相应业务方法。** 选择 `E2BPlugin()` 时，插件优先读取回执，其次采用显式指定的版本，必要时使用可信地址和实例令牌查询。**preview 的回执缺少版本时抛 `CloudResponseContractError`。0.0.1 仍返回实例，插件无法取得版本时访问 `files` 或 `commands` 会抛 `DataConnectionUnavailable`。**
   - `sb.result.code`　`str | None` → `str`（必返）。
   - `sb.result.message`　`str | None` → `str`（必返）。
   - `sb.result.request_id`　`str | None` → 非空 `str`（必返）。
@@ -221,8 +241,10 @@
 
 入参
 
-- 调整
-  - `envd_version`（`str` → 非必填 `str | None`）手动绑定 envd 时填写实例实际版本。只使用业务插件或控制接口时可以省略。preview 可从回执 `connection.sandbox.extra_fields["envdVersion"]` 取值。0.0.1 在服务提供该扩展字段时用 `connection.sandbox.envd_version` 读取，服务省略时须从实例取得。在 `create` 和 `connect` 中，preview 要求显式传入的 `envd_version` 与回执一致。0.0.1 优先使用回执中的有效版本，仅在版本缺失或无法识别时采用调用者提供的版本。
+- 删除
+  - **`envd_version`（原必填，`str`）改由 `AgentSandbox(data_plane=E2BPlugin(envd_version=...))` 设置。** 离线绑定不查询实例。回执 `connection.sandbox.envd_version` 有可识别的值时优先使用。
+  - **`envd_url`（原非必填，`str | None`）改传给 `E2BPlugin`，用于实例请求。**
+  - **`envd_direct_url`（原非必填，`str | None`）改传给 `E2BPlugin`，用于文件直连。**
 
 出参
 
@@ -1304,6 +1326,77 @@
 
 - 调整
   - `result`（`OperationSuccessResult`）的 `code`、`message`、`request_id`（各为 `str | None → str`）由可缺改为必返，SDK 成功回执不再允许空字典。
+
+</td>
+</tr>
+<tr>
+<td valign="top"><a id="sdk-connection-config" name="sdk-connection-config"></a><code>ConnectionConfig(...)</code><br><strong>【可能不兼容变更】</strong></td>
+<td>
+
+入参
+
+- 删除
+  - **`extra_sandbox_headers`（原非必填，`dict[str, str] | None`）仅在插件的 `agent_sandbox_e2b.ConnectionConfig` 中设置。**
+
+出参
+
+- 调整
+  - **主 SDK 的 `ConnectionConfig` 仅用于控制连接。** 要使用 `get_host`、`get_sandbox_url` 或 `get_sandbox_direct_url`，从 `agent_sandbox_e2b` 导入同名配置类。
+
+</td>
+</tr>
+<tr>
+<td valign="top"><a id="sdk-volume-config" name="sdk-volume-config"></a><code>VolumeConnectionConfig(...)</code><br><strong>【可能不兼容变更】</strong></td>
+<td>
+
+出参
+
+- 调整
+  - 卷连接配置对象（`VolumeConnectionConfig`）由独立插件提供。**调用前改从 `agent_sandbox_e2b` 导入。**
+
+</td>
+</tr>
+<tr>
+<td valign="top"><a id="sdk-file-signature" name="sdk-file-signature"></a><code>get_signature(...)</code><br><strong>【可能不兼容变更】</strong></td>
+<td>
+
+出参
+
+- 调整
+  - 签名结果（`Signature`）由独立插件提供。**调用前改从 `agent_sandbox_e2b` 导入。**
+
+</td>
+</tr>
+<tr>
+<td valign="top"><a id="sdk-entry-info" name="sdk-entry-info"></a><code>EntryInfo.from_dict(...)</code><br><strong>【可能不兼容变更】</strong></td>
+<td>
+
+出参
+
+- 调整
+  - 文件条目信息（`EntryInfo`）由独立插件提供。**调用前改从 `agent_sandbox_e2b` 导入。**
+
+</td>
+</tr>
+<tr>
+<td valign="top"><a id="sdk-write-info" name="sdk-write-info"></a><code>WriteInfo.from_dict(...)</code><br><strong>【可能不兼容变更】</strong></td>
+<td>
+
+出参
+
+- 调整
+  - 写入信息（`WriteInfo`）由独立插件提供。**调用前改从 `agent_sandbox_e2b` 导入。**
+
+</td>
+</tr>
+<tr>
+<td valign="top"><a id="sdk-pages-next-items" name="sdk-pages-next-items"></a><code>pages.next_items()</code><br><strong>【可能不兼容变更】</strong></td>
+<td>
+
+出参
+
+- 调整
+  - **分页已结束时再次取页抛出 `RuntimeError`。** 调用前请先判断 `pages.has_next`。
 
 </td>
 </tr>

@@ -2,8 +2,8 @@
 
 | Path | Purpose |
 | --- | --- |
-| `src/agent_sandbox_sdk/` | Client and public models, cloud operations, signed transport and native E2B binding |
-| `tests/` | Contract, local HTTP/Connect and public client workflows |
+| `src/agent_sandbox_sdk/` | Client and public models, cloud operations, signed transport and the data-plane plugin interface |
+| `tests/` | Control contracts, local HTTP and plugin lifecycle tests. The [E2B plugin](https://github.com/Alibaba-Agent-Sandbox/data-plane-plugin/tree/main/e2b/python/1.0.0/tests) owns envd protocol tests. |
 | `docs/` | Installation, credentials, control calls and data operations for users |
 | `scripts/`, `specs/` | Code and documentation generators, pinned public control specification and provenance |
 | `.agents/notes/`, `.agents/evidence/` | Scoped decisions and executed results |

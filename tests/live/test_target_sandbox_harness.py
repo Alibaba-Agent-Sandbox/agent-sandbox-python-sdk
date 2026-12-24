@@ -14,6 +14,7 @@ def load_harness():
     spec = spec_from_file_location("target_sandbox_probe", Path(__file__).with_name("target_sandbox.py"))
     module = module_from_spec(spec)
     spec.loader.exec_module(module)
+    module.data_plugin = lambda **kwargs: kwargs
     return module
 
 
@@ -122,9 +123,8 @@ def test_data_written_after_create_is_read_after_reconnect(monkeypatch, mode, ma
             self.handle.result = RECEIPT
             return self.handle
 
-        def __call__(self, *, connection, envd_version, envd_url):
+        def __call__(self, *, connection):
             assert connection is self.handle.result
-            assert envd_version == "0.6.1" and envd_url == "https://test-instance.custom.example"
             events.append("bind")
             return self.handle
 
@@ -138,7 +138,11 @@ def test_data_written_after_create_is_read_after_reconnect(monkeypatch, mode, ma
             raise CloudApiError(status_code=404, code="SandboxNotFound")
 
     client = SimpleNamespace(**{"AsyncSandbox" if mode == "async" else "Sandbox": Resource()})
-    monkeypatch.setattr(harness, "AgentSandbox", lambda **_: client)
+    def make_client(**opts):
+        if manual and opts["data_plane"] is not None:
+            assert opts["data_plane"] == {"envd_version": "0.6.1", "envd_url": "https://test-instance.custom.example"}
+        return client
+    monkeypatch.setattr(harness, "AgentSandbox", make_client)
     args = SimpleNamespace(endpoint="sandbox.test", team_id="test", template_id="tpl", mode=mode,
                            envd_version="0.6.1" if manual else None,
                            envd_origin="https://{sandbox_id}.custom.example" if manual else None)

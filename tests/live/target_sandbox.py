@@ -137,19 +137,30 @@ async def check_private_tcp(sb, data):
             await asyncio.sleep(0.25)
 
 
+def data_plugin(**options):
+    from agent_sandbox_e2b import E2BPlugin
+    return E2BPlugin(**options)
+
+
 async def main(args):
     if not __debug__:
         raise ValueError("run without Python optimization")
     if bool(args.envd_version) != bool(args.envd_origin):
         raise ValueError("--envd-version and --envd-origin must be supplied together")
-    client = AgentSandbox(endpoint=args.endpoint, request_timeout=30)
+    # Verify the optional plugin is installed before provisioning an instance.
+    plugin = data_plugin()
+    client = AgentSandbox(endpoint=args.endpoint, request_timeout=30,
+                          data_plane=None if args.envd_origin else plugin)
     resource = client.Sandbox if args.mode == "sync" else client.AsyncSandbox
 
     def data_handle(sandbox):
         if not args.envd_origin:
             return sandbox
         origin = args.envd_origin.format(sandbox_id=sandbox.sandbox_id)
-        return resource(connection=sandbox.result, envd_version=args.envd_version, envd_url=origin)
+        manual = AgentSandbox(endpoint=args.endpoint, request_timeout=30,
+                              data_plane=data_plugin(envd_version=args.envd_version, envd_url=origin))
+        cls = manual.Sandbox if args.mode == "sync" else manual.AsyncSandbox
+        return cls(connection=sandbox.result)
 
     marker = uuid4().hex
     lifecycle = getattr(args, "exercise_lifecycle", False)

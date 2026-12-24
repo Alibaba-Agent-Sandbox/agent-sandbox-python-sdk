@@ -1,18 +1,5 @@
 """Scope custom forward-proxy headers to their HTTP intermediary."""
 import httpx
-from pyqwest import Proxy
-
-
-class _DirectConnection:
-    """A pyqwest pool key that also bypasses environment proxy variables."""
-
-    def to_pyqwest(self):
-        # pyqwest requires an address for any explicit rule. Exclude DNS names and both IP families. This rule
-        # never selects this address and suppresses its automatic proxy discovery.
-        return Proxy("http://localhost", no_proxy="*,0.0.0.0/0,::/0")
-
-
-DIRECT_CONNECTION = _DirectConnection()
 
 
 def is_forward_proxy(proxy, address):

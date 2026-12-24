@@ -367,8 +367,7 @@ def compile_sdk(contract):
                     args[python] = union(args[python], "UnsetType") + " = UNSET"
             if action in ("CreateSandbox", "ConnectSandbox"):
                 args.update(
-                    envd_url="Optional[str] = None", envd_direct_url="Optional[str] = None",
-                    envd_version="Optional[str] = None", proxy="Optional[str] = None",
+                    proxy="Optional[str] = None",
                     logger="Optional[Logger] = None",
                 )
                 if action == "ConnectSandbox":

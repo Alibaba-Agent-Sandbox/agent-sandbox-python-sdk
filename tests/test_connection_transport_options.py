@@ -1,4 +1,4 @@
-"""Public connection settings across control, health and file URLs."""
+"""Public connection settings across signed requests and retries."""
 import asyncio
 from contextlib import contextmanager
 import select
@@ -43,12 +43,6 @@ def test_connection_settings_survive_instance_reconnect(asynchronous, caplog):
             self.end_headers()
             self.wfile.write(json.dumps(body).encode())
 
-        def do_GET(self):
-            assert self.path == "/health"
-            requests.append(("health", {k.lower(): v for k, v in self.headers.items()}))
-            self.send_response(204)
-            self.end_headers()
-
     server = ThreadingHTTPServer(("127.0.0.1", 0), Peer)
     worker = threading.Thread(target=server.serve_forever, kwargs={"poll_interval": .01}, daemon=True)
     worker.start()
@@ -62,19 +56,12 @@ def test_connection_settings_survive_instance_reconnect(asynchronous, caplog):
         async def call(result):
             return await result if inspect.isawaitable(result) else result
 
-        handle = await call(client.connect(instance, team_id="team", envd_url=url,
-                                            envd_direct_url=url, envd_version="0.6.1",
-                                            request_timeout=1, retries=1,
+        handle = await call(client.connect(instance, team_id="team", request_timeout=1, retries=1,
                                             api_headers={"X-Instance": "initial", "User-Agent": "fixture/1"}))
-        assert await call(handle.is_running()) is True
         assert await call(handle.connect(request_timeout=.8, api_headers={"X-Once": "yes"})) is handle
-        assert await call(handle.is_running()) is True
         with pytest.raises(DataConnectionUnavailable):
             handle.get_host(8080)
-        assert handle.download_url("/report").startswith(url + "/files?")
-        # The request I/O below is native E2B and the exact values of the inherited
-        # deadlines are independently visible in the resulting handle.
-        assert handle._native.connection_config.get_request_timeout() == 1
+        assert handle.result.sandbox.access_token == "envd-3"
 
     try:
         asyncio.run(execute())
@@ -82,15 +69,11 @@ def test_connection_settings_survive_instance_reconnect(asynchronous, caplog):
         server.shutdown()
         worker.join()
         server.server_close()
-    assert [k for k, _ in requests] == ["connect", "connect", "health", "connect", "health"]
-    for i in (0, 1, 3):
+    assert [k for k, _ in requests] == ["connect"] * 3
+    for i in (0, 1, 2):
         h = requests[i][1]
         assert h["x-client"] == "global" and h["x-instance"] == "initial"
-        assert h.get("x-once") == ("yes" if i == 3 else None)
-    for i, token in ((2,"envd-2"), (4,"envd-3")):
-        h = requests[i][1]
-        assert h["user-agent"] == "fixture/1" and h["x-access-token"] == token
-        assert not h.keys() & {"x-once", "x-instance", "x-client", "x-api-key", "authorization"}
+        assert h.get("x-once") == ("yes" if i == 2 else None)
     assert any(r.name == logger.name and "429" in r.getMessage() for r in caplog.records)
 
 
@@ -155,7 +138,7 @@ def socks_proxy(destination_port):
 
 
 @pytest.mark.parametrize("asynchronous", [False, True], ids=["sync", "async"])
-def test_explicit_forward_proxy_carries_control_and_data(asynchronous, monkeypatch):
+def test_explicit_forward_proxy_carries_control(asynchronous, monkeypatch):
     for name in ("NO_PROXY", "no_proxy"):
         monkeypatch.delenv(name, raising=False)
     destinations = []
@@ -172,12 +155,6 @@ def test_explicit_forward_proxy_carries_control_and_data(asynchronous, monkeypat
             self.end_headers()
             self.wfile.write(json.dumps({"code":"OK","message":"","requestId":"r","sandbox":{"sandboxId":"s","teamId":"team","domain":"example.test","accessToken":"fixture","state":"running","onTimeout":"kill","autoResume":False}}).encode())
 
-        def do_GET(self):
-            assert self.headers["X-Access-Token"] == "fixture"
-            destinations.append("envd")
-            self.send_response(204)
-            self.end_headers()
-
     proxy = ThreadingHTTPServer(("127.0.0.1",0),Proxy)
     worker = threading.Thread(target=proxy.serve_forever, kwargs={"poll_interval":.01},daemon=True)
     worker.start()
@@ -185,21 +162,20 @@ def test_explicit_forward_proxy_carries_control_and_data(asynchronous, monkeypat
     sdk = make_client(origin, None)
     try:
         with socks_proxy(proxy.server_port) as (url, forwarded):
-            options = dict(team_id="team", proxy=url, envd_url=origin, envd_direct_url=origin,
-                           envd_version="0.6.1")
+            options = dict(team_id="team", proxy=url)
             if asynchronous:
                 async def run():
                     handle = await sdk.AsyncSandbox.connect("s", **options)
-                    assert await handle.is_running()
+                    assert handle.sandbox_id == "s"
                 asyncio.run(run())
             else:
-                assert sdk.Sandbox.connect("s", **options).is_running()
-            assert len(forwarded) >= 2
+                assert sdk.Sandbox.connect("s", **options).sandbox_id == "s"
+            assert len(forwarded) == 1
     finally:
         proxy.shutdown()
         worker.join()
         proxy.server_close()
-    assert destinations == ["control", "envd"]
+    assert destinations == ["control"]
 
 
 @pytest.mark.parametrize("action,retry_after", [

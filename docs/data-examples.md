@@ -1,6 +1,8 @@
 # 实例方法和本地工具的输入与返回
 
-以下实例方法的输入和输出来自同一次调用。示例在杭州一个已有的二代实例上运行，使用 SDK 0.0.1、E2B Python 2.51.0 和 envd 0.6.1。尖括号代替实际的实例 ID、域名、签名、到期值和内存地址。模板配方和文件转换示例在本机运行。[连接到自己的实例](data.md)
+文件、命令、PTY、Git 和 MCP 方法需要[安装并选择 E2B 插件](client-options.md#为沙箱选择数据面插件)。模板配方、实例指标和本地文件输入转换只需主 SDK。
+
+以下实例方法沿用拆分前的调用与实际输出。示例在杭州一个已有的二代实例上运行，使用 SDK 0.0.1、E2B Python 2.51.0 和 envd 0.6.1。尖括号代替实际的实例 ID、域名、签名、到期值和内存地址。模板配方和文件转换示例在本机运行。[连接到自己的实例](data.md)
 
 本页的实例调用展示已获得连接信息后的操作。创建和连接实例还需所选地域支持对应的控制接口。[检查地域版本](README.md#判断地域是否提供此版本)
 
@@ -611,7 +613,6 @@ print(repr([e for e in events if e.name == "event.txt"]))
 from pathlib import Path
 
 from agent_sandbox_sdk import FileContent
-from e2b import WriteInfo
 ```
 
 ### 命令句柄
@@ -850,7 +851,7 @@ None
 **调用示例**
 
 ```python
-from agent_sandbox_sdk import WriteInfo
+from agent_sandbox_e2b import WriteInfo
 
 result = WriteInfo.from_dict({"name": "plan.txt", "path": "/work/plan.txt", "type": "file"})
 print(result)
@@ -987,7 +988,7 @@ True
 
 #### `TemplateRecipe.set_start_cmd`
 
-**入参**　`(start_cmd, ready_cmd)`。`start_cmd` 是启动命令，`ready_cmd` 是就绪检查，可传命令字符串或 E2B 的 `ReadyCmd`。
+**入参**　`(start_cmd, ready_cmd)`。`start_cmd` 是启动命令，`ready_cmd` 是就绪检查，可传命令字符串或 主 SDK 的 `ReadyCmd`。
 
 **出参**　`FinalTemplateRecipe`，包含启动命令和就绪检查命令的新配方。将返回对象直接传给普通模板的 `Template.create(..., build_config=result)`。
 
@@ -1011,7 +1012,7 @@ False
 
 #### `TemplateRecipe.set_ready_cmd`
 
-**入参**　`(ready_cmd)`。`ready_cmd` 是就绪检查，可传命令字符串或 E2B 的 `ReadyCmd`。
+**入参**　`(ready_cmd)`。`ready_cmd` 是就绪检查，可传命令字符串或 主 SDK 的 `ReadyCmd`。
 
 **出参**　`FinalTemplateRecipe`，包含新就绪检查命令的配方。将返回对象直接传给普通模板的 `Template.create(..., build_config=result)`。
 
@@ -1172,14 +1173,15 @@ print(any(point.cpu_count > 0 and point.mem_total > 0 for point in samples))
 
 杭州已有采样的实例实际输出为 `True`。查询已终止实例可用 `client.Sandbox.get_metrics(sandbox_id, start=..., end=...)`，异步入口为 `client.AsyncSandbox.get_metrics`。此操作使用实例所在地域的 Team API Key。两种调用都访问 Team 网关，无需实例在线，也不要求 envd 版本。
 
-指标请求失败时，可以继续捕获 E2B 的 `SandboxException`，404 对应 `SandboxNotFoundException`。从异常的 `status_code`、`request_id`、`message` 和 `headers` 可读取 HTTP 状态、请求 ID、服务消息和公开响应头。`code` 是业务码的文本，`raw_code` 保留服务返回的原类型，`details` 和 `access_denied_detail` 保留服务提供的错误详情。未提供的业务码和详情为 `UNSET`。
+实例指标服务返回错误时，捕获主 SDK 的 `CloudApiError`。用 `exc.status_code == 404` 判断实例未找到。可从同一个异常读取 `request_id`、`message`、`headers` 和 `raw_code`。
 
 ### 文件详情与就绪命令
 
 `EntryInfo.from_dict(payload)` 从已有文件详情创建类型化对象。字典包括 `name`、`path`、`type`、`size`、`mode`、`permissions`、`owner`、`group`、`modified_time` 和可选的 `metadata`、`symlink_target`。时间可用带时区的 datetime 或 RFC 3339 字符串，JSON 也可使用 `modifiedTime`、`symlinkTarget`。上传回执用 `WriteInfo.from_dict`。传入字符串构造 `ReadyCmd`，用 `get_cmd()` 取得模板就绪命令。
 
 ```python
-from agent_sandbox_sdk import EntryInfo, ReadyCmd
+from agent_sandbox_e2b import EntryInfo
+from agent_sandbox_sdk import ReadyCmd
 entry = EntryInfo.from_dict(dict(name="a", path="/a", type="file", size=3, mode=420,
     permissions="rw-r--r--", owner="user", group="user", modified_time="2026-12-11T12:00:00Z"))
 print(entry.size, ReadyCmd("test -f /a").get_cmd())
@@ -1213,7 +1215,7 @@ build = recipe.set_start_cmd("python3 -m http.server 8080", wait_for_port(8080))
 `get_signature(path, operation, user, envd_access_token, expiration_in_seconds=None)` 在本地生成指定路径的读写签名。`operation` 可填 `"read"` 或 `"write"`，`user=None` 使用空用户名。指定有效秒数时，返回的 `expiration` 是到期的 Unix 时间戳。下例用演示令牌生成 60 秒有效的签名，只打印是否取得签名和过期时间。请勿将真实令牌或签名写入日志。
 
 ```python
-from agent_sandbox_sdk import get_signature
+from agent_sandbox_e2b import get_signature
 
 result = get_signature("/tmp/report.txt", "read", None, "example-token", 60)
 print(bool(result["signature"]), result["expiration"] is not None)

@@ -19,8 +19,8 @@ CURRENT_UNAVAILABLE = {
     'snapshot.create': {'client_token', 'snapshot_retention'},
 }
 # In Go the context supplies a call deadline, WithAPIHeaders configures a client view,
-# and a single DataConnection supplies the named binding options that Python exposes directly.
-BINDING = {'envd_url', 'envd_direct_url', 'envd_version', 'logger', 'proxy'}
+# and DataConnection groups the binding options exposed by the host and selected plugin.
+BINDING = {'logger', 'proxy'}
 TRANSPORT = {'request_timeout', 'api_headers'}
 PLURALS = {'apikey':'apikeys','quota':'quotas','sandbox':'sandboxes','snapshot':'snapshots',
            'team':'teams','template':'templates','volume':'volumes','customdomain':'customdomains'}

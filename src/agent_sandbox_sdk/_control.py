@@ -370,7 +370,7 @@ def _invoke(cls, action, arguments):
     result = _control_result(action, response, arguments)
     if action in _SANDBOX_CONNECTION_ACTIONS:
         sandbox = _sandbox_handle(cls, arguments, result)
-        sandbox._discover_envd_version(options["request_timeout"])
+        sandbox._prepare_data(options["request_timeout"])
         return sandbox
     return result
 
@@ -404,7 +404,7 @@ async def _invoke_async(cls, action, arguments):
     result = _control_result(action, response, arguments)
     if action in _SANDBOX_CONNECTION_ACTIONS:
         sandbox = _sandbox_handle(cls, arguments, result)
-        await sandbox._discover_envd_version(options["request_timeout"])
+        await sandbox._prepare_data(options["request_timeout"])
         return sandbox
     return result
 

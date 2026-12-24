@@ -2,7 +2,7 @@
 
 [English](README.en.md)
 
-在 Python 应用中用已就绪的模板创建阿里云 Agent Sandbox 实例，运行命令、读写文件或使用终端。同步与异步入口分别是 `client.Sandbox` 和 `client.AsyncSandbox`。
+用 Python 管理阿里云 Agent Sandbox 的模板、实例、快照和存储卷。主 SDK 默认只提供控制操作。需要读写文件、执行命令或使用终端时，安装并选择 E2B 插件。其他业务服务也可以提供[自己的插件](docs/client-options.md#为沙箱选择数据面插件)。
 
 `0.0.1` 候选 SDK 面向阿里云 Sandbox `2026-12-15` 控制 API。若地域返回 `InvalidVersion`，请使用 `main` 分支的 preview。[Preview SDK](https://github.com/Alibaba-Agent-Sandbox/agent-sandbox-python-sdk/tree/main)
 
@@ -23,14 +23,21 @@ python -c "import agent_sandbox_sdk; print(agent_sandbox_sdk.__version__)"
 
 ## 从模板创建 Sandbox 并运行命令
 
-准备一个已就绪、安装了 Python 3 的二代 Linux 模板，并配置有权在该 Team 创建和删除实例的 RAM 身份。将地域服务端点、Team ID、模板 ID 分别设为 `SANDBOX_POP_ENDPOINT`、`SANDBOX_TEAM_ID`、`SANDBOX_TEMPLATE_ID`。如已在应用中取得 AK/SK，可[构造凭据并传入 `credential=cred`](docs/configuration.md#配置-ram-凭据)，无需设置凭据环境变量。
+本例需要 E2B 插件。仅使用 `sb.get_info()`、`sb.pause()` 或 `sb.kill()` 等管理方法时，直接用 `AgentSandbox(endpoint=endpoint)` 即可。
+
+```bash
+python -m pip install "git+https://github.com/Alibaba-Agent-Sandbox/data-plane-plugin.git@main#subdirectory=e2b/python/1.0.0"
+```
+
+准备一个运行 envd 且已安装 Python 3 的就绪二代 Linux 模板，并配置有权在该 Team 创建和删除实例的 RAM 身份。将地域服务端点、Team ID、模板 ID 分别设为 `SANDBOX_POP_ENDPOINT`、`SANDBOX_TEAM_ID`、`SANDBOX_TEMPLATE_ID`。如已在应用中取得 AK/SK，可[构造凭据并传入 `credential=cred`](docs/configuration.md#配置-ram-凭据)，无需设置凭据环境变量。
 
 ```python
 import os
 
+from agent_sandbox_e2b import E2BPlugin
 from agent_sandbox_sdk import AgentSandbox
 
-client = AgentSandbox(endpoint=os.environ["SANDBOX_POP_ENDPOINT"])
+client = AgentSandbox(endpoint=os.environ["SANDBOX_POP_ENDPOINT"], data_plane=E2BPlugin())
 sb = client.Sandbox.create(
     team_id=os.environ["SANDBOX_TEAM_ID"],
     template_id=os.environ["SANDBOX_TEMPLATE_ID"],
@@ -44,7 +51,7 @@ finally:
     sb.kill()
 ```
 
-命令输出 `Hello from the sandbox!`，`sb.kill()` 释放实例。在标准地域地址上，用 `client.Sandbox.connect(...)` 连接已有实例后，也可直接运行命令或读写文件。[连接与数据操作](docs/data.md)
+命令输出 `Hello from the sandbox!`，`sb.kill()` 释放实例。此客户端已选择插件，使用标准地域端点时，用 `client.Sandbox.connect(...)` 连接已有实例后，也可直接运行命令或读写文件。[连接与数据操作](docs/data.md)
 
 ## 文档与贡献
 

@@ -203,7 +203,7 @@ def bound_handle(cls):
         domain="example.test", access_token="synthetic",
     ), api_metadata=metadata, code="200", message="success",
         request_id="body-request")
-    return cls(connection=connection, envd_version="0.5.2", envd_url="http://127.0.0.1:1")
+    return cls(connection=connection)
 
 
 @pytest.mark.parametrize("action", sorted(INSTANCE_OPERATIONS))
@@ -228,8 +228,7 @@ def test_contract_cases_cover_the_public_cloud_methods_and_instance_bindings(gat
     expected = {case["resource_method"] for case in CASES}
     assert len(expected) == len(CASES) == len(CASES_BY_ACTION)
     expected_bound = {CASES_BY_ACTION[action]["resource_method"].split(".")[1] for action in INSTANCE_OPERATIONS}
-    helpers = {"Sandbox": {"is_running", "get_host", "download_url", "upload_url",
-                         "get_mcp_url", "get_mcp_token", "get_metrics", "with_options"}, "Template": {
+    helpers = {"Sandbox": {"get_host", "get_metrics", "with_options"}, "Template": {
         "from_image", "from_debian_image", "from_ubuntu_image", "from_fedora_image",
         "from_alpine_image", "from_arch_image", "from_python_image", "from_node_image",
         "from_bun_image", "from_base_image",
