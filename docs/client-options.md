@@ -24,6 +24,8 @@ while pages.has_next:
 
 已有实例可用 `view = sb.with_options(request_timeout=3, debug=True)` 取得同一实例的句柄，再调用 `view.get_info()`。选择 E2B 插件后还能调用 `view.files.list("/")`。实例数据请求默认使用创建或重连时的配置。使用 `sb.with_options(sandbox_url="")` 清除自定义数据地址时，SDK 将按原回执重新选择可确认的实例地址。原句柄不受影响。清空通用地址不会修改插件构造时显式传入的地址。
 
+`with_options` 只在本机生成新对象。更换 `sandbox_url` 后，插件不会借用旧地址探测到的版本。若回执缺少版本，或需要在更换代理后重新探测，请用更新后的客户端按 ID 连接原实例，或给 `E2BPlugin` 传入已确认的 `envd_version`。业务端口地址不能代替 envd 地址。
+
 如果默认插件指定了固定服务地址，更换控制端点或 RAM 身份时请新建客户端，重新选择对应的插件地址。其他情况更换 POP 地址时，用 `client.with_options(api_url=url, credential=cred)` 明确提供新地址的凭据。更换服务地址或身份后，请重新指定需要的请求头和自定义数据地址。对已连接的实例更换 RAM 凭据，只影响后续管理请求。实例地址和实例令牌仍来自原连接。如需更换地域或刷新令牌，请在对应客户端按 ID 连接。
 
 `debug=True` 可启用客户端 HTTP 诊断。单独传给 `get_metrics(debug=True)` 的选项沿用指标接口的行为，直接返回空列表。
@@ -112,10 +114,9 @@ with client.Sandbox.connect(os.environ["SANDBOX_ID"], team_id=team_id, data_plan
 
 该对象没有文件和命令方法，也不会探测 envd。服务仍需按 POP 合同返回完整的连接回执，包括 `domain` 和 `accessToken`。业务地址无法确认时，`get_host` 会抛出 `DataConnectionUnavailable`。
 
-仅加载可信插件。插件与应用在同一 Python 进程中运行。两个工厂都是同步的本地构造函数，首次访问 `self.data` 时才执行。`bind_async` 可返回提供异步方法的对象。插件可以增加业务成员，不能替换 `kill` 等控制方法。会话对象可实现 `close()` 或异步 `aclose()` 释放本地资源。默认的 `access="traffic"` 仅在业务域名可信时提供可用的流量令牌。需要实例服务凭据的插件使用 `access="instance"`，在路由已确认或已显式指定服务地址时读取 `connection.access_token`。不要将两种令牌混用。
+仅加载可信插件。插件与应用在同一 Python 进程中运行。两个工厂都是同步的本地构造函数，首次访问 `self.data` 时才执行。`bind_async` 可返回提供异步方法的对象。插件可以增加业务成员，不能替换 `kill` 等控制方法。会话对象可实现 `close()` 或异步 `aclose()` 释放本地资源。默认的 `access="traffic"` 仅在业务域名可信时提供可用的流量令牌。在线回执中的地域或域名与控制端点不符时，单独指定实例服务地址不能授权业务流量。需要实例服务凭据的插件使用 `access="instance"`，在路由已确认或已显式指定服务地址时读取 `connection.access_token`。不要将两种令牌混用。
 
 插件可选配 `prepare(connection)` 和 `async def prepare_async(connection)`。在线创建或连接成功后，这两个入口分别为同步和异步句柄确认服务版本，返回原连接或只更新 `service_version` 的副本。本地绑定和 `with_options` 不发起探测。准备失败后仍可读取 `sb.result` 或释放实例，首次访问业务接口时再抛出错误。异步任务在准备期间取消时，原始 `CancelledError` 携带 `sandbox_id` 和 `request_id`。Python 3.10 在等待另一个任务时可能将原异常保存在外层异常的 `__context__`。
-
 
 ## 自定义 HTTP 客户端
 

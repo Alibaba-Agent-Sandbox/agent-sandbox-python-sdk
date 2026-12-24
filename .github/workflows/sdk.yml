@@ -23,7 +23,9 @@ jobs:
       - name: Exercise the installed wheel
         run: |
           uv pip install --python .venv/bin/python --no-deps --reinstall dist/*.whl
+          uv pip check --python .venv/bin/python
           cd "$RUNNER_TEMP"
+          "$GITHUB_WORKSPACE/.venv/bin/python" -I "$GITHUB_WORKSPACE/scripts/check_control_install.py"
           "$GITHUB_WORKSPACE/.venv/bin/python" -I -m pytest -q "$GITHUB_WORKSPACE/tests"
       - name: Check out the matching Go SDK
         if: matrix.python == '3.12'
@@ -38,10 +40,37 @@ jobs:
         with:
           go-version: '1.25.x'
           cache: false
+      - name: Verify the inferred control client types
+        if: matrix.python == '3.12'
+        run: uvx --from mypy==2.5.0 mypy --python-executable=.venv/bin/python --follow-imports=silent --warn-unused-ignores tests/typing
+      - name: Check out the independent E2B package for integration only
+        if: matrix.python == '3.12'
+        uses: actions/checkout@v4
+        with:
+          repository: Alibaba-Agent-Sandbox/data-plane-plugin
+          ref: 646168cbf0c180a749c75dc897a314f4d3f7706f
+          path: .ci-data-plugin
+          persist-credentials: false
       - name: Compare public resource and data methods with Go
         if: matrix.python == '3.12'
         run: |
           python scripts/check_user_guide_parity.py "$GITHUB_WORKSPACE" .ci-go-contract
           python scripts/check_user_guide_fields.py "$GITHUB_WORKSPACE" .ci-go-contract
-          .venv/bin/python -I .ci-go-contract/scripts/check_python_parity.py "$GITHUB_WORKSPACE"
-          .venv/bin/python -I .ci-go-contract/scripts/check_data_parity.py
+          export UV_PROJECT_ENVIRONMENT="$RUNNER_TEMP/paired-python"
+          plugin="$GITHUB_WORKSPACE/.ci-data-plugin/e2b/python/1.0.0"
+          (cd "$plugin" && uv sync --locked --no-editable --group dev --python "$(command -v python)")
+          paired_python="$UV_PROJECT_ENVIRONMENT/bin/python"
+          uv pip install --python "$paired_python" --no-deps --reinstall dist/*.whl
+          uv pip check --python "$paired_python"
+          (cd "$RUNNER_TEMP" && "$paired_python" -I -m pytest -q "$plugin/tests")
+
+          # The pinned Go revision checks Python imports from before the split.
+          # Adapt its Python imports and option locations in a temporary archive.
+          pair="$RUNNER_TEMP/paired-go"
+          mkdir "$pair"
+          git -C .ci-go-contract archive HEAD | tar -x -C "$pair"
+          cd "$pair"
+          git apply --check "$GITHUB_WORKSPACE/scripts/go-plugin-parity.patch"
+          git apply "$GITHUB_WORKSPACE/scripts/go-plugin-parity.patch"
+          "$paired_python" -I scripts/check_python_parity.py "$GITHUB_WORKSPACE"
+          "$paired_python" -I scripts/check_data_parity.py

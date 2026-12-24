@@ -142,7 +142,13 @@ def audit(python, go):
         if py_topics != go_topics:
             errors.append(f"{title}: task headings differ: {py_topics} vs {go_topics}")
         if title == "versions.md":
-            if migration_rows(py_docs[title]) != migration_rows(go_docs[title]):
+            # Only Python moves these imports and the paginator exception out
+            # of the E2B dependency. Check those rows as well as the shared set.
+            plugin_rows = [
+                "sdk-connection-config", "sdk-volume-config", "sdk-file-signature",
+                "sdk-entry-info", "sdk-write-info", "sdk-pages-next-items",
+            ]
+            if migration_rows(py_docs[title]) != migration_rows(go_docs[title]) + plugin_rows:
                 errors.append("versions.md: the migration rows are missing or out of order")
     for title in ("README.md", "README.en.md"):
         first, second = ([name for level, name, _ in headings((repo / title).read_text()) if level == 2]
