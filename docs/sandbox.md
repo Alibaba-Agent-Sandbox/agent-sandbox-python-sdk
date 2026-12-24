@@ -83,9 +83,6 @@
 | `request_timeout` | `float` | 非必填 | 本次控制请求的超时秒数 |
 | `api_headers` | `dict[str, str]` | 非必填 | 本次控制请求的附加请求头 |
 | `data_plane` | `DataPlanePlugin` 或 `None` | 非必填 | 本次创建或按 ID 连接使用的[数据面插件](client-options.md#为沙箱选择数据面插件)。省略时沿用客户端设置，传 None 仅管理实例。已绑定的 sb.connect() 沿用原插件 |
-| `envd_url` | `str` | 非必填 | 该实例用于健康检查、文件 HTTP 和 RPC 的 envd 地址 |
-| `envd_direct_url` | `str` | 非必填 | 生成上传和下载链接所用的外部实例地址 |
-| `envd_version` | `str` | 非必填 | 该实例运行的 envd 版本 |
 | `proxy` | `str` | 非必填 | 用于本次控制请求及新实例句柄的 HTTP 或 SOCKS5 代理 URL |
 | `logger` | `logging.Logger` | 非必填 | 接收控制和实例请求的日志 |
 | `cpu` | `int / float` | 非必填 | 与 `memory_size` 同传，从已有模板中选择该 vCPU 规格，可含小数 |
@@ -97,7 +94,7 @@
 
 `name` 填当前 Team 的卷名，`path` 填实例内的绝对路径。同一卷可以挂到不同目录，每个目录只可使用一次。根目录、系统目录和隐藏目录不能挂载。
 
-**出参**　默认返回 `Sandbox`，异步返回 `AsyncSandbox`。指定插件时返回插件定义的实例类型。传 `data_plane=None` 时仅保留控制能力。下表的 envd 地址、文件、命令和终端成员仅适用于提供这些能力的接口。
+**出参**　默认返回仅管理实例的 `Sandbox` 或 `AsyncSandbox`。指定插件后，返回的实例还提供该插件定义的业务方法。传 `data_plane=None` 可取消客户端的默认选择。
 
 | 出参字段 | Python 类型 | 返回情况 | 含义 |
 | --- | --- | --- | --- |
@@ -105,11 +102,6 @@
 | `sb.team_id` | `str` | 必返 | 团队 ID |
 | `sb.sandbox_domain` | `str` | 必返 | 实例流量入口的基础域名 |
 | `sb.traffic_access_token` | `str` 或 `None` | 必返 | 受保护业务端口的访问令牌 |
-| `sb.envd_api_url` | `str` | 有数据接口地址时可读 | 命令、文件和终端的数据接口地址 |
-| `sb.envd_direct_url` | `str` | 有直连地址时可读 | 签名文件 URL 使用的地址 |
-| `sb.commands` | `Commands` / `AsyncCommands` | 已连接数据接口时可用 | 执行或连接命令 |
-| `sb.files` | `Filesystem` / `AsyncFilesystem` | 已连接数据接口时可用 | 读写文件和目录 |
-| `sb.pty` | `Pty` / `AsyncPty` | 已连接数据接口时可用 | 操作伪终端 |
 | `sb.result` | `SandboxConnectionResult` | 必返 | 创建或连接实例的结果 |
 | `sb.result.code` | `str` | 必返 | 结果码 |
 | `sb.result.message` | `str` | 必返 | 结果说明 |
@@ -490,14 +482,11 @@ print(result.api_metadata.status_code, result.api_metadata.request_id)
 | `request_timeout` | `float` | 非必填 | 本次控制请求的超时秒数 |
 | `api_headers` | `dict[str, str]` | 非必填 | 本次控制请求的附加请求头 |
 | `data_plane` | `DataPlanePlugin` 或 `None` | 非必填 | 本次创建或按 ID 连接使用的[数据面插件](client-options.md#为沙箱选择数据面插件)。省略时沿用客户端设置，传 None 仅管理实例。已绑定的 sb.connect() 沿用原插件 |
-| `envd_url` | `str` | 非必填 | 该实例用于健康检查、文件 HTTP 和 RPC 的 envd 地址 |
-| `envd_direct_url` | `str` | 非必填 | 生成上传和下载链接所用的外部实例地址 |
-| `envd_version` | `str` | 非必填 | 该实例运行的 envd 版本 |
 | `proxy` | `str` | 非必填 | 用于本次控制请求及新实例句柄的 HTTP 或 SOCKS5 代理 URL |
 | `logger` | `logging.Logger` | 非必填 | 接收控制和实例请求的日志 |
 | `retries` | `int` | 非必填 | 同一实例连接收到 HTTP 429 时允许的重试次数。服务须提供有效的 Retry-After 秒数且等待不超出期限。默认 0 |
 
-**出参**　默认返回 `Sandbox`，异步返回 `AsyncSandbox`。指定插件时返回插件定义的实例类型。传 `data_plane=None` 时仅保留控制能力。下表的 envd 地址、文件、命令和终端成员仅适用于提供这些能力的接口。
+**出参**　默认返回仅管理实例的 `Sandbox` 或 `AsyncSandbox`。指定插件后，返回的实例还提供该插件定义的业务方法。传 `data_plane=None` 可取消客户端的默认选择。
 
 | 出参字段 | Python 类型 | 返回情况 | 含义 |
 | --- | --- | --- | --- |
@@ -505,11 +494,6 @@ print(result.api_metadata.status_code, result.api_metadata.request_id)
 | `sb.team_id` | `str` | 必返 | 团队 ID |
 | `sb.sandbox_domain` | `str` | 必返 | 实例流量入口的基础域名 |
 | `sb.traffic_access_token` | `str` 或 `None` | 必返 | 受保护业务端口的访问令牌 |
-| `sb.envd_api_url` | `str` | 有数据接口地址时可读 | 命令、文件和终端的数据接口地址 |
-| `sb.envd_direct_url` | `str` | 有直连地址时可读 | 签名文件 URL 使用的地址 |
-| `sb.commands` | `Commands` / `AsyncCommands` | 已连接数据接口时可用 | 执行或连接命令 |
-| `sb.files` | `Filesystem` / `AsyncFilesystem` | 已连接数据接口时可用 | 读写文件和目录 |
-| `sb.pty` | `Pty` / `AsyncPty` | 已连接数据接口时可用 | 操作伪终端 |
 | `sb.result` | `SandboxConnectionResult` | 必返 | 创建或连接实例的结果 |
 | `sb.result.code` | `str` | 必返 | 结果码 |
 | `sb.result.message` | `str` | 必返 | 结果说明 |

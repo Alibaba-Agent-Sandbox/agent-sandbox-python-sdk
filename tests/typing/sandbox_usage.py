@@ -15,7 +15,7 @@ def manage(client: AgentSandbox, team_id: str, sandbox_id: str) -> None:
     assert_type(sb.pause(memory=False), models.OperationSuccessResult)
     assert_type(sb.update(idle_timeout=None), models.SandboxInfo)
     assert_type(sb.allocate_l4_endpoint(internal_port=8080), models.L4EndpointInfo)
-    assert_type(sb.commands.run("true").stdout, str)
+    sb.commands  # type: ignore[attr-defined]
     assert_type(client.Sandbox.kill(sandbox_id, team_id=team_id), models.OperationSuccessResult)
     assert_type(sb.kill(), models.OperationSuccessResult)
     assert_type(client.Team.create(name="demo"), models.TeamCreateResult)
@@ -26,6 +26,7 @@ async def manage_async(client: AgentSandbox, team_id: str, sandbox_id: str) -> N
     assert_type(sb, AsyncSandbox)
     assert_type(await client.AsyncSandbox.connect(sandbox_id, team_id=team_id), AsyncSandbox)
     assert_type(await sb.connect(), AsyncSandbox)
+    sb.files  # type: ignore[attr-defined]
     assert_type(await sb.get_info(), models.SandboxInfo)
     assert_type(await sb.update(timeout=300), models.SandboxInfo)
     assert_type(await sb.pause(memory=True), models.OperationSuccessResult)

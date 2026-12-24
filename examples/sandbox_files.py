@@ -4,6 +4,7 @@ import argparse
 import os
 from pathlib import Path
 
+from agent_sandbox_e2b import E2BPlugin
 from agent_sandbox_sdk import AgentSandbox, FileContent
 
 
@@ -13,7 +14,7 @@ def main() -> None:
     parser.add_argument("remote", help="Writable path inside the sandbox (may be overwritten)")
     parser.add_argument("destination", type=Path, help="New local file for the download")
     args = parser.parse_args()
-    client = AgentSandbox(endpoint=os.environ["SANDBOX_POP_ENDPOINT"])
+    client = AgentSandbox(endpoint=os.environ["SANDBOX_POP_ENDPOINT"], data_plane=E2BPlugin())
     sb = client.Sandbox.connect(
         sandbox_id=os.environ["SANDBOX_ID"], team_id=os.environ["SANDBOX_TEAM_ID"]
     )

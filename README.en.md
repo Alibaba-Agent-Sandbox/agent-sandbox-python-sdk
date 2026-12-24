@@ -2,7 +2,7 @@
 
 [简体中文](README.md)
 
-Create an Alibaba Cloud Agent Sandbox from a ready template to run commands, work with files, or open a terminal from Python. Use `client.Sandbox` for synchronous code and `client.AsyncSandbox` for asynchronous code.
+Manage Alibaba Cloud Agent Sandbox templates, instances, snapshots and volumes in Python. The SDK provides control operations by default. Install and select the E2B plugin for commands, files and terminals, or [provide a plugin for your application](docs/client-options.md#为沙箱选择数据面插件).
 
 The `0.0.1` candidate targets the Alibaba Cloud Sandbox `2026-12-15` control API. If your region returns `InvalidVersion`, use the preview on `main`. [Preview SDK](https://github.com/Alibaba-Agent-Sandbox/agent-sandbox-python-sdk/tree/main)
 
@@ -23,14 +23,21 @@ python -c "import agent_sandbox_sdk; print(agent_sandbox_sdk.__version__)"
 
 ## Create a sandbox from a template and run a command
 
-Use a ready second-generation Linux template with Python 3 and a RAM identity allowed to create and delete sandboxes in its team. Set `SANDBOX_POP_ENDPOINT`, `SANDBOX_TEAM_ID`, and `SANDBOX_TEMPLATE_ID` to the regional service endpoint, team ID, and template ID. If your app already has an AccessKey pair, [create a credential and pass `credential=cred` (Chinese)](docs/configuration.md#配置-ram-凭据) without setting credential environment variables.
+This example requires the E2B plugin. For control operations such as `sb.get_info()`, `sb.pause()` or `sb.kill()`, use `AgentSandbox(endpoint=endpoint)` with the SDK alone.
+
+```bash
+python -m pip install "git+https://github.com/Alibaba-Agent-Sandbox/data-plane-plugin.git@main#subdirectory=e2b/python/1.0.0"
+```
+
+Use a ready second-generation Linux template running envd with Python 3 and a RAM identity allowed to create and delete sandboxes in its team. Set `SANDBOX_POP_ENDPOINT`, `SANDBOX_TEAM_ID`, and `SANDBOX_TEMPLATE_ID` to the regional service endpoint, team ID, and template ID. If your app already has an AccessKey pair, [create a credential and pass `credential=cred` (Chinese)](docs/configuration.md#配置-ram-凭据) without setting credential environment variables.
 
 ```python
 import os
 
+from agent_sandbox_e2b import E2BPlugin
 from agent_sandbox_sdk import AgentSandbox
 
-client = AgentSandbox(endpoint=os.environ["SANDBOX_POP_ENDPOINT"])
+client = AgentSandbox(endpoint=os.environ["SANDBOX_POP_ENDPOINT"], data_plane=E2BPlugin())
 sb = client.Sandbox.create(
     team_id=os.environ["SANDBOX_TEAM_ID"],
     template_id=os.environ["SANDBOX_TEMPLATE_ID"],

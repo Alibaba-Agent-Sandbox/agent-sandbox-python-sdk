@@ -73,6 +73,12 @@ def test_domain_continuation_follows_service_mode(domain_service, asynchronous, 
             assert pages.last_result.page_number == body["pageNumber"]
             assert pages.has_next is (index == 0)
         assert pages.next_token is None
+        with pytest.raises(RuntimeError, match="exhausted"):
+            if asynchronous:
+                await pages.next_items()
+            else:
+                pages.next_items()
+        assert pages.last_metadata.request_id == "page-1"
 
     asyncio.run(read())
     assert queries == expected_queries

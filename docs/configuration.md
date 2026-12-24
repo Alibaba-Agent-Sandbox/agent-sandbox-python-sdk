@@ -36,7 +36,8 @@ client = AgentSandbox(endpoint="sandbox.cn-hangzhou.aliyuncs.com", credential=cr
 | `proxy` | `str`，非必填 | 控制和实例请求使用的 HTTP 或 SOCKS5 代理。 |
 | `logger` | `logging.Logger`，非必填 | 接收请求日志。 |
 | `api_client` | `ApiClient`，非必填 | 为 POP 或同地域的实例指标入口指定同源 HTTP 客户端，支持设置传输、证书验证、请求头和 Cookie。 |
-| `sandbox_url` | `str`，非必填 | 多个实例共用的可信 envd 地址。单个实例可分别用 `envd_url` 和 `envd_direct_url` 指定命令与文件链接地址。 |
+| `sandbox_url` | `str`，非必填 | 插件可用的可信服务地址。E2B 的服务地址和文件直连地址也可在插件上分别指定。 |
+| `data_plane` | `DataPlanePlugin` 或 `None`，非必填 | 默认为 `None`，仅管理实例。选用[数据面插件](client-options.md#为沙箱选择数据面插件)后，可调用对应的业务方法。 |
 | `debug` | `bool`，非必填 | 设为 `True` 记录 HTTP 方法、主机和响应状态，默认关闭。 |
 | `retries` | `int`，非必填 | GET 请求和重连遇到 429 且有有效的 Retry-After 时，允许的额外尝试次数。默认 0。显式值也用于同地域的实例指标查询。 |
 
@@ -47,7 +48,7 @@ client = AgentSandbox(endpoint="sandbox.cn-hangzhou.aliyuncs.com", credential=cr
 | 凭据 | 如何取得和使用 |
 | --- | --- |
 | RAM 身份 | 应用使用 RAM 角色、STS 凭据或 AK/SK 调用 POP。实例的创建、查询、更新、重连、释放也使用它。请按实际任务授权 |
-| envd 访问令牌 | 服务在创建或重连时返回。SDK 用它请求本实例的命令、文件和终端服务。将下载链接交给外部程序时，受保护的实例还可能要求 `X-Access-Token` |
+| envd 访问令牌 | 服务在创建或重连时返回。E2B 插件用它请求本实例的命令、文件和终端服务。将下载链接交给外部程序时，受保护的实例还可能要求 `X-Access-Token` |
 | 业务流量令牌 | 访问受保护的实例应用时，使用该实例回执中提供的业务流量令牌。应用自己的认证要求另行满足 |
 | Team API Key | 只在使用 Team 网关查询单个实例的历史指标时需要。请在目标 Team 的 API Key 管理页取得已授权的有效 Key，或由管理员安全提供。无法使用掩码。SDK 不会自动用 RAM 查找或新建 Key |
 
@@ -126,15 +127,17 @@ Sandbox 实例的八个控制方法均使用 RAM。为这些操作授权时，�
 
 ## 从已有连接回执构造实例
 
-已有服务返回的 `SandboxConnectionResult`、可信的 envd 版本和实例地址时，可以在本机构造实例句柄。正常调用 `Sandbox.create` 或 `Sandbox.connect` 已经返回句柄。
+用 `sb = client.Sandbox(connection=receipt)` 在本地绑定服务返回的 `SandboxConnectionResult`。此操作不发起请求，沿用客户端选择的插件。只管理实例时，无需填写服务地址或版本。
+
+手动指定 E2B 的连接信息时，先[安装插件](client-options.md#为沙箱选择数据面插件)，将地址与版本传给插件。
 
 ```python
-sb = client.Sandbox(
-    connection=receipt,
-    envd_url=envd_url,
-    envd_version=envd_version,
-    envd_direct_url=file_origin,
-)
+from agent_sandbox_e2b import E2BPlugin
+from agent_sandbox_sdk import AgentSandbox
+
+plugin = E2BPlugin(envd_url=envd_url, envd_version=envd_version, envd_direct_url=file_origin)
+client = AgentSandbox(endpoint=endpoint, data_plane=plugin)
+sb = client.Sandbox(connection=receipt)
 ```
 
 `envd_version` 填实例实际使用的版本。跨语言传递时建议采用三段版本号，例如 `0.6.1`。已知构建号 `0.6.1-microsandbox-20260602` 按 `0.6.1` 识别，回执中的原始值不变。只需在本地生成文件链接时，提供 `envd_direct_url` 和版本即可省略 `envd_url`。要运行命令或访问文件服务，需有 `envd_url` 或可继承的 `sandbox_url`。回执含实例凭据，只在可信环境内传递。[实例地址与文件签名](data.md#手动指定已有实例的连接信息)

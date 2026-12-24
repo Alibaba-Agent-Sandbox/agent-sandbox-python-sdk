@@ -8,7 +8,7 @@ import pytest
 from alibabacloud_credentials.client import Client as CredentialClient
 from alibabacloud_credentials.models import Config
 
-from agent_sandbox_sdk import AgentSandbox, ApiClient, CloudApiError, ConnectionConfig, VolumeConnectionConfig
+from agent_sandbox_sdk import AgentSandbox, ApiClient, CloudApiError, ConnectionConfig
 
 
 @contextmanager
@@ -46,8 +46,7 @@ def credential():
     return CredentialClient(Config(type="access_key", access_key_id="fixture-id", access_key_secret="fixture-secret"))
 
 
-def test_connection_settings_merge_all_upstream_fields(monkeypatch):
-    monkeypatch.setenv("E2B_DOMAIN", "env.example")
+def test_connection_settings_merge_control_fields():
     cfg = ConnectionConfig(api_key="base", api_url="https://control.example", headers={"A": "1"})
     try:
         ConnectionConfig.set_integration("audit/fixture")
@@ -63,16 +62,6 @@ def test_connection_settings_merge_all_upstream_fields(monkeypatch):
         }
         assert "audit/fixture" in result["headers"]["User-Agent"] and cfg.headers["A"] == "1"
         assert cfg.get_request_timeout() == 60 and cfg.get_request_timeout(0) is None
-        assert cfg.get_host("id", "env.example", 8080) == "8080-id.env.example"
-        assert cfg.get_sandbox_direct_url("id", "e2b.dev") == "https://49983-id.e2b.dev"
-        assert cfg.get_sandbox_url("id", "e2b.dev") == "https://sandbox.e2b.dev"
-        volume = VolumeConnectionConfig(domain="initial", token="initial")
-        result = volume.get_api_params(domain="", debug=True, token="", api_url="https://volume.example",
-                                       request_timeout=0, headers={"Marker": "f"}, proxy="http://proxy.example", logger=None)
-        assert (result["domain"], result["debug"], result["token"], result["api_url"], result["request_timeout"],
-                result["headers"]["Marker"], result["proxy"], result["logger"]) == (
-            "", True, "", "https://volume.example", None, "f", "http://proxy.example", None)
-        assert volume.get_request_timeout(3.5) == 3.5
     finally:
         ConnectionConfig.set_integration(None)
 
@@ -143,29 +132,6 @@ def test_default_clients_cannot_send_origin_credentials_elsewhere():
             api.close()
 
 
-@pytest.mark.parametrize("asynchronous", [False, True], ids=["sync", "async"])
-def test_envd_on_same_authority_never_uses_control_defaults(asynchronous):
-    from agent_sandbox_sdk import models
-
-    with listener() as (endpoint, captures):
-        api = ApiClient(ConnectionConfig(api_url=endpoint, api_key="control-only"))
-        view = api.with_headers({"X-Bound": "control"}).with_cookies({"control": "secret"})
-        client = AgentSandbox(endpoint=endpoint, api_client=view, credential=credential())
-        metadata = models.ApiMetadata(status_code=200, headers={})
-        info = models.SandboxConnectionInfo(
-            api_metadata=metadata, state="running", on_timeout="kill", auto_resume=False,
-            sandbox_id="fixture", team_id="team", access_token="instance-token", domain="sandbox.example",
-            traffic_access_token="traffic-only")
-        receipt = models.SandboxConnectionResult(
-            api_metadata=metadata, sandbox=info, code="OK", message="", request_id="fixture")
-        cls = client.AsyncSandbox if asynchronous else client.Sandbox
-        sb = cls(connection=receipt, envd_url=endpoint, envd_version="0.6.1")
-        assert (asyncio.run(sb.is_running()) if asynchronous else sb.is_running())
-        (headers,) = captures
-        assert headers["X-Access-Token"] == "instance-token"
-        assert all(headers[name] is None for name in ("X-Bound", "Cookie", "Authorization", "X-API-Key"))
-
-
 def test_explicit_none_timeout_and_borrowed_transport_survive_view_close():
     from httpx import MockTransport, Response
 
@@ -189,3 +155,33 @@ def test_explicit_none_timeout_and_borrowed_transport_survive_view_close():
         api.close()
         assert not transport.closed
         transport.close()
+
+
+def test_http_config_never_imports_ambient_plugin_identity(monkeypatch):
+    monkeypatch.setenv("E2B_API_URL", "https://unrelated.example")
+    monkeypatch.setenv("E2B_API_KEY", "foreign")
+    monkeypatch.setenv("E2B_DOMAIN", "unrelated.example")
+    monkeypatch.setenv("E2B_SANDBOX_URL", "https://data.unrelated.example")
+    config = ConnectionConfig(domain="selected.example", headers={"user-agent": "explicit"})
+    assert config.get_api_params()["api_url"] == "https://api.selected.example"
+    assert config.get_api_params()["sandbox_url"] is None
+    assert config.get_api_params()["api_key"] is None
+    assert config.get_api_params()["headers"] == {"user-agent": "explicit"}
+    assert ConnectionConfig().api_url is None
+    with listener() as (endpoint, captures):
+        api = ApiClient(ConnectionConfig(api_url=endpoint))
+        try:
+            api.get_httpx_client().get("/sample")
+            header, = captures
+            assert header.get("X-API-Key") is None
+            assert header["User-Agent"].startswith("agent-sandbox-python-sdk/")
+        finally:
+            api.close()
+
+
+@pytest.mark.parametrize("value", [False, -1, 1.5, "1"])
+def test_invalid_retry_count_rejected_before_request(value):
+    with pytest.raises(ValueError, match="retries"):
+        ConnectionConfig(retries=value)
+    with pytest.raises(ValueError, match="retries"):
+        AgentSandbox(endpoint="https://control.example", retries=value)

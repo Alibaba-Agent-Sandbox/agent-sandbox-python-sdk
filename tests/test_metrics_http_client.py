@@ -9,9 +9,10 @@ from urllib.parse import urlsplit
 import httpx
 import pytest
 
-from e2b.exceptions import SandboxException, SandboxNotFoundException
-
-from agent_sandbox_sdk import AgentSandbox, ApiClient, ConnectionConfig, UNSET
+from agent_sandbox_sdk import (
+    AgentSandbox, ApiClient, AsyncSandboxHandle, CloudApiError, CloudResponseContractError, ConnectionConfig,
+    DataPlanePlugin, SandboxHandle, SandboxMetrics, UNSET, models,
+)
 
 
 @contextmanager
@@ -72,7 +73,10 @@ def test_metrics_use_scoped_client_and_retry_budget(asynchronous):
                     return await client.AsyncSandbox.get_metrics("test-instance", **args, **opts)
                 return client.Sandbox.get_metrics("test-instance", **args, **opts)
             try:
-                assert (await read(endpoint, "team-one"))[0].cpu_used_pct == 7.25
+                sample, = await read(endpoint, "team-one")
+                assert isinstance(sample, SandboxMetrics)
+                assert sample.cpu_used_pct == 7.25
+                assert sample.timestamp == datetime(2026, 12, 11, 10, 0, tzinfo=timezone.utc)
                 assert (await read(endpoint, "team-one", request_timeout=2.5))[0].mem_used == 11
                 assert (await read(other, "team-two"))[0].disk_used == 4
                 assert (await read(endpoint, "team-one", proxy=proxy))[0].cpu_count == 2
@@ -141,8 +145,7 @@ def test_metrics_service_errors_retain_original_diagnostics(asynchronous, with_s
             async def verify():
                 resource = client.AsyncSandbox if asynchronous else client.Sandbox
                 for index, (status, _) in enumerate(payloads):
-                    expected = SandboxNotFoundException if status == 404 else SandboxException
-                    with pytest.raises(expected) as failure:
+                    with pytest.raises(CloudApiError) as failure:
                         result = resource.get_metrics("instance", api_url=endpoint, api_key="test", retries=0)
                         if asynchronous:
                             await result
@@ -177,3 +180,87 @@ def test_metrics_service_errors_retain_original_diagnostics(asynchronous, with_s
         finally:
             server.shutdown()
             thread.join()
+
+
+@pytest.mark.parametrize("asynchronous", [False, True], ids=["sync", "async"])
+def test_metrics_disable_retries_and_never_forward_a_foreign_team_key(asynchronous, monkeypatch):
+    with metrics_service() as (endpoint, calls):
+        monkeypatch.setenv("E2B_API_URL", "https://unrelated.example")
+        monkeypatch.setenv("E2B_API_KEY", "foreign")
+        client = AgentSandbox(endpoint=endpoint)
+        resource = client.AsyncSandbox if asynchronous else client.Sandbox
+
+        async def read(**opts):
+            response = resource.get_metrics("id", api_url=endpoint, **opts)
+            return await response if asynchronous else response
+
+        with pytest.raises(ValueError, match="Team API key"):
+            asyncio.run(read())
+        assert not calls
+        with pytest.raises(CloudApiError) as error:
+            asyncio.run(read(api_key="selected", api_headers={"X-Scope": "test"}, retries=0))
+        assert error.value.status_code == 429
+        assert error.value.code == "rate"
+        (url, headers), = calls
+        assert url.query == ""
+        assert headers["X-API-Key"] == "selected"
+        assert headers.get("Authorization") is None
+
+
+@pytest.mark.parametrize("asynchronous", [False, True], ids=["sync", "async"])
+def test_metrics_preserve_path_and_invalid_receipt_id(asynchronous):
+    def respond(request):
+        assert request.url.raw_path == b"/sandboxes/%2E%2E/metrics?end=0"
+        assert all(v is None for v in request.extensions["timeout"].values())
+        return httpx.Response(200, headers={"X-Request-Id": "malformed"}, json=[{"timestampUnix": 0}])
+
+    api = ApiClient(ConnectionConfig(api_url="https://control.example"), httpx.MockTransport(respond))
+    client = AgentSandbox(endpoint="https://control.example", api_client=api)
+    resource = client.AsyncSandbox if asynchronous else client.Sandbox
+
+    async def exercise():
+        try:
+            with pytest.raises(CloudResponseContractError) as error:
+                result = resource.get_metrics("..", api_url="https://control.example", api_key="selected",
+                                              request_timeout=0, end=datetime.fromtimestamp(0, timezone.utc))
+                if asynchronous:
+                    await result
+            assert error.value.request_id == "malformed"
+            assert error.value.field_path == "$[0].cpuCount"
+        finally:
+            await api.aclose()
+
+    asyncio.run(exercise())
+
+
+@pytest.mark.parametrize("use_plugin", [False, True], ids=["control", "custom"])
+@pytest.mark.parametrize("asynchronous", [False, True], ids=["sync", "async"])
+def test_bound_metrics_do_not_open_an_instance_service(asynchronous, use_plugin):
+    def unexpected(connection):
+        pytest.fail("The metrics API must not initialize a data-plane session")
+
+    plugin = DataPlanePlugin(sync=SandboxHandle, asynchronous=AsyncSandboxHandle,
+                             bind=unexpected, bind_async=unexpected)
+    meta = models.ApiMetadata(status_code=200, headers={})
+    info = models.SandboxConnectionInfo(
+        api_metadata=meta, sandbox_id="sample", team_id="team", state="running", on_timeout="kill",
+        auto_resume=False, domain="sandbox.example", access_token="instance-only", traffic_access_token="traffic-only",
+    )
+    receipt = models.SandboxConnectionResult(api_metadata=meta, sandbox=info, request_id="r", code="OK", message="")
+    with metrics_service() as (endpoint, calls):
+        client = AgentSandbox(endpoint=endpoint, data_plane=plugin if use_plugin else None)
+        resource = client.AsyncSandbox if asynchronous else client.Sandbox
+        instance = resource(connection=receipt)
+        options = dict(api_url=endpoint, api_key="metrics-only")
+
+        async def read():
+            for call in (resource.get_metrics("sample", **options), instance.with_options().get_metrics(**options)):
+                result = await call if asynchronous else call
+                assert result[0].mem_total == 32
+
+        asyncio.run(read())
+        assert [url.path for url, _ in calls] == ["/sandboxes/sample/metrics"] * 2
+        for _, headers in calls:
+            assert headers["X-API-Key"] == "metrics-only"
+            assert not ({"authorization", "x-access-token", "e2b-traffic-access-token"}
+                        & {key.lower() for key in headers})

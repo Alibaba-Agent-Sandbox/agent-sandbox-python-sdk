@@ -19,18 +19,19 @@
 | 判断暂停、恢复或终止状态 | [实例状态](sandbox-states.md) |
 | 从 preview 迁移 | [逐方法变更](versions.md) |
 
-如果尚未确认服务版本，可先[只读查询一次 Team](#判断地域是否提供此版本)。本版由 RAM 身份管理实例。平台给实例签发的 envd 令牌由 SDK 自动使用，无需向实例传递云账号的凭据。
+如果尚未确认服务版本，可先[只读查询一次 Team](#判断地域是否提供此版本)。本版由 RAM 身份管理实例。命令和文件示例由 E2B 插件使用实例的 envd 令牌，无需向实例传递云账号的凭据。
 
 ## 从模板创建实例、写文件和执行命令
 
-选择一个已提供该 API 的地域和该 Team 中已就绪的二代 Linux 模板。将地域主机名、Team ID 和模板 ID 分别设为 `SANDBOX_POP_ENDPOINT`、`SANDBOX_TEAM_ID`、`SANDBOX_TEMPLATE_ID`。使用对该 Team 有创建和删除 Sandbox 权限的 RAM 身份。SDK 默认读取阿里云凭据链，也可以用 `credential=` 传入已有的 `alibabacloud_credentials.client.Client`。[配置 RAM 凭据](configuration.md)
+请先[安装 E2B 插件](client-options.md#为沙箱选择数据面插件)。选择一个已提供该 API 的地域和该 Team 中已就绪、运行 envd 的二代 Linux 模板。将地域主机名、Team ID 和模板 ID 分别设为 `SANDBOX_POP_ENDPOINT`、`SANDBOX_TEAM_ID`、`SANDBOX_TEMPLATE_ID`。使用对该 Team 有创建和删除 Sandbox 权限的 RAM 身份。SDK 默认读取阿里云凭据链，也可以用 `credential=` 传入已有的 `alibabacloud_credentials.client.Client`。[配置 RAM 凭据](configuration.md)
 
 ```python
 import os
 
+from agent_sandbox_e2b import E2BPlugin
 from agent_sandbox_sdk import AgentSandbox
 
-client = AgentSandbox(endpoint=os.environ["SANDBOX_POP_ENDPOINT"])
+client = AgentSandbox(endpoint=os.environ["SANDBOX_POP_ENDPOINT"], data_plane=E2BPlugin())
 team_id = os.environ["SANDBOX_TEAM_ID"]
 sb = client.Sandbox.create(
     team_id=team_id,

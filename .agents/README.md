@@ -4,6 +4,7 @@
 
 | Task | Current entry |
 | --- | --- |
+| Remove the built-in guest client on 0.0.1 | [Decision](notes/implemented/feature/2026-12-24-data-plane-ownership.md) |
 | Select a Python data-plane plugin on 0.0.1 | [Decision](notes/implemented/feature/2026-12-23-python-data-plane.md) |
 | Review migration claims and remove repeated descriptions | [Decision](notes/implemented/process/2026-12-15-migration-guide-review.md) |
 | Explicit Sandbox size selection in the target SDK | [Decision](notes/implemented/feature/2026-12-15-target-sandbox-size-selection.md) |

@@ -1,23 +1,20 @@
-"""Exercise the installed public client across signed control and native E2B HTTP."""
+"""Exercise the installed public client through signed control requests."""
 
 import asyncio
 import base64
 import inspect
 import json
 import threading
-from email import policy
-from email.parser import BytesParser
-from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from types import SimpleNamespace
 from urllib.parse import parse_qs, urlsplit
 
 import pytest
-from e2b import SandboxException, wait_for_port
 
 from agent_sandbox_sdk import (
-    AgentSandbox, CloudApiError, CloudResponseContractError, DataConnectionUnavailable, FileContent,
-    UNSET, __version__,
+    AgentSandbox, CloudApiError, CloudResponseContractError, FileContent,
+    UNSET, __version__, wait_for_port,
 )
 
 
@@ -46,25 +43,6 @@ class Service(BaseHTTPRequestHandler):
         parsed = urlsplit(self.path)
         length = int(self.headers.get("Content-Length", 0))
         payload = self.rfile.read(length)
-        if parsed.path == "/files":
-            assert self.headers.get("X-Access-Token") == "instance-token"
-            assert self.headers.get("X-Demo-Cloud") is None
-            assert self.headers.get("Authorization", "").startswith("ACS3-") is False
-            path = parse_qs(parsed.query)["path"][0]
-            if self.command == "GET":
-                return self.reply(200, self.server.files[path])
-            content_type = self.headers.get("Content-Type", "")
-            if content_type.startswith("multipart/form-data"):
-                message = BytesParser(policy=policy.default).parsebytes(
-                    f"Content-Type: {content_type}\r\n\r\n".encode() + payload
-                )
-                part, = message.iter_parts()
-                assert part.get_param("name", header="content-disposition") == "file"
-                payload = part.get_payload(decode=True)
-            else:
-                assert content_type == "application/octet-stream"
-            self.server.files[path] = payload
-            return self.reply(200, [{"name": Path(path).name, "path": path, "type": "file"}])
         action = self.headers["x-acs-action"]
         assert self.headers["Authorization"].startswith("ACS3-HMAC-SHA256 ")
         assert not self.headers.get("X-Access-Token")
@@ -111,7 +89,7 @@ class Service(BaseHTTPRequestHandler):
 @pytest.fixture
 def service():
     server = ThreadingHTTPServer(("127.0.0.1", 0), Service)
-    server.calls, server.files, server.wrong_team = [], {}, False
+    server.calls, server.wrong_team = [], False
     server.queries, server.fail_page = [], True
     thread = threading.Thread(target=server.serve_forever, kwargs={"poll_interval": 0.01})
     thread.start()
@@ -232,7 +210,7 @@ def test_public_paginator_retries_same_page_and_stops(service, async_resource):
         assert page.has_next and page.next_token == "b+c" and page.last_result is previous
         assert [item.snapshot_id for item in await advance()] == ["two"]
         assert not page.has_next and page.next_token is None
-        with pytest.raises(SandboxException):
+        with pytest.raises(RuntimeError, match="exhausted"):
             await advance()
 
     asyncio.run(read())
@@ -271,21 +249,15 @@ def test_branch_control_contract(service):
     sb = client.Sandbox.create(template_id="template", team_id="team", env_vars={"LANG":"C"})
     try:
         assert isinstance(sb, client.Sandbox) and sb.sandbox_id == "instance"
-        with pytest.raises(DataConnectionUnavailable):
-            _ = sb.files
-        bound = client.Sandbox(connection=sb.result, envd_url=url, envd_version="0.6.1")
-        old_files = bound.files
-        old_files.write("/work/item", FileContent.from_base64("AAEC"))
-        assert bytes(old_files.read("/work/item", format="bytes")) == b"\x00\x01\x02"
+        assert not hasattr(sb, "files")
+        bound = client.Sandbox(connection=sb.result)
         previous = bound.result
         server.wrong_team = True
         with pytest.raises(CloudResponseContractError):
             bound.connect()
-        assert bound.result is previous and bound.files is old_files
+        assert bound.result is previous
         server.wrong_team = False
         assert bound.connect() is bound and bound.result is not previous
-        assert bytes(bound.files.read("/work/item", format="bytes")) == b"\x00\x01\x02"
-        assert bytes(old_files.read("/work/item", format="bytes")) == b"\x00\x01\x02"
         with pytest.raises(TypeError):
             sb.kill(team_id="other")
         assert "team_id" not in inspect.signature(sb.kill).parameters
@@ -299,57 +271,72 @@ def test_async_target_handle(service):
     async def use():
         sb = await client.AsyncSandbox.connect("instance", team_id="team")
         assert isinstance(sb, client.AsyncSandbox)
-        bound = client.AsyncSandbox(connection=sb.result, envd_url=url, envd_version="0.6.1")
-        await bound.files.write("/async", b"data")
-        assert bytes(await bound.files.read("/async", format="bytes")) == b"data"
+        bound = client.AsyncSandbox(connection=sb.result)
+        assert not hasattr(bound, "files")
         assert await bound.connect() is bound
-        assert bytes(await bound.files.read("/async", format="bytes")) == b"data"
         await sb.kill()
     asyncio.run(use())
 
 
 @pytest.mark.parametrize("async_resource", [False, True], ids=["sync", "async"])
-def test_image_and_run_helpers_match_upstream_and_reach_template_create(service, async_resource):
-    from e2b import Template as FixedTemplate
-
+def test_image_and_run_helpers_reach_template_create(service, async_resource):
     server, _, client = service
     template = client.AsyncTemplate if async_resource else client.Template
-    native = FixedTemplate(file_context_path=".")
     local = template()
-    images = ("debian", "ubuntu", "fedora", "alpine", "arch", "python", "node", "bun", "base")
-    for name in images:
-        for variant in ([()] if name == "base" else [(), ("chosen-tag",)]):
-            method = "from_" + name + "_image"
-            actual = getattr(local, method)(*variant)
-            fixed = getattr(native, method)(*variant)
-            assert actual._to_config()["image"] == json.loads(FixedTemplate.to_json(fixed))["fromImage"]
+    defaults = {
+        "debian": "debian:stable", "ubuntu": "ubuntu:latest", "fedora": "fedora:44",
+        "alpine": "alpine:3.24", "arch": "archlinux:latest", "python": "python:3",
+        "node": "node:lts", "bun": "oven/bun:latest", "base": "e2bdev/base",
+    }
+    for name, expected in defaults.items():
+        method = getattr(local, f"from_{name}_image")
+        assert method()._to_config()["image"] == expected
+        if name != "base":
+            assert method("chosen-tag")._to_config()["image"] == expected.split(":")[0] + ":chosen-tag"
 
-    def build(builder):
-        recipe = builder.from_image("registry.example/image", username="test", password="fixture")
-        recipe.remove(["/with space", "/second"], force=True, recursive=True, user="app")
-        recipe.rename("/a'b", "/new file", force=True, user="app")
-        recipe.make_dir(Path("/opt/app"), mode=0o750, user="root")
-        recipe.make_symlink("/opt/app", "/app", user="root", force=True)
-        recipe.set_user("app").set_workdir("/app").set_envs({"LANG": "C", "VALUE": "has spaces"})
-        recipe.pip_install(g=False).pip_install(["pandas", "click"])
-        recipe.npm_install(["a", "b"], g=True, dev=True).npm_install()
-        recipe.bun_install("c", dev=True).bun_install(g=True)
-        recipe.apt_install("git", no_install_recommends=True, fix_missing=True)
-        recipe.git_clone("https://repo.example/path", Path("/app/src"), branch="release branch", depth=2, user="app")
-        return recipe.set_start_cmd("serve", "test -f /ready")
+    recipe = local.from_image("registry.example/image", username="test", password="fixture")
+    recipe.remove(["/with space", "/second"], force=True, recursive=True, user="app")
+    recipe.rename("/a'b", "/new file", force=True, user="app")
+    recipe.make_dir(Path("/opt/app"), mode=0o750, user="root")
+    recipe.make_symlink("/opt/app", "/app", user="root", force=True)
+    recipe.set_user("app").set_workdir("/app").set_envs({"LANG": "C", "VALUE": "has spaces"})
+    recipe.pip_install(g=False).pip_install(["pandas", "click"])
+    recipe.npm_install(["a", "b"], g=True, dev=True).npm_install()
+    recipe.bun_install("c", dev=True).bun_install(g=True)
+    recipe.apt_install("git", no_install_recommends=True, fix_missing=True)
+    recipe.git_clone("https://repo.example/path", Path("/app/src"), branch="release branch", depth=2, user="app")
+    ours = recipe.set_start_cmd("serve", "test -f /ready")
 
-    ours = build(local)
-    reference = build(FixedTemplate(file_context_path="."))
-    rendered = FixedTemplate.to_json(reference)
     assert server.calls == []
     result = template.create("helpers", team_id="team", build_config=ours)
     result = asyncio.run(result) if async_resource else result
     assert result.template.template_id == "tpl"
     signed = server.calls[0][2]["buildConfig"]
-    expected = json.loads(rendered)
-    assert signed["steps"] == [{"type": item["type"], "args": item["args"]} for item in expected["steps"]]
-    assert signed["image"] == expected["fromImage"]
-    assert (signed["startCommand"], signed["readyCommand"]) == (expected["startCmd"], expected["readyCmd"])
+    # Fixed expected wire values keep this check independent of any installed data client.
+    assert signed["image"] == "registry.example/image"
+    assert (signed["startCommand"], signed["readyCommand"]) == ("serve", "test -f /ready")
+    assert signed["steps"] == [
+        {"type": "RUN", "args": ["rm -r -f '/with space' /second", "app"]},
+        {"type": "RUN", "args": ["mv '/a'\"'\"'b' '/new file' -f", "app"]},
+        {"type": "RUN", "args": ["mkdir -p -m 0750 /opt/app", "root"]},
+        {"type": "RUN", "args": ["ln -s -f /opt/app /app", "root"]},
+        {"type": "USER", "args": ["app"]},
+        {"type": "WORKDIR", "args": ["/app"]},
+        {"type": "ENV", "args": ["LANG", "C", "VALUE", "has spaces"]},
+        {"type": "RUN", "args": ["pip install --user ."]},
+        {"type": "RUN", "args": ["pip install pandas click", "root"]},
+        {"type": "RUN", "args": ["npm install -g --save-dev a b", "root"]},
+        {"type": "RUN", "args": ["npm install"]},
+        {"type": "RUN", "args": ["bun install --dev c"]},
+        {"type": "RUN", "args": ["bun install -g", "root"]},
+        {"type": "RUN", "args": [
+            "apt-get update && DEBIAN_FRONTEND=noninteractive DEBCONF_NOWARNINGS=yes "
+            "apt-get install -y --no-install-recommends --fix-missing git", "root",
+        ]},
+        {"type": "RUN", "args": [
+            "git clone https://repo.example/path --branch 'release branch' --single-branch --depth 2 /app/src", "app",
+        ]},
+    ]
 
 
 @pytest.mark.parametrize("async_resource", [False, True], ids=["sync", "async"])

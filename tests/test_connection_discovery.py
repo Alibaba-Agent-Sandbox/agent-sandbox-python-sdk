@@ -1,4 +1,4 @@
-"""Exercise target control handles with a regional envd endpoint at the HTTP boundary."""
+"""Exercise target control handles and plugin lifecycles at the HTTP boundary."""
 
 import asyncio
 import inspect
@@ -7,7 +7,6 @@ from types import SimpleNamespace
 
 import httpx
 import pytest
-from e2b import SandboxException
 
 from agent_sandbox_sdk import (
     AgentSandbox, AsyncSandboxHandle, CloudApiError, CloudResponseContractError, DataConnectionUnavailable,
@@ -31,7 +30,7 @@ class TestCredentials:
 @pytest.fixture
 def gateway(monkeypatch):
     state = SimpleNamespace(calls=[], sandbox_id="instance-1", team_id="team", domain=REGION_DOMAIN,
-                            token="instance-token", health=(204, {"X-Envd-Version": "0.6.1"}))
+                            token="instance-token")
 
     def handle(request, mode):
         state.calls.append((request, mode))
@@ -49,17 +48,11 @@ def gateway(monkeypatch):
                 if hasattr(state, "envd_version"):
                     envelope["sandbox"]["envdVersion"] = state.envd_version
             return httpx.Response(200, json=envelope)
-        if request.url.path == "/health":
-            if isinstance(state.health, Exception):
-                raise state.health
-            status, headers = state.health
-            return httpx.Response(status, headers=headers)
         if request.url.path.endswith("/metrics"):
             return httpx.Response(200, json=[])
-        assert request.url.path == "/files" and request.headers["X-Access-Token"] == state.token
-        return httpx.Response(200, content=b"from-instance")
+        pytest.fail("unexpected data request")
 
-    # E2B supplies its own pyqwest transport while POP and /health use HTTPX's default.
+
     sync = httpx.MockTransport(lambda request: handle(request, "sync"))
     asynchronous = httpx.MockTransport(lambda request: handle(request, "async"))
     monkeypatch.setattr(httpx.Client, "_transport_for_url", lambda self, url: sync)
@@ -89,13 +82,12 @@ def test_public_endpoint_alias_preserves_service_routes(gateway, mode, use_both)
 
     async def run():
         sb = await call(sandboxes.connect, gateway.sandbox_id, team_id="team")
-        assert sb.envd_api_url == f"https://49983-instance-1.{gateway.domain}"
+        assert sb.get_host(443) == f"443-instance-1.{gateway.domain}"
         assert await call(sandboxes.get_metrics, gateway.sandbox_id, api_key="team-key") == []
 
     asyncio.run(run())
-    control, probe, metrics = (request for request, _ in gateway.calls)
+    control, metrics = (request for request, _ in gateway.calls)
     assert control.url.host == ENDPOINT and "Authorization" in control.headers
-    assert probe.url.host == f"49983-instance-1.{gateway.domain}"
     assert metrics.url.host == "api.cn-hangzhou.e2b.fc.aliyuncs.com"
     assert metrics.headers["X-API-Key"] == "team-key" and "Authorization" not in metrics.headers
 
@@ -115,79 +107,11 @@ def test_private_pop_origin_does_not_select_a_public_route(gateway, monkeypatch)
     client = AgentSandbox(api_url=endpoint, credential=TestCredentials())
     sb = client.Sandbox.connect(gateway.sandbox_id, team_id="team")
     with pytest.raises(DataConnectionUnavailable):
-        _ = sb.files
+        sb.get_host(8080)
     with pytest.raises(ValueError, match="regional Team-key API URL"):
         client.Sandbox.get_metrics(gateway.sandbox_id, api_key="team-key")
     (control, _), = gateway.calls
     assert control.url.host == endpoint and "Authorization" in control.headers
-
-
-@pytest.mark.parametrize("mode", ["sync", "async"])
-@pytest.mark.parametrize("reported_version", ["0.6.1", "0.6.1-microsandbox-20260602"])
-def test_create_and_reconnect_return_working_native_files(gateway, mode, reported_version):
-    gateway.health = 204, {"X-Envd-Version": reported_version}
-
-    async def run():
-        sb = await call(resource(mode).create, template_id="tpl", team_id="team", request_timeout=0.25)
-        assert bytes(await call(sb.files.read, "/out", format="bytes")) == b"from-instance"
-        assert sb.get_host(8080) == f"8080-instance-1.{REGION_DOMAIN}"
-        old_files = sb.files
-        gateway.token = "new-instance-token"
-        assert await call(sb.connect) is sb
-        assert sb.files is not old_files
-        assert bytes(await call(sb.files.read, "/out", format="bytes")) == b"from-instance"
-    asyncio.run(run())
-
-    create, probe, read, connect, refresh, reread = (request for request, _ in gateway.calls)
-    assert create.headers["X-Acs-Action"] == "CreateSandbox"
-    assert connect.headers["X-Acs-Action"] == "ConnectSandbox"
-    assert {used for _, used in gateway.calls} == {mode}
-    for request, token in [(probe, "instance-token"), (refresh, "new-instance-token")]:
-        assert str(request.url) == f"https://49983-instance-1.{REGION_DOMAIN}/health"
-        assert request.method == "GET" and request.headers["X-Access-Token"] == token
-        assert set(request.headers) == {"host", "x-access-token"}
-    assert probe.extensions["timeout"]["read"] == 0.25
-    assert read.headers["X-Access-Token"] != reread.headers["X-Access-Token"]
-
-
-@pytest.mark.parametrize("mode", ["sync", "async"])
-def test_older_envd_preserves_native_version_gate(gateway, mode):
-    gateway.health = 200, {"X-Envd-Version": "0.5.1"}
-
-    async def run():
-        sb = await call(resource(mode).connect, gateway.sandbox_id, team_id="team")
-        assert bytes(await call(sb.files.read, "/out", format="bytes")) == b"from-instance"
-        with pytest.raises(SandboxException, match="closing stdin"):
-            await call(sb.commands.close_stdin, 7)
-    asyncio.run(run())
-    assert len(gateway.calls) == 3
-
-
-@pytest.mark.parametrize("mode", ["sync", "async"])
-@pytest.mark.parametrize("health", [
-    (204, {}), (200, [("X-Envd-Version", "0.5.2"), ("X-Envd-Version", "0.6.1")]),
-    (200, {"X-Envd-Version": "bad"}), (204, {"X-Envd-Version": "0.6.1-microsandbox-unknown"}),
-    (204, {"X-Envd-Version": "0.6.1+unknown"}), (401, {"X-Envd-Version": "0.6.1"}),
-    (307, {"Location": "https://elsewhere.invalid", "X-Envd-Version": "0.6.1"}),
-    httpx.ReadTimeout("synthetic timeout"),
-])
-def test_unusable_health_result_preserves_control_and_manual_binding(gateway, mode, health):
-    gateway.health = health
-
-    async def run():
-        sandboxes = resource(mode)
-        sb = await call(sandboxes.connect, gateway.sandbox_id, team_id="team")
-        assert sb.sandbox_id == gateway.sandbox_id
-        with pytest.raises(DataConnectionUnavailable) as failure:
-            _ = sb.commands
-        assert failure.value.missing_fields == ("envd_version",)
-        manual = sandboxes(connection=sb.result, envd_url=sb.envd_api_url, envd_version="0.6.1")
-        assert bytes(await call(manual.files.read, "/out", format="bytes")) == b"from-instance"
-        await call(sb.kill)
-    asyncio.run(run())
-
-    actions = [req.headers.get("X-Acs-Action", req.url.path) for req, _ in gateway.calls]
-    assert actions == ["ConnectSandbox", "/health", "/files", "DeleteSandbox"]
 
 
 @pytest.mark.parametrize("mode", ["sync", "async"])
@@ -207,9 +131,10 @@ def test_unknown_route_or_invalid_token_never_triggers_probe(gateway, mode, endp
     gateway.domain, gateway.sandbox_id, gateway.token = domain, instance_id, token
 
     async def run():
-        sb = await call(resource(mode, endpoint).create, team_id="team", template_id="tpl")
-        with pytest.raises(DataConnectionUnavailable):
-            _ = sb.files
+        plugin = _reports_plugin(lambda ctx: ctx, access="instance")
+        sb = await call(resource(mode, endpoint).create, team_id="team", template_id="tpl", data_plane=plugin)
+        assert sb.data.access_token is None
+        assert sb.data.traffic_access_token is None
         assert sb.sandbox_id == instance_id
         await call(sb.kill)
     asyncio.run(run())
@@ -231,72 +156,18 @@ def test_identity_mismatch_fails_before_health(gateway, mode, expected_team, exp
 def test_private_pop_requires_private_receipt_for_automatic_data_and_ports(gateway, mode, endpoint):
     async def run():
         family = resource(mode, endpoint)
-        public = await call(family.connect, gateway.sandbox_id, team_id="team",
-                            envd_url="https://sandbox.cn-hangzhou-vpc.e2b.fc.aliyuncs.com")
-        assert public.envd_api_url.startswith("https://sandbox.cn-hangzhou-vpc.")
+        public = await call(family.connect, gateway.sandbox_id, team_id="team")
         with pytest.raises(DataConnectionUnavailable):
             public.get_host(8080)
         with pytest.raises(DataConnectionUnavailable):
-            public.with_options(sandbox_url="").get_mcp_url()
+            public.with_options(sandbox_url="").get_host(8080)
         gateway.domain = "cn-hangzhou-vpc.e2b.fc.aliyuncs.com"
         private = await call(family.connect, gateway.sandbox_id, team_id="team")
         assert private.get_host(8080) == f"8080-{gateway.sandbox_id}.{gateway.domain}"
-        assert private.envd_api_url == f"https://49983-{gateway.sandbox_id}.{gateway.domain}"
     asyncio.run(run())
 
 
-@pytest.mark.parametrize("mode", ["sync", "async"])
-def test_route_conflict_after_create_keeps_receipt_identity(gateway, mode):
-    async def run():
-        with pytest.raises(CloudResponseContractError) as caught:
-            await call(resource(mode).create, "tpl", team_id="team",
-                       envd_url=f"https://49983-different.{gateway.domain}")
-        assert caught.value.sandbox_id == gateway.sandbox_id
-        assert caught.value.request_id == "test"
-        assert "different instance" in caught.value.message
-        assert len(gateway.calls) == 1
-    asyncio.run(run())
-
-
-@pytest.mark.parametrize("mode", ["sync", "async"])
-@pytest.mark.parametrize("endpoint,override,discover", [
-    ("sandbox.custom.example", None, False), (ENDPOINT, None, True), (ENDPOINT, "0.6.1", False),
-])
-def test_unknown_envd_build_preserves_receipt_and_control(gateway, mode, endpoint, override, discover):
-    gateway.envd_version = "unrecognized-build"
-
-    async def run():
-        sb = await call(resource(mode, endpoint).create, "tpl", team_id="team", envd_version=override)
-        assert sb.result.sandbox.envd_version == gateway.envd_version
-        assert sb.sandbox_id == gateway.sandbox_id and sb.result.api_metadata.request_id == "test"
-        if discover or override is not None:
-            assert sb.commands is not None
-        else:
-            with pytest.raises(DataConnectionUnavailable):
-                _ = sb.commands
-        await call(sb.kill)
-
-    asyncio.run(run())
-    actions = [req.headers.get("X-Acs-Action", req.url.path) for req, _ in gateway.calls]
-    assert actions == ["CreateSandbox", *(["/health"] if discover else []), "DeleteSandbox"]
-
-
-@pytest.mark.parametrize("mode", ["sync", "async"])
-def test_known_build_on_receipt_needs_no_health_probe(gateway, mode):
-    gateway.envd_version = "0.6.1-microsandbox-20260602"
-
-    async def run():
-        sb = await call(resource(mode, ENDPOINT).create, "tpl", team_id="team")
-        assert sb.result.sandbox.envd_version == gateway.envd_version
-        assert str(sb._binding.version) == "0.6.1"
-        assert sb.commands is not None
-        await call(sb.kill)
-
-    asyncio.run(run())
-    assert [req.headers.get("X-Acs-Action") for req, _ in gateway.calls] == ["CreateSandbox", "DeleteSandbox"]
-
-
-def _reports_plugin(bind, *, uses_envd=False):
+def _reports_plugin(bind, **kwargs):
     class Reports(SandboxHandle):
         @property
         def reports(self):
@@ -307,7 +178,7 @@ def _reports_plugin(bind, *, uses_envd=False):
         def reports(self):
             return self.data
 
-    return DataPlanePlugin(sync=Reports, asynchronous=AsyncReports, bind=bind, bind_async=bind, uses_envd=uses_envd)
+    return DataPlanePlugin(sync=Reports, asynchronous=AsyncReports, bind=bind, bind_async=bind, **kwargs)
 
 
 @pytest.mark.parametrize("mode", ["sync", "async"])
@@ -340,7 +211,7 @@ def test_business_plugin_keeps_signed_control_and_skips_envd(gateway, mode):
         assert first is sb.data and first.connection.request_timeout == 12
         assert first.connection.get_host(8080) == sb.get_host(8080) == f"8080-instance-1.{REGION_DOMAIN}"
         assert first.connection.traffic_access_token == "traffic-only"
-        assert first.connection.envd_access_token is first.connection.envd_url is None
+        assert first.connection.access_token is first.connection.service_version is None
         assert "traffic-only" not in repr(first.connection)
         assert not any(hasattr(first.connection, name) for name in ("credential", "api_headers", "result"))
         view = sb.with_options(request_timeout=3)
@@ -378,32 +249,65 @@ def test_business_plugin_keeps_signed_control_and_skips_envd(gateway, mode):
 
 
 @pytest.mark.parametrize("mode", ["sync", "async"])
-def test_envd_plugin_uses_discovered_version_and_new_token_on_reconnect(gateway, mode):
-    plugin = _reports_plugin(lambda ctx: ctx, uses_envd=True)
-    gateway.health = 204, {"X-Envd-Version": "0.6.1-microsandbox-20260602"}
+def test_default_handle_has_only_control_operations(gateway, mode):
+    gateway.envd_version = "0.6.1"
+    async def run():
+        family = resource(mode)
+        handle = await call(family.create, "tpl", team_id="team")
+        assert handle.result.sandbox.envd_version == "0.6.1"
+        assert handle.get_host(8080) == f"8080-instance-1.{gateway.domain}"
+        for sb in (handle, handle.with_options(), family(connection=handle.result),
+                   await call(handle.connect), await call(family.connect, gateway.sandbox_id, team_id="team")):
+            for name in ("files", "commands", "pty", "git", "download_url", "upload_url", "is_running",
+                         "get_mcp_url", "get_mcp_token", "envd_api_url", "envd_direct_url", "connection_config", "data"):
+                assert not hasattr(sb, name)
+        assert (await call(handle.kill)).request_id == "test"
 
+    asyncio.run(run())
+    assert [req.headers["X-Acs-Action"] for req, _ in gateway.calls] == [
+        "CreateSandbox", "ConnectSandbox", "ConnectSandbox", "DeleteSandbox",
+    ]
+
+
+@pytest.mark.parametrize("mode", ["sync", "async"])
+def test_plugin_preparation_is_scoped_to_each_new_connection(gateway, mode):
+    from dataclasses import replace
+    prepared = []
+
+    def prepare(ctx):
+        prepared.append(ctx)
+        if len(prepared) == 1:
+            raise RuntimeError("service unavailable")
+        if len(prepared) == 3:
+            return replace(ctx, sandbox_id="another")
+        return replace(ctx, service_version="v2")
+
+    async def prepare_async(ctx):
+        return prepare(ctx)
+
+    plugin = _reports_plugin(lambda ctx: ctx, access="instance", prepare=prepare, prepare_async=prepare_async)
     async def run():
         family = resource(mode)
         sb = await call(family.create, "tpl", team_id="team", data_plane=plugin)
-        first = sb.reports
-        assert first.envd_version == "0.6.1" and first.require_envd_auth
-        assert first.envd_access_token == gateway.token and first.traffic_access_token is None
-        assert first.envd_url == f"https://49983-instance-1.{REGION_DOMAIN}"
-        assert first.envd_access_token not in repr(first)
-        gateway.envd_version, gateway.token = "0.6.2", "new-token"
+        assert sb.result.request_id == "test" and sb.sandbox_id == gateway.sandbox_id
+        with pytest.raises(RuntimeError, match="service unavailable"):
+            _ = sb.reports
+        assert not hasattr(family(connection=sb.result), "reports")
+        assert len(prepared) == 1
+        assert prepared[0].traffic_access_token is None and prepared[0].access_token == gateway.token
+        assert gateway.token not in repr(prepared[0])
+        gateway.token = "replacement"
         assert await call(sb.connect) is sb
-        assert sb.reports.envd_version == "0.6.2" and sb.reports.envd_access_token == "new-token"
-        assert sb.reports is not first
-        other = await call(family.connect, gateway.sandbox_id, team_id="team")
-        assert callable(other.files.write) and not hasattr(other, "reports")
-        assert [req.headers.get("X-Acs-Action", req.url.path) for req, _ in gateway.calls] == [
-            "CreateSandbox", "/health", "ConnectSandbox", "ConnectSandbox",
-        ]
-        with pytest.raises(CloudResponseContractError, match="different instance"):
-            await call(family.connect, gateway.sandbox_id, team_id="team", data_plane=plugin,
-                       envd_url=f"https://49983-other.{REGION_DOMAIN}")
+        assert sb.reports.access_token == "replacement"
+        assert sb.with_options(request_timeout=12).reports.service_version == "v2"
+        assert len(prepared) == 2
+        await call(sb.connect)
+        with pytest.raises(ValueError, match="changed connection"):
+            _ = sb.reports
+        assert (await call(sb.kill)).request_id == "test"
 
     asyncio.run(run())
+    assert len(prepared) == 3 and len(gateway.calls) == 4
 
 
 def test_one_plugin_per_handle_without_global_installation(gateway):
@@ -507,3 +411,82 @@ def test_plugin_selection_preserves_coroutine_detection_and_rejects_unknown_argu
 
     asyncio.run(run())
     assert not gateway.calls
+
+
+@pytest.mark.parametrize("mode", ["sync", "async"])
+def test_views_recheck_offline_routes_and_keep_service_versions(gateway, mode):
+    from dataclasses import replace
+
+    def prepare(ctx):
+        return replace(ctx, service_version="business-v2")
+
+    async def prepare_async(ctx):
+        return prepare(ctx)
+
+    async def run():
+        client = AgentSandbox(endpoint=ENDPOINT, credential=TestCredentials(), data_plane=_reports_plugin(
+            lambda ctx: ctx, prepare=prepare, prepare_async=prepare_async))
+        family = client.Sandbox if mode == "sync" else client.AsyncSandbox
+        sb = await call(family.create, "tpl", team_id="team")
+        assert sb.with_options(request_timeout=4).data.service_version == "business-v2"
+        local = family(connection=sb.result)
+        assert local.data.domain is local.data.traffic_access_token is None
+        routed = local.with_options(sandbox_url="https://" + sb.get_host(8080))
+        assert routed.data.domain == REGION_DOMAIN and routed.data.traffic_access_token == "traffic-only"
+        reset = routed.with_options(sandbox_url="")
+        assert reset.data.domain is reset.data.traffic_access_token is None
+        assert local.data.domain is None and routed.data.domain == REGION_DOMAIN
+        assert len(gateway.calls) == 1
+
+    asyncio.run(run())
+
+
+def test_explicit_plugin_origin_cannot_follow_a_new_control_identity(gateway):
+    plugin = _reports_plugin(lambda ctx: ctx, access="instance", trusted_origin="https://service.example")
+    client = AgentSandbox(endpoint=ENDPOINT, credential=TestCredentials(), data_plane=plugin)
+    assert client.with_options(request_timeout=5)
+    for opts in ({}, {"api_url": "https://sandbox.cn-beijing.aliyuncs.com"}):
+        with pytest.raises(ValueError, match="plugin endpoint"):
+            client.with_options(credential=TestCredentials(), **opts)
+    assert not gateway.calls
+    # This is an existing instance, and only its management credentials change.
+    sb = client.Sandbox.create("tpl", team_id="team")
+    assert sb.with_options(credential=TestCredentials()).data.access_token == gateway.token
+
+
+def test_cancelled_plugin_discovery_preserves_the_completed_write_identity(gateway):
+    async def cancel(ctx):
+        raise asyncio.CancelledError()
+
+    async def run():
+        plugin = _reports_plugin(lambda ctx: ctx, prepare_async=cancel)
+        with pytest.raises(asyncio.CancelledError) as exc:
+            await resource("async").create("tpl", team_id="team", data_plane=plugin)
+        assert (exc.value.sandbox_id, exc.value.request_id) == (gateway.sandbox_id, "test")
+        assert len(gateway.calls) == 1
+
+    asyncio.run(run())
+
+
+def test_cancelling_a_task_during_preparation_does_not_replay_creation(gateway):
+    async def run():
+        entered = asyncio.Event()
+
+        async def prepare(ctx):
+            entered.set()
+            await asyncio.Future()
+
+        plugin = _reports_plugin(lambda ctx: ctx, prepare_async=prepare)
+        task = asyncio.create_task(resource("async").create("tpl", team_id="team", data_plane=plugin))
+        await asyncio.wait_for(entered.wait(), timeout=3)
+        task.cancel()
+        with pytest.raises(asyncio.CancelledError) as exc:
+            await task
+        error = exc.value
+        # Python 3.10 wraps the task's original cancellation on await.
+        if not hasattr(error, "sandbox_id"):
+            error = error.__context__
+        assert (error.sandbox_id, error.request_id) == (gateway.sandbox_id, "test")
+        assert task.cancelled() and len(gateway.calls) == 1
+
+    asyncio.run(run())

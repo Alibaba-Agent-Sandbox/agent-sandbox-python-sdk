@@ -8,8 +8,6 @@ from dataclasses import replace
 from threading import Lock
 from typing import Dict, Generic, List, Optional, TypeVar
 
-from e2b import SandboxException
-
 from ._common import UNSET
 from ._transport import _headers
 
@@ -72,7 +70,7 @@ class _PageState(Generic[ItemT, PageT]):
 
     def _request(self, timeout, headers):
         if not self.has_next:
-            raise SandboxException("The paginator is exhausted")
+            raise RuntimeError("The paginator is exhausted")
         list_headers = self._arguments["api_headers"]
         return {
             **self._arguments,

@@ -16,7 +16,7 @@ from alibabacloud_credentials.client import Client as CredentialClient
 from alibabacloud_credentials.models import Config
 
 from agent_sandbox_sdk import AgentSandbox, CloudApiError
-from agent_sandbox_sdk._data import AsyncSandboxData, SandboxData
+from agent_sandbox_sdk import AsyncSandboxHandle, SandboxHandle, DataPlanePlugin
 
 CONNECTION = {"domain": "example.test", "accessToken": "fixture-envd", "trafficAccessToken": "fixture-traffic"}
 
@@ -349,6 +349,7 @@ def test_invalid_version_preflight_and_key_authorization_issue_zero_writes(fixtu
     with pytest.raises(ValueError, match="confirm-long-lived"):
         asyncio.run(control["main"](SimpleNamespace(owned_api_key=True, confirm_long_lived_key_changes=False)))
     sandbox = driver("target_sandbox")["main"]
+    sandbox.__globals__["data_plugin"] = lambda: None
     sandbox.__globals__["AgentSandbox"] = lambda **_: client
     args = SimpleNamespace(endpoint=origin, team_id="t", template_id="tpl", mode=direction,
                            envd_version=None, envd_origin=None, exercise_lifecycle=True, exercise_l4=True)
@@ -388,9 +389,20 @@ def test_sandbox_update_pause_and_l4_use_real_control_and_tcp(fixture, monkeypat
                 threads.append(thread)
                 return SimpleNamespace(pid=17)
             return SimpleNamespace(stdout="agent-sandbox-sdk", exit_code=0)
-        for cls in (SandboxData, AsyncSandboxData):
-            monkeypatch.setattr(cls, "files", property(lambda _: SimpleNamespace(write=write, read=read)))
-            monkeypatch.setattr(cls, "commands", property(lambda _: SimpleNamespace(run=run)))
+        class FixtureData:
+            files = property(lambda _: SimpleNamespace(write=write, read=read))
+            commands = property(lambda _: SimpleNamespace(run=run))
+
+        class Local(FixtureData, SandboxHandle):
+            pass
+
+        class AsyncLocal(FixtureData, AsyncSandboxHandle):
+            pass
+
+        plugin = DataPlanePlugin(sync=Local, asynchronous=AsyncLocal, bind=lambda _: files, bind_async=lambda _: files)
+        main.__globals__["data_plugin"] = lambda: plugin
+        main.__globals__["AgentSandbox"] = lambda **kw: AgentSandbox(
+            endpoint=origin, credential=client._transport._credential, data_plane=kw["data_plane"])
         args = SimpleNamespace(endpoint=origin, mode=direction, team_id="t", template_id="tpl",
                                envd_version=None, envd_origin=None, exercise_lifecycle=True, exercise_l4=True)
         asyncio.run(main(args))

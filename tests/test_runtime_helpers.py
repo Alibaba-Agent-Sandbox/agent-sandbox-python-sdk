@@ -1,4 +1,4 @@
-"""Exercise the public metric, MCP and model APIs over independent HTTP endpoints."""
+"""Exercise the public instance metrics API over independent HTTP endpoints."""
 import asyncio
 import json
 from datetime import datetime, timezone
@@ -7,8 +7,7 @@ from threading import Thread
 from urllib.parse import parse_qs, urlsplit
 
 import pytest
-from e2b import FileType, SandboxNotFoundException
-from agent_sandbox_sdk import AgentSandbox, EntryInfo, ReadyCmd, WriteInfo
+from agent_sandbox_sdk import AgentSandbox, CloudApiError
 from agent_sandbox_sdk.models import ApiMetadata, SandboxConnectionInfo, SandboxConnectionResult
 
 
@@ -24,9 +23,7 @@ def http_endpoint():
             calls.append((path, self.headers))
             status = 200
             content_type = "application/json"
-            if path.path == "/files":
-                content_type, body = "text/plain", b"gateway-fixture\n"
-            elif path.path == "/sandboxes/absent/metrics":
+            if path.path == "/sandboxes/absent/metrics":
                 status, body = 404, b'{"code":404,"message":"missing"}'
             else:
                 body = json.dumps([sample]).encode()
@@ -54,12 +51,11 @@ def bind(resource, origin):
                                  sandbox_id="instance", team_id="team", access_token="instance-only",
                                  domain="cn-hangzhou.e2b.fc.aliyuncs.com", traffic_access_token="traffic-only")
     receipt = SandboxConnectionResult(api_metadata=meta, sandbox=info, code="OK", message="", request_id="test")
-    return resource(connection=receipt, envd_url=origin, envd_version="0.6.1",
-                    envd_direct_url="https://49983-instance.cn-hangzhou.e2b.fc.aliyuncs.com")
+    return resource(connection=receipt)
 
 
 @pytest.mark.parametrize("asynchronous", [False, True])
-def test_metrics_and_gateway(asynchronous, http_endpoint, monkeypatch):
+def test_metrics_and_missing_instance(asynchronous, http_endpoint, monkeypatch):
     origin, calls = http_endpoint
     monkeypatch.setenv("E2B_API_KEY", "unrelated-env-key")
     monkeypatch.delenv("E2B_API_URL", raising=False)
@@ -88,39 +84,9 @@ def test_metrics_and_gateway(asynchronous, http_endpoint, monkeypatch):
     with pytest.raises(ValueError, match="Team API key"):
         invoke(resource.get_metrics("instance", api_url=origin))
     assert invoke(resource.get_metrics("instance", debug=True)) == []
-    with pytest.raises(SandboxNotFoundException):
+    with pytest.raises(CloudApiError) as caught:
         invoke(resource.get_metrics("absent", **opts))
-    assert handle.get_mcp_url() == "https://50005-instance.cn-hangzhou.e2b.fc.aliyuncs.com/mcp"
-    assert invoke(handle.get_mcp_token()) == invoke(handle.get_mcp_token()) == "gateway-fixture\n"
-    file_requests = [(p, h) for p, h in calls if p.path == "/files"]
-    assert len(file_requests) == 2
-    path, headers = file_requests[-1]
-    assert parse_qs(path.query)["path"] == ["/etc/mcp-gateway/.token"]
-    assert headers.get("X-Access-Token") == "instance-only" and headers.get("X-API-Key") is None
-
-
-def test_file_details_and_ready_command():
-    payload = dict(name="link", path="/link", type="symlink", metadata={"purpose": "fixture"},
-                   size=3, mode=511, permissions="rwxrwxrwx", owner="user", group="group",
-                   modified_time="2026-12-11T12:00:00Z", symlink_target="dst")
-    info = EntryInfo.from_dict(payload)
-    assert (info.type, info.metadata, info.symlink_target, info.modified_time.tzinfo) == (
-        FileType.SYMLINK, {"purpose": "fixture"}, "dst", timezone.utc)
-    assert (info.size, info.mode, info.permissions, info.owner, info.group) == (3, 511, "rwxrwxrwx", "user", "group")
-    with pytest.raises(KeyError):
-        EntryInfo.from_dict({"name": "x", "path": "/x"})
-    assert WriteInfo.from_dict({"name": "a", "path": "/a", "type": "file"}).type == FileType.FILE
-    assert ReadyCmd("test -f /tmp/ready").get_cmd() == "test -f /tmp/ready"
-
-
-def test_entry_json_field_types_and_subseconds():
-    complete = dict(name="a", path="/a", type="file", size=0, mode=420, permissions="rw-r--r--",
-                    owner="user", group="user", modifiedTime="2026-12-11T12:00:00.1Z")
-    assert EntryInfo.from_dict(complete).modified_time.microsecond == 100000
-    for key, value in (("metadata", {"a": None}), ("mode", -1), ("size", "0"),
-                       ("name", 3), ("modifiedTime", "2026-12-11")):
-        with pytest.raises((ValueError, TypeError)):
-            EntryInfo.from_dict({**complete, key: value})
+    assert caught.value.status_code == 404
 
 
 def test_metric_endpoint_options_preserve_matching_defaults(monkeypatch):
@@ -132,23 +98,3 @@ def test_metric_endpoint_options_preserve_matching_defaults(monkeypatch):
     options = _options(cli, None, {"api_url": origin + "/"})
     assert options["api_key"] == "bound-test-key" and options["retries"] == 1
     assert _options(cli, None, {"api_url": origin, "retries": 0})["retries"] == 0
-
-
-def test_ready_commands_and_signature_through_package():
-    from agent_sandbox_sdk import (
-        get_signature, wait_for_file, wait_for_port, wait_for_process, wait_for_timeout, wait_for_url,
-    )
-    base = AgentSandbox(endpoint="https://sandbox.example.test").Template().from_image("image")
-    for command, expected in (
-        (wait_for_file("/data/ready"), "[ -f /data/ready ]"),
-        (wait_for_port(8080), '[ -n "$(ss -Htuln sport = :8080)" ]'),
-        (wait_for_process("worker server"), "pgrep 'worker server' > /dev/null"),
-        (wait_for_timeout(2500), "sleep 2"),
-        (wait_for_url("http://localhost:8080/ready", 204), 'curl -s -o /dev/null -w "%{http_code}" http://localhost:8080/ready | grep -q "204"'),
-    ):
-        assert command.get_cmd() == base.set_ready_cmd(command)._to_config()["ready_command"] == expected
-    assert get_signature("/reports/a b", "read", None, "unit-token") == {
-        "signature": "v1_275Y9lFLPvtwGmbOMXjcai/X8FBDa7pNodp6+qgeiNU", "expiration": None,
-    }
-    with pytest.raises(ValueError):
-        get_signature("/reports/a b", "read", None, None)
