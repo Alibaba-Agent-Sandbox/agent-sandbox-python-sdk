@@ -2,6 +2,7 @@
 
 | Task | Current entry |
 | --- | --- |
+| Preview lifecycle guide and POP catalog refresh | [Decision](notes/implemented/process/2026-12-28-preview-lifecycle-guide.md) |
 | Preview API compatibility | [Decision](notes/implemented/feature/2026-12-28-preview-api-compatibility.md) |
 | Numbered preview installation | [Decision](notes/implemented/process/2026-12-16-numbered-preview.md) |
 | Preview resources and signed credential lookup | [Decision](notes/implemented/feature/2026-12-16-preview-resource-scope.md) |

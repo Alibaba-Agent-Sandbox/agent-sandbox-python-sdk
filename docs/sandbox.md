@@ -66,7 +66,7 @@ finally:
 | `timeout` | `int` | 非必填 | 实例运行时限，0 至 604800 秒。显式的 0 和小于 60 的秒数均按原值提交 |
 | `on_timeout` | `'kill' / 'pause' / 'pause_filesystem'` | 非必填 | 到期动作。`"kill"` 终止实例，`"pause"` 请求完整暂停，`"pause_filesystem"` 请求只保存文件系统。实际暂停和恢复方式取决于服务和模板。 |
 | `auto_pause_memory` | `bool` | 非必填 | 显式指定到期暂停时是否保存内存。传 `on_timeout="pause"` 并省略此项时使用服务默认行为。`on_timeout="pause_filesystem"` 会请求 `False`，与显式的 `True` 冲突。 |
-| `auto_resume` | `bool` | 非必填 | 省略时不发送此项。设为 `True` 允许访问已暂停的实例时自动恢复。杭州服务在单独传 `True` 或同时传 `on_timeout="kill"` 时返回 HTTP 400，异常中可读请求 ID。使用自动恢复时请配置暂停类到期动作。 |
+| `auto_resume` | `bool` | 非必填 | 省略时不发送此项。设为 `True` 时请同时配置 `on_timeout="pause"`，见[配置到期暂停和自动恢复](#配置到期暂停和自动恢复)。杭州服务在单独传 `True` 或同时传 `on_timeout="kill"` 时返回 HTTP 400，异常中可读请求 ID |
 | `metadata` | `dict[str, str]` / `None` | 非必填 | 字符串键值对。可传现网的 `fc.sandbox.storage.*` 挂载配置、`fc.sandbox.auth.role`、`layerTemplateMounts` 等值。选档不会向元数据添加字段。结构化参数和元数据写入同一键时，以结构化参数为准，例如 `sandbox_id` 优先于 `metadata["fc.sandbox.id"]`。其他键按原值提交 |
 | `mcp` | `dict[str, Any]` | 非必填 | 传入 MCP 服务配置的 JSON 对象，保留键名、嵌套值和显式空对象。MCP 网关进程与访问令牌由所选模板或应用准备。 |
 | `secure` | `bool` | 非必填 | 是否要求 envd 实例令牌，默认 `True`。业务端口访问由网络策略控制 |
@@ -205,6 +205,23 @@ print({"sandbox_id": sb.sandbox_id, "template_id": sb.result.sandbox.template_id
 {'sandbox_id': '<sandbox-id>', 'template_id': '<template-reference>'}
 ```
 
+#### 配置到期暂停和自动恢复
+
+需要让实例在到期后休眠、再次访问时恢复，可在创建时同时设置 `on_timeout="pause"` 和 `auto_resume=True`。保存实例 ID，恢复后继续使用同一个实例。
+
+```python
+sb = client.Sandbox.create(
+    template_id=template_id,
+    team_id=team_id,
+    timeout=600,
+    on_timeout="pause",
+    auto_resume=True,
+)
+print(sb.sandbox_id)
+```
+
+如果要永久释放实例，使用 [`Sandbox.kill`](#sandboxkill)。需要在销毁前运行命令时，在模板中[配置钩子](template.md#配置销毁前的钩子)。极速版官方暂停指南目前未开放通过内存选项配置仅保留文件系统的暂停。SDK 可以提交 `pause_filesystem` 或 `auto_pause_memory=False`，请求成功只能确认服务已受理。[极速版暂停与恢复指南](https://help.aliyun.com/zh/agent-sandbox/pause-and-resume)
+
 #### 创建请求的幂等重试
 
 `Sandbox.create` 和 `AsyncSandbox.create` 可以为一次逻辑创建指定 `idempotency_key`。接入前请确认目标地域的创建入口已启用幂等，并用原键原参验证能取回同一个实例 ID。旧网关可能忽略该头，单次 HTTP 201 只说明本次创建成功。仅 CreateSession 模式支持带键创建，Invoke 模式返回 HTTP 400。未提供键时，创建流程照常。SDK 使用 `POST /sandboxes`。直接调用 `POST /v2/sandboxes` 的客户端也应沿用原路径。同一 Team 的两个入口共用键，切换路径会触发冲突。每次重试仍需通过网关的鉴权和参数校验。
@@ -243,7 +260,9 @@ except CloudApiError as exc:
 | 未收到完整响应 | 在入口已验证且键仍有效时，用原键、原路径和原参数重试。换键或去掉键可能新建一台实例 |
 | `409 idempotency_in_progress`，`exc.should_retry is True` | 原请求仍在执行或结果尚未保存，退避后用原键重试 |
 | `409 idempotency_request_mismatch` | 恢复原请求查询结果，核对路径、资源组及创建参数 |
-| `422 idempotency_outcome_unknown` 或 `exc.should_retry is False` | 停止自动重试。记录请求 ID，有实例 ID 时用 `Sandbox.get_info` 核对，否则用地域、Team、创建时间、模板及业务标识查询实例列表 |
+| `504` 且网关报告创建结果未确认 | 停止自动重试。保存请求 ID 和收到的实例 ID，先核对资源 |
+| `499` 且网关报告取消后的回滚未确认，`exc.should_retry is False` | 停止自动重试，按实例 ID 或原创建条件核对资源 |
+| `422 idempotency_outcome_unknown` 或其他 `exc.should_retry is False` 的响应 | 停止自动重试。记录请求 ID，有实例 ID 时用 `Sandbox.get_info` 核对，否则用地域、Team、创建时间、模板及业务标识查询实例列表 |
 | 临时错误且 `exc.should_retry is True`，例如可重试的 `429` 或 `503` | 在键有效期和业务期限内用原键退避重试。服务返回 `Retry-After` 时按它等候。只看到状态码或 `Retry-After` 时，先查看服务重试提示 |
 
 SDK 每次调用只提交一次创建写请求。限制应用的重试次数和总时长。剩余有效期不足以运行新一轮时，网关可能原样返回上一次错误及 `Should-Retry: true`。请在有效期前停止重试。网关等待结果的窗口默认约 100 秒，实际取决于服务配置。SDK 的 `request_timeout` 约束 HTTP 等待，创建参数 `timeout` 约束实例寿命。

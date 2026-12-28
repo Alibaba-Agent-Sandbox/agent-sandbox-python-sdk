@@ -20,6 +20,38 @@
 
 使用 `Template.build` 或 `Template.build_in_background` 提交构建时，可以保存返回的模板 ID 和构建 ID，凭这两个 ID 逐次读取构建日志。[编写构建配置](#模板构建配方) · [查询构建状态](#templateget_build_status) · [打印构建日志](#打印模板构建日志)
 
+## 配置销毁前的钩子
+
+在 Linux 普通模板的镜像中放入脚本，例如 `/opt/hooks/prestop.sh`。沙箱销毁前，服务在实例内执行 `exec.command` 指定的命令。设置 `pre_stop` 时必须填写 `exec` 和 `command`，数组的首项是可执行文件，其余项为参数。可为钩子指定正整数秒数，省略或传 `None` 时默认 3 秒。
+
+```python
+runtime_config = {
+    "lifecycle_hook_config": {
+        "pre_stop": {
+            "exec": {"command": ["/bin/sh", "/opt/hooks/prestop.sh"]},
+            "timeout_seconds": 5,
+        },
+    },
+}
+
+result = client.Template.create(
+    "worker",
+    team_id=team_id,
+    build_config={"image": image},
+    runtime_config=runtime_config,
+)
+print(result.template.template_id, result.api_metadata.request_id)
+```
+
+给已有模板配置时，沿用上述 `runtime_config`。镜像中需要有配置的脚本。
+
+```python
+result = client.Template.update(template_id, team_id=team_id, runtime_config=runtime_config)
+print(result.template.template_id, result.api_metadata.request_id)
+```
+
+创建或更新成功后，按模板 ID 查询构建状态，等模板就绪后启动实例。模板接口的回包没有钩子配置或执行结果。需要核实执行时，可让钩子把结果写到实例销毁后仍可访问的位置，例如已配置的外部存储。钩子执行会计入同步 [`Sandbox.kill`](sandbox.md#sandboxkill) 的等待时间。[创建钩子字段](https://help.aliyun.com/zh/agent-sandbox/api-sandbox-2026-08-20-createtemplatelifecyclehookconfig) · [更新钩子字段](https://help.aliyun.com/zh/agent-sandbox/api-sandbox-2026-08-20-publicupdatetemplatelifecyclehookconfig)
+
 ## Template
 
 ### `Template.list`
@@ -309,8 +341,8 @@ TemplateGetResult {'template_id': '<template-id>', 'state': 'ready', 'memory_siz
 | `runtime_config["cpu"]` | `int` 或 `float` | 非必填 | vCPU 核数，可含小数。服务决定可用规格 |
 | `runtime_config["memory_size"]` | `int` | 非必填 | 内存容量（MB），例如 `8192` |
 | `runtime_config["sandbox_config"]["generation"]` | `int` | 非必填 | 实例代际，1 表示一代，2 表示二代。普通模板省略时 SDK 使用第二代。Layer 省略时不发送代际。 |
-| `runtime_config["lifecycle_hook_config"]` | `TemplateLifecycleHookConfigOptions` | 非必填 | 通过 `pre_stop` 配置 Sandbox 销毁前的钩子。 |
-| `runtime_config["lifecycle_hook_config"]["pre_stop"]["exec"]["command"]` | `list[str]` | 非必填 | 配置 `pre_stop` 时填写。首项为可执行文件，其余项为参数。创建时传 `[]` 表示不设置钩子。 |
+| `runtime_config["lifecycle_hook_config"]` | `TemplateLifecycleHookConfigOptions` | 非必填 | 通过 `pre_stop` 配置 Sandbox 销毁前的钩子。见[配置示例](#配置销毁前的钩子) |
+| `runtime_config["lifecycle_hook_config"]["pre_stop"]["exec"]["command"]` | `list[str]` | 非必填 | 设置 `pre_stop` 时必填。首项为可执行文件，其余项为参数。创建时传 `[]` 表示不设置钩子 |
 | `runtime_config["lifecycle_hook_config"]["pre_stop"]["timeout_seconds"]` | `int / None` | 非必填 | 钩子的执行超时，单位秒，服务要求正整数。省略或传 `None` 时，服务文档给出的默认值为 3 秒。钩子执行会占用同步删除时间。 |
 | `build_config` | `TemplateBuildConfig / LayerTemplateBuildConfig / FinalTemplateRecipe` | 非必填 | 普通模板与 Layer 均可提交构建字典或[通过代码生成的构建配置](#模板构建配方)。可单独传源镜像设置、构建动作，或显式传空字典。 |
 | `build_config["registry_type"]` | `str` | 非必填 | 源镜像仓库类型，可取 `oci`、`acr`、`acree`。 |
@@ -447,8 +479,8 @@ template_id = result.template.template_id
 | `runtime_config["cpu"]` | `int / float / None` | 非必填 | 新的 vCPU 核数。对未使用规格清单创建的模板，`0.1` 或 `2.5` 等数值按原值提交，由服务决定可用规格 |
 | `runtime_config["memory_size"]` | `int / None` | 非必填 | 新的内存容量（MB），例如 `8192`。服务决定可用规格 |
 | `runtime_config["sandbox_config"]["generation"]` | `int` | 非必填 | 普通模板的实例代际，1 表示一代，2 表示二代。省略时保持原有代际。 |
-| `runtime_config["lifecycle_hook_config"]` | `TemplateLifecycleHookConfigOptions` | 非必填 | 提交 Sandbox 销毁前执行的 `pre_stop` 配置。字段结构同[创建模板](#templatecreate)。 |
-| `runtime_config["lifecycle_hook_config"]["pre_stop"]["exec"]["command"]` | `list[str]` | 非必填 | 配置 `pre_stop` 时填写。首项为可执行文件，其余项为参数。 |
+| `runtime_config["lifecycle_hook_config"]` | `TemplateLifecycleHookConfigOptions` | 非必填 | 提交 Sandbox 销毁前执行的 `pre_stop` 配置。见[配置示例](#配置销毁前的钩子) |
+| `runtime_config["lifecycle_hook_config"]["pre_stop"]["exec"]["command"]` | `list[str]` | 非必填 | 设置 `pre_stop` 时必填。首项为可执行文件，其余项为参数 |
 | `runtime_config["lifecycle_hook_config"]["pre_stop"]["timeout_seconds"]` | `int / None` | 非必填 | 钩子的执行超时，单位秒。省略或传 `None` 时，服务文档给出的默认值为 3 秒。 |
 | `build_config` | `TemplateBuildUpdateConfig / None` | 非必填 | 可单独或组合提交源镜像设置和各构建动作。`None` 发送 `null`，`{}` 发送空对象。显式 `copy={}`、`envd_inject={}` 和布尔 `False` 均按原值提交 |
 | `build_config["registry_type"]` | `str` | 非必填 | 源镜像仓库类型，可取 `oci`、`acr`、`acree`。 |

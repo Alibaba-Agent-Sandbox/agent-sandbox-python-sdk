@@ -14,7 +14,7 @@ Base E2B 2.51.0 supplies the commands, files and PTY protocols used after bindin
 
 ## Updating the POP reference
 
-[`sandbox-api.json`](sandbox-api.json) is the byte-for-byte Sandbox/2026-08-20 public catalog fetched on 2026-12-28. Its SHA-256 is `05c4729f35ee69d95998fd57f76eefa947ca2cd353f11bcdb38c8f9841b7ef0f`. The catalog includes all 46 published operations. The SDK's projections determine its supported operations. The 2026-12-15 target OpenAPI and the Team-key gateway use separate contracts. [Alibaba Cloud source](https://api.aliyun.com/meta/v1/products/Sandbox/versions/2026-08-20/api-docs.json)
+[`sandbox-api.json`](sandbox-api.json) is the byte-for-byte Sandbox/2026-08-20 public catalog fetched on 2026-12-28. Its SHA-256 is `d7c5b8cfbf8dbfb7f8d75b923932a6b7b04a67ab1d7f5010d0ee47540586535c`. The catalog includes all 46 published operations. The SDK's projections determine its supported operations. The 2026-12-15 target OpenAPI and the Team-key gateway use separate contracts. [Alibaba Cloud source](https://api.aliyun.com/meta/v1/products/Sandbox/versions/2026-08-20/api-docs.json)
 
 For an update, download the official file, record its hash and compare it with the checked-in copy. Use formatted JSON for the review while retaining the original bytes in Git.
 
@@ -28,3 +28,5 @@ diff -u <(python -m json.tool --sort-keys specs/sandbox-api.json) \
 Review operation and parameter changes, including nested schemas referenced by both requests and responses. For changes that affect the SDK, update the applicable projections and verify the actual request and result through the public methods. Commit the new reference at the same path so Git retains the previous source.
 
 Compared with the catalog pinned by preview.1 (`b30f84a19f6a6152e933ece5d0fcfd7e3d546ebb764dbecf4f76f5224b1d33ed`), the operation set and endpoint values are identical. `CreateTemplate` and `UpdateTemplate` add `runtimeConfig.lifecycleHookConfig.preStop`, containing `exec.command` and `timeoutSeconds`. Template reads and write responses have no new hook field. `CreateSnapshot` and `DeleteSnapshot` gain documentation visibility declarations. The catalog also drops unused components and several examples.
+
+Compared with the previous catalog (`05c4729f35ee69d95998fd57f76eefa947ca2cd353f11bcdb38c8f9841b7ef0f`), the changes are in RAM metadata. `GetMetricData` and `GetResourceUsage` gain RAM descriptions. The wildcard Team resource changes its `validationType` from `always` to `conditional`. Operations, their request and response schemas, and endpoints are identical.
