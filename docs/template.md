@@ -22,7 +22,7 @@
 
 ## 配置销毁前的钩子
 
-在 Linux 普通模板的镜像中放入脚本，例如 `/opt/hooks/prestop.sh`。沙箱销毁前，服务在实例内执行 `exec.command` 指定的命令。设置 `pre_stop` 时必须填写 `exec` 和 `command`，数组的首项是可执行文件，其余项为参数。可为钩子指定正整数秒数，省略或传 `None` 时默认 3 秒。
+准备一个 Team 可拉取的 Linux 镜像 `image`，在其中放入脚本 `/opt/hooks/prestop.sh` 并确保可用 `/bin/sh` 读取执行。用[具备模板权限的 RAM 凭据](configuration.md#配置-ram-凭据)初始化 `client`，并填写目标 `team_id`。设置 `pre_stop` 时必须填写 `exec` 和 `command`，数组的首项是可执行文件，其余项为参数。可为钩子指定正整数秒数，省略或传 `None` 时默认 3 秒。
 
 ```python
 runtime_config = {
@@ -50,7 +50,13 @@ result = client.Template.update(template_id, team_id=team_id, runtime_config=run
 print(result.template.template_id, result.api_metadata.request_id)
 ```
 
-创建或更新成功后，按模板 ID 查询构建状态，等模板就绪后启动实例。模板接口的回包没有钩子配置或执行结果。需要核实执行时，可让钩子把结果写到实例销毁后仍可访问的位置，例如已配置的外部存储。钩子执行会计入同步 [`Sandbox.kill`](sandbox.md#sandboxkill) 的等待时间。[创建钩子字段](https://help.aliyun.com/zh/agent-sandbox/api-sandbox-2026-08-20-createtemplatelifecyclehookconfig) · [更新钩子字段](https://help.aliyun.com/zh/agent-sandbox/api-sandbox-2026-08-20-publicupdatetemplatelifecyclehookconfig)
+要核实钩子执行，可以让脚本在私有外部存储写入一条能识别本次测试的记录。给脚本提供仅能写入目标位置的临时权限，避免在镜像或钩子命令中写入长期凭据。
+
+1. 用 `result.template.template_id` 调用 [`Template.get_info`](#templateget_info)，等 `result.template.status.state` 为 `"ready"`，再用该 ID 启动一台新的[测试沙箱](sandbox.md#sandboxcreate)。
+2. 确认实例能访问目标存储、测试记录还不存在，再同步调用 [`Sandbox.kill`](sandbox.md#sandboxkill)。钩子会占用删除请求的部分等待时间。
+3. 从实例外核对记录内容。模板写入的成功回执只确认配置已提交，实例的删除回执只确认删除请求的结果。测试结束后，清理此次新增的模板和存储记录。
+
+[创建钩子字段](https://help.aliyun.com/zh/agent-sandbox/api-sandbox-2026-08-20-createtemplatelifecyclehookconfig) · [更新钩子字段](https://help.aliyun.com/zh/agent-sandbox/api-sandbox-2026-08-20-publicupdatetemplatelifecyclehookconfig)
 
 ## Template
 
