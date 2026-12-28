@@ -230,10 +230,12 @@ try:
     sb = client.Sandbox.create(**creation)
     print(sb.sandbox_id, sb.result.api_metadata.request_id)
 except CloudApiError as exc:
-    print(exc.status_code, exc.code, exc.should_retry, exc.request_id)
+    print(exc.status_code, exc.error_code, exc.should_retry, exc.request_id)
     if sandbox_id := getattr(exc, "sandbox_id", None):
         print(sandbox_id)
 ```
+
+网关同时返回数值 `code` 和语义码 `error_code` 时，可分别从 `exc.code` 和 `exc.error_code` 读取。
 
 | 结果 | 如何处理 |
 | --- | --- |

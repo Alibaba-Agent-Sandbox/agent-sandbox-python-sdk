@@ -1,6 +1,6 @@
 # Preview resource restoration and Sandbox creation compatibility
 
-Status: proposed
+Status: implemented
 
 ## Problem
 

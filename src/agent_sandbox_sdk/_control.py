@@ -30,9 +30,10 @@ class CloudApiError(Exception):
     """A failed cloud operation. Service detail is available on explicit attributes."""
 
     def __init__(self, *, status_code=UNSET, code=UNSET, message="", request_id=UNSET,
-                 headers=None, details=UNSET, access_denied_detail=UNSET, cause=None, sandbox_id=UNSET):
+                 headers=None, details=UNSET, access_denied_detail=UNSET, cause=None, sandbox_id=UNSET, error_code=UNSET):
         self.status_code = status_code
         self.code = code
+        self.error_code = error_code
         self.message = message
         self.request_id = request_id
         self.headers = _public_headers(headers or {})
@@ -77,9 +78,10 @@ def _header_values(headers):
 
 def _service_error(status, headers, body, metadata):
     sandbox_id = body.get("sandboxID", body.get("sandboxId"))
+    error_code = body.get("error_code", UNSET)
     return CloudApiError(
         status_code=status,
-        code=body.get("code", body.get("Code", body.get("error_code", UNSET))),
+        code=body.get("code", body.get("Code", error_code)), error_code=error_code,
         sandbox_id=sandbox_id if isinstance(sandbox_id, str) and sandbox_id else UNSET,
         message=body.get("message") or body.get("Message") or httpx.codes.get_reason_phrase(status),
         request_id=metadata.request_id, headers=headers,

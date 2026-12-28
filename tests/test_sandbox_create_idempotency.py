@@ -129,14 +129,15 @@ def test_status_hint_and_instance_identity_are_observable_without_a_sdk_retry(ga
     headers = {"x-request-id": "gateway-response", "retry-after": "0"}
     if hint is not None:
         headers["Should-Retry"] = hint
-    body = {"error_code": code, "message": "test error"}
+    body = {"code": status, "error_code": code, "message": "test error"}
     if sid is not None:
         body["sandboxID"] = sid
     gateway.replies.append(httpx.Response(status, json=body, headers=headers))
     with pytest.raises(CloudApiError) as failure:
         gateway.create(idempotency_key=value)
     error = failure.value
-    assert (error.status_code, error.code, error.request_id) == (status, code, "gateway-response")
+    assert (error.status_code, error.code, error.request_id) == (status, status, "gateway-response")
+    assert error.error_code == code
     assert error.should_retry is (None if hint is None else hint == "true")
     assert getattr(error, "sandbox_id", UNSET) == (UNSET if sid is None else sid)
     assert len(gateway.requests) == 1 and gateway.requests[0].headers["Idempotency-Key"] == value
