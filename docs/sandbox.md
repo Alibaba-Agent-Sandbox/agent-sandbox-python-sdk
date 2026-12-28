@@ -268,7 +268,7 @@ while pages.has_next:
 
 #### 创建请求的幂等重试
 
-[安装当前源码](../README.md#安装当前源码)后，`Sandbox.create` 和 `AsyncSandbox.create` 可用 `idempotency_key` 参数发送 `Idempotency-Key` 请求头。以下步骤仅用于已开启幂等的网关。让应用依赖重试前，先在目标地域和 Team 的隔离环境确认同键同参返回相同实例 ID。
+[安装 SDK](../README.md#从源码安装)后，`Sandbox.create` 和 `AsyncSandbox.create` 可用 `idempotency_key` 参数发送 `Idempotency-Key` 请求头。以下步骤仅用于已开启幂等的网关。让应用依赖重试前，先在目标地域和 Team 的隔离环境确认同键同参返回相同实例 ID。
 
 **首次创建前，准备并保存一次请求。** 从快速开始取得 `template_id` 和 `team_id`。此段也为本次测试准备任务标识。使用实际模板 ID，并省略 `cpu` 和 `memory_size`，方便跨进程复用同一请求。将下列 `creation` 连同首次请求时间、地域和网关地址保存到业务任务中。
 

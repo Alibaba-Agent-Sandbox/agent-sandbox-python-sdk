@@ -2,20 +2,20 @@
 
 用 Python 在沙箱里运行 Python，计算 10、20 和 12 的总和。已有就绪模板时，直接用[示例一](#用已有模板启动沙箱)。需要从自己的镜像创建模板时，使用[示例二](#从镜像创建临时模板并启动沙箱)。两段程序各自完整，包含释放新实例的步骤。运行会消耗云资源。
 
-Python 需要 3.10 或更新版本。已安装[当前源码](../README.md#安装当前源码)时，可直接跳到[凭据配置](#选择地域team-和凭据)。如果要使用发布标签，在独立虚拟环境运行以下 Bash 命令。
+Python 需要 3.10 或更新版本。已[安装 SDK](../README.md#从源码安装)时，可直接跳到[凭据配置](#选择地域team-和凭据)。如果要使用发布标签，在独立虚拟环境运行以下 Bash 命令。
 
 ```bash
 python3 -m venv .venv
 source .venv/bin/activate
-python -m pip install "git+https://github.com/Alibaba-Agent-Sandbox/agent-sandbox-python-sdk.git@v0.0.1-preview.1"
+python -m pip install "git+https://github.com/Alibaba-Agent-Sandbox/agent-sandbox-python-sdk.git@v0.0.1-preview.2"
 python -c "from importlib.metadata import version; print(version('agent-sandbox-python-sdk'))"
 ```
 
-安装 Git 标签 `v0.0.1-preview.1` 后，Python 包版本显示为 `0.0.1rc1`。仅安装 SDK 即可把本页程序保存到任意工作目录运行，不依赖 CLI 或仓库内部模块。第一个示例用异步调用，第二个用同步调用。需要升级已有安装时，见[安装指南](../README.md#从源码安装)。
+安装 Git 标签 `v0.0.1-preview.2` 后，Python 包版本显示为 `0.0.1rc2`。仅安装 SDK 即可把本页程序保存到任意工作目录运行，不依赖 CLI 或仓库内部模块。第一个示例用异步调用，第二个用同步调用。需要升级已有安装时，见[安装指南](../README.md#从源码安装)。
 
 ## 选择地域、Team 和凭据
 
-在 [Agent Sandbox 控制台](https://console.aliyun.com/sandbox)选择极速版、地域和 Team，复制 **Team ID**。已安装[当前源码](../README.md#安装当前源码)时，也可[用 SDK 查询 Team](team.md#查询云资源)。以下示例使用 Bash，环境变量由示例程序读取。换地域时请同时更换端点、Team 和模板。
+在 [Agent Sandbox 控制台](https://console.aliyun.com/sandbox)选择极速版、地域和 Team，复制 **Team ID**。已[安装 SDK](../README.md#从源码安装)时，也可[用 SDK 查询 Team](team.md#查询云资源)。以下示例使用 Bash，环境变量由示例程序读取。换地域时请同时更换端点、Team 和模板。
 
 ```bash
 export SANDBOX_ENDPOINT=sandbox.cn-hangzhou.aliyuncs.com
