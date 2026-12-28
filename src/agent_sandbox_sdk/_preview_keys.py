@@ -123,7 +123,6 @@ class PreviewTeamKeys:
 
     def _options(self, *, path=None, query=None, request_timeout=None):
         timeout, headers = self._client._options(request_timeout, None)
-        headers.pop("idempotency-key", None)
         return dict(path=path or {}, query=query or {}, body=UNSET, headers=headers, request_timeout=timeout)
 
     def _read(self, action, **kwargs):

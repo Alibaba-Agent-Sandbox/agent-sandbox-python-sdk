@@ -217,8 +217,12 @@ class ApiClient:
     def _decorate(self, request, client, timeout):
         # A supplied client may already carry E2B, proxy or other authentication.
         # The SDK signs and authenticates this exact request for the selected endpoint.
+        sandbox_create = (
+            request.method == "POST" and request.url.path == "/sandboxes" and "x-acs-action" not in request.headers
+        )
         for key, value in client.headers.items():
             if (key not in request.headers and key not in _RESERVED_HEADERS
+                    and (key != "idempotency-key" or sandbox_create)
                     and not key.startswith(("x-acs-signature-", "x-acs-content-"))
                     and ("x-acs-action" in request.headers or not key.startswith(("x-acs-", "e2b-")))):
                 request.headers.update(_headers({key: value}))

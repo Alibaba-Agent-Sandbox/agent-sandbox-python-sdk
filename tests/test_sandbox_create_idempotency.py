@@ -7,7 +7,10 @@ from types import SimpleNamespace
 import httpx
 import pytest
 
-from agent_sandbox_sdk import AgentSandbox, CloudApiError, UNSET
+from alibabacloud_credentials.client import Client as CredentialClient
+from alibabacloud_credentials.models import Config
+
+from agent_sandbox_sdk import AgentSandbox, ApiClient, CloudApiError, ConnectionConfig, UNSET
 from agent_sandbox_sdk import _preview_control
 
 
@@ -146,3 +149,46 @@ def test_read_timeout_leaves_any_retry_to_the_caller(gateway):
     assert isinstance(failure.value.cause, httpx.ReadTimeout)
     assert failure.value.should_retry is None
     assert len(gateway.requests) == 1
+
+
+@pytest.mark.parametrize("asynchronous", [False, True], ids=("sync", "async"))
+@pytest.mark.parametrize("source", ["call", "api_client"])
+def test_legacy_creation_header_stays_off_followup_gateway_and_pop_reads(asynchronous, source):
+    requests = []
+
+    def route(request):
+        requests.append(request)
+        if request.method == "POST":
+            return httpx.Response(201, json=CONNECTION)
+        if request.headers.get("x-acs-action") == "GetTeam":
+            return httpx.Response(200, json={"team": {"teamID": TEAM_ID}})
+        return httpx.Response(200, json={**CONNECTION, "state": "running"})
+
+    endpoint = f"https://api.{DOMAIN}"
+    headers = {"Idempotency-Key": KEY}
+    transport = httpx.MockTransport(route)
+    api = ApiClient(ConnectionConfig(api_url=endpoint), transport=transport,
+                    headers=headers if source == "api_client" else None)
+    credential = CredentialClient(Config(type="sts", access_key_id="test-id",
+                                         access_key_secret="test-signing-key", security_token="test-session"))
+    client = AgentSandbox(endpoint=endpoint, sandbox_endpoint=endpoint, api_client=api, credential=credential,
+                          api_key="fixture-key", api_key_team_id=TEAM_ID)
+    options = {"api_headers": headers} if source == "call" else {}
+    if asynchronous:
+        async def exercise():
+            sb = await client.AsyncSandbox.create("actual-template", team_id=TEAM_ID, **options)
+            assert (await sb.get_info()).sandbox_id == sb.sandbox_id
+            assert (await client.AsyncTeam.get_info(TEAM_ID, **options)).team.team_id == TEAM_ID
+            await api.aclose()
+
+        asyncio.run(exercise())
+    else:
+        sb = client.Sandbox.create("actual-template", team_id=TEAM_ID, **options)
+        assert sb.get_info().sandbox_id == sb.sandbox_id
+        assert client.Team.get_info(TEAM_ID, **options).team.team_id == TEAM_ID
+        api.close()
+    assert len(requests) == 3
+    assert requests[0].headers.get_list("Idempotency-Key") == [KEY]
+    assert requests[1].url.path == "/sandboxes/instance-id"
+    assert requests[2].headers["x-acs-action"] == "GetTeam"
+    assert all("idempotency-key" not in request.headers for request in requests[1:])

@@ -332,6 +332,8 @@ class CurrentSandboxApi:
         builder = resources.request if action in resources.GATEWAY_OPERATIONS else _request
         method, path, query, body = builder(action, options["path"], options["query"], options["body"])
         headers = _headers({**options["headers"], **options.get("header", {})})
+        if action != "CreateSandbox":
+            headers.pop("idempotency-key", None)
         if any(k.startswith(("x-acs-", "e2b-")) for k in headers):
             raise ValueError("POP and E2B credential or routing headers cannot be set on current Sandbox calls")
         timeout = _client_timeout(options["request_timeout"])

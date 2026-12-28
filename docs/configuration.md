@@ -393,7 +393,17 @@ print(sb.is_running(), sb.get_host(8080))
 
 依次检查 Team 网关域名和实例端口域名的解析结果。网关域名应指向管控终端节点。实例端口域名应指向平台的 `100.x.x.x` 地址或已配置的数据终端节点。若网络依赖系统代理，请确认私网域名绕过代理。在应用中，`proxy=""` 可让 SDK 直连。使用受限 Team Key 时，核对它允许的来源 VPC。envd 自动使用实例令牌，受保护的业务 HTTP 端口仍需提供 `e2b-traffic-access-token`。
 
-公网客户端可继续使用公网配置。需要让沙箱服务仅接受指定 VPC 请求时，按平台说明配置模板的入站 VPC 与公网访问策略。同一应用需要访问私网实例端口时，建议将 Team 网关和实例端口配置到同一条私网接入路径。显式数据地址只影响 envd 或文件，业务和 MCP 地址仍按网关及回执确定。[关闭沙箱公网访问](https://help.aliyun.com/zh/agent-sandbox/restrict-sandbox-access-to-bound-vpcs)
+### 公网管理 API 与私网实例数据
+
+只为模板限制入站来源 VPC、Team Key 未绑定来源 VPC 时，可以继续使用公网 Team 网关。请从模板绑定的 VPC 内运行客户端。创建或连接取得 `sb` 后，按目标地域指定实例的私网地址。`region` 填沙箱所在地域的地域 ID。这个设置同时用于 envd 和文件直连。
+
+```python
+private_domain = f"{region}-vpc.sandbox.aliyuncs.com"
+sb = sb.with_options(sandbox_url=f"https://49983-{sb.sandbox_id}.{private_domain}")
+business_url = f"https://8080-{sb.sandbox_id}.{private_domain}"
+```
+
+此配置下，业务端口使用示例里的私网 URL，MCP 服务可使用相同后缀和对应的服务端口。SDK 的 `get_host` 和 `get_mcp_url` 仍按公网网关及原回执生成。需要 SDK 自动生成完整私网地址或 Team Key 也绑定了来源 VPC 时，使用上面的 PrivateLink 管控入口。[关闭沙箱公网访问](https://help.aliyun.com/zh/agent-sandbox/restrict-sandbox-access-to-bound-vpcs)
 
 ## 使用出口 VPC
 

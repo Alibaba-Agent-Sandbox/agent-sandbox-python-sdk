@@ -221,6 +221,7 @@ class Transport:
         encoded_query = urlencode(query_params, quote_via=quote, safe="~").encode("ascii")
         url = self._endpoint.copy_with(raw_path=pathname.encode("ascii") + (b"?" + encoded_query if query_params else b""))
         outgoing = _headers(headers)
+        outgoing.pop("idempotency-key", None)
         outgoing.update({"x-acs-action": operation_id, "x-acs-version": _API_VERSION})
         content = None
         if body is not UNSET:

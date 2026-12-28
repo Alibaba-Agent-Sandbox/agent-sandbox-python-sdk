@@ -1,6 +1,6 @@
 # 查询和管理团队
 
-查询团队可取得 Team ID。创建实例、查询模板和管理 Team API Key 时，都要指定资源所属的团队。管理团队需要所选地域的 RAM 权限。[凭据与权限](configuration.md) · [管理 Team API Key](api-key.md)
+查询团队可取得 Team ID。创建实例和按团队查询模板时可使用该 ID。管理 API Key 时可用它明确限定所属团队。管理团队需要所选地域的 RAM 权限。[凭据与权限](configuration.md) · [管理 Team API Key](api-key.md)
 
 [初始化客户端](preview-methods.md#如何调用资源方法) · [读取请求 ID](preview-methods.md#读取请求-id-和公共响应信息)
 
