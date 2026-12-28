@@ -30,21 +30,39 @@ def gateway_endpoint(pop, sandbox_endpoint, domain):
     return None
 
 
+def _official_pop_region(url):
+    if url.scheme != "https" or url.port is not None:
+        return None
+    match = re.fullmatch(r"sandbox(?:-vpc)?\.([a-z0-9-]+)\.aliyuncs\.com", url.host)
+    return (match[1].removesuffix("-vpc") or None) if match else None
+
+
+def _official_gateway_region(url, *, private_only=False):
+    if url is None or url.scheme != "https" or url.port is not None:
+        return None
+    match = re.fullmatch(r"api\.([a-z0-9-]+?)(-vpc)?\.(?:sandbox|e2b\.fc)\.aliyuncs\.com", url.host)
+    return match[1] if match and (not private_only or match[2]) else None
+
+
 def scoped_client(client, values, defaults=None):
     old_pop = client._transport._endpoint
     new_pop = old_pop if values["api_url"] is None else _endpoint_url(values["api_url"])
     current = client._current_sandboxes
     old_gateway, old_key, old_team = current.endpoint, current._key, current._team_id
     same_pop = _origin(new_pop) == _origin(old_pop)
+    region = _official_pop_region(new_pop)
+    same_region = region is not None and region == _official_pop_region(old_pop)
     explicit_gateway = values["sandbox_endpoint"] is not None or values["domain"] is not None
-    gateway = (old_gateway if same_pop and not explicit_gateway else
+    keep_gateway = same_pop or (same_region and region == _official_gateway_region(old_gateway, private_only=True))
+    gateway = (old_gateway if keep_gateway and not explicit_gateway else
                gateway_endpoint(new_pop, values["sandbox_endpoint"], values["domain"]))
     key, team = values["api_key"], values["api_key_team_id"]
     explicit_ram = values["credential"] is not None
     if not same_pop and not explicit_ram and (key is None or team is None):
         raise ValueError("supply a credential or a Team API key and Team ID for the new POP origin")
     same_gateway = _origin(old_gateway) == _origin(gateway)
-    if explicit_gateway and not same_gateway and (key is None or team is None):
+    ram_for_local_gateway = explicit_ram and same_region and region == _official_gateway_region(gateway)
+    if explicit_gateway and not same_gateway and not ram_for_local_gateway and (key is None or team is None):
         raise ValueError("supply a Team API key and Team ID for the new Sandbox gateway")
     explicit_key = key is not None
     if key is None and team is None and same_gateway and not explicit_ram:

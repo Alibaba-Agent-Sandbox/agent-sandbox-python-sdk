@@ -207,7 +207,7 @@ print({"sandbox_id": sb.sandbox_id, "template_id": sb.result.sandbox.template_id
 
 #### 创建请求的幂等重试
 
-`Sandbox.create` 和 `AsyncSandbox.create` 可以为一次逻辑创建指定 `idempotency_key`。接入前请确认目标地域的创建入口已启用幂等，并用原键原参验证能取回同一个实例 ID。旧网关可能忽略该头，单次 HTTP 201 只说明本次创建成功。仅 CreateSession 模式支持带键创建，Invoke 模式返回 HTTP 400。未提供键时，创建流程照常。SDK 使用 `POST /sandboxes`。直接调用兼容接口的客户端若首次通过 `POST /v2/sandboxes` 创建，应继续使用同一路径。
+`Sandbox.create` 和 `AsyncSandbox.create` 可以为一次逻辑创建指定 `idempotency_key`。接入前请确认目标地域的创建入口已启用幂等，并用原键原参验证能取回同一个实例 ID。旧网关可能忽略该头，单次 HTTP 201 只说明本次创建成功。仅 CreateSession 模式支持带键创建，Invoke 模式返回 HTTP 400。未提供键时，创建流程照常。SDK 使用 `POST /sandboxes`。直接调用 `POST /v2/sandboxes` 的客户端也应沿用原路径。同一 Team 的两个入口共用键，切换路径会触发冲突。每次重试仍需通过网关的鉴权和参数校验。
 
 为每次逻辑创建生成一个新键，例如 `str(uuid4())`，并在首次请求前保存键、首次请求时间、目标地域、Team、资源组、网关地址和创建参数。重试使用原键、原路径和原参数。需要跨进程或稍后重试时，首次调用就用 `template_id` 指定所需规格的实际模板 ID，并省略 `cpu` 和 `memory_size`。这样每次提交都使用保存的模板 ID。带键使用普通 `template_name` 时，SDK 需通过 RAM 读取并解析该名称。查询失败或找不到匹配项会在提交创建前报错。使用 PrivateLink 时，重试沿用[同一个私网网关](configuration.md#通过-privatelink-从-vpc-访问实例)。键只在创建调用上设置。若沿用通用 HTTP 头，请用该次调用的 `api_headers`。键从首次认领起有效 24 小时，重试不会延长有效期。超期后再用原键可能触发新的计费创建。
 
@@ -248,7 +248,7 @@ except CloudApiError as exc:
 
 SDK 每次调用只提交一次创建写请求。限制应用的重试次数和总时长。剩余有效期不足以运行新一轮时，网关可能原样返回上一次错误及 `Should-Retry: true`。请在有效期前停止重试。网关等待结果的窗口默认约 100 秒，实际取决于服务配置。SDK 的 `request_timeout` 约束 HTTP 等待，创建参数 `timeout` 约束实例寿命。
 
-保持与首次请求完全相同的创建参数。网关将 `metadata`、`env_vars` 和 `network` 的省略和显式 `None` 视为等价。改成空对象、调整数组或查询串顺序、把省略的实例时限改为显式值，都可能触发冲突。若网关未能保存回执，或回执超过存储上限，后续可能只能得到 409 或 422。先核对原资源，再决定是否发起新的逻辑创建。排查时尽量使用请求 ID、实例 ID 和任务标识，避免把含实例令牌的完整响应放进日志或工单。
+保持与首次请求完全相同的创建参数。网关将 `metadata`、`env_vars` 和 `network` 的省略和显式 `None` 视为等价。改成空对象、调整数组或查询串顺序、把省略的实例时限改为显式值，都可能触发冲突。若网关未能保存回执，或完整回执超过 2 MiB，后续可能只能得到 409 或 422。先核对原资源，再决定是否发起新的逻辑创建。排查时尽量使用请求 ID、实例 ID 和任务标识，避免把含实例令牌的完整响应放进日志或工单。
 
 ### `Sandbox.list`
 
@@ -1140,7 +1140,7 @@ samples = sb.get_metrics(start=now - timedelta(minutes=20), end=now)
 print(any(point.cpu_count > 0 and point.mem_total > 0 for point in samples))
 ```
 
-杭州已有采样的实例实际输出为 `True`。查询已终止实例可用 `client.Sandbox.get_metrics(sandbox_id, start=..., end=...)`，异步入口为 `client.AsyncSandbox.get_metrics`。此操作使用实例所在地域的 Team API Key。可以显式传 `api_key` 或为该地域设置 `E2B_API_KEY`。实例句柄可用创建、连接时指定的 Team ID 或已有回执中的 Team ID，通过 RAM 只读查询唯一有效且可读取的 Key，需 `sandbox:ListApiKeys` 和 `sandbox:DescribeApiKey`。单凭实例 ID 查询时需已有 Key。两种入口均从 Team 网关读取指标，无需连接 envd。
+杭州已有采样的实例实际输出为 `True`。查询已终止实例可用 `client.Sandbox.get_metrics(sandbox_id, start=..., end=...)`，异步入口为 `client.AsyncSandbox.get_metrics`。此操作使用实例所在地域的 Team API Key。可在客户端配置 Key 或在本次调用显式传入 `api_key`。实例句柄也可用创建、连接时指定的 Team ID 或已有回执中的 Team ID，通过 RAM 只读查询唯一有效且可读取的 Key，需 `sandbox:ListApiKeys` 和 `sandbox:DescribeApiKey`。按 ID 查询时，进程中的 `E2B_API_KEY` 只在显式设置的 `E2B_API_URL` 或 `E2B_DOMAIN` 与已选网关匹配时才会被采用。两种入口均从 Team 网关读取指标，无需连接 envd。[指标网关和客户端配置](client-options.md#自定义-http-客户端)
 
 指标请求失败时，可以继续捕获 E2B 的 `SandboxException`，404 对应 `SandboxNotFoundException`。从异常的 `status_code`、`request_id`、`message` 和 `headers` 可读取 HTTP 状态、这次请求的 ID、服务消息和公开响应头。按 `header_values["响应头小写名"]` 可读取同名响应头的所有原始值。`code` 是业务码的文本，`raw_code` 保留服务返回的原类型，`details` 和 `access_denied_detail` 保留服务提供的错误详情。未提供的业务码和详情为 `UNSET`。
 

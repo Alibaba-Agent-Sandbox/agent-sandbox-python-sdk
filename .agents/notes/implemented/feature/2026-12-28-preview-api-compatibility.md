@@ -8,7 +8,7 @@ Preview.1 removed public management APIs still needed by callers. The hosted reg
 
 ## Decision
 
-Restore the 17 management controls removed for preview.1. Keep TemplateCache and WarmPool outside the SDK. Track the current public regional catalog as one source snapshot in Git. Map the newly documented pre-stop hook on regional template writes. Expose the gateway idempotency key as a single-call Sandbox creation header. Resolve an effective private data route from the official configured gateway and validated receipt.
+Restore the 17 management controls removed for preview.1. Keep TemplateCache and WarmPool outside the SDK. Track the current public regional catalog as one source snapshot in Git. Map the newly documented pre-stop hook on regional template writes. Expose the gateway idempotency key as a single-call Sandbox creation header. Resolve effective private data routes from the official configured gateway and validated receipt. Preserve the chosen private Team gateway when changing only the same-region POP address. Bound instance metrics use the instance's Team context.
 
 ## API Design
 
