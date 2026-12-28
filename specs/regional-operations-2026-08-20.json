@@ -1,6 +1,6 @@
 {
   "version": "2026-08-20",
-  "catalogSha256": "05c4729f35ee69d95998fd57f76eefa947ca2cd353f11bcdb38c8f9841b7ef0f",
+  "catalogSha256": "d7c5b8cfbf8dbfb7f8d75b923932a6b7b04a67ab1d7f5010d0ee47540586535c",
   "paths": {
     "/pop/2026-08-20/custom-domains": {
       "get": {
