@@ -107,6 +107,54 @@ def test_api_key_list_rejects_wrong_team(session):
     assert wire.calls[0][2] == {"teamID": "ours"}
 
 
+@pytest.mark.parametrize("action", ["create", "list", "get_info"])
+@pytest.mark.parametrize("scope", [{}, {"teamID": None}, {"teamID": "other"}], ids=["missing", "null", "foreign"])
+def test_api_key_scoped_receipt_requires_confirmed_team(session, action, scope):
+    record = {"apiKeyID": "key", "apiKeyValue": "synthetic-secret", **scope}
+    payload = {"apiKey": record}
+    if action == "list":
+        payload = {
+            "apiKeys": [{"apiKeyID": "verified-key", "teamID": "ours"}, record],
+            "pageNumber": 1, "pageSize": 2, "total": 2,
+        }
+    keys, wire = session("ApiKey", response(payload))
+    with pytest.raises(CloudResponseContractError) as caught:
+        if action == "list":
+            run(keys.list(team_id="ours").next_items())
+        elif action == "get_info":
+            run(keys.get_info("key", team_id="ours"))
+        else:
+            run(keys.create(team_id="ours", name="owned-key-name"))
+    assert caught.value.field_path.endswith(".teamID")
+    assert caught.value.request_id == "request"
+    assert "synthetic-secret" not in str(caught.value)
+    if action == "create":
+        assert wire.calls == [("CreateApiKey", {}, {}, {"teamID": "ours", "apiKeyName": "owned-key-name"})]
+    elif action == "list":
+        assert wire.calls == [("ListApiKeys", {}, {"teamID": "ours"}, UNSET)]
+    else:
+        assert wire.calls == [("DescribeApiKey", {"apiKeyID": "key"}, {}, UNSET)]
+
+
+def test_api_key_signed_by_id_without_team_accepts_sparse_receipt(session):
+    keys, wire = session("ApiKey", response({"apiKey": {"apiKeyID": "key", "apiKeyValue": "synthetic-value"}}))
+    result = run(keys.get_info("key"))
+    assert result.api_key.team_id is UNSET
+    assert result.api_key.api_key_value == "synthetic-value"
+    assert wire.calls == [("DescribeApiKey", {"apiKeyID": "key"}, {}, UNSET)]
+
+
+@pytest.mark.parametrize("operation, action", [("update", "UpdateApiKey"), ("reset", "ResetApiKey")])
+def test_api_key_scoped_mutation_accepts_sparse_receipt_after_verified_team(session, operation, action):
+    checked = response({"apiKey": {"teamID": "ours", "apiKeyID": "key"}})
+    changed = response({"apiKey": {"apiKeyID": "key"}})
+    keys, wire = session("ApiKey", checked, changed)
+    result = run(getattr(keys, operation)("key", team_id="ours"))
+    assert result.api_key.api_key_id == "key"
+    assert result.api_key.team_id is UNSET
+    assert [call[0] for call in wire.calls] == ["DescribeApiKey", action]
+
+
 def test_quota_memory_conversion_keeps_unlimited_distinct(session):
     quota, wire = session("Quota", response({"quota": {"tagValue": "t"}}), response({"quota": {"tagValue": "t"}}))
     with pytest.raises(PreviewUnsupportedError, match="unlimited"):
@@ -748,14 +796,11 @@ def test_missing_storage_endpoint_can_be_submitted(session):
 
 @pytest.mark.parametrize("operation", ["update", "reset", "delete"])
 def test_key_mutation_honors_requested_team_when_preread_omits_scope(session, operation):
-    # A by-ID read remains valid even if this service omits the owning Team.
-    keys, wire = session("ApiKey", response({"apiKey": {"apiKeyID": "key"}}),
-                         (200, {"x-acs-request-id": "lookup-only"}, {"apiKey": {"apiKeyID": "key"}}))
-    assert run(keys.get_info("key", team_id="team")).api_key.team_id is UNSET
+    keys, wire = session("ApiKey", (200, {"x-acs-request-id": "lookup-only"}, {"apiKey": {"apiKeyID": "key"}}))
     with pytest.raises(CloudResponseContractError) as failure:
         run(getattr(keys, operation)("key", team_id="team", **({"name": "next"} if operation == "update" else {})))
     assert failure.value.field_path == "$.apiKey.teamID" and failure.value.request_id == "lookup-only"
-    assert [action for action, *_ in wire.calls] == ["DescribeApiKey", "DescribeApiKey"]
+    assert wire.calls == [("DescribeApiKey", {"apiKeyID": "key"}, {}, UNSET)]
 
 
 def test_snapshot_names_and_paginator_arguments(session):

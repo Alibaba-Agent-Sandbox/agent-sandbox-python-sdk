@@ -26,6 +26,15 @@ _ACTIONS = {
 }
 
 
+def _owned_create_identity(data, team_id, requested_id):
+    sandbox_id = data.get("sandboxID", data.get("sandboxId"))
+    if not isinstance(sandbox_id, str) or not sandbox_id or requested_id not in (None, sandbox_id):
+        return UNSET
+    if any(data.get(key) not in (None, team_id) for key in ("teamID", "teamId")):
+        return UNSET
+    return sandbox_id
+
+
 def _sandbox_fields(data, meta, *, expected_id, team, connection=False, require_envd_auth=True):
     """Translate fields from this receipt. Team routing and method arguments are separate."""
     if not isinstance(data, dict):
@@ -331,9 +340,12 @@ class CurrentSandboxApi:
             raise ValueError("team_id differs from the configured api_key_team_id")
         builder = resources.request if action in resources.GATEWAY_OPERATIONS else _request
         method, path, query, body = builder(action, options["path"], options["query"], options["body"])
-        headers = _headers({**options["headers"], **options.get("header", {})})
-        if action != "CreateSandbox":
-            headers.pop("idempotency-key", None)
+        headers = _headers(options["headers"])
+        if options.get("header"):
+            key = options["header"]["Idempotency-Key"]
+            if not _header_text(key):
+                raise ValueError("idempotency_key must be a nonempty ASCII HTTP header value")
+            headers["Idempotency-Key"] = key
         if any(k.startswith(("x-acs-", "e2b-")) for k in headers):
             raise ValueError("POP and E2B credential or routing headers cannot be set on current Sandbox calls")
         timeout = _client_timeout(options["request_timeout"])
@@ -391,13 +403,15 @@ class CurrentSandboxApi:
             return status == 403
         if not 200 <= status < 300:
             error = payload if isinstance(payload, dict) else {}
-            raise _service_error(status, headers, error, meta)
+            sandbox_id = UNSET
+            if action == "CreateSandbox":
+                sandbox_id = _owned_create_identity(error, path["teamId"], options["body"].get("sandboxId"))
+            raise _service_error(status, headers, error, meta, sandbox_id=sandbox_id)
         if action in resources.GATEWAY_OPERATIONS:
             return resources.result(action, status, headers, payload, meta)
         if action in ("CreateSandbox", "ConnectSandbox"):
             if status not in (200, 201):
                 raise CloudResponseContractError("$.status", meta)
-            sid = payload.get("sandboxID") if isinstance(payload, dict) else None
             try:
                 requested_id = (options["body"].get("sandboxId") or None) if action == "CreateSandbox" else path["sandboxId"]
                 requested_secure = active().require_envd_auth
@@ -427,13 +441,12 @@ class CurrentSandboxApi:
                 if isinstance(cause, _RouteConflict):
                     error.message = str(cause)
                     error.args = (error.message,)
-                if (action == "CreateSandbox" and isinstance(sid, str) and sid
-                        and requested_id in (None, sid)
-                        and all(payload.get(key) in (None, path["teamId"]) for key in ("teamID", "teamId"))):
-                    # Never identify another Team's resource as a cleanup candidate.
-                    error.sandbox_id = sid
-                    if isinstance(payload.get("templateID"), str):
-                        error.template_id = payload["templateID"]
+                if action == "CreateSandbox" and isinstance(payload, dict):
+                    sandbox_id = _owned_create_identity(payload, path["teamId"], requested_id)
+                    if sandbox_id is not UNSET:
+                        error.sandbox_id = sandbox_id
+                        if isinstance(payload.get("templateID"), str):
+                            error.template_id = payload["templateID"]
                 raise error from None
         if action == "AllocateSandboxL4Endpoint":
             if status != 200:

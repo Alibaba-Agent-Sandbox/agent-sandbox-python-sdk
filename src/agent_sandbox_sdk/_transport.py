@@ -31,7 +31,7 @@ _DEFAULT_TIMEOUT = httpx.Timeout(10.0, connect=5.0)
 _HEADER_NAME = re.compile(r"[!#$%&'*+.^_`|~0-9A-Za-z-]+")
 _RESERVED_HEADERS = {
     "authorization", "proxy-authorization", "host", "cookie", "content-type",
-    "content-length", "transfer-encoding", "connection", "x-api-key",
+    "content-length", "transfer-encoding", "connection", "x-api-key", "idempotency-key",
     "x-access-token", "e2b-traffic-access-token", "e2b-sandbox-id", "e2b-sandbox-port", "x-acs-action", "x-acs-version",
     "x-acs-date", "x-acs-security-token", "x-acs-accesskey-id", "x-acs-bearer-token",
     "x-acs-credentials-provider", "x-acs-zero-trust-idtoken", "x-acs-ram-auth-context",
@@ -221,7 +221,6 @@ class Transport:
         encoded_query = urlencode(query_params, quote_via=quote, safe="~").encode("ascii")
         url = self._endpoint.copy_with(raw_path=pathname.encode("ascii") + (b"?" + encoded_query if query_params else b""))
         outgoing = _headers(headers)
-        outgoing.pop("idempotency-key", None)
         outgoing.update({"x-acs-action": operation_id, "x-acs-version": _API_VERSION})
         content = None
         if body is not UNSET:

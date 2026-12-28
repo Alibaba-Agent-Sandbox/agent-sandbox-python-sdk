@@ -12,9 +12,9 @@ Restore the 17 management controls removed for preview.1. Keep TemplateCache and
 
 ## API Design
 
-Team, ApiKey, Quota, ResourceGroup and Metrics regain their previous signed POP signatures. Automatic Team key lookup remains read-only. Template create and update accept `runtime_config.lifecycle_hook_config.pre_stop`, forwarding `exec.command` and `timeout_seconds` to the regional service. The [regional source snapshot](../../../../specs/sandbox-api.json) is a build and audit input.
+Team, ApiKey, Quota, ResourceGroup and Metrics regain their previous signed POP signatures. Automatic Team key lookup remains read-only. Explicit Team-scoped key creation and reads require a matching Team in the response before returning credential data. Template create and update accept `runtime_config.lifecycle_hook_config.pre_stop`, forwarding `exec.command` and `timeout_seconds` to the regional service. The [regional source snapshot](../../../../specs/sandbox-api.json) is a build and audit input.
 
-Sandbox creation takes an optional `idempotency_key`. It also accepts explicit null for `metadata`, `env_vars` and `network` on both keyed and keyless calls. Existing creation results retain the reported domain. The [creation retry design](../../../design/Preview同步创建幂等.md) and [PrivateLink routing design](../../../design/Preview私网接入与实例域名.md) describe the respective contracts.
+Sandbox creation takes an optional `idempotency_key` scoped to the call. The SDK rejects a reusable default idempotency header and avoids fallback to a raw template name after a failed keyed lookup. It also accepts explicit null for `metadata`, `env_vars` and `network` on both keyed and keyless calls. Existing creation results retain the reported domain. The [creation retry design](../../../design/Preview同步创建幂等.md) and [PrivateLink routing design](../../../design/Preview私网接入与实例域名.md) describe the respective contracts.
 
 ## Alternatives considered
 

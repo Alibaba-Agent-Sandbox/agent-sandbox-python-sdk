@@ -403,7 +403,9 @@ sb = sb.with_options(sandbox_url=f"https://49983-{sb.sandbox_id}.{private_domain
 business_url = f"https://8080-{sb.sandbox_id}.{private_domain}"
 ```
 
-此配置下，业务端口使用示例里的私网 URL，MCP 服务可使用相同后缀和对应的服务端口。SDK 的 `get_host` 和 `get_mcp_url` 仍按公网网关及原回执生成。需要 SDK 自动生成完整私网地址或 Team Key 也绑定了来源 VPC 时，使用上面的 PrivateLink 管控入口。[关闭沙箱公网访问](https://help.aliyun.com/zh/agent-sandbox/restrict-sandbox-access-to-bound-vpcs)
+重连已有实例时，也可以用 `Sandbox.connect(..., envd_url=...)` 指定该实例在标准 HTTPS 端口上的官方私网 49983 地址。此时同地域的自动公网文件直连地址会换成该私网地址。如果另外指定了 `envd_direct_url`，文件链接沿用指定值。公网管理网关返回同地域的官方私网域名时，SDK 可直接使用该回执生成私网地址。
+
+此配置下，业务端口使用示例里的私网 URL，MCP 服务可使用相同后缀和对应的服务端口。SDK 的 `get_host` 和 `get_mcp_url` 仍按网关及原回执生成。若需要 SDK 对同地域公网回执自动生成私网地址，或 Team Key 也绑定了来源 VPC，使用上面的 PrivateLink 管控入口。[关闭沙箱公网访问](https://help.aliyun.com/zh/agent-sandbox/restrict-sandbox-access-to-bound-vpcs)
 
 ## 使用出口 VPC
 

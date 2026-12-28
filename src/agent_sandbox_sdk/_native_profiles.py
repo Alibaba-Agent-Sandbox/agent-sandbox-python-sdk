@@ -489,15 +489,18 @@ async def _sandbox(ctx, action, options):
         return await ctx.native(action, options)
     ctx.client._current_sandboxes._prepare(action, options)
     if "templateName" in body:
+        # Falling back from a resolved physical ID to the raw name would change
+        # the gateway's fingerprint for a repeat of the same keyed request.
+        allow_name_fallback = "size" not in options and "Idempotency-Key" not in options.get("header", {})
         try:
             source = await _find_template(ctx, body["templateName"], selecting_size="size" in options)
         except (CloudApiError, _CredentialLookupFailed, _MissingSigningCredential) as exc:
             denied = isinstance(exc, (_CredentialLookupFailed, _MissingSigningCredential)) or exc.status_code in (401, 403)
-            if "size" not in options and denied:
+            if allow_name_fallback and denied:
                 return await ctx.native(action, options)
             raise
         if source is None:
-            if "size" not in options:
+            if allow_name_fallback:
                 return await ctx.native(action, options)
             raise ValueError("template_name must match exactly one template in the specified Team")
         if "size" not in options and _marked(source) is None:

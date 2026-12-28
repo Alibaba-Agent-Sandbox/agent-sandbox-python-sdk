@@ -76,7 +76,10 @@ class ApiClient:
         initial_headers = {**default_headers, **config.headers, **(headers or {})}
         if config.api_key:
             initial_headers["X-API-Key"] = config.api_key
-        settings = dict(base_url=config.api_url, headers=httpx.Headers(initial_headers),
+        initial_headers = httpx.Headers(initial_headers)
+        if "idempotency-key" in initial_headers:
+            raise ValueError("set idempotency_key on each Sandbox.create call")
+        settings = dict(base_url=config.api_url, headers=initial_headers,
                         cookies=httpx.Cookies(cookies), verify=verify_ssl, follow_redirects=follow_redirects,
                         timeout=httpx.Timeout(config.request_timeout) if timeout is UNSET else timeout)
         proxy = config.proxy
@@ -217,12 +220,10 @@ class ApiClient:
     def _decorate(self, request, client, timeout):
         # A supplied client may already carry E2B, proxy or other authentication.
         # The SDK signs and authenticates this exact request for the selected endpoint.
-        sandbox_create = (
-            request.method == "POST" and request.url.path == "/sandboxes" and "x-acs-action" not in request.headers
-        )
+        if "idempotency-key" in client.headers:
+            raise ValueError("set idempotency_key on each Sandbox.create call")
         for key, value in client.headers.items():
             if (key not in request.headers and key not in _RESERVED_HEADERS
-                    and (key != "idempotency-key" or sandbox_create)
                     and not key.startswith(("x-acs-signature-", "x-acs-content-"))
                     and ("x-acs-action" in request.headers or not key.startswith(("x-acs-", "e2b-")))):
                 request.headers.update(_headers({key: value}))

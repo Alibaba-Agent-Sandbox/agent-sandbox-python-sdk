@@ -213,6 +213,62 @@ def test_incomplete_profile_cannot_rewrite_requested_sandbox_name(listener, use_
 
 
 @pytest.mark.parametrize("use_async", [False, True], ids=["sync", "async"])
+@pytest.mark.parametrize("key_option", ["typed", "header"])
+def test_keyed_create_cannot_fall_back_from_a_resolved_template_to_its_name(listener, use_async, key_option):
+    endpoint, replies, calls = listener
+    client = AgentSandbox(endpoint=endpoint, credential=credential(), sandbox_endpoint=endpoint,
+                          api_key="fixture-key", api_key_team_id="t")
+    sandbox = client.AsyncSandbox if use_async else client.Sandbox
+    key = "template-replay-key"
+    row = incomplete_profile_row()
+    row["resourceTags"].append({"tagKey": "abx-profile-sizes", "tagValue": "1x2048"})
+    resolved = (200, {}, json.dumps({"templates": [row]}).encode())
+    empty = (200, {}, b'{"templates":[]}')
+    denied = (403, {"X-Acs-Request-Id": "template-denied"}, b'{"Code":"Forbidden"}')
+    created = (201, {}, b'{"sandboxID":"owned-sandbox","templateID":"physical",'
+                       b'"domain":"example.test","envdVersion":"0.6.1","envdAccessToken":"fixture"}')
+
+    def create(**options):
+        request = sandbox.create(team_id="t", **options)
+        return asyncio.run(request) if use_async else request
+
+    def key_arguments(value):
+        return {"idempotency_key": value} if key_option == "typed" else {"api_headers": {"IDEMPOTENCY-KEY": value}}
+
+    keyed = key_arguments(key)
+    replies.extend([empty, resolved, created])
+    assert create(template_name="owned", **keyed).sandbox_id == "owned-sandbox"
+    assert json.loads(calls[-1][3])["templateID"] == "physical"
+    assert calls[-1][2].get_all("Idempotency-Key") == [key]
+    calls.clear()
+
+    replies.extend([denied, created])
+    with pytest.raises(CloudApiError) as rejected:
+        create(template_name="owned", **keyed)
+    assert (rejected.value.status_code, rejected.value.request_id) == (403, "template-denied")
+    assert [call[0] for call in calls] == ["GET"]
+    assert calls[0][2].get("Idempotency-Key") is None
+    assert replies.pop() is created
+    calls.clear()
+
+    replies.extend([empty, empty, created])
+    with pytest.raises(ValueError, match="must match exactly one template"):
+        create(template_name="owned", **keyed)
+    assert [call[0] for call in calls] == ["GET", "GET"]
+    assert replies.pop() is created
+    calls.clear()
+
+    replies.extend([denied, created, created, created])
+    create(template_name="owned")
+    create(template_id="physical", **key_arguments("fixed-id-key"))
+    create(template_name="owned:stable", **key_arguments("qualified-name-key"))
+    assert [call[0] for call in calls] == ["GET", "POST", "POST", "POST"]
+    assert [json.loads(call[3])["templateID"] for call in calls[1:]] == ["owned", "physical", "owned:stable"]
+    assert [call[2].get_all("Idempotency-Key") for call in calls] == [None, None, ["fixed-id-key"], ["qualified-name-key"]]
+    assert not replies
+
+
+@pytest.mark.parametrize("use_async", [False, True], ids=["sync", "async"])
 @pytest.mark.parametrize("method", ["update", "delete"])
 def test_incomplete_profile_still_blocks_unconfirmed_group_write(listener, use_async, method):
     endpoint, replies, calls = listener

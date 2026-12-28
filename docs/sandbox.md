@@ -207,9 +207,9 @@ print({"sandbox_id": sb.sandbox_id, "template_id": sb.result.sandbox.template_id
 
 #### 创建请求的幂等重试
 
-`Sandbox.create` 和 `AsyncSandbox.create` 可以为一次逻辑创建指定 `idempotency_key`。请先确认所用地域的网关所有副本都已启用幂等。仅 CreateSession 模式支持带键创建，Invoke 模式返回 HTTP 400。未提供键时，创建流程照常。默认的 SDK 请求使用 `POST /sandboxes`。直接调用兼容接口的客户端若首次通过 `POST /v2/sandboxes` 创建，应继续使用同一路径。
+`Sandbox.create` 和 `AsyncSandbox.create` 可以为一次逻辑创建指定 `idempotency_key`。接入前请确认目标地域的创建入口已启用幂等，并用原键原参验证能取回同一个实例 ID。旧网关可能忽略该头，单次 HTTP 201 只说明本次创建成功。仅 CreateSession 模式支持带键创建，Invoke 模式返回 HTTP 400。未提供键时，创建流程照常。SDK 使用 `POST /sandboxes`。直接调用兼容接口的客户端若首次通过 `POST /v2/sandboxes` 创建，应继续使用同一路径。
 
-为每次逻辑创建生成一个新键，例如 `str(uuid4())`，并在首次请求前保存键、目标地域、Team、网关地址和创建参数。重试使用原键、原路径和原参数。需要长期重试的任务建议固定实际模板 ID，防止模板名称或多规格选择在两次调用之间解析为不同模板。使用 PrivateLink 时，重试沿用[同一个私网网关](configuration.md#通过-privatelink-从-vpc-访问实例)。键从首次认领起有效 24 小时，重试不会延长有效期。成功回执可能是首次创建时保存的结果，应使用其原实例 ID。
+为每次逻辑创建生成一个新键，例如 `str(uuid4())`，并在首次请求前保存键、首次请求时间、目标地域、Team、资源组、网关地址和创建参数。重试使用原键、原路径和原参数。需要跨进程或稍后重试时，首次调用就用 `template_id` 指定所需规格的实际模板 ID，并省略 `cpu` 和 `memory_size`。这样每次提交都使用保存的模板 ID。带键使用普通 `template_name` 时，SDK 需通过 RAM 读取并解析该名称。查询失败或找不到匹配项会在提交创建前报错。使用 PrivateLink 时，重试沿用[同一个私网网关](configuration.md#通过-privatelink-从-vpc-访问实例)。键只在创建调用上设置。若沿用通用 HTTP 头，请用该次调用的 `api_headers`。键从首次认领起有效 24 小时，重试不会延长有效期。超期后再用原键可能触发新的计费创建。
 
 ```python
 from uuid import uuid4
@@ -239,13 +239,16 @@ except CloudApiError as exc:
 
 | 结果 | 如何处理 |
 | --- | --- |
-| `409 idempotency_in_progress`，`exc.should_retry is True` | 原请求仍在执行，退避后用原键重试 |
-| `409 idempotency_request_mismatch` | 先核对原请求和实例。更改 Team、请求路径、参数或资源组选项前先确认原结果 |
-| `422 idempotency_outcome_unknown` 或 `exc.should_retry is False`（如原键有效期不足） | 停止自动重试。有实例 ID 时用 `Sandbox.get_info` 核对，否则按请求 ID 或本次任务的唯一元数据排查 |
-| 断连、客户端请求超时或其他 `exc.should_retry is True` 的临时错误 | 已确认该入口支持幂等时，可在业务期限内退避并使用原键重试。网关附带实例 ID 时先按 ID 核对 |
-| `503` 且无重试提示 | 幂等存储或执行权可能不可用，确认该入口支持幂等后才可在有效期内用原键退避重试 |
+| 首次成功或重放返回 `201` | 保存 `sb.sandbox_id` 并停止重试。需要当前状态时按实例 ID 查询。旧回执中的 ID 和域名仍可重放，即使实例已过期或删除 |
+| 未收到完整响应 | 在入口已验证且键仍有效时，用原键、原路径和原参数重试。换键或去掉键可能新建一台实例 |
+| `409 idempotency_in_progress`，`exc.should_retry is True` | 原请求仍在执行或结果尚未保存，退避后用原键重试 |
+| `409 idempotency_request_mismatch` | 恢复原请求查询结果，核对路径、资源组及创建参数 |
+| `422 idempotency_outcome_unknown` 或 `exc.should_retry is False` | 停止自动重试。记录请求 ID，有实例 ID 时用 `Sandbox.get_info` 核对，否则用地域、Team、创建时间、模板及业务标识查询实例列表 |
+| 临时错误且 `exc.should_retry is True`，例如可重试的 `429` 或 `503` | 在键有效期和业务期限内用原键退避重试。服务返回 `Retry-After` 时按它等候。只看到状态码或 `Retry-After` 时，先查看服务重试提示 |
 
-SDK 不会自动重发创建请求。显式 `None` 可以用于 `metadata`、`env_vars` 和 `network`，网关计算指纹时将其视为省略。空对象、数组顺序、查询串及资源组可能影响指纹。等原结果明确后，再决定是否发起新的逻辑创建。
+SDK 每次调用只提交一次创建写请求。限制应用的重试次数和总时长。剩余有效期不足以运行新一轮时，网关可能原样返回上一次错误及 `Should-Retry: true`。请在有效期前停止重试。网关等待结果的窗口默认约 100 秒，实际取决于服务配置。SDK 的 `request_timeout` 约束 HTTP 等待，创建参数 `timeout` 约束实例寿命。
+
+保持与首次请求完全相同的创建参数。网关将 `metadata`、`env_vars` 和 `network` 的省略和显式 `None` 视为等价。改成空对象、调整数组或查询串顺序、把省略的实例时限改为显式值，都可能触发冲突。若网关未能保存回执，或回执超过存储上限，后续可能只能得到 409 或 422。先核对原资源，再决定是否发起新的逻辑创建。排查时尽量使用请求 ID、实例 ID 和任务标识，避免把含实例令牌的完整响应放进日志或工单。
 
 ### `Sandbox.list`
 

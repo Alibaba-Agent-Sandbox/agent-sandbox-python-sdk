@@ -16,7 +16,7 @@
 
 | 入参 | Python 类型 | 填写条件 | 含义和取值 |
 | --- | --- | --- | --- |
-| `team_id` | `str` | 非必填 | 省略时使用账号默认 Team。 |
+| `team_id` | `str` | 非必填 | 省略时使用账号默认 Team。填写时，回执须包含匹配的 Team ID。 |
 | `name` | `str` | 非必填 | 名称 |
 | `expire_time` | `str` | 非必填 | 过期时间，UTC RFC 3339 |
 | `ip_whitelist` | `list[ApiKeyIpRuleOptions]` | 非必填 | 与 `ip_blacklist` 最多填写一个非空列表 |
@@ -92,13 +92,15 @@ print(result.api_metadata.status_code, result.request_id, key.status, has_value)
 200 <请求 ID> active True
 ```
 
+带 `team_id` 创建 Key 时，服务可能已完成创建，即使 SDK 因回执缺少匹配的 Team ID 而抛出 `CloudResponseContractError`。可凭请求 ID 和此次创建所用的名称核对结果，再决定是否重试。
+
 ### `ApiKey.list`
 
 **入参**
 
 | 入参 | Python 类型 | 填写条件 | 含义和取值 |
 | --- | --- | --- | --- |
-| `team_id` | `str` | 非必填 | 省略时查询当前身份有权访问的资源。 |
+| `team_id` | `str` | 非必填 | 省略时查询当前身份有权访问的资源。填写时，本页每条回包记录都须包含匹配的 Team ID。 |
 | `name` | `str` | 非必填 | 名称 |
 | `status` | `str` | 非必填 | 按 Key 状态筛选，如 `active`、`inactive`。可用值由服务决定 |
 | `max_results` | `int` | 非必填 | 请求的每页条数。省略时使用服务默认值，当前为 10 |
@@ -194,7 +196,7 @@ print([{"name": r.name, "status": r.status} for r in items])
 | 入参 | Python 类型 | 填写条件 | 含义和取值 |
 | --- | --- | --- | --- |
 | `api_key_id` | `str` | 必填 | API Key ID |
-| `team_id` | `str` | 非必填 | 按 Key ID 查询。指定 Team 时，若回包带 Team ID 则核对归属，不一致时报错。回包缺少 Team ID 时仍返回详情。 |
+| `team_id` | `str` | 非必填 | 指定 Team 时，回包须包含匹配的 Team ID。省略时按 Key ID 查询，返回值可能缺少 Team ID。 |
 | `request_timeout` | `float / None` | 非必填 | 本次请求的超时秒数 |
 | `api_headers` | `dict[str, str] / None` | 非必填 | 附加请求头 |
 

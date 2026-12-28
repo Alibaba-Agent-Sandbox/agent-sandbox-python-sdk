@@ -7,13 +7,15 @@ from unittest.mock import AsyncMock, Mock
 import httpx
 import pytest
 
-from agent_sandbox_sdk import AgentSandbox, ApiClient, ConnectionConfig, DataConnectionUnavailable
+from agent_sandbox_sdk import AgentSandbox, ApiClient, CloudResponseContractError, ConnectionConfig, DataConnectionUnavailable
 
 
 PRIVATE_DOMAIN = "cn-hangzhou-vpc.sandbox.aliyuncs.com"
 GATEWAY = "https://api." + PRIVATE_DOMAIN
 PUBLIC_DOMAIN = "cn-hangzhou.sandbox.aliyuncs.com"
+PUBLIC_GATEWAY = "https://api.cn-hangzhou.e2b.fc.aliyuncs.com"
 ENVD = "https://49983-owned." + PRIVATE_DOMAIN
+PUBLIC_ENVD = "https://49983-owned." + PUBLIC_DOMAIN
 
 
 async def call(method, *args, **kwargs):
@@ -103,3 +105,54 @@ def test_private_gateway_does_not_use_unrelated_receipt_domain(asynchronous):
             await api.aclose()
 
     asyncio.run(run())
+
+
+@pytest.mark.parametrize("asynchronous", [False, True], ids=["sync", "async"])
+@pytest.mark.parametrize("operation", ["create", "connect"])
+def test_public_gateway_uses_explicit_private_envd_for_implicit_file_links(asynchronous, operation):
+    requests = []
+    receipt = {"sandboxID": "owned", "domain": PUBLIC_DOMAIN, "envdVersion": "0.6.1",
+               "envdAccessToken": "fixture-instance-token"}
+
+    def team_gateway(request):
+        requests.append(request)
+        return httpx.Response(201 if operation == "create" else 200, json=receipt)
+
+    async def run():
+        api = ApiClient(ConnectionConfig(api_url=PUBLIC_GATEWAY), httpx.MockTransport(team_gateway))
+        try:
+            sdk = AgentSandbox(endpoint="sandbox.cn-hangzhou.aliyuncs.com", api_key="fixture", api_key_team_id="example",
+                               api_client=api)
+            service = sdk.AsyncSandbox if asynchronous else sdk.Sandbox
+            method = getattr(service, operation)
+            source = "base" if operation == "create" else "owned"
+            sb = await call(method, source, team_id="example", envd_url=ENVD)
+            assert sb.sandbox_domain == PUBLIC_DOMAIN and sb.get_host(8080) == "8080-owned." + PUBLIC_DOMAIN
+            assert sb.envd_api_url == sb.envd_direct_url == ENVD
+            assert sb.download_url("/test").startswith(ENVD + "/files?")
+            assert sb.upload_url("/test").startswith(ENVD + "/files?")
+
+            files = "https://files.internal.example"
+            sb = await call(method, source, team_id="example", envd_url=ENVD, envd_direct_url=files)
+            assert sb.envd_api_url == ENVD and sb.envd_direct_url == files
+            assert sb.download_url("/test").startswith(files + "/files?")
+
+            shared = "https://shared.internal.example"
+            sb = await call(method, source, team_id="example", envd_url=shared)
+            assert sb.envd_api_url == shared and sb.envd_direct_url == PUBLIC_ENVD
+
+            with pytest.raises(CloudResponseContractError, match="different region"):
+                await call(method, source, team_id="example",
+                           envd_url="https://49983-owned.cn-beijing-vpc.sandbox.aliyuncs.com")
+
+            receipt["domain"] = PRIVATE_DOMAIN
+            sb = await call(method, source, team_id="example")
+            assert sb.sandbox_domain == PRIVATE_DOMAIN
+            assert sb.envd_api_url == sb.envd_direct_url == ENVD
+            assert sb.get_host(8080) == "8080-owned." + PRIVATE_DOMAIN
+        finally:
+            await api.aclose()
+
+    asyncio.run(run())
+    path = "/sandboxes" if operation == "create" else "/sandboxes/owned/connect"
+    assert [str(request.url) for request in requests] == [PUBLIC_GATEWAY + path] * 5

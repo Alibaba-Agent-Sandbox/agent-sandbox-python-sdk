@@ -153,8 +153,7 @@ def test_read_timeout_leaves_any_retry_to_the_caller(gateway):
 
 
 @pytest.mark.parametrize("asynchronous", [False, True], ids=("sync", "async"))
-@pytest.mark.parametrize("source", ["call", "api_client"])
-def test_legacy_creation_header_stays_off_followup_gateway_and_pop_reads(asynchronous, source):
+def test_legacy_creation_header_stays_off_followup_gateway_metrics_and_pop_reads(asynchronous):
     requests = []
 
     def route(request):
@@ -163,33 +162,93 @@ def test_legacy_creation_header_stays_off_followup_gateway_and_pop_reads(asynchr
             return httpx.Response(201, json=CONNECTION)
         if request.headers.get("x-acs-action") == "GetTeam":
             return httpx.Response(200, json={"team": {"teamID": TEAM_ID}})
+        if request.url.path.endswith("/metrics"):
+            return httpx.Response(200, json=[])
         return httpx.Response(200, json={**CONNECTION, "state": "running"})
 
     endpoint = f"https://api.{DOMAIN}"
-    headers = {"Idempotency-Key": KEY}
-    transport = httpx.MockTransport(route)
-    api = ApiClient(ConnectionConfig(api_url=endpoint), transport=transport,
-                    headers=headers if source == "api_client" else None)
+    api = ApiClient(ConnectionConfig(api_url=endpoint), transport=httpx.MockTransport(route))
     credential = CredentialClient(Config(type="sts", access_key_id="test-id",
                                          access_key_secret="test-signing-key", security_token="test-session"))
     client = AgentSandbox(endpoint=endpoint, sandbox_endpoint=endpoint, api_client=api, credential=credential,
                           api_key="fixture-key", api_key_team_id=TEAM_ID)
-    options = {"api_headers": headers} if source == "call" else {}
+    options = {"api_headers": {"Idempotency-Key": KEY}}
     if asynchronous:
         async def exercise():
             sb = await client.AsyncSandbox.create("actual-template", team_id=TEAM_ID, **options)
             assert (await sb.get_info()).sandbox_id == sb.sandbox_id
-            assert (await client.AsyncTeam.get_info(TEAM_ID, **options)).team.team_id == TEAM_ID
+            assert await sb.get_metrics() == []
+            assert (await client.AsyncTeam.get_info(TEAM_ID)).team.team_id == TEAM_ID
             await api.aclose()
 
         asyncio.run(exercise())
     else:
         sb = client.Sandbox.create("actual-template", team_id=TEAM_ID, **options)
         assert sb.get_info().sandbox_id == sb.sandbox_id
-        assert client.Team.get_info(TEAM_ID, **options).team.team_id == TEAM_ID
+        assert sb.get_metrics() == []
+        assert client.Team.get_info(TEAM_ID).team.team_id == TEAM_ID
         api.close()
-    assert len(requests) == 3
+    assert len(requests) == 4
     assert requests[0].headers.get_list("Idempotency-Key") == [KEY]
     assert requests[1].url.path == "/sandboxes/instance-id"
-    assert requests[2].headers["x-acs-action"] == "GetTeam"
+    assert requests[2].url.path == "/sandboxes/instance-id/metrics"
+    assert requests[3].headers["x-acs-action"] == "GetTeam"
     assert all("idempotency-key" not in request.headers for request in requests[1:])
+
+
+def test_client_default_cannot_apply_one_creation_key_to_unrelated_jobs():
+    endpoint = f"https://api.{DOMAIN}"
+    headers = {"Idempotency-Key": KEY}
+    with pytest.raises(ValueError, match="reserved"):
+        AgentSandbox(endpoint=endpoint, api_headers=headers)
+    client = AgentSandbox(endpoint=endpoint)
+    with pytest.raises(ValueError, match="reserved"):
+        client.with_options(api_headers=headers)
+    with pytest.raises(ValueError, match="set idempotency_key"):
+        ApiClient(ConnectionConfig(api_url=endpoint), headers=headers)
+
+
+def test_empty_key_does_not_become_a_keyless_create(gateway):
+    with pytest.raises(ValueError, match="nonempty"):
+        gateway.create(idempotency_key="")
+    assert not gateway.requests
+
+
+def test_unknown_outcome_does_not_identify_a_different_team_or_requested_id(gateway):
+    gateway.replies.extend([
+        httpx.Response(504, json={"sandboxID": "unowned", "teamID": "other-team"}),
+        httpx.Response(504, json={"sandboxID": "unexpected-id", "teamID": TEAM_ID},
+                       headers=[("Should-Retry", "false"), ("Should-Retry", "false")]),
+    ])
+    with pytest.raises(CloudApiError) as unowned:
+        gateway.create(idempotency_key=KEY)
+    assert not hasattr(unowned.value, "sandbox_id")
+    with pytest.raises(CloudApiError) as different:
+        gateway.create(idempotency_key=KEY, sandbox_id="expected-id")
+    assert not hasattr(different.value, "sandbox_id")
+    assert different.value.should_retry is False
+
+
+@pytest.mark.parametrize("asynchronous", [False, True], ids=("sync", "async"))
+def test_borrowed_http_client_default_key_fails_before_creation(asynchronous):
+    def unexpected_request(_):
+        pytest.fail("a shared default key must be rejected before sending")
+
+    endpoint = f"https://api.{DOMAIN}"
+    api = ApiClient(ConnectionConfig(api_url=endpoint))
+    client = AgentSandbox(endpoint=endpoint, sandbox_endpoint=endpoint, api_client=api,
+                          api_key="fixture-key", api_key_team_id=TEAM_ID)
+    options = {"headers": {"Idempotency-Key": KEY}, "transport": httpx.MockTransport(unexpected_request)}
+    if asynchronous:
+        async def exercise():
+            async with httpx.AsyncClient(**options) as borrowed:
+                api.set_async_httpx_client(borrowed)
+                with pytest.raises(ValueError, match="set idempotency_key"):
+                    await client.AsyncSandbox.create("actual-template", team_id=TEAM_ID)
+
+        asyncio.run(exercise())
+    else:
+        with httpx.Client(**options) as borrowed:
+            api.set_httpx_client(borrowed)
+            with pytest.raises(ValueError, match="set idempotency_key"):
+                client.Sandbox.create("actual-template", team_id=TEAM_ID)

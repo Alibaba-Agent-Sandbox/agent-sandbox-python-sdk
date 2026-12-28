@@ -118,9 +118,12 @@ def _request_options(action, options):
     return native, {**locations, "headers": options["headers"], "request_timeout": options["request_timeout"]}
 
 
-def _check_key(record, expected_team, expected_id, metadata):
-    if not isinstance(record, dict) or (expected_team is not None and "teamID" in record and record["teamID"] != expected_team):
+def _check_key(record, expected_team, expected_id, metadata, *, team_already_checked=False):
+    if not isinstance(record, dict):
         raise CloudResponseContractError("$.apiKey.teamID", metadata)
+    if expected_team is not None and (not team_already_checked or "teamID" in record):
+        if record.get("teamID") != expected_team:
+            raise CloudResponseContractError("$.apiKey.teamID", metadata)
     if expected_id is not None and record.get("apiKeyID") != expected_id:
         raise CloudResponseContractError("$.apiKey.apiKeyID", metadata)
 
@@ -135,8 +138,6 @@ def _check_key_read(options, response):
     expected_team = options["path"]["teamId"]
     record = payload.get("apiKey")
     _check_key(record, expected_team, options["path"]["apiKeyId"], metadata)
-    if record.get("teamID") != expected_team:
-        raise CloudResponseContractError("$.apiKey.teamID", metadata)
 
 
 def _quota_memory(value, metadata):
@@ -190,7 +191,9 @@ def _guard_scope(action, options, payload, metadata):
             for key in payload.get("apiKeys", []):
                 _check_key(key, path.get("teamId"), None, metadata)
         elif action != "DeleteApiKey":
-            _check_key(payload.get("apiKey"), path.get("teamId"), path.get("apiKeyId"), metadata)
+            # Scoped mutations already prove the immutable Key's ownership before writing.
+            _check_key(payload.get("apiKey"), path.get("teamId"), path.get("apiKeyId"), metadata,
+                       team_already_checked=action in _KEY_WRITES_BY_ID)
     if "teamId" not in path:
         return
     for name in ("team", "volume", "snapshot", "quota"):
