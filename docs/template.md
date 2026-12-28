@@ -22,7 +22,9 @@
 
 ## 配置销毁前的钩子
 
-准备一个 Team 可拉取的 Linux 镜像 `image`，在其中放入脚本 `/opt/hooks/prestop.sh` 并确保可用 `/bin/sh` 读取执行。用[具备模板权限的 RAM 凭据](configuration.md#配置-ram-凭据)初始化 `client`，并填写目标 `team_id`。设置 `pre_stop` 时必须填写 `exec` 和 `command`，数组的首项是可执行文件，其余项为参数。可为钩子指定正整数秒数，省略或传 `None` 时默认 3 秒。
+销毁前的钩子会在实例内运行指定命令，可用于保存数据或上报任务状态。[安装当前源码](../README.md#安装当前源码)，再按[从镜像创建模板的示例](template-to-sandbox.md)准备 `client`、`team_id` 和镜像地址 `image`。在镜像中放入 `/opt/hooks/prestop.sh`，确保 `/bin/sh` 能读取执行。创建、查询和更新模板所需的 RAM Action 见[操作权限表](configuration.md#按方法授予权限)。启动和删除测试实例时使用该 Team 的 API Key。
+
+设置 `pre_stop` 时，必须填写 `exec.command`。数组首项是可执行文件，其余项是参数。创建模板时，空命令数组 `[]` 表示不配置钩子。`timeout_seconds` 以秒为单位，取正整数，省略或传 `None` 时服务默认 3 秒。
 
 ```python
 runtime_config = {
@@ -43,7 +45,7 @@ result = client.Template.create(
 print(result.template.template_id, result.api_metadata.request_id)
 ```
 
-给已有模板配置时，沿用上述 `runtime_config`。镜像中需要有配置的脚本。
+给已有模板配置时，沿用上述 `runtime_config`。从模板列表或控制台取得该模板的 `template_id`，并确认其镜像包含脚本。
 
 ```python
 result = client.Template.update(template_id, team_id=team_id, runtime_config=runtime_config)
@@ -52,9 +54,9 @@ print(result.template.template_id, result.api_metadata.request_id)
 
 要核实钩子执行，可以让脚本在私有外部存储写入一条能识别本次测试的记录。给脚本提供仅能写入目标位置的临时权限，避免在镜像或钩子命令中写入长期凭据。
 
-1. 用 `result.template.template_id` 调用 [`Template.get_info`](#templateget_info)，等 `result.template.status.state` 为 `"ready"`，再用该 ID 启动一台新的[测试沙箱](sandbox.md#sandboxcreate)。
-2. 确认实例能访问目标存储、测试记录还不存在，再同步调用 [`Sandbox.kill`](sandbox.md#sandboxkill)。钩子会占用删除请求的部分等待时间。
-3. 从实例外核对记录内容。模板写入的成功回执只确认配置已提交，实例的删除回执只确认删除请求的结果。测试结束后，清理此次新增的模板和存储记录。
+1. 用 `result.template.template_id` [查询模板状态](#templateget_info)。等详情的 `template.status.state` 为 `"ready"` 后，用该 ID [创建一台测试实例](sandbox.md#sandboxcreate)。
+2. 检查实例能访问目标存储，且本次测试记录尚不存在。保存 `sb.sandbox_id`，调用 [`sb.kill(request_timeout=30)`](sandbox.md#sandboxkill) 销毁实例。根据钩子的时限给删除请求留出等待时间。若删除请求超时，先用 [`client.Sandbox.get_info(sandbox_id, team_id=team_id)`](sandbox.md#sandboxget_info) 核对原实例的状态。
+3. 从实例外核对记录内容，确认钩子实际执行。测试结束后删除本次创建的测试模板和存储记录。
 
 [创建钩子字段](https://help.aliyun.com/zh/agent-sandbox/api-sandbox-2026-08-20-createtemplatelifecyclehookconfig) · [更新钩子字段](https://help.aliyun.com/zh/agent-sandbox/api-sandbox-2026-08-20-publicupdatetemplatelifecyclehookconfig)
 
