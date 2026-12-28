@@ -23,6 +23,16 @@ Installing `v0.0.1-preview.1` displays the Python package version `0.0.1rc1`. If
 
 This version exposes `Sandbox`, `Template`, `Snapshot`, `Volume`, `CustomDomain`, and `ResourceUsage`. For the version installed above, see the [`v0.0.1-preview.1` guide (Chinese)](https://github.com/Alibaba-Agent-Sandbox/agent-sandbox-python-sdk/blob/v0.0.1-preview.1/docs/README.md).
 
+### Install the current source
+
+Run this from the root of your source checkout.
+
+```bash
+python -m pip install .
+```
+
+The current source provides team, API key, quota, resource group and cloud metrics management. [Management guide for the current source (Chinese)](https://github.com/Alibaba-Agent-Sandbox/agent-sandbox-python-sdk/blob/main/docs/README.md#管理团队和云资源)
+
 ## Create a sandbox from a template and run Python
 
 For a first run, follow the [credential setup guide (Chinese)](https://github.com/Alibaba-Agent-Sandbox/agent-sandbox-python-sdk/blob/v0.0.1-preview.1/docs/configuration.md) to obtain a Team ID, configure credentials, and make a read-only check. Creating a template from an image with `Template.create` requires RAM credentials; starting an instance from an existing template can use that Team’s API key directly.

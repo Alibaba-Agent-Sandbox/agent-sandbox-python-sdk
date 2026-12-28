@@ -105,11 +105,13 @@ class _SandboxHandle:
         if version is None and previous.native is not None:
             version = str(previous.native._envd_version)
         origin, direct = previous.api_url, previous.direct_url
+        port_domain = previous.port_domain
         if sandbox_url == "":
-            origin = direct = view._current_sandboxes.automatic_route(previous.sandbox)
+            origin, port_domain = view._current_sandboxes.automatic_route(previous.sandbox)
+            direct = origin
         result._bind_data(previous.result, control_team_id=previous.control_team_id, envd_version=version,
                           envd_url=origin, envd_direct_url=direct,
-                          port_route_confirmed=(origin is not None if sandbox_url == "" else previous.port_route_confirmed),
+                          port_domain=port_domain,
                           options=replace(view._connection_defaults, envd_url=previous.options.envd_url if sandbox_url is None else None,
                                           envd_direct_url=previous.options.envd_direct_url if sandbox_url is None else None,
                                           envd_version=previous.options.envd_version,
@@ -157,8 +159,18 @@ class AgentSandbox:
     AsyncTemplate: type[_AsyncTemplate]
     CustomDomain: type[resources.CustomDomain]
     AsyncCustomDomain: type[resources.AsyncCustomDomain]
+    ResourceGroup: type[resources.ResourceGroup]
+    AsyncResourceGroup: type[resources.AsyncResourceGroup]
+    Metrics: type[resources.Metrics]
+    AsyncMetrics: type[resources.AsyncMetrics]
     ResourceUsage: type[resources.ResourceUsage]
     AsyncResourceUsage: type[resources.AsyncResourceUsage]
+    Team: type[resources.Team]
+    AsyncTeam: type[resources.AsyncTeam]
+    ApiKey: type[resources.ApiKey]
+    AsyncApiKey: type[resources.AsyncApiKey]
+    Quota: type[resources.Quota]
+    AsyncQuota: type[resources.AsyncQuota]
     Volume: type[resources.Volume]
     AsyncVolume: type[resources.AsyncVolume]
     Snapshot: type[resources.Snapshot]

@@ -138,6 +138,8 @@ def compare(python, go):
     for method, (arguments, result_type) in sorted(declared(python).items()):
         py_expected = arguments - TRANSPORT
         go_expected = py_expected - BINDING
+        if preview and method == "sandbox.create":
+            go_expected -= {"idempotency_key"}
         if py_expected & BINDING:
             go_expected.add('connection')
         paths = {}

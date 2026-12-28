@@ -305,10 +305,13 @@ TemplateGetResult {'template_id': '<template-id>', 'state': 'ready', 'memory_siz
 | --- | --- | --- | --- |
 | `name` | `str` | 必填 | Team 内唯一的模板名。多规格模板需填写非空名称，服务按各档完整名称校验 |
 | `team_id` | `str` | 非必填 | 单次创建普通模板或 Layer 时可省略，由服务选择账号的默认 Team。创建多规格模板需指定 Team。创建需要 `sandbox:CreateTemplate`，多规格还需 `sandbox:ListTemplates`，清理已建档需 `sandbox:DeleteTemplate` |
-| `runtime_config` | `TemplateRuntimeConfig / None` | 非必填 | 实例规格、网络和日志配置。创建 Layer 时传 `None` 与省略运行配置等价，仍会提交指定的源镜像等设置。也可提交代际、VPC 绑定等字段 |
+| `runtime_config` | `TemplateRuntimeConfig / None` | 非必填 | 实例规格、网络、日志和生命周期钩子配置。创建 Layer 时传 `None` 与省略运行配置等价，仍会提交指定的源镜像等设置。也可提交代际、VPC 绑定等字段 |
 | `runtime_config["cpu"]` | `int` 或 `float` | 非必填 | vCPU 核数，可含小数。服务决定可用规格 |
 | `runtime_config["memory_size"]` | `int` | 非必填 | 内存容量（MB），例如 `8192` |
 | `runtime_config["sandbox_config"]["generation"]` | `int` | 非必填 | 实例代际，1 表示一代，2 表示二代。普通模板省略时 SDK 使用第二代。Layer 省略时不发送代际。 |
+| `runtime_config["lifecycle_hook_config"]` | `TemplateLifecycleHookConfigOptions` | 非必填 | 通过 `pre_stop` 配置 Sandbox 销毁前的钩子。 |
+| `runtime_config["lifecycle_hook_config"]["pre_stop"]["exec"]["command"]` | `list[str]` | 非必填 | 配置 `pre_stop` 时填写。首项为可执行文件，其余项为参数。创建时传 `[]` 表示不设置钩子。 |
+| `runtime_config["lifecycle_hook_config"]["pre_stop"]["timeout_seconds"]` | `int / None` | 非必填 | 钩子的执行超时，单位秒，服务要求正整数。省略或传 `None` 时，服务文档给出的默认值为 3 秒。钩子执行会占用同步删除时间。 |
 | `build_config` | `TemplateBuildConfig / LayerTemplateBuildConfig / FinalTemplateRecipe` | 非必填 | 普通模板与 Layer 均可提交构建字典或[通过代码生成的构建配置](#模板构建配方)。可单独传源镜像设置、构建动作，或显式传空字典。 |
 | `build_config["registry_type"]` | `str` | 非必填 | 源镜像仓库类型，可取 `oci`、`acr`、`acree`。 |
 | `build_config["acr_instance_id"]` | `str` | 非必填 | 源 ACR 企业版实例 ID。创建时源类型为 `acree` 必填。SDK 原样提交显式传入的字符串，由服务校验实例 ID。 |
@@ -322,7 +325,10 @@ TemplateGetResult {'template_id': '<template-id>', 'state': 'ready', 'memory_siz
 
 | 配置类型 | 字段与类型 |
 | --- | --- |
-| `TemplateRuntimeConfig` | `cpu: int / float`、`memory_size: int`（MB）、`disk_size: int`（MB）、`allow_internet_access: bool`、`egress_vpc_config: CreateTemplateVPCConfigOptions`、`allowed_vpcs: list[str] / None`、`sandbox_config: TemplateGenerationConfigOptions`、`log_config: CreateTemplateLogConfigOptions` |
+| `TemplateRuntimeConfig` | `cpu: int / float`、`memory_size: int`（MB）、`disk_size: int`（MB）、`allow_internet_access: bool`、`egress_vpc_config: CreateTemplateVPCConfigOptions`、`allowed_vpcs: list[str] / None`、`sandbox_config: TemplateGenerationConfigOptions`、`log_config: CreateTemplateLogConfigOptions`、`lifecycle_hook_config: TemplateLifecycleHookConfigOptions` |
+| `TemplateLifecycleHookConfigOptions` | `pre_stop: TemplateLifecycleHookConfigOptionsPreStop` |
+| `TemplateLifecycleHookConfigOptionsPreStop` | `exec: TemplateLifecycleHookConfigOptionsPreStopExec`、`timeout_seconds: int / None` |
+| `TemplateLifecycleHookConfigOptionsPreStopExec` | `command: list[str]` |
 | `TemplateGenerationConfigOptions` | `generation: int` |
 | `TemplateEnvdInjectCreateConfigOptions` | `enabled: bool` |
 | `CreateTemplateVPCConfigOptions` | `vpc_id: str`、`security_group_id: str`、`v_switch_ids: list[str]`、`role: str` |
@@ -441,6 +447,9 @@ template_id = result.template.template_id
 | `runtime_config["cpu"]` | `int / float / None` | 非必填 | 新的 vCPU 核数。对未使用规格清单创建的模板，`0.1` 或 `2.5` 等数值按原值提交，由服务决定可用规格 |
 | `runtime_config["memory_size"]` | `int / None` | 非必填 | 新的内存容量（MB），例如 `8192`。服务决定可用规格 |
 | `runtime_config["sandbox_config"]["generation"]` | `int` | 非必填 | 普通模板的实例代际，1 表示一代，2 表示二代。省略时保持原有代际。 |
+| `runtime_config["lifecycle_hook_config"]` | `TemplateLifecycleHookConfigOptions` | 非必填 | 提交 Sandbox 销毁前执行的 `pre_stop` 配置。字段结构同[创建模板](#templatecreate)。 |
+| `runtime_config["lifecycle_hook_config"]["pre_stop"]["exec"]["command"]` | `list[str]` | 非必填 | 配置 `pre_stop` 时填写。首项为可执行文件，其余项为参数。 |
+| `runtime_config["lifecycle_hook_config"]["pre_stop"]["timeout_seconds"]` | `int / None` | 非必填 | 钩子的执行超时，单位秒。省略或传 `None` 时，服务文档给出的默认值为 3 秒。 |
 | `build_config` | `TemplateBuildUpdateConfig / None` | 非必填 | 可单独或组合提交源镜像设置和各构建动作。`None` 发送 `null`，`{}` 发送空对象。显式 `copy={}`、`envd_inject={}` 和布尔 `False` 均按原值提交 |
 | `build_config["registry_type"]` | `str` | 非必填 | 源镜像仓库类型，可取 `oci`、`acr`、`acree`。 |
 | `build_config["acr_instance_id"]` | `str` | 非必填 | 要更新的源 ACR 企业版实例 ID。可以单独更新仓库类型或实例 ID。 |
@@ -453,7 +462,7 @@ template_id = result.template.template_id
 
 | 配置类型 | 字段与类型 |
 | --- | --- |
-| `TemplateRuntimeUpdateConfig` | `cpu: int / float / None`、`memory_size: int / None`（MB）、`disk_size: int / None`（MB）、`allow_internet_access: bool / None`、`egress_vpc_config: PublicUpdateTemplateVPCConfigOptions / None`、`allowed_vpcs: list[str] / None`、`sandbox_config: TemplateGenerationConfigOptions`、`log_config: PublicUpdateTemplateLogConfigOptions / None` |
+| `TemplateRuntimeUpdateConfig` | `cpu: int / float / None`、`memory_size: int / None`（MB）、`disk_size: int / None`（MB）、`allow_internet_access: bool / None`、`egress_vpc_config: PublicUpdateTemplateVPCConfigOptions / None`、`allowed_vpcs: list[str] / None`、`sandbox_config: TemplateGenerationConfigOptions`、`log_config: PublicUpdateTemplateLogConfigOptions / None`、`lifecycle_hook_config: TemplateLifecycleHookConfigOptions` |
 | `TemplateGenerationConfigOptions` | `generation: int` |
 | `TemplateEnvdInjectConfigOptions` | `enabled: bool` |
 | `PublicUpdateTemplateVPCConfigOptions` | `vpc_id: str / None`、`security_group_id: str / None`、`v_switch_ids: list[str] / None`、`role: str / None` |

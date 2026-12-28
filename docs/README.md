@@ -1,6 +1,6 @@
 # Agent Sandbox Python SDK 使用指南
 
-本指南适用于 `v0.0.1-preview.1`。[安装 SDK](../README.md#从源码安装)。
+本指南对应当前 preview 源码。[安装 SDK](../README.md#安装当前源码)。
 
 需要 Python 3.10 或更高版本。第一次使用时，跟随快速开始安装 SDK、配置 Team 凭据，从模板创建一个沙箱，运行程序后释放实例。[安装与快速开始](../README.md#从模板创建沙箱并运行-python) · [可运行示例](../examples/README.md)
 
@@ -8,7 +8,7 @@
 
 ## 第一次接入
 
-1. [安装固定版本](../README.md#从源码安装)，确认本机语言版本满足要求。
+1. [安装当前源码](../README.md#安装当前源码)，确认本机语言版本满足要求。
 2. [选择并配置凭据](configuration.md)：已有 Team Key 可启动现有模板；使用 `Template.create` 从镜像创建模板还需要具备模板权限的 RAM 身份（AK/SK、STS 或运行平台角色）。先完成指南中的只读检查。
 3. [运行完整案例](template-to-sandbox.md)：从已有模板启动，或从镜像创建模板、等待就绪，再运行程序；最后核对规格并释放本次资源。
 
@@ -33,12 +33,15 @@
 | 克隆仓库、切换分支、提交和推送 | [Git](git.md) |
 | 在新连接的实例上组合使用命令、终端和文件 | [实例操作示例](data.md) |
 
-## 自定义域名和资源用量
+## 管理团队和云资源
 
 | 想做什么 | 使用指南 |
 | --- | --- |
-| <a id="查询云资源"></a>给地域服务绑定自定义域名并配置证书 | [CustomDomain 自定义域名](custom-domain.md) |
-| 查看账号或 Team 的资源用量 | [ResourceUsage 资源用量](resource-usage.md) |
+| <a id="查询云资源"></a>查找 Team ID、管理团队、查看或调整配额 | [Team 团队](team.md) · [Quota 配额](quota.md) |
+| 创建、停用或轮换 Team API Key | [Team API Key](api-key.md) |
+| 给地域服务绑定自定义域名并配置证书 | [CustomDomain 自定义域名](custom-domain.md) |
+| 调整 Team 所属的资源组 | [ResourceGroup 资源组](resource-group.md) |
+| 查询监控指标或资源用量 | [Metrics 监控指标](metrics.md) · [ResourceUsage 资源用量](resource-usage.md) |
 | 查看单个沙箱的运行指标 | [实例指标](sandbox.md#sbget_metrics) |
 
 ## 配置与排错
@@ -46,5 +49,6 @@
 | 想做什么 | 使用指南 |
 | --- | --- |
 | 选择地域和凭据，查看每项操作需要的 RAM 权限 | [凭据与权限](configuration.md) |
+| 从 VPC 连接沙箱和实例端口 | [PrivateLink 私网访问](configuration.md#通过-privatelink-从-vpc-访问实例) |
 | 给客户端配置超时、代理、重试，或为一次调用覆盖配置 | [客户端选项](client-options.md) |
 | <a id="控制参数与错误"></a>读取服务错误、请求 ID 和每一页的响应 | [调用方法和错误处理](preview-methods.md) · [分页](pagination.md) |

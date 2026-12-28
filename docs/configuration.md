@@ -1,13 +1,13 @@
 # 访问阿里云 Agent Sandbox 极速版
 
-本文适用于 `v0.0.1-preview.1`。先[安装 SDK](../README.md#从源码安装)，再根据要做的事情选择凭据。配置好后可以直接运行[从模板到沙箱的完整示例](template-to-sandbox.md)。
+本文对应当前 preview 源码。先[安装 SDK](../README.md#安装当前源码)，再根据要做的事情选择凭据。配置好后可以直接运行[从模板到沙箱的完整示例](template-to-sandbox.md)。
 
 ## 先选择凭据
 
 | 要做什么 | 准备什么 | 从哪里取得 |
 | --- | --- | --- |
 | 已有就绪模板，只需创建、连接、执行和释放实例 | 该 Team 的 API Key 明文、Team ID、模板 ID | 在 [Agent Sandbox 控制台](https://console.aliyun.com/sandbox)选择极速版和地域，再选择 Team；Key 由该 Team 的管理员提供 |
-| 用 `Template.create/list/get_info/update/delete` 管理镜像模板，或管理卷等资源 | 获得相应 RAM 授权的 AK/SK、STS 临时凭据或运行平台角色 | RAM 管理员授予实际用户或角色权限；长期 AccessKey 在 RAM 用户的认证管理中创建，临时凭据由应用的 STS/角色登录流程提供 |
+| 用 `Template.create/list/get_info/update/delete` 管理镜像模板，以及管理 Team、Key、配额、卷等资源 | 获得相应 RAM 授权的 AK/SK、STS 临时凭据或运行平台角色 | RAM 管理员授予实际用户或角色权限；长期 AccessKey 在 RAM 用户的认证管理中创建，临时凭据由应用的 STS/角色登录流程提供 |
 | 管理模板后立即启动实例 | RAM 凭据，加指定 Team Key；也可让 RAM 身份只读查询已有 Key | 两者可以同时配置。若不提供 Key，需满足下文[自动查找条件](#配置-team-api-key) |
 
 AK/SK 用于阿里云请求签名，Team API Key 用于指定 Team 的实例服务，两者不能互换。拥有 AK/SK 不等于拥有所有资源权限，须按[方法权限表](#按方法授予权限)授权。Team ID 是团队标识，不是账号 ID 或 API Key ID。[RAM AccessKey 创建说明](https://help.aliyun.com/zh/ram/user-guide/create-an-accesskey-pair) · [极速版 API Key 管理](https://help.aliyun.com/zh/agent-sandbox/api-key-management) · [创建和查找 Team](https://help.aliyun.com/zh/agent-sandbox/create-team)
@@ -166,9 +166,19 @@ client = AgentSandbox(
 | `CustomDomain.get_info` | `sandbox:GetCustomDomain` | `*` |
 | `CustomDomain.update` | `sandbox:UpdateCustomDomain` | `*` |
 | `CustomDomain.delete` | `sandbox:DeleteCustomDomain` | `*` |
-| 按指定 Team ID 查找已有的 API Key | `sandbox:ListApiKeys` | `*` |
-| 读取该 Team 唯一有效 Key 的详情 | `sandbox:DescribeApiKey` | `*` |
+| `ResourceGroup.change` | `sandbox:ChangeResourceGroup` | `acs:sandbox:{regionId}:{accountId}:teams/{TeamID}` |
+| `Metrics.get_info` | `sandbox:GetMetricData` | `*` |
 | `ResourceUsage.get_info` | `sandbox:GetResourceUsage` | `*` |
+| `ApiKey.create` | `sandbox:CreateApiKey` | `*` |
+| `ApiKey.delete` | `sandbox:DeleteApiKey`。提供 `team_id` 时还需 `sandbox:DescribeApiKey` | `*` |
+| `ApiKey.get_info` | `sandbox:DescribeApiKey` | `*` |
+| `ApiKey.list` | `sandbox:ListApiKeys` | `*` |
+| `ApiKey.reset` | `sandbox:ResetApiKey`。提供 `team_id` 时还需 `sandbox:DescribeApiKey` | `*` |
+| `ApiKey.update` | `sandbox:UpdateApiKey`。提供 `team_id` 时还需 `sandbox:DescribeApiKey` | `*` |
+| `Quota.delete` | `sandbox:DeleteQuota` | `*` |
+| `Quota.get_info` | `sandbox:DescribeQuota` | `*` |
+| `Quota.list` | `sandbox:ListQuota` | `*` |
+| `Quota.update` | `sandbox:UpdateQuota` | `*` |
 | `Sandbox.list` 按模板名称、模板 ID 或资源标签查询 | 使用地域 POP 的实例列表读取权限。官方控制台权限表列为 `sandbox:ListSandboxesInner` | 官方控制台列出的 Team 范围为 `acs:sandbox:<region>:<account-id>:teams/<team-id>/templates/*/*` |
 | `Sandbox.list` 单独按非空模板 ID 识别模板 | `sandbox:GetTemplate`。多规格模板有两档及以上时还需 `sandbox:ListTemplates` | `*` |
 | `Sandbox.list` 按公开名查找多规格模板成员 | `sandbox:ListTemplates`、`sandbox:GetTemplate` | `*` |
@@ -176,6 +186,11 @@ client = AgentSandbox(
 | `Snapshot.delete` | `sandbox:DeleteSnapshot` | `*` |
 | `Snapshot.get_info` | `sandbox:GetSnapshot` | `*` |
 | `Snapshot.list` | `sandbox:ListSnapshots` | `*` |
+| `Team.create` | `sandbox:CreateTeam` | `*` |
+| `Team.delete` | `sandbox:DeleteTeam` | `*` |
+| `Team.get_info` | `sandbox:GetTeam` | `*` |
+| `Team.list` | `sandbox:ListTeams` | `acs:sandbox:{#regionId}:{#accountId}:teams/*` |
+| `Team.update` | `sandbox:UpdateTeam` | `*` |
 | `Template.create` | `sandbox:CreateTemplate`。创建多规格模板还需 `sandbox:ListTemplates`，创建部分失败后清理已创建的档需 `sandbox:DeleteTemplate` | `*` |
 | `Template.delete` | `sandbox:GetTemplate`、`sandbox:DeleteTemplate`。两档及以上还需 `sandbox:ListTemplates` | `*` |
 | `Template.get_info` | `sandbox:GetTemplate`。两档及以上还需 `sandbox:ListTemplates` | `*` |
@@ -202,7 +217,7 @@ client = AgentSandbox(
 | 从运行实例创建快照 `Snapshot.create`、按来源或名称列举 `Snapshot.list`、删除快照 `Snapshot.delete` | 绑定当前 Team 的 Key，或有相应快照权限的 RAM 身份 |
 | 带资源标签创建快照、按标签筛选快照、查询快照完整详情 `Snapshot.get_info` | RAM，所需快照 Action 及资源范围见上表 |
 | 按标签列模板与卷、管理多规格模板 `Template.list`、查看卷配置 `Volume.list` | RAM，所需模板或卷 Action 及范围见上表 |
-| 管理自定义域名或查询资源用量 | 有相应 Action 权限的 RAM 用户或角色，见上表 |
+| 调用 Team、Quota、API Key 管理、域名或资源组方法 | 有相应 Action 权限的 RAM 用户或角色，见上表 |
 
 创建、查询详情、更新、暂停、重连、释放实例，以及分配 TCP 端点和追加挂载都使用所属 Team 的 API Key。按模板 ID 启动并省略规格时，无须读取模板。指定规格时还需[模板读取权限](template.md#ram-权限)。
 
@@ -222,7 +237,7 @@ client = AgentSandbox(
 
 在控制台选择目标 Team，在 API Keys 页面创建 Key 后保存完整值，或请管理员通过密钥管理工具分发已有 Key。页面上的掩码不能用来鉴权，不要假定控制台始终允许再次读取旧 Key 的明文。本示例只读取已有凭据，不会创建或重置 Key。[控制台创建 Key](https://help.aliyun.com/zh/agent-sandbox/getting-started/create-api-key)
 
-Team ID 可向管理员索取，也可在 [Agent Sandbox 控制台](https://console.aliyun.com/sandbox)选择对应地域和 Team 后复制。用 Bash 为示例程序设置三个变量：
+Team ID 可向管理员索取或通过 [Team 列表](team.md#查询云资源)取得。用 Bash 为示例程序设置三个变量：
 
 ```bash
 export SANDBOX_ENDPOINT=sandbox.cn-hangzhou.aliyuncs.com
@@ -273,7 +288,9 @@ client = AgentSandbox(
 
 只配置 RAM 凭据时，SDK 按需使用 `sandbox:ListApiKeys` 权限查找目标 Team 已启用且未过期的 Key。若只有一把，SDK 再使用 `sandbox:DescribeApiKey` 权限获取当前明文。没有有效 Key 时抛出 `PreviewTeamKeyError`。若有多把有效 Key，或详情只返回掩码，请显式配置要使用的 Key 明文和 Team ID。
 
-自动查找只读，不会创建、重置或缓存 Key。需要新 Key 时，请联系 Team 管理员或在[控制台创建并保存 Key](https://help.aliyun.com/zh/agent-sandbox/getting-started/create-api-key)。
+自动查找只读，不创建或重置 Key，也不缓存 Key ID 和明文。需要新 Key 时，请使用拥有 `sandbox:CreateApiKey` 权限的 RAM 身份显式调用 [`client.ApiKey.create`](api-key.md#apikeycreate)。
+
+更新、重置或删除 Key 时，只提供 Key ID 即可直接调用相应写操作。另传 `team_id` 时，SDK 先调用 `DescribeApiKey` 核对归属，核对成功后再提交写请求。删除前先用 `client.ApiKey.update(key_id, status="inactive")` 停用，再调用 `client.ApiKey.delete(key_id)`。直接删除活动 Key 会收到 `InvalidApiKeyStatus`。[Key 的调用与返回](api-key.md#apikey)
 
 按真实模板 ID 启动且省略规格时，SDK 直接使用该 ID，无须模板读取权限。按 ID 选规格需要 `sandbox:GetTemplate`。如果要查找其他档，还需 `sandbox:ListTemplates`。只按名称启动时，若缺少模板读取权限，SDK 将原名交给实例服务解析。按名称选择 CPU 和内存需要 `sandbox:ListTemplates`，列表缺少目标规格时还需 `sandbox:GetTemplate`。[按模板启动的权限](template.md#ram-权限)
 
@@ -336,8 +353,6 @@ print("HTTP", pages.last_metadata.status_code,
 
 ## 连接实例
 
-使用 [VPC 接入点](https://help.aliyun.com/zh/agent-sandbox/api-sandbox-2026-08-20-endpoint) 时，POP 地址只配置管理请求。需要 Team Key 的操作请另设 `sandbox_endpoint`。指定官方私网网关时，请选择同地域的 POP 地址。若回执仅提供公网域名，SDK 保留实例回执，不自动连接该公网地址。如需私网访问实例，请单独核对[私网连接和实例地址](https://help.aliyun.com/zh/agent-sandbox/access-the-sandbox-instance-through-the-private-network)。
-
 将标准公网地域 POP 地址填入 `endpoint` 或 `api_url`，SDK 会自动选用同地域的 Team Key 网关。自定义网关地址单独填入 `sandbox_endpoint`，不要将网关地址填入 POP 地址字段。杭州的标准网关地址为 `https://api.cn-hangzhou.e2b.fc.aliyuncs.com`。
 
 通过标准公网地域地址创建或连接实例后，可直接使用 `sb.commands`、`sb.files` 和 `sb.pty`。访问实例内受保护的 Web 服务时，把 `sb.traffic_access_token` 放到请求头 `e2b-traffic-access-token` 中。
@@ -345,6 +360,40 @@ print("HTTP", pages.last_metadata.status_code,
 对已有实例调用 `sb.connect()` 后，从 `sb` 重新获取 `commands`、`files` 或 `pty`。之前保存的子对象仍使用旧连接。也可以用已有的 `sb.result` 和 `envd_version` [手动指定实例地址](data.md#手动指定实例地址)。只需在本地生成文件签名链接时，指定 `envd_direct_url` 即可，无需填写 `envd_url`。
 
 更新实例的 `network` 会替换整组网络规则，请同时传入需要保留的配置。[Sandbox 参数与返回](sandbox.md#sandbox)
+
+## 通过 PrivateLink 从 VPC 访问实例
+
+先在客户端所在 VPC 创建极速版管控接口终端节点，启用自定义服务域名，并允许客户端访问 TCP 443。同地域的实例数据可通过平台提供的 `100.x.x.x` 内网地址直连，也可以为数据服务创建单独的 PrivateLink 终端节点。跨地域时，在客户端 VPC 分别接入沙箱所在地域的管控和数据服务，并在 SDK 中使用沙箱所在地域的域名。具体服务名和开通范围以控制台为准。[通过私网访问沙箱](https://help.aliyun.com/zh/agent-sandbox/access-the-sandbox-instance-through-the-private-network)
+
+| 链路 | 杭州私网示例 | 用途 |
+| --- | --- | --- |
+| POP | `endpoint="sandbox-vpc.cn-hangzhou.aliyuncs.com"` | 使用 RAM 凭据管理模板等资源。 |
+| Team 网关 | `sandbox_endpoint="https://api.cn-hangzhou-vpc.sandbox.aliyuncs.com"` | 使用 Team Key 创建、查询和重连实例。 |
+| 实例端口 | `49983-<sandbox_id>.cn-hangzhou-vpc.sandbox.aliyuncs.com` | SDK 连接 envd。文件直连和业务端口使用相同的私网域名后缀及各自的端口。 |
+
+在已配置 DNS 的客户端 VPC 内运行下例。`SANDBOX_ID` 填一个已存在的实例 ID。
+
+```python
+import os
+from agent_sandbox_sdk import AgentSandbox
+
+client = AgentSandbox(
+    endpoint="sandbox-vpc.cn-hangzhou.aliyuncs.com",
+    sandbox_endpoint="https://api.cn-hangzhou-vpc.sandbox.aliyuncs.com",
+    api_key=os.environ["SANDBOX_API_KEY"],
+    api_key_team_id=os.environ["SANDBOX_TEAM_ID"],
+)
+sb = client.Sandbox.connect(
+    os.environ["SANDBOX_ID"], team_id=os.environ["SANDBOX_TEAM_ID"],
+)
+print(sb.is_running(), sb.get_host(8080))
+```
+
+选择上表所示的官方私网网关时，同地域的官方公网回执域名也能绑定到该地域的私网端口。`sb.result.sandbox.domain` 和 `sb.sandbox_domain` 保留服务原值。用 `sb.envd_api_url`、`sb.envd_direct_url` 和 `sb.get_host(port)` 查看实际地址。不同地域或无法确认的回执域名需要核对配置。SDK 在私网请求失败时保留原错误，不会改用公网。若应用显式填写 `envd_url`、`envd_direct_url` 或 `sandbox_url`，请确保这些地址能在客户端网络中通过私网访问。
+
+依次检查 Team 网关域名和实例端口域名的解析结果。网关域名应指向管控终端节点。实例端口域名应指向平台的 `100.x.x.x` 地址或已配置的数据终端节点。若网络依赖系统代理，请确认私网域名绕过代理。在应用中，`proxy=""` 可让 SDK 直连。使用受限 Team Key 时，核对它允许的来源 VPC。envd 自动使用实例令牌，受保护的业务 HTTP 端口仍需提供 `e2b-traffic-access-token`。
+
+公网客户端可继续使用公网配置。需要让沙箱服务仅接受指定 VPC 请求时，按平台说明配置模板的入站 VPC 与公网访问策略。同一应用需要访问私网实例端口时，建议将 Team 网关和实例端口配置到同一条私网接入路径。显式数据地址只影响 envd 或文件，业务和 MCP 地址仍按网关及回执确定。[关闭沙箱公网访问](https://help.aliyun.com/zh/agent-sandbox/restrict-sandbox-access-to-bound-vpcs)
 
 ## 使用出口 VPC
 
@@ -372,6 +421,8 @@ finally:
 
 从 VPC 内连接沙箱的 TCP 服务时，另需在创建时指定 `ingress_vpc_config` 并申请端口。
 
-## 自定义域名、用量和标签
+## 原生 POP 操作
 
-可以通过 SDK [绑定自定义域名](custom-domain.md)，或[查询账号与 Team 的资源用量](resource-usage.md)。用 `Snapshot.create(..., resource_tags=...)` 可为新快照附上资源标签。独立的资源组和标签管理请使用[资源管理 API](https://api.aliyun.com/product/ResourceManager) 和[标签 API](https://api.aliyun.com/product/Tag)。
+自定义域名、移动团队资源组、查询监控和资源用量可通过本 SDK 调用。独立的资源组管理和资源标签管理使用相应产品的 API。[资源管理 API](https://api.aliyun.com/product/ResourceManager) · [标签 API](https://api.aliyun.com/product/Tag)
+
+SDK 也支持资源自身的相关字段。`Team.list(resource_group_id=...)` 按资源组筛选团队，`Snapshot.create(..., resource_tags=...)` 为新快照附上标签，`Quota.get_info(team_id=...)` 返回该 Team 的配额和服务提供的当前用量。

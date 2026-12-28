@@ -28,17 +28,14 @@ jobs:
       - name: Compare installed preview request fields with the regional service catalog
         if: matrix.python == '3.12'
         run: |
-          catalog="$RUNNER_TEMP/sandbox-2026-08-20-api.json"
-          curl --fail --silent --show-error --location --retry 2 --max-time 45 \
-            https://api.aliyun.com/meta/v1/products/Sandbox/versions/2026-08-20/api-docs.json -o "$catalog"
-          .venv/bin/python -I tests/live/check_pop_catalog.py "$catalog"
-          python scripts/project_native_templates.py "$catalog" --check
+          .venv/bin/python -I tests/live/check_pop_catalog.py specs/sandbox-api.json
+          python scripts/project_native_templates.py specs/sandbox-api.json --check
       - name: Check out the matching Go SDK
         if: matrix.python == '3.12'
         uses: actions/checkout@v4
         with:
           repository: Alibaba-Agent-Sandbox/agent-sandbox-go-sdk
-          ref: 8970a4e045197c13f0ffcc2857d9bb13c7dee3a0
+          ref: 5fe48a820efa994affd2608075ce5de0ff0b6478
           path: .ci-go-contract
           persist-credentials: false
       - uses: actions/setup-go@v5
@@ -51,5 +48,5 @@ jobs:
         run: |
           python scripts/check_user_guide_parity.py "$GITHUB_WORKSPACE" .ci-go-contract
           python scripts/check_user_guide_fields.py "$GITHUB_WORKSPACE" .ci-go-contract
-          .venv/bin/python -I .ci-go-contract/scripts/check_python_parity.py "$GITHUB_WORKSPACE"
+          .venv/bin/python -I scripts/check_preview_go_contract.py "$GITHUB_WORKSPACE" .ci-go-contract
           .venv/bin/python -I .ci-go-contract/scripts/check_data_parity.py

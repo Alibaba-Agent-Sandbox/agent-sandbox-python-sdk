@@ -33,6 +33,8 @@ def _write_body(action, public, team):
     if "resourceTags" in public:
         body["resourceTags"] = _tags(public["resourceTags"])
     runtime = {wire: runtime_input[key] for key, wire in _RUNTIME.items() if key in runtime_input}
+    if "lifecycleHookConfig" in runtime_input:
+        runtime["lifecycleHookConfig"] = runtime_input["lifecycleHookConfig"]
     build = public.get("buildConfig") or {}
     sandbox = {key: build[key] for key in (*_BUILD, "registryType", "acrInstanceId") if key in build}
     sandbox.update(runtime_input.get("sandboxConfig", {}))

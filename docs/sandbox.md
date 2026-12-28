@@ -57,6 +57,7 @@ finally:
 | --- | --- | --- | --- |
 | `template_id` | `str` | 非必填 | 已就绪模板的 ID。按 ID 选规格需 `sandbox:GetTemplate`。用默认档 ID 启动默认档只查该 ID。需要查其他档时还需 `sandbox:ListTemplates`。省略规格时直接按填写的 ID 启动 |
 | `team_id` | `str` | 必填 | Team ID |
+| `idempotency_key` | `str` | 非必填 | 本次创建的幂等键，通过 `Idempotency-Key` 请求头发送。长度 1～255，仅允许小写 ASCII 字母、数字和连字符。见[创建请求的幂等重试](#创建请求的幂等重试) |
 | `template_name` | `str` | 非必填 | 普通模板名称或 `名称:构建标签`。按受管多规格模板的公开名称选档需要模板列表权限。按名指定规格且列表缺少 CPU 或内存时还需读取详情 |
 | `snapshot_id` | `str` | 非必填 | 快照 ID，按原值提交，由当前 Team 的实例服务解析 |
 | `snapshot_name` | `str` | 非必填 | 使用 `TeamName/name[:tag]` 选择快照 |
@@ -66,15 +67,15 @@ finally:
 | `on_timeout` | `'kill' / 'pause' / 'pause_filesystem'` | 非必填 | 到期动作。`"kill"` 终止实例，`"pause"` 请求完整暂停，`"pause_filesystem"` 请求只保存文件系统。实际暂停和恢复方式取决于服务和模板。 |
 | `auto_pause_memory` | `bool` | 非必填 | 显式指定到期暂停时是否保存内存。传 `on_timeout="pause"` 并省略此项时使用服务默认行为。`on_timeout="pause_filesystem"` 会请求 `False`，与显式的 `True` 冲突。 |
 | `auto_resume` | `bool` | 非必填 | 省略时不发送此项。设为 `True` 允许访问已暂停的实例时自动恢复。杭州服务在单独传 `True` 或同时传 `on_timeout="kill"` 时返回 HTTP 400，异常中可读请求 ID。使用自动恢复时请配置暂停类到期动作。 |
-| `metadata` | `dict[str, str]` | 非必填 | 字符串键值对。可传现网的 `fc.sandbox.storage.*` 挂载配置、`fc.sandbox.auth.role`、`layerTemplateMounts` 等值。选档不会向元数据添加字段。结构化参数和元数据写入同一键时，以结构化参数为准，例如 `sandbox_id` 优先于 `metadata["fc.sandbox.id"]`。其他键按原值提交 |
+| `metadata` | `dict[str, str]` / `None` | 非必填 | 字符串键值对。可传现网的 `fc.sandbox.storage.*` 挂载配置、`fc.sandbox.auth.role`、`layerTemplateMounts` 等值。选档不会向元数据添加字段。结构化参数和元数据写入同一键时，以结构化参数为准，例如 `sandbox_id` 优先于 `metadata["fc.sandbox.id"]`。其他键按原值提交 |
 | `mcp` | `dict[str, Any]` | 非必填 | 传入 MCP 服务配置的 JSON 对象，保留键名、嵌套值和显式空对象。MCP 网关进程与访问令牌由所选模板或应用准备。 |
 | `secure` | `bool` | 非必填 | 是否要求 envd 实例令牌，默认 `True`。业务端口访问由网络策略控制 |
 | `layer_template_mounts` | `list[LayerTemplateMountOptions]` | 非必填 | 每项填写实例内的 `mount_dir` 和 `layer_templates=[{"layer_template_id": layer_id}]`。同时传入 `metadata["layerTemplateMounts"]` 时，以结构化参数为准 |
 | `layer_template_mounts[].mount_dir` | `str` | 必填 | 实例内的挂载目录 |
 | `layer_template_mounts[].layer_templates` | `list[LayerTemplateRefOptions]` | 必填 | 挂载到该目录的 Layer 模板列表 |
 | `layer_template_mounts[].layer_templates[].layer_template_id` | `str` | 必填 | Layer 模板的 ID |
-| `env_vars` | `dict[str, str]` | 非必填 | 实例环境变量 |
-| `network` | `SandboxNetworkCreateConfig` | 非必填 | `allow_public_traffic=False` 可禁止匿名访问业务端口。杭州实测，只传 `https_ports` 时创建返回 400，同时明确填写 `allow_internet_access` 和 `allow_public_traffic` 后创建返回 201。SDK 按原值提交，实际转发协议取决于部署 |
+| `env_vars` | `dict[str, str]` / `None` | 非必填 | 实例环境变量 |
+| `network` | `SandboxNetworkCreateConfig` / `None` | 非必填 | `allow_public_traffic=False` 可禁止匿名访问业务端口。杭州实测，只传 `https_ports` 时创建返回 400，同时明确填写 `allow_internet_access` 和 `allow_public_traffic` 后创建返回 201。SDK 按原值提交，实际转发协议取决于部署 |
 | `iam` | `SandboxIdentityConfig` | 非必填 | 工作负载身份。可提交具名 `tokens`，也可通过 `managed_identity` 配置托管身份 |
 | `ingress_vpc_config` | `VpcConfig` | 非必填 | 入站 VPC、交换机和安全组，须先开通入站 VPC |
 | `egress_vpc_config` | `VpcConfig` | 非必填 | 同地域的出口 VPC、交换机和安全组 |
@@ -123,7 +124,7 @@ finally:
 | --- | --- | --- | --- |
 | `sb.sandbox_id` | `str` | 必返 | 实例 ID。 |
 | `sb.team_id` | `str` | 必返 | 本次创建或连接指定的 Team ID。 |
-| `sb.sandbox_domain` | `str` | 必返 | 实例流量入口使用的基础域名。 |
+| `sb.sandbox_domain` | `str` | 必返 | 实例回执中的原始域名。使用私网网关时，用 `sb.get_host(port)` 获取实际业务地址。 |
 | `sb.traffic_access_token` | `str` 或 `None` | 必返 | 访问受保护业务端口的令牌。未提供时为 `None`。 |
 | `sb.envd_api_url` | `str` | 有实例服务地址时可读 | 命令、文件和终端服务地址。 |
 | `sb.envd_direct_url` | `str` | 有直连地址时可读 | 供外部客户端使用文件 URL 的实例专属地址。 |
@@ -203,6 +204,46 @@ print({"sandbox_id": sb.sandbox_id, "template_id": sb.result.sandbox.template_id
 ```text
 {'sandbox_id': '<sandbox-id>', 'template_id': '<template-reference>'}
 ```
+
+#### 创建请求的幂等重试
+
+`Sandbox.create` 和 `AsyncSandbox.create` 可以为一次逻辑创建指定 `idempotency_key`。请先确认所用地域的网关所有副本都已启用幂等。仅 CreateSession 模式支持带键创建，Invoke 模式返回 HTTP 400。未提供键时，创建流程照常。默认的 SDK 请求使用 `POST /sandboxes`。直接调用兼容接口的客户端若首次通过 `POST /v2/sandboxes` 创建，应继续使用同一路径。
+
+为每次逻辑创建生成一个新键，例如 `str(uuid4())`，并在首次请求前保存键、目标地域、Team、网关地址和创建参数。重试使用原键、原路径和原参数。需要长期重试的任务建议固定实际模板 ID，防止模板名称或多规格选择在两次调用之间解析为不同模板。使用 PrivateLink 时，重试沿用[同一个私网网关](configuration.md#通过-privatelink-从-vpc-访问实例)。键从首次认领起有效 24 小时，重试不会延长有效期。成功回执可能是首次创建时保存的结果，应使用其原实例 ID。
+
+```python
+from uuid import uuid4
+
+from agent_sandbox_sdk import CloudApiError
+
+key = str(uuid4())
+# 将 key 和以下创建参数保存到本次任务，再发出第一笔请求。
+creation = {
+    "template_id": template_id,
+    "team_id": team_id,
+    "idempotency_key": key,
+    "timeout": 600,
+    "request_timeout": 120,
+}
+
+try:
+    sb = client.Sandbox.create(**creation)
+    print(sb.sandbox_id, sb.result.api_metadata.request_id)
+except CloudApiError as exc:
+    print(exc.status_code, exc.code, exc.should_retry, exc.request_id)
+    if sandbox_id := getattr(exc, "sandbox_id", None):
+        print(sandbox_id)
+```
+
+| 结果 | 如何处理 |
+| --- | --- |
+| `409 idempotency_in_progress`，`exc.should_retry is True` | 原请求仍在执行，退避后用原键重试 |
+| `409 idempotency_request_mismatch` | 先核对原请求和实例。更改 Team、请求路径、参数或资源组选项前先确认原结果 |
+| `422 idempotency_outcome_unknown` 或 `exc.should_retry is False`（如原键有效期不足） | 停止自动重试。有实例 ID 时用 `Sandbox.get_info` 核对，否则按请求 ID 或本次任务的唯一元数据排查 |
+| 断连、客户端请求超时或其他 `exc.should_retry is True` 的临时错误 | 已确认该入口支持幂等时，可在业务期限内退避并使用原键重试。网关附带实例 ID 时先按 ID 核对 |
+| `503` 且无重试提示 | 幂等存储或执行权可能不可用，确认该入口支持幂等后才可在有效期内用原键退避重试 |
+
+SDK 不会自动重发创建请求。显式 `None` 可以用于 `metadata`、`env_vars` 和 `network`，网关计算指纹时将其视为省略。空对象、数组顺序、查询串及资源组可能影响指纹。等原结果明确后，再决定是否发起新的逻辑创建。
 
 ### `Sandbox.list`
 
@@ -693,7 +734,7 @@ print(result)
 | --- | --- | --- | --- |
 | `sb.sandbox_id` | `str` | 必返 | 实例 ID。 |
 | `sb.team_id` | `str` | 必返 | 本次创建或连接指定的 Team ID。 |
-| `sb.sandbox_domain` | `str` | 必返 | 实例流量入口使用的基础域名。 |
+| `sb.sandbox_domain` | `str` | 必返 | 实例回执中的原始域名。使用私网网关时，用 `sb.get_host(port)` 获取实际业务地址。 |
 | `sb.traffic_access_token` | `str` 或 `None` | 必返 | 访问受保护业务端口的令牌。未提供时为 `None`。 |
 | `sb.envd_api_url` | `str` | 有实例服务地址时可读 | 命令、文件和终端服务地址。 |
 | `sb.envd_direct_url` | `str` | 有直连地址时可读 | 供外部客户端使用文件 URL 的实例专属地址。 |

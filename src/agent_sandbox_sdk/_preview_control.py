@@ -180,7 +180,7 @@ def _create_body(body):
     if "autoResume" in body:
         body["autoResume"] = {"enabled": body["autoResume"]}
 
-    metadata = dict(body.get("metadata", {}))
+    metadata = dict(body.get("metadata") or {})
     if "layerTemplateMounts" in body:
         mounts = [{"mountPath": row["mountDir"], "layerTemplates": row["layerTemplates"]}
                   for row in body.pop("layerTemplateMounts")]
@@ -190,7 +190,7 @@ def _create_body(body):
             metadata["fc.sandbox.network." + key] = json.dumps(body.pop(field), separators=(",", ":"))
     if "sandboxId" in body:
         metadata["fc.sandbox.id"] = body.pop("sandboxId")
-    if "network" in body:
+    if body.get("network") is not None:
         network = _network(body["network"])
         if "allow_internet_access" in network:
             body["allow_internet_access"] = network.pop("allow_internet_access")
@@ -203,7 +203,7 @@ def _create_body(body):
         if not body["iam"]:
             del body["iam"]
         if "oauth" in identity:
-            network = body.get("network", {})
+            network = body.get("network") or {}
             _oauth_rules(identity["oauth"], network)
             if network:
                 body["network"] = network
@@ -310,14 +310,18 @@ class CurrentSandboxApi:
     def automatic_route(self, sandbox):
         domain = sandbox.domain
         if self.endpoint is None or not _header_text(domain) or not _INSTANCE_ID.fullmatch(sandbox.sandbox_id):
-            return None
+            return None, None
         issued = _REGIONAL_DOMAIN.fullmatch(domain.lower())
         same_custom = (self._region is None and self.endpoint.scheme == "https" and self.endpoint.port is None
                        and self.endpoint.host == "api." + domain.lower())
-        # A private gateway must not implicitly select a public instance route.
-        if (issued and self._region in (issued[1], issued[1].removesuffix("-vpc"))) or same_custom:
-            return f"https://49983-{sandbox.sandbox_id}.{domain}"
-        return None
+        if (issued and self._region == issued[1] + "-vpc"
+                and self.endpoint.host.endswith("-vpc.sandbox.aliyuncs.com")):
+            # A replay can retain the original public domain. The selected
+            # official private gateway identifies the same region's data suffix.
+            domain = self.endpoint.host.removeprefix("api.")
+        elif not ((issued and self._region in (issued[1], issued[1].removesuffix("-vpc"))) or same_custom):
+            return None, None
+        return f"https://49983-{sandbox.sandbox_id}.{domain}", domain
 
     def _prepare(self, action, options):
         if self.endpoint is None:
@@ -327,7 +331,7 @@ class CurrentSandboxApi:
             raise ValueError("team_id differs from the configured api_key_team_id")
         builder = resources.request if action in resources.GATEWAY_OPERATIONS else _request
         method, path, query, body = builder(action, options["path"], options["query"], options["body"])
-        headers = _headers(options["headers"])
+        headers = _headers({**options["headers"], **options.get("header", {})})
         if any(k.startswith(("x-acs-", "e2b-")) for k in headers):
             raise ValueError("POP and E2B credential or routing headers cannot be set on current Sandbox calls")
         timeout = _client_timeout(options["request_timeout"])
@@ -410,11 +414,11 @@ class CurrentSandboxApi:
                         receipt[name] = payload[name]
                 result = preview_model(models.SandboxConnectionResult, receipt, meta)
                 result = replace(result, sandbox=replace(result.sandbox, extra_fields=_receipt_fields(payload)))
-                origin = self.automatic_route(result.sandbox)
+                origin, port_domain = self.automatic_route(result.sandbox)
                 return cls._from_control_result(
                     result, team_id=path["teamId"], sandbox_id=path.get("sandboxId"),
                     connection_data={"envd_version": version, "envd_url": origin, "envd_direct_url": origin,
-                                     "port_route_confirmed": origin is not None, "require_envd_auth": require_envd_auth},
+                                     "port_domain": port_domain, "require_envd_auth": require_envd_auth},
                 )
             except (CloudResponseContractError, ValueError, TypeError) as cause:
                 error = cause if isinstance(cause, CloudResponseContractError) else CloudResponseContractError("$.connection", meta)

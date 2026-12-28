@@ -18,6 +18,7 @@ from agent_sandbox_sdk import _preview_control
 TEAM = "example-team"
 DOMAIN = "cn-hangzhou.e2b.fc.aliyuncs.com"
 CURRENT = "https://api." + DOMAIN
+PRIVATE_DOMAIN = "cn-hangzhou-vpc.sandbox.aliyuncs.com"
 CONNECTED = {"sandboxID": "owned", "domain": DOMAIN, "envdVersion": "0.5.2",
              "envdAccessToken": "instance-token", "trafficAccessToken": "traffic-token"}
 
@@ -66,20 +67,20 @@ def test_private_pop_requires_an_explicit_gateway(endpoint):
 
 
 @pytest.mark.parametrize("asynchronous", [False, True], ids=["sync", "async"])
-@pytest.mark.parametrize("gateway,domain,bind", [
-    ("cn-hangzhou-vpc.sandbox.aliyuncs.com", DOMAIN, False),
-    ("cn-hangzhou-vpc.sandbox.aliyuncs.com", DOMAIN.upper(), False),
-    ("cn-hangzhou-vpc.sandbox.aliyuncs.com", "CN-HANGZHOU-VPC.e2b.fc.aliyuncs.com", True),
-    ("cn-hangzhou-vpc.sandbox.aliyuncs.com", "CN-BEIJING-VPC.e2b.fc.aliyuncs.com", False),
-    ("cn-hangzhou-vpc.sandbox.aliyuncs.com", "cn-hangzhou.sandbox.aliyuncs.com", False),
-    ("cn-hangzhou-vpc.sandbox.aliyuncs.com", "cn-hangzhou-vpc.sandbox.aliyuncs.com", True),
-    (DOMAIN, "cn-hangzhou-vpc.sandbox.aliyuncs.com", True),
-    ("custom.example.test", "custom.example.test", True),
-    ("CUSTOM.EXAMPLE.TEST:443", "custom.example.test", True),
-    ("custom.example.test:8443", "custom.example.test", False),
-    ("custom.example.test:8443", "custom.example.test:8443", False),
+@pytest.mark.parametrize("gateway,domain,effective", [
+    (PRIVATE_DOMAIN, DOMAIN, PRIVATE_DOMAIN),
+    (PRIVATE_DOMAIN, DOMAIN.upper(), PRIVATE_DOMAIN),
+    (PRIVATE_DOMAIN, "CN-HANGZHOU-VPC.e2b.fc.aliyuncs.com", "CN-HANGZHOU-VPC.e2b.fc.aliyuncs.com"),
+    (PRIVATE_DOMAIN, "CN-BEIJING-VPC.e2b.fc.aliyuncs.com", None),
+    (PRIVATE_DOMAIN, "cn-hangzhou.sandbox.aliyuncs.com", PRIVATE_DOMAIN),
+    (PRIVATE_DOMAIN, PRIVATE_DOMAIN, PRIVATE_DOMAIN),
+    (DOMAIN, PRIVATE_DOMAIN, PRIVATE_DOMAIN),
+    ("custom.example.test", "custom.example.test", "custom.example.test"),
+    ("CUSTOM.EXAMPLE.TEST:443", "custom.example.test", "custom.example.test"),
+    ("custom.example.test:8443", "custom.example.test", None),
+    ("custom.example.test:8443", "custom.example.test:8443", None),
 ])
-def test_private_gateway_does_not_bind_a_public_instance(wire, asynchronous, gateway, domain, bind):
+def test_gateway_binds_only_confirmed_instance_domains(wire, asynchronous, gateway, domain, effective):
     address = {"domain": gateway} if ":" in gateway else {"sandbox_endpoint": "https://api." + gateway}
     cloud = client(endpoint="https://SANDBOX-VPC.CN-HANGZHOU.ALIYUNCS.COM:443/", **address)
     sandboxes = cloud.AsyncSandbox if asynchronous else cloud.Sandbox
@@ -97,9 +98,9 @@ def test_private_gateway_does_not_bind_a_public_instance(wire, asynchronous, gat
         with pytest.raises(DataConnectionUnavailable):
             _ = shared.envd_direct_url
         assert sb.with_options(sandbox_url="https://49983-owned." + domain).envd_api_url == "https://49983-owned." + domain
-    if bind:
-        assert sb.envd_api_url == sb.envd_direct_url == "https://49983-owned." + domain
-        assert sb.get_host(8080) == "8080-owned." + domain
+    if effective:
+        assert sb.envd_api_url == sb.envd_direct_url == "https://49983-owned." + effective
+        assert sb.get_host(8080) == "8080-owned." + effective
         return
     with pytest.raises(DataConnectionUnavailable):
         _ = sb.envd_api_url
@@ -111,12 +112,12 @@ def test_private_gateway_does_not_bind_a_public_instance(wire, asynchronous, gat
 
 @pytest.mark.parametrize("asynchronous", [False, True], ids=["sync", "async"])
 @pytest.mark.parametrize("domain,confirmed", [
-    (DOMAIN, False), ("cn-beijing.e2b.fc.aliyuncs.com", False),
-    ("cn-hangzhou-vpc.sandbox.aliyuncs.com.", False),
-    ("cn-hangzhou-vpc.sandbox.aliyuncs.com", True),
+    (DOMAIN, True), ("cn-beijing.e2b.fc.aliyuncs.com", False),
+    (PRIVATE_DOMAIN + ".", False),
+    (PRIVATE_DOMAIN, True),
 ])
 def test_custom_envd_does_not_change_the_business_domain(wire, asynchronous, domain, confirmed):
-    gateway = "https://api.cn-hangzhou-vpc.sandbox.aliyuncs.com"
+    gateway = "https://api." + PRIVATE_DOMAIN
     custom = "https://envd.example.test"
     cloud = client(sandbox_endpoint=gateway, sandbox_url=custom)
     resource = cloud.AsyncSandbox if asynchronous else cloud.Sandbox
@@ -129,15 +130,15 @@ def test_custom_envd_does_not_change_the_business_domain(wire, asynchronous, dom
     for sb in (handle, override, cleared):
         assert sb.sandbox_domain == domain
         if confirmed:
-            assert sb.get_host(8080) == "8080-owned." + domain
-            assert sb.get_mcp_url() == "https://50005-owned." + domain + "/mcp"
+            assert sb.get_host(8080) == "8080-owned." + PRIVATE_DOMAIN
+            assert sb.get_mcp_url() == "https://50005-owned." + PRIVATE_DOMAIN + "/mcp"
         else:
             with pytest.raises(DataConnectionUnavailable, match="port"):
                 sb.get_host(8080)
             with pytest.raises(DataConnectionUnavailable, match="port"):
                 sb.get_mcp_url()
     if confirmed:
-        assert cleared.envd_api_url == cleared.envd_direct_url == "https://49983-owned." + domain
+        assert cleared.envd_api_url == cleared.envd_direct_url == "https://49983-owned." + PRIVATE_DOMAIN
     else:
         with pytest.raises(DataConnectionUnavailable):
             _ = cleared.envd_api_url

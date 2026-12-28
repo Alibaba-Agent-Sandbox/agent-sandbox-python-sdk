@@ -30,7 +30,7 @@ class CloudApiError(Exception):
     """A failed cloud operation. Service detail is available on explicit attributes."""
 
     def __init__(self, *, status_code=UNSET, code=UNSET, message="", request_id=UNSET,
-                 headers=None, details=UNSET, access_denied_detail=UNSET, cause=None):
+                 headers=None, details=UNSET, access_denied_detail=UNSET, cause=None, sandbox_id=UNSET):
         self.status_code = status_code
         self.code = code
         self.message = message
@@ -39,9 +39,19 @@ class CloudApiError(Exception):
         self.header_values = _header_values(headers or {})
         self.details = details
         self.access_denied_detail = access_denied_detail
+        if sandbox_id is not UNSET:
+            self.sandbox_id = sandbox_id
         self.cause = cause
         # A service message or validation detail can echo a secret from the request.
         super().__init__("Cloud API request failed" + (f" (HTTP {status_code})" if status_code is not UNSET else ""))
+
+    @property
+    def should_retry(self) -> bool | None:
+        """The gateway's explicit retry hint, if it supplied one."""
+        values = self.header_values.get("should-retry", [])
+        if len(values) == 1:
+            return {"true": True, "false": False}.get(values[0].strip().lower())
+        return None
 
 
 class CloudResponseContractError(CloudApiError):
@@ -66,9 +76,11 @@ def _header_values(headers):
 
 
 def _service_error(status, headers, body, metadata):
+    sandbox_id = body.get("sandboxID", body.get("sandboxId"))
     return CloudApiError(
         status_code=status,
-        code=body.get("code", body.get("Code", UNSET)),
+        code=body.get("code", body.get("Code", body.get("error_code", UNSET))),
+        sandbox_id=sandbox_id if isinstance(sandbox_id, str) and sandbox_id else UNSET,
         message=body.get("message") or body.get("Message") or httpx.codes.get_reason_phrase(status),
         request_id=metadata.request_id, headers=headers,
         details=body.get("details", body.get("Details", UNSET)),
@@ -196,6 +208,9 @@ def _validator(action, position, native=False):
             mount["role"] = SCHEMAS["Target"]["UpdateVolumeInput"]["properties"]["role"]
     else:
         props = {wire: field for loc, wire, field, _ in op["parameters"].values() if loc == position}
+        if native and position == "query" and action in ("ListTeams", "ListApiKeys"):
+            # Both the public page number and the unmodified cursor use this query parameter.
+            props["pageNumber"] = {"type": ["integer", "string"]}
         required = [wire for loc, wire, _, req in op["parameters"].values() if loc == position and req]
         shape = {"type": "object", "properties": props, "required": required, "additionalProperties": False}
     schema = {**shape, "components": {"schemas": _definitions(op["namespace"], output)}}
@@ -208,6 +223,9 @@ def _violation(action, position, data, native=False):
     error = next(_validator(action, position, native).iter_errors(data), None)
     if error is None:
         return None
+    branches = error.schema.get("anyOf", [])
+    if error.validator == "anyOf" and len(branches) == 2 and branches[1] == {"type": "null"}:
+        error = next(child for child in error.context if child.relative_schema_path[0] == 0)
     # Only properties named in the contract may appear in diagnostics. Map keys
     # belong to the caller, even when the same key is declared in another object.
     parts = iter(error.absolute_path)
@@ -237,12 +255,15 @@ def _violation(action, position, data, native=False):
 def _prepare(action, arguments):
     op = OPERATIONS[action]
     locations = {"path": {}, "query": {}, "body": {}}
-    if any(location == "context" for location, *_ in op["parameters"].values()):
-        locations["context"] = {}
+    for location in ("context", "header"):
+        if any(where == location for where, *_ in op["parameters"].values()):
+            locations[location] = {}
     for python, (location, wire, shape, _) in op["parameters"].items():
         value = arguments[python]
         if value is UNSET:
             continue
+        if action == "UpdateTeamQuota" and python == "cpu" and type(value) is float and value.is_integer():
+            value = int(value)
         if action == "ListSandboxes" and python == "started_after" and isinstance(value, datetime):
             value = (value.astimezone() if value.utcoffset() is None else value).isoformat()
         if action == "CreateSandbox" and python == "mcp":
@@ -417,6 +438,11 @@ def _arguments(client, action, arguments):
     if action in ("CreateSandbox", "ConnectSandbox"):
         options["expected_envd_version"] = arguments.get("envd_version")
     if action == "CreateSandbox":
+        create_headers = options["header"]
+        inherited_key = headers.pop("idempotency-key", None)
+        if inherited_key is not None:
+            if create_headers.setdefault("Idempotency-Key", inherited_key) != inherited_key:
+                raise ValueError("idempotency_key conflicts with the Idempotency-Key API header")
         cpu, memory = arguments.get("cpu", UNSET), arguments.get("memory_size", UNSET)
         if (cpu is UNSET) != (memory is UNSET):
             raise ValueError("cpu and memory_size must be supplied together")

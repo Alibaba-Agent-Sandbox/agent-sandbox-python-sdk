@@ -1,10 +1,25 @@
 {
-  "sourceSha256": "b30f84a19f6a6152e933ece5d0fcfd7e3d546ebb764dbecf4f76f5224b1d33ed",
+  "sourceSha256": "05c4729f35ee69d95998fd57f76eefa947ca2cd353f11bcdb38c8f9841b7ef0f",
   "sandboxMountSource": "https://help.aliyun.com/zh/agent-sandbox/append-mount-volume",
   "queries": {
     "ListTemplates": {
       "prefix": {
         "type": "string"
+      }
+    },
+    "ListTeams": {
+      "qos": {
+        "type": "string"
+      },
+      "pageNumber": {
+        "type": "integer",
+        "format": "int32"
+      }
+    },
+    "ListApiKeys": {
+      "pageNumber": {
+        "type": "integer",
+        "format": "int32"
       }
     },
     "ListSandboxes": {
@@ -119,9 +134,43 @@
       },
       "additionalProperties": false
     },
+    "CreateTeamInput": {
+      "properties": {
+        "qos": {
+          "type": "string"
+        }
+      }
+    },
+    "UpdateTeamInput": {
+      "properties": {
+        "qos": {
+          "type": "string"
+        }
+      }
+    },
     "PublicUpdateTemplateInput": {
       "properties": {
         "qos": {
+          "type": "string"
+        }
+      }
+    },
+    "E2BTeam": {
+      "properties": {
+        "qos": {
+          "type": "string"
+        },
+        "lastModifiedTime": {
+          "type": "string"
+        }
+      }
+    },
+    "ApiKey": {
+      "properties": {
+        "teamQos": {
+          "type": "string"
+        },
+        "lastModifiedTime": {
           "type": "string"
         }
       }
@@ -199,6 +248,9 @@
         },
         "sandboxConfig": {
           "$ref": "#/components/schemas/TemplateGenerationConfig"
+        },
+        "lifecycleHookConfig": {
+          "$ref": "#/components/schemas/TemplateLifecycleHookConfig"
         }
       }
     },
@@ -221,6 +273,9 @@
         },
         "sandboxConfig": {
           "$ref": "#/components/schemas/TemplateGenerationConfig"
+        },
+        "lifecycleHookConfig": {
+          "$ref": "#/components/schemas/TemplateLifecycleHookConfig"
         }
       }
     },
@@ -240,6 +295,32 @@
         },
         "sandboxConfig": {
           "$ref": "#/components/schemas/TemplateGenerationConfig"
+        }
+      }
+    },
+    "TemplateLifecycleHookConfig": {
+      "type": "object",
+      "properties": {
+        "preStop": {
+          "type": "object",
+          "properties": {
+            "exec": {
+              "type": "object",
+              "properties": {
+                "command": {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  }
+                }
+              }
+            },
+            "timeoutSeconds": {
+              "type": "integer",
+              "format": "int32",
+              "nullable": true
+            }
+          }
         }
       }
     },
@@ -278,6 +359,61 @@
         }
       },
       "additionalProperties": false
+    },
+    "Quota": {
+      "properties": {
+        "memorySize": {
+          "type": "integer",
+          "format": "int64"
+        },
+        "cpu": {
+          "type": "integer",
+          "format": "int32"
+        }
+      }
+    },
+    "QuotaUsage": {
+      "properties": {
+        "memorySize": {
+          "type": "number"
+        },
+        "cpu": {
+          "type": "number",
+          "format": "double"
+        }
+      }
+    },
+    "TeamQuotaInput": {
+      "properties": {
+        "memorySize": {
+          "type": "integer",
+          "format": "int64"
+        },
+        "createSnapshotConcurrency": {
+          "type": "integer",
+          "format": "int32",
+          "nullable": true
+        },
+        "pauseConcurrency": {
+          "type": "integer",
+          "format": "int32",
+          "nullable": true
+        },
+        "createSandboxConcurrency": {
+          "type": "integer",
+          "format": "int32",
+          "nullable": true
+        },
+        "resumeConcurrency": {
+          "type": "integer",
+          "format": "int32",
+          "nullable": true
+        },
+        "cpu": {
+          "type": "integer",
+          "format": "int32"
+        }
+      }
     },
     "CreateVolumeInput": {
       "properties": {
@@ -736,6 +872,12 @@
   },
   "optionalTeamActions": [
     "CreateTemplate",
+    "CreateApiKey",
+    "ListApiKeys",
+    "DescribeApiKey",
+    "UpdateApiKey",
+    "ResetApiKey",
+    "DeleteApiKey",
     "ListVolumes",
     "ListSnapshots"
   ]
