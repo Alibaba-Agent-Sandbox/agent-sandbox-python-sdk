@@ -22,7 +22,7 @@
 
 ## 配置销毁前的钩子
 
-销毁前的钩子会在实例内运行指定命令，可用于保存数据或上报任务状态。[安装当前源码](../README.md#安装当前源码)，再按[从镜像创建临时模板的示例](template-to-sandbox.md#从镜像创建临时模板并启动沙箱)设置地域、Team ID、镜像地址和凭据。在镜像中放入 `/opt/hooks/prestop.sh`，确保 `/bin/sh` 能读取执行。创建、查询和更新模板所需的 RAM Action 见[操作权限表](configuration.md#按方法授予权限)。启动和删除测试实例时使用该 Team 的 API Key。创建时请将 `worker-hook-test` 换成 Team 中未使用的模板名。
+销毁前的钩子会在实例内运行指定命令，可用于保存数据或上报任务状态。[安装 SDK](../README.md#从源码安装)，再按[从镜像创建临时模板的示例](template-to-sandbox.md#从镜像创建临时模板并启动沙箱)设置地域、Team ID、镜像地址和凭据。在镜像中放入 `/opt/hooks/prestop.sh`，确保 `/bin/sh` 能读取执行。创建、查询和更新模板所需的 RAM Action 见[操作权限表](configuration.md#按方法授予权限)。启动和删除测试实例时使用该 Team 的 API Key。创建时请将 `worker-hook-test` 换成 Team 中未使用的模板名。
 
 设置 `pre_stop` 时，必须填写 `exec.command`。数组首项是可执行文件，其余项是参数。创建模板时，空命令数组 `[]` 表示不配置钩子。`timeout_seconds` 以秒为单位，取正整数，省略或传 `None` 时服务默认 3 秒。
 
@@ -67,7 +67,7 @@ print(result.template.template_id, result.api_metadata.request_id)
 
 1. 模板回包不提供钩子配置。用 `result.template.template_id` [查询模板状态](#templateget_info)。等详情的 `template.status.state` 为 `"ready"` 后，用该 ID [创建一台测试实例](sandbox.md#sandboxcreate)。
 2. 检查实例能访问目标存储，且本次测试记录尚不存在。保存 `sb.sandbox_id`，调用 [`sb.kill(request_timeout=30)`](sandbox.md#sandboxkill) 销毁实例。根据钩子的时限给删除请求留出等待时间。若删除请求超时，先用 [`client.Sandbox.get_info(sandbox_id, team_id=team_id)`](sandbox.md#sandboxget_info) 核对原实例的状态。
-3. 从实例外核对记录内容，确认钩子实际执行。测试结束后删除本次创建的测试模板和存储记录。
+3. 从实例外核对记录内容，确认钩子实际执行。更新已有模板时，让新旧脚本写出可区分的记录。模板显示 `ready` 后，新实例仍可能执行旧钩子。若逐次核对发现仍是旧记录，创建新模板并验证钩子，再将创建请求切换到新模板 ID。测试结束后删除本次创建的测试模板和存储记录。
 
 [创建钩子字段](https://help.aliyun.com/zh/agent-sandbox/api-sandbox-2026-08-20-createtemplatelifecyclehookconfig) · [更新钩子字段](https://help.aliyun.com/zh/agent-sandbox/api-sandbox-2026-08-20-publicupdatetemplatelifecyclehookconfig)
 

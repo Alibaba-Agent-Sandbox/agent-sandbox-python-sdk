@@ -1,6 +1,11 @@
 # 运行 preview 示例
 
-在当前源码的根目录[安装 SDK](../README.md#安装当前源码)，从该目录运行下方命令。
+从发布标签获取示例。先按[安装指南](../README.md#从源码安装)安装 SDK，再运行以下命令。后面的示例均从仓库根目录运行。
+
+```bash
+git clone --branch v0.0.1-preview.2 https://github.com/Alibaba-Agent-Sandbox/agent-sandbox-python-sdk.git
+cd agent-sandbox-python-sdk
+```
 
 ## 运行前准备
 

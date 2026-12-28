@@ -1,6 +1,6 @@
 # 访问阿里云 Agent Sandbox 极速版
 
-本文对应当前 preview 源码。先[安装 SDK](../README.md#安装当前源码)，再根据要做的事情选择凭据。配置好后可以直接运行[从模板到沙箱的完整示例](template-to-sandbox.md)。
+本文适用于 `v0.0.1-preview.2`。先[安装 SDK](../README.md#从源码安装)，再根据要做的事情选择凭据。配置好后可以直接运行[从模板到沙箱的完整示例](template-to-sandbox.md)。
 
 ## 先选择凭据
 
@@ -373,7 +373,7 @@ print("HTTP", pages.last_metadata.status_code,
 
 ### 用 SDK 创建或连接
 
-[安装当前源码](../README.md#安装当前源码)。在客户端 VPC 中运行下面的代码。将沙箱所在地域的 Team ID 和已有的 Team API Key 分别设置为 `SANDBOX_TEAM_ID` 和 `SANDBOX_API_KEY`。按模板 ID 创建或按实例 ID 连接时，只需该 Team 的 Key。可在[仅使用 Team API Key](#仅使用-team-api-key)查看如何取得 Team ID 和 Key。下例中的 `endpoint` 是模板等 RAM 管理 API 的私网 POP 地址，`sandbox_endpoint` 是实例管控地址。
+[安装 SDK](../README.md#从源码安装)。在客户端 VPC 中运行下面的代码。将沙箱所在地域的 Team ID 和已有的 Team API Key 分别设置为 `SANDBOX_TEAM_ID` 和 `SANDBOX_API_KEY`。按模板 ID 创建或按实例 ID 连接时，只需该 Team 的 Key。可在[仅使用 Team API Key](#仅使用-team-api-key)查看如何取得 Team ID 和 Key。下例中的 `endpoint` 是模板等 RAM 管理 API 的私网 POP 地址，`sandbox_endpoint` 是实例管控地址。
 
 ```python
 import os
