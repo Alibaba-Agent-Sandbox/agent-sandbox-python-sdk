@@ -485,13 +485,15 @@ async def _find_template(ctx, name, *, managed_only=False, selecting_size=False)
 
 async def _sandbox(ctx, action, options):
     body = options["body"]
-    if "size" not in options and (not body.get("templateName") or ":" in body["templateName"]):
+    name = body.get("templateName")
+    keyed = "Idempotency-Key" in options.get("header", {})
+    # A keyed call in Team Key mode keeps the gateway selector independent of ambient RAM.
+    if "size" not in options and (not name or ":" in name or (keyed and ctx.client._use_team_key_resources)):
         return await ctx.native(action, options)
     ctx.client._current_sandboxes._prepare(action, options)
     if "templateName" in body:
-        # Falling back from a resolved physical ID to the raw name would change
-        # the gateway's fingerprint for a repeat of the same keyed request.
-        allow_name_fallback = "size" not in options and "Idempotency-Key" not in options.get("header", {})
+        # A failed lookup must not change a RAM caller's existing keyed request.
+        allow_name_fallback = "size" not in options and not keyed
         try:
             source = await _find_template(ctx, body["templateName"], selecting_size="size" in options)
         except (CloudApiError, _CredentialLookupFailed, _MissingSigningCredential) as exc:

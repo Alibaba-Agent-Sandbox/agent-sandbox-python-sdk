@@ -530,6 +530,22 @@ def test_name_lookup_skips_other_templates_with_damaged_metadata(cloud):
     assert cloud.templates[cloud.launches[0]]["name"] == "abx_wanted_4_8192"
 
 
+def test_keyed_name_with_ram_preserves_the_managed_default_selection(cloud):
+    template, sandbox = cloud.make_client()
+    default = run(template.create("reports", **CREATE)).template
+    call = {"template_name": "reports", "idempotency_key": "fixture-key", **AUTH}
+
+    created = run(sandbox.create(**call))
+    assert created.result.sandbox.template_id == default.template_id
+    assert created.result.sandbox.template_name == "reports"
+
+    cloud.errors["ListTemplates", ""] = (403, {}, {"code": "Forbidden"})
+    with pytest.raises(CloudApiError) as raised:
+        run(sandbox.create(**call))
+    assert raised.value.status_code == 403
+    assert cloud.launches == [default.template_id]
+
+
 def test_create_list_get_select_update_delete(cloud):
     tpl, _ = cloud.make_client()
     tags = [{"tag_key": "owner", "tag_value": "qa"}]

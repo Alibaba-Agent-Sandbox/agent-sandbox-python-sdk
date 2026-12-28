@@ -25,7 +25,7 @@ while pages.has_next:
 
 用 `client.with_options(sandbox_url="")` 恢复按实例自动选址。对已连接的实例，`view = sb.with_options(sandbox_url="")` 会同时清除请求地址和文件直连地址的覆盖值，按已有回执重新选址。原实例的设置保持不变。如果无法从回执确认可信地址，调用 `view.is_running()` 或生成文件链接会抛出 `DataConnectionUnavailable`。
 
-同一主机的协议或端口变化也会形成新地址。切换地域时，可在 `with_options` 中传入新地域的标准 `api_url`，同时提供该地域的 RAM `credential`，或提供目标 Team 的 `api_key` 和 `api_key_team_id`。SDK 会据此选择同地域的 Team Key 服务。按同样方式提供身份，在同地域的官方公网与 VPC POP 地址之间切换 `api_url` 时，原来选定的官方私网 Team 网关继续使用。在同地域显式选用其他官方 Team 网关时，可提供 RAM `credential`，SDK 会按调用的 Team 查找已有 Key。切换到自定义 Team 网关时，显式提供 `sandbox_endpoint` 或 `domain`，并填写对应的 Key 和 Team ID。
+同一主机的协议或端口变化也会形成新地址。切换地域时，可在 `with_options` 中传入新地域的标准 `api_url`，同时提供该地域的 RAM `credential`，或提供目标 Team 的 `api_key` 和 `api_key_team_id`。SDK 会据此选择同地域的 Team Key 服务。按同样方式提供身份，在同地域的官方公网与 VPC POP 地址之间切换 `api_url` 时，已选定的私网或自定义 Team 网关继续使用。在同地域显式选用其他官方 Team 网关时，可提供 RAM `credential`，SDK 会按调用的 Team 查找已有 Key。若 POP 地址不变且客户端一直使用 RAM 查 Key，可直接沿用现有 RAM 凭据。切换到自定义 Team 网关时，显式提供 `sandbox_endpoint` 或 `domain`，并填写对应的 Key 和 Team ID。
 
 首次构造 `AgentSandbox(api_key=..., api_key_team_id=...)` 时，原生 POP 方法仍可通过阿里云默认凭据链签名。通过 `with_options` 显式只选一把 Team Key 时，临时配置仅使用这把 Key。要在该配置上调用 POP 方法，请显式提供 `credential`。只显式换 RAM 凭据时，使用该 RAM 身份寻找已有 Team Key。原身份的应用请求头、Cookie 和自定义 HTTP 客户端仅用于原配置。
 

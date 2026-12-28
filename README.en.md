@@ -28,12 +28,16 @@ This version exposes `Sandbox`, `Template`, `Snapshot`, `Volume`, `CustomDomain`
 Install the current source from GitHub in a fresh virtual environment. If you already have a checkout, run `python -m pip install .` from its root.
 
 ```bash
+python3 -m venv .venv-main
+source .venv-main/bin/activate
 python -m pip install "agent-sandbox-python-sdk @ git+https://github.com/Alibaba-Agent-Sandbox/agent-sandbox-python-sdk.git@main"
 ```
 
 The current source provides team, API key, quota, resource group and cloud metrics management. [Management guide for the current source (Chinese)](https://github.com/Alibaba-Agent-Sandbox/agent-sandbox-python-sdk/blob/main/docs/README.md#管理团队和云资源)
 
 Current-source guides (Chinese) cover [PrivateLink access](docs/configuration.md#通过-privatelink-从-vpc-访问实例), [recovering from a create timeout](docs/sandbox.md#创建超时或断连后查找实例), and [running a command before deletion](docs/template.md#配置销毁前的钩子).
+
+[Credential setup for the current source (Chinese)](docs/configuration.md) · [Complete example (Chinese)](docs/template-to-sandbox.md)
 
 ## Create a sandbox from a template and run Python
 

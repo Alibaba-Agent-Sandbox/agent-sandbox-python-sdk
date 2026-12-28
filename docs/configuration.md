@@ -373,7 +373,7 @@ print("HTTP", pages.last_metadata.status_code,
 
 ### 用 SDK 创建或连接
 
-[安装当前源码](../README.md#安装当前源码)。在客户端 VPC 中运行下面的代码。将沙箱所在地域的 Team ID 和已有的 Team API Key 分别设置为 `SANDBOX_TEAM_ID` 和 `SANDBOX_API_KEY`。按模板 ID 创建或按实例 ID 连接时，只需该 Team 的 Key。下例中的 `endpoint` 是模板等 RAM 管理 API 的私网 POP 地址，`sandbox_endpoint` 是实例管控地址。
+[安装当前源码](../README.md#安装当前源码)。在客户端 VPC 中运行下面的代码。将沙箱所在地域的 Team ID 和已有的 Team API Key 分别设置为 `SANDBOX_TEAM_ID` 和 `SANDBOX_API_KEY`。按模板 ID 创建或按实例 ID 连接时，只需该 Team 的 Key。可在[仅使用 Team API Key](#仅使用-team-api-key)查看如何取得 Team ID 和 Key。下例中的 `endpoint` 是模板等 RAM 管理 API 的私网 POP 地址，`sandbox_endpoint` 是实例管控地址。
 
 ```python
 import os
@@ -399,7 +399,7 @@ sb = client.Sandbox.connect(os.environ["SANDBOX_ID"], team_id=team_id)
 print(sb.commands.run("printf private-link-ready", timeout=10).stdout)
 ```
 
-**新建测试实例。** 将 `SANDBOX_TEMPLATE_ID` 设为该 Team 下已就绪的模板 ID。在同一个客户端上运行下例。程序打印实例 ID，写入并读回 `private-link-ready`，最后释放本次新建的实例。
+**新建测试实例。** 将 `SANDBOX_TEMPLATE_ID` 设为该 Team 下已就绪的模板 ID，可从控制台的模板列表复制。在同一个客户端上运行下例。程序打印实例 ID，写入并读回 `private-link-ready`，最后释放本次新建的实例。
 
 ```python
 test_sb = client.Sandbox.create(
@@ -444,7 +444,7 @@ print(response.status_code)
 
 ### 公网管理 API 与私网实例数据
 
-只为模板限制入站来源 VPC、Team Key 未绑定来源 VPC 时，可以继续使用公网 Team 网关。请从模板绑定的 VPC 内运行客户端。创建或连接取得 `sb` 后，按目标地域指定实例的私网地址。`region` 填沙箱所在地域的地域 ID。这个设置同时用于 envd 和文件直连。
+只为模板限制入站来源 VPC、Team Key 未绑定来源 VPC 时，可以继续使用公网 Team 网关。请从模板绑定的 VPC 内运行客户端。用公网 POP 地址（例如 `endpoint="sandbox.cn-hangzhou.aliyuncs.com"`）初始化客户端，由 SDK 选择同地域的公网 Team 网关。创建或连接取得 `sb` 后，按目标地域指定实例的私网地址。`region` 填沙箱所在地域的地域 ID。这个设置同时用于 envd 和文件直连。
 
 ```python
 region = "cn-hangzhou"

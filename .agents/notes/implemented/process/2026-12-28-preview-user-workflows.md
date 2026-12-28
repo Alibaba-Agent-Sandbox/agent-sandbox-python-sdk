@@ -12,7 +12,11 @@ Link the current-source installation to the three tasks from both READMEs. Show 
 
 ## API design
 
-The examples use the existing Python methods and parameters. Gateway enablement governs idempotency. PrivateLink endpoint access and source VPC restrictions use the cloud service's documented configuration.
+Changing between public and private POP origins in one region preserves an already selected non-default Team gateway. A RAM-only client may use its existing credential to look up a Key after switching to a same-region official Team gateway with the same POP origin. Static keys and application headers retain their existing transport scope.
+
+A keyed creation that explicitly uses Team Key mode without size selection sends the cloud template name or alias as its selector. With an explicit RAM credential, managed template names continue to resolve to physical IDs. Use the physical ID from the first request for replay across configurations.
+
+Gateway enablement governs idempotency. PrivateLink endpoint access and source VPC restrictions use the cloud service's documented configuration.
 
 ## Alternatives considered
 
@@ -24,7 +28,7 @@ An SDK retry helper would do little for callers on public gateways without dedup
 
 ## Test strategy
 
-Run the doc checker and use the installed preview build to exercise the examples against local HTTP fixtures. Use the earlier Hangzhou runs to establish the observed cloud behavior.
+Run the doc checker and execute the examples against local HTTP fixtures. Exercise both public SDK modes for gateway selection, credential scope, and physical template selection. Use the earlier Hangzhou runs to establish the observed cloud behavior.
 
 ## Acceptance criteria
 
