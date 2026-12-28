@@ -224,7 +224,9 @@ print(sb.sandbox_id)
 
 #### 创建请求的幂等重试
 
-`Sandbox.create` 和 `AsyncSandbox.create` 可以为一次逻辑创建指定 `idempotency_key`。接入前请确认目标地域的创建入口已启用幂等，并用原键原参验证能取回同一个实例 ID。旧网关可能忽略该头，单次 HTTP 201 只说明本次创建成功。仅 CreateSession 模式支持带键创建，Invoke 模式返回 HTTP 400。未提供键时，创建流程照常。SDK 使用 `POST /sandboxes`。直接调用 `POST /v2/sandboxes` 的客户端也应沿用原路径。同一 Team 的两个入口共用键，切换路径会触发冲突。每次重试仍需通过网关的鉴权和参数校验。
+**极速版的公开兼容说明目前列明创建请求不支持按幂等键去重。** `Sandbox.create` 和 `AsyncSandbox.create` 可用 `idempotency_key` 参数发送 `Idempotency-Key` 请求头。公开网关可能忽略该头，重复提交可能创建并计费多台实例。遇到超时或断连时，先用已收到的实例 ID 查详情。无实例 ID 时，可用这次创建时放入 `metadata` 的唯一业务标识在同一 Team 查询实例列表。保留收到的请求 ID，供技术支持排查。[极速版兼容说明](https://help.aliyun.com/zh/agent-sandbox/e2b-compatibility-explanation)
+
+以下用法适用于已经开通幂等去重的网关。启用自动重试前，在目标地域和 Team 的隔离测试中验证同键同参的两次请求返回相同实例 ID。SDK 使用 `POST /sandboxes`。直接调用 `POST /v2/sandboxes` 的客户端重试时须沿用原路径。已开通的网关在同一 Team 的两个入口间共用键，切换路径会触发冲突。每次重试仍需通过网关鉴权和参数校验。
 
 为每次逻辑创建生成一个新键，例如 `str(uuid4())`，并在首次请求前保存键、首次请求时间、目标地域、Team、资源组、网关地址和创建参数。重试使用原键、原路径和原参数。需要跨进程或稍后重试时，首次调用就用 `template_id` 指定所需规格的实际模板 ID，并省略 `cpu` 和 `memory_size`。这样每次提交都使用保存的模板 ID。带键使用普通 `template_name` 时，SDK 需通过 RAM 读取并解析该名称。查询失败或找不到匹配项会在提交创建前报错。使用 PrivateLink 时，重试沿用[同一个私网网关](configuration.md#通过-privatelink-从-vpc-访问实例)。键只在创建调用上设置。若沿用通用 HTTP 头，请用该次调用的 `api_headers`。键从首次认领起有效 24 小时，重试不会延长有效期。超期后再用原键可能触发新的计费创建。
 
@@ -234,22 +236,30 @@ from uuid import uuid4
 from agent_sandbox_sdk import CloudApiError
 
 key = str(uuid4())
-# 将 key 和以下创建参数保存到本次任务，再发出第一笔请求。
+task_id = str(uuid4())
+# 将以下创建参数保存到本次任务，再发出第一笔请求。
 creation = {
     "template_id": template_id,
     "team_id": team_id,
     "idempotency_key": key,
+    "metadata": {"task_id": task_id},
     "timeout": 600,
     "request_timeout": 120,
 }
 
 try:
     sb = client.Sandbox.create(**creation)
-    print(sb.sandbox_id, sb.result.api_metadata.request_id)
 except CloudApiError as exc:
     print(exc.status_code, exc.error_code, exc.should_retry, exc.request_id)
     if sandbox_id := getattr(exc, "sandbox_id", None):
         print(sandbox_id)
+    raise
+else:
+    try:
+        print(sb.sandbox_id, sb.result.api_metadata.request_id)
+        # 在此使用本次创建的沙箱。
+    finally:
+        sb.kill()
 ```
 
 网关同时返回数值 `code` 和语义码 `error_code` 时，可分别从 `exc.code` 和 `exc.error_code` 读取。
@@ -265,7 +275,7 @@ except CloudApiError as exc:
 | `422 idempotency_outcome_unknown` 或其他 `exc.should_retry is False` 的响应 | 停止自动重试。记录请求 ID，有实例 ID 时用 `Sandbox.get_info` 核对，否则用地域、Team、创建时间、模板及业务标识查询实例列表 |
 | 临时错误且 `exc.should_retry is True`，例如可重试的 `429` 或 `503` | 在键有效期和业务期限内用原键退避重试。服务返回 `Retry-After` 时按它等候。只看到状态码或 `Retry-After` 时，先查看服务重试提示 |
 
-SDK 每次调用只提交一次创建写请求。限制应用的重试次数和总时长。剩余有效期不足以运行新一轮时，网关可能原样返回上一次错误及 `Should-Retry: true`。请在有效期前停止重试。网关等待结果的窗口默认约 100 秒，实际取决于服务配置。SDK 的 `request_timeout` 约束 HTTP 等待，创建参数 `timeout` 约束实例寿命。
+SDK 每次调用只提交一次创建写请求。应用需要限制重试次数和总时长，并在键有效期前停止重试。SDK 的 `request_timeout` 约束 HTTP 等待，创建参数 `timeout` 约束实例寿命。
 
 保持与首次请求完全相同的创建参数。网关将 `metadata`、`env_vars` 和 `network` 的省略和显式 `None` 视为等价。改成空对象、调整数组或查询串顺序、把省略的实例时限改为显式值，都可能触发冲突。若网关未能保存回执，或完整回执超过 2 MiB，后续可能只能得到 409 或 422。先核对原资源，再决定是否发起新的逻辑创建。排查时尽量使用请求 ID、实例 ID 和任务标识，避免把含实例令牌的完整响应放进日志或工单。
 
@@ -1204,6 +1214,10 @@ while pages.has_next:
 ```
 
 `next_items()` 读取一页。异步入口为 `client.AsyncSandbox.list(...)`，用 `await pages.next_items()` 取页。[查询的参数和返回示例](#sandboxlist)
+
+### 查询生命周期事件
+
+需要查看历史事件时，使用 Team Key 调用极速版的生命周期事件 REST API。事件接口支持团队或单个实例的查询。SDK 的状态方法提供实例状态和健康检查。[生命周期事件查询](https://help.aliyun.com/zh/agent-sandbox/e2b-compatibility-explanation#h3-levents-01)
 
 ### 检查实例是否可用
 

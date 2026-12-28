@@ -363,35 +363,67 @@ print("HTTP", pages.last_metadata.status_code,
 
 ## 通过 PrivateLink 从 VPC 访问实例
 
-先在客户端所在 VPC 创建极速版管控接口终端节点，启用自定义服务域名，并允许客户端访问 TCP 443。同地域的实例数据可通过平台提供的 `100.x.x.x` 内网地址直连，也可以为数据服务创建单独的 PrivateLink 终端节点。跨地域时，在客户端 VPC 分别接入沙箱所在地域的管控和数据服务，并在 SDK 中使用沙箱所在地域的域名。具体服务名和开通范围以控制台为准。[通过私网访问沙箱](https://help.aliyun.com/zh/agent-sandbox/access-the-sandbox-instance-through-the-private-network)
+在运行 Python 的 VPC 内，为沙箱所在地域的极速版管控服务创建 PrivateLink 终端节点，启用自定义服务域名，并允许客户端向终端节点访问 TCP 443。同地域的实例数据可通过平台提供的 `100.x.x.x` 内网地址直连，也可以为数据服务创建独立终端节点。跨地域时，需要在客户端 VPC 接入沙箱所在地域的管控和数据服务。创建节点时请在控制台核对服务名和可用区。[阿里云私网接入指南](https://help.aliyun.com/zh/agent-sandbox/access-the-sandbox-instance-through-the-private-network)
 
 | 链路 | 杭州私网示例 | 用途 |
 | --- | --- | --- |
-| POP | `endpoint="sandbox-vpc.cn-hangzhou.aliyuncs.com"` | 使用 RAM 凭据管理模板等资源。 |
-| Team 网关 | `sandbox_endpoint="https://api.cn-hangzhou-vpc.sandbox.aliyuncs.com"` | 使用 Team Key 创建、查询和重连实例。 |
-| 实例端口 | `49983-<sandbox_id>.cn-hangzhou-vpc.sandbox.aliyuncs.com` | SDK 连接 envd。文件直连和业务端口使用相同的私网域名后缀及各自的端口。 |
+| POP | `endpoint="sandbox-vpc.cn-hangzhou.aliyuncs.com"` | RAM 签名的模板等管理 API，有独立的私网端点 |
+| Team 网关 | `sandbox_endpoint="https://api.cn-hangzhou-vpc.sandbox.aliyuncs.com"` | 用 Team Key 创建、查询和连接实例。此地址走管控终端节点 |
+| 实例地址 | `49983-<sandbox_id>.cn-hangzhou-vpc.sandbox.aliyuncs.com` | 命令和文件使用 envd。业务端口使用对应的主机名前缀。两类 HTTPS 请求均走 TCP 443 |
 
-在已配置 DNS 的客户端 VPC 内运行下例。`SANDBOX_ID` 填一个已存在的实例 ID。
+SDK 中请使用上表的沙箱服务域名。PrivateLink 为终端节点生成的 `*.privatelink.aliyuncs.com` 域名无法通过沙箱服务的 TLS 主机名校验。
+
+在已配置私网 DNS 的客户端 VPC 内运行下例。设置本地域的 `SANDBOX_TEAM_ID`、该 Team 的 `SANDBOX_API_KEY`，以及一个正在运行且允许从此 VPC 访问的 `SANDBOX_ID`。示例连接已有实例并执行一条不修改文件的测试命令。
 
 ```python
 import os
 from agent_sandbox_sdk import AgentSandbox
 
+team_id = os.environ["SANDBOX_TEAM_ID"]
 client = AgentSandbox(
     endpoint="sandbox-vpc.cn-hangzhou.aliyuncs.com",
     sandbox_endpoint="https://api.cn-hangzhou-vpc.sandbox.aliyuncs.com",
     api_key=os.environ["SANDBOX_API_KEY"],
-    api_key_team_id=os.environ["SANDBOX_TEAM_ID"],
+    api_key_team_id=team_id,
+    request_timeout=15,
+    proxy="",
 )
 sb = client.Sandbox.connect(
-    os.environ["SANDBOX_ID"], team_id=os.environ["SANDBOX_TEAM_ID"],
+    os.environ["SANDBOX_ID"], team_id=team_id,
 )
-print(sb.is_running(), sb.get_host(8080))
+result = sb.commands.run("printf 'private-link-e2e'", timeout=10)
+if result.exit_code != 0 or result.stdout != "private-link-e2e":
+    raise RuntimeError("私网命令返回了意外结果")
+print(result.stdout)
 ```
 
 选择上表所示的官方私网网关时，同地域的官方公网回执域名也能绑定到该地域的私网端口。`sb.result.sandbox.domain` 和 `sb.sandbox_domain` 保留服务原值。用 `sb.envd_api_url`、`sb.envd_direct_url` 和 `sb.get_host(port)` 查看实际地址。不同地域或无法确认的回执域名需要核对配置。SDK 在私网请求失败时保留原错误，不会改用公网。若应用显式填写 `envd_url`、`envd_direct_url` 或 `sandbox_url`，请确保这些地址能在客户端网络中通过私网访问。
 
-依次检查 Team 网关域名和实例端口域名的解析结果。网关域名应指向管控终端节点。实例端口域名应指向平台的 `100.x.x.x` 地址或已配置的数据终端节点。若网络依赖系统代理，请确认私网域名绕过代理。在应用中，`proxy=""` 可让 SDK 直连。使用受限 Team Key 时，核对它允许的来源 VPC。envd 自动使用实例令牌，受保护的业务 HTTP 端口仍需提供 `e2b-traffic-access-token`。
+排查时请在同一台客户端依次核对以下两条链路。
+
+1. **管控请求。** Team 网关域名应解析到管控终端节点。连接返回 `401` 或 `403` 时，核对 Team Key 的地域、归属和允许的来源 VPC。
+2. **数据请求。** `sb.envd_api_url` 与 `sb.envd_direct_url` 的主机名应解析到平台内网地址或所配置的数据终端节点。以实际命令输出和文件读写确认可用。若使用系统代理，让私网域名绕过代理，或在 SDK 配置中传 `proxy=""` 直连。
+
+若实例已在 8080 运行受保护的 HTTP 服务，可以按以下方式发起一次实际请求。将 `/health` 替换为应用提供的健康路径。envd 命令和文件由 SDK 使用实例令牌，业务 HTTP 请求使用流量令牌。
+
+```python
+import httpx
+
+token = sb.traffic_access_token
+if not token:
+    raise RuntimeError("实例未返回业务流量令牌")
+response = httpx.get(
+    f"https://{sb.get_host(8080)}/health",
+    headers={"e2b-traffic-access-token": token},
+    timeout=10,
+    follow_redirects=False,
+    trust_env=False,
+)
+response.raise_for_status()
+print(response.status_code)
+```
+
+给受保护的实例生成文件签名链接后，下载客户端应按[文件签名链接](sandbox.md#sbdownload_url)使用实例令牌。请避免将带签名的 URL 或令牌写入日志。
 
 ### 公网管理 API 与私网实例数据
 
