@@ -2,6 +2,7 @@
 
 | Task | Current entry |
 | --- | --- |
+| Preview.2 release | [Decision](notes/implemented/process/2026-12-28-preview-2-release.md), [verification](evidence/verify/2026-12-28-preview-2-release.md) |
 | Preview user workflows | [Decision](notes/implemented/process/2026-12-28-preview-user-workflows.md) |
 | Preview lifecycle and PrivateLink live checks | [Decision](notes/implemented/process/2026-12-28-preview-cloud-guide.md) |
 | Preview lifecycle guide and POP catalog refresh | [Decision](notes/implemented/process/2026-12-28-preview-lifecycle-guide.md) |
