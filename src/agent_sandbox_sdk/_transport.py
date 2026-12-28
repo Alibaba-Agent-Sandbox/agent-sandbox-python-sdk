@@ -31,7 +31,7 @@ _DEFAULT_TIMEOUT = httpx.Timeout(10.0, connect=5.0)
 _HEADER_NAME = re.compile(r"[!#$%&'*+.^_`|~0-9A-Za-z-]+")
 _RESERVED_HEADERS = {
     "authorization", "proxy-authorization", "host", "cookie", "content-type",
-    "content-length", "transfer-encoding", "connection", "x-api-key",
+    "content-length", "transfer-encoding", "connection", "x-api-key", "idempotency-key",
     "x-access-token", "e2b-traffic-access-token", "e2b-sandbox-id", "e2b-sandbox-port", "x-acs-action", "x-acs-version",
     "x-acs-date", "x-acs-security-token", "x-acs-accesskey-id", "x-acs-bearer-token",
     "x-acs-credentials-provider", "x-acs-zero-trust-idtoken", "x-acs-ram-auth-context",

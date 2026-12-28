@@ -3,7 +3,6 @@ from __future__ import annotations
 
 from datetime import datetime
 import os
-import re
 from typing import Optional, overload
 
 from e2b import SandboxMetrics
@@ -11,6 +10,7 @@ from e2b.connection_config import ApiParams
 from e2b.sandbox.utils import class_method_variant
 from typing_extensions import Unpack
 
+from ._client_options import _origin, gateway_endpoint
 from ._metrics_http_client import read_metrics, read_metrics_async
 from ._transport import _endpoint_url, _headers
 
@@ -19,47 +19,38 @@ def _routing(client):
     current = getattr(client, "_current_sandboxes", None)
     if current is not None:
         return current.endpoint, current._key, current._team_id
-    pop = client._transport._endpoint
-    region = re.fullmatch(r"sandbox\.([a-z0-9-]+)\.aliyuncs\.com", pop.host)
-    if region and pop.scheme == "https" and pop.port is None:
-        return _endpoint_url(f"https://api.{region[1]}.e2b.fc.aliyuncs.com"), None, None
-    return None, None, None
+    return gateway_endpoint(client._transport._endpoint, None, None), None, None
 
 
-def _same_origin(first, second):
-    if first is None or second is None:
-        return False
-    return (first.scheme, first.host, first.port) == (second.scheme, second.host, second.port)
+def _matching_environment_key(url):
+    key = os.getenv("E2B_API_KEY")
+    endpoint = os.getenv("E2B_API_URL")
+    if not endpoint and (domain := os.getenv("E2B_DOMAIN")):
+        endpoint = "https://api." + domain
+    if key and endpoint and _origin(_endpoint_url(endpoint)) == _origin(url):
+        return key
+    return None
 
 
 def _options(client, instance, opts):
     base, key, team = _routing(client)
-    env_url = os.getenv("E2B_API_URL")
-    if not env_url and os.getenv("E2B_DOMAIN"):
-        env_url = "https://api." + os.environ["E2B_DOMAIN"]
     supplied = opts.get("api_url")
     if not supplied and opts.get("domain"):
         supplied = "https://api." + opts["domain"]
     url = _endpoint_url(supplied) if supplied else base
-    if url is None and env_url:
-        url = _endpoint_url(env_url)
     if url is None:
         raise ValueError("get_metrics requires the regional Team-key API URL or domain")
-    same = _same_origin(url, base)
-    wrong_team_key = None
+    same = _origin(url) == _origin(base)
     scope = None
     if instance is not None:
         scope = instance._binding.control_team_id or instance._binding.sandbox.team_id
-    if same and key and isinstance(scope, str) and scope != team:
-        wrong_team_key, key = key, None
+    wrong_team = same and key and isinstance(scope, str) and scope != team
     chosen = opts.get("api_key")
-    if not chosen and same:
+    if not chosen and same and not wrong_team:
         chosen = key
-    if not chosen and ((env_url and _same_origin(_endpoint_url(env_url), url)) or (not env_url and same)):
-        candidate = os.getenv("E2B_API_KEY")
-        if candidate != wrong_team_key:
-            chosen = candidate
-    if not chosen and (not same or not isinstance(scope, str) or not scope or wrong_team_key):
+    if not chosen and instance is None:
+        chosen = _matching_environment_key(url)
+    if not chosen and (not same or not isinstance(scope, str) or not scope or wrong_team):
         raise ValueError("get_metrics requires a Team API key for the selected endpoint")
     defaults = instance._binding.options if instance is not None else client._connection_defaults
     headers = dict(defaults.api_headers) if same else {}

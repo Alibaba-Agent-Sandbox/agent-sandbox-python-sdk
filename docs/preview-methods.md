@@ -1,6 +1,6 @@
-# 0.0.1-preview.1 方法手册与返回示例
+# Preview 方法手册与返回示例
 
-每个示例展示调用和应用可读取的结果。尖括号隐去了资源名称、ID、凭据或内存地址。命令、文件和终端使用 E2B Python 2.51.0。
+本手册对应当前 preview 源码。每个示例展示调用和应用可读取的结果。尖括号隐去了资源名称、ID、凭据或内存地址。命令、文件和终端使用 E2B Python 2.51.0。
 
 [SDK 使用指南](README.md) · [配置客户端](client-options.md) · [在实例内使用 Git](git.md)
 
@@ -20,11 +20,18 @@
 |  | <a id="templatecreate"></a>[Template.create](template.md#templatecreate) · <a id="templatelist"></a><a id="preview-control-page-template"></a>[Template.list](template.md#templatelist) · <a id="templateget_info"></a><a id="preview-control-template"></a><a id="preview-control-template-config"></a>[Template.get_info](template.md#templateget_info) · <a id="templateupdate"></a>[Template.update](template.md#templateupdate) · <a id="templatedelete"></a>[Template.delete](template.md#templatedelete) |
 |  | <a id="模板构建配方"></a>[用代码定义模板构建步骤](template.md#模板构建配方) · <a id="镜像构建步骤与配方导出"></a>[基础镜像、构建步骤与配置导出](template.md#镜像构建步骤与配方导出) · <a id="template-from_image"></a><a id="templatefrom_image"></a>[Template.from_image](template.md#templatefrom_image) · <a id="templaterecipe-run_cmd"></a><a id="templatereciperun_cmd"></a>[TemplateRecipe.run_cmd](template.md#templatereciperun_cmd) · <a id="templaterecipe-set_user"></a><a id="templaterecipeset_user"></a>[TemplateRecipe.set_user](template.md#templaterecipeset_user) |
 |  | <a id="templaterecipe-set_workdir"></a><a id="templaterecipeset_workdir"></a>[TemplateRecipe.set_workdir](template.md#templaterecipeset_workdir) · <a id="templaterecipe-set_envs"></a><a id="templaterecipeset_envs"></a>[TemplateRecipe.set_envs](template.md#templaterecipeset_envs) · <a id="templaterecipe-set_start_cmd"></a><a id="templaterecipeset_start_cmd"></a>[TemplateRecipe.set_start_cmd](template.md#templaterecipeset_start_cmd) · <a id="templaterecipe-set_ready_cmd"></a><a id="templaterecipeset_ready_cmd"></a>[TemplateRecipe.set_ready_cmd](template.md#templaterecipeset_ready_cmd) |
+| [查询和管理团队](team.md) | <a id="team"></a>[Team](team.md#team) · <a id="teamcreate"></a><a id="preview-control-team"></a>[Team.create](team.md#teamcreate) · <a id="teamlist"></a><a id="preview-control-page-team"></a>[Team.list](team.md#teamlist) · <a id="teamget_info"></a>[Team.get_info](team.md#teamget_info) · <a id="teamupdate"></a>[Team.update](team.md#teamupdate) |
+|  | <a id="teamdelete"></a>[Team.delete](team.md#teamdelete) |
+| [管理 Team API Key](api-key.md) | <a id="apikey"></a>[ApiKey](api-key.md#apikey) · <a id="apikeycreate"></a><a id="preview-control-apikey"></a>[ApiKey.create](api-key.md#apikeycreate) · <a id="apikeylist"></a><a id="preview-control-page-apikey"></a>[ApiKey.list](api-key.md#apikeylist) · <a id="apikeyget_info"></a>[ApiKey.get_info](api-key.md#apikeyget_info) · <a id="apikeyupdate"></a>[ApiKey.update](api-key.md#apikeyupdate) |
+|  | <a id="apikeyreset"></a>[ApiKey.reset](api-key.md#apikeyreset) · <a id="apikeydelete"></a>[ApiKey.delete](api-key.md#apikeydelete) |
+| [查看和调整团队配额](quota.md) | <a id="quota"></a>[Quota](quota.md#quota) · <a id="quotalist"></a><a id="preview-control-page-quota"></a>[Quota.list](quota.md#quotalist) · <a id="quotaget_info"></a><a id="preview-control-quota"></a>[Quota.get_info](quota.md#quotaget_info) · <a id="quotaupdate"></a>[Quota.update](quota.md#quotaupdate) · <a id="quotadelete"></a>[Quota.delete](quota.md#quotadelete) |
 | [创建和管理存储卷](volume.md) | <a id="volume"></a>[Volume](volume.md#volume) · <a id="volumelist_available"></a>[Volume.list_available](volume.md#volumelist_available) · <a id="volumecreate"></a><a id="preview-control-volume"></a>[Volume.create](volume.md#volumecreate) · <a id="volumelist"></a><a id="preview-control-page-volume"></a>[Volume.list](volume.md#volumelist) · <a id="volumeget_info"></a>[Volume.get_info](volume.md#volumeget_info) |
 |  | <a id="volumeupdate"></a>[Volume.update](volume.md#volumeupdate) · <a id="volumedelete"></a>[Volume.delete](volume.md#volumedelete) |
 | [保存快照和恢复实例](snapshot.md) | <a id="snapshot"></a>[Snapshot](snapshot.md#snapshot) · <a id="snapshotcreate"></a><a id="preview-control-snapshot"></a>[Snapshot.create](snapshot.md#snapshotcreate) · <a id="snapshotlist"></a><a id="preview-control-page-snapshot"></a>[Snapshot.list](snapshot.md#snapshotlist) · <a id="snapshotget_info"></a>[Snapshot.get_info](snapshot.md#snapshotget_info) · <a id="snapshotdelete"></a>[Snapshot.delete](snapshot.md#snapshotdelete) |
 | [绑定和管理自定义域名](custom-domain.md) | <a id="customdomain"></a>[CustomDomain](custom-domain.md#customdomain) · <a id="customdomaincreate"></a>[CustomDomain.create](custom-domain.md#customdomaincreate) · <a id="customdomainlist"></a>[CustomDomain.list](custom-domain.md#customdomainlist) · <a id="customdomainget_info"></a>[CustomDomain.get_info](custom-domain.md#customdomainget_info) · <a id="customdomainupdate"></a>[CustomDomain.update](custom-domain.md#customdomainupdate) |
 |  | <a id="customdomaindelete"></a>[CustomDomain.delete](custom-domain.md#customdomaindelete) |
+| [变更团队所属的资源组](resource-group.md) | <a id="resourcegroup"></a>[ResourceGroup](resource-group.md#resourcegroup) · <a id="resourcegroupchange"></a>[ResourceGroup.change](resource-group.md#resourcegroupchange) |
+| [查询云监控指标](metrics.md) | <a id="metrics"></a>[Metrics](metrics.md#metrics) · <a id="metricsget_info"></a>[Metrics.get_info](metrics.md#metricsget_info) |
 | [查询团队资源用量](resource-usage.md) | <a id="resourceusage"></a>[ResourceUsage](resource-usage.md#resourceusage) · <a id="resourceusageget_info"></a>[ResourceUsage.get_info](resource-usage.md#resourceusageget_info) |
 
 ### 在实例中执行任务

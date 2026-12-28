@@ -185,7 +185,7 @@ True True
 
 ## 手动指定实例地址
 
-选择私网实例网关时，业务端口和 MCP 只使用已确认的私网域名。设置 `envd_url`、`envd_direct_url` 或 `sandbox_url` 只影响对应的命令和文件地址。即使回执中有公网域名，`get_host` 和 `get_mcp_url` 也不会据此生成公网地址。自定义控制地址可带端口，例如 `https://api.example.com:8443`。控制端口不决定实例数据地址。若回执无法确定实例路由，请显式填写数据地址。
+选择官方私网实例网关时，SDK 可根据同地域的官方公网回执域名确定私网地址。`get_host` 和 `get_mcp_url` 使用已确认的实例端口域名。显式设置 `envd_url` 为同地域官方私网的实例专属 HTTPS 49983 地址时，SDK 在未另设文件地址的情况下也用它替换自动选择的公网文件链接地址。`envd_direct_url` 或 `sandbox_url` 仍按用户指定的地址处理。自定义控制地址可带端口，例如 `https://api.example.com:8443`。控制端口不决定实例数据地址。若回执无法确定实例路由，请显式填写数据地址。[配置 PrivateLink](configuration.md#通过-privatelink-从-vpc-访问实例)
 
 创建或重连时，若只需生成上传或下载链接，可以单独指定实例专属的 `envd_direct_url`。SDK 用回执里的 envd 版本及相应凭据在本地签名，无需连接实例。运行命令和直接读写文件仍需 envd 请求地址。共享网关 `https://sandbox.<地域>.e2b.fc.aliyuncs.com` 依赖请求头定位实例，生成链接时请另填实例专属地址。
 

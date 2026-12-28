@@ -2,7 +2,7 @@
 
 ## 设置客户端默认值和单次覆盖
 
-在 `AgentSandbox(...)` 上设置程序的默认值。用 `client.with_options(...)` 为一次调用或一组调用选用其他值。原客户端以及同时运行的其他调用继续使用各自的配置。方法已有的 `request_timeout`、`api_headers` 和其他显式选项优先于该次调用使用的客户端。下例用 `SANDBOX_TEAM_ID` 指定 Team，查询模板需要 `sandbox:ListTemplates` 权限。本次查询将超时设为 5 秒并关闭限流重试。
+在 `AgentSandbox(...)` 上设置程序的默认值。用 `client.with_options(...)` 为一次调用或一组调用选用其他值。原客户端以及同时运行的其他调用继续使用各自的配置。方法已有的 `request_timeout`、`api_headers` 和其他显式选项优先于该次调用使用的客户端。下例将超时设为 5 秒并为本次列表查询关闭限流重试。
 
 ```python
 import os
@@ -17,7 +17,7 @@ while pages.has_next:
         print(template.template_id, template.name)
 ```
 
-每一页都沿用发起查询时的地址、身份和选项。要从指定游标以新配置继续，请用新客户端重新调用 `list(next_token=...)`。异步调用使用同样的配置，例如 `pages = client.with_options(debug=True).AsyncTemplate.list(team_id=os.environ["SANDBOX_TEAM_ID"])`，再执行 `await pages.next_items()`。
+每一页都沿用发起查询时的地址、身份和选项。要从指定游标以新配置继续，请用新客户端重新调用 `list(next_token=...)`。异步调用使用同样的配置，例如 `pages = client.with_options(debug=True).AsyncTeam.list()`，再执行 `await pages.next_items()`。
 
 单次可设置 `api_url`、`sandbox_endpoint`、`sandbox_url`、`domain`、`credential`、`api_key`、`api_key_team_id`、`request_timeout`、`api_headers`、`proxy`、`retries`、`logger` 和 `debug`。同地址、同身份下附加请求头按名称合并，方法上的值优先。创建、修改和删除的写入结果无法确定时，先按资源 ID 查询状态，再决定是否重新提交。未指定重试策略时，多规格模板读取沿用默认的瞬态故障重试，最多三次尝试。
 
@@ -25,7 +25,7 @@ while pages.has_next:
 
 用 `client.with_options(sandbox_url="")` 恢复按实例自动选址。对已连接的实例，`view = sb.with_options(sandbox_url="")` 会同时清除请求地址和文件直连地址的覆盖值，按已有回执重新选址。原实例的设置保持不变。如果无法从回执确认可信地址，调用 `view.is_running()` 或生成文件链接会抛出 `DataConnectionUnavailable`。
 
-同一主机的协议或端口变化也会形成新地址。切换地域时，可在 `with_options` 中传入新地域的标准 `api_url`，同时提供该地域的 RAM `credential`，或提供目标 Team 的 `api_key` 和 `api_key_team_id`。SDK 会据此选择同地域的 Team Key 服务。使用自定义 POP 地址和 Team Key 时，还应提供 `sandbox_endpoint` 或 `domain`。显式更换 Team Key 服务地址时，需要对应的 Key 和 Team ID。
+同一主机的协议或端口变化也会形成新地址。切换地域时，可在 `with_options` 中传入新地域的标准 `api_url`，同时提供该地域的 RAM `credential`，或提供目标 Team 的 `api_key` 和 `api_key_team_id`。SDK 会据此选择同地域的 Team Key 服务。按同样方式提供身份，在同地域的官方公网与 VPC POP 地址之间切换 `api_url` 时，原来选定的官方私网 Team 网关继续使用。在同地域显式选用其他官方 Team 网关时，可提供 RAM `credential`，SDK 会按调用的 Team 查找已有 Key。切换到自定义 Team 网关时，显式提供 `sandbox_endpoint` 或 `domain`，并填写对应的 Key 和 Team ID。
 
 首次构造 `AgentSandbox(api_key=..., api_key_team_id=...)` 时，原生 POP 方法仍可通过阿里云默认凭据链签名。通过 `with_options` 显式只选一把 Team Key 时，临时配置仅使用这把 Key。要在该配置上调用 POP 方法，请显式提供 `credential`。只显式换 RAM 凭据时，使用该 RAM 身份寻找已有 Team Key。原身份的应用请求头、Cookie 和自定义 HTTP 客户端仅用于原配置。
 
@@ -38,7 +38,6 @@ while pages.has_next:
 用 `ConnectionConfig` 计算 E2B 连接参数，用 `ApiClient` 给一个控制端点设置 HTTP 客户端。将它传给 `AgentSandbox` 后，同源 POP 请求使用 SDK 配置的 RAM 凭据签名。实例内的命令、文件、终端继续使用该实例自己的连接与令牌。
 
 ```python
-import os
 import httpx
 from agent_sandbox_sdk import AgentSandbox, ApiClient, ConnectionConfig
 
@@ -48,8 +47,8 @@ http = ApiClient(config).with_headers({"X-Trace-Id": "example-1"})
 http = http.with_timeout(httpx.Timeout(20, connect=5)).with_cookies({"language": "zh"})
 client = AgentSandbox(endpoint=endpoint, api_client=http)
 try:
-    page = client.Template.list(team_id=os.environ["SANDBOX_TEAM_ID"])
-    print([template.name for template in page.next_items()])
+    page = client.Team.list()
+    print([team.name for team in page.next_items()])
 finally:
     http.close()
 ```
@@ -70,7 +69,7 @@ finally:
 
 将需要不同配置的 `ApiClient` 分别传给 `AgentSandbox`。应用负责关闭自己注入的 HTTPX 客户端和底层传输。`api.close()` 关闭该对象创建的同步客户端，`await api.aclose()` 关闭它创建的异步及同步客户端。使用异步客户端时在所属事件循环中关闭。
 
-已有实例可用 `sb.get_metrics()` 查询指标。若未配置 Team Key，同一服务地址下 SDK 会使用句柄已确认的 Team ID，通过 RAM 查询唯一可读取的既有 Key。这项查询需要 `sandbox:ListApiKeys` 和 `sandbox:DescribeApiKey`，不会创建 Key。按 ID 使用 `client.Sandbox.get_metrics(sandbox_id)` 时，请提供该服务对应的 Team Key。
+已有实例可用 `sb.get_metrics()` 查询指标。它使用绑定的 Team Key 或调用时提供的 `api_key`。若未配置 Team Key，同一服务地址下 SDK 会使用句柄已确认的 Team ID，通过 RAM 查询唯一可读取的既有 Key。这项查询需要 `sandbox:ListApiKeys` 和 `sandbox:DescribeApiKey`，不会创建 Key。按 ID 使用 `client.Sandbox.get_metrics(sandbox_id)` 时，请提供该服务对应的 Team Key。已有按 ID 调用若依赖 `E2B_API_KEY`，还需设置与所选网关完全相同的 `E2B_API_URL` 或 `E2B_DOMAIN`。同时设置时以 `E2B_API_URL` 为准。指标网关始终来自客户端配置或本次 `api_url`、`domain`，使用私网或自定义 POP 地址时请同时选定相应网关。
 
 同源的 `Sandbox.get_metrics` 和 `AsyncSandbox.get_metrics` 使用此 HTTP 客户端的请求头、Cookie 和超时。按次设置 `request_timeout` 覆盖其超时；显式 `proxy` 使用指定代理。查询另一个端点时请传入该端点的 Team API Key，原端点的 HTTP 客户端和 Cookie 仅用于原端点。
 
@@ -81,7 +80,6 @@ finally:
 `ConnectionConfig`、`VolumeConnectionConfig` 和指标查询的 `proxy` 可传 URL 字符串、`httpx.URL` 或 `httpx.Proxy`。需要独立的代理认证或请求头时可按下例配置。将 `proxy` 传给一次 `get_metrics` 可以为该次查询选用另一代理。
 
 ```python
-import os
 import os
 import httpx
 from agent_sandbox_sdk import ConnectionConfig

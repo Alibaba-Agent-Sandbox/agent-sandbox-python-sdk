@@ -9,6 +9,7 @@ import logging
 from threading import Thread
 from urllib.parse import parse_qs, urlsplit
 
+import httpx
 import pytest
 from alibabacloud_credentials.client import Client as CredentialClient
 from alibabacloud_credentials.models import Config
@@ -64,9 +65,9 @@ def error_response(*args):
 @pytest.mark.parametrize("asynchronous", [False, True], ids=["sync", "async"])
 def test_signed_pagers_keep_independent_views_and_precedence(asynchronous):
     def respond(method, path, headers, count):
-        page = int(parse_qs(urlsplit(path).query).get("nextToken", ["1"])[0])
-        return 200, {}, {"nextToken": "2" if page == 1 else "",
-                         "volumes": [{"volumeID": "v", "teamID": str(page), "volumeName": headers["X-View"]}]}
+        page = int(parse_qs(urlsplit(path).query).get("pageNumber", ["1"])[0])
+        return 200, {}, {"pageNumber": page, "pageSize": 1, "total": 2,
+                         "teams": [{"teamID": str(page), "teamName": headers["X-View"]}]}
 
     with listener(respond) as (origin, calls):
         base = AgentSandbox(api_url=origin, credential=credential("root-id"), api_headers={"X-View": "root"})
@@ -74,7 +75,7 @@ def test_signed_pagers_keep_independent_views_and_precedence(asynchronous):
         headers = [{"X-View": name} for name in names]
         views = [base.with_options(api_headers=h) for h in headers]
         headers[0]["X-View"] = "edited-after-binding"
-        pagers = [(v.AsyncVolume if asynchronous else v.Volume).list(max_results=1, api_headers={"X-Once": n})
+        pagers = [(v.AsyncTeam if asynchronous else v.Team).list(max_results=1, api_headers={"X-Once": n})
                   for v, n in zip(views, names)]
         async def both():
             return await asyncio.gather(*(p.next_items() for p in pagers))
@@ -85,9 +86,9 @@ def test_signed_pagers_keep_independent_views_and_precedence(asynchronous):
                 with ThreadPoolExecutor() as pool:
                     result = list(pool.map(lambda p: p.next_items(), pagers))
             assert [(items[0].team_id, items[0].name) for items in result] == [(str(page), n) for n in names]
-        family = base.AsyncVolume if asynchronous else base.Volume
+        family = base.AsyncTeam if asynchronous else base.Team
         assert run(family.list(max_results=1).next_items())[0].name == "root"
-        assert [parse_qs(urlsplit(path).query).get("nextToken") for _, path, _ in calls] == [
+        assert [parse_qs(urlsplit(path).query).get("pageNumber") for _, path, _ in calls] == [
             None, None, ["2"], ["2"], None]
         assert all(h["X-Once"] == h["X-View"] and "root-id" in h["Authorization"] for _, _, h in calls[:-1])
         assert calls[-1][2]["X-Once"] is None
@@ -107,13 +108,13 @@ def test_signed_reads_retry_but_writes_or_expired_waits_do_not(asynchronous, cap
             for kind, copies, status in (("read", 2, 403), ("disabled", 1, 429), ("deadline", 1, 429), ("write", 1, 429)):
                 scoped = sdk.with_options(request_timeout=.2, api_headers={"X-Case": kind},
                                           retries=0 if kind == "disabled" else None, debug=kind != "disabled")
-                family = scoped.AsyncVolume if asynchronous else scoped.Volume
+                family = scoped.AsyncTeam if asynchronous else scoped.Team
                 start = len(calls)
                 with pytest.raises(CloudApiError) as fail:
                     if kind == "write":
-                        run(family.create(name="private-value", team_id="t"))
+                        run(family.create(name="private-value"))
                     else:
-                        run(family.get_info("private-value", team_id="t"))
+                        run(family.get_info("private-value"))
                 assert (len(calls) - start, fail.value.status_code) == (copies, status)
                 assert fail.value.request_id == f"request-{len(calls)}"
         messages = [record.getMessage() for record in caplog.records if record.name == "agent_sandbox_sdk.http"]
@@ -142,8 +143,8 @@ def test_origin_changes_bind_new_auth_and_isolate_previous_session(asynchronous)
                         family = view.AsyncSandbox if asynchronous else view.Sandbox
                         run(family.get_info("id", team_id="t"))
                     else:
-                        family = view.AsyncVolume if asynchronous else view.Volume
-                        run(family.get_info("id", team_id="t"))
+                        family = view.AsyncTeam if asynchronous else view.Team
+                        run(family.get_info("id"))
         finally:
             run(transport.aclose()) if asynchronous else transport.close()
         assert len(original) == 1 and len(foreign) == 2
@@ -156,10 +157,64 @@ def test_origin_changes_bind_new_auth_and_isolate_previous_session(asynchronous)
         assert new_key.with_options()._use_team_key_resources and not base._use_team_key_resources
         assert not new_key.with_options(credential=two)._use_team_key_resources
         for limited in (new_key, new_key.with_options(request_timeout=1)):
-            family = limited.AsyncVolume if asynchronous else limited.Volume
+            family = limited.AsyncTeam if asynchronous else limited.Team
             with pytest.raises(ValueError, match="requires RAM credentials"):
                 run(family.list().next_items())
         assert len(original) == 1 and len(foreign) == 2
+
+
+@pytest.mark.parametrize("asynchronous", [False, True], ids=["sync", "async"])
+@pytest.mark.parametrize("switch", ["pop", "legacy-pop", "gateway"])
+def test_official_same_region_private_view_uses_selected_gateway_and_new_ram(asynchronous, switch, monkeypatch):
+    public_pop = "sandbox.cn-hangzhou.aliyuncs.com"
+    private_pop = ("sandbox.cn-hangzhou-vpc.aliyuncs.com" if switch == "legacy-pop"
+                   else "sandbox-vpc.cn-hangzhou.aliyuncs.com")
+    public_gateway = "https://api.cn-hangzhou.e2b.fc.aliyuncs.com"
+    private_gateway = "https://api.cn-hangzhou-vpc.sandbox.aliyuncs.com"
+    original_gateway = public_gateway if switch == "gateway" else private_gateway
+    captures = []
+    row = {"apiKeyID": "active", "teamID": "test", "status": "active"}
+
+    def reply(self, request, **kwargs):
+        captures.append(request)
+        action = request.headers.get("x-acs-action")
+        if action == "ListApiKeys":
+            return httpx.Response(200, json={"apiKeys": [row], "pageNumber": 1, "pageSize": 100, "total": 1}, request=request)
+        if action == "DescribeApiKey":
+            return httpx.Response(200, json={"apiKey": {**row, "apiKeyValue": "resolved-key"}}, request=request)
+        return httpx.Response(200, json={"sandboxID": "s", "state": "running", "teamID": "test"}, request=request)
+
+    async def reply_async(self, request, **kwargs):
+        return reply(self, request, **kwargs)
+
+    monkeypatch.setattr(httpx.AsyncClient if asynchronous else httpx.Client, "send", reply_async if asynchronous else reply)
+    api = ApiClient(ConnectionConfig(api_url=original_gateway), cookies={"session": "original"})
+    base = AgentSandbox(endpoint=public_pop, sandbox_endpoint=original_gateway, api_client=api,
+                        credential=credential("old-ram"), api_key="old-static", api_key_team_id="test",
+                        api_headers={"X-Caller": "initial"})
+    chosen = {"sandbox_endpoint": private_gateway} if switch == "gateway" else {"api_url": private_pop}
+    view = base.with_options(credential=credential("new-ram"), **chosen)
+    try:
+        for client in (base, view):
+            service = client.AsyncSandbox if asynchronous else client.Sandbox
+            assert run(service.get_info("s", team_id="test")).state == "running"
+        with pytest.raises(ValueError, match="Team API key"):
+            base.with_options(sandbox_endpoint="https://api.custom.example", credential=credential("third-ram"))
+        with pytest.raises(ValueError, match="Team API key"):
+            base.with_options(api_url="sandbox.cn-beijing.aliyuncs.com", credential=credential("third-ram"),
+                              sandbox_endpoint="https://api.cn-beijing-vpc.sandbox.aliyuncs.com")
+    finally:
+        run(api.aclose()) if asynchronous else api.close()
+
+    original, lookup, describe, selected = captures
+    assert str(original.url) == original_gateway + "/sandboxes/s"
+    assert original.headers["Cookie"] == "session=original" and original.headers["X-API-Key"] == "old-static"
+    assert original.headers["X-Caller"] == "initial"
+    assert [request.url.host for request in (lookup, describe)] == [public_pop if switch == "gateway" else private_pop] * 2
+    assert [request.headers["X-Acs-Action"] for request in (lookup, describe)] == ["ListApiKeys", "DescribeApiKey"]
+    assert all("new-ram" in request.headers["Authorization"] for request in (lookup, describe))
+    assert str(selected.url) == private_gateway + "/sandboxes/s" and selected.headers["X-API-Key"] == "resolved-key"
+    assert all("Cookie" not in request.headers and "X-Caller" not in request.headers for request in captures[1:])
 
 
 @pytest.mark.parametrize("asynchronous", [False, True], ids=["sync", "async"])
@@ -254,10 +309,10 @@ def test_custom_http_timeout_limits_a_throttle_wait_and_proxy_view_keeps_session
         base = AgentSandbox(api_url=origin, credential=credential("user"), api_client=http)
         view = base.with_options(proxy="", retries=3)
         try:
-            family = view.AsyncVolume if asynchronous else view.Volume
+            family = view.AsyncTeam if asynchronous else view.Team
             for status in (429, 403):
                 with pytest.raises(CloudApiError) as fail:
-                    run(family.get_info("team", team_id="t"))
+                    run(family.get_info("team"))
                 assert fail.value.status_code == status
         finally:
             if asynchronous:
@@ -324,9 +379,9 @@ def test_unknown_write_outcome_does_not_replay_on_a_proxy(asynchronous):
         # A plaintext loopback POP exercises forward proxy delivery without a TLS tunnel.
         sdk = sdk.with_options(api_url="http://127.0.0.1:1", credential=credential("fresh"),
                                proxy=proxy, retries=3, request_timeout=.03)
-        family = sdk.AsyncVolume if asynchronous else sdk.Volume
+        family = sdk.AsyncTeam if asynchronous else sdk.Team
         with pytest.raises(CloudApiError) as error:
-            run(family.create(name="unknown-outcome", team_id="t"))
+            run(family.create(name="unknown-outcome"))
         assert error.value.cause is not None and posted == ["POST"]
 
 

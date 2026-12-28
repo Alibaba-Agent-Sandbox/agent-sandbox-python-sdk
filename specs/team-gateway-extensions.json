@@ -9,6 +9,16 @@
     "https://help.aliyun.com/zh/agent-sandbox/user-delegated-oauth-injection",
     "https://help.aliyun.com/zh/agent-sandbox/using-code-to-build-warm-up-and-mount-layer-templates"
   ],
+  "headers": {
+    "CreateSandbox": {
+      "Idempotency-Key": {
+        "type": "string",
+        "minLength": 1,
+        "maxLength": 255,
+        "pattern": "^[a-z0-9-]+$"
+      }
+    }
+  },
   "queries": {
     "ListSandboxes": {
       "metadata": {

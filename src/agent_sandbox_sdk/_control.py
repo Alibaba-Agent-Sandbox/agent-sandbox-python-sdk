@@ -30,18 +30,31 @@ class CloudApiError(Exception):
     """A failed cloud operation. Service detail is available on explicit attributes."""
 
     def __init__(self, *, status_code=UNSET, code=UNSET, message="", request_id=UNSET,
-                 headers=None, details=UNSET, access_denied_detail=UNSET, cause=None):
+                 headers=None, details=UNSET, access_denied_detail=UNSET, cause=None, sandbox_id=UNSET, error_code=UNSET):
         self.status_code = status_code
         self.code = code
+        self.error_code = error_code
         self.message = message
         self.request_id = request_id
         self.headers = _public_headers(headers or {})
         self.header_values = _header_values(headers or {})
         self.details = details
         self.access_denied_detail = access_denied_detail
+        if sandbox_id is not UNSET:
+            self.sandbox_id = sandbox_id
         self.cause = cause
         # A service message or validation detail can echo a secret from the request.
         super().__init__("Cloud API request failed" + (f" (HTTP {status_code})" if status_code is not UNSET else ""))
+
+    @property
+    def should_retry(self) -> bool | None:
+        """The gateway's explicit retry hint, if it supplied one."""
+        values = {
+            value.strip().lower() for header in self.header_values.get("should-retry", []) for value in header.split(",")
+        }
+        if "false" in values:
+            return False
+        return True if values == {"true"} else None
 
 
 class CloudResponseContractError(CloudApiError):
@@ -65,10 +78,12 @@ def _header_values(headers):
     return {key.lower(): [value] for key, value in public.items()}
 
 
-def _service_error(status, headers, body, metadata):
+def _service_error(status, headers, body, metadata, *, sandbox_id=UNSET):
+    error_code = body.get("error_code", UNSET)
     return CloudApiError(
         status_code=status,
-        code=body.get("code", body.get("Code", UNSET)),
+        code=body.get("code", body.get("Code", error_code)), error_code=error_code,
+        sandbox_id=sandbox_id,
         message=body.get("message") or body.get("Message") or httpx.codes.get_reason_phrase(status),
         request_id=metadata.request_id, headers=headers,
         details=body.get("details", body.get("Details", UNSET)),
@@ -196,6 +211,9 @@ def _validator(action, position, native=False):
             mount["role"] = SCHEMAS["Target"]["UpdateVolumeInput"]["properties"]["role"]
     else:
         props = {wire: field for loc, wire, field, _ in op["parameters"].values() if loc == position}
+        if native and position == "query" and action in ("ListTeams", "ListApiKeys"):
+            # Both the public page number and the unmodified cursor use this query parameter.
+            props["pageNumber"] = {"type": ["integer", "string"]}
         required = [wire for loc, wire, _, req in op["parameters"].values() if loc == position and req]
         shape = {"type": "object", "properties": props, "required": required, "additionalProperties": False}
     schema = {**shape, "components": {"schemas": _definitions(op["namespace"], output)}}
@@ -208,6 +226,9 @@ def _violation(action, position, data, native=False):
     error = next(_validator(action, position, native).iter_errors(data), None)
     if error is None:
         return None
+    branches = error.schema.get("anyOf", [])
+    if error.validator == "anyOf" and len(branches) == 2 and branches[1] == {"type": "null"}:
+        error = next(child for child in error.context if child.relative_schema_path[0] == 0)
     # Only properties named in the contract may appear in diagnostics. Map keys
     # belong to the caller, even when the same key is declared in another object.
     parts = iter(error.absolute_path)
@@ -237,12 +258,15 @@ def _violation(action, position, data, native=False):
 def _prepare(action, arguments):
     op = OPERATIONS[action]
     locations = {"path": {}, "query": {}, "body": {}}
-    if any(location == "context" for location, *_ in op["parameters"].values()):
-        locations["context"] = {}
+    for location in ("context", "header"):
+        if any(where == location for where, *_ in op["parameters"].values()):
+            locations[location] = {}
     for python, (location, wire, shape, _) in op["parameters"].items():
         value = arguments[python]
         if value is UNSET:
             continue
+        if action == "UpdateTeamQuota" and python == "cpu" and type(value) is float and value.is_integer():
+            value = int(value)
         if action == "ListSandboxes" and python == "started_after" and isinstance(value, datetime):
             value = (value.astimezone() if value.utcoffset() is None else value).isoformat()
         if action == "CreateSandbox" and python == "mcp":
@@ -431,6 +455,22 @@ def _arguments(client, action, arguments):
     return options
 
 
+def _create_call_arguments(arguments):
+    headers = arguments.get("api_headers") or {}
+    names = [name for name in headers if isinstance(name, str) and name.lower() == "idempotency-key"]
+    if not names:
+        return arguments
+    if len(names) != 1:
+        raise ValueError("Idempotency-Key must appear once")
+    key = headers[names[0]]
+    explicit = arguments.get("idempotency_key", UNSET)
+    if explicit is not UNSET and explicit != key:
+        raise ValueError("idempotency_key conflicts with the Idempotency-Key API header")
+    # Remove the single-use header before connection settings are bound to the new instance.
+    return {**arguments, "idempotency_key": key,
+            "api_headers": {name: value for name, value in headers.items() if name != names[0]}}
+
+
 def _backend(client, action):
     if client._current_sandboxes.handles(action):
         return client._current_sandboxes
@@ -439,6 +479,8 @@ def _backend(client, action):
 
 
 def invoke(cls, action, arguments):
+    if action == "CreateSandbox":
+        arguments = _create_call_arguments(arguments)
     if action in ("CreateSandbox", "ConnectSandbox"):
         from ._connection_options import call_options
         with call_options(cls._client, arguments):
@@ -459,6 +501,8 @@ def _invoke(cls, action, arguments):
 
 
 async def invoke_async(cls, action, arguments):
+    if action == "CreateSandbox":
+        arguments = _create_call_arguments(arguments)
     if action in ("CreateSandbox", "ConnectSandbox"):
         from ._connection_options import call_options
         with call_options(cls._client, arguments):

@@ -45,7 +45,9 @@ class _PageState(Generic[ItemT, PageT]):
                 token = f"tpl:{phase}:{cursor}"
             self._seen.add(token)
         elif "page_number" in self._query:
-            self._seen.add(self._query["page_number"])
+            number = self._query["page_number"]
+            # Only Team and API key pages expose their numbers as decimal cursors.
+            self._seen.add(str(number) if items in ("teams", "api_keys") else number)
         self.last_result = UNSET
         self.last_metadata = UNSET
         self.pagination_error = None
@@ -114,8 +116,9 @@ class _PageState(Generic[ItemT, PageT]):
             self._seen.add(token)
             self.next_token = token
             self._arguments["next_token"] = token
-            if self._items == "custom_domains":
+            if self._items in ("teams", "api_keys", "custom_domains"):
                 self._arguments["page_number"] = UNSET
+            if self._items == "custom_domains":
                 self._arguments["page_size"] = UNSET
         return items
 

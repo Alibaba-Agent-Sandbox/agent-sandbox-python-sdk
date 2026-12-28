@@ -28,6 +28,7 @@ from packaging.version import InvalidVersion, Version
 from pyqwest import Client as AsyncHTTPClient, SyncClient as SyncHTTPClient
 
 from .api_client import ConnectionConfig
+from ._common import UNSET, UnsetType
 from ._connection_options import ConnectionOptions, active, log_http, log_response
 from ._metrics import AsyncSandboxMetricsMethods, SandboxMetricsMethods
 from ._git import AsyncGit, Git
@@ -95,7 +96,7 @@ class _RouteConflict(ValueError):
 
 
 def _check_routing(origin: Optional[str], direct: Optional[str], sandbox_id: str, domain: str,
-                   *, inherited_direct: bool) -> tuple[bool, Optional[str]]:
+                   *, inherited_direct: bool, prefer_private_direct: bool) -> tuple[bool, Optional[str]]:
     """Recognize E2B port routes while permitting an explicitly trusted custom gateway."""
     if not _header_text(sandbox_id):
         return False, direct
@@ -106,6 +107,7 @@ def _check_routing(origin: Optional[str], direct: Optional[str], sandbox_id: str
     issued_domain = _REGIONAL_DOMAIN.fullmatch(host)
     region = issued_domain[1].removesuffix("-vpc") if issued_domain else None
     matched = False
+    standard_routes = {}
     for name, url in (("envd_url", origin), ("envd_direct_url", direct)):
         if url is None:
             continue
@@ -124,6 +126,8 @@ def _check_routing(origin: Optional[str], direct: Optional[str], sandbox_id: str
             matched = matched or (
                 parsed.scheme == "https" and suffix == host and (port or "443") == (receipt_port or "443")
             )
+            if prefer_private_direct and regional and parsed.scheme == "https" and parsed.port in (None, 443):
+                standard_routes[name] = regional[1]
         elif re.fullmatch(r"[0-9]+-[^.]+", label):
             raise _RouteConflict(f"{name} identifies a different instance or service port")
         elif name == "envd_direct_url" and label == "sandbox":
@@ -132,6 +136,10 @@ def _check_routing(origin: Optional[str], direct: Optional[str], sandbox_id: str
             if not inherited_direct:
                 raise _RouteConflict("envd_direct_url requires an instance-specific file origin")
             direct = None
+    private_region = standard_routes.get("envd_url", "")
+    if (private_region.endswith("-vpc")
+            and standard_routes.get("envd_direct_url") == private_region.removesuffix("-vpc")):
+        direct = origin
     return matched, direct
 
 
@@ -281,7 +289,7 @@ class _Binding(Generic[_Native]):
     version: Optional[Version]
     api_url: Optional[str]
     direct_url: Optional[str]
-    port_route_confirmed: bool
+    port_domain: Optional[str]
     missing: tuple[str, ...]
     options: ConnectionOptions
 
@@ -300,7 +308,7 @@ class _DataMethods(Generic[_Native]):
         connection: SandboxConnectionResult,
         *,
         control_team_id: Optional[str] = None,
-        port_route_confirmed: Optional[bool] = None,
+        port_domain: str | None | UnsetType = UNSET,
         envd_version: Optional[str] = None,
         envd_url: Optional[str] = None,
         envd_direct_url: Optional[str] = None,
@@ -334,13 +342,15 @@ class _DataMethods(Generic[_Native]):
         if not isinstance(sandbox_id, str) or not sandbox_id or (control_team_id is None and not _INSTANCE_ID.fullmatch(sandbox_id)):
             raise ValueError("connection contains an invalid sandbox_id")
         domain = sandbox.domain if _header_text(sandbox.domain) else ""
+        effective_domain = port_domain if isinstance(port_domain, str) else None
         matched, direct = _check_routing(
-            origin, direct, sandbox_id, domain,
+            origin, direct, sandbox_id, effective_domain or domain,
             inherited_direct=bool(settings.sandbox_url and not settings.envd_direct_url),
+            prefer_private_direct=bool(settings.envd_url and not (settings.envd_direct_url or settings.sandbox_url)),
         )
         # Only an offline receipt needs to establish its route from the supplied origins.
-        if port_route_confirmed is None:
-            port_route_confirmed = matched
+        if port_domain is UNSET and matched:
+            effective_domain = domain
         missing = tuple(
             key for key, available in (
                 ("sandbox_id", _header_text(sandbox_id)),
@@ -360,11 +370,11 @@ class _DataMethods(Generic[_Native]):
             else:
                 token = None
             # E2B otherwise reads its default domain from the process environment.
-            config = _DataConfig(origin=origin, direct=direct, domain=domain or urlsplit(origin).hostname,
+            config = _DataConfig(origin=origin, direct=direct, domain=effective_domain or domain or urlsplit(origin).hostname,
                                  headers=headers, options=settings)
             native = self._native_type(
                 sandbox_id=sandbox_id,
-                sandbox_domain=domain,
+                sandbox_domain=effective_domain or domain,
                 envd_version=version,
                 envd_access_token=token,
                 traffic_access_token=None,
@@ -375,7 +385,7 @@ class _DataMethods(Generic[_Native]):
             _configure_envd_transports(native, origin, settings)
 
         self._binding = _Binding(
-            connection, sandbox, control_team_id, native, version, origin, direct, port_route_confirmed, missing, settings,
+            connection, sandbox, control_team_id, native, version, origin, direct, effective_domain, missing, settings,
         )
 
     @property
@@ -464,13 +474,13 @@ class _DataMethods(Generic[_Native]):
 
     def get_host(self, port: int) -> str:
         binding = self._binding
-        if not binding.port_route_confirmed:
+        if binding.port_domain is None:
             raise DataConnectionUnavailable(binding.sandbox.sandbox_id, ("port_route",))
         if binding.native is not None:
             return binding.native.get_host(port)
         # Computing an established hostname still works without an envd token or version.
         sandbox = binding.sandbox
-        return f"{port}-{sandbox.sandbox_id}.{sandbox.domain}"
+        return f"{port}-{sandbox.sandbox_id}.{binding.port_domain}"
 
 
 class SandboxData(SandboxMetricsMethods, _DataMethods[NativeSandbox]):

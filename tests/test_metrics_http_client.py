@@ -104,6 +104,93 @@ def test_metrics_use_scoped_client_and_retry_budget(asynchronous):
 
 
 @pytest.mark.parametrize("asynchronous", [False, True], ids=["sync", "async"])
+@pytest.mark.parametrize("pop", ["sandbox-vpc.cn-hangzhou.aliyuncs.com", "management.internal.example"])
+def test_metrics_missing_gateway_never_uses_process_endpoint(asynchronous, pop, monkeypatch):
+    monkeypatch.setenv("E2B_API_URL", "https://api.cn-hangzhou.e2b.fc.aliyuncs.com")
+    monkeypatch.setenv("E2B_API_KEY", "ambient-key")
+    monkeypatch.delenv("E2B_DEBUG", raising=False)
+
+    def unexpected(*args, **kwargs):
+        pytest.fail("metrics without a selected gateway must never make a request")
+
+    monkeypatch.setattr(httpx.AsyncClient if asynchronous else httpx.Client, "send", unexpected)
+    client = AgentSandbox(endpoint=pop)
+    resource = client.AsyncSandbox if asynchronous else client.Sandbox
+    with pytest.raises(ValueError, match="Team-key API URL or domain"):
+        result = resource.get_metrics("test-instance")
+        if asynchronous:
+            asyncio.run(result)
+
+
+@pytest.mark.parametrize("asynchronous", [False, True], ids=["sync", "async"])
+def test_metric_credentials_stay_with_the_selected_private_gateway(asynchronous, monkeypatch):
+    from alibabacloud_credentials.client import Client as CredentialClient
+    from alibabacloud_credentials.models import Config
+
+    pop = "sandbox-vpc.cn-hangzhou.aliyuncs.com"
+    gateway = "https://api.cn-hangzhou-vpc.sandbox.aliyuncs.com"
+    team = "test-team"
+    requests = []
+    row = {"apiKeyID": "active-key", "teamID": team, "status": "active"}
+
+    def reply(self, request, **kwargs):
+        requests.append(request)
+        action = request.headers.get("x-acs-action")
+        if action == "ListApiKeys":
+            return httpx.Response(200, json={"apiKeys": [row], "pageNumber": 1, "pageSize": 100, "total": 1}, request=request)
+        if action == "DescribeApiKey":
+            return httpx.Response(200, json={"apiKey": {**row, "apiKeyValue": "authorized-ram-key"}}, request=request)
+        if request.url.path == "/sandboxes/test-instance/connect":
+            return httpx.Response(200, json={"sandboxID": "test-instance", "teamID": team, "envdVersion": "0.6.1",
+                                             "domain": "cn-hangzhou-vpc.sandbox.aliyuncs.com",
+                                             "envdAccessToken": "synthetic-envd-token"}, request=request)
+        return httpx.Response(200, json=[], request=request)
+
+    async def reply_async(self, request, **kwargs):
+        return reply(self, request, **kwargs)
+
+    monkeypatch.setattr(httpx.AsyncClient if asynchronous else httpx.Client, "send", reply_async if asynchronous else reply)
+    monkeypatch.setenv("E2B_API_KEY", "legacy-key")
+    monkeypatch.delenv("E2B_API_URL", raising=False)
+    monkeypatch.delenv("E2B_DOMAIN", raising=False)
+    monkeypatch.delenv("E2B_DEBUG", raising=False)
+    credential = CredentialClient(Config(type="access_key", access_key_id="authorized-ram", access_key_secret="test-signing-key"))
+    client = AgentSandbox(endpoint=pop, sandbox_endpoint=gateway, credential=credential)
+    resource = client.AsyncSandbox if asynchronous else client.Sandbox
+
+    async def read(method, *args, **kwargs):
+        result = method(*args, **kwargs)
+        return await result if asynchronous else result
+
+    async def run():
+        with pytest.raises(ValueError, match="Team API key"):
+            await read(resource.get_metrics, "test-instance")
+        monkeypatch.setenv("E2B_DOMAIN", "cn-hangzhou.sandbox.aliyuncs.com")
+        with pytest.raises(ValueError, match="Team API key"):
+            await read(resource.get_metrics, "test-instance")
+        monkeypatch.setenv("E2B_DOMAIN", "cn-hangzhou-vpc.sandbox.aliyuncs.com")
+        assert await read(resource.get_metrics, "test-instance") == []
+        monkeypatch.setenv("E2B_API_URL", gateway)
+        assert await read(resource.get_metrics, "test-instance") == []
+
+        handle = await read(resource.connect, "test-instance", team_id=team)
+        assert await read(handle.get_metrics) == []
+        offline = resource(connection=handle.result, envd_version="0.6.1")
+        assert await read(offline.get_metrics, api_key="explicit-key") == []
+
+    asyncio.run(run())
+    assert [request.headers.get("x-acs-action") for request in requests] == [
+        None, None, "ListApiKeys", "DescribeApiKey", None, "ListApiKeys", "DescribeApiKey", None, None]
+    assert [request.headers.get("X-API-Key") for request in requests] == [
+        "legacy-key", "legacy-key", None, None, "authorized-ram-key", None, None, "authorized-ram-key", "explicit-key"]
+    metric_requests = [request for request in requests if request.url.path.endswith("/metrics")]
+    assert [str(request.url) for request in metric_requests] == [gateway + "/sandboxes/test-instance/metrics"] * 4
+    assert all("X-Access-Token" not in request.headers for request in requests)
+    assert all(request.url.host == pop and "authorized-ram" in request.headers["Authorization"]
+               for request in requests if "X-Acs-Action" in request.headers)
+
+
+@pytest.mark.parametrize("asynchronous", [False, True], ids=["sync", "async"])
 @pytest.mark.parametrize("with_scope", [False, True], ids=["standard", "scoped"])
 def test_metrics_service_errors_retain_original_diagnostics(asynchronous, with_scope):
     payloads = (
