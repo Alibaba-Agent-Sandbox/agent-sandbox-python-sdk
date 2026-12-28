@@ -25,13 +25,19 @@ python -c "import agent_sandbox_sdk; print(agent_sandbox_sdk.__version__)"
 
 ### 安装当前源码
 
-用以下命令安装当前检出的源码。
+在新的虚拟环境中安装 GitHub 当前源码。已检出仓库时，也可在仓库根目录运行 `python -m pip install .`。
 
 ```bash
-python -m pip install .
+python3 -m venv .venv-main
+source .venv-main/bin/activate
+python -m pip install "agent-sandbox-python-sdk @ git+https://github.com/Alibaba-Agent-Sandbox/agent-sandbox-python-sdk.git@main"
 ```
 
 当前源码提供团队、API Key、配额、资源组和监控指标管理。[查看当前源码指南](https://github.com/Alibaba-Agent-Sandbox/agent-sandbox-python-sdk/blob/main/docs/README.md#管理团队和云资源)
+
+使用当前源码接入 [PrivateLink 私网](docs/configuration.md#通过-privatelink-从-vpc-访问实例)、[处理创建超时](docs/sandbox.md#创建超时或断连后查找实例)，或[配置销毁前的钩子](docs/template.md#配置销毁前的钩子)。
+
+[配置当前源码的凭据](docs/configuration.md) · [运行完整示例](docs/template-to-sandbox.md)
 
 ## 从模板创建沙箱并运行 Python
 

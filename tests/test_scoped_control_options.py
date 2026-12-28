@@ -14,7 +14,7 @@ import pytest
 from alibabacloud_credentials.client import Client as CredentialClient
 from alibabacloud_credentials.models import Config
 
-from agent_sandbox_sdk import AgentSandbox, ApiClient, CloudApiError, ConnectionConfig
+from agent_sandbox_sdk import AgentSandbox, ApiClient, CloudApiError, ConnectionConfig, PreviewUnsupportedError
 
 
 def credential(name):
@@ -215,6 +215,63 @@ def test_official_same_region_private_view_uses_selected_gateway_and_new_ram(asy
     assert all("new-ram" in request.headers["Authorization"] for request in (lookup, describe))
     assert str(selected.url) == private_gateway + "/sandboxes/s" and selected.headers["X-API-Key"] == "resolved-key"
     assert all("Cookie" not in request.headers and "X-Caller" not in request.headers for request in captures[1:])
+
+
+@pytest.mark.parametrize("asynchronous", [False, True], ids=["sync", "async"])
+@pytest.mark.parametrize("change", ["pop-only", "gateway-only"])
+def test_scoped_control_endpoints_can_change_independently(asynchronous, change, monkeypatch):
+    public_pop = "sandbox.cn-hangzhou.aliyuncs.com"
+    private_pop = "sandbox-vpc.cn-hangzhou.aliyuncs.com"
+    private_gateway = "https://api.cn-hangzhou-vpc.sandbox.aliyuncs.com"
+    custom_gateway = "https://api.team-gateway.example"
+    captures = []
+    row = {"apiKeyID": "active", "teamID": "test", "status": "active"}
+
+    def reply(self, request, **kwargs):
+        captures.append(request)
+        action = request.headers.get("x-acs-action")
+        if action == "ListApiKeys":
+            body = {"apiKeys": [row], "pageNumber": 1, "pageSize": 100, "total": 1}
+        elif action == "DescribeApiKey":
+            body = {"apiKey": {**row, "apiKeyValue": "resolved-key"}}
+        else:
+            body = {"sandboxID": "s", "state": "running", "teamID": "test"}
+        return httpx.Response(200, json=body, request=request)
+
+    async def reply_async(self, request, **kwargs):
+        return reply(self, request, **kwargs)
+
+    monkeypatch.setattr(httpx.AsyncClient if asynchronous else httpx.Client, "send", reply_async if asynchronous else reply)
+    ram = credential("ram")
+    if change == "pop-only":
+        base = AgentSandbox(endpoint=private_pop, sandbox_endpoint=custom_gateway, credential=ram,
+                            api_headers={"X-Caller": "initial"})
+        view = base.with_options(api_url=public_pop, credential=ram)
+        expected_gateway = custom_gateway
+        default = AgentSandbox(endpoint=public_pop, sandbox_endpoint="https://api.cn-hangzhou.e2b.fc.aliyuncs.com/",
+                               credential=ram)
+        private = default.with_options(api_url=private_pop, credential=ram)
+        resource = private.AsyncSandbox if asynchronous else private.Sandbox
+        with pytest.raises(PreviewUnsupportedError, match="set sandbox_endpoint"):
+            run(resource.get_info("s", team_id="test"))
+        assert not captures
+    else:
+        base = AgentSandbox(endpoint=public_pop, credential=ram, api_headers={"X-Caller": "initial"})
+        view = base.with_options(sandbox_endpoint=private_gateway)
+        expected_gateway = private_gateway
+        key_view = base.with_options(api_key="old-static", api_key_team_id="test")
+        with pytest.raises(ValueError, match="Team API key"):
+            key_view.with_options(sandbox_endpoint=private_gateway)
+    resource = view.AsyncSandbox if asynchronous else view.Sandbox
+    assert run(resource.get_info("s", team_id="test")).state == "running"
+    lookup, describe, selected = captures
+    assert [request.url.host for request in (lookup, describe)] == [public_pop, public_pop]
+    assert [request.headers["X-Acs-Action"] for request in (lookup, describe)] == ["ListApiKeys", "DescribeApiKey"]
+    assert all("ram" in request.headers["Authorization"] and "X-API-Key" not in request.headers
+               for request in (lookup, describe))
+    assert str(selected.url) == expected_gateway + "/sandboxes/s"
+    assert selected.headers["X-API-Key"] == "resolved-key"
+    assert all("X-Caller" not in request.headers for request in captures)
 
 
 @pytest.mark.parametrize("asynchronous", [False, True], ids=["sync", "async"])

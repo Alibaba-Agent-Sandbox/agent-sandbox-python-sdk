@@ -51,7 +51,8 @@ def gateway(request, monkeypatch):
         operation = resource.create(template_id="actual-template", team_id=TEAM_ID, **options)
         return asyncio.run(operation) if request.param else operation
 
-    yield SimpleNamespace(client=client, create=create, requests=requests, replies=replies)
+    yield SimpleNamespace(client=client, resource=resource, asynchronous=request.param, create=create,
+                          requests=requests, replies=replies)
     assert not replies
 
 
@@ -90,6 +91,26 @@ def test_keyless_request_and_legacy_header_are_supported(gateway):
     with pytest.raises(ValueError, match="conflicts"):
         gateway.create(idempotency_key=KEY, api_headers={"Idempotency-Key": "another-key"})
     assert len(gateway.requests) == 3
+
+
+@pytest.mark.parametrize("key_option", [{"idempotency_key": KEY}, {"api_headers": {"Idempotency-Key": KEY}}])
+def test_keyed_team_key_mode_leaves_an_unqualified_name_to_the_gateway(gateway, key_option):
+    def unexpected_template_read(*args, **kwargs):
+        pytest.fail("Team Key mode must submit this selector without a RAM template read")
+
+    gateway.client._transport.request = unexpected_template_read
+    gateway.client._transport.request_async = unexpected_template_read
+    resource = gateway.resource
+    gateway.replies.extend(httpx.Response(201, json=CONNECTION) for _ in range(2))
+    for _ in range(2):
+        creation = resource.create(template_name="ordinary-template", team_id=TEAM_ID, **key_option)
+        sandbox = asyncio.run(creation) if gateway.asynchronous else creation
+        assert sandbox.sandbox_id == CONNECTION["sandboxID"]
+
+    first, second = gateway.requests
+    assert first.headers["Idempotency-Key"] == second.headers["Idempotency-Key"] == KEY
+    assert first.content == second.content
+    assert json.loads(first.content) == {"templateID": "ordinary-template", "secure": True}
 
 
 def test_header_is_not_forwarded_to_ram_template_lookup(gateway):

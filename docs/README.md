@@ -49,6 +49,7 @@
 | 想做什么 | 使用指南 |
 | --- | --- |
 | 选择地域和凭据，查看每项操作需要的 RAM 权限 | [凭据与权限](configuration.md) |
+| 创建超时或断连后找回已创建的实例 | [按实例 ID 或任务标识查询](sandbox.md#创建超时或断连后查找实例) |
 | 从 VPC 连接沙箱和实例端口 | [PrivateLink 私网访问](configuration.md#通过-privatelink-从-vpc-访问实例) |
 | 给客户端配置超时、代理、重试，或为一次调用覆盖配置 | [客户端选项](client-options.md) |
 | <a id="控制参数与错误"></a>读取服务错误、请求 ID 和每一页的响应 | [调用方法和错误处理](preview-methods.md) · [分页](pagination.md) |

@@ -1,12 +1,19 @@
 # 创建、连接和释放沙箱
 
-用就绪模板的 ID 创建沙箱后，保存返回的实例 ID，其他进程可以用它连接同一个沙箱。用完后调用实例的终止方法释放计算资源。[选择模板](template.md) · [暂停、恢复与终止状态](#sandbox-状态)
+模板定义镜像和运行配置。沙箱是从模板启动的实例，每台实例有自己的 `sandbox_id`。保存这个 ID，其他进程就能连接同一台实例。下面的方法按实例是否已经存在、你是否需要在里面工作来选择。[选择模板](template.md) · [暂停、恢复与终止状态](#sandbox-状态)
+
+| 想做什么 | 调用 | 会发生什么 |
+| --- | --- | --- |
+| 启动一台实例 | [`client.Sandbox.create(template_id=..., team_id=...)`](#sandboxcreate) | 分配新实例，返回可执行命令和读写文件的句柄 |
+| 只查已有实例状态 | [`client.Sandbox.get_info(sandbox_id, team_id=...)`](#sandboxget_info) | 返回实例信息，查询本身不会恢复实例 |
+| 接着使用已有实例 | [`client.Sandbox.connect(sandbox_id, team_id=...)`](#sandboxconnect) | 返回该实例的句柄，已暂停的实例在服务允许时会恢复 |
+| 调整本实例的运行时限或网络 | [`sb.update(...)`](#sandboxupdate) | 保留实例 ID，时限和网络选项分别提交 |
+| 暂时停用 | [`sb.pause()`](#sandboxpause) | 支持暂停的实例可在服务规定的保留期内按原 ID 恢复 |
+| 用完释放 | [`sb.kill()`](#sandboxkill) | 终止这一台实例，启动模板仍可复用 |
 
 [配置凭据](configuration.md) · [读取请求 ID](preview-methods.md#读取请求-id-和公共响应信息)
 
-**创建、重连、结束实例**　[`create`](#sandboxcreate)、[`connect`](#sandboxconnect)、[`pause`](#sandboxpause)、[`kill`](#sandboxkill)
-
-**检索实例和更改配置**　[`list`](#sandboxlist)、[`get_info`](#sandboxget_info)、[`update`](#sandboxupdate)、[`append_mounts`](#sandboxappend_mounts)、[`allocate_l4_endpoint`](#sandboxallocate_l4_endpoint)
+**检索实例和更改配置**　[`list`](#sandboxlist)、[`update`](#sandboxupdate)、[`append_mounts`](#sandboxappend_mounts)、[`allocate_l4_endpoint`](#sandboxallocate_l4_endpoint)
 
 **健康和访问地址**　[`is_running`](#sbis_running)、[`get_host`](#sbget_host)、[`upload_url`](#sbupload_url)、[`download_url`](#sbdownload_url)
 
@@ -23,13 +30,14 @@ import os
 from agent_sandbox_sdk import AgentSandbox
 
 team_id = os.environ["SANDBOX_TEAM_ID"]
+template_id = os.environ["SANDBOX_TEMPLATE_ID"]
 api_key = os.environ.get("SANDBOX_API_KEY") or None
 client = AgentSandbox(
     endpoint="sandbox.cn-hangzhou.aliyuncs.com",
     api_key=api_key,
     api_key_team_id=team_id if api_key else None,
 )
-sb = client.Sandbox.create(team_id=team_id, template_id=os.environ["SANDBOX_TEMPLATE_ID"], timeout=120)
+sb = client.Sandbox.create(team_id=team_id, template_id=template_id, timeout=120)
 try:
     print(sb.sandbox_id)
     print(sb.commands.run("printf ready").stdout)
@@ -63,7 +71,7 @@ finally:
 | `snapshot_name` | `str` | 非必填 | 使用 `TeamName/name[:tag]` 选择快照 |
 | `cpu` | `int` 或 `float` | 非必填 | 要匹配的 vCPU 核数，可含小数。与 `memory_size` 同时填写或同时省略，只填一项会抛出 `ValueError` |
 | `memory_size` | `int` | 非必填 | 要匹配的内存容量（MB）。按快照创建时与 `cpu` 一起省略 |
-| `timeout` | `int` | 非必填 | 实例运行时限，0 至 604800 秒。显式的 0 和小于 60 的秒数均按原值提交 |
+| `timeout` | `int` | 非必填 | 实例运行时限，以秒计，按原值提交，由实例网关应用服务限额 |
 | `on_timeout` | `'kill' / 'pause' / 'pause_filesystem'` | 非必填 | 到期动作。`"kill"` 终止实例，`"pause"` 请求完整暂停，`"pause_filesystem"` 请求只保存文件系统。实际暂停和恢复方式取决于服务和模板。 |
 | `auto_pause_memory` | `bool` | 非必填 | 显式指定到期暂停时是否保存内存。传 `on_timeout="pause"` 并省略此项时使用服务默认行为。`on_timeout="pause_filesystem"` 会请求 `False`，与显式的 `True` 冲突。 |
 | `auto_resume` | `bool` | 非必填 | 省略时不发送此项。设为 `True` 时请同时配置 `on_timeout="pause"`，见[配置到期暂停和自动恢复](#配置到期暂停和自动恢复)。杭州服务在单独传 `True` 或同时传 `on_timeout="kill"` 时返回 HTTP 400，异常中可读请求 ID |
@@ -222,47 +230,79 @@ print(sb.sandbox_id)
 
 如果要永久释放实例，使用 [`Sandbox.kill`](#sandboxkill)。需要在销毁前运行命令时，在模板中[配置钩子](template.md#配置销毁前的钩子)。极速版官方暂停指南目前未开放通过内存选项配置仅保留文件系统的暂停。SDK 可以提交 `pause_filesystem` 或 `auto_pause_memory=False`，请求成功只能确认服务已受理。[极速版暂停与恢复指南](https://help.aliyun.com/zh/agent-sandbox/pause-and-resume)
 
-#### 创建请求的幂等重试
+#### 创建超时或断连后查找实例
 
-**极速版的公开兼容说明目前列明创建请求不支持按幂等键去重。** `Sandbox.create` 和 `AsyncSandbox.create` 可用 `idempotency_key` 参数发送 `Idempotency-Key` 请求头。公开网关可能忽略该头，重复提交可能创建并计费多台实例。遇到超时或断连时，先用已收到的实例 ID 查详情。无实例 ID 时，可用这次创建时放入 `metadata` 的唯一业务标识在同一 Team 查询实例列表。保留收到的请求 ID，供技术支持排查。[极速版兼容说明](https://help.aliyun.com/zh/agent-sandbox/e2b-compatibility-explanation)
+即使客户端超时或断连，沙箱仍可能已经创建。极速版公开网关目前不支持按幂等键去重，重复提交可能新建并计费多台实例。[极速版兼容说明](https://help.aliyun.com/zh/agent-sandbox/e2b-compatibility-explanation)
 
-以下用法适用于已经开通幂等去重的网关。启用自动重试前，在目标地域和 Team 的隔离测试中验证同键同参的两次请求返回相同实例 ID。SDK 使用 `POST /sandboxes`。直接调用 `POST /v2/sandboxes` 的客户端重试时须沿用原路径。已开通的网关在同一 Team 的两个入口间共用键，切换路径会触发冲突。每次重试仍需通过网关鉴权和参数校验。
-
-为每次逻辑创建生成一个新键，例如 `str(uuid4())`，并在首次请求前保存键、首次请求时间、目标地域、Team、资源组、网关地址和创建参数。重试使用原键、原路径和原参数。需要跨进程或稍后重试时，首次调用就用 `template_id` 指定所需规格的实际模板 ID，并省略 `cpu` 和 `memory_size`。这样每次提交都使用保存的模板 ID。带键使用普通 `template_name` 时，SDK 需通过 RAM 读取并解析该名称。查询失败或找不到匹配项会在提交创建前报错。使用 PrivateLink 时，重试沿用[同一个私网网关](configuration.md#通过-privatelink-从-vpc-访问实例)。键只在创建调用上设置。若沿用通用 HTTP 头，请用该次调用的 `api_headers`。键从首次认领起有效 24 小时，重试不会延长有效期。超期后再用原键可能触发新的计费创建。
+沿用[快速开始](#创建实例运行命令与清理)中的客户端初始化和资源 ID。每个任务生成一个唯一标识，在调用 `create` 前将它保存到任务记录。下面是创建时设置元数据的方式。
 
 ```python
 from uuid import uuid4
 
 from agent_sandbox_sdk import CloudApiError
 
-key = str(uuid4())
 task_id = str(uuid4())
-# 将以下创建参数保存到本次任务，再发出第一笔请求。
+# 将 task_id 保存到任务记录后，再发送创建请求。
+try:
+    sb = client.Sandbox.create(
+        template_id=template_id, team_id=team_id, metadata={"task_id": task_id}, timeout=600,
+    )
+except CloudApiError as exc:
+    print(exc.request_id, getattr(exc, "sandbox_id", None))
+    raise
+```
+
+拿到创建回执后，保存 `sb.sandbox_id`，任务结束时用 [`sb.kill()`](#sandboxkill) 释放实例。创建结果未确认时，按以下方式查询。
+
+- 已经拿到实例 ID 时，用 `client.Sandbox.get_info(sandbox_id, team_id=team_id)` 查当前状态。
+- 没拿到实例 ID 时，在原地域和 Team 先从任务记录取得原 `task_id`，再按以下方式查找。读完所有页，保留匹配的实例 ID。暂时没有结果时，可稍后再查。仍不能确认时，保留创建时间和请求 ID 并联系支持。
+
+```python
+pages = client.Sandbox.list(team_id=team_id, metadata={"task_id": task_id})
+while pages.has_next:
+    for item in pages.next_items():
+        print(item.sandbox_id)
+```
+
+找到实例后，可用该 ID [连接](#sandboxconnect)，或按 ID [释放](#sandboxkill)。
+
+#### 创建请求的幂等重试
+
+[安装当前源码](../README.md#安装当前源码)后，`Sandbox.create` 和 `AsyncSandbox.create` 可用 `idempotency_key` 参数发送 `Idempotency-Key` 请求头。以下步骤仅用于已开启幂等的网关。让应用依赖重试前，先在目标地域和 Team 的隔离环境确认同键同参返回相同实例 ID。
+
+**首次创建前，准备并保存一次请求。** 从快速开始取得 `template_id` 和 `team_id`。此段也为本次测试准备任务标识。使用实际模板 ID，并省略 `cpu` 和 `memory_size`，方便跨进程复用同一请求。将下列 `creation` 连同首次请求时间、地域和网关地址保存到业务任务中。
+
+```python
+from uuid import uuid4
+
+task_id = str(uuid4())
 creation = {
     "template_id": template_id,
     "team_id": team_id,
-    "idempotency_key": key,
+    "idempotency_key": str(uuid4()),
     "metadata": {"task_id": task_id},
     "timeout": 600,
     "request_timeout": 120,
 }
+```
+
+**发送请求。** 首次发送和后续重试均使用已保存的 `creation`。重试时只运行这一步，沿用原地域和网关。键从首次认领起有效 24 小时。超期后再用原键可能创建并计费一台新实例。
+
+```python
+from agent_sandbox_sdk import CloudApiError
 
 try:
     sb = client.Sandbox.create(**creation)
 except CloudApiError as exc:
-    print(exc.status_code, exc.error_code, exc.should_retry, exc.request_id)
+    print(exc.status_code, exc.code, exc.error_code, exc.should_retry, exc.request_id)
     if sandbox_id := getattr(exc, "sandbox_id", None):
         print(sandbox_id)
     raise
 else:
-    try:
-        print(sb.sandbox_id, sb.result.api_metadata.request_id)
-        # 在此使用本次创建的沙箱。
-    finally:
-        sb.kill()
+    print(sb.sandbox_id, sb.result.api_metadata.request_id)
 ```
 
-网关同时返回数值 `code` 和语义码 `error_code` 时，可分别从 `exc.code` 和 `exc.error_code` 读取。
+保存收到的实例 ID，任务结束后用 [`sb.kill()`](#sandboxkill) 释放实例。网关同时返回数值 `code` 和语义码 `error_code` 时，可分别从 `exc.code` 和 `exc.error_code` 读取。未取得 HTTP 响应时，`exc.status_code` 为 `UNSET`。
 
 | 结果 | 如何处理 |
 | --- | --- |
@@ -270,12 +310,14 @@ else:
 | 未收到完整响应 | 在入口已验证且键仍有效时，用原键、原路径和原参数重试。换键或去掉键可能新建一台实例 |
 | `409 idempotency_in_progress`，`exc.should_retry is True` | 原请求仍在执行或结果尚未保存，退避后用原键重试 |
 | `409 idempotency_request_mismatch` | 恢复原请求查询结果，核对路径、资源组及创建参数 |
-| `504` 且网关报告创建结果未确认 | 停止自动重试。保存请求 ID 和收到的实例 ID，先核对资源 |
+| `504` 且网关报告创建结果未确认，例如 `create_outcome_unknown` | 停止自动重试。保存请求 ID 和收到的实例 ID，先核对资源 |
 | `499` 且网关报告取消后的回滚未确认，`exc.should_retry is False` | 停止自动重试，按实例 ID 或原创建条件核对资源 |
 | `422 idempotency_outcome_unknown` 或其他 `exc.should_retry is False` 的响应 | 停止自动重试。记录请求 ID，有实例 ID 时用 `Sandbox.get_info` 核对，否则用地域、Team、创建时间、模板及业务标识查询实例列表 |
-| 临时错误且 `exc.should_retry is True`，例如可重试的 `429` 或 `503` | 在键有效期和业务期限内用原键退避重试。服务返回 `Retry-After` 时按它等候。只看到状态码或 `Retry-After` 时，先查看服务重试提示 |
+| 临时错误且 `exc.should_retry is True`，例如可重试的 `429` 或 `503` | 在键有效期和业务期限内用原键退避重试。用 `exc.header_values.get("retry-after", [])` 读取服务指定的等待时间。`exc.should_retry is None` 表示服务没有给出明确的重试提示 |
 
 SDK 每次调用只提交一次创建写请求。应用需要限制重试次数和总时长，并在键有效期前停止重试。SDK 的 `request_timeout` 约束 HTTP 等待，创建参数 `timeout` 约束实例寿命。
+
+只配置 Team Key、按名称创建且不选规格时，带键请求把真实云模板名或别名交给网关解析。如果还要用 SDK 管理的多规格逻辑名称，请[显式传入 RAM `credential`](configuration.md#配置-ram-凭据)，或使用所需规格的实际 `template_id`。跨版本或凭据配置重试时，名称解析可能改变提交值。需要跨配置重试时，请从首次调用起使用同一个实际 `template_id`。应用通过现有 HTTP 代码集成时，也可以在单次创建调用的 `api_headers` 中传键。SDK 使用 `POST /sandboxes`；直接通过 `POST /v2/sandboxes` 创建的客户端须沿用原路径。已开通的网关在同一 Team 的两个入口间共用键，切换路径会触发冲突。用原生 HTTP 调用时还需保留原资源组和查询串。
 
 保持与首次请求完全相同的创建参数。网关将 `metadata`、`env_vars` 和 `network` 的省略和显式 `None` 视为等价。改成空对象、调整数组或查询串顺序、把省略的实例时限改为显式值，都可能触发冲突。若网关未能保存回执，或完整回执超过 2 MiB，后续可能只能得到 409 或 422。先核对原资源，再决定是否发起新的逻辑创建。排查时尽量使用请求 ID、实例 ID 和任务标识，避免把含实例令牌的完整响应放进日志或工单。
 
@@ -530,7 +572,7 @@ print({"response_type": type(info).__name__,
 | --- | --- | --- | --- |
 | `sandbox_id` | `str` | 必填 | 实例 ID |
 | `team_id` | `str` | 必填 | Team ID |
-| `timeout` | `int` | 非必填 | 实例运行时限，1 至 604740 秒，按原值提交 |
+| `timeout` | `int` | 非必填 | 实例运行时限，以秒计，按原值提交。网关从本次更新时间开始计算 |
 | `network` | `SandboxNetworkUpdateOptions` | 非必填 | 完整的网络策略，包含本次要保留的所有规则。可通过 `{"https_ports": [32131]}` 提交端口列表，杭州的运行中实例更新返回 204 |
 | `request_timeout` | `float / None` | 非必填 | 本次请求的超时秒数 |
 | `api_headers` | `dict[str, str] / None` | 非必填 | 附加请求头 |
@@ -751,7 +793,7 @@ print(result)
 | --- | --- | --- | --- |
 | `sandbox_id` | `str` | 必填 | 实例 ID。连接已暂停的实例会恢复运行 |
 | `team_id` | `str` | 必填 | Team ID |
-| `timeout` | `int` | 非必填 | 重新连接后的时限，1 至 604740 秒。省略时由网关决定默认值 |
+| `timeout` | `int` | 非必填 | 重新连接后的时限，单位为秒。省略时由网关决定默认值 |
 | `memory` | `bool` | 非必填 | 省略时使用服务默认行为。显式布尔值按原值提交，可从服务错误读取请求 ID |
 | `request_timeout` | `float / None` | 非必填 | 本次请求的超时秒数 |
 | `api_headers` | `dict[str, str] / None` | 非必填 | 附加请求头 |
