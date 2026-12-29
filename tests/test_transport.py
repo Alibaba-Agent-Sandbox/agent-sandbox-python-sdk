@@ -196,20 +196,20 @@ def test_incomplete_profile_cannot_rewrite_requested_sandbox_name(listener, use_
     client = AgentSandbox(endpoint=endpoint, credential=credential(), sandbox_endpoint=endpoint,
                           api_key="fixture-key", api_key_team_id="t")
     sandbox = client.AsyncSandbox if use_async else client.Sandbox
-    row = incomplete_profile_row()
-    first, second = ([row], []) if name == row["name"] else ([], [row])
+    row = {"teamID": "t", "templateID": "physical", "name": "abx_owned_1_2048_d",
+           "resourceTags": [{"tagKey": "abx-profile-set", "tagValue": "a" * 32}]}
+    matched = [] if name == row["name"] else [row]
     replies.extend([
-        (200, {"x-acs-request-id": "ordinary-name"}, json.dumps({"templates": first}).encode()),
-        (200, {"x-acs-request-id": "managed-name"}, json.dumps({"templates": second}).encode()),
-        (400, {"X-Request-Id": "service-decision"}, b'{"code":"TemplateRejected","message":"not available"}'),
+        (404, {"X-Request-Id": "service-decision"}, b'{"code":"TemplateRejected","message":"not available"}'),
+        (200, {"x-acs-request-id": "managed-name"}, json.dumps({"templates": matched}).encode()),
     ])
     with pytest.raises(CloudApiError) as caught:
         result = sandbox.create(team_id="t", template_name=name)
         if use_async:
             asyncio.run(result)
-    assert (caught.value.code, caught.value.request_id) == ("TemplateRejected", "service-decision")
-    assert [call[0] for call in calls] == ["GET", "GET", "POST"]
-    assert json.loads(calls[-1][3]) == {"templateID": name, "secure": True}
+    assert (caught.value.status_code, caught.value.code, caught.value.request_id) == (404, "TemplateRejected", "service-decision")
+    assert [call[0] for call in calls] == ["POST", "GET"]
+    assert json.loads(calls[0][3]) == {"templateName": name, "secure": True}
 
 
 @pytest.mark.parametrize("use_async", [False, True], ids=["sync", "async"])
@@ -225,6 +225,7 @@ def test_keyed_create_cannot_fall_back_from_a_resolved_template_to_its_name(list
     resolved = (200, {}, json.dumps({"templates": [row]}).encode())
     empty = (200, {}, b'{"templates":[]}')
     denied = (403, {"X-Acs-Request-Id": "template-denied"}, b'{"Code":"Forbidden"}')
+    not_found = (404, {"X-Request-Id": "gw-missing"}, b'{"code":"TemplateNotFound","message":"missing"}')
     created = (201, {}, b'{"sandboxID":"owned-sandbox","templateID":"physical",'
                        b'"domain":"example.test","envdVersion":"0.6.1","envdAccessToken":"fixture"}')
 
@@ -236,9 +237,12 @@ def test_keyed_create_cannot_fall_back_from_a_resolved_template_to_its_name(list
         return {"idempotency_key": value} if key_option == "typed" else {"api_headers": {"IDEMPOTENCY-KEY": value}}
 
     keyed = key_arguments(key)
-    replies.extend([empty, resolved, created])
-    assert create(template_name="owned", **keyed).sandbox_id == "owned-sandbox"
-    assert json.loads(calls[-1][3])["templateID"] == "physical"
+    replies.extend([resolved, created])
+    created_sb = create(template_name="owned", **keyed)
+    assert created_sb.sandbox_id == "owned-sandbox"
+    assert (created_sb.result.sandbox.template_id, created_sb.result.sandbox.template_name) == ("physical", "owned")
+    assert [call[0] for call in calls] == ["GET", "POST"]
+    assert json.loads(calls[-1][3]) == {"templateID": "physical", "secure": True}
     assert calls[-1][2].get_all("Idempotency-Key") == [key]
     calls.clear()
 
@@ -251,21 +255,101 @@ def test_keyed_create_cannot_fall_back_from_a_resolved_template_to_its_name(list
     assert replies.pop() is created
     calls.clear()
 
-    replies.extend([empty, empty, created])
-    with pytest.raises(ValueError, match="must match exactly one template"):
-        create(template_name="owned", **keyed)
-    assert [call[0] for call in calls] == ["GET", "GET"]
-    assert replies.pop() is created
+    replies.extend([empty, created])
+    assert create(template_name="owned", **keyed).sandbox_id == "owned-sandbox"
+    assert [call[0] for call in calls] == ["GET", "POST"]
+    assert json.loads(calls[-1][3]) == {"templateName": "owned", "secure": True}
+    assert calls[-1][2].get_all("Idempotency-Key") == [key]
     calls.clear()
 
-    replies.extend([denied, created, created, created])
+    replies.extend([created, not_found, denied, created, empty, created])
     create(template_name="owned")
+    with pytest.raises(CloudApiError) as missing:
+        create(template_name="owned")
+    assert (missing.value.status_code, missing.value.request_id) == (404, "gw-missing")
     create(template_id="physical", **key_arguments("fixed-id-key"))
     create(template_name="owned:stable", **key_arguments("qualified-name-key"))
-    assert [call[0] for call in calls] == ["GET", "POST", "POST", "POST"]
-    assert [json.loads(call[3])["templateID"] for call in calls[1:]] == ["owned", "physical", "owned:stable"]
-    assert [call[2].get_all("Idempotency-Key") for call in calls] == [None, None, ["fixed-id-key"], ["qualified-name-key"]]
+    assert [call[0] for call in calls] == ["POST", "POST", "GET", "POST", "GET", "POST"]
+    assert json.loads(calls[0][3]) == {"templateName": "owned", "secure": True}
+    assert json.loads(calls[1][3]) == {"templateName": "owned", "secure": True}
+    assert json.loads(calls[3][3]) == {"templateID": "physical", "secure": True}
+    assert json.loads(calls[5][3]) == {"templateName": "owned:stable", "secure": True}
+    assert [call[2].get_all("Idempotency-Key") for call in calls] == [None, None, None, ["fixed-id-key"], None, ["qualified-name-key"]]
     assert not replies
+
+
+@pytest.mark.parametrize("use_async", [False, True], ids=["sync", "async"])
+def test_sandbox_create_image_names_sparse_fallback_and_team_key_reuse(listener, use_async):
+    endpoint, replies, calls = listener
+    ram_only = AgentSandbox(endpoint=endpoint, credential=credential(), sandbox_endpoint=endpoint)
+    sandbox = ram_only.AsyncSandbox if use_async else ram_only.Sandbox
+    image = "swe-env-registry-vpc.cn-shanghai.cr.aliyuncs.com/test/ubuntu-debug-amd64-gys:v2.1"
+    untagged = "swe-env-registry-vpc.cn-shanghai.cr.aliyuncs.com/test/ubuntu-debug-amd64-gys"
+
+    def run(coro):
+        return asyncio.run(coro) if use_async else coro
+
+    key_list = (200, {}, b'{"code":"200","pageNumber":1,"pageSize":100,"total":1,"apiKeys":[{"apiKeyID":"k1","teamID":"t","status":"active"}]}')
+    key_desc = (200, {}, b'{"code":"200","apiKey":{"apiKeyID":"k1","teamID":"t","status":"active","apiKeyValue":"ram-key","apiKeyMask":"ram-***"}}')
+    gw_404 = (404, {"X-Request-Id": "gw-404"}, b'{"code":"TemplateNotFound","message":"not found"}')
+    sparse_row = {
+        "teamID": "t",
+        "templateID": "tpl-img-default",
+        "name": f"abx_{image}_2_2048_d",
+        "resourceTags": [
+            {"tagKey": "abx-profile-set", "tagValue": "b" * 32},
+            {"tagKey": "abx-profile-sizes", "tagValue": "2x2048"},
+        ],
+    }
+    full_row = {**sparse_row, "runtimeConfig": {"cpu": 2, "memorySize": 2048}}
+    created_img = (201, {}, json.dumps({
+        "sandboxID": "sb-img",
+        "teamID": "t",
+        "templateID": "tpl-img-default",
+        "domain": "example.test",
+        "envdVersion": "0.6.1",
+        "envdAccessToken": "tok",
+    }).encode())
+
+    # 1. POP ListApiKeys 404 must NOT trigger ListTemplates fallback.
+    replies.append((404, {"X-Acs-Request-Id": "key-404"}, b'{"code":"TeamNotFound","message":"no team"}'))
+    with pytest.raises(CloudApiError) as key_err:
+        run(sandbox.create(team_id="t", template_name=image))
+    assert (key_err.value.status_code, key_err.value.code) == (404, "TeamNotFound")
+    assert [c[2].get("x-acs-action") for c in calls] == ["ListApiKeys"]
+    calls.clear()
+
+    # 2. Direct untagged image launch succeeds in 1 POST /sandboxes after resolving Team key once (0 ListTemplates).
+    replies.extend([key_list, key_desc, created_img])
+    sb = run(sandbox.create(team_id="t", template_name=untagged, request_timeout=15))
+    assert sb.sandbox_id == "sb-img"
+    assert [c[2].get("x-acs-action") or c[0] for c in calls] == ["ListApiKeys", "DescribeApiKey", "POST"]
+    assert json.loads(calls[-1][3]) == {"templateName": untagged, "secure": True}
+    calls.clear()
+
+    # 3. Unkeyed 404 on image-named managed template -> sparse ListTemplates -> GetTemplate -> 2nd POST reusing resolved Team key!
+    replies.extend([
+        key_list,
+        key_desc,
+        gw_404,
+        (200, {}, json.dumps({"templates": [sparse_row]}).encode()),
+        (200, {}, json.dumps(full_row).encode()),
+        created_img,
+    ])
+    sb = run(sandbox.create(team_id="t", template_name=image, request_timeout=15))
+    assert (sb.result.sandbox.template_id, sb.result.sandbox.template_name) == ("tpl-img-default", image)
+    assert [c[2].get("x-acs-action") or c[0] for c in calls] == [
+        "ListApiKeys", "DescribeApiKey", "POST", "ListTemplates", "GetTemplate", "POST",
+    ]
+    assert json.loads(calls[2][3]) == {"templateName": image, "secure": True}
+    assert json.loads(calls[5][3]) == {"templateID": "tpl-img-default", "secure": True}
+    assert calls[2][2]["X-API-Key"] == calls[5][2]["X-API-Key"] == "ram-key"
+    calls.clear()
+
+    # 4. Empty template_name="" with explicit cpu + memory_size fails locally with 0 HTTP calls.
+    with pytest.raises(ValueError, match="template_name"):
+        run(sandbox.create(team_id="t", template_name="", cpu=2, memory_size=2048))
+    assert not calls
 
 
 @pytest.mark.parametrize("use_async", [False, True], ids=["sync", "async"])

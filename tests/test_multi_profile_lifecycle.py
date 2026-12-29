@@ -145,7 +145,17 @@ class Services:
         if req.url.path == "/sandboxes":
             data = json.loads(req.content)
             assert "cpu" not in data and "memorySize" not in data
-            physical = data["templateID"]
+            if "templateName" in data:
+                requested_name = data["templateName"]
+                physical = next(
+                    (tid for tid, row in self.templates.items()
+                     if row.get("name") == requested_name and row.get("templateType", "default") != "layer"),
+                    None,
+                )
+                if physical is None:
+                    return httpx.Response(404, json={"code": "TemplateNotFound", "message": "template not found"})
+            else:
+                physical = data["templateID"]
             self.launches.append(physical)
             if self.launch_response is not None:
                 return self.launch_response

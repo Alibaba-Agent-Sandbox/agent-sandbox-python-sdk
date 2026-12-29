@@ -1430,7 +1430,7 @@ SDK 核对传入 ID 对应的档、默认档和所选档。默认档或所选档
 
 按 `template_id` 启动且省略规格时，SDK 直接使用传入的 ID，无须模板读取权限。如果传的是实例服务支持的别名，也会使用原值创建。指定规格时需要查到云模板，POP 查询返回的 `TemplateNotFound` 等错误会直接返回。
 
-按 `template_name` 启动且省略规格时，带标签的名称直接交给实例服务。不带标签的名称会尝试在 Team 内查询模板。查到唯一受管模板时使用默认档，仅匹配普通模板、没有匹配、无法取得 RAM 凭据或查询返回 401/403 时使用原名请求实例服务。多个匹配或其他查询错误会直接返回。按名称指定规格时需要模板读取权限。
+按 `template_name` 启动且省略规格时，未携带 `idempotency_key` 的调用会先按原名向实例服务发送 `templateName`；若成功或返回非 404 错误则直接返回。仅当实例服务返回 HTTP 404 时，SDK 才在 Team 内查找受管多规格默认档并用默认档真实 ID 启动；没有匹配、仅配置 Team Key、无法取得 RAM 凭据或查询返回 400/401/403 时，原样抛出首次 404 错误。携带 `idempotency_key` 且配置了 RAM 凭据时，SDK 会前置单次查询受管多规格默认档，命中发默认档真实 ID、未命中发 `templateName`，保证同一个幂等键只发送一次创建写请求。按名称指定规格时需要模板读取权限。
 
 `sb.sandbox_id` 是新实例 ID。核实受管模板并选档后，`sb.result.sandbox.template_id` 返回默认档的 ID。省略规格按物理 ID 直接启动时，这个字段取自实例服务，可能是云模板名，也可能缺省（`UNSET`）。按实例 ID 重连使用 `Sandbox.connect`。调用方自行提供的实例 `metadata` 原样保留。
 
@@ -1511,7 +1511,7 @@ if info.profiles is not UNSET:
 | 按公开名称识别受管模板或选择规格 | `sandbox:ListTemplates`。指定规格且列表缺少 CPU 或内存时，还需 `sandbox:GetTemplate` |
 | 按 ID 查询或选规格，模板只有一档（含用 `[]` 创建的默认档） | `sandbox:GetTemplate` |
 | 用默认档 ID 并指定默认规格启动 | `sandbox:GetTemplate` |
-| 传真实模板 ID 或带构建标签的名称，省略规格直接启动 | 使用所属 Team 的 API Key，无须模板读取权限 |
+| 传真实模板 ID 或实例网关可直接识别的 `template_name`，省略规格直接启动 | 使用所属 Team 的 API Key，无须模板读取权限 |
 | 两档及以上，按 ID 查询所有档、从非默认档 ID 选档或从默认档 ID 启动另一档 | `sandbox:GetTemplate`、`sandbox:ListTemplates` |
 | 按 ID 更新或删除整个模板 | `sandbox:GetTemplate`，以及 `sandbox:UpdateTemplate` 或 `sandbox:DeleteTemplate`。两档及以上还需 `sandbox:ListTemplates` |
 | 按实例 ID 查询、重连、更新、暂停或终止 | 使用所属 Team 的 API Key，无须模板权限 |

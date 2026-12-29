@@ -39,6 +39,22 @@ def _has_profile_marker(item):
         for t in item.resource_tags)
 
 
+def _has_valid_profile_tags(item):
+    if not _has_profile_marker(item):
+        return False
+    markers = [(t.tag_key, t.tag_value) for t in item.resource_tags if t.tag_key in (SET_TAG, SIZES_TAG)]
+    values = dict(markers)
+    key, plan = values.get(SET_TAG, ""), values.get(SIZES_TAG, "")
+    if (len(markers) != 2 or not isinstance(key, str) or not isinstance(plan, str)
+            or not re.fullmatch("[0-9a-f]{32}", key)):
+        return False
+    try:
+        sizes = tuple(parse_size(label) for label in plan.split("."))
+    except ValueError:
+        return False
+    return len(sizes) == len(set(sizes)) and tuple(sorted(sizes[1:])) == sizes[1:]
+
+
 def _marked(item, path="$.template"):
     if not looks_managed(item.name) or not _has_profile_marker(item):
         return None
@@ -454,6 +470,8 @@ async def _sandbox_sources(ctx, match_id, *, allow_exact=False):
 
 
 async def _find_template(ctx, name, *, managed_only=False, selecting_size=False):
+    if not name:
+        return None
     managed = "abx_" + name + "_"
     found = None
     for prefix in ([managed] if managed_only else [name, managed]):
@@ -461,11 +479,16 @@ async def _find_template(ctx, name, *, managed_only=False, selecting_size=False)
             for item in page.templates:
                 if not selecting_size and item.template_type == "layer":
                     continue
-                if item.name != name and not (
-                        _matches_logical_name(item, name) and item.name.endswith("_d") and _has_profile_marker(item)):
+                managed_default = _matches_logical_name(item, name) and item.name.endswith("_d") and _has_profile_marker(item)
+                if item.name != name and not managed_default:
                     continue
-                if selecting_size:
-                    item = await _selection_candidate(ctx, item)
+                if selecting_size or (managed_default and _has_valid_profile_tags(item)):
+                    try:
+                        item = await _selection_candidate(ctx, item)
+                    except CloudApiError as exc:
+                        if not selecting_size and not isinstance(exc, CloudResponseContractError) and exc.status_code == 404:
+                            continue
+                        raise
                 try:
                     family = _marked(item)
                 except CloudResponseContractError:
@@ -484,29 +507,58 @@ async def _find_template(ctx, name, *, managed_only=False, selecting_size=False)
 
 
 async def _sandbox(ctx, action, options):
+    try:
+        return await _sandbox_launch(ctx, action, options)
+    except _DeadlineExceeded as exc:
+        raise CloudApiError(message="Cloud request transport failed", cause=exc) from None
+
+
+async def _sandbox_launch(ctx, action, options):
     body = options["body"]
+    has_name = "templateName" in body
     name = body.get("templateName")
     keyed = "Idempotency-Key" in options.get("header", {})
-    # A keyed call in Team Key mode keeps the gateway selector independent of ambient RAM.
-    if "size" not in options and (not name or ":" in name or (keyed and ctx.client._use_team_key_resources)):
-        return await ctx.native(action, options)
     ctx.client._current_sandboxes._prepare(action, options)
-    if "templateName" in body:
-        # A failed lookup must not change a RAM caller's existing keyed request.
-        allow_name_fallback = "size" not in options and not keyed
-        try:
-            source = await _find_template(ctx, body["templateName"], selecting_size="size" in options)
-        except (CloudApiError, _CredentialLookupFailed, _MissingSigningCredential) as exc:
-            denied = isinstance(exc, (_CredentialLookupFailed, _MissingSigningCredential)) or exc.status_code in (401, 403)
-            if allow_name_fallback and denied:
-                return await ctx.native(action, options)
-            raise
-        if source is None:
-            if allow_name_fallback:
-                return await ctx.native(action, options)
-            raise ValueError("template_name must match exactly one template in the specified Team")
-        if "size" not in options and _marked(source) is None:
+    state = None
+    if "size" not in options:
+        if not has_name:
             return await ctx.native(action, options)
+        if not keyed:
+            state = {}
+            try:
+                return await ctx.native(action, {**options, "_state": state})
+            except CloudApiError as exc:
+                if (isinstance(exc, CloudResponseContractError) or exc.status_code != 404
+                        or "api_key" not in state or not name or ctx.client._use_team_key_resources):
+                    raise
+                try:
+                    source = await _find_template(ctx, name, managed_only=True, selecting_size=False)
+                except (CloudApiError, _CredentialLookupFailed, _MissingSigningCredential) as lookup_exc:
+                    ignored = isinstance(lookup_exc, (_CredentialLookupFailed, _MissingSigningCredential)) or (
+                        not isinstance(lookup_exc, CloudResponseContractError)
+                        and lookup_exc.status_code in (400, 401, 403)
+                    )
+                    if ignored:
+                        raise exc from None
+                    raise
+                if source is None:
+                    raise exc from None
+        else:
+            # A keyed call in Team Key mode keeps the gateway selector independent of ambient RAM.
+            if not name or ctx.client._use_team_key_resources:
+                return await ctx.native(action, options)
+            try:
+                source = await _find_template(ctx, name, managed_only=True, selecting_size=False)
+            except CloudApiError as lookup_exc:
+                if not isinstance(lookup_exc, CloudResponseContractError) and lookup_exc.status_code == 400:
+                    return await ctx.native(action, options)
+                raise
+            if source is None:
+                return await ctx.native(action, options)
+    elif has_name:
+        source = await _find_template(ctx, name, selecting_size=True)
+        if source is None:
+            raise ValueError("template_name must match exactly one template in the specified Team")
     elif "templateId" in body:
         source = (await ctx.native("GetTemplate", ctx.options(template_id=body["templateId"]))).template
     else:
@@ -531,6 +583,8 @@ async def _sandbox(ctx, action, options):
         member = source
         default, public_name = member.template_id, member.name
     raw = {k: v for k, v in options.items() if k != "size"}
+    if state is not None:
+        raw["_state"] = state
     raw["body"] = {k: v for k, v in body.items() if k != "templateName"}
     raw["body"]["templateId"] = member.template_id
     result = await ctx.native(action, raw)

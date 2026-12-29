@@ -110,7 +110,7 @@ def test_keyed_team_key_mode_leaves_an_unqualified_name_to_the_gateway(gateway, 
     first, second = gateway.requests
     assert first.headers["Idempotency-Key"] == second.headers["Idempotency-Key"] == KEY
     assert first.content == second.content
-    assert json.loads(first.content) == {"templateID": "ordinary-template", "secure": True}
+    assert json.loads(first.content) == {"templateName": "ordinary-template", "secure": True}
 
 
 def test_header_is_not_forwarded_to_ram_template_lookup(gateway):

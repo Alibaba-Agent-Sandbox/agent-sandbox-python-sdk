@@ -176,8 +176,11 @@ def _oauth_rules(oauth, network):
 
 def _create_body(body):
     body = deepcopy(body)
-    source = next(key for key in ("templateId", "templateName", "snapshotId", "snapshotName") if key in body)
-    body["templateID"] = body.pop(source)
+    if "templateName" in body:
+        body["templateName"] = body.pop("templateName")
+    else:
+        source = next(key for key in ("templateId", "snapshotId", "snapshotName") if key in body)
+        body["templateID"] = body.pop(source)
     body.setdefault("secure", True)
     if "onTimeout" in body:
         on_timeout = body.pop("onTimeout")
@@ -353,7 +356,13 @@ class CurrentSandboxApi:
 
     def call(self, cls, action, options):
         team, request, timeout = self._prepare(action, options)
-        request["headers"]["X-API-Key"] = self._key or self._keys.get(team, request_timeout=options["request_timeout"])
+        state = options.get("_state")
+        key = self._key or (state.get("api_key") if state is not None else None)
+        if key is None:
+            key = self._keys.get(team, request_timeout=options["request_timeout"])
+        if state is not None:
+            state["api_key"] = key
+        request["headers"]["X-API-Key"] = key
         return self.send_prepared(cls, action, options, request, timeout)
 
     def send_prepared(self, cls, action, options, request, timeout):
@@ -374,7 +383,13 @@ class CurrentSandboxApi:
 
     async def call_async(self, cls, action, options):
         team, request, timeout = self._prepare(action, options)
-        request["headers"]["X-API-Key"] = self._key or await self._keys.get_async(team, request_timeout=options["request_timeout"])
+        state = options.get("_state")
+        key = self._key or (state.get("api_key") if state is not None else None)
+        if key is None:
+            key = await self._keys.get_async(team, request_timeout=options["request_timeout"])
+        if state is not None:
+            state["api_key"] = key
+        request["headers"]["X-API-Key"] = key
         return await self.send_prepared_async(cls, action, options, request, timeout)
 
     async def send_prepared_async(self, cls, action, options, request, timeout):
