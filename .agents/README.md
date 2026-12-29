@@ -2,6 +2,7 @@
 
 | Task | Current entry |
 | --- | --- |
+| Sandbox creation `template_name` forwarding and managed-default fallback | [Decision](notes/implemented/feature/2026-12-29-sandbox-create-template-name.md), [verification](evidence/verify/2026-12-29-sandbox-create-template-name.md) |
 | Preview.2 release | [Decision](notes/implemented/process/2026-12-28-preview-2-release.md), [verification](evidence/verify/2026-12-28-preview-2-release.md) |
 | Preview user workflows | [Decision](notes/implemented/process/2026-12-28-preview-user-workflows.md) |
 | Preview lifecycle and PrivateLink live checks | [Decision](notes/implemented/process/2026-12-28-preview-cloud-guide.md) |

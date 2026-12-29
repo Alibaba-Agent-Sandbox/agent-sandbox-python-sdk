@@ -57,7 +57,7 @@ finally:
 
 **入参**
 
-分别用 `template_id`、`template_name`、`snapshot_id`、`snapshot_name` 选择启动来源，每次填写其中一项。
+分别用 `template_id`、`template_name`、`snapshot_id`、`snapshot_name` 选择启动来源，每次填写其中一项。省略规格时，传 `template_id` 直接按填写的 ID 启动；传 `template_name` 先按原名（`templateName`）提交给实例网关，网关返回 HTTP 404 时再按受管多规格模板名称查找默认档并启动。
 
 `cpu` 和 `memory_size` 用来选择已有的云模板。例如，指定 `cpu=0.5, memory_size=2048` 时，SDK 会查找两项都匹配的模板，用该模板的真实 ID 启动实例。找不到匹配规格时不会创建实例。要设置新规格，请先[创建模板](template.md#templatecreate)。
 
@@ -66,7 +66,7 @@ finally:
 | `template_id` | `str` | 非必填 | 已就绪模板的 ID。按 ID 选规格需 `sandbox:GetTemplate`。用默认档 ID 启动默认档只查该 ID。需要查其他档时还需 `sandbox:ListTemplates`。省略规格时直接按填写的 ID 启动 |
 | `team_id` | `str` | 必填 | Team ID |
 | `idempotency_key` | `str` | 非必填 | 本次创建的幂等键，通过 `Idempotency-Key` 请求头发送。长度 1～255，仅允许小写 ASCII 字母、数字和连字符。见[创建请求的幂等重试](#创建请求的幂等重试) |
-| `template_name` | `str` | 非必填 | 普通模板名称或 `名称:构建标签`。按受管多规格模板的公开名称选档需要模板列表权限。按名指定规格且列表缺少 CPU 或内存时还需读取详情 |
+| `template_name` | `str` | 非必填 | 模板名称、`名称:构建标签` 或服务支持的镜像名称，按 `templateName` 提交。省略规格时，网关返回 404 后才用 `sandbox:ListTemplates` 查找受管多规格默认档（带 `idempotency_key` 且配置 RAM 时前置单次查找）；选规格或列表缺少 CPU 与内存时分别需要 `sandbox:ListTemplates` 和 `sandbox:GetTemplate` |
 | `snapshot_id` | `str` | 非必填 | 快照 ID，按原值提交，由当前 Team 的实例服务解析 |
 | `snapshot_name` | `str` | 非必填 | 使用 `TeamName/name[:tag]` 选择快照 |
 | `cpu` | `int` 或 `float` | 非必填 | 要匹配的 vCPU 核数，可含小数。与 `memory_size` 同时填写或同时省略，只填一项会抛出 `ValueError` |
@@ -317,7 +317,7 @@ else:
 
 SDK 每次调用只提交一次创建写请求。应用需要限制重试次数和总时长，并在键有效期前停止重试。SDK 的 `request_timeout` 约束 HTTP 等待，创建参数 `timeout` 约束实例寿命。
 
-只配置 Team Key、按名称创建且不选规格时，带键请求把真实云模板名或别名交给网关解析。如果还要用 SDK 管理的多规格逻辑名称，请[显式传入 RAM `credential`](configuration.md#配置-ram-凭据)，或使用所需规格的实际 `template_id`。跨版本或凭据配置重试时，名称解析可能改变提交值。需要跨配置重试时，请从首次调用起使用同一个实际 `template_id`。应用通过现有 HTTP 代码集成时，也可以在单次创建调用的 `api_headers` 中传键。SDK 使用 `POST /sandboxes`；直接通过 `POST /v2/sandboxes` 创建的客户端须沿用原路径。已开通的网关在同一 Team 的两个入口间共用键，切换路径会触发冲突。用原生 HTTP 调用时还需保留原资源组和查询串。
+只配置 Team Key、按名称创建且不选规格时，带键请求直接把 `templateName` 交给网关解析。[显式传入 RAM `credential`](configuration.md#配置-ram-凭据)时，带键请求会前置单次查询受管多规格默认档，命中则发默认档真实 `templateID`，未命中则原样发 `templateName`，保证每次调用只提交一次创建写请求。跨版本或凭据配置重试时，名称解析可能改变提交值。需要跨配置重试时，请从首次调用起使用同一个实际 `template_id`。应用通过现有 HTTP 代码集成时，也可以在单次创建调用的 `api_headers` 中传键。SDK 使用 `POST /sandboxes`；直接通过 `POST /v2/sandboxes` 创建的客户端须沿用原路径。已开通的网关在同一 Team 的两个入口间共用键，切换路径会触发冲突。用原生 HTTP 调用时还需保留原资源组和查询串。
 
 保持与首次请求完全相同的创建参数。网关将 `metadata`、`env_vars` 和 `network` 的省略和显式 `None` 视为等价。改成空对象、调整数组或查询串顺序、把省略的实例时限改为显式值，都可能触发冲突。若网关未能保存回执，或完整回执超过 2 MiB，后续可能只能得到 409 或 422。先核对原资源，再决定是否发起新的逻辑创建。排查时尽量使用请求 ID、实例 ID 和任务标识，避免把含实例令牌的完整响应放进日志或工单。
 

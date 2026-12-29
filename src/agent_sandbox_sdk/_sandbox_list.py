@@ -13,7 +13,7 @@ from ._native_profiles import _find_template, _sandbox_sources
 from ._preview_templates import _tags
 from ._profile_operations import _Context, _run_sync
 from ._template_cursor import _TOKEN_PREFIX, _cursor, _read_cursor
-from ._transport import PreviewUnsupportedError
+from ._transport import PreviewUnsupportedError, _CredentialLookupFailed, _MissingSigningCredential
 
 
 def _pop_page(response, team):
@@ -129,8 +129,8 @@ class PreviewSandboxList:
             try:
                 template = await _find_template(ctx, self.name, managed_only=True)
                 anchor = template.template_id if template is not None else None
-            except CloudApiError as exc:
-                if exc.status_code not in (401, 403):
+            except (CloudApiError, _CredentialLookupFailed, _MissingSigningCredential) as exc:
+                if isinstance(exc, CloudApiError) and (isinstance(exc, CloudResponseContractError) or exc.status_code not in (401, 403)):
                     raise
                 anchor = None
             if anchor is None:
@@ -147,7 +147,7 @@ class PreviewSandboxList:
                 raise ValueError("next_token no longer identifies the requested template")
         default, public_name, members = self.source
         page = await _pop(ctx, query, UNSET)
-        names = set(members.values()) | {public_name}
+        names = set(members.values())
         selected = []
         for index, item in enumerate(page.sandboxes):
             if item.snapshot_id not in (UNSET, None, ""):

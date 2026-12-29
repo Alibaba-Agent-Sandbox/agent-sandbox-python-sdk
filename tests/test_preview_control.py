@@ -400,30 +400,55 @@ def test_ordinary_template_names_reach_the_team_gateway(wire, monkeypatch, async
     replies = []
     def read(action, **kwargs):
         assert action == "ListTemplates" and kwargs["query"]["teamID"] == TEAM
-        if kwargs["query"]["prefix"] == "abx_" + name + "_":
-            return 200, {}, {"code": "200", "templates": []}
-        assert kwargs["query"]["prefix"] == name
+        assert kwargs["query"]["prefix"] == "abx_" + name + "_"
         return 200, {}, {"code": "200", **replies.pop(0)}
     async def read_async(*args, **kwargs):
         return read(*args, **kwargs)
     monkeypatch.setattr(cloud._transport, "request", read)
     monkeypatch.setattr(cloud._transport, "request_async", read_async)
 
-    replies.extend([{"templates": [{"templateID": "other", "teamID": TEAM, "name": name,
-                                    "templateType": "layer"}], "nextToken": "next"}, {"templates": [row]}])
+    # 1. Direct gateway success: 0 POP ListTemplates calls, sends templateName verbatim.
     wire.add(201, CONNECTED)
     assert run(name).sandbox_id == "owned"
-    args_sent(wire.sent[-1], method="POST", path="/sandboxes", json_value={"templateID": name, "secure": True})
+    args_sent(wire.sent[-1], method="POST", path="/sandboxes", json_value={"templateName": name, "secure": True})
+    assert not replies
+
+    # 2. Gateway 404 with no valid managed default in POP preserves original 404 without a second POST.
     for rows in ([], [{**row, "name": "different"}],
-                 [{**row, "runtimeConfig": {"sandboxConfig": {"generation": 1}}}], [{**row, "templateID": name}]):
+                 [{"templateID": "other", "teamID": TEAM, "name": f"abx_{name}_1_2048_d", "templateType": "layer"}],
+                 [{**row, "name": f"abx_{name}_1_2048_d"}]):
         replies.append({"templates": rows})
-        wire.add(201, CONNECTED)
-        assert run(name).sandbox_id == "owned"
-        assert json.loads(wire.sent[-1].content)["templateID"] == name
-    replies.append({"templates": [row, {**row, "templateID": "duplicate"}]})
+        wire.add(404, {"code": "TemplateNotFound", "message": "not found"}, **{"x-request-id": "gw-404"})
+        with pytest.raises(CloudApiError) as caught:
+            run(name)
+        assert (caught.value.status_code, caught.value.request_id) == (404, "gw-404")
+        assert json.loads(wire.sent[-1].content) == {"templateName": name, "secure": True}
+
+    # 3. Gateway 404 with a valid managed default launches via templateID; duplicate managed defaults fail.
+    managed = {
+        "templateID": "tmpl-managed-default",
+        "teamID": TEAM,
+        "name": f"abx_{name}_1_2048_d",
+        "runtimeConfig": {"cpu": 1, "memorySize": 2048, "sandboxConfig": {"generation": 2}},
+        "resourceTags": [
+            {"tagKey": "abx-profile-set", "tagValue": "a" * 32},
+            {"tagKey": "abx-profile-sizes", "tagValue": "1x2048"},
+        ],
+    }
+    replies.append({"templates": [managed]})
+    wire.add(404, {"code": "TemplateNotFound", "message": "not found"})
+    wire.add(201, {**CONNECTED, "templateID": "tmpl-managed-default"})
+    created = run(name)
+    assert created.sandbox_id == "owned"
+    assert (created.result.sandbox.template_id, created.result.sandbox.template_name) == ("tmpl-managed-default", name)
+    assert json.loads(wire.sent[-2].content) == {"templateName": name, "secure": True}
+    assert json.loads(wire.sent[-1].content) == {"templateID": "tmpl-managed-default", "secure": True}
+
+    replies.append({"templates": [managed, {**managed, "templateID": "duplicate"}]})
+    wire.add(404, {"code": "TemplateNotFound", "message": "not found"})
     with pytest.raises(ValueError, match="multiple templates"):
         run(name)
-    assert len(wire.sent) == 5 and not replies
+    assert len(wire.sent) == 8 and not replies
 
 
 @pytest.mark.parametrize("asynchronous", [False, True], ids=["sync", "async"])
@@ -746,11 +771,15 @@ def test_sandbox_gateway_preserves_independent_selectors_options_and_receipts(wi
     uuid = "77121e9d-88d4-4bae-aef4-6d6ec715262e"
     for field, selector in (("snapshot_id", uuid), ("snapshot_id", "opaque-id"), ("snapshot_name", "Team/name:tag"),
                             ("template_id", uuid), ("template_id", "looks/qualified"),
-                            ("template_name", "ordinary:tag"), ("template_id", ""), ("template_name", "")):
+                            ("template_name", "ordinary"), ("template_name", "ordinary:tag"),
+                            ("template_name", "registry.example.com/team/image"),
+                            ("template_name", "registry.example.com/team/image:v1"),
+                            ("template_id", ""), ("template_name", "")):
         wire.add(201, CONNECTED, **{"x-request-id": "create-id"})
         created = run(resource.create(team_id=TEAM, **{field: selector}, timeout=0))
+        wire_key = "templateName" if field == "template_name" else "templateID"
         args_sent(wire.sent[-1], method="POST", path="/sandboxes",
-                  json_value={"templateID": selector, "timeout": 0, "secure": True})
+                  json_value={wire_key: selector, "timeout": 0, "secure": True})
         assert created.result.request_id == created.result.api_metadata.request_id == "create-id"
 
     raw = {key: json.dumps({"mountPoints": []}) for key in (
