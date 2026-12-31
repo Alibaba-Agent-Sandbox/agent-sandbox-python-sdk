@@ -2,6 +2,7 @@
 
 | Task | Current entry |
 | --- | --- |
+| Preview.3 release | [Decision](notes/implemented/process/2026-12-31-preview-3-release.md) |
 | Preview API fidelity, multi-size consistency and guide cleanup | [Decision](notes/implemented/feature/2026-12-31-preview-api-fidelity-and-cleanup.md), [verification](evidence/verify/2026-12-31-preview-api-fidelity-and-cleanup.md) |
 | Sandbox creation `template_name` forwarding and managed-default fallback | [Decision](notes/implemented/feature/2026-12-29-sandbox-create-template-name.md), [verification](evidence/verify/2026-12-29-sandbox-create-template-name.md) |
 | Preview.2 release | [Decision](notes/implemented/process/2026-12-28-preview-2-release.md), [verification](evidence/verify/2026-12-28-preview-2-release.md) |
