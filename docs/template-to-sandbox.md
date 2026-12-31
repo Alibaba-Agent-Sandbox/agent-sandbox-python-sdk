@@ -7,11 +7,11 @@ Python 需要 3.10 或更新版本。已[安装 SDK](../README.md#从源码安�
 ```bash
 python3 -m venv .venv
 source .venv/bin/activate
-python -m pip install "git+https://github.com/Alibaba-Agent-Sandbox/agent-sandbox-python-sdk.git@v0.0.1-preview.2"
+python -m pip install "git+https://github.com/Alibaba-Agent-Sandbox/agent-sandbox-python-sdk.git@v0.0.1-preview.3"
 python -c "from importlib.metadata import version; print(version('agent-sandbox-python-sdk'))"
 ```
 
-安装 Git 标签 `v0.0.1-preview.2` 后，Python 包版本显示为 `0.0.1rc2`。仅安装 SDK 即可把本页程序保存到任意工作目录运行，不依赖 CLI 或仓库内部模块。第一个示例用异步调用，第二个用同步调用。需要升级已有安装时，见[安装指南](../README.md#从源码安装)。
+安装 Git 标签 `v0.0.1-preview.3` 后，Python 包版本显示为 `0.0.1rc3`。仅安装 SDK 即可把本页程序保存到任意工作目录运行，不依赖 CLI 或仓库内部模块。第一个示例用异步调用，第二个用同步调用。需要升级已有安装时，见[安装指南](../README.md#从源码安装)。
 
 ## 选择地域、Team 和凭据
 
