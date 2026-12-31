@@ -192,7 +192,7 @@ def test_recipe_submission_and_terminal_branches(service, async_resource):
 
         assert submit().template.template_id == "tpl"
     configs = [entry[2]["runtimeConfig"]["sandboxConfig"] for entry in server.calls]
-    assert [cfg["generation"] for cfg in configs] == [2, 2, 2]
+    assert all("generation" not in cfg for cfg in configs)
     assert configs[0]["steps"] == early_steps and configs[0]["readyCommand"] == "check-early"
     assert configs[1]["startCommand"] == "serve" and "8000" in configs[1]["readyCommand"]
     assert configs[0]["registryConfig"]["authConfig"] == {"userName": "reader", "password": " "}

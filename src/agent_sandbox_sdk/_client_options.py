@@ -40,7 +40,7 @@ def _official_pop_region(url):
 def _official_gateway_region(url):
     if url is None or url.scheme != "https" or url.port is not None:
         return None
-    match = re.fullmatch(r"api\.([a-z0-9-]+?)(-vpc)?\.(?:sandbox|e2b\.fc)\.aliyuncs\.com", url.host)
+    match = re.fullmatch(r"api\.([a-z0-9]+(?:-[a-z0-9]+)*?)(-vpc)?\.(?:sandbox|e2b\.fc)\.aliyuncs\.com", url.host)
     return match[1] if match else None
 
 

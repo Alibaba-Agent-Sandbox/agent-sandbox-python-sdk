@@ -23,7 +23,7 @@
 
 运行前，设置目标 Team 的 ID（`SANDBOX_TEAM_ID`）和该 Team 中已就绪的 Linux 模板 ID（`SANDBOX_TEMPLATE_ID`）。在 [Agent Sandbox 控制台](https://console.aliyun.com/sandbox)选择对应地域和 Team，复制 Team ID，也可以向管理员索取。已有这个 Team 的 API Key 时，通过运行环境设置 `SANDBOX_API_KEY`。
 
-本例按模板 ID 启动并省略 CPU 和内存，不需要模板读取权限。仅配置 RAM 时，在 Team 中查找已有 Key 需要 `sandbox:ListApiKeys` 和 `sandbox:DescribeApiKey`。SDK 会尝试使用唯一有效且能读取完整值的 Key。找不到、找到多个或只能读到掩码时，请配置所选的 Key。[配置 Team API Key](configuration.md#配置-team-api-key)
+本例按模板 ID 启动并省略 CPU 和内存，不需要模板读取权限。仅配置 RAM 时，在 Team 中查找已有 Key 需要 `sandbox:ListApiKeys` 和 `sandbox:DescribeApiKey`。SDK 会按顺序使用首个有效且能读取完整明文的 Key。没有有效 Key 或详情只能读到掩码时，请显式配置所选的 Key。[配置 Team API Key](configuration.md#配置-team-api-key)
 
 ```python
 import os
@@ -74,7 +74,7 @@ finally:
 | `timeout` | `int` | 非必填 | 实例运行时限，以秒计，按原值提交，由实例网关应用服务限额 |
 | `on_timeout` | `'kill' / 'pause' / 'pause_filesystem'` | 非必填 | 到期动作。`"kill"` 终止实例，`"pause"` 请求完整暂停，`"pause_filesystem"` 请求只保存文件系统。实际暂停和恢复方式取决于服务和模板。 |
 | `auto_pause_memory` | `bool` | 非必填 | 显式指定到期暂停时是否保存内存。传 `on_timeout="pause"` 并省略此项时使用服务默认行为。`on_timeout="pause_filesystem"` 会请求 `False`，与显式的 `True` 冲突。 |
-| `auto_resume` | `bool` | 非必填 | 省略时不发送此项。设为 `True` 时请同时配置 `on_timeout="pause"`，见[配置到期暂停和自动恢复](#配置到期暂停和自动恢复)。杭州服务在单独传 `True` 或同时传 `on_timeout="kill"` 时返回 HTTP 400，异常中可读请求 ID |
+| `auto_resume` | `bool` | 非必填 | 省略时不发送此项。设为 `True` 时请同时配置 `on_timeout="pause"`，见[配置到期暂停和自动恢复](#配置到期暂停和自动恢复)。服务拒绝的参数组合会返回 `CloudApiError`，可从异常读取请求 ID |
 | `metadata` | `dict[str, str]` / `None` | 非必填 | 字符串键值对。可传现网的 `fc.sandbox.storage.*` 挂载配置、`fc.sandbox.auth.role`、`layerTemplateMounts` 等值。选档不会向元数据添加字段。结构化参数和元数据写入同一键时，以结构化参数为准，例如 `sandbox_id` 优先于 `metadata["fc.sandbox.id"]`。其他键按原值提交 |
 | `mcp` | `dict[str, Any]` | 非必填 | 传入 MCP 服务配置的 JSON 对象，保留键名、嵌套值和显式空对象。MCP 网关进程与访问令牌由所选模板或应用准备。 |
 | `secure` | `bool` | 非必填 | 是否要求 envd 实例令牌，默认 `True`。业务端口访问由网络策略控制 |
@@ -83,7 +83,7 @@ finally:
 | `layer_template_mounts[].layer_templates` | `list[LayerTemplateRefOptions]` | 必填 | 挂载到该目录的 Layer 模板列表 |
 | `layer_template_mounts[].layer_templates[].layer_template_id` | `str` | 必填 | Layer 模板的 ID |
 | `env_vars` | `dict[str, str]` / `None` | 非必填 | 实例环境变量 |
-| `network` | `SandboxNetworkCreateConfig` / `None` | 非必填 | `allow_public_traffic=False` 可禁止匿名访问业务端口。杭州实测，只传 `https_ports` 时创建返回 400，同时明确填写 `allow_internet_access` 和 `allow_public_traffic` 后创建返回 201。SDK 按原值提交，实际转发协议取决于部署 |
+| `network` | `SandboxNetworkCreateConfig` / `None` | 非必填 | `allow_public_traffic=False` 可禁止匿名访问业务端口。SDK 按传入字段原样提交，必填组合与实际转发协议由服务端决定 |
 | `iam` | `SandboxIdentityConfig` | 非必填 | 工作负载身份。可提交具名 `tokens`，也可通过 `managed_identity` 配置托管身份 |
 | `ingress_vpc_config` | `VpcConfig` | 非必填 | 入站 VPC、交换机和安全组，须先开通入站 VPC |
 | `egress_vpc_config` | `VpcConfig` | 非必填 | 同地域的出口 VPC、交换机和安全组 |
@@ -102,7 +102,7 @@ finally:
 | 配置类型 | 字段与类型 |
 | --- | --- |
 | `SandboxNetworkCreateConfig` | `https_ports: list[int]`、`allow_internet_access: bool`、`allow_public_traffic: bool`、`allow_out: list[str]`、`deny_out: list[str]`、`mask_request_host: str`、`rules: dict[str, list[HttpHeaderRuleOptions]] / None`、`egress_proxy: SandboxEgressProxyOptions / None` |
-| `SandboxEgressProxyOptions` | `address: str`、`username: str`、`password: str`。发给实例网关的 SOCKS5 代理配置。杭州拒绝非空配置，返回 HTTP 400。 |
+| `SandboxEgressProxyOptions` | `address: str`、`username: str`、`password: str`。发给实例网关的 SOCKS5 代理配置，由服务端校验是否启用。 |
 | `HttpHeaderRuleOptions` | `transform: HttpHeaderTransformConfig`（非必填）。可省略 transform，也可传入空规则 `{}` 或空转换 `{"transform": {}}`。同一主机的多条规则按输入顺序发送，服务决定是否接受。 |
 | `HttpHeaderTransformConfig` | `tls_skip_verify: bool`、`headers: dict[str, str]`、`header_value_replacements: list[HeaderValueReplacementOptions]`（均非必填），可以传入空对象。 |
 | `HeaderValueReplacementOptions` | `placeholder*: str`、`value*: str` |
@@ -228,11 +228,11 @@ sb = client.Sandbox.create(
 print(sb.sandbox_id)
 ```
 
-如果要永久释放实例，使用 [`Sandbox.kill`](#sandboxkill)。需要在销毁前运行命令时，在模板中[配置钩子](template.md#配置销毁前的钩子)。极速版官方暂停指南目前未开放通过内存选项配置仅保留文件系统的暂停。SDK 可以提交 `pause_filesystem` 或 `auto_pause_memory=False`，请求成功只能确认服务已受理。[极速版暂停与恢复指南](https://help.aliyun.com/zh/agent-sandbox/pause-and-resume)
+如果要永久释放实例，使用 [`Sandbox.kill`](#sandboxkill)。需要在销毁前运行命令时，在模板中[配置钩子](template.md#配置销毁前的钩子)。SDK 原样提交 `pause_filesystem` 或 `auto_pause_memory=False`，具体暂停与恢复能力以服务端接口支持为准。[极速版暂停与恢复指南](https://help.aliyun.com/zh/agent-sandbox/pause-and-resume)
 
 #### 创建超时或断连后查找实例
 
-即使客户端超时或断连，沙箱仍可能已经创建。极速版公开网关目前不支持按幂等键去重，重复提交可能新建并计费多台实例。[极速版兼容说明](https://help.aliyun.com/zh/agent-sandbox/e2b-compatibility-explanation)
+即使客户端超时或断连，沙箱仍可能已经创建。未携带幂等键或网关未启用幂等去重时，重复提交可能新建多台实例。[极速版兼容说明](https://help.aliyun.com/zh/agent-sandbox/e2b-compatibility-explanation)
 
 沿用[快速开始](#创建实例运行命令与清理)中的客户端初始化和资源 ID。每个任务生成一个唯一标识，在调用 `create` 前将它保存到任务记录。下面是创建时设置元数据的方式。
 
@@ -317,7 +317,7 @@ else:
 
 SDK 每次调用只提交一次创建写请求。应用需要限制重试次数和总时长，并在键有效期前停止重试。SDK 的 `request_timeout` 约束 HTTP 等待，创建参数 `timeout` 约束实例寿命。
 
-只配置 Team Key、按名称创建且不选规格时，带键请求直接把 `templateName` 交给网关解析。[显式传入 RAM `credential`](configuration.md#配置-ram-凭据)时，带键请求会前置单次查询受管多规格默认档，命中则发默认档真实 `templateID`，未命中则原样发 `templateName`，保证每次调用只提交一次创建写请求。跨版本或凭据配置重试时，名称解析可能改变提交值。需要跨配置重试时，请从首次调用起使用同一个实际 `template_id`。应用通过现有 HTTP 代码集成时，也可以在单次创建调用的 `api_headers` 中传键。SDK 使用 `POST /sandboxes`；直接通过 `POST /v2/sandboxes` 创建的客户端须沿用原路径。已开通的网关在同一 Team 的两个入口间共用键，切换路径会触发冲突。用原生 HTTP 调用时还需保留原资源组和查询串。
+只配置 Team Key、按名称创建且不选规格时，带键请求直接把 `templateName` 交给网关解析。[配置了可用的 RAM 凭据](configuration.md#配置-ram-凭据)时，带键请求会前置单次查询受管多规格默认档，命中则发默认档真实 `templateID`，未命中（或本地无可用 RAM 签名凭据）则原样发 `templateName`，保证每次调用只提交一次创建写请求。跨版本或凭据配置重试时，名称解析可能改变提交值。需要跨配置重试时，请从首次调用起使用同一个实际 `template_id`。应用通过现有 HTTP 代码集成时，也可以在单次创建调用的 `api_headers` 中传键。SDK 使用 `POST /sandboxes`；直接通过 `POST /v2/sandboxes` 创建的客户端须沿用原路径。已开通的网关在同一 Team 的两个入口间共用键，切换路径会触发冲突。用原生 HTTP 调用时还需保留原资源组和查询串。
 
 保持与首次请求完全相同的创建参数。网关将 `metadata`、`env_vars` 和 `network` 的省略和显式 `None` 视为等价。改成空对象、调整数组或查询串顺序、把省略的实例时限改为显式值，都可能触发冲突。若网关未能保存回执，或完整回执超过 2 MiB，后续可能只能得到 409 或 422。先核对原资源，再决定是否发起新的逻辑创建。排查时尽量使用请求 ID、实例 ID 和任务标识，避免把含实例令牌的完整响应放进日志或工单。
 
@@ -331,14 +331,14 @@ SDK 每次调用只提交一次创建写请求。应用需要限制重试次数�
 | `template_id` | `str` | 非必填 | 固定规格模板 ID 或多规格模板任一档 ID。汇总多规格模板时，缺少成员 ID 会抛出 `TemplateOperationError` |
 | `template_name` | `str` | 非必填 | 云模板名称，保留大小写。单独按名称查询时也可用多规格模板的公开名。 |
 | `resource_tags` | `list[ResourceTagOptions]` | 非必填 | 按云资源标签筛选，可与状态、模板名或模板 ID 同传。省略 `metadata` 时，空列表 `[]` 也会发送到区域 POP |
-| `resource_tags[].tag_key` | `str` | 非必填 | 标签键。在杭州查询时，省略键会收到服务端的 `InvalidParameter` |
+| `resource_tags[].tag_key` | `str` | 非必填 | 标签键，按原值提交给服务端校验 |
 | `resource_tags[].tag_value` | `str` | 非必填 | 标签值。省略时匹配该键下的所有值，显式 `""` 只匹配空值 |
 | `next_token` | `str / None` | 非必填 | 上一页的续页标记。查第一页时省略，显式空字符串按原值发送 |
 | `max_results` | `int` | 非必填 | 请求的每页条数。省略时使用服务默认值 |
 | `metadata` | `dict[str, str]` | 非必填 | 按实例元数据键值筛选。非空时不能与模板条件或非空资源标签同传。续页沿用相同条件 |
 | `state` | `list[str]` | 非必填 | 省略时使用服务默认范围，区域 POP 可能返回已终止的实例。查历史终态请显式传 `["terminated"]` |
-| `order` | `str` | 非必填 | 请求的排序方向，如 `asc`、`desc`。杭州服务接受这个字段，实测没有改变结果顺序。 |
-| `started_after` | `datetime / str` | 非必填 | 起始时间。可传带时区的时间或 ISO 8601 字符串。未带时区的 `datetime` 按本机时区解释。杭州服务接受这个字段，实测仍返回指定时间以前的记录。 |
+| `order` | `str` | 非必填 | 请求的排序方向，如 `asc`、`desc`，按原值提交给服务端。 |
+| `started_after` | `datetime / str` | 非必填 | 起始时间。可传带时区的时间或 ISO 8601 字符串。未带时区的 `datetime` 按本机时区解释并提交给服务端。 |
 | `request_timeout` | `float / None` | 非必填 | 本次请求的超时秒数 |
 | `api_headers` | `dict[str, str] / None` | 非必填 | 附加请求头 |
 
@@ -573,7 +573,7 @@ print({"response_type": type(info).__name__,
 | `sandbox_id` | `str` | 必填 | 实例 ID |
 | `team_id` | `str` | 必填 | Team ID |
 | `timeout` | `int` | 非必填 | 实例运行时限，以秒计，按原值提交。网关从本次更新时间开始计算 |
-| `network` | `SandboxNetworkUpdateOptions` | 非必填 | 完整的网络策略，包含本次要保留的所有规则。可通过 `{"https_ports": [32131]}` 提交端口列表，杭州的运行中实例更新返回 204 |
+| `network` | `SandboxNetworkUpdateOptions` | 非必填 | 完整的网络策略，包含本次要保留的所有规则，例如通过 `{"https_ports": [32131]}` 提交端口列表 |
 | `request_timeout` | `float / None` | 非必填 | 本次请求的超时秒数 |
 | `api_headers` | `dict[str, str] / None` | 非必填 | 附加请求头 |
 
@@ -582,7 +582,7 @@ print({"response_type": type(info).__name__,
 | 配置类型 | 字段与类型 |
 | --- | --- |
 | `SandboxNetworkUpdateOptions` | `https_ports: list[int]`、`allow_out: list[str]`、`deny_out: list[str]`、`allow_internet_access: bool`、`rules: dict[str, list[HttpHeaderRuleOptions]]`、`egress_proxy: SandboxEgressProxyOptions / None` |
-| `SandboxEgressProxyOptions` | `address: str`、`username: str`、`password: str`。发给实例网关的 SOCKS5 代理配置。杭州拒绝非空配置，返回 HTTP 400。 |
+| `SandboxEgressProxyOptions` | `address: str`、`username: str`、`password: str`。发给实例网关的 SOCKS5 代理配置，由服务端校验是否启用。 |
 | `HttpHeaderRuleOptions` | `transform: HttpHeaderTransformConfig`（非必填）。可省略 transform，也可传入空规则 `{}` 或空转换 `{"transform": {}}`。同一主机的多条规则按输入顺序发送，服务决定是否接受。 |
 | `HttpHeaderTransformConfig` | `tls_skip_verify: bool`、`headers: dict[str, str]`、`header_value_replacements: list[HeaderValueReplacementOptions]`（均非必填），可以传入空对象。 |
 | `HeaderValueReplacementOptions` | `placeholder*: str`、`value*: str` |
@@ -592,9 +592,9 @@ print({"response_type": type(info).__name__,
 
 可在 `network["rules"]` 提交服务身份规则 `@fc.sandbox.identity`，并保留规则里的原始请求头名称。设置 `tls_skip_verify` 时，SDK 原样提交主机键，如 `example.com` 或 `example.com:443`。
 
-暂停后刚重连时，更新网络可能收到 HTTP 409。请先查看这次请求的错误信息和实例状态，确认实例可用后按需重新提交完整策略。SDK 不自动重发更新。
+服务端因实例状态冲突等原因拒绝更新（如返回 HTTP 409）时，SDK 不自动重发更新；请先查看这次请求的错误信息和实例状态，确认实例就绪后按需重新提交完整策略。
 
-**出参**　`SandboxInfo`。HTTP 204 表示更新成功，响应没有实例详情。`info.network` 为 `UNSET`，直接访问它的子字段会触发 `AttributeError`。如需读取当前网络设置，另调 [Sandbox.get_info](#sandboxget_info)，先判断详情中的网络对象是否存在。
+**出参**　`SandboxInfo`。服务返回 HTTP 204 时表示更新成功且响应不含实例详情（`info.network` 等详情字段为 `UNSET`）；服务返回 HTTP 200 及 JSON 对象时按返回内容填充字段。如需读取最新网络设置，可调用 [Sandbox.get_info](#sandboxget_info)，并先判断详情中的网络对象是否存在。
 
 ```python
 from agent_sandbox_sdk import UNSET
@@ -740,9 +740,7 @@ else:
 204 <请求 ID>
 ```
 
-挂载成功后，可用实例的文件接口读取挂载目录中的对象。缺少 OSS 执行角色时，服务曾返回 HTTP 409。模板缺少存储客户端时，服务曾返回 HTTP 400。
-
-实例暂停并重连后，即使详情已显示 `running` 且 envd 健康，追加挂载仍可能返回 HTTP 409 `sandbox must be running`。捕获异常后，从 `exc.request_id` 读取这次挂载请求的 ID。
+挂载成功后，可用实例的文件接口读取挂载目录中的对象。实例状态、执行角色权限或模板依赖不满足挂载条件时，服务端会返回 `CloudApiError`；捕获异常后，可从 `exc.status_code`、`exc.message` 和 `exc.request_id` 读取状态码、错误信息与本次挂载请求的 ID。
 
 ### `Sandbox.pause`
 
@@ -1009,7 +1007,7 @@ placeholder = Secret.fill("development.reader")
 
 将示例的 `iam` 交给 Sandbox 创建请求，即可递交受众和令牌类型。实例网关决定是否签发令牌。
 
-示例里的 `placeholder` 为 `${e2b.secrets.development.reader}`。仅在应用运行时能够解析 E2B Secret 占位符时使用。本方法只生成字符串，极速版尚无原生 Secret 管理和运行时替换的验证。名称须非空，并且不能包含花括号或控制字符。
+示例里的 `placeholder` 为 `${e2b.secrets.development.reader}`。仅在目标运行时支持解析 E2B Secret 占位符时使用。本方法在本地生成占位字符串；名称须非空，并且不能包含花括号或控制字符。
 
 ## Sandbox 数据方法
 
@@ -1211,7 +1209,7 @@ samples = sb.get_metrics(start=now - timedelta(minutes=20), end=now)
 print(any(point.cpu_count > 0 and point.mem_total > 0 for point in samples))
 ```
 
-杭州已有采样的实例实际输出为 `True`。查询已终止实例可用 `client.Sandbox.get_metrics(sandbox_id, start=..., end=...)`，异步入口为 `client.AsyncSandbox.get_metrics`。此操作使用实例所在地域的 Team API Key。可在客户端配置 Key 或在本次调用显式传入 `api_key`。实例句柄也可用创建、连接时指定的 Team ID 或已有回执中的 Team ID，通过 RAM 只读查询唯一有效且可读取的 Key，需 `sandbox:ListApiKeys` 和 `sandbox:DescribeApiKey`。按 ID 查询时，进程中的 `E2B_API_KEY` 只在显式设置的 `E2B_API_URL` 或 `E2B_DOMAIN` 与已选网关匹配时才会被采用。两种入口均从 Team 网关读取指标，无需连接 envd。[指标网关和客户端配置](client-options.md#自定义-http-客户端)
+已有采样的实例实际输出为 `True`。查询已终止实例可用 `client.Sandbox.get_metrics(sandbox_id, start=..., end=...)`，异步入口为 `client.AsyncSandbox.get_metrics`。此操作使用实例所在地域的 Team API Key。可在客户端配置 Key 或在本次调用显式传入 `api_key`。实例句柄也可用创建、连接时指定的 Team ID 或已有回执中的 Team ID，通过 RAM 只读查询有效且可读取明文的 Key，需 `sandbox:ListApiKeys` 和 `sandbox:DescribeApiKey`。按 ID 查询时，进程中的 `E2B_API_KEY` 只在显式设置的 `E2B_API_URL` 或 `E2B_DOMAIN` 与已选网关匹配时才会被采用。两种入口均从 Team 网关读取指标，无需连接 envd。[指标网关和客户端配置](client-options.md#自定义-http-客户端)
 
 指标请求失败时，可以继续捕获 E2B 的 `SandboxException`，404 对应 `SandboxNotFoundException`。从异常的 `status_code`、`request_id`、`message` 和 `headers` 可读取 HTTP 状态、这次请求的 ID、服务消息和公开响应头。按 `header_values["响应头小写名"]` 可读取同名响应头的所有原始值。`code` 是业务码的文本，`raw_code` 保留服务返回的原类型，`details` 和 `access_denied_detail` 保留服务提供的错误详情。未提供的业务码和详情为 `UNSET`。
 

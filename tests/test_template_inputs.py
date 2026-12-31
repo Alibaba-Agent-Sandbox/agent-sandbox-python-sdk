@@ -67,11 +67,11 @@ def test_raw_build_actions_preserve_omission_empty_and_each_boolean(template_wir
             expected["installStorageClients"] = install
         body = captured(method, build_config=config, **options)
         assert body["buildConfig"] == expected
-        assert ("runtimeConfig" in body) == (kind == "default")
+        assert "runtimeConfig" not in body
     if method == "create":
         body = captured(method, **options)
         assert "buildConfig" not in body
-        assert body.get("runtimeConfig") == ({"sandboxConfig": {"generation": 2}} if kind == "default" else None)
+        assert "runtimeConfig" not in body
     body = captured(method, build_config={"copy": {}, "envd_inject": {}}, **options)
     assert body["buildConfig"] == {"copy": {}, "envdInject": {}}
 
@@ -96,8 +96,7 @@ def test_raw_source_commands_and_steps_reach_the_regional_service(template_wire,
     assert source == {"image": "source:v1", "registryType": "acree", "acrInstanceId": "source-acr",
                       "osType": "windows-osworld", "startCommand": command, "readyCommand": command,
                       "steps": steps, "registryConfig": {"authConfig": {"userName": "source-reader"},
-                                                        "networkConfig": {"vpcId": "source-vpc"}},
-                      **({"generation": 2} if kind == "default" else {})}
+                                                        "networkConfig": {"vpcId": "source-vpc"}}}
     body = captured(method, build_config={**build, "install_storage_clients": True}, **options)
     assert body["buildConfig"] == {"installStorageClients": True}
     assert body["runtimeConfig"]["sandboxConfig"] == source
@@ -107,7 +106,7 @@ def test_service_decides_if_registry_needs_an_instance_id(template_wire):
     _, captured, _ = template_wire
     assert captured("update", qos="future")["plan"] == "future"
     body = captured("create", build_config={"registry_type": "acree"})
-    assert body["runtimeConfig"]["sandboxConfig"] == {"registryType": "acree", "generation": 2}
+    assert body["runtimeConfig"]["sandboxConfig"] == {"registryType": "acree"}
 
 
 def test_layer_source_runtime_fields_share_the_regional_shape(template_wire):
@@ -120,10 +119,9 @@ def test_layer_source_runtime_fields_share_the_regional_shape(template_wire):
         assert body["runtimeConfig"] == expected and "buildConfig" not in body
 
 
-@pytest.mark.parametrize("method", ("create", "update"))
-def test_explicit_empty_sandbox_config_is_preserved(template_wire, method):
+@pytest.mark.parametrize("method,options", (("create", {}), ("create", {"template_type": "layer"}), ("update", {})))
+def test_explicit_empty_sandbox_config_is_preserved(template_wire, method, options):
     _, captured, _ = template_wire
-    options = {"template_type": "layer"} if method == "create" else {}
     assert captured(method, runtime_config={}, **options)["runtimeConfig"] == {}
     body = captured(method, runtime_config={"sandbox_config": {}}, **options)
     assert body["runtimeConfig"] == {"sandboxConfig": {}}

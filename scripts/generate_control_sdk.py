@@ -115,13 +115,10 @@ def output_view(shape):
     if properties:
         value["properties"] = {key: output_view(field) for key, field in properties.items()}
         write_only = [key for key, field in properties.items() if field.get("writeOnly")]
-        if write_only:
+        if write_only and "required" in value:
             # A required, write-only property is required only in requests (e.g. the
-            # JuiceFS token). A response containing such a value must not expose it.
-            if "required" in value:
-                value["required"] = [key for key in value["required"] if key not in write_only]
-            forbidden = [{"not": {"required": [key]}} for key in write_only]
-            value["allOf"] = [*value.get("allOf", []), *forbidden]
+            # JuiceFS token). Tolerate echoed or redacted response keys without exposing them.
+            value["required"] = [key for key in value["required"] if key not in write_only]
     for key in ("items", "additionalProperties", "not"):
         if isinstance(value.get(key), dict):
             value[key] = output_view(value[key])

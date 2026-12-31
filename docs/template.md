@@ -67,7 +67,7 @@ print(result.template.template_id, result.api_metadata.request_id)
 
 1. 模板回包不提供钩子配置。用 `result.template.template_id` [查询模板状态](#templateget_info)。等详情的 `template.status.state` 为 `"ready"` 后，用该 ID [创建一台测试实例](sandbox.md#sandboxcreate)。
 2. 检查实例能访问目标存储，且本次测试记录尚不存在。保存 `sb.sandbox_id`，调用 [`sb.kill(request_timeout=30)`](sandbox.md#sandboxkill) 销毁实例。根据钩子的时限给删除请求留出等待时间。若删除请求超时，先用 [`client.Sandbox.get_info(sandbox_id, team_id=team_id)`](sandbox.md#sandboxget_info) 核对原实例的状态。
-3. 从实例外核对记录内容，确认钩子实际执行。更新已有模板时，让新旧脚本写出可区分的记录。模板显示 `ready` 后，新实例仍可能执行旧钩子。若逐次核对发现仍是旧记录，创建新模板并验证钩子，再将创建请求切换到新模板 ID。测试结束后删除本次创建的测试模板和存储记录。
+3. 从实例外核对记录内容，确认钩子实际执行。验证更新时，可让新旧脚本写出可区分的记录，用新建实例核实新标记后再切换生产任务；如需按模板 ID 灰度切换，可使用 `Template.create` 新建带新钩子的模板并用新 `template_id` 创建实例。测试结束后删除本次创建的测试模板和存储记录。
 
 [创建钩子字段](https://help.aliyun.com/zh/agent-sandbox/api-sandbox-2026-08-20-createtemplatelifecyclehookconfig) · [更新钩子字段](https://help.aliyun.com/zh/agent-sandbox/api-sandbox-2026-08-20-publicupdatetemplatelifecyclehookconfig)
 
@@ -350,7 +350,7 @@ TemplateGetResult {'template_id': '<template-id>', 'state': 'ready', 'memory_siz
 
 创建时若提供 `copy` 或 `envd_inject`，服务文档要求同时填写该动作的 `enabled`。SDK 保留省略状态，是否接受由服务决定。
 
-创建成功表示已取得模板 ID。要确认构建结果，请读取 `Template.get_info` 的 `result.template.status.state` 和 `result.template.status.reason.message`（如有）。例如，杭州一次使用 0.5 核、2048 MB 的请求返回了模板 ID，随后构建状态为 `error`，原因是该运行时要求整数核。
+创建成功表示已取得模板 ID。要确认构建结果，请读取 `Template.get_info` 的 `result.template.status.state` 和 `result.template.status.reason.message`（如有）。
 
 | 入参 | Python 类型 | 填写条件 | 含义和取值 |
 | --- | --- | --- | --- |
@@ -359,7 +359,7 @@ TemplateGetResult {'template_id': '<template-id>', 'state': 'ready', 'memory_siz
 | `runtime_config` | `TemplateRuntimeConfig / None` | 非必填 | 实例规格、网络、日志和生命周期钩子配置。创建 Layer 时传 `None` 与省略运行配置等价，仍会提交指定的源镜像等设置。也可提交代际、VPC 绑定等字段 |
 | `runtime_config["cpu"]` | `int` 或 `float` | 非必填 | vCPU 核数，可含小数。服务决定可用规格 |
 | `runtime_config["memory_size"]` | `int` | 非必填 | 内存容量（MB），例如 `8192` |
-| `runtime_config["sandbox_config"]["generation"]` | `int` | 非必填 | 实例代际，1 表示一代，2 表示二代。普通模板省略时 SDK 使用第二代。Layer 省略时不发送代际。 |
+| `runtime_config["sandbox_config"]["generation"]` | `int` | 非必填 | 实例代际，1 表示一代，2 表示二代。省略时不发送该字段，由服务端决定默认代际。 |
 | `runtime_config["lifecycle_hook_config"]` | `TemplateLifecycleHookConfigOptions` | 非必填 | 通过 `pre_stop` 配置 Sandbox 销毁前的钩子。见[配置示例](#配置销毁前的钩子) |
 | `runtime_config["lifecycle_hook_config"]["pre_stop"]["exec"]["command"]` | `list[str]` | 非必填 | 设置 `pre_stop` 时必填。首项为可执行文件，其余项为参数。创建时传 `[]` 表示不设置钩子 |
 | `runtime_config["lifecycle_hook_config"]["pre_stop"]["timeout_seconds"]` | `int / None` | 非必填 | 钩子的执行超时，单位秒，服务要求正整数。省略或传 `None` 时，服务文档给出的默认值为 3 秒。钩子执行会占用同步删除时间。 |
@@ -370,7 +370,7 @@ TemplateGetResult {'template_id': '<template-id>', 'state': 'ready', 'memory_siz
 | `build_config["copy"]["enabled"]` | `bool` | 非必填 | 是否启用镜像复制。传 `False` 明确关闭，省略时由服务判断 |
 | `build_config["envd_inject"]["enabled"]` | `bool` | 非必填 | 是否请求注入 envd。传 `False` 明确关闭，省略时由服务判断 |
 | `resource_tags` | `list[CreateTemplateResourceTagsItem]` | 非必填 | 自定义资源标签。多规格模板保留 `abx-profile-set`、`abx-profile-sizes` 两个标签键 |
-| `template_type` | `str` | 非必填 | 省略或传 `"default"` 创建普通模板。传 `"layer"` 创建 Layer 模板，账号未开通 Layer 时返回 403。其他字符串原样提交，由服务判断是否支持。仅普通模板启用多规格和默认代际 |
+| `template_type` | `str` | 非必填 | 省略或传 `"default"` 创建普通模板。传 `"layer"` 创建 Layer 模板，账号未开通 Layer 时返回 403。其他字符串原样提交，由服务判断是否支持。仅普通模板启用多规格 |
 | `request_timeout` | `float / None` | 非必填 | 本次请求的超时秒数 |
 | `api_headers` | `dict[str, str] / None` | 非必填 | 附加请求头 |
 
@@ -606,7 +606,7 @@ print(updated.api_metadata.status_code, bool(updated.request_id))
 200 True
 ```
 
-同一模板只更新 `os_type="linux-amd64"` 时也返回了 HTTP 200。单独提交 `copy={"enabled": False}` 时，杭州服务返回 HTTP 400、业务码 `InvalidParameter`；可从 `CloudApiError.request_id` 取得该请求的 ID。
+同一模板只更新 `os_type="linux-amd64"` 时返回 HTTP 200。参数组合被服务端拒绝时抛出 `CloudApiError`（如 HTTP 400、`InvalidParameter`），可从 `CloudApiError.request_id` 取得该请求的 ID。
 
 ### `Template.delete`
 
@@ -671,7 +671,7 @@ OperationSuccessResult {'code': '200', 'message': 'success'}
 | `page.next_token` | `str / None` | 可缺 | 取自响应头 `X-Next-Token`。缺省为 `None`。缺省或空字符串表示已结束 |
 | `page.api_metadata` | `ApiMetadata` | 必返 | 本次 HTTP 状态和公共响应头。服务提供请求 ID 时可从这里读取 |
 
-从 `page.api_metadata.request_id` 取得本次请求 ID。每项的 `templateID` 可用于启动实例。杭州回包还提供了 `aliases`、`names`、`public`、`cpuCount`、`memoryMB`、`diskSizeMB`、`buildID`、`buildStatus`、`buildCount`、`spawnCount`、`envdVersion`、`createdAt`、`updatedAt`、`lastSpawnedAt`、`createdBy`、`accountID`、`userID`。请按字段是否存在读取。
+从 `page.api_metadata.request_id` 取得本次请求 ID。每项的 `templateID` 可用于启动实例。服务端回包中还可能包含 `aliases`、`names`、`public`、`cpuCount`、`memoryMB`、`diskSizeMB`、`buildID`、`buildStatus`、`buildCount`、`spawnCount`、`envdVersion`、`createdAt`、`updatedAt`、`lastSpawnedAt`、`createdBy`、`accountID`、`userID` 等字段，请按字段是否存在读取。
 
 **调用及输出**
 
@@ -701,7 +701,7 @@ print(len(page.items), bool(page.next_token), page.api_metadata.status_code)
 | `request_timeout` | `float / None` | 非必填 | 本次 HTTP 请求超时秒数 |
 | `api_headers` | `dict[str, str] / None` | 非必填 | 本次请求的附加业务头 |
 
-**出参**　`bool`。已存在返回 `True`，别名查询返回 404 时为 `False`。仅别名查询本身返回 403 时按 E2B 规则为 `True`。读取凭据失败会抛异常。布尔值不携带成功请求 ID，有服务错误时可从 `CloudApiError.request_id` 读取。
+**出参**　`bool`。已存在返回 `True`。别名查询返回 404 时，若配置了可用的 RAM 凭据且并非仅使用显式 Team Key，SDK 还会检查同 Team 下是否存在受管多规格模板，未命中时返回 `False`。仅别名查询本身返回 403 时按 E2B 规则为 `True`。读取凭据失败会抛异常。布尔值不携带成功请求 ID，有服务错误时可从 `CloudApiError.request_id` 读取。
 
 
 **调用及输出**
@@ -729,7 +729,7 @@ True
 | `request_timeout` | `float / None` | 非必填 | 本次 HTTP 请求超时秒数 |
 | `api_headers` | `dict[str, str] / None` | 非必填 | 本次请求的附加业务头 |
 
-**出参**　`bool`。已存在返回 `True`，别名查询返回 404 时为 `False`。仅别名查询本身返回 403 时按 E2B 规则为 `True`。读取凭据失败会抛异常。布尔值不携带成功请求 ID，有服务错误时可从 `CloudApiError.request_id` 读取。
+**出参**　`bool`。已存在返回 `True`。别名查询返回 404 时，若配置了可用的 RAM 凭据且并非仅使用显式 Team Key，SDK 还会检查同 Team 下是否存在受管多规格模板，未命中时返回 `False`。仅别名查询本身返回 403 时按 E2B 规则为 `True`。读取凭据失败会抛异常。布尔值不携带成功请求 ID，有服务错误时可从 `CloudApiError.request_id` 读取。
 
 
 **调用及输出**
@@ -799,7 +799,7 @@ print(result.request_metadata.status_code, result.api_metadata.status_code,
 202 202 True True True
 ```
 
-带文件的构建配置会向地域服务查询文件缓存。需要上传时，SDK 仅向指定地址递交文件归档和服务签发的上传请求头。启动请求或状态查询失败后，可从 `CloudApiError.template_id`、`build_id` 取得已分配的 ID，并用 `request_id` 查询失败的请求。在杭州，带 COPY 步骤的构建配置曾命中缓存，随后启动返回 400 和服务消息 “steps are not supported without steps-to-start-command”。
+带文件的构建配置会向地域服务查询文件缓存。需要上传时，SDK 仅向指定地址递交文件归档和服务签发的上传请求头。启动请求或状态查询失败后，可从 `CloudApiError.template_id`、`build_id` 取得已分配的 ID，并用 `request_id` 查询失败的请求。
 
 ### `Template.build_in_background`
 
@@ -854,7 +854,7 @@ print(result.request_metadata.status_code, result.api_metadata.status_code,
 202 202 True True True
 ```
 
-带文件的构建配置会向地域服务查询文件缓存。需要上传时，SDK 仅向指定地址递交文件归档和服务签发的上传请求头。启动请求或状态查询失败后，可从 `CloudApiError.template_id`、`build_id` 取得已分配的 ID，并用 `request_id` 查询失败的请求。在杭州，带 COPY 步骤的构建配置曾命中缓存，随后启动返回 400 和服务消息 “steps are not supported without steps-to-start-command”。
+带文件的构建配置会向地域服务查询文件缓存。需要上传时，SDK 仅向指定地址递交文件归档和服务签发的上传请求头。启动请求或状态查询失败后，可从 `CloudApiError.template_id`、`build_id` 取得已分配的 ID，并用 `request_id` 查询失败的请求。
 
 ### `Template.get_build_status`
 
@@ -903,9 +903,9 @@ ready 3 200 True
 
 ### `Template.get_tags`
 
-查询 `default` 对应的源构建时，把模板的物理 ID 传给 `template_id`。查询新分配的标签时，改传同一模板的名称，省略 `:标签` 后缀。杭州同一个模板按 ID 只查到 `default`，按名称能查到新增标签。两次查询中 `default` 的 `buildID` 可能不同。
+查询 `default` 对应的源构建时，把模板的物理 ID 传给 `template_id`。查询按名称分配的构建标签时，可传入同一模板的名称（省略 `:标签` 后缀）。两次查询中 `default` 的 `buildID` 可能不同。
 
-核对新增标签时，将它的 `buildID` 与源构建 ID 及分配回执中的构建 ID 比较。杭州服务曾接受带有未分配或已移除标签的实例创建请求，仅凭创建成功无法确定实例使用了哪个构建。
+核对新增标签时，可将它的 `buildID` 与源构建 ID 及分配回执中的构建 ID 比较。
 
 **入参**
 
@@ -1067,7 +1067,7 @@ print(result.api_metadata.status_code, bool(result.api_metadata.request_id))
 
 复制符号链接时，`resolve_symlinks=True` 会读取目标内容，包括当前用户有权限读取的上下文外文件。省略或传 `False` 会保留链接本身。选中指向目录的链接时，两种设置都会将目录子项加入归档。悬空链接可保留，要求读取其目标时会在准备上传归档时报文件不存在。
 
-`to_json` 会为 COPY 读取本机文件并计算哈希。SDK 在申请构建前读取本地文件并计算哈希。请在上传完成前保持文件不变。需要上传时，归档内容与缓存查询的哈希不一致会中止本次构建，不会上传变化后的内容。杭州一次 COPY 查询返回缓存已存在，随后服务拒绝了构建步骤并返回 400。已启用的构建步骤和可用基础模板由地域服务决定。
+`to_json` 会为 COPY 读取本机文件并计算哈希。SDK 在申请构建前读取本地文件并计算哈希。请在上传完成前保持文件不变。需要上传时，归档内容与缓存查询的哈希不一致会中止本次构建，不会上传变化后的内容。已启用的构建步骤和可用基础模板由地域服务决定。
 
 用 `builder = client.Template()` 或 `builder = client.AsyncTemplate()` 开始。下表中每个镜像方法都返回可继续添加步骤的 `TemplateRecipe`。这些方法在本地执行。
 
@@ -1432,7 +1432,7 @@ SDK 核对传入 ID 对应的档、默认档和所选档。默认档或所选档
 
 按 `template_name` 启动且省略规格时，未携带 `idempotency_key` 的调用会先按原名向实例服务发送 `templateName`；若成功或返回非 404 错误则直接返回。仅当实例服务返回 HTTP 404 时，SDK 才在 Team 内查找受管多规格默认档并用默认档真实 ID 启动；没有匹配、仅配置 Team Key、无法取得 RAM 凭据或查询返回 400/401/403 时，原样抛出首次 404 错误。携带 `idempotency_key` 且配置了 RAM 凭据时，SDK 会前置单次查询受管多规格默认档，命中发默认档真实 ID、未命中发 `templateName`，保证同一个幂等键只发送一次创建写请求。按名称指定规格时需要模板读取权限。
 
-`sb.sandbox_id` 是新实例 ID。核实受管模板并选档后，`sb.result.sandbox.template_id` 返回默认档的 ID。省略规格按物理 ID 直接启动时，这个字段取自实例服务，可能是云模板名，也可能缺省（`UNSET`）。按实例 ID 重连使用 `Sandbox.connect`。调用方自行提供的实例 `metadata` 原样保留。
+`sb.sandbox_id` 是新实例 ID。核实受管模板并选档（或按名称回退受管默认档）后，`sb.result.sandbox.template_id` 返回默认档的 ID，对同一实例句柄调用 `sb.connect()` 会保留已归一化的 `(template_id, template_name)`。省略规格按物理 ID 直接启动时，这个字段取自实例服务，可能是云模板名，也可能缺省（`UNSET`）。按实例 ID 重连使用 `Sandbox.connect`。调用方自行提供的实例 `metadata` 原样保留。
 
 ### 查询、更新和删除模板
 
@@ -1501,7 +1501,7 @@ if info.profiles is not UNSET:
 
 ### RAM 权限
 
-下表中的模板和 Key 管理操作的 RAM 资源范围均为 `"*"`，请求中填写目标 `team_id`。启动实例还需要所属 Team 的 API Key，可显式传入，也可用 RAM 凭据查询唯一有效且可读取完整值的既有 Key。[Sandbox API 授权元数据](https://api.aliyun.com/meta/v1/products/Sandbox/versions/2026-08-20/api-docs.json)
+下表中的模板和 Key 管理操作的 RAM 资源范围均为 `"*"`，请求中填写目标 `team_id`。启动实例还需要所属 Team 的 API Key，可显式传入，也可用 RAM 凭据查询有效且可读取完整明文的既有 Key。[Sandbox API 授权元数据](https://api.aliyun.com/meta/v1/products/Sandbox/versions/2026-08-20/api-docs.json)
 
 | 功能 | RAM Action |
 | --- | --- |

@@ -15,7 +15,7 @@ cd agent-sandbox-python-sdk
 | --- | --- |
 | `SANDBOX_ENDPOINT` | 所用地域的 POP 主机名，例如 `sandbox.cn-hangzhou.aliyuncs.com` |
 | `SANDBOX_TEAM_ID` | 同地域控制台中的 Team ID，或用有权限的 RAM 身份查询 Team 列表 |
-| `SANDBOX_API_KEY` | 可选；由目标 Team 管理员提供的完整 Key。省略时，实例操作需要 RAM 身份有权读取该 Team 唯一有效的已有 Key |
+| `SANDBOX_API_KEY` | 可选；由目标 Team 管理员提供的完整 Key。省略时，实例操作需要 RAM 身份有权读取该 Team 有效且可读明文的已有 Key |
 | `ALIBABA_CLOUD_ACCESS_KEY_ID`、`ALIBABA_CLOUD_ACCESS_KEY_SECRET` | 使用 RAM 用户 AccessKey 时，在启动程序前设置；使用默认角色凭据时按凭据指南配置 |
 | `ALIBABA_CLOUD_SECURITY_TOKEN` | 使用 STS 时与同次签发的临时 AK/SK 配套；长期 AK/SK 不设置此变量 |
 | `SANDBOX_TEMPLATE_ID` | 已就绪模板的真实 ID；从已有模板启动时使用 |
@@ -45,7 +45,7 @@ cd agent-sandbox-python-sdk
 
 运行 Key 示例的 RAM 身份需要该 Team 的 `sandbox:CreateApiKey`、`sandbox:DescribeApiKey`、`sandbox:UpdateApiKey`、`sandbox:ResetApiKey`、`sandbox:DeleteApiKey` 权限。新 Key 需能查询该 Team 的 Sandbox。如果中断，用打印的名称或加上 `-renamed` 的名称找到本次创建的 Key，先停用再删除。[各方法的参数和返回示例](../docs/api-key.md#apikey)
 
-资源查询使用阿里云 RAM 凭据。查询 Sandbox 或运行实例示例时，用 `SANDBOX_TEAM_ID` 指定团队，可从上面的 Team 列表取得 ID。如果已有该 Team 的 API Key，通过 `SANDBOX_API_KEY` 提供。只配置 RAM 凭据时，SDK 可复用该 Team 中唯一有效且能读取明文的 Key。[配置 Team API Key](../docs/configuration.md#配置-team-api-key)
+资源查询使用阿里云 RAM 凭据。查询 Sandbox 或运行实例示例时，用 `SANDBOX_TEAM_ID` 指定团队，可从上面的 Team 列表取得 ID。如果已有该 Team 的 API Key，通过 `SANDBOX_API_KEY` 提供。只配置 RAM 凭据时，SDK 可复用该 Team 中有效且能读取明文的 Key。[配置 Team API Key](../docs/configuration.md#配置-team-api-key)
 
 文件、批处理和终端示例使用就绪的 Linux 模板。文件校验需要 `sha256sum`，终端示例需要 Shell 和 `tee`。
 

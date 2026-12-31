@@ -72,7 +72,7 @@ except FileNotFoundException as exc:
     print(str(exc))
 ```
 
-`files.write` 和 `files.write_files` 都接受 `metadata` 字符串字典。提供非空字典需要 envd 0.6.2 或更高版本，批量写入时同一组元数据用于每个文件。阿里云极速版目前不支持写入文件自定义元数据，使用该服务时可省略此项。[阿里云 E2B 兼容说明](https://help.aliyun.com/zh/agent-sandbox/e2b-compatibility-explanation)
+`files.write` 和 `files.write_files` 都接受 `metadata` 字符串字典。提供非空字典需要 envd 0.6.2 或更高版本且服务端支持文件自定义元数据，批量写入时同一组元数据用于每个文件。[阿里云 E2B 兼容说明](https://help.aliyun.com/zh/agent-sandbox/e2b-compatibility-explanation)
 
 | Python 调用 | 用途和结果 |
 | --- | --- |
@@ -80,7 +80,7 @@ except FileNotFoundException as exc:
 | `sb.files.write(path, data)` | 向实例内的 `path` 写入文本、字节或已打开的文件对象，返回 `WriteInfo`。普通字符串会原样写入文件。 |
 | `sb.files.write_files(files)` | 接受每项有 `path`、`data` 的列表，返回写入结果列表。multipart 通常整批提交。路径含双引号、制表符、回车或换行等字符时，整批按顺序逐项提交，遇错停止。异步 octet-stream 上传出错时，其他文件仍可能写入。[分批和错误处理](files.md#sb-files-write_files) |
 | `sb.files.list(path, depth=1)`、`sb.files.get_info(path)` | 返回目录条目的 `EntryInfo` 列表，或指定路径的单个 `EntryInfo`。深度默认为 1。`depth=0` 和 `depth=None` 均使用协议默认值 0，目录遍历行为由 envd 决定。 |
-| `sb.files.exists(path)`、`sb.files.make_dir(path)` | `exists` 查询路径是否存在。`make_dir` 递归创建目录。在杭州的 envd 0.6.1 实例上，首次创建返回 `True`、重复创建同一目录返回 `False`，同步和异步一致。envd 0.5.2 对已有目录也可能返回 `True`。 |
+| `sb.files.exists(path)`、`sb.files.make_dir(path)` | `exists` 查询路径是否存在。`make_dir` 递归创建目录，返回值取决于实例运行的 envd 版本（如首次创建返回 `True`、目录已存在时按版本返回 `False` 或 `True`）。 |
 | `sb.files.rename(old_path, new_path)`、`sb.files.remove(path)` | 移动／重命名返回目的条目，删除成功返回 `None`。 |
 | `sb.files.watch_dir(path, ...)` | 同步句柄用 `get_new_events()` 拉取事件并可 `stop()`。异步调用需提供 `on_event` 回调，以 `await handle.stop()` 停止监听。 |
 | `sb.upload_url(path, ...)`、`sb.download_url(path, ...)` | 返回文件传输 URL。`use_signature_expiration` 是签名有效秒数。访问受保护实例时，外部程序还要在请求头 `X-Access-Token` 中传 `sb.result.sandbox.access_token`。使用 `sb.files` 时 SDK 会自动填写。 |

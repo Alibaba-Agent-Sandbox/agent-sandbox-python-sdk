@@ -30,7 +30,7 @@ class ConnectionOptions:
     require_envd_auth: bool = True
 
     def override(self, values):
-        from ._data import _origin
+        from ._data import _origin, _parse_envd_version
         from ._transport import _client_timeout, _headers
 
         changes = {key: values[key] for key in (
@@ -41,11 +41,10 @@ class ConnectionOptions:
         if "retries" in changes:
             resolve_max_retries(changes["retries"])
             changes["retries_explicit"] = True
-        if changes.get("envd_version"):
-            try:
-                Version(changes["envd_version"])
-            except (InvalidVersion, TypeError):
-                raise ValueError("envd_version must be a valid version") from None
+        if "envd_version" in changes:
+            if changes["envd_version"] == "":
+                raise ValueError("envd_version must be a valid version")
+            _parse_envd_version(changes["envd_version"])
         if "request_timeout" in changes:
             _client_timeout(changes["request_timeout"])
         for key in ("sandbox_url", "envd_url", "envd_direct_url"):

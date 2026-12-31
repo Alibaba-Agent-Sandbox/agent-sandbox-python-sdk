@@ -81,7 +81,7 @@ api.sandbox.example.com sandbox-entry
 200 <请求 ID>
 ```
 
-创建回执中的域名是控制域名。在新加坡，省略证书名称的一次创建请求返回了 HTTP 400。自定义 TLS 时，已验证可用的一组配置为 `{"min_version": "TLSv1.2", "max_version": "TLSv1.2", "cipher_suites": ["TLS_ECDHE_RSA_WITH_AES_128_GCM_SHA256"]}`。另一次只设置 TLS 1.2 下限和 TLS 1.3 上限时，服务返回 HTTP 400，提示需要受支持的加密套件。
+创建回执中的域名是控制域名。自定义 TLS 时，请按所选协议版本配置服务端支持的加密套件（例如 `{"min_version": "TLSv1.2", "max_version": "TLSv1.2", "cipher_suites": ["TLS_ECDHE_RSA_WITH_AES_128_GCM_SHA256"]}`）；参数组合不被服务端接受时会抛出 `CloudApiError`（如 HTTP 400），可从异常读取错误码和请求 ID。
 
 ### `CustomDomain.list`
 
@@ -207,7 +207,7 @@ api.sandbox.example.com sandbox-entry
 200 <请求 ID>
 ```
 
-新加坡可用 `*.sandbox.example.com` 或创建回执中的 `api.sandbox.example.com` 查询同一条绑定。对裸域名 `sandbox.example.com` 的查询返回 HTTP 404（`NotFound`）。在杭州查询未注册的域名，同步和异步调用也都收到 `CloudApiError`，可读取 `error.status_code`、`error.code` 和 `error.request_id`。
+可用通配符域名（如 `*.sandbox.example.com`）或创建回执中的域名查询已注册绑定；未注册的域名返回 HTTP 404（`NotFound`），同步和异步调用均抛出 `CloudApiError`，可读取 `error.status_code`、`error.code` 和 `error.request_id`。
 
 ### `CustomDomain.update`
 
@@ -269,7 +269,7 @@ api.sandbox.example.com sandbox-entry-updated
 200 <请求 ID>
 ```
 
-再次调用 `get_info` 可读到新描述。在杭州对一次已查询为 404 的通配符域名更新描述，服务返回 HTTP 404，错误码为 `NotFound`，请求 ID 有值。随后再次查询该域名仍为 404。
+再次调用 `get_info` 可读到新描述。更新不存在的域名时，服务返回 `CloudApiError`（如 HTTP 404，`NotFound`），可从异常读取状态码、错误码与请求 ID。
 
 ### `CustomDomain.delete`
 
@@ -310,4 +310,4 @@ print(result.api_metadata.status_code, result.api_metadata.request_id)
 200 <请求 ID>
 ```
 
-删除后再次调用 `get_info` 返回 HTTP 404（`NotFound`），列表中也查不到原绑定。杭州对已查询为 404 的域名执行删除也返回了 HTTP 200。
+删除后再次调用 `get_info` 返回 HTTP 404（`NotFound`），列表中也查不到原绑定。

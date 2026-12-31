@@ -595,7 +595,7 @@ def test_template_enterprise_registry_preserves_explicit_id(listener, use_async)
                 asyncio.run(call)
         assert rejected.value.request_id == "registry-failure" and rejected.value.status_code == 400
         assert json.loads(calls[-1][3])["runtimeConfig"]["sandboxConfig"] == {
-            "registryType": "acree", "acrInstanceId": owner, "generation": 2,
+            "registryType": "acree", "acrInstanceId": owner,
         }
         check_signature(calls[-1])
 
@@ -639,7 +639,7 @@ def test_template_size_without_team_is_one_native_request(listener, use_async, m
     result = asyncio.run(request) if use_async else request
     assert result.template.template_id == "fixed" and len(calls) == 1
     assert json.loads(calls[0][3]) == {"name": "ordinary", "runtimeConfig": {
-        "cpu": 2, "memorySize": 4096, "sandboxConfig": {"generation": 2}}}
+        "cpu": 2, "memorySize": 4096}}
     check_signature(calls[0])
 
 
@@ -663,7 +663,7 @@ def test_single_template_runtime_sizes_use_production_numeric_types(listener, us
             submit({field: value})
         assert rejected.value.status_code == 400 and rejected.value.request_id == "runtime-write"
         body = json.loads(calls[-1][3])["runtimeConfig"]
-        assert body == {wire: value, **({"sandboxConfig": {"generation": 2}} if action == "create" else {})}
+        assert body == {wire: value}
         check_signature(calls[-1])
 
     for cpu, memory in ((0.5, 2048), (0.1, 2048), (0, 2048), (-2, 1024), (1, 0), (1, -1),

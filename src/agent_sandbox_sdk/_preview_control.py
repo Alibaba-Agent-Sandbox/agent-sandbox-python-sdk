@@ -497,6 +497,9 @@ class CurrentSandboxApi:
             if status == 200 and isinstance(payload, dict):
                 return preview_model(models.OperationSuccessResult, payload, meta)
             raise CloudResponseContractError("$.status" if status not in (200, 204) else "$", meta)
-        if status != 204 or payload is not UNSET:
-            raise CloudResponseContractError("$.status" if status != 204 else "$", meta)
-        return preview_model(models.SandboxInfo, {}, meta)
+        if (status == 204 and payload is UNSET) or (status == 200 and payload == {}):
+            return preview_model(models.SandboxInfo, {}, meta)
+        if status == 200 and isinstance(payload, dict):
+            fields = _sandbox_fields(payload, meta, expected_id=path["sandboxId"], team=path["teamId"])
+            return replace(preview_model(models.SandboxInfo, fields, meta), extra_fields=_receipt_fields(payload, detail=True))
+        raise CloudResponseContractError("$.status" if status not in (200, 204) else "$", meta)
