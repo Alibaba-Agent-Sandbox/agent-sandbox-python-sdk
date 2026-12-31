@@ -213,7 +213,7 @@ client = AgentSandbox(
 | 要做什么 | 需要的凭据与范围 |
 | --- | --- |
 | 查询模板别名、通过 `Template.build` 或 `Template.build_in_background` 构建模板、读取或修改构建标签、查询构建日志及状态 | 当前 Team 的 API Key。用 RAM 查找已有 Key 时需上文的 Key 查询权限。 |
-| 列举物理模板 `Template.list_available`、卷清单 `Volume.list_available` | 绑定当前 Team 的 Key。也可用 RAM 查找该 Team 的唯一有效 Key，所需权限见上方最小策略 |
+| 列举物理模板 `Template.list_available`、卷清单 `Volume.list_available` | 绑定当前 Team 的 Key。也可用 RAM 查找该 Team 的有效 Key，所需权限见上方最小策略 |
 | 从运行实例创建快照 `Snapshot.create`、按来源或名称列举 `Snapshot.list`、删除快照 `Snapshot.delete` | 绑定当前 Team 的 Key，或有相应快照权限的 RAM 身份 |
 | 带资源标签创建快照、按标签筛选快照、查询快照完整详情 `Snapshot.get_info` | RAM，所需快照 Action 及资源范围见上表 |
 | 按标签列模板与卷、管理多规格模板 `Template.list`、查看卷配置 `Volume.list` | RAM，所需模板或卷 Action 及范围见上表 |
@@ -286,13 +286,13 @@ client = AgentSandbox(
 
 ### 仅有 RAM 凭据时查找已有 Key
 
-只配置 RAM 凭据时，SDK 按需使用 `sandbox:ListApiKeys` 权限查找目标 Team 已启用且未过期的 Key。若只有一把，SDK 再使用 `sandbox:DescribeApiKey` 权限获取当前明文。没有有效 Key 时抛出 `PreviewTeamKeyError`。若有多把有效 Key，或详情只返回掩码，请显式配置要使用的 Key 明文和 Team ID。
+只配置 RAM 凭据时，SDK 按需使用 `sandbox:ListApiKeys` 权限查找目标 Team 已启用且未过期的 Key，并按顺序使用 `sandbox:DescribeApiKey` 权限读取首个可获取完整明文的 Key。没有有效且可读明文的 Key 时抛出 `PreviewTeamKeyError`；需要固定使用特定 Key 或详情只返回掩码时，请显式配置 `api_key` 和 `api_key_team_id`。
 
 自动查找只读，不创建或重置 Key，也不缓存 Key ID 和明文。需要新 Key 时，请使用拥有 `sandbox:CreateApiKey` 权限的 RAM 身份显式调用 [`client.ApiKey.create`](api-key.md#apikeycreate)。
 
 更新、重置或删除 Key 时，只提供 Key ID 即可直接调用相应写操作。另传 `team_id` 时，SDK 先调用 `DescribeApiKey` 核对归属，核对成功后再提交写请求。删除前先用 `client.ApiKey.update(key_id, status="inactive")` 停用，再调用 `client.ApiKey.delete(key_id)`。直接删除活动 Key 会收到 `InvalidApiKeyStatus`。[Key 的调用与返回](api-key.md#apikey)
 
-按真实模板 ID 启动且省略规格时，SDK 直接使用该 ID，无须模板读取权限。按 ID 选规格需要 `sandbox:GetTemplate`。如果要查找其他档，还需 `sandbox:ListTemplates`。只按名称启动时，若缺少模板读取权限，SDK 将原名交给实例服务解析。按名称选择 CPU 和内存需要 `sandbox:ListTemplates`，列表缺少目标规格时还需 `sandbox:GetTemplate`。[按模板启动的权限](template.md#ram-权限)
+按真实模板 ID 启动且省略规格时，SDK 直接使用该 ID，无须模板读取权限。按 ID 选规格需要 `sandbox:GetTemplate`。如果要查找其他档，还需 `sandbox:ListTemplates`。只按名称启动且省略规格时，常规调用先直接将 `templateName` 提交给实例服务，仅在实例服务返回 HTTP 404 时通过 `sandbox:ListTemplates` 查找受管多规格默认档（携带 `idempotency_key` 且配置了可用 RAM 凭据时前置单次查找）。按名称选择 CPU 和内存需要 `sandbox:ListTemplates`，列表缺少目标规格时还需 `sandbox:GetTemplate`。[按模板启动的权限](template.md#ram-权限)
 
 配置私网 TCP 访问时，需要先开通相应服务，Team Key 还需要 `sandbox.runtime.vpc.configure` 权限。给端口分配地址还需要 `sandbox-endpoint:allocate` 权限。[四层端点](sandbox.md#sandboxallocate_l4_endpoint)
 
@@ -341,7 +341,7 @@ print("HTTP", pages.last_metadata.status_code,
 | 提示找不到 RAM 凭据 | 环境变量是否传到 Python 进程、是否在导入前设置；导入后取得的值改为显式传 `credential` |
 | POP 返回 401/403 | 实际 RAM 用户或角色、AK/SK 与 STS Token 是否配套、凭据是否过期、失败操作的 Action 与资源范围 |
 | Team 实例网关返回 401/403 | API Key 明文、状态、来源 IP/VPC 限制、Team 归属和地域；AK/SK 不能填进 `api_key` |
-| `PreviewTeamKeyError` | 自动查找需要唯一有效且可读取明文的 Key；没有、多个或只有掩码时显式提供指定 Key |
+| `PreviewTeamKeyError` | 自动查找需要有效且可读取明文的 Key；没有有效 Key 或详情只有掩码时显式提供指定 Key |
 | 已创建实例，命令或文件调用失败 | 先记录实例 ID 和请求 ID，核对实例地址、网络及 envd 令牌，按原 ID 连接；不要用重复创建来排查 |
 | 连接超时、代理或证书错误 | 核对错误发生在 POP、Team 网关还是实例地址；参见[代理与单次覆盖](client-options.md) |
 

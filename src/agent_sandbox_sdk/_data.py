@@ -36,8 +36,38 @@ from ._proxy import DIRECT_CONNECTION
 from ._models import SandboxConnectionInfo, SandboxConnectionResult
 
 
-_INSTANCE_ID = re.compile(r"[a-zA-Z0-9](?:[a-zA-Z0-9-]{0,61}[a-zA-Z0-9])?")
+_INSTANCE_ID = re.compile(r"[a-zA-Z0-9_][a-zA-Z0-9_-]*")
 _REGIONAL_DOMAIN = re.compile(r"([a-z0-9-]+)\.(?:e2b\.fc|sandbox)\.aliyuncs\.com")
+_ENVD_SUFFIX = re.compile(r"[a-zA-Z0-9-]+(?:\.[a-zA-Z0-9-]+)*")
+_ENVD_PY_PRE = re.compile(r"(\d+(?:\.\d+)+)(a|b|rc)(\d+)")
+
+
+def _parse_envd_version(raw: Optional[str]) -> Optional[Version]:
+    if raw is None:
+        return None
+    if not isinstance(raw, str) or not raw or not raw.isascii():
+        raise ValueError("envd_version must be a valid version")
+    value = raw[1:] if raw.startswith("v") else raw
+    value, has_plus, build = value.partition("+")
+    if has_plus and not _ENVD_SUFFIX.fullmatch(build):
+        raise ValueError("envd_version must be a valid version")
+    compact = _ENVD_PY_PRE.fullmatch(value)
+    if compact:
+        value = f"{compact[1]}-{compact[2]}{compact[3]}"
+    base, has_dash, suffix = value.partition("-")
+    if has_dash:
+        if not _ENVD_SUFFIX.fullmatch(suffix):
+            raise ValueError("envd_version must be a valid version")
+        for part in suffix.split("."):
+            if len(part) > 1 and part[0] == "0" and part.isdigit():
+                raise ValueError("envd_version must be a valid version")
+    parts = base.split(".")
+    if len(parts) < 2 or any(
+        not p or not p.isdigit() or (len(p) > 1 and p[0] == "0") or int(p) > 2147483647
+        for p in parts
+    ):
+        raise ValueError("envd_version must be a valid version")
+    return Version(base + ("a0" if has_dash else ""))
 
 
 class DataConnectionUnavailable(Exception):
@@ -333,10 +363,7 @@ class _DataMethods(Generic[_Native]):
             raise ValueError("envd_version disagrees with the current Sandbox response")
         origin = _origin(envd_url, "envd_url")
         direct = _origin(envd_direct_url, "envd_direct_url")
-        try:
-            version = Version(envd_version) if envd_version is not None else None
-        except InvalidVersion:
-            raise ValueError("envd_version must be a valid version") from None
+        version = _parse_envd_version(envd_version)
 
         sandbox_id = sandbox.sandbox_id
         if not isinstance(sandbox_id, str) or not sandbox_id or (control_team_id is None and not _INSTANCE_ID.fullmatch(sandbox_id)):

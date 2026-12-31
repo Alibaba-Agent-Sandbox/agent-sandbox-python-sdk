@@ -21,6 +21,7 @@ from ._data import AsyncSandboxData, SandboxData
 from ._models import SandboxConnectionResult
 from ._preview_control import CurrentSandboxApi
 from ._recipe import TemplateBuilder
+from ._template_sizes import looks_managed
 from ._transport import Transport
 
 
@@ -44,6 +45,14 @@ class _InstanceOperation:
 
         def completed(result):
             if refresh:
+                prev = instance._binding.sandbox
+                cur = result._binding.sandbox
+                if (isinstance(prev.template_name, str) and prev.template_name
+                        and isinstance(cur.template_id, str) and looks_managed(cur.template_id)
+                        and cur.template_id.removesuffix("_d")[4:].rsplit("_", 2)[0] == prev.template_name):
+                    updated = replace(cur, template_id=prev.template_id, template_name=prev.template_name)
+                    result._binding = replace(result._binding, sandbox=updated,
+                                              result=replace(result._binding.result, sandbox=updated))
                 instance._binding = result._binding
                 return instance
             return result

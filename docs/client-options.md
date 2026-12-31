@@ -69,7 +69,7 @@ finally:
 
 将需要不同配置的 `ApiClient` 分别传给 `AgentSandbox`。应用负责关闭自己注入的 HTTPX 客户端和底层传输。`api.close()` 关闭该对象创建的同步客户端，`await api.aclose()` 关闭它创建的异步及同步客户端。使用异步客户端时在所属事件循环中关闭。
 
-已有实例可用 `sb.get_metrics()` 查询指标。它使用绑定的 Team Key 或调用时提供的 `api_key`。若未配置 Team Key，同一服务地址下 SDK 会使用句柄已确认的 Team ID，通过 RAM 查询唯一可读取的既有 Key。这项查询需要 `sandbox:ListApiKeys` 和 `sandbox:DescribeApiKey`，不会创建 Key。按 ID 使用 `client.Sandbox.get_metrics(sandbox_id)` 时，请提供该服务对应的 Team Key。已有按 ID 调用若依赖 `E2B_API_KEY`，还需设置与所选网关完全相同的 `E2B_API_URL` 或 `E2B_DOMAIN`。同时设置时以 `E2B_API_URL` 为准。指标网关始终来自客户端配置或本次 `api_url`、`domain`，使用私网或自定义 POP 地址时请同时选定相应网关。
+已有实例可用 `sb.get_metrics()` 查询指标。它使用绑定的 Team Key 或调用时提供的 `api_key`。若未配置 Team Key，同一服务地址下 SDK 会使用句柄已确认的 Team ID，通过 RAM 查询可读取明文的既有有效 Key。这项查询需要 `sandbox:ListApiKeys` 和 `sandbox:DescribeApiKey`，不会创建 Key。按 ID 使用 `client.Sandbox.get_metrics(sandbox_id)` 时，请提供该服务对应的 Team Key。已有按 ID 调用若依赖 `E2B_API_KEY`，还需设置与所选网关完全相同的 `E2B_API_URL` 或 `E2B_DOMAIN`。同时设置时以 `E2B_API_URL` 为准。指标网关始终来自客户端配置或本次 `api_url`、`domain`，使用私网或自定义 POP 地址时请同时选定相应网关。
 
 同源的 `Sandbox.get_metrics` 和 `AsyncSandbox.get_metrics` 使用此 HTTP 客户端的请求头、Cookie 和超时。按次设置 `request_timeout` 覆盖其超时；显式 `proxy` 使用指定代理。查询另一个端点时请传入该端点的 Team API Key，原端点的 HTTP 客户端和 Cookie 仅用于原端点。
 

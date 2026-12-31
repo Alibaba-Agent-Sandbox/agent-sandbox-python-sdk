@@ -26,9 +26,10 @@ def _usable(key, team_id: str) -> bool:
         raise PreviewTeamKeyError("POP did not confirm the requested Team for this API key")
     if not isinstance(key.get("apiKeyID"), str) or not key.get("apiKeyID"):
         raise PreviewTeamKeyError("POP did not return a Team API key ID")
-    if key.get("status") not in ("active", "inactive"):
+    status = key.get("status")
+    if not isinstance(status, str) or not status:
         raise PreviewTeamKeyError("POP did not confirm whether the Team API key is active")
-    if key.get("status") == "inactive":
+    if status != "active":
         return False
     if "expireTime" not in key or key["expireTime"] == "":
         return True
@@ -52,7 +53,7 @@ class _Candidates:
     def __init__(self, team_id: str):
         self.team_id = team_id
         self.ids = set()
-        self.selected = None
+        self.selected = []
         self.page_number = 0
         self.total = None
 
@@ -70,15 +71,13 @@ class _Candidates:
                 raise PreviewTeamKeyError("POP returned a repeated Team API key ID; repeat the lookup")
             self.ids.add(key["apiKeyID"])
             if usable:
-                if self.selected is not None:
-                    raise PreviewTeamKeyError("Multiple active Team API keys are available; pass api_key explicitly")
-                self.selected = key["apiKeyID"]
+                self.selected.append(key["apiKeyID"])
         return number * page["pageSize"] < total
 
     def result(self):
         if len(self.ids) != self.total:
             raise PreviewTeamKeyError("POP did not return the complete Team API key list")
-        if self.selected is None:
+        if not self.selected:
             raise PreviewTeamKeyError("No active Team API key is available; supply an existing api_key for this Team")
         return self.selected
 
@@ -182,8 +181,14 @@ class PreviewTeamKeys:
             page = self.list_keys(team_id, page_number=candidates.page_number + 1, request_timeout=request_timeout)
             if not candidates.add(page):
                 break
-        key = self.describe_key(team_id, candidates.result(), request_timeout=request_timeout)
-        return self._value(key, team_id)
+        last_error = None
+        for selected in candidates.result():
+            key = self.describe_key(team_id, selected, request_timeout=request_timeout)
+            try:
+                return self._value(key, team_id)
+            except PreviewTeamKeyError as exc:
+                last_error = exc
+        raise last_error
 
     async def get_async(self, team_id: str, *, request_timeout=None) -> str:
         candidates = _Candidates(team_id)
@@ -192,6 +197,11 @@ class PreviewTeamKeys:
             response = await self._read_async("ListApiKeys", query=query, request_timeout=request_timeout)
             if not candidates.add(_checked_read("ListApiKeys", response, team_id)):
                 break
-        selected = candidates.result()
-        response = await self._read_async("DescribeApiKey", path={"apiKeyID": selected}, request_timeout=request_timeout)
-        return self._value(_checked_read("DescribeApiKey", response, team_id, selected), team_id)
+        last_error = None
+        for selected in candidates.result():
+            response = await self._read_async("DescribeApiKey", path={"apiKeyID": selected}, request_timeout=request_timeout)
+            try:
+                return self._value(_checked_read("DescribeApiKey", response, team_id, selected), team_id)
+            except PreviewTeamKeyError as exc:
+                last_error = exc
+        raise last_error

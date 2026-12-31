@@ -373,7 +373,7 @@ def test_template_create_and_read_preserve_independent_runtime_and_build_setting
     assert wire.calls[0] == ("CreateTemplate", {}, {}, {
         "teamID": "team", "name": "python", "runtimeConfig": {
             "internetAccess": False, "vpcBindings": None, "vpcConfig": {"vpcId": "egress-vpc"},
-            "sandboxConfig": {"generation": 2, "image": "registry/base", "registryConfig": {
+            "sandboxConfig": {"image": "registry/base", "registryConfig": {
                 "authConfig": {"userName": "reader", "password": "test-secret"}, "networkConfig": {"vpcId": "image-vpc"}}}}})
     assert (result.template.template_id, result.template.name, result.template.resource_tags) == ("tpl", UNSET, UNSET)
     assert (result.code, result.message, result.request_id) == (None, None, "request")
@@ -614,7 +614,7 @@ def test_copy_destination_and_source_are_separate_in_template_writes(session):
                                       "networkConfig": {"vpcId": "target-vpc"}, "certConfig": {"insecure": False}}}
     assert wire.calls[0][3] == {
         "teamID": "team", "name": "demo", "runtimeConfig": {"sandboxConfig": {
-            **source_wire, "generation": 2, "registryConfig": {
+            **source_wire, "registryConfig": {
                 "authConfig": {"password": "source-secret"}, "networkConfig": {"vpcId": "source-vpc"}}}},
         "buildConfig": {"copy": target_wire}}
     assert wire.calls[2][3] == {"plan": "std", "runtimeConfig": {

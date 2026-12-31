@@ -1,6 +1,7 @@
 """Use the bound HTTP client for same-origin E2B metrics requests."""
 from contextlib import nullcontext
 from dataclasses import fields
+import json
 
 import httpx
 from e2b import ConnectionConfig, SandboxMetrics
@@ -32,6 +33,26 @@ class _MetricsTransport(httpx.BaseTransport, httpx.AsyncBaseTransport):
     async def handle_async_request(self, request):
         mark_forward_proxy_headers(self.proxy, request.url, request.headers)
         return await self.raw.send(request, stream=True, auth=None, follow_redirects=False)
+
+
+def _backfill_timestamp_unix(response):
+    try:
+        payload = response.json()
+    except ValueError:
+        return
+    if isinstance(payload, list) and any(
+        isinstance(item, dict) and "timestamp" in item and "timestampUnix" not in item
+        for item in payload
+    ):
+        patched = [
+            {**item, "timestampUnix": 0}
+            if isinstance(item, dict) and "timestamp" in item and "timestampUnix" not in item
+            else item
+            for item in payload
+        ]
+        response._content = json.dumps(patched).encode()
+        if hasattr(response, "_text"):
+            delattr(response, "_text")
 
 
 def _raise_metrics_error(sandbox_id, response):
@@ -106,6 +127,9 @@ def _scoped_client(scope, params, sandbox_id, *, asynchronous):
             if not response.is_success:
                 await response.aread()
                 _raise_metrics_error(sandbox_id, response)
+            elif response.status_code == 200:
+                await response.aread()
+                _backfill_timestamp_unix(response)
 
         client.event_hooks["response"].append(check_status)
         return api, client, pool
@@ -123,6 +147,9 @@ def _scoped_client(scope, params, sandbox_id, *, asynchronous):
         if not response.is_success:
             response.read()
             _raise_metrics_error(sandbox_id, response)
+        elif response.status_code == 200:
+            response.read()
+            _backfill_timestamp_unix(response)
 
     client.event_hooks["response"].append(check_status)
     return api, client, pool

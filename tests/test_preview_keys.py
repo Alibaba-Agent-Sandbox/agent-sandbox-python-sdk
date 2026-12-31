@@ -83,9 +83,9 @@ def test_scoped_key_uses_all_pages_then_validates_detail(direction):
 @pytest.mark.parametrize("direction", ["sync", "async"])
 @pytest.mark.parametrize("responses,expected", [
     ([page()], "No active"),
-    ([page(row("a"), row("b"))], "Multiple active"),
+    ([page(row("a"), row("b")), {"apiKey": row("a")}, {"apiKey": row("b")}], "usable plaintext"),
     ([page(row(teamID="unrelated"))], "$.apiKey.teamID"),
-    ([page(row(status="unknown"))], "active"),
+    ([page(row(status="unknown"))], "No active"),
     ([page(row(expireTime="2027-01-01T00:00:00"))], "expiry"),
     ([page(row(expireTime="2027-01-01T00:00Z"))], "expiry"),
     ([page(row(expireTime="2027-01-01T00:00:00+00:60"))], "expiry"),
@@ -334,18 +334,20 @@ def test_selected_key_is_reselected_on_each_call(direction):
     client, calls = sdk(page(row()), detail(),
                         page(row()), detail(apiKeyValue="rotated-fixture"),
                         page(row("one"), row("two")),
+                        detail(apiKeyID="one", apiKeyValue="e2b_demo****mask"),
+                        detail(apiKeyID="two", apiKeyValue="fallback-second-fixture"),
                         page(row("two")), detail(apiKeyID="two", apiKeyValue="replacement-fixture"),
                         page())
     resolver = PreviewTeamKeys(client)
     assert resolve(resolver, direction) == "e2b_local-test-only"
     assert resolve(resolver, direction) == "rotated-fixture"
-    with pytest.raises(PreviewTeamKeyError, match="Multiple active"):
-        resolve(resolver, direction)
+    assert resolve(resolver, direction) == "fallback-second-fixture"
     assert resolve(resolver, direction) == "replacement-fixture"
     with pytest.raises(PreviewTeamKeyError, match="No active Team API key"):
         resolve(resolver, direction)
     assert [action for _, action, _ in calls] == [
-        "ListApiKeys", "DescribeApiKey", "ListApiKeys", "DescribeApiKey", "ListApiKeys",
+        "ListApiKeys", "DescribeApiKey", "ListApiKeys", "DescribeApiKey",
+        "ListApiKeys", "DescribeApiKey", "DescribeApiKey",
         "ListApiKeys", "DescribeApiKey", "ListApiKeys"]
 
 

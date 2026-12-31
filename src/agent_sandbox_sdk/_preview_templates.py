@@ -38,8 +38,6 @@ def _write_body(action, public, team):
     build = public.get("buildConfig") or {}
     sandbox = {key: build[key] for key in (*_BUILD, "registryType", "acrInstanceId") if key in build}
     sandbox.update(runtime_input.get("sandboxConfig", {}))
-    if create and kind == "default":
-        sandbox.setdefault("generation", 2)
     registry = build.get("registryConfig", {})
     network_key = "vpcConfig" if create else "networkConfig"
     if network_key in build:

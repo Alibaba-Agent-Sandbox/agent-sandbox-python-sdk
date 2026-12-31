@@ -1,6 +1,7 @@
 """Resource operations on the regional Team Key gateway."""
 
 from dataclasses import dataclass
+import time
 from typing import Any, Callable, Optional
 
 import httpx
@@ -12,7 +13,7 @@ from ._common import UNSET, UnsetType
 from ._control import CloudApiError, CloudResponseContractError, preview_model
 from ._recipe import FinalTemplateRecipe
 from ._model_base import ApiMetadata, CloudInfo, OperationSuccessResult
-from ._transport import PreviewUnsupportedError, _path_segment
+from ._transport import PreviewUnsupportedError, _CredentialLookupFailed, _MissingSigningCredential, _path_segment
 
 
 SNAPSHOTS = {"CreateSnapshot", "ListSnapshots", "DeleteSnapshot"}
@@ -103,7 +104,21 @@ def request(action, path, query, body):
 def _snapshot(row, meta):
     if not isinstance(row, dict) or not isinstance(row.get("snapshotID"), str) or not row["snapshotID"]:
         raise CloudResponseContractError("$.snapshotID", meta)
-    return {("snapshotId" if k == "snapshotID" else k): v for k, v in row.items()}
+    normalized = dict(row)
+    snapshot_id = normalized.pop("snapshotID")
+    normalized["snapshotId"] = snapshot_id
+    for wire_key, target_key in (
+        ("teamID", "teamId"),
+        ("sourceSandboxID", "sourceSandboxId"),
+        ("sandboxID", "sourceSandboxId"),
+        ("resourceGroupID", "resourceGroupId"),
+        ("userID", "userId"),
+    ):
+        if wire_key in normalized:
+            value = normalized.pop(wire_key)
+            if value is not None and normalized.get(target_key) is None:
+                normalized[target_key] = value
+    return normalized
 
 
 def result(action, status, headers, payload, meta):
@@ -239,6 +254,45 @@ async def _catalog_async(cls, action, team, timeout, headers, query, *, body=UNS
         raise CloudApiError(message="Cloud request transport failed", cause=error) from None
 
 
+async def _managed_exists(cls, name, team_id, timeout, headers, deadline, *, asynchronous):
+    if cls._client._use_team_key_resources:
+        return False
+    from ._native_profiles import _find_template
+    from ._profile_operations import _Context, _DeadlineExceeded
+    ctx = _Context(cls, team_id, timeout, headers, asynchronous)
+    ctx.deadline = deadline
+    try:
+        found = await _find_template(ctx, name, managed_only=True, selecting_size=False)
+    except (httpx.TransportError, _DeadlineExceeded) as exc:
+        raise CloudApiError(message="Cloud request transport failed", cause=exc) from None
+    except (CloudApiError, _CredentialLookupFailed, _MissingSigningCredential) as exc:
+        if isinstance(exc, (_CredentialLookupFailed, _MissingSigningCredential)) or (
+            not isinstance(exc, CloudResponseContractError) and exc.status_code in (400, 401, 403)
+        ):
+            return False
+        raise
+    return found is not None
+
+
+def _exists_sync(cls, name, *, team_id, request_timeout, api_headers):
+    start = time.monotonic()
+    if _catalog(cls, "CheckTemplateAlias", team_id, request_timeout, api_headers, {}, alias=name):
+        return True
+    timeout, headers = cls._client._options(request_timeout, api_headers)
+    deadline = start + timeout if timeout else None
+    from ._profile_operations import _run_sync
+    return _run_sync(_managed_exists(cls, name, team_id, timeout, headers, deadline, asynchronous=False))
+
+
+async def _exists_async(cls, name, *, team_id, request_timeout, api_headers):
+    start = time.monotonic()
+    if await _catalog_async(cls, "CheckTemplateAlias", team_id, request_timeout, api_headers, {}, alias=name):
+        return True
+    timeout, headers = cls._client._options(request_timeout, api_headers)
+    deadline = start + timeout if timeout else None
+    return await _managed_exists(cls, name, team_id, timeout, headers, deadline, asynchronous=True)
+
+
 def _build_template(cls, arguments, *, wait, asynchronous):
     from ._template_build import execute
     return execute(cls, arguments, wait=wait, asynchronous=asynchronous)
@@ -276,12 +330,12 @@ class AvailableTemplates:
     @classmethod
     def exists(cls, name: str, *, team_id: str,
                        request_timeout: Optional[float] = None, api_headers: Optional[dict[str, str]] = None) -> bool:
-        return _catalog(cls, "CheckTemplateAlias", team_id, request_timeout, api_headers, {}, alias=name)
+        return _exists_sync(cls, name, team_id=team_id, request_timeout=request_timeout, api_headers=api_headers)
 
     @classmethod
     def alias_exists(cls, alias: str, *, team_id: str,
                        request_timeout: Optional[float] = None, api_headers: Optional[dict[str, str]] = None) -> bool:
-        return _catalog(cls, "CheckTemplateAlias", team_id, request_timeout, api_headers, {}, alias=alias)
+        return _exists_sync(cls, alias, team_id=team_id, request_timeout=request_timeout, api_headers=api_headers)
 
     @classmethod
     def get_tags(cls, template_id: str, *, team_id: str,
@@ -334,12 +388,12 @@ class AsyncAvailableTemplates:
     @classmethod
     async def exists(cls, name: str, *, team_id: str,
                        request_timeout: Optional[float] = None, api_headers: Optional[dict[str, str]] = None) -> bool:
-        return await _catalog_async(cls, "CheckTemplateAlias", team_id, request_timeout, api_headers, {}, alias=name)
+        return await _exists_async(cls, name, team_id=team_id, request_timeout=request_timeout, api_headers=api_headers)
 
     @classmethod
     async def alias_exists(cls, alias: str, *, team_id: str,
                        request_timeout: Optional[float] = None, api_headers: Optional[dict[str, str]] = None) -> bool:
-        return await _catalog_async(cls, "CheckTemplateAlias", team_id, request_timeout, api_headers, {}, alias=alias)
+        return await _exists_async(cls, alias, team_id=team_id, request_timeout=request_timeout, api_headers=api_headers)
 
     @classmethod
     async def get_tags(cls, template_id: str, *, team_id: str,

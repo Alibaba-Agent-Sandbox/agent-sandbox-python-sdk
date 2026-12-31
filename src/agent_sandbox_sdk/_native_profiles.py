@@ -172,8 +172,13 @@ async def _members(ctx, family, anchor, *, check_missing=False, selected_names=N
                     if inspect_names and item.name in family.names:
                         conflicts.add(item.name)
                     continue
-                if selected_names is not None and item.name in selected_names:
-                    item = await _selection_candidate(ctx, item, rows.get(item.name))
+                if selected_names is None or item.name in selected_names:
+                    try:
+                        item = await _selection_candidate(ctx, item, rows.get(item.name))
+                    except CloudApiError as exc:
+                        if display_only and not isinstance(exc, CloudResponseContractError) and exc.status_code == 404:
+                            continue
+                        raise
                 try:
                     member = _marked(item, f"$.templates[{index}]")
                 except CloudResponseContractError:
@@ -211,9 +216,18 @@ async def _create(ctx, options, sizes):
                 for size, name in zip(sizes, names)]
     async for page in _pages(ctx, {"maxResults": 100}):
         for item in page.templates:
-            if item.name == family.name or item.name in names or (
-                    _matches_logical_name(item, family.name) and _marked(item) is not None):
+            if item.name == family.name or item.name in names:
                 raise ValueError("the template name or one of its generated cloud names is already in use")
+            if _matches_logical_name(item, family.name):
+                if _has_valid_profile_tags(item):
+                    try:
+                        item = await _selection_candidate(ctx, item)
+                    except CloudApiError as exc:
+                        if not isinstance(exc, CloudResponseContractError) and exc.status_code == 404:
+                            continue
+                        raise
+                if _marked(item) is not None:
+                    raise ValueError("the template name or one of its generated cloud names is already in use")
 
     members = _pending(family)
 
@@ -428,6 +442,13 @@ async def _list_templates(ctx, options):
             token = "tpl:managed:"
     accepted = []
     for item in page.templates:
+        if looks_managed(item.name) and _has_valid_profile_tags(item):
+            try:
+                item = await _selection_candidate(ctx, item)
+            except CloudApiError as exc:
+                if not isinstance(exc, CloudResponseContractError) and exc.status_code == 404:
+                    continue
+                raise
         try:
             family = _marked(item)
         except CloudResponseContractError:
@@ -549,8 +570,11 @@ async def _sandbox_launch(ctx, action, options):
                 return await ctx.native(action, options)
             try:
                 source = await _find_template(ctx, name, managed_only=True, selecting_size=False)
-            except CloudApiError as lookup_exc:
-                if not isinstance(lookup_exc, CloudResponseContractError) and lookup_exc.status_code == 400:
+            except (CloudApiError, _CredentialLookupFailed, _MissingSigningCredential) as lookup_exc:
+                ignored = isinstance(lookup_exc, (_CredentialLookupFailed, _MissingSigningCredential)) or (
+                    not isinstance(lookup_exc, CloudResponseContractError) and lookup_exc.status_code == 400
+                )
+                if ignored:
                     return await ctx.native(action, options)
                 raise
             if source is None:
